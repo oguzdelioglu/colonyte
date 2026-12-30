@@ -56,8 +56,13 @@ async function workWithTheUseKey(page: Page) {
     const FINE = 2;
     const grades = () => evaluate(page, 'window.grades');
     const goToTaskCell = async () => {
-      await sendDev(page, { cell: await evaluate<number>(page, 'game.guide.step.cell') });
-      await waitUntil(page, `game.guide.far<3&&game.self.hint===${Hint.clean}`);
+      // a bot may clean the cell first: then the guide names another one
+      for (let attempt = 0; attempt < 6; attempt++) {
+        await sendDev(page, { cell: await evaluate<number>(page, 'game.guide.step.cell') });
+        const isThere = waitUntil(page, `game.guide.far<3&&game.self.hint===${Hint.clean}`, 1500);
+        if (await isThere.then(Boolean, () => false)) return;
+      }
+      assert.fail('no dirty cell stayed dirty');
     };
     await sendDev(page, { cell: MIDDLE_CELL, duty: 'clean', set: FIT });
     await waitUntil(page, `${hasTask('clean')}&&game.guide.step&&game.guide.step.cell!==undefined`);

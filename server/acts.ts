@@ -4,8 +4,11 @@
 import { Act, Hint, Mode } from '../shared/actions.ts';
 import { Btn } from '../shared/constants.ts';
 import { REST, ZONE } from '../shared/rules.ts';
+import { Surf } from '../shared/world.ts';
 import { askForFood, feedQueen, giveFood, groomBee, rescueBee } from './acts/bee-work.ts';
+import { evaluateCell } from './acts/cell-value.ts';
 import { isAtWater, offerWork } from './acts/choice.ts';
+import { isCellInReach } from './acts/comb-choice.ts';
 import {
   applyPropolis,
   buildCell,
@@ -83,6 +86,7 @@ export class Acts {
     const previousTarget = entity.hintTarget;
     if (entity.energy < EXHAUSTED_ENERGY) entity.weak = !entity.bot && entity.isBee;
     else if (entity.energy >= RECOVERED_ENERGY) entity.weak = false;
+    if (canGoOn(this.game, entity)) return;
     offerWork(this.game, entity);
     // rest that has begun goes on almost to the limit
     const restBelow = previousHint === Hint.rest ? REST - 0.5 : REST - 5;
@@ -127,6 +131,18 @@ export class Acts {
     WORK_BY_HINT[entity.hint]?.(this.step);
   }
 }
+
+/** Whether a player can go on with the work of the current press. Another bee that walks by does not interrupt it then. */
+function canGoOn(game: Game, entity: Entity): boolean {
+  const { currentPress, hint, hintTarget, body } = entity;
+  if (!currentPress || entity.bot || entity.mustRelease || body.mode !== Mode.walk) return false;
+  if (currentPress[0] !== hint || currentPress[1] !== hintTarget) return false;
+  if (hint === Hint.rest) return entity.energy < REST - 0.5;
+  return body.tag === Surf.comb && isCellInReach(game, entity, hintTarget) && isWorkOfCell(game, entity, hint);
+}
+
+const isWorkOfCell = (game: Game, entity: Entity, hint: number) =>
+  evaluateCell(game, entity, entity.hintTarget).hint === hint;
 
 /** Whether the ring is inside the bright zone. Both edges are forgiving. */
 function isInBrightZone(entity: Entity): boolean {

@@ -383,3 +383,22 @@ test('the signal wheel accepts only signals that exist', () => {
     [0, 1],
   );
 });
+
+test('resting goes on while another bee walks by', () => {
+  const { game, player, bee } = start({ bees: 4 });
+  const [sister] = game.entities.filter((other) => other.bot && other.isBee) as [Entity];
+  sister.bot = new Brain(game, sister, 'idle');
+  game.stand(bee, game.world.cell(MIDDLE_CELL));
+  game.stand(sister, game.world.cell(MIDDLE_CELL + 400));
+  Object.assign(bee, { energy: 9, hp: 100, heat: 36 });
+  player.skilled = false;
+  player.input.btn = Btn.use;
+  advance(game, 1, [player]);
+  assert.equal(bee.hint, Hint.rest);
+  game.stand(sister, game.world.cell(MIDDLE_CELL + 2));
+  faceTowards(bee, sister);
+  sister.energy = 90;
+  advance(game, 3, [player]);
+  assert.equal(bee.hint, Hint.rest);
+  assert.ok(bee.energy > 12, `${bee.energy}`);
+});

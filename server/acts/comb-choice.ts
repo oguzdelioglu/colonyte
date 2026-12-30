@@ -19,6 +19,12 @@ const neighbourCells: number[] = [];
 const cellBelowHead = ({ world }: Game, { body }: Entity) =>
   world.cellAt(body.ref, body.nx, body.y + body.hy * HEAD_DISTANCE, body.z + body.hz * HEAD_DISTANCE);
 
+/** Whether the cell is the one below the head or next to it. */
+export function isCellInReach(game: Game, entity: Entity, cell: number): boolean {
+  const middle = cellBelowHead(game, entity);
+  return middle >= 0 && (cell === middle || neighbors(middle, neighbourCells).includes(cell));
+}
+
 /** Chooses among the cell below the head and its neighbours. */
 export function offerCombWork(game: Game, entity: Entity) {
   const middle = cellBelowHead(game, entity);

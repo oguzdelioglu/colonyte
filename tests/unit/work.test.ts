@@ -2,9 +2,12 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { Role } from '../../server/bots.ts';
 import { force } from '../../server/duty.ts';
+import type { Entity } from '../../server/entity.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
-import { Btn } from '../../shared/constants.ts';
+import { Cell } from '../../shared/comb.ts';
+import { Btn, Kind } from '../../shared/constants.ts';
 import { GRADE, WORK, ZONE } from '../../shared/rules.ts';
 import type { Flower } from '../../shared/world.ts';
 import { advance, createGame, MIDDLE_CELL, Player, soilCellsAround } from './helpers.ts';
@@ -154,4 +157,22 @@ test('a press used on one flower does not drink from the next', () => {
   standOn(second, 0, 0.1);
   standOn(second, Btn.use, 0.3);
   assert.ok(bee.nectar > fromFirst);
+});
+
+test('a cell on which a player works stays with the player: bots leave it, bees that walk by do not interrupt', () => {
+  const { game, player, bee, cellsCleaned } = startCleaner(false);
+  const cell = bee.hintTarget;
+  const bots = ['cleaner', 'idle'].map((role) => game.spawnBot(Kind.bee, role as Role));
+  for (const bot of bots) game.stand(bot, game.world.cell(cell));
+  const [cleaner, neighbour] = bots as [Entity, Entity];
+  Object.assign(cleaner.bot!, { state: 'work', side: 2, target: cell, timer: 99, focus: { hint: Hint.clean, cell } });
+  neighbour.energy = 20;
+  bee.nectar = 0.5;
+  player.input.btn = Btn.use;
+  advance(game, 12, [player], () => {
+    game.stand(neighbour, game.world.cell(cell));
+    return cellsCleaned() > 0;
+  });
+  assert.equal(cellsCleaned(), 1);
+  assert.equal(game.colony.type(cell), Cell.clean);
 });
