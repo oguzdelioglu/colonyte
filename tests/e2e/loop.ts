@@ -1,254 +1,296 @@
-// Oyun döngüsü: çöp, av, pusu, sıyrılma, yarış, çam balı, yetenek ve koloni olayı gerçek tuşlarla oynanır. Sessizdir.
-// Dört sayfa aynı anda çalışır; her biri kendi adımlarını sırayla yürütür.
+// The game loop, played with real keys: waste, hunting, ambush, dodging, race, honeydew, ability and colony event. Silent.
+// Four pages run at the same time; each one goes through its own steps in order.
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
-import { collectErrors, launch } from '../../scripts/browser.ts';
-import { offsetFor, stage } from '../../scripts/stage.ts';
 import { Mode } from '../../shared/actions.ts';
 import { Kind } from '../../shared/constants.ts';
+import { Flag } from '../../shared/protocol.ts';
+import { hasTask, hasTaskWithPlace, inMode } from './lib/conditions.ts';
+import { evaluate, holdKey, sendDev, waitUntil } from './lib/page.ts';
+import { limitTime, Report } from './lib/report.ts';
+import { DESKTOP, FIT, TestGame } from './lib/test-game.ts';
 
-setTimeout(() => {
-  console.log('SÜRE AŞILDI');
-  process.exit(2);
-}, 90000).unref();
-const T0 = Date.now();
-const [S, b] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor(1.35, 0.4)) }), launch(true)]);
-const errs: string[][] = [];
-let failed = 0;
-const step = async (name: string, p: Page, f: () => Promise<void>) => {
-  const t = Date.now();
-  try {
-    await f();
-    console.log(`✔ ${name} (${((Date.now() - t) / 1000).toFixed(1)} sn)`);
-  } catch (e) {
-    failed++;
-    console.log(
-      `✖ ${name}: ${String((e as Error).message)
-        .split('\n')
-        .slice(0, 4)
-        .join(' | ')}`,
-    );
-    console.log(
-      '   durum',
-      await p
-        .evaluate(
-          `JSON.stringify({duty:game.guide.duty&&game.guide.duty.k,step:game.guide.step&&game.guide.step.say,far:game.guide.far,mode:game.self&&game.self.mode,yer:[game.pred.body.tag,game.pred.body.ref,game.guide.step&&game.guide.step.flower],yuk:game.self&&[game.self.nectar,game.self.water,game.self.pollen,game.self.resin,game.self.flags,game.self.act],hint:game.self&&game.self.hint,busy:game.assist.busy,spot:game.assist.spot&&game.assist.spot.id,foe:game.assist.foe&&game.assist.foe.d,thr:game.threats.list.length,energy:game.self&&game.self.energy})`,
-        )
-        .catch(() => '?'),
-    );
-  }
-};
-const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>;
-const until = (p: Page, js: string, ms = 9000) => p.waitForFunction(js, undefined, { timeout: ms, polling: 30 });
-const dev = (p: Page, o: object) => ev(p, `game.net.send(${JSON.stringify({ t: 'dev', ...o })})`);
-const fit = { energy: 90, hp: 100, heat: 36, age: 22 };
-const open = async (o: { width: number; height: number; touch?: boolean }) => {
-  const c = await b.newContext({
-    viewport: { width: o.width, height: o.height },
-    locale: 'tr-TR',
-    hasTouch: !!o.touch,
-    isMobile: !!o.touch,
+const MIDDLE_CELL = 17130;
+/** Values that keep a bee alive in a fight. */
+const UNHURT = { hp: 100, energy: 90 };
+
+declare const game: any;
+
+limitTime(90);
+const report = new Report();
+const testGame = await TestGame.start();
+const step = (name: string, page: Page, action: () => Promise<void>) => report.step(name, action, () => [page]);
+
+const moveTo = (page: Page, x: number, y: number, z: number) => sendDev(page, { set: FIT, tp: [x, y, z] });
+
+/** Puts the bee high above the meadow, away from everything. */
+async function flyAboveMeadow(page: Page, x: number, z: number) {
+  const y = await evaluate<number>(page, `game.world.height(${x},${z})+40`);
+  await moveTo(page, x, y, z);
+  await waitUntil(page, `Math.abs(game.self.x-(${x}))<8&&Math.abs(game.self.z-(${z}))<8`);
+}
+
+/** Turns the view to the place of the current task. */
+const lookAtTaskPlace = (page: Page) =>
+  page.evaluate(() => {
+    const place = game.guide.step?.p;
+    const bee = game.pred.view;
+    if (!place) return;
+    const x = place[0] - bee.x;
+    const y = place[1] - bee.y;
+    const z = place[2] - bee.z;
+    game.input.yaw = Math.atan2(-x, -z);
+    game.input.pitch = Math.atan2(y, Math.hypot(x, z));
   });
-  const p = await c.newPage();
-  errs.push(collectErrors(p));
-  await p.goto(`${S.url}/?auto=Deneme&q=low`);
-  await until(p, 'window.ready===true&&game.joined&&game.self', 30000);
-  await dev(p, { set: fit });
-  await until(p, `!document.getElementById('veil').classList.contains('on')`);
-  return p;
-};
-const near = (p: Page, x: number, y: number, z: number) => dev(p, { set: fit, tp: [x, y, z] });
-const aimAt = (p: Page) =>
-  ev(
-    p,
-    `(()=>{const s=game.guide.step&&game.guide.step.p,v=game.pred.view;if(!s)return;const x=s[0]-v.x,y=s[1]-v.y,z=s[2]-v.z;game.input.yaw=Math.atan2(-x,-z);game.input.pitch=Math.atan2(y,Math.hypot(x,z))})()`,
-  );
-/** Görevin gösterdiği avın yanına gider, ona bakar ve görev sayılana dek vurur. Yalnız yol ışınlanarak kısalır. */
-const hunt = async (p: Page, k: string, need = 1) => {
-  await dev(p, { duty: k, set: fit });
-  await until(p, `game.guide.duty&&game.guide.duty.k==='${k}'&&game.guide.step&&game.guide.step.p`, 12000);
-  await p.mouse.move(480, 270);
-  await p.mouse.down();
-  await p.mouse.up();
-  await until(p, 'game.input.locked', 3000).catch(() => {});
-  await p.mouse.down();
+
+/** Turns the view to the animal of the current task and returns the progress. */
+const lookAtPrey = (page: Page) =>
+  page.evaluate(() => {
+    const { step: taskStep, duty } = game.guide;
+    const bee = game.pred.view;
+    const animal = taskStep?.who !== undefined && game.seen(taskStep.who);
+    const target: number[] = animal ? [animal.x, animal.y, animal.z] : taskStep?.p || [0, 0, 0];
+    const x = target[0]! - bee.x;
+    const y = target[1]! - bee.y;
+    const z = target[2]! - bee.z;
+    game.input.yaw = Math.atan2(-x, -z);
+    game.input.pitch = Math.atan2(y, Math.hypot(x, z));
+    return {
+      task: (duty ? duty.k : '') as string,
+      hits: (duty ? duty.n : 99) as number,
+      distance: Math.hypot(x, y, z),
+      target,
+    };
+  });
+
+/** Goes to the animal of a hunting task, looks at it and strikes until it counts. Only the way is shortened by teleport. */
+async function hunt(page: Page, task: string, hitsNeeded = 1) {
+  const TIME_LIMIT_MS = 22_000;
+  const FAR = 20;
+  await sendDev(page, { duty: task, set: FIT });
+  await waitUntil(page, `game.guide.duty&&${hasTaskWithPlace(task)}`, 12_000);
+  await page.mouse.move(480, 270);
+  await page.mouse.down();
+  await page.mouse.up();
+  await waitUntil(page, 'game.input.locked', 3000).catch(() => {});
+  await page.mouse.down();
   try {
-    const t = Date.now();
-    let r = { n: 0, k, d: 0, q: [0, 0, 0] };
-    while (Date.now() - t < 22000) {
-      r = await ev(
-        p,
-        `(()=>{const S=game.guide.step,v=game.pred.view,s=S&&S.who!==undefined&&game.seen(S.who),q=s?[s.x,s.y,s.z]:S&&S.p||[0,0,0],x=q[0]-v.x,y=q[1]-v.y,z=q[2]-v.z;game.input.yaw=Math.atan2(-x,-z);game.input.pitch=Math.atan2(y,Math.hypot(x,z));const D=game.guide.duty;return {n:D?D.n:99,k:D?D.k:'',d:Math.hypot(x,y,z),q}})()`,
-      );
-      if (r.k !== k || r.n >= need) return;
-      await dev(p, { set: { hp: 100, energy: 90 }, ...(r.d > 20 ? { tp: [r.q[0]!, r.q[1]! + 6, r.q[2]! + 9] } : {}) });
-      await p.waitForTimeout(r.d > 20 ? 350 : 100);
+    const start = Date.now();
+    let last = '';
+    while (Date.now() - start < TIME_LIMIT_MS) {
+      const progress = await lookAtPrey(page);
+      if (progress.task !== task || progress.hits >= hitsNeeded) return;
+      const [x, y, z] = progress.target as [number, number, number];
+      const isFar = progress.distance > FAR;
+      await sendDev(page, { set: UNHURT, ...(isFar ? { tp: [x, y + 6, z + 9] } : {}) });
+      await page.waitForTimeout(isFar ? 350 : 100);
+      last = `${progress.hits}/${hitsNeeded}, distance ${progress.distance.toFixed(1)}`;
     }
-    throw new Error(`${k} ilerlemedi: ${r.n}/${need}, uzaklık ${r.d.toFixed(1)}`);
+    throw new Error(`no progress in ${task}: ${last}`);
   } finally {
-    await p.mouse.up();
+    await page.mouse.up();
   }
-};
-const out = async (p: Page, x = 300, z = 100) => {
-  const y = await ev<number>(p, `game.world.height(${x},${z})+40`);
-  await near(p, x, y, z);
-  await until(p, `Math.abs(game.self.x-(${x}))<8&&Math.abs(game.self.z-(${z}))<8`);
-};
+}
 
-const work = async (p: Page) => {
-  await step('çöp: kirli gözden alınır, ağızdan çıkıp uzağa bırakılır', p, async () => {
-    await dev(p, { cell: 17130, duty: 'trash', set: fit });
-    await until(p, `game.guide.duty.k==='trash'&&game.guide.step&&game.guide.step.cell!==undefined`);
-    await dev(p, { cell: await ev<number>(p, 'game.guide.step.cell') });
-    await until(p, 'game.guide.far<3');
-    await p.keyboard.down('KeyE');
-    await until(p, 'game.self.flags&32768', 14000).finally(() => p.keyboard.up('KeyE'));
-    const g = await ev<number[]>(p, 'game.world.gate(95)');
-    const n = await ev<number>(p, 'game.guide.duty.n');
-    await near(p, g[0]!, g[1]! + 5, g[2]! + 30);
-    await until(p, `game.guide.duty.k!=='trash'||game.guide.duty.n>${n}`, 6000);
-    assert.equal(await ev<number>(p, 'game.self.flags&32768'), 0);
+async function workInColony(page: Page) {
+  await step('waste: picked up at a dirty cell, dropped far outside the entrance', page, async () => {
+    const isCarrying = `game.self.flags&${Flag.cargo}`;
+    await sendDev(page, { cell: MIDDLE_CELL, duty: 'trash', set: FIT });
+    await waitUntil(page, `${hasTask('trash')}&&game.guide.step&&game.guide.step.cell!==undefined`);
+    await sendDev(page, { cell: await evaluate<number>(page, 'game.guide.step.cell') });
+    await waitUntil(page, 'game.guide.far<3');
+    await holdKey(page, 'KeyE', isCarrying, 14_000);
+    const [x, y, z] = await evaluate<[number, number, number]>(page, 'game.world.gate(95)');
+    const loadsBefore = await evaluate<number>(page, 'game.guide.duty.n');
+    await moveTo(page, x, y + 5, z + 30);
+    await waitUntil(page, `game.guide.duty.k!=='trash'||game.guide.duty.n>${loadsBefore}`, 6000);
+    assert.equal(await evaluate<number>(page, isCarrying), 0);
   });
-  await step('yetenek: düzey atlayınca üç seçenekten biri alınır ve göstergeye eklenir', p, async () => {
-    await dev(p, { perk: 1 });
-    await until(p, `document.querySelectorAll('.choice.perk .cc').length===3`);
-    await p.keyboard.press('Digit1');
-    await until(
-      p,
+
+  await step('ability: a new level offers three, the chosen one appears on the display', page, async () => {
+    await sendDev(page, { perk: 1 });
+    await waitUntil(page, `document.querySelectorAll('.choice.perk .cc').length===3`);
+    await page.keyboard.press('Digit1');
+    await waitUntil(
+      page,
       `game.perks.length===1&&document.querySelectorAll('.pk .iw').length===1&&document.querySelector('.choice').hidden`,
     );
   });
-  await step('yarış: ilk halkadan sonra süre işler', p, async () => {
-    const g = await ev<number[]>(p, 'game.world.gate(60)');
-    await near(p, g[0]!, g[1]! + 8, g[2]!);
-    await dev(p, { duty: 'race' });
-    await until(p, `game.guide.duty.k==='race'&&game.guide.rings().length>0`);
-    const r = await ev<number[]>(p, 'game.guide.rings()[0]');
-    await dev(p, { tp: r.slice(0, 3) });
-    await until(p, `document.querySelector('.duty .n').textContent.startsWith('1/6 · ')`, 5000);
+
+  await step('race: the clock runs after the first ring', page, async () => {
+    const [x, y, z] = await evaluate<[number, number, number]>(page, 'game.world.gate(60)');
+    await moveTo(page, x, y + 8, z);
+    await sendDev(page, { duty: 'race' });
+    await waitUntil(page, `${hasTask('race')}&&game.guide.rings().length>0`);
+    const firstRing = await evaluate<number[]>(page, 'game.guide.rings()[0]');
+    await sendDev(page, { tp: firstRing.slice(0, 3) });
+    await waitUntil(page, `document.querySelector('.duty .n').textContent.startsWith('1/6 · ')`, 5000);
   });
-  await step('koloni olayı: duyurulur ve şeritte sayılır', p, async () => {
-    await dev(p, { event: 'flow' });
-    await until(
-      p,
+
+  await step('colony event: is announced and counted in the bar', page, async () => {
+    await sendDev(page, { event: 'flow' });
+    await waitUntil(
+      page,
       `document.querySelector('.fest.f-event')&&!document.querySelector('.evt').hidden&&document.querySelector('.evt .n').textContent.includes('/')`,
-      12000,
+      12_000,
     );
   });
-};
-const prey = async (p: Page) => {
-  await out(p, 100, -300);
-  for (const [k, n, need] of [
-    ['ant', 'karınca', 1],
-    ['lizard', 'kertenkele', 2],
-    ['crab', 'yengeç örümceği', 1],
+}
+
+async function huntSmallAnimals(page: Page) {
+  await flyAboveMeadow(page, 100, -300);
+  for (const [task, animal, hitsNeeded] of [
+    ['ant', 'ant', 1],
+    ['lizard', 'lizard', 2],
+    ['crab', 'crab spider', 1],
   ] as const)
-    await step(`av: ${n} bulunur ve vurulur`, p, () => hunt(p, k, need));
-  await step('a kill never covers the screen', p, async () => {
+    await step(`hunt: the ${animal} is found and hit`, page, () => hunt(page, task, hitsNeeded));
+
+  await step('a kill never covers the screen', page, async () => {
     // the kill marks once shared a class with the death screen
-    await out(p, 100, -300);
-    await ev(
-      p,
-      `(()=>{window.__big=[];window.__end=0;game.net.listen('hit',m=>{if(m.end)window.__end++});const look=()=>{for(const e of document.querySelectorAll('.tick,.num')){const r=e.getBoundingClientRect(),s=getComputedStyle(e);if(s.position==='fixed'||r.width>innerWidth*.3||r.height>innerHeight*.3)window.__big.push(e.className)}requestAnimationFrame(look)};look()})()`,
-    );
-    await dev(p, { beast: Kind.ant, at: [0, -3, -5] });
-    await p.waitForTimeout(500);
-    await dev(p, { slay: Kind.ant });
-    await until(p, `window.__end>0&&document.querySelector('.num.kill')`, 5000);
-    await p.waitForTimeout(600);
-    assert.deepEqual(await ev(p, 'window.__big'), []);
+    await flyAboveMeadow(page, 100, -300);
+    await page.evaluate(() => {
+      const watch = window as any;
+      watch.tooLarge = [];
+      watch.kills = 0;
+      game.net.listen('hit', (message: any) => {
+        if (message.end) watch.kills++;
+      });
+      const look = () => {
+        for (const mark of document.querySelectorAll('.tick,.num')) {
+          const { width, height } = mark.getBoundingClientRect();
+          const isFixed = getComputedStyle(mark).position === 'fixed';
+          if (isFixed || width > innerWidth * 0.3 || height > innerHeight * 0.3) watch.tooLarge.push(mark.className);
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await sendDev(page, { beast: Kind.ant, at: [0, -3, -5] });
+    await page.waitForTimeout(500);
+    await sendDev(page, { slay: Kind.ant });
+    await waitUntil(page, `window.kills>0&&document.querySelector('.num.kill')`, 5000);
+    await page.waitForTimeout(600);
+    assert.deepEqual(await evaluate(page, 'window.tooLarge'), []);
   });
-};
-/** Görevdeki avcının burnunun dibinde durur. */
-const beside = async (p: Page) => {
-  const q = await ev<number[] | null>(
-    p,
-    `(()=>{const S=game.guide.step,s=S&&S.who!==undefined&&game.seen(S.who);return s?[s.x+s.hx*2.4,s.y+1.8,s.z+s.hz*2.4]:S&&S.p?[S.p[0],S.p[1]+3,S.p[2]+4]:null})()`,
-  );
-  if (q) await dev(p, { tp: q, set: { hp: 100, energy: 90 } });
-};
-const duel = async (p: Page) => {
-  await out(p, -780, 280);
-  await step('av: peygamberdevesi bulunur ve vurulur', p, () => hunt(p, 'mantis', 1));
-  await out(p, -780, 280);
-  await step('nişan alınca sıyrılmak hasarı önler ve sayılır', p, async () => {
-    await dev(p, { duty: 'mantis' });
-    await until(p, `game.guide.duty.k==='mantis'&&game.guide.step&&game.guide.step.p`);
-    await ev(p, `(()=>{window.ev=[];for(const k of ['dodge','hurt'])game.net.listen(k,m=>ev.push(k))})()`);
-    let ok = false;
-    for (let i = 0; i < 5 && !ok; i++) {
-      for (let k = 0; k < 30 && !(await ev(p, '!!game.threats.aim')); k++) {
-        await beside(p);
-        await p.waitForTimeout(220);
+}
+
+/** Moves the bee right in front of the hunter of the current task. */
+async function moveInFrontOfHunter(page: Page) {
+  const place = await page.evaluate((): number[] | null => {
+    const taskStep = game.guide.step;
+    const hunter = taskStep?.who !== undefined && game.seen(taskStep.who);
+    if (hunter) return [hunter.x + hunter.hx * 2.4, hunter.y + 1.8, hunter.z + hunter.hz * 2.4];
+    return taskStep?.p ? [taskStep.p[0], taskStep.p[1] + 3, taskStep.p[2] + 4] : null;
+  });
+  if (place) await sendDev(page, { tp: place, set: UNHURT });
+}
+
+async function fightMantis(page: Page) {
+  const isAimedAt = () => evaluate<boolean>(page, '!!game.threats.aim');
+  const wasSeen = (message: 'dodge' | 'hurt') => evaluate<boolean>(page, `seenMessages.includes('${message}')`);
+
+  await flyAboveMeadow(page, -780, 280);
+  await step('hunt: the mantis is found and hit', page, () => hunt(page, 'mantis', 1));
+
+  await flyAboveMeadow(page, -780, 280);
+  await step('slipping away when it aims prevents the damage and counts', page, async () => {
+    await sendDev(page, { duty: 'mantis' });
+    await waitUntil(page, hasTaskWithPlace('mantis'));
+    await page.evaluate(() => {
+      const seenMessages: string[] = [];
+      (window as any).seenMessages = seenMessages;
+      for (const type of ['dodge', 'hurt']) game.net.listen(type, () => seenMessages.push(type));
+    });
+    let hasDodged = false;
+    for (let attempt = 0; attempt < 5 && !hasDodged; attempt++) {
+      for (let i = 0; i < 30 && !(await isAimedAt()); i++) {
+        await moveInFrontOfHunter(page);
+        await page.waitForTimeout(220);
       }
-      await until(p, 'game.threats.aim&&game.threats.aim.s-game.threats.aim.t<0.24&&game.pred.body.dash<=0', 9000);
-      await p.keyboard.press('KeyV');
-      await p.waitForTimeout(500);
-      ok = await ev<boolean>(p, `ev.includes('dodge')`);
+      const isAboutToStrike = 'game.threats.aim&&game.threats.aim.s-game.threats.aim.t<0.24';
+      await waitUntil(page, `${isAboutToStrike}&&game.pred.body.dash<=0`, 9000);
+      await page.keyboard.press('KeyV');
+      await page.waitForTimeout(500);
+      hasDodged = await wasSeen('dodge');
     }
-    assert.ok(ok, 'sıyrılma sayılmadı');
+    assert.ok(hasDodged, 'the dodge did not count');
   });
-  await step('kaçmayan yaralanır', p, async () => {
-    await ev(p, 'ev.length=0');
-    for (let k = 0; k < 40 && !(await ev(p, `ev.includes('hurt')`)); k++) {
-      if (!(await ev(p, '!!game.threats.aim'))) await beside(p);
-      await p.waitForTimeout(250);
+
+  await step('a bee that stays gets hurt', page, async () => {
+    await evaluate(page, 'seenMessages.length=0');
+    for (let i = 0; i < 40 && !(await wasSeen('hurt')); i++) {
+      if (!(await isAimedAt())) await moveInFrontOfHunter(page);
+      await page.waitForTimeout(250);
     }
-    assert.ok(await ev(p, `ev.includes('hurt')`));
+    assert.ok(await wasSeen('hurt'));
   });
-};
-const far = async (p: Page) => {
-  await out(p, -200, 200);
-  await step('çam balı: gövdeye konup içilir', p, async () => {
-    await dev(p, { duty: 'dew', set: { ...fit, nectar: 0, water: 0 } });
-    await until(p, `game.guide.duty.k==='dew'&&game.guide.step&&game.guide.step.p`);
-    const a = await ev<number[]>(p, 'game.guide.duty.at');
-    const T = await ev<number[]>(
-      p,
-      `(()=>{const [x,y,z]=game.guide.duty.at,t=game.world.trees.filter(t=>t.pine).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];return [t.x,t.z]})()`,
-    );
-    const dx = a[0]! - T[0]!;
-    const dz = a[2]! - T[1]!;
-    const l = Math.hypot(dx, dz) || 1;
-    await dev(p, { tp: [a[0]! + (dx / l) * 9, a[1], a[2]! + (dz / l) * 9] });
-    await p.waitForTimeout(250);
-    await aimAt(p);
-    await p.keyboard.down('KeyE');
-    await until(p, `game.guide.duty.k!=='dew'||game.guide.duty.n>0.05`, 12000).finally(() => p.keyboard.up('KeyE'));
+}
+
+async function travelFar(page: Page) {
+  await flyAboveMeadow(page, -200, 200);
+
+  await step('pine honeydew: lands on the trunk and drinks', page, async () => {
+    const DISTANCE_FROM_SPOT = 9;
+    await sendDev(page, { duty: 'dew', set: { ...FIT, nectar: 0, water: 0 } });
+    await waitUntil(page, hasTaskWithPlace('dew'));
+    const { spot, trunk } = await page.evaluate(() => {
+      const [x, y, z] = game.guide.duty.at as [number, number, number];
+      const distanceTo = (tree: any) => Math.hypot(tree.x - x, tree.z - z);
+      const pines = game.world.trees.filter((tree: any) => tree.pine);
+      const nearest = pines.sort((a: any, b: any) => distanceTo(a) - distanceTo(b))[0];
+      return { spot: { x, y, z }, trunk: { x: nearest.x as number, z: nearest.z as number } };
+    });
+    const outX = spot.x - trunk.x;
+    const outZ = spot.z - trunk.z;
+    const length = Math.hypot(outX, outZ) || 1;
+    await sendDev(page, {
+      tp: [spot.x + (outX / length) * DISTANCE_FROM_SPOT, spot.y, spot.z + (outZ / length) * DISTANCE_FROM_SPOT],
+    });
+    await page.waitForTimeout(250);
+    await lookAtTaskPlace(page);
+    await holdKey(page, 'KeyE', `game.guide.duty.k!=='dew'||game.guide.duty.n>0.05`, 12_000);
   });
-  await step('sefer: uzak tarlada yük alınır, eve dönünce biter', p, async () => {
-    await dev(p, { duty: 'trip', set: { ...fit, nectar: 0 } });
-    await until(p, `game.guide.duty.k==='trip'&&game.guide.duty.at`);
-    const a = await ev<number[]>(p, 'game.guide.duty.at');
-    await dev(p, { tp: [a[0], a[1]! + 10, a[2]] });
-    await until(p, 'game.guide.duty.n>=1&&game.guide.step.flower!==undefined', 6000);
-    for (let k = 0; k < 14 && (await ev<number>(p, 'game.guide.duty.n')) < 2; k++) {
-      // every flower: fly there, land, drink, let go
-      const id = await ev<number>(p, 'game.guide.step.flower');
-      const f = await ev<number[]>(p, `(()=>{const f=game.world.flowers[${id}];return [f.x,f.y,f.z]})()`);
-      await dev(p, { tp: [f[0]!, f[1]! + 6, f[2]! + 6], set: { energy: 90, hp: 100 } });
-      await p.waitForTimeout(200);
-      await aimAt(p);
-      await p.keyboard.down('KeyE');
-      await until(p, `game.self.mode===${Mode.walk}&&game.self.hint>1`, 6000)
-        .then(() => until(p, 'game.guide.duty.n>=2||game.self.hint===0', 6000))
-        .catch(() => {})
-        .finally(() => p.keyboard.up('KeyE'));
-    }
-    assert.ok((await ev<number>(p, 'game.guide.duty.n')) >= 2, 'load not collected');
-    await dev(p, { cell: 17130 });
-    await until(p, `document.querySelector('.fest.f-done')||game.guide.duty.k!=='trip'`, 6000);
+
+  await step('expedition: loads up in a distant field and ends at home', page, async () => {
+    const LOADED = 2;
+    const progress = () => evaluate<number>(page, 'game.guide.duty.n');
+    await sendDev(page, { duty: 'trip', set: { ...FIT, nectar: 0 } });
+    await waitUntil(page, `${hasTask('trip')}&&game.guide.duty.at`);
+    const [x, y, z] = await evaluate<[number, number, number]>(page, 'game.guide.duty.at');
+    await sendDev(page, { tp: [x, y + 10, z] });
+    await waitUntil(page, 'game.guide.duty.n>=1&&game.guide.step.flower!==undefined', 6000);
+    for (let i = 0; i < 14 && (await progress()) < LOADED; i++) await drinkFromTaskFlower(page);
+    assert.ok((await progress()) >= LOADED, 'load not collected');
+    await sendDev(page, { cell: MIDDLE_CELL });
+    await waitUntil(page, `document.querySelector('.fest.f-done')||game.guide.duty.k!=='trip'`, 6000);
   });
-};
-const D = { width: 960, height: 540 };
-const pages = await Promise.all([open(D), open(D), open(D), open(D)]);
-await Promise.all([work(pages[0]!), prey(pages[1]!), duel(pages[2]!), far(pages[3]!)]);
-const bad = [...new Set(errs.flat())];
-if (bad.length) {
-  failed++;
-  console.log('KONSOL', bad.slice(0, 5).join('\n'));
-} else console.log('✔ konsol temiz');
-await b.close();
-await S.close();
-console.log(failed ? `${failed} ADIM KALDI` : 'GEÇTİ', Math.round((Date.now() - T0) / 1000), 'sn');
-process.exit(failed ? 1 : 0);
+}
+
+/** Flies to the flower of the current task, lands, drinks and lets go. */
+async function drinkFromTaskFlower(page: Page) {
+  const flower = await page.evaluate(() => {
+    const { x, y, z } = game.world.flowers[game.guide.step.flower];
+    return { x, y, z } as { x: number; y: number; z: number };
+  });
+  await sendDev(page, { tp: [flower.x, flower.y + 6, flower.z + 6], set: UNHURT });
+  await page.waitForTimeout(200);
+  await lookAtTaskPlace(page);
+  await page.keyboard.down('KeyE');
+  try {
+    await waitUntil(page, `${inMode(Mode.walk)}&&game.self.hint>1`, 6000);
+    await waitUntil(page, 'game.guide.duty.n>=2||game.self.hint===0', 6000);
+  } catch {
+    // a flower may be empty or hard to reach: the next one is tried
+  } finally {
+    await page.keyboard.up('KeyE');
+  }
+}
+
+const [worker, hunter, fighter, traveller] = (await Promise.all(
+  Array.from({ length: 4 }, () => testGame.openFitPlayer(DESKTOP)),
+)) as [Page, Page, Page, Page];
+await Promise.all([workInColony(worker), huntSmallAnimals(hunter), fightMantis(fighter), travelFar(traveller)]);
+report.checkConsole(testGame.consoleErrors());
+await testGame.close();
+report.finish();

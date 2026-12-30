@@ -1,4 +1,4 @@
-// Oyun kuralları: kota, ısı topu, dans, kayıt, kopma, yaralanma ve ağ. Hepsi hızlandırılmış gerçek döngüde.
+// Rules of the game: quota, heat ball, dance, saving, lost connections, injuries and webs, all in the real game loop at high speed.
 
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Brain } from '../../server/bots.ts';
+import type { Ent } from '../../server/ent.ts';
+import type { Game } from '../../server/game.ts';
 import { cleanName } from '../../server/names.ts';
 import { Store } from '../../server/persist.ts';
 import { Act, Hint, Mode } from '../../shared/actions.ts';
@@ -13,59 +15,102 @@ import { Btn, hornetCap, Kind } from '../../shared/constants.ts';
 import { DANCE } from '../../shared/move.ts';
 import { bearing, sunDir } from '../../shared/seasons.ts';
 import { HIVE } from '../../shared/world.ts';
-import { Player, run, world } from './helpers.ts';
+import { advance, combCell, createGame, MIDDLE_CELL, Player } from './helpers.ts';
 
-test('eşek arısı kotası aşılamaz; dolunca botlar arı sayısını tamamlar', () => {
-  const g = world({ bees: 28, hornets: true });
-  const P = Array.from({ length: 12 }, () => new Player(g).join({ kind: 1 }));
-  const ok = P.filter((p) => p.c.ent);
-  const no = P.filter((p) => p.last('quota'));
-  assert.equal(ok.length, hornetCap(28));
-  assert.equal(ok.length, 4);
-  assert.equal(no.length, 8);
-  run(g, 6);
-  const bees = g.count2(Kind.bee);
+const DEGREES = 57.3;
+const distanceBetween = (a: Ent['body'], b: Ent['body']) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+test('the quota of hornets cannot be exceeded; when it is full, bots keep up the number of bees', () => {
+  const game = createGame({ bees: 28, hornets: true });
+  const players = Array.from({ length: 12 }, () => new Player(game).join({ kind: Kind.hornet }));
+  const accepted = players.filter((player) => player.client.ent);
+  const rejected = players.filter((player) => player.lastMessage('quota'));
+  assert.equal(accepted.length, hornetCap(28));
+  assert.equal(accepted.length, 4);
+  assert.equal(rejected.length, 8);
+  advance(game, 6);
+  const bees = game.count2(Kind.bee);
   assert.ok(bees >= 28);
-  assert.ok(g.hornetPlayers <= Math.floor(bees / 7));
-  assert.equal(g.count2(Kind.hornet), 4, 'bot eşek arıları oyunculara yer açtı');
-  ok[0]!.leave();
-  run(g, 65);
-  no[0]!.join({ kind: 1 });
-  assert.ok(no[0]!.c.ent, 'yer açılınca girilebiliyor');
+  assert.ok(game.hornetPlayers <= Math.floor(bees / 7));
+  assert.equal(game.count2(Kind.hornet), 4, 'bot hornets made room for the players');
+  accepted[0]!.leave();
+  advance(game, 65);
+  rejected[0]!.join({ kind: Kind.hornet });
+  assert.ok(rejected[0]!.client.ent, 'a free place can be taken');
 });
 
-for (const [n, dies] of [
+for (const [count, kills] of [
   [7, false],
   [8, true],
 ] as const)
-  test(`ısı topu: ${n} arı ${dies ? 'öldürür' : 'öldüremez'}`, () => {
-    const g = world({ bees: n });
-    const h = g.spawn(Kind.hornet);
-    h.bot = new Brain(g, h, 'idle');
-    Object.assign(h.body, { x: 60, y: g.world.height(60, -400) + 60, z: -400, mode: Mode.fly });
-    const bees = g.ents.filter((e) => e.isBee).slice(0, n);
-    for (const b of bees) {
-      b.energy = 100;
-      Object.assign(b.body, { x: h.body.x + 1, y: h.body.y, z: h.body.z, mode: Mode.fly });
-      g.combat.cling(b, h);
+  test(`heat ball: ${count} bees ${kills ? 'kill' : 'cannot kill'} a hornet`, () => {
+    const game = createGame({ bees: count });
+    const hornet = game.spawn(Kind.hornet);
+    hornet.bot = new Brain(game, hornet, 'idle');
+    Object.assign(hornet.body, { x: 60, y: game.world.height(60, -400) + 60, z: -400, mode: Mode.fly });
+    const bees = game.ents.filter((entity) => entity.isBee).slice(0, count);
+    for (const bee of bees) {
+      bee.energy = 100;
+      Object.assign(bee.body, { x: hornet.body.x + 1, y: hornet.body.y, z: hornet.body.z, mode: Mode.fly });
+      game.combat.cling(bee, hornet);
     }
-    let top = 0;
-    const t = run(g, 110, [], () => {
-      h.energy = 90;
-      for (const b of bees) b.energy = Math.max(b.energy, 60);
-      top = Math.max(top, h.core);
-      return !h.alive;
+    let highest = 0;
+    const seconds = advance(game, 110, [], () => {
+      hornet.energy = 90;
+      for (const bee of bees) bee.energy = Math.max(bee.energy, 60);
+      highest = Math.max(highest, hornet.core);
+      return !hornet.alive;
     });
-    assert.equal(!h.alive, dies, `en yüksek göğüs ısısı ${top.toFixed(2)} °C, ${t.toFixed(0)} sn`);
-    if (dies) assert.equal(h.cause, 'ball');
-    else assert.ok(top < 44 && h.clingers.size === n);
+    assert.equal(!hornet.alive, kills, `highest chest temperature ${highest.toFixed(2)} °C, ${seconds.toFixed(0)} s`);
+    if (kills) assert.equal(hornet.cause, 'ball');
+    else assert.ok(highest < 44 && hornet.clingers.size === count);
   });
 
-test('dans yönü ve uzaklığı 10° ve %10 içinde doğru', () => {
-  const g = world();
-  const p = new Player(g).join();
-  let worst = 0;
-  let worstD = 0;
+/** Lets a player dance for a site and reads direction and distance the way a watching bee does. */
+function measureDance(game: Game, player: Player, side: number, x: number, z: number) {
+  const bee = player.entity;
+  const { body } = bee;
+  game.stand(bee, game.world.cell(combCell(side, 40, 30)));
+  bee.site = { x, z, sp: 0, q: 9 };
+  bee.setAct(Act.none);
+  player.input = { wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 };
+  advance(game, 0.2, [player]);
+  player.input.btn = Btn.dance;
+  advance(game, 0.1, [player]);
+  player.input.btn = 0;
+  assert.equal(body.mode, Mode.dance);
+
+  // the angle is read from the real movement in the straight run: clockwise from the top, seen from outside the comb
+  const runSeconds = body.vz;
+  const face = body.nx;
+  advance(game, 0.15, [player]);
+  const startY = body.y;
+  const startZ = body.z;
+  advance(game, runSeconds * 0.7, [player]);
+  const toTheRight = -(body.z - startZ) * face;
+  const danceAngle = Math.atan2(toTheRight, body.y - startY);
+  const sun = sunDir(game.sky.cal.day);
+  const direction = danceAngle + bearing(sun[0], sun[2]);
+  const expectedDirection = bearing(x - HIVE.x, z - HIVE.z);
+  const turn = direction - expectedDirection;
+  const distance = Math.hypot(x - HIVE.x, z - HIVE.z);
+  assert.equal(body.mode, Mode.dance);
+
+  player.input.btn = Btn.up;
+  advance(game, 0.1, [player]);
+  player.input.btn = 0;
+  assert.notEqual(body.mode, Mode.dance);
+  return {
+    directionError: Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) * DEGREES,
+    distanceError: Math.abs(DANCE.dist(runSeconds) - distance) / distance,
+  };
+}
+
+test('direction and distance of the dance are right within 10° and 10%', () => {
+  const game = createGame();
+  const player = new Player(game).join();
+  let worstDirection = 0;
+  let worstDistance = 0;
   for (const [x, z] of [
     [-780, 280],
     [720, -160],
@@ -75,271 +120,261 @@ test('dans yönü ve uzaklığı 10° ve %10 içinde doğru', () => {
     [950, 700],
   ] as const)
     for (const side of [2, 3]) {
-      const e = p.ent;
-      const b = e.body;
-      g.stand(e, g.world.cell(side * 4800 + 40 * 60 + 30));
-      e.site = { x, z, sp: 0, q: 9 };
-      e.setAct(Act.none);
-      p.input = { wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 };
-      run(g, 0.2, [p]);
-      p.input.btn = Btn.dance;
-      run(g, 0.1, [p]);
-      p.input.btn = 0;
-      assert.equal(b.mode, Mode.dance);
-      const T = b.vz;
-      const face = b.nx;
-      // düz koşudaki gerçek yer değişiminden okunan açı: yüze dışarıdan bakan için yukarıdan saat yönünde
-      run(g, 0.15, [p]);
-      const y0 = b.y;
-      const z0 = b.z;
-      run(g, T * 0.7, [p]);
-      const right = -(b.z - z0) * face;
-      const read = Math.atan2(right, b.y - y0);
-      const sun = sunDir(g.sky.cal.day);
-      const dir = read + bearing(sun[0], sun[2]);
-      const want = bearing(x - HIVE.x, z - HIVE.z);
-      const err = Math.abs(Math.atan2(Math.sin(dir - want), Math.cos(dir - want))) * 57.3;
-      const dist = Math.hypot(x - HIVE.x, z - HIVE.z);
-      worst = Math.max(worst, err);
-      worstD = Math.max(worstD, Math.abs(DANCE.dist(T) - dist) / dist);
-      const wide = b.mode;
-      assert.equal(wide, Mode.dance);
-      p.input.btn = Btn.up;
-      run(g, 0.1, [p]);
-      p.input.btn = 0;
-      assert.notEqual(b.mode, Mode.dance);
+      const { directionError, distanceError } = measureDance(game, player, side, x, z);
+      worstDirection = Math.max(worstDirection, directionError);
+      worstDistance = Math.max(worstDistance, distanceError);
     }
-  assert.ok(worst <= 10, `en büyük yön hatası ${worst.toFixed(1)}°`);
-  assert.ok(worstD <= 0.1, `uzaklık hatası %${(worstD * 100).toFixed(0)}`);
+  assert.ok(worstDirection <= 10, `largest error of the direction ${worstDirection.toFixed(1)}°`);
+  assert.ok(worstDistance <= 0.1, `error of the distance ${(worstDistance * 100).toFixed(0)}%`);
 });
 
-test('izleyen oyuncu dansın anlattığı yeri öğrenir', () => {
-  const g = world();
-  const a = new Player(g).join({ name: 'Dansçı' });
-  const b = new Player(g).join({ name: 'İzleyen' });
-  const c = 2 * 4800 + 40 * 60 + 30;
-  g.stand(a.ent, g.world.cell(c));
-  g.stand(b.ent, g.world.cell(c + 4));
-  a.ent.site = { x: 720, z: -160, sp: 2, q: 9 };
-  run(g, 0.2, [a, b]);
-  a.input.btn = Btn.dance;
-  run(g, 0.1, [a, b]);
-  a.input.btn = 0;
-  run(g, 9, [a, b]);
-  const m = b.last('dance');
-  assert.ok(m, 'izleyene haber geldi');
-  assert.equal(m.x, 720);
-  assert.equal(m.by, 'Dansçı');
-  assert.ok(a.ent.xp.forager > 3);
+test('a player who watches a dance learns the place it tells about', () => {
+  const game = createGame();
+  const dancer = new Player(game).join({ name: 'Dancer' });
+  const watcher = new Player(game).join({ name: 'Watcher' });
+  game.stand(dancer.entity, game.world.cell(MIDDLE_CELL));
+  game.stand(watcher.entity, game.world.cell(MIDDLE_CELL + 4));
+  dancer.entity.site = { x: 720, z: -160, sp: 2, q: 9 };
+  advance(game, 0.2, [dancer, watcher]);
+  dancer.input.btn = Btn.dance;
+  advance(game, 0.1, [dancer, watcher]);
+  dancer.input.btn = 0;
+  advance(game, 9, [dancer, watcher]);
+  const message = watcher.lastMessage('dance');
+  assert.ok(message, 'the watcher was told');
+  assert.equal(message.x, 720);
+  assert.equal(message.by, 'Dancer');
+  assert.ok(dancer.entity.xp.forager > 3);
 });
 
-test('sunucu yeniden başlayınca oyuncu ve koloni kaldığı yerden sürer', () => {
+test('after a restart of the server, player and colony go on where they were', () => {
+  const NAME = 'Zoë';
   const file = join(tmpdir(), `colonyte-${process.pid}.db`);
-  let s = new Store(file);
-  const g = world({ store: s });
-  const p = new Player(g).join({ name: 'Kalıcı' });
-  const e = p.ent;
-  run(g, 1, [p]);
-  g.stand(e, g.world.cell(12000));
-  Object.assign(e, { age: 17.25, nectar: 0.6, wear: 0.31, trait: 'wise' });
-  e.xp.builder = 77;
-  g.count(e, 'flowers', 41);
-  run(g, 20, [p]);
-  g.saveAll();
-  const honey = g.colony.honey;
-  const pop = g.colony.pop;
-  const age = e.age;
-  g.stop();
-  s.close();
-  s = new Store(file);
-  const g2 = world({ store: s });
-  const q = new Player(g2).join({ token: p.token, name: '' });
-  const f = q.ent;
-  assert.equal(g2.colony.honey, honey);
-  assert.ok(Math.abs(g2.colony.pop - pop) < 1e-6);
-  assert.equal(q.token, p.token);
-  assert.equal(f.name, 'Kalıcı');
-  assert.ok(Math.abs(f.age - age) < 1e-9);
-  assert.equal(f.xp.builder, 77);
-  assert.equal(f.stat.flowers, 41);
-  assert.equal(f.trait, 'wise');
-  assert.ok(f.inside > 0.5, 'kovanda uyanır');
-  s.close();
-  for (const x of ['', '-wal', '-shm']) rmSync(file + x, { force: true });
+  const firstStore = new Store(file);
+  const firstGame = createGame({ store: firstStore });
+  const player = new Player(firstGame).join({ name: NAME });
+  const bee = player.entity;
+  advance(firstGame, 1, [player]);
+  firstGame.stand(bee, firstGame.world.cell(12000));
+  Object.assign(bee, { age: 17.25, nectar: 0.6, wear: 0.31, trait: 'wise' });
+  bee.xp.builder = 77;
+  firstGame.count(bee, 'flowers', 41);
+  advance(firstGame, 20, [player]);
+  firstGame.saveAll();
+  const { honey, pop } = firstGame.colony;
+  const age = bee.age;
+  firstGame.stop();
+  firstStore.close();
+
+  const secondStore = new Store(file);
+  const secondGame = createGame({ store: secondStore });
+  const returned = new Player(secondGame).join({ token: player.token, name: '' });
+  const sameBee = returned.entity;
+  assert.equal(secondGame.colony.honey, honey);
+  assert.ok(Math.abs(secondGame.colony.pop - pop) < 1e-6);
+  assert.equal(returned.token, player.token);
+  assert.equal(sameBee.name, NAME);
+  assert.ok(Math.abs(sameBee.age - age) < 1e-9);
+  assert.equal(sameBee.xp.builder, 77);
+  assert.equal(sameBee.stat.flowers, 41);
+  assert.equal(sameBee.trait, 'wise');
+  assert.ok(sameBee.inside > 0.5, 'wakes up in the hive');
+  secondStore.close();
+  for (const suffix of ['', '-wal', '-shm']) rmSync(file + suffix, { force: true });
 });
 
-test('sunucu güncellenince uçan oyuncu bulunduğu yerden sürer, geç dönen kovanda uyanır', () => {
+test('after an update of the server a flying player goes on in place, a late one wakes up in the hive', () => {
   const store = new Store(':memory:');
-  const g = world({ store });
-  const p = new Player(g).join({ name: 'Göçmen' });
-  Object.assign(p.ent.body, { x: 300, y: 80, z: 120, mode: Mode.fly, nx: 0, ny: 1, nz: 0 });
-  p.ent.nectar = 0.6;
-  p.ent.energy = 70;
-  p.ent.heat = 36;
-  run(g, 0.2, [p]);
-  const b = { ...p.ent.body };
-  const token = p.token;
-  g.stop();
-  g.saveAll(true);
-  p.leave();
-  const g2 = world({ store });
-  const q = new Player(g2).join({ name: 'Göçmen', token });
-  assert.ok(Math.hypot(q.ent.body.x - b.x, q.ent.body.y - b.y, q.ent.body.z - b.z) < 0.01, 'yer korunmadı');
-  assert.equal(q.ent.body.mode, Mode.fly);
-  assert.ok(Math.abs(q.ent.nectar - 0.6) < 0.01);
-  g2.stop();
-  g2.saveAll(true);
-  q.leave();
-  const pr = store.get(token)!;
-  pr.meta.at!.t -= 1e6;
-  store.put(token, pr);
-  const g3 = world({ store });
-  const r = new Player(g3).join({ name: 'Göçmen', token });
-  assert.ok(Math.hypot(r.ent.body.x - b.x, r.ent.body.z - b.z) > 100, 'geç dönen kovanda olmalı');
-  assert.equal(r.ent.body.mode, Mode.walk);
-  g3.stop();
-});
-test('dışarıda kopan oyuncu 60 sn içinde eve döner; aynı anahtarla bıraktığı arıya kavuşur', () => {
-  const g = world({ bees: 4 });
-  const p = new Player(g).join();
-  g.emerge(p.ent);
-  Object.assign(p.ent.body, { mode: Mode.fly, x: 120, y: 90, z: -420 });
-  p.ent.energy = 90;
-  p.ent.heat = 37;
-  run(g, 1, [p]);
-  const id = p.ent.id;
-  const e = p.ent;
-  p.leave();
-  run(g, 3);
-  assert.ok(g.byId.has(id), 'hâlâ dünyada');
-  const q = new Player(g).join({ token: p.token });
-  assert.equal(q.ent.id, id, 'kısa kopmada aynı beden');
-  q.leave();
-  const t = run(g, 61, [], () => e.gone);
-  assert.ok(e.gone && t < 60.5, `${t.toFixed(0)} sn`);
-  const age = e.age;
-  const r = new Player(g).join({ token: p.token });
-  assert.notEqual(r.ent.id, id);
-  assert.ok(Math.abs(r.ent.age - age) < 1e-6, 'çevrimdışıyken yaşlanmaz');
-  assert.ok(r.ent.inside > 0.5);
+  const name = 'Traveller';
+  const stopForUpdate = (game: Game, player: Player) => {
+    game.stop();
+    game.saveAll(true);
+    player.leave();
+  };
+  const firstGame = createGame({ store });
+  const player = new Player(firstGame).join({ name });
+  Object.assign(player.entity.body, { x: 300, y: 80, z: 120, mode: Mode.fly, nx: 0, ny: 1, nz: 0 });
+  Object.assign(player.entity, { nectar: 0.6, energy: 70, heat: 36 });
+  advance(firstGame, 0.2, [player]);
+  const lastPlace = { ...player.entity.body };
+  const { token } = player;
+  stopForUpdate(firstGame, player);
+
+  const secondGame = createGame({ store });
+  const returned = new Player(secondGame).join({ name, token });
+  assert.ok(distanceBetween(returned.entity.body, lastPlace) < 0.01, 'the place was not kept');
+  assert.equal(returned.entity.body.mode, Mode.fly);
+  assert.ok(Math.abs(returned.entity.nectar - 0.6) < 0.01);
+  stopForUpdate(secondGame, returned);
+
+  const profile = store.get(token)!;
+  profile.meta.at!.t -= 1e6;
+  store.put(token, profile);
+  const thirdGame = createGame({ store });
+  const late = new Player(thirdGame).join({ name, token });
+  const { x, z, mode } = late.entity.body;
+  assert.ok(Math.hypot(x - lastPlace.x, z - lastPlace.z) > 100, 'a late player belongs in the hive');
+  assert.equal(mode, Mode.walk);
+  thirdGame.stop();
 });
 
-test('yaralı arı kurtarılabilir; kurtarılmazsa 60 sn sonra ölür, kart ve kalıtımla yeniden doğar', () => {
-  const g = world();
-  const a = new Player(g).join({ name: 'Yaralı' });
-  const b = new Player(g).join({ name: 'Kurtaran' });
-  const c = 2 * 4800 + 40 * 60 + 30;
-  const W = g.world;
-  g.stand(a.ent, W.cell(c));
-  g.stand(b.ent, W.cell(c + 2));
-  g.combat.hurt(a.ent, 500, null, 'hornet');
-  assert.equal(a.ent.body.mode, Mode.down);
-  assert.ok(a.last('down') || run(g, 0.2, [a, b]) >= 0);
-  b.input.btn = Btn.use;
-  run(g, 6, [a, b], () => a.ent.hp > 0);
-  assert.ok(a.ent.hp > 0, 'kurtarıldı');
-  assert.equal(b.ent.stat.rescue, 1);
-  a.ent.xp.forager = 80;
-  a.ent.xp.nurse = 40;
-  b.input.btn = 0;
-  Object.assign(b.ent.body, { mode: Mode.fly, x: 300, z: -300, y: 100 });
-  g.combat.hurt(a.ent, 500, null, 'frog');
-  const e = a.ent;
-  const t = run(g, 62, [a], () => !e.alive);
-  assert.ok(!e.alive && Math.abs(t - 60) < 1, `${t.toFixed(1)} sn`);
-  run(g, 0.2, [a]);
-  const card = a.last('death').card;
+test('a player who drops out outside flies home within 60 s; the same token brings the bee back', () => {
+  const game = createGame({ bees: 4 });
+  const player = new Player(game).join();
+  const bee = player.entity;
+  game.emerge(bee);
+  Object.assign(bee.body, { mode: Mode.fly, x: 120, y: 90, z: -420 });
+  bee.energy = 90;
+  bee.heat = 37;
+  advance(game, 1, [player]);
+  const { id } = bee;
+  player.leave();
+  advance(game, 3);
+  assert.ok(game.byId.has(id), 'still in the world');
+  const quickReturn = new Player(game).join({ token: player.token });
+  assert.equal(quickReturn.entity.id, id, 'the same body after a short break');
+
+  quickReturn.leave();
+  const seconds = advance(game, 61, [], () => bee.gone);
+  assert.ok(bee.gone && seconds < 60.5, `${seconds.toFixed(0)} s`);
+  const { age } = bee;
+  const lateReturn = new Player(game).join({ token: player.token });
+  assert.notEqual(lateReturn.entity.id, id);
+  assert.ok(Math.abs(lateReturn.entity.age - age) < 1e-6, 'does not age while offline');
+  assert.ok(lateReturn.entity.inside > 0.5);
+});
+
+test('a hurt bee can be saved; otherwise it dies after 60 s and is born again with a card and an inheritance', () => {
+  const game = createGame();
+  const victim = new Player(game).join({ name: 'Victim' });
+  const rescuer = new Player(game).join({ name: 'Rescuer' });
+  const firstBee = victim.entity;
+  game.stand(firstBee, game.world.cell(MIDDLE_CELL));
+  game.stand(rescuer.entity, game.world.cell(MIDDLE_CELL + 2));
+  game.combat.hurt(firstBee, 500, null, 'hornet');
+  assert.equal(firstBee.body.mode, Mode.down);
+  rescuer.input.btn = Btn.use;
+  advance(game, 6, [victim, rescuer], () => firstBee.hp > 0);
+  assert.ok(victim.lastMessage('down'), 'the player was told');
+  assert.ok(firstBee.hp > 0, 'saved');
+  assert.equal(rescuer.entity.stat.rescue, 1);
+
+  firstBee.xp.forager = 80;
+  firstBee.xp.nurse = 40;
+  rescuer.input.btn = 0;
+  Object.assign(rescuer.entity.body, { mode: Mode.fly, x: 300, z: -300, y: 100 });
+  game.combat.hurt(firstBee, 500, null, 'frog');
+  const seconds = advance(game, 62, [victim], () => !firstBee.alive);
+  assert.ok(!firstBee.alive && Math.abs(seconds - 60) < 1, `${seconds.toFixed(1)} s`);
+  advance(game, 0.2, [victim]);
+  const { card } = victim.lastMessage('death');
   assert.equal(card.cause, 'frog');
   assert.equal(card.rescues, 0);
-  g.message(a.c, { t: 'reborn', trait: 'crop' });
-  assert.notEqual(a.ent, e);
-  assert.equal(a.ent.trait, 'crop');
-  assert.equal(a.ent.xp.forager >= 20 && a.ent.xp.forager < 24, true);
-  assert.equal(a.ent.body.mode, Mode.cell);
-  assert.ok(a.ent.age < 0.01);
+
+  game.message(victim.client, { t: 'reborn', trait: 'crop' });
+  const secondBee = victim.entity;
+  assert.notEqual(secondBee, firstBee);
+  assert.equal(secondBee.trait, 'crop');
+  assert.equal(secondBee.xp.forager >= 20 && secondBee.xp.forager < 24, true);
+  assert.equal(secondBee.body.mode, Mode.cell);
+  assert.ok(secondBee.age < 0.01);
 });
 
-test('hücreden çıkış, ilk besin ve ilk temizlik üç dakikadan kısa sürer', () => {
-  const g = world({ bees: 28, seed: 9 });
-  const p = new Player(g).join();
-  p.input.btn = Btn.use;
-  let t = run(g, 9, [p], () => p.ent.body.mode === Mode.walk);
-  assert.ok(t < 8, `çıkış ${t.toFixed(1)} sn`);
-  assert.equal(p.ent.duty!.k, 'ask');
-  p.input.btn = 0;
-  let asked = 0;
-  t = run(g, 40, [p], () => {
-    const e = p.ent;
-    const n = g.ents.find((x) => x.bot?.greet === e);
-    if (n && e.duty!.k === 'ask') {
-      const b = e.body;
-      const y = n.body.y - b.y;
-      const z = n.body.z - b.z;
-      const d = Math.hypot(y, z) || 1;
-      p.input.wy = (y / d) * 0.2;
-      p.input.wz = (z / d) * 0.2;
-      p.input.btn = e.hint === Hint.ask ? Btn.use : 0;
-      if (e.hint === Hint.ask) {
-        asked++;
-        p.input.wy = p.input.wz = 0;
-      }
+test('leaving the cell, the first meal and the first cleaning take less than three minutes', () => {
+  const WALKING_PACE = 0.2;
+  const game = createGame({ bees: 28, seed: 9 });
+  const player = new Player(game).join();
+  const { input, entity: bee } = player;
+  input.btn = Btn.use;
+  const secondsToLeave = advance(game, 9, [player], () => bee.body.mode === Mode.walk);
+  assert.ok(secondsToLeave < 8, `left the cell after ${secondsToLeave.toFixed(1)} s`);
+  assert.equal(bee.duty!.k, 'ask');
+
+  input.btn = 0;
+  let ticksAsking = 0;
+  const walkToNurseAndAsk = () => {
+    const nurse = game.ents.find((other) => other.bot?.greet === bee);
+    if (!nurse || bee.duty!.k !== 'ask') return;
+    if (bee.hint === Hint.ask) {
+      ticksAsking++;
+      Object.assign(input, { btn: Btn.use, wy: 0, wz: 0 });
+      return;
     }
-    return e.duty!.k !== 'ask';
+    const y = nurse.body.y - bee.body.y;
+    const z = nurse.body.z - bee.body.z;
+    const distance = Math.hypot(y, z) || 1;
+    Object.assign(input, { btn: 0, wy: (y / distance) * WALKING_PACE, wz: (z / distance) * WALKING_PACE });
+  };
+  const secondsToEat = advance(game, 40, [player], () => {
+    walkToNurseAndAsk();
+    return bee.duty!.k !== 'ask';
   });
-  assert.equal(p.ent.duty!.k, 'clean', `bakıcıdan besin alındı mı (ipucu ${asked} tik)`);
-  p.auto('cleaner');
-  t += run(g, 60, [p], () => p.ent.duty!.k === 'feed');
-  assert.equal(p.ent.duty!.k, 'feed');
-  assert.ok(t < 100, `${t.toFixed(0)} sn`);
+  assert.equal(bee.duty!.k, 'clean', `got food from the nurse? (asked for ${ticksAsking} ticks)`);
+
+  player.playAs('cleaner');
+  const secondsToClean = advance(game, 60, [player], () => bee.duty!.k === 'feed');
+  assert.equal(bee.duty!.k, 'feed');
+  const seconds = secondsToEat + secondsToClean;
+  assert.ok(seconds < 100, `${seconds.toFixed(0)} s`);
 });
 
-test('örümcek ağına yakalanan arı çırpınarak kurtulur', () => {
-  const g = world();
-  const p = new Player(g).join();
-  const w = g.world.webs[0]!;
-  const e = p.ent;
-  g.emerge(e);
-  e.heat = 38;
-  Object.assign(e.body, { mode: Mode.fly, x: w.x + w.nx * 0.4, y: w.y, z: w.z + w.nz * 0.4, air: 1 });
-  run(g, 0.2, [p]);
-  assert.equal(e.body.mode, Mode.held);
-  assert.ok(p.last('web'));
-  let k = 0;
-  const t = run(g, 14, [p], () => {
-    p.input.btn = k++ % 6 < 3 ? Btn.up : 0;
-    return e.body.mode === Mode.fly;
+test('a bee caught in a spider web breaks free by struggling', () => {
+  const game = createGame();
+  const player = new Player(game).join();
+  const web = game.world.webs[0]!;
+  const bee = player.entity;
+  game.emerge(bee);
+  bee.heat = 38;
+  Object.assign(bee.body, {
+    mode: Mode.fly,
+    x: web.x + web.nx * 0.4,
+    y: web.y,
+    z: web.z + web.nz * 0.4,
+    air: 1,
   });
-  assert.equal(e.body.mode, Mode.fly);
-  assert.ok(t > 1.5 && t < 9, `${t.toFixed(1)} sn`);
+  advance(game, 0.2, [player]);
+  assert.equal(bee.body.mode, Mode.held);
+  assert.ok(player.lastMessage('web'));
+  let tick = 0;
+  const seconds = advance(game, 14, [player], () => {
+    const isKeyDown = tick % 6 < 3;
+    player.input.btn = isKeyDown ? Btn.up : 0;
+    tick++;
+    return bee.body.mode === Mode.fly;
+  });
+  assert.equal(bee.body.mode, Mode.fly);
+  assert.ok(seconds > 1.5 && seconds < 9, `${seconds.toFixed(1)} s`);
 });
 
-test('kurtarma kodu başka cihazda aynı ömrü açar, eski anahtarı geçersiz kılar', () => {
-  const g = world();
-  const p = new Player(g).join({ name: 'Gezgin' });
-  g.emerge(p.ent);
-  p.ent.age = 9;
-  run(g, 6, [p]);
-  g.message(p.c, { t: 'code' });
-  const code = p.last('code').code;
+test('a recovery code opens the same life on another device and ends the old token', () => {
+  const game = createGame();
+  const player = new Player(game).join({ name: 'Wanderer' });
+  game.emerge(player.entity);
+  player.entity.age = 9;
+  advance(game, 6, [player]);
+  game.message(player.client, { t: 'code' });
+  const { code } = player.lastMessage('code');
   assert.match(code, /^[0-9A-Z]{5}-[0-9A-Z]{5}$/);
-  p.leave();
-  run(g, 61);
-  const q = new Player(g);
-  g.message(q.c, { t: 'recover', code: code.toLowerCase() });
-  const tok = q.last('recovered').token;
-  assert.ok(tok && tok !== p.token);
-  q.join({ token: tok, name: '' });
-  assert.equal(q.ent.name, 'Gezgin');
-  assert.ok(q.ent.age >= 9);
-  assert.equal(g.store.get(p.token), null);
-  assert.equal(g.store.recover(code), null, 'kod tek kullanımlık');
+  player.leave();
+  advance(game, 61);
+
+  const otherDevice = new Player(game);
+  game.message(otherDevice.client, { t: 'recover', code: code.toLowerCase() });
+  const { token } = otherDevice.lastMessage('recovered');
+  assert.ok(token && token !== player.token);
+  otherDevice.join({ token, name: '' });
+  assert.equal(otherDevice.entity.name, 'Wanderer');
+  assert.ok(otherDevice.entity.age >= 9);
+  assert.equal(game.store.get(player.token), null);
+  assert.equal(game.store.recover(code), null, 'a code works once');
 });
 
-test('isim süzgeci', () => {
-  assert.equal(cleanName('  Ali\u0000  Veli ', 'Arı'), 'Ali Veli');
-  assert.equal(cleanName('<b>x</b>', 'Arı'), 'bx/b');
-  assert.equal(cleanName('S1kT1r', 'Arı'), 'Arı');
-  assert.equal(cleanName('', 'Arı'), 'Arı');
-  assert.equal(cleanName('Klasik', 'Arı'), 'Klasik');
-  assert.ok([...cleanName('🐝'.repeat(30), 'Arı')].length <= 16);
+test('name filter', () => {
+  const FALLBACK = 'Bee';
+  assert.equal(cleanName('  Ali\u0000  Veli ', FALLBACK), 'Ali Veli');
+  assert.equal(cleanName('<b>x</b>', FALLBACK), 'bx/b');
+  assert.equal(cleanName('S1kT1r', FALLBACK), FALLBACK, 'a swear word in disguise');
+  assert.equal(cleanName('', FALLBACK), FALLBACK);
+  assert.equal(cleanName('Klasik', FALLBACK), 'Klasik', 'a harmless word');
+  assert.ok([...cleanName('🐝'.repeat(30), FALLBACK)].length <= 16);
 });

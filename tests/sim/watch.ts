@@ -1,64 +1,80 @@
-// Botlu dünyayı hızlandırılmış izler: rol ve durum dağılımı, iş sayaçları, ölümler.
-// node tests/sim/watch.ts [saniye] [mevsim] [gün 0..1] [tohum]
+// Watches a world of bots in fast motion: where they are and what they do, how much work is done, who dies of what.
+// node tests/sim/watch.ts [seconds] [season 0..4] [time of day 0..1] [seed]
+import type { Ent } from '../../server/ent.ts';
 import { Game } from '../../server/game.ts';
-import { AUTUMN_S, DAY_S, SPRING_S, SUMMER_S, WINTER_S } from '../../shared/constants.ts';
 import { HIVE } from '../../shared/world.ts';
-export function epochFor(season: number, day: number) {
-  const len = [SPRING_S, SUMMER_S, AUTUMN_S, WINTER_S];
-  const start = [WINTER_S, WINTER_S + SPRING_S, WINTER_S + SPRING_S + SUMMER_S, 0];
-  const s = Math.floor(season);
-  let t = 7200 + 14400 * 1000 + start[s]! + (season - s) * len[s]!;
-  t += ((((day - ((t / DAY_S) % 1)) % 1) + 1) % 1) * DAY_S;
-  return t;
+import { epochFor } from '../unit/helpers.ts';
+
+const TICKS_PER_SECOND = 30;
+/** Number of times the state is printed. */
+const PRINTS = 6;
+/** Bees farther from the hive than this are counted as far away. */
+const FAR_AWAY = 900;
+
+type Counts = Record<string, number>;
+const add = (counts: Counts, key: string, amount = 1) => {
+  counts[key] = (counts[key] ?? 0) + amount;
+};
+
+/** Counts every death by kind, role and cause. */
+function countDeaths(game: Game) {
+  const deaths: Counts = {};
+  const die = game.die.bind(game);
+  game.die = (entity, killer) => {
+    if (entity.alive) add(deaths, `${entity.kind}:${entity.bot?.role ?? 'player'}:${entity.cause}`);
+    die(entity, killer);
+  };
+  return deaths;
 }
-if (import.meta.main) {
-  const [, , sec = '300', season = '1.2', day = '0.35', seed = '1'] = process.argv;
-  const g = new Game({ seed: Number(seed), epoch: epochFor(Number(season), Number(day)) });
-  const t0 = performance.now();
-  const deaths: Record<string, number> = {};
-  const stuck: Record<string, number> = {};
-  const die = g.die.bind(g);
-  g.die = (o, by) => {
-    if (o.alive) {
-      const k = `${o.kind}:${o.bot?.role ?? 'oyuncu'}:${o.cause}`;
-      deaths[k] = (deaths[k] ?? 0) + 1;
-    }
-    die(o, by);
+
+/** Adds up what all bees do, by the kind of work. */
+function countWork(game: Game) {
+  const work: Counts = {};
+  const count = game.count.bind(game);
+  game.count = (entity, kind, amount) => {
+    add(work, kind, amount);
+    count(entity, kind, amount);
   };
-  const tot: Record<string, number> = {};
-  const cnt = g.count.bind(g);
-  g.count = (e, k, v) => {
-    tot[k] = (tot[k] ?? 0) + v;
-    cnt(e, k, v);
-  };
-  const N = Number(sec) * 30;
-  const every = Math.floor(N / 6);
-  for (let i = 1; i <= N; i++) {
-    g.step();
-    if (i % every === 0) {
-      const st: Record<string, number> = {};
-      for (const e of g.ents)
-        if (e.bot) {
-          const b = e.body;
-          const w = e.inside > 0.5 ? 'iç' : 'dış';
-          const k = `${e.bot.role}/${e.bot.state}/${w}/k${b.mode}`;
-          st[k] = (st[k] ?? 0) + 1;
-        }
-      console.log(
-        `— ${(i / 30).toFixed(0)} sn, mevsim ${g.sky.cal.season.toFixed(2)} gün ${g.sky.cal.day.toFixed(2)} hava ${g.sky.name} ${g.sky.temp.toFixed(0)}°C, kovan ${g.colony.temp.toFixed(1)}`,
-      );
-      console.log(
-        '  ',
-        Object.entries(st)
-          .sort()
-          .map(([k, v]) => `${k}:${v}`)
-          .join('  '),
-      );
-    }
+  return work;
+}
+
+const describeBot = ({ bot, body, inside }: Ent) =>
+  `${bot!.role}/${bot!.state}/${inside > 0.5 ? 'inside' : 'outside'}/mode ${body.mode}`;
+
+function printState(game: Game, seconds: number) {
+  const { sky, colony } = game;
+  const bots: Counts = {};
+  for (const entity of game.ents) if (entity.bot) add(bots, describeBot(entity));
+  console.log(
+    `— ${seconds.toFixed(0)} s, season ${sky.cal.season.toFixed(2)}, day ${sky.cal.day.toFixed(2)}, weather ${sky.name} ${sky.temp.toFixed(0)} °C, hive ${colony.temp.toFixed(1)} °C`,
+  );
+  const parts = Object.entries(bots)
+    .sort()
+    .map(([description, count]) => `${description}:${count}`);
+  console.log('  ', parts.join('  '));
+}
+
+function watch(seconds: number, season: number, day: number, seed: number) {
+  const game = new Game({ seed, epoch: epochFor(season, day) });
+  const deaths = countDeaths(game);
+  const work = countWork(game);
+  const ticks = seconds * TICKS_PER_SECOND;
+  const ticksPerPrint = Math.floor(ticks / PRINTS);
+  const startedAt = performance.now();
+  for (let tick = 1; tick <= ticks; tick++) {
+    game.step();
+    if (tick % ticksPerPrint === 0) printState(game, tick / TICKS_PER_SECOND);
   }
-  console.log('sayaçlar', Object.fromEntries(Object.entries(tot).map(([k, v]) => [k, +v.toFixed(1)])));
-  console.log('ölümler', deaths, stuck);
-  console.log('tik ort', ((performance.now() - t0) / N).toFixed(3), 'ms');
-  const far = g.ents.filter((e) => e.isBee && Math.hypot(e.body.x - HIVE.x, e.body.z - HIVE.z) > 900).length;
-  console.log('uzakta', far, 'yuva', g.nest, 'koloni', g.colony.summary());
+  const millisecondsPerTick = (performance.now() - startedAt) / ticks;
+  const roundedWork = Object.entries(work).map(([kind, amount]) => [kind, Number(amount.toFixed(1))]);
+  const farAway = game.ents.filter(
+    ({ isBee, body }) => isBee && Math.hypot(body.x - HIVE.x, body.z - HIVE.z) > FAR_AWAY,
+  );
+  console.log('work', Object.fromEntries(roundedWork));
+  console.log('deaths', deaths);
+  console.log('average tick', millisecondsPerTick.toFixed(3), 'ms');
+  console.log('far away', farAway.length, 'nest', game.nest, 'colony', game.colony.summary());
 }
+
+const [, , seconds = '300', season = '1.2', day = '0.35', seed = '1'] = process.argv;
+watch(Number(seconds), Number(season), Number(day), Number(seed));

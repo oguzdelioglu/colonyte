@@ -1,54 +1,64 @@
-// Tam ömür: bir oyuncu kozadan yaşlılık ölümüne kadar 168+ dakikalık ömrünü hızlandırılmış gerçek döngüde yaşar.
+// A full life: one player lives all 168 minutes and more from cocoon to old age, in the real game loop at high speed.
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Role } from '../../server/bots.ts';
 import { Mode } from '../../shared/actions.ts';
 import { BEE_DAY_S, Btn, JOBS, LIFE_DAYS } from '../../shared/constants.ts';
-import { Player, run, world } from './helpers.ts';
+import { advance, createGame, Player } from './helpers.ts';
 
-test('kozadan yaşlılığa tam bir ömür', () => {
-  const g = world({ season: 0.55, day: 0.3, bees: 8 });
-  g.sky.force = null;
-  const p = new Player(g).join({ name: 'Ömür' });
-  const e = p.ent;
-  const marks: string[] = [];
-  p.input.btn = Btn.use;
-  run(g, 9, [p], () => e.body.mode === Mode.walk);
+/** The work a real worker bee does at this age, in days. */
+function roleForAge(age: number): Role {
+  if (age < 3) return 'cleaner';
+  if (age < 12) return 'nurse';
+  if (age < 17) return 'builder';
+  if (age < 18) return 'guard';
+  return 'forager';
+}
+
+test('a full life from cocoon to old age', () => {
+  const game = createGame({ season: 0.55, day: 0.3, bees: 8 });
+  game.sky.force = null;
+  const player = new Player(game).join({ name: 'Methuselah' });
+  const bee = player.entity;
+  player.input.btn = Btn.use;
+  advance(game, 9, [player], () => bee.body.mode === Mode.walk);
+
   let role: Role | '' = '';
-  const levels: string[] = [];
-  const t = run(g, (LIFE_DAYS + 8) * BEE_DAY_S, [p], (now) => {
-    const want: Role =
-      e.age < 3 ? 'cleaner' : e.age < 12 ? 'nurse' : e.age < 17 ? 'builder' : e.age < 18 ? 'guard' : 'forager';
-    if (want !== role) {
-      role = want;
-      p.auto(want);
-      marks.push(`${e.age.toFixed(0)}. gün ${want}`);
+  const roleChanges: string[] = [];
+  const injuries: string[] = [];
+  const lifetime = advance(game, (LIFE_DAYS + 8) * BEE_DAY_S, [player], () => {
+    const roleNow = roleForAge(bee.age);
+    if (roleNow !== role) {
+      role = roleNow;
+      player.playAs(roleNow);
+      roleChanges.push(`day ${bee.age.toFixed(0)} ${roleNow}`);
     }
-    if (e.hp <= 0 && e.alive && e.cause !== 'age') {
-      const n = g.ents.find((x) => x.isBee && x.up && x !== e)!;
-      levels.push(`${e.age.toFixed(1)}. gün yaralandı (${e.cause})`);
-      g.revive(e, n);
+    if (bee.hp <= 0 && bee.alive && bee.cause !== 'age') {
+      const helper = game.ents.find((other) => other.isBee && other.up && other !== bee)!;
+      injuries.push(`day ${bee.age.toFixed(1)} hurt (${bee.cause})`);
+      game.revive(bee, helper);
     }
-    return !e.alive || now < 0;
+    return !bee.alive;
   });
-  run(g, 0.2, [p]);
-  const c = p.last('death')?.card;
-  assert.ok(c, `ömür bitmedi: yaş ${e.age.toFixed(1)}`);
-  console.log(
-    `  ${marks.join(', ')}\n  ${(t / 60).toFixed(0)} dk, ${levels.join(', ') || 'hiç yaralanmadı'}\n  kart ${JSON.stringify(c)}`,
-  );
-  assert.equal(c.cause, 'age');
-  assert.ok(c.age >= LIFE_DAYS && c.age < LIFE_DAYS + 6, `yaş ${c.age}`);
-  assert.ok(c.full);
-  assert.ok(c.clean > 5, 'temizlik');
-  assert.ok(c.fed > 20, 'larva besleme');
-  assert.ok(c.built + c.honey > 0, 'örme ya da olgunlaştırma');
-  assert.ok(c.flowers > 60, 'çiçek ziyareti');
-  assert.ok(c.nectar > 100, 'nektar');
-  assert.ok(e.wear > 0.2, 'kanat yıpranması');
+  advance(game, 0.2, [player]);
+
+  const card = player.lastMessage('death')?.card;
+  assert.ok(card, `the life did not end: age ${bee.age.toFixed(1)}`);
+  console.log(`  ${roleChanges.join(', ')}`);
+  console.log(`  ${(lifetime / 60).toFixed(0)} min, ${injuries.join(', ') || 'never hurt'}`);
+  console.log(`  card ${JSON.stringify(card)}`);
+  assert.equal(card.cause, 'age');
+  assert.ok(card.age >= LIFE_DAYS && card.age < LIFE_DAYS + 6, `age ${card.age}`);
+  assert.ok(card.full);
+  assert.ok(card.clean > 5, 'cells cleaned');
+  assert.ok(card.fed > 20, 'larvae fed');
+  assert.ok(card.built + card.honey > 0, 'cells built or honey ripened');
+  assert.ok(card.flowers > 60, 'flowers visited');
+  assert.ok(card.nectar > 100, 'nectar');
+  assert.ok(bee.wear > 0.2, 'worn wings');
   assert.ok(
-    JOBS.some((j) => e.level(j) >= 3),
-    'ustalık',
+    JOBS.some((job) => bee.level(job) >= 3),
+    'skill',
   );
 });

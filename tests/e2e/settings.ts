@@ -1,240 +1,262 @@
-// Ayarlar penceresi: her sekme açılır, her ayar gerçekten uygulanır, tuş ataması çalışır, bozuk depo oyunu bozmaz. Sessizdir.
+// Settings window: every tab opens, every setting is really applied, keys can be changed, a broken store does not break
+// the game, and the game speaks the language of the browser or the chosen one. Silent.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import type { Locator, Page } from 'playwright-core';
-import { collectErrors, launch } from '../../scripts/browser.ts';
-import { offsetFor, stage } from '../../scripts/stage.ts';
-import { Mode } from '../../shared/actions.ts';
+import { LANGUAGES } from '../../client/src/i18n/languages.ts';
+import { PAGE_IS_READY } from './lib/conditions.ts';
+import { connectFingers } from './lib/fingers.ts';
+import { evaluate, setSlider, waitUntil } from './lib/page.ts';
+import { limitTime, Report } from './lib/report.ts';
+import { DESKTOP, hoverAboveMeadow, type PlayerOptions, type Screen, TestGame } from './lib/test-game.ts';
+import { en, escapeRegExp, TURKISH, tr } from './lib/texts.ts';
 
-setTimeout(() => {
-  console.log('SÜRE AŞILDI');
-  process.exit(2);
-}, 110000).unref();
+const { settings, controls } = en;
+const TABS = [settings.tabCamera, settings.tabGraphics, settings.tabControls, settings.tabSound, settings.tabInterface];
+
+/** Values out of range and of the wrong type. */
+const BROKEN_SETTINGS =
+  '{"dist":99,"fov":"x","shake":3,"keys":["a"],"vol":-4,"quality":"ultra","height":null,"hud":1e9}';
+/** Stores the broken settings before the first load only, so that a reload keeps what the game wrote. */
+const STORE_BROKEN_SETTINGS = `if(!sessionStorage.s){sessionStorage.s=1;localStorage.setItem('colonyte.settings',${JSON.stringify(BROKEN_SETTINGS)});localStorage.setItem('colonyte.cam','2')}`;
+
+declare const game: any;
+
+limitTime(110);
 mkdirSync('.shots', { recursive: true });
-const [S, b] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor(1.35, 0.4)) }), launch(true)]);
-const all: string[][] = [];
-let failed = 0;
-let last = Date.now();
-const step = async (name: string, f: () => Promise<void>) => {
-  try {
-    await f();
-    console.log(`✔ ${name} (${((Date.now() - last) / 1000).toFixed(1)} sn)`);
-  } catch (e) {
-    failed++;
-    console.log(
-      `✖ ${name}: ${String((e as Error).message)
-        .split('\n')
-        .slice(0, 4)
-        .join(' | ')}`,
-    );
-  }
-  last = Date.now();
-};
-const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>;
-const until = (p: Page, js: string, ms = 9000) => p.waitForFunction(js, undefined, { timeout: ms, polling: 30 });
-const dev = (p: Page, o: object) => ev(p, `game.net.send(${JSON.stringify({ t: 'dev', ...o })})`);
-const hover = async (p: Page) => {
-  const y = await ev<number>(p, 'game.world.height(300,100)+45');
-  await dev(p, { set: { heat: 37, energy: 95, hp: 100 }, tp: [300, y, 100] });
-  await until(p, `game.self.mode===${Mode.fly}&&Math.abs(game.self.x-300)<20`);
-};
-const open = async (o: { w: number; h: number; touch?: boolean; store?: string }) => {
-  const c = await b.newContext({
-    viewport: { width: o.w, height: o.h },
-    locale: 'tr-TR',
-    hasTouch: !!o.touch,
-    isMobile: !!o.touch,
-    deviceScaleFactor: o.touch ? 2 : 1,
-  });
-  const p = await c.newPage();
-  all.push(collectErrors(p));
-  if (o.store !== undefined)
-    await p.addInitScript(
-      `if(!sessionStorage.s){sessionStorage.s=1;localStorage.setItem('colonyte.settings',${JSON.stringify(o.store)});localStorage.setItem('colonyte.cam','2')}`,
-    );
-  await p.goto(`${S.url}/?auto=Deneme&q=${o.touch ? 'low' : 'mid'}`);
-  await until(p, 'window.ready===true&&game.joined&&game.self', 30000);
-  await hover(p);
-  return p;
-};
-const BAD = '{"dist":99,"fov":"x","shake":3,"keys":["a"],"vol":-4,"quality":"ultra","height":null,"hud":1e9}';
-const [D, T, L] = await Promise.all([
-  open({ w: 1280, h: 720, store: BAD }),
-  open({ w: 390, h: 844, touch: true }),
-  open({ w: 844, h: 390, touch: true }),
-]);
-/** Dokunmatik sayfada fare tıklaması kumandayı masaüstüne çevirir: orada dokunulur. */
-const hit = (p: Page, l: Locator) => (p === D ? l.click({ timeout: 6000 }) : l.tap({ timeout: 6000 }));
-const settings = async (p: Page) => {
-  if (p === D) await p.keyboard.press('KeyP');
-  else
-    await ev(
-      p,
-      `document.querySelector('#touch .tb.sm[aria-label="Mola"]').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))`,
-    );
-  await hit(p, p.getByText('Ayarlar', { exact: true }).first());
-};
-const tab = (p: Page, n: string) => hit(p, p.getByRole('tab', { name: n }));
-const set = async (p: Page, label: string, v: number) =>
-  p.getByLabel(label, { exact: true }).evaluate((e, v) => {
-    (e as HTMLInputElement).value = String(v);
-    e.dispatchEvent(new Event('input', { bubbles: true }));
-  }, v);
-const flip = (p: Page, label: string) => hit(p, p.getByRole('switch', { name: label, exact: true }));
+const report = new Report();
+const testGame = await TestGame.start();
 
-await step('bozuk depo: sınır dışı ve yanlış türdeki değerler ayıklanır', async () => {
-  assert.deepEqual(await ev(D, '[game.cam.reach,game.cam.wide,game.shakeOn,game.cam.high]'), [1.9, 1, true, 0]);
-  assert.equal(await ev(D, `getComputedStyle(document.documentElement).getPropertyValue('--hz').trim()`), '1.35');
+async function openHoveringPlayer(screen: Screen, options: PlayerOptions) {
+  const page = await testGame.openPlayer(screen, options);
+  await hoverAboveMeadow(page);
+  return page;
+}
+const [desktop, portrait, landscape] = await Promise.all([
+  openHoveringPlayer({ width: 1280, height: 720 }, { quality: 'mid', initScript: STORE_BROKEN_SETTINGS }),
+  openHoveringPlayer({ width: 390, height: 844, touch: true, density: 2 }, { quality: 'low' }),
+  openHoveringPlayer({ width: 844, height: 390, touch: true, density: 2 }, { quality: 'low' }),
+]);
+
+/** A mouse click on a touch page would switch the game to the desktop controls, so there it is a tap. */
+const press = (page: Page, target: Locator) =>
+  page === desktop ? target.click({ timeout: 6000 }) : target.tap({ timeout: 6000 });
+const openTab = (page: Page, name: string) => press(page, page.getByRole('tab', { name }));
+const toggle = (page: Page, name: string) => press(page, page.getByRole('switch', { name, exact: true }));
+const resetTab = () => desktop.getByRole('button', { name: settings.reset }).click();
+const takePicture = (page: Page, name: string) => page.screenshot({ path: `.shots/settings-${name}.png` });
+
+async function openSettings(page: Page) {
+  if (page === desktop) await page.keyboard.press('KeyP');
+  else
+    await page.evaluate((pause) => {
+      const button = document.querySelector(`#touch .tb.sm[aria-label="${pause}"]`)!;
+      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    }, controls.pause);
+  await press(page, page.getByText(en.pause.settings, { exact: true }).first());
+}
+
+/** How far the settings window is wider than its place, how far it hangs out below, and how many rows it shows. */
+const measureWindow = (page: Page) =>
+  page.evaluate(() => {
+    const sheet = document.querySelector('.sheet')!;
+    const body = sheet.querySelector('.sbody')!;
+    const foot = sheet.querySelector('.sfoot')!.getBoundingClientRect();
+    return {
+      sheetOverflow: sheet.scrollWidth - sheet.clientWidth,
+      bodyOverflow: body.scrollWidth - body.clientWidth,
+      belowScreen: foot.bottom - innerHeight,
+      rows: body.childElementCount,
+    };
+  });
+
+await report.step('broken store: values out of range or of the wrong type are sorted out', async () => {
+  assert.deepEqual(await evaluate(desktop, '[game.cam.reach,game.cam.wide,game.shakeOn,game.cam.high]'), [
+    1.9,
+    1,
+    true,
+    0,
+  ]);
+  const displaySize = `getComputedStyle(document.documentElement).getPropertyValue('--hz').trim()`;
+  assert.equal(await evaluate(desktop, displaySize), '1.35');
 });
-await step('beş sekme taşmadan açılır', async () => {
-  await Promise.all([settings(D), settings(T), settings(L)]);
-  for (const [i, n] of ['Kamera', 'Görüntü', 'Kontrol', 'Ses', 'Arayüz'].entries())
+
+await report.step('the five tabs open without overflowing', async () => {
+  const screens = [
+    [desktop, 'desktop'],
+    [portrait, 'portrait'],
+    [landscape, 'landscape'],
+  ] as const;
+  await Promise.all(screens.map(([page]) => openSettings(page)));
+  for (const tab of TABS) {
     await Promise.all(
-      (
-        [
-          [D, 'm'],
-          [T, 't'],
-          [L, 'y'],
-        ] as const
-      ).map(async ([p, k]) => {
-        await tab(p, n);
-        await p.waitForTimeout(250);
-        const o = await ev<number[]>(
-          p,
-          `(()=>{const s=document.querySelector('.sheet'),b=s.querySelector('.sbody'),f=s.querySelector('.sfoot').getBoundingClientRect();return [s.scrollWidth-s.clientWidth,b.scrollWidth-b.clientWidth,f.bottom-innerHeight,b.childElementCount]})()`,
+      screens.map(async ([page, screenName]) => {
+        await openTab(page, tab);
+        await page.waitForTimeout(250);
+        const { sheetOverflow, bodyOverflow, belowScreen, rows } = await measureWindow(page);
+        assert.ok(
+          sheetOverflow <= 1 && bodyOverflow <= 1 && belowScreen <= 0 && rows > 3,
+          `${screenName} ${tab} ${[sheetOverflow, bodyOverflow, belowScreen, rows]}`,
         );
-        assert.ok(o[0]! <= 1 && o[1]! <= 1 && o[2]! <= 0 && o[3]! > 3, `${k} ${n} ${o}`);
-        await p.screenshot({ path: `.shots/ayar-${k}${i}.png` });
+        await takePicture(page, `${screenName}-${tab.toLowerCase()}`);
       }),
     );
-});
-await step('kamera: her sürgü anında uygulanır', async () => {
-  await tab(D, 'Kamera');
-  await D.getByRole('button', { name: 'Varsayılana dön' }).click();
-  assert.equal(await ev(D, 'game.cam.reach'), 1);
-  const at = () =>
-    ev<number[]>(
-      D,
-      '(()=>{const v=game.pred.view,q=game.project(v.x,v.y,v.z);return [q[0]/game.view.w,q[1]/game.view.h]})()',
-    );
-  await ev(D, 'game.input.pitch=-.12');
-  await D.waitForTimeout(900);
-  const a = await at();
-  await set(D, 'Omuz kayması', 1);
-  await set(D, 'Kamera yüksekliği', 1);
-  await D.waitForTimeout(900);
-  const c = await at();
-  assert.ok(Math.abs(c[0]! - a[0]!) > 0.08, `omuz ${a[0]} → ${c[0]}`);
-  assert.ok(c[1]! - a[1]! > 0.04, `yükseklik ${a[1]} → ${c[1]}`);
-  assert.ok(c[0]! > 0.12 && c[0]! < 0.88 && c[1]! < 0.92, `kadraj ${c}`);
-  await D.screenshot({ path: '.shots/ayar-omuz.png' });
-  await flip(D, 'Kamera hareketi');
-  assert.deepEqual(await ev(D, '[game.shakeOn,game.cam.bank]'), [false, 0]);
-  await D.getByRole('button', { name: 'Varsayılana dön' }).click();
-  assert.deepEqual(await ev(D, '[game.shakeOn,game.cam.aside,game.cam.high]'), [true, 0, 0]);
-});
-await step('görüntü: çözünürlük, gölge ve alan derinliği oyun sürerken değişir', async () => {
-  await tab(D, 'Görüntü');
-  const w0 = await ev<number>(D, 'game.canvas.width');
-  await set(D, 'Çözünürlük', 0.5);
-  await until(D, `game.canvas.width<${w0 * 0.6}`);
-  await flip(D, 'Alan derinliği');
-  await flip(D, 'Ayrıntılı gölge');
-  await until(D, 'game.q.dof===0&&game.q.cascades===1');
-  await D.waitForTimeout(400);
-  await set(D, 'Işık parlaması', 0);
-  await set(D, 'Parlaklık', 1.3);
-  assert.deepEqual(await ev(D, '[game.fx.bloom,game.fx.light]'), [0, 1.3]);
-  assert.equal(await ev(D, 'checkPrograms().length??0'), 0);
-  await flip(D, 'Ölçer');
-  await until(D, `/fps/.test(document.querySelector('.fpsm').textContent)`);
-  await D.getByRole('radio', { name: '30' }).click();
-  await D.waitForTimeout(1300);
-  const f = await ev<number>(D, `parseInt(document.querySelector('.fpsm').textContent)`);
-  assert.ok(f <= 33, `sınır 30, ölçülen ${f}`);
-  assert.equal(await D.locator('.reload').isVisible(), false);
-  await set(D, 'Çimen yoğunluğu', 0.4);
-  assert.equal(await D.locator('.reload').isVisible(), true);
-  await D.screenshot({ path: '.shots/ayar-goruntu.png' });
-  await D.getByRole('button', { name: 'Varsayılana dön' }).click();
-  await until(D, `game.canvas.width===${w0}&&game.q.dof>0&&game.q.cascades>1`);
-  assert.equal(await D.locator('.reload').isVisible(), false);
-});
-await step('tuş ataması: yeni tuş çalışır, göstergeler ve çakışma güncellenir', async () => {
-  await tab(D, 'Kontrol');
-  const key = (n: string) => D.getByRole('button', { name: new RegExp(`^${n}: `) });
-  await key('Atıl, sıyrıl').click();
-  await D.waitForTimeout(120);
-  await D.keyboard.press('KeyE');
-  assert.equal(await key('Atıl, sıyrıl').textContent(), 'E');
-  assert.equal(await key('Bağlama göre iş yap').textContent(), 'V');
-  await key('Titreyip ısın').click();
-  await D.waitForTimeout(120);
-  await D.keyboard.press('Escape');
-  assert.equal(await key('Titreyip ısın').textContent(), 'R');
-  await key('İleri').click();
-  await D.waitForTimeout(120);
-  await D.keyboard.press('KeyI');
-  await D.screenshot({ path: '.shots/ayar-tus.png' });
-  await D.keyboard.press('Escape');
-  await D.keyboard.press('Escape');
-  await until(D, 'game.input.enabled', 4000);
-  await D.keyboard.down('KeyI');
-  await until(D, 'game.input.fwd===1');
-  await D.keyboard.up('KeyI');
-  await D.keyboard.down('KeyW');
-  await D.waitForTimeout(120);
-  assert.equal(await ev(D, 'game.input.fwd'), 0);
-  await D.keyboard.up('KeyW');
-  await D.keyboard.press('KeyE');
-  await until(D, 'game.pred.body.dash>0', 3000);
-  await settings(D);
-  await tab(D, 'Kontrol');
-  await D.getByRole('button', { name: 'Varsayılana dön' }).click();
-  assert.equal(await key('Atıl, sıyrıl').textContent(), 'V');
-});
-await step('arayüz: gizlenen gösterge gider, büyüyen ekrandan taşmaz', async () => {
-  await tab(D, 'Arayüz');
-  await D.getByRole('button', { name: 'Varsayılana dön' }).click();
-  const w = () => ev<number>(D, `document.querySelector('.duty').getBoundingClientRect().width`);
-  const a = await w();
-  await set(D, 'Gösterge boyu', 1.35);
-  assert.ok((await w()) > a * 1.25);
-  await flip(D, 'Pusula');
-  assert.equal(await D.locator('.compass').isVisible(), false);
-  await flip(D, 'Dünya işaretleri');
-  await until(D, `!document.querySelector('#hud .mk')`);
-  await D.screenshot({ path: '.shots/ayar-arayuz.png' });
-  await D.getByRole('button', { name: 'Varsayılana dön' }).click();
-  await D.getByRole('radio', { name: 'English' }).click();
-  assert.ok(await D.getByRole('tab', { name: 'Graphics' }).isVisible());
-  await D.getByRole('radio', { name: 'Türkçe' }).click();
-});
-await step('dokunmatik: solak düzende düğmeler solda, çubuk sağda', async () => {
-  await tab(T, 'Kontrol');
-  await flip(T, 'Solak düzen');
-  await set(T, 'Düğme boyu', 1.2);
-  for (let i = 0; i < 3 && (await T.locator('dialog').count()); i++) {
-    await T.keyboard.press('Escape');
-    await T.waitForTimeout(150);
   }
-  await until(T, 'game.input.enabled');
-  const x = await ev<number>(
-    T,
-    `(()=>{const r=document.querySelector('#touch .tb.big:not([hidden])').getBoundingClientRect();return r.left+r.width/2})()`,
-  );
-  assert.ok(x < 195, `düğme ${x}`);
-  const C = await T.context().newCDPSession(T);
-  await C.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: 320, y: 600 }] });
-  await C.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 1, x: 320, y: 550 }] });
-  await until(T, 'game.input.fwd>.5', 3000);
-  await T.screenshot({ path: '.shots/ayar-solak.png' });
-  await C.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 });
-await step('konsolda hata yok', async () => {
-  assert.deepEqual(all.flat(), []);
+
+await report.step('camera: every slider is applied at once', async () => {
+  await openTab(desktop, settings.tabCamera);
+  await resetTab();
+  assert.equal(await evaluate(desktop, 'game.cam.reach'), 1);
+  /** Place of the bee on the screen, 0..1 from the left and from the top. */
+  const findBee = () =>
+    desktop.evaluate(() => {
+      const { view, pred } = game;
+      const [x, y] = game.project(pred.view.x, pred.view.y, pred.view.z);
+      return { x: x / view.w, y: y / view.h } as { x: number; y: number };
+    });
+  await evaluate(desktop, 'game.input.pitch=-.12');
+  await desktop.waitForTimeout(900);
+  const before = await findBee();
+  await setSlider(desktop, settings.shoulder, 1);
+  await setSlider(desktop, settings.height, 1);
+  await desktop.waitForTimeout(900);
+  const after = await findBee();
+  assert.ok(Math.abs(after.x - before.x) > 0.08, `shoulder ${before.x} → ${after.x}`);
+  assert.ok(after.y - before.y > 0.04, `height ${before.y} → ${after.y}`);
+  assert.ok(after.x > 0.12 && after.x < 0.88 && after.y < 0.92, `bee out of the picture ${after.x},${after.y}`);
+  await takePicture(desktop, 'shoulder');
+  await toggle(desktop, settings.cameraMotion);
+  assert.deepEqual(await evaluate(desktop, '[game.shakeOn,game.cam.bank]'), [false, 0]);
+  await resetTab();
+  assert.deepEqual(await evaluate(desktop, '[game.shakeOn,game.cam.aside,game.cam.high]'), [true, 0, 0]);
 });
-await b.close();
-await S.close();
-console.log(failed ? `${failed} başarısız` : 'ayarlar tamam');
-process.exit(failed ? 1 : 0);
+
+await report.step('graphics: resolution, shadows and depth of field change while the game runs', async () => {
+  await openTab(desktop, settings.tabGraphics);
+  const fullWidth = await evaluate<number>(desktop, 'game.canvas.width');
+  await setSlider(desktop, settings.resolution, 0.5);
+  await waitUntil(desktop, `game.canvas.width<${fullWidth * 0.6}`);
+  await toggle(desktop, settings.depthOfField);
+  await toggle(desktop, settings.shadows);
+  await waitUntil(desktop, 'game.q.dof===0&&game.q.cascades===1');
+  await desktop.waitForTimeout(400);
+  await setSlider(desktop, settings.bloom, 0);
+  await setSlider(desktop, settings.brightness, 1.3);
+  assert.deepEqual(await evaluate(desktop, '[game.fx.bloom,game.fx.light]'), [0, 1.3]);
+  assert.equal(await evaluate(desktop, 'checkPrograms().length??0'), 0);
+
+  await toggle(desktop, settings.meter);
+  await waitUntil(desktop, `/fps/.test(document.querySelector('.fpsm').textContent)`);
+  await desktop.getByRole('radio', { name: '30' }).click();
+  await desktop.waitForTimeout(1300);
+  const framesPerSecond = await evaluate<number>(desktop, `parseInt(document.querySelector('.fpsm').textContent)`);
+  assert.ok(framesPerSecond <= 33, `limit 30, measured ${framesPerSecond}`);
+
+  const reloadNote = desktop.locator('.reload');
+  assert.equal(await reloadNote.isVisible(), false);
+  await setSlider(desktop, settings.grass, 0.4);
+  assert.equal(await reloadNote.isVisible(), true);
+  await takePicture(desktop, 'graphics');
+  await resetTab();
+  await waitUntil(desktop, `game.canvas.width===${fullWidth}&&game.q.dof>0&&game.q.cascades>1`);
+  assert.equal(await reloadNote.isVisible(), false);
+});
+
+await report.step('keys: a new key works, key labels and conflicts are updated', async () => {
+  await openTab(desktop, settings.tabControls);
+  const keyButton = (action: string) => desktop.getByRole('button', { name: new RegExp(`^${escapeRegExp(action)}: `) });
+  const assignKey = async (action: string, key: string) => {
+    await keyButton(action).click();
+    await desktop.waitForTimeout(120);
+    await desktop.keyboard.press(key);
+  };
+  await assignKey(controls.dash, 'KeyE');
+  assert.equal(await keyButton(controls.dash).textContent(), 'E');
+  assert.equal(await keyButton(controls.use).textContent(), 'V');
+  await assignKey(controls.warm, 'Escape');
+  assert.equal(await keyButton(controls.warm).textContent(), 'R');
+  await assignKey(controls.forward, 'KeyI');
+  await takePicture(desktop, 'keys');
+
+  await desktop.keyboard.press('Escape');
+  await desktop.keyboard.press('Escape');
+  await waitUntil(desktop, 'game.input.enabled', 4000);
+  await desktop.keyboard.down('KeyI');
+  await waitUntil(desktop, 'game.input.fwd===1');
+  await desktop.keyboard.up('KeyI');
+  await desktop.keyboard.down('KeyW');
+  await desktop.waitForTimeout(120);
+  assert.equal(await evaluate(desktop, 'game.input.fwd'), 0);
+  await desktop.keyboard.up('KeyW');
+  await desktop.keyboard.press('KeyE');
+  await waitUntil(desktop, 'game.pred.body.dash>0', 3000);
+
+  await openSettings(desktop);
+  await openTab(desktop, settings.tabControls);
+  await resetTab();
+  assert.equal(await keyButton(controls.dash).textContent(), 'V');
+});
+
+await report.step('interface: a hidden display goes away, an enlarged one grows', async () => {
+  await openTab(desktop, settings.tabInterface);
+  await resetTab();
+  const taskCardWidth = () =>
+    evaluate<number>(desktop, `document.querySelector('.duty').getBoundingClientRect().width`);
+  const normalWidth = await taskCardWidth();
+  await setSlider(desktop, settings.displaySize, 1.35);
+  assert.ok((await taskCardWidth()) > normalWidth * 1.25);
+  await toggle(desktop, settings.compass);
+  assert.equal(await desktop.locator('.compass').isVisible(), false);
+  await toggle(desktop, settings.markers);
+  await waitUntil(desktop, `!document.querySelector('#hud .mk')`);
+  await takePicture(desktop, 'interface');
+  await resetTab();
+});
+
+await report.step('language: the switch in the settings changes the open window', async () => {
+  await desktop.getByRole('radio', { name: LANGUAGES.tr.name }).click();
+  assert.ok(await desktop.getByRole('tab', { name: String(tr.settings.tabGraphics) }).isVisible());
+  await desktop.getByRole('radio', { name: LANGUAGES.en.name }).click();
+  assert.ok(await desktop.getByRole('tab', { name: settings.tabGraphics }).isVisible());
+});
+
+await report.step('touch: the left-handed layout has the buttons on the left and the stick on the right', async () => {
+  await openTab(portrait, settings.tabControls);
+  await toggle(portrait, settings.leftHanded);
+  await setSlider(portrait, settings.buttonSize, 1.2);
+  // closes the settings and the pause menu below them
+  for (let i = 0; i < 3 && (await portrait.locator('dialog').count()); i++) {
+    await portrait.keyboard.press('Escape');
+    await portrait.waitForTimeout(150);
+  }
+  await waitUntil(portrait, 'game.input.enabled');
+  const buttonX = await portrait.evaluate(() => {
+    const box = document.querySelector('#touch .tb.big:not([hidden])')!.getBoundingClientRect();
+    return box.left + box.width / 2;
+  });
+  assert.ok(buttonX < 195, `button at ${buttonX}`);
+  const fingers = await connectFingers(portrait);
+  await fingers.press({ id: 1, x: 320, y: 600 });
+  await fingers.move({ id: 1, x: 320, y: 550 });
+  await waitUntil(portrait, 'game.input.fwd>.5', 3000);
+  await takePicture(portrait, 'left-handed');
+  await fingers.lift();
+});
+
+await report.step('a Turkish browser gets Turkish, the language button of the menu changes it', async () => {
+  const page = await testGame.openPage(DESKTOP, { locale: TURKISH });
+  await page.goto(`${testGame.stage.url}/?q=low`);
+  await waitUntil(page, PAGE_IS_READY, 30_000);
+  const pageLanguage = () => page.locator('html').getAttribute('lang');
+  assert.equal(await page.locator('.m-tag').textContent(), tr.menu.tagline);
+  assert.equal(await pageLanguage(), 'tr');
+  await page.locator('.m-top').getByText(LANGUAGES.en.name, { exact: true }).click();
+  assert.equal(await page.locator('.m-tag').textContent(), en.menu.tagline);
+  assert.equal(await pageLanguage(), 'en');
+  await page.context().close();
+});
+
+report.checkConsole(testGame.consoleErrors());
+await testGame.close();
+report.finish();

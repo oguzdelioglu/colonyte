@@ -1,227 +1,228 @@
-// Kamera kumandası: fare, tekerlek, dokunmatik ve ayarlar gerçek tarayıcı olaylarıyla denenir. Sessizdir.
+// Camera control: mouse, wheel, touch and settings, tried with real browser events. Silent.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import type { CDPSession, Page } from 'playwright-core';
-import { collectErrors, launch } from '../../scripts/browser.ts';
-import { offsetFor, stage } from '../../scripts/stage.ts';
+import type { Page } from 'playwright-core';
 import { Mode } from '../../shared/actions.ts';
+import { Btn } from '../../shared/constants.ts';
+import { inMode } from './lib/conditions.ts';
+import { connectFingers } from './lib/fingers.ts';
+import { evaluate, sendDev, waitUntil } from './lib/page.ts';
+import { limitTime, Report } from './lib/report.ts';
+import { DESKTOP, hoverAboveMeadow, PHONE, type Screen, TestGame } from './lib/test-game.ts';
+import { en } from './lib/texts.ts';
 
-setTimeout(() => {
-  console.log('SÜRE AŞILDI');
-  process.exit(2);
-}, 90000).unref();
+const MIDDLE_CELL = 17130;
+
+declare const game: any;
+
+limitTime(90);
 mkdirSync('.shots', { recursive: true });
-const [S, b] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor(1.35, 0.4)) }), launch(true)]);
-const all: string[][] = [];
-let failed = 0;
-let last = Date.now();
-const step = async (name: string, f: () => Promise<void>) => {
-  try {
-    await f();
-    console.log(`✔ ${name} (${((Date.now() - last) / 1000).toFixed(1)} sn)`);
-  } catch (e) {
-    failed++;
-    console.log(
-      `✖ ${name}: ${String((e as Error).message)
-        .split('\n')
-        .slice(0, 4)
-        .join(' | ')}`,
-    );
-  }
-  last = Date.now();
-};
-const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>;
-const until = (p: Page, js: string, ms = 9000) => p.waitForFunction(js, undefined, { timeout: ms, polling: 30 });
-const dev = (p: Page, o: object) => ev(p, `game.net.send(${JSON.stringify({ t: 'dev', ...o })})`);
-const gap = '(()=>{const c=game.cam.cam.pos,v=game.pred.view;return Math.hypot(c.x-v.x,c.y-v.y,c.z-v.z)})()';
-const hover = async (p: Page) => {
-  const y = await ev<number>(p, 'game.world.height(300,100)+45');
-  await dev(p, { set: { heat: 37, energy: 95, hp: 100 }, tp: [300, y, 100] });
-  await until(p, `game.self.mode===${Mode.fly}&&Math.abs(game.self.x-300)<20`);
-  await p.waitForTimeout(700);
-};
-const open = async (o: { width: number; height: number; touch?: boolean }) => {
-  const c = await b.newContext({
-    viewport: { width: o.width, height: o.height },
-    locale: 'tr-TR',
-    hasTouch: !!o.touch,
-    isMobile: !!o.touch,
-  });
-  const p = await c.newPage();
-  all.push(collectErrors(p));
-  await p.goto(`${S.url}/?auto=Deneme&q=low`);
-  await until(p, 'window.ready===true&&game.joined&&game.self', 30000);
-  await hover(p);
-  return p;
-};
-const [D, T] = await Promise.all([open({ width: 960, height: 540 }), open({ width: 390, height: 844, touch: true })]);
+const report = new Report();
+const testGame = await TestGame.start();
 
-await step('tekerlek: uzaklaşır, yakınlaşır, sınırda durur, hatırlanır', async () => {
-  await D.mouse.move(480, 200);
-  const d0 = await ev<number>(D, gap);
-  await D.mouse.wheel(0, 120);
-  await D.mouse.wheel(0, 120);
-  await until(D, 'game.cam.reach>1.3');
-  await D.waitForTimeout(900);
-  const d1 = await ev<number>(D, gap);
-  assert.ok(d1 > d0 * 1.15, `${d0.toFixed(2)} → ${d1.toFixed(2)}`);
-  for (let i = 0; i < 8; i++) await D.mouse.wheel(0, -240);
-  await until(D, 'game.cam.reach<=0.5501');
-  for (let i = 0; i < 11; i++) await D.mouse.wheel(0, 240);
-  await until(D, 'game.cam.reach>=1.8999');
-  assert.equal(
-    await ev(D, `JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.includes('settings')))).dist`),
-    1.9,
-  );
-});
-await step('kilit yokken basılı tutup sürükleyerek bakılır', async () => {
-  await ev(D, `game.canvas.requestPointerLock=()=>Promise.reject(new Error('izin yok'))`);
-  const y0 = await ev<number>(D, 'game.input.yaw');
-  await D.mouse.move(400, 300);
-  await D.mouse.down();
-  await D.mouse.move(500, 300, { steps: 5 });
-  await D.mouse.up();
-  const y1 = await ev<number>(D, 'game.input.yaw');
-  assert.ok(Math.abs(y0 - y1 - 0.23) < 0.03, `dönüş ${(y0 - y1).toFixed(3)}`);
-  await D.mouse.move(600, 300, { steps: 3 });
-  assert.equal(await ev<number>(D, 'game.input.yaw'), y1);
-  await ev(D, 'delete game.canvas.requestPointerLock');
-});
-await step('kilide hiç izin verilmezse fare serbestken de bakılır, kenarda dönüş sürer, tıklama saldırır', async () => {
-  await ev(D, `game.canvas.requestPointerLock=()=>Promise.reject(new Error('izin yok'))`);
-  await D.mouse.move(480, 300);
-  for (let i = 0; i < 2; i++) {
-    await D.mouse.down();
-    await D.mouse.up();
-  }
-  await until(D, 'game.input.free', 5000);
-  const y0 = await ev<number>(D, 'game.input.yaw');
-  await D.mouse.move(580, 300, { steps: 5 });
-  const y1 = await ev<number>(D, 'game.input.yaw');
-  assert.ok(Math.abs(y0 - y1 - 0.23) < 0.03, `dönüş ${(y0 - y1).toFixed(3)}`);
-  await D.mouse.move(955, 300, { steps: 6 });
-  const y2 = await ev<number>(D, 'game.input.yaw');
-  await D.waitForTimeout(500);
-  const y3 = await ev<number>(D, 'game.input.yaw');
-  const turned = Math.atan2(Math.sin(y2 - y3), Math.cos(y2 - y3));
-  assert.ok(turned > 0.3, `kenarda ${turned.toFixed(3)}`);
-  await D.mouse.move(480, 300);
-  await D.mouse.down();
-  await D.waitForTimeout(80);
-  assert.ok((await ev<number>(D, 'game.input.btn')) & 16, 'tıklama saldırmadı');
-  await D.mouse.up();
-  await ev(D, 'delete game.canvas.requestPointerLock;game.input.free=false');
-});
-await step('bakarken kazara kayan parmak uzaklığı değiştirmez', async () => {
-  const r0 = await ev<number>(D, 'game.cam.reach');
-  for (let i = 0; i < 12; i++)
-    await ev(
-      D,
-      `(()=>{game.input.lookT=0;game.canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:-6,cancelable:true}))})()`,
-    );
-  assert.equal(await ev<number>(D, 'game.cam.reach'), r0);
-  await ev(D, 'game.input.lookT=9');
-  for (let i = 0; i < 12; i++)
-    await ev(D, `game.canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:-6,cancelable:true}))`);
-  assert.ok((await ev<number>(D, 'game.cam.reach')) < r0, 'bilerek kaydırınca yakınlaşmadı');
-});
-await step('imleç kilidinde sahte büyük sıçrama bakışı savurmaz', async () => {
-  await D.mouse.click(480, 270);
-  await until(D, 'game.input.locked', 3000);
-  await D.waitForTimeout(80);
-  const r = await ev<number[]>(
-    D,
-    `(()=>{const I=game.input,m=(x,y)=>document.dispatchEvent(new MouseEvent('mousemove',{movementX:x,movementY:y,bubbles:true}));for(let i=0;i<8;i++)m(6,0);const a=I.yaw;m(1400,-900);const b=I.yaw,c=I.pitch;for(let i=0;i<4;i++)m(40+i*40,0);return [a-b,c,b-I.yaw]})()`,
-  );
-  assert.ok(Math.abs(r[0]!) < 1e-9, `sıçrama ${r[0]}`);
-  assert.ok(r[2]! > 0.8, `hızlı hareket de süzüldü ${r[2]}`);
-});
-await step('ayarlar: uzaklık ve görüş açısı anında uygulanır', async () => {
-  await D.keyboard.press('KeyP');
-  await D.getByText('Ayarlar', { exact: true }).first().click();
-  const set = async (label: string, v: number) => {
-    const i = D.getByLabel(label).first();
-    await i.evaluate((e, v) => {
-      (e as HTMLInputElement).value = String(v);
-      e.dispatchEvent(new Event('input', { bubbles: true }));
-      e.dispatchEvent(new Event('change', { bubbles: true }));
-    }, v);
-  };
-  assert.ok(await D.getByRole('tab', { name: 'Kamera' }).isVisible());
-  await set('Kamera uzaklığı', 1);
-  await set('Görüş açısı', 1.2);
-  await until(D, 'Math.abs(game.cam.reach-1)<.03&&Math.abs(game.cam.wide-1.2)<.03');
-  await D.screenshot({ path: '.shots/kamera-ayar.png' });
-  await set('Görüş açısı', 1);
-  await D.keyboard.press('Escape');
-  await D.keyboard.press('Escape');
-  await until(D, 'game.input.enabled', 4000);
-});
-await step('dolaşırken bakış nereye dönerse dönsün arı kadrajda', async () => {
-  await dev(D, { cell: 17130 });
-  await until(D, `game.self.mode===${Mode.walk}`);
-  await D.waitForTimeout(500);
-  await ev(
-    D,
-    `(()=>{const G=game,I=G.input;window.kadraj=[];I.enabled=true;let t=0;G.onFrame=dt=>{t+=dt;I.yaw+=1.6*dt;I.pitch+=1.5*Math.cos(t*1.3)*dt;const v=G.pred.view,c=G.cam.cam,q=c.project(v.x,v.y,v.z,2,2);window.kadraj.push(G.cam.hide?0:q?Math.max(Math.abs(q[0]-1),Math.abs(q[1]-1)):9)}})()`,
-  );
-  await D.keyboard.down('KeyW');
-  await D.waitForTimeout(4000);
-  await D.keyboard.up('KeyW');
-  const k = await ev<number[]>(D, '(game.onFrame=()=>{},window.kadraj)');
-  const out = k.filter((v) => v > 0.97).length;
-  assert.ok(k.length > 60, `yalnız ${k.length} kare`);
-  assert.ok(out <= k.length * 0.02, `${out}/${k.length} karede kadraj dışı`);
-});
-
-const C: CDPSession = await T.context().newCDPSession(T);
-const touch = (type: string, pts: [number, number, number][]) =>
-  C.send('Input.dispatchTouchEvent', {
-    type: type as 'touchStart',
-    touchPoints: pts.map(([id, x, y]) => ({ id, x, y })),
-  });
-await step('iki parmak: açınca yakınlaşır, bırakınca bakış savrulmaz', async () => {
-  const r0 = await ev<number>(T, 'game.cam.reach');
-  await touch('touchStart', [[1, 280, 380]]);
-  await touch('touchStart', [
-    [1, 280, 380],
-    [2, 320, 420],
-  ]);
-  for (let i = 1; i <= 6; i++)
-    await touch('touchMove', [
-      [1, 280 - i * 5, 380 - i * 5],
-      [2, 320 + i * 5, 420 + i * 5],
-    ]);
-  const r1 = await ev<number>(T, 'game.cam.reach');
-  assert.ok(r1 < r0 * 0.75, `${r0} → ${r1}`);
-  const y = await ev<number>(T, 'game.input.yaw');
-  await touch('touchEnd', [[2, 350, 450]]);
-  await touch('touchMove', [[2, 351, 450]]);
-  const y1 = await ev<number>(T, 'game.input.yaw');
-  assert.ok(Math.abs(y - y1) < 0.05, `savrulma ${Math.abs(y - y1).toFixed(3)}`);
-  await touch('touchEnd', []);
-});
-await step('tek parmak bakar; yalnız çubukla da dönülür', async () => {
-  const y0 = await ev<number>(T, 'game.input.yaw');
-  await touch('touchStart', [[1, 250, 300]]);
-  for (let i = 1; i <= 5; i++) await touch('touchMove', [[1, 250 + i * 10, 300]]);
-  await touch('touchEnd', []);
-  const y1 = await ev<number>(T, 'game.input.yaw');
-  assert.ok(Math.abs(y0 - y1 - 0.31) < 0.04, `dönüş ${(y0 - y1).toFixed(3)}`);
-  await touch('touchStart', [[1, 80, 600]]);
-  await touch('touchMove', [[1, 130, 600]]);
-  await T.waitForTimeout(1500);
-  const y2 = await ev<number>(T, 'game.input.yaw');
-  await touch('touchEnd', []);
-  assert.ok(y1 - y2 > 0.4, `çubukla dönüş ${(y1 - y2).toFixed(3)}`);
-  await T.screenshot({ path: '.shots/kamera-telefon.png' });
-});
-const bad = [...new Set(all.flat())];
-if (bad.length) {
-  failed++;
-  console.log('KONSOL', bad.slice(0, 5).join('\n'));
+async function openHoveringPlayer(screen: Screen) {
+  const page = await testGame.openPlayer(screen);
+  await hoverAboveMeadow(page);
+  await page.waitForTimeout(700);
+  return page;
 }
-await b.close();
-await S.close();
-console.log(failed ? `KALDI: ${failed}` : 'GEÇTİ');
-process.exit(failed ? 1 : 0);
+const [desktop, phone] = await Promise.all([openHoveringPlayer(DESKTOP), openHoveringPlayer(PHONE)]);
+
+const readReach = (page: Page) => evaluate<number>(page, 'game.cam.reach');
+const readYaw = (page: Page) => evaluate<number>(page, 'game.input.yaw');
+const measureCameraDistance = () =>
+  desktop.evaluate(() => {
+    const camera = game.cam.cam.pos;
+    const bee = game.pred.view;
+    return Math.hypot(camera.x - bee.x, camera.y - bee.y, camera.z - bee.z);
+  });
+const refusePointerLock = () =>
+  evaluate(desktop, `game.canvas.requestPointerLock=()=>Promise.reject(new Error('not allowed'))`);
+const assertTurned = (turn: number, expected: number, tolerance: number) =>
+  assert.ok(Math.abs(turn - expected) < tolerance, `turned by ${turn.toFixed(3)}`);
+
+await report.step('wheel: moves away, moves closer, stops at the limits, is remembered', async () => {
+  await desktop.mouse.move(480, 200);
+  const near = await measureCameraDistance();
+  await desktop.mouse.wheel(0, 120);
+  await desktop.mouse.wheel(0, 120);
+  await waitUntil(desktop, 'game.cam.reach>1.3');
+  await desktop.waitForTimeout(900);
+  const far = await measureCameraDistance();
+  assert.ok(far > near * 1.15, `${near.toFixed(2)} → ${far.toFixed(2)}`);
+  for (let i = 0; i < 8; i++) await desktop.mouse.wheel(0, -240);
+  await waitUntil(desktop, 'game.cam.reach<=0.5501');
+  for (let i = 0; i < 11; i++) await desktop.mouse.wheel(0, 240);
+  await waitUntil(desktop, 'game.cam.reach>=1.8999');
+  const storedDistance = await desktop.evaluate(() => {
+    const key = Object.keys(localStorage).find((name) => name.includes('settings'))!;
+    return JSON.parse(localStorage.getItem(key)!).dist as number;
+  });
+  assert.equal(storedDistance, 1.9);
+});
+
+await report.step('without pointer lock, holding the button and dragging looks around', async () => {
+  await refusePointerLock();
+  const start = await readYaw(desktop);
+  await desktop.mouse.move(400, 300);
+  await desktop.mouse.down();
+  await desktop.mouse.move(500, 300, { steps: 5 });
+  await desktop.mouse.up();
+  const end = await readYaw(desktop);
+  assertTurned(start - end, 0.23, 0.03);
+  await desktop.mouse.move(600, 300, { steps: 3 });
+  assert.equal(await readYaw(desktop), end);
+  await evaluate(desktop, 'delete game.canvas.requestPointerLock');
+});
+
+await report.step(
+  'if the lock is never allowed, the free mouse looks too, the edge keeps turning, a click attacks',
+  async () => {
+    await refusePointerLock();
+    await desktop.mouse.move(480, 300);
+    for (let i = 0; i < 2; i++) {
+      await desktop.mouse.down();
+      await desktop.mouse.up();
+    }
+    await waitUntil(desktop, 'game.input.free', 5000);
+    const start = await readYaw(desktop);
+    await desktop.mouse.move(580, 300, { steps: 5 });
+    assertTurned(start - (await readYaw(desktop)), 0.23, 0.03);
+
+    await desktop.mouse.move(955, 300, { steps: 6 });
+    const atEdge = await readYaw(desktop);
+    await desktop.waitForTimeout(500);
+    const later = await readYaw(desktop);
+    const turned = Math.atan2(Math.sin(atEdge - later), Math.cos(atEdge - later));
+    assert.ok(turned > 0.3, `turned by ${turned.toFixed(3)} at the edge`);
+
+    await desktop.mouse.move(480, 300);
+    await desktop.mouse.down();
+    await desktop.waitForTimeout(80);
+    assert.ok((await evaluate<number>(desktop, 'game.input.btn')) & Btn.attack, 'the click did not attack');
+    await desktop.mouse.up();
+    await evaluate(desktop, 'delete game.canvas.requestPointerLock;game.input.free=false');
+  },
+);
+
+await report.step('a finger that slips on the wheel while looking does not change the distance', async () => {
+  const start = await readReach(desktop);
+  /** Small wheel events; `lookT` is the time since the last look movement. */
+  const scrollGently = `game.canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:-6,cancelable:true}))`;
+  for (let i = 0; i < 12; i++) await evaluate(desktop, `(()=>{game.input.lookT=0;${scrollGently}})()`);
+  assert.equal(await readReach(desktop), start);
+  await evaluate(desktop, 'game.input.lookT=9');
+  for (let i = 0; i < 12; i++) await evaluate(desktop, scrollGently);
+  assert.ok((await readReach(desktop)) < start, 'scrolling on purpose did not move closer');
+});
+
+await report.step('a false big jump under pointer lock does not throw the view around', async () => {
+  await desktop.mouse.click(480, 270);
+  await waitUntil(desktop, 'game.input.locked', 3000);
+  await desktop.waitForTimeout(80);
+  const { jump, fastTurn } = await desktop.evaluate(() => {
+    const { input } = game;
+    const moveMouse = (movementX: number, movementY: number) =>
+      document.dispatchEvent(new MouseEvent('mousemove', { movementX, movementY, bubbles: true }));
+    for (let i = 0; i < 8; i++) moveMouse(6, 0);
+    const beforeJump: number = input.yaw;
+    moveMouse(1400, -900);
+    const afterJump: number = input.yaw;
+    for (let i = 0; i < 4; i++) moveMouse(40 + i * 40, 0);
+    return { jump: beforeJump - afterJump, fastTurn: afterJump - input.yaw };
+  });
+  assert.ok(Math.abs(jump) < 1e-9, `jumped by ${jump}`);
+  assert.ok(fastTurn > 0.8, `fast movement was filtered too: ${fastTurn}`);
+});
+
+await report.step('settings: distance and field of view are applied at once', async () => {
+  const { settings } = en;
+  const setSliderFully = (label: string, value: number) =>
+    desktop
+      .getByLabel(label)
+      .first()
+      .evaluate((slider, newValue) => {
+        (slider as HTMLInputElement).value = String(newValue);
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+        slider.dispatchEvent(new Event('change', { bubbles: true }));
+      }, value);
+  await desktop.keyboard.press('KeyP');
+  await desktop.getByText(en.pause.settings, { exact: true }).first().click();
+  assert.ok(await desktop.getByRole('tab', { name: settings.tabCamera }).isVisible());
+  await setSliderFully(settings.distance, 1);
+  await setSliderFully(settings.fieldOfView, 1.2);
+  await waitUntil(desktop, 'Math.abs(game.cam.reach-1)<.03&&Math.abs(game.cam.wide-1.2)<.03');
+  await desktop.screenshot({ path: '.shots/camera-settings.png' });
+  await setSliderFully(settings.fieldOfView, 1);
+  await desktop.keyboard.press('Escape');
+  await desktop.keyboard.press('Escape');
+  await waitUntil(desktop, 'game.input.enabled', 4000);
+});
+
+await report.step('walking around: the bee stays in the picture wherever the view turns', async () => {
+  await sendDev(desktop, { cell: MIDDLE_CELL });
+  await waitUntil(desktop, inMode(Mode.walk));
+  await desktop.waitForTimeout(500);
+  await desktop.evaluate(() => {
+    const NOT_VISIBLE = 9;
+    const { input, pred, cam } = game;
+    /** Per frame: distance of the bee from the middle of the picture, 1 is the edge. */
+    const beeOffsets: number[] = [];
+    (window as any).beeOffsets = beeOffsets;
+    input.enabled = true;
+    let time = 0;
+    game.onFrame = (dt: number) => {
+      time += dt;
+      input.yaw += 1.6 * dt;
+      input.pitch += 1.5 * Math.cos(time * 1.3) * dt;
+      const place = cam.cam.project(pred.view.x, pred.view.y, pred.view.z, 2, 2);
+      const offset = place ? Math.max(Math.abs(place[0] - 1), Math.abs(place[1] - 1)) : NOT_VISIBLE;
+      beeOffsets.push(cam.hide ? 0 : offset);
+    };
+  });
+  await desktop.keyboard.down('KeyW');
+  await desktop.waitForTimeout(4000);
+  await desktop.keyboard.up('KeyW');
+  const offsets = await evaluate<number[]>(desktop, '(game.onFrame=()=>{},window.beeOffsets)');
+  const outside = offsets.filter((offset) => offset > 0.97).length;
+  assert.ok(offsets.length > 60, `only ${offsets.length} frames`);
+  assert.ok(outside <= offsets.length * 0.02, `out of the picture in ${outside} of ${offsets.length} frames`);
+});
+
+const fingers = await connectFingers(phone);
+
+await report.step('two fingers: spreading moves closer, letting go does not throw the view around', async () => {
+  const startReach = await readReach(phone);
+  await fingers.press({ id: 1, x: 280, y: 380 });
+  await fingers.press({ id: 1, x: 280, y: 380 }, { id: 2, x: 320, y: 420 });
+  for (let i = 1; i <= 6; i++)
+    await fingers.move({ id: 1, x: 280 - i * 5, y: 380 - i * 5 }, { id: 2, x: 320 + i * 5, y: 420 + i * 5 });
+  const endReach = await readReach(phone);
+  assert.ok(endReach < startReach * 0.75, `${startReach} → ${endReach}`);
+  const beforeLift = await readYaw(phone);
+  await fingers.lift({ id: 2, x: 350, y: 450 });
+  await fingers.move({ id: 2, x: 351, y: 450 });
+  const turned = Math.abs(beforeLift - (await readYaw(phone)));
+  assert.ok(turned < 0.05, `turned by ${turned.toFixed(3)}`);
+  await fingers.lift();
+});
+
+await report.step('one finger looks around; the stick alone turns too', async () => {
+  const start = await readYaw(phone);
+  await fingers.press({ id: 1, x: 250, y: 300 });
+  for (let i = 1; i <= 5; i++) await fingers.move({ id: 1, x: 250 + i * 10, y: 300 });
+  await fingers.lift();
+  const afterFinger = await readYaw(phone);
+  assertTurned(start - afterFinger, 0.31, 0.04);
+  await fingers.press({ id: 1, x: 80, y: 600 });
+  await fingers.move({ id: 1, x: 130, y: 600 });
+  await phone.waitForTimeout(1500);
+  const stickTurn = afterFinger - (await readYaw(phone));
+  await fingers.lift();
+  assert.ok(stickTurn > 0.4, `turned by ${stickTurn.toFixed(3)} with the stick`);
+  await phone.screenshot({ path: '.shots/camera-phone.png' });
+});
+
+report.checkConsole(testGame.consoleErrors());
+await testGame.close();
+report.finish();

@@ -1,4 +1,5 @@
-// Yaban: her canlının davranışı, uyarı süresi, atılışla kaçınma ve karşı vuruş, avın payı, yeni görevler, seçenekler, yetenekler, dünya olayları.
+// The wild: how every animal behaves, its warning time, dodging and striking back, shares of a kill, tasks, choices,
+// abilities and world events.
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -11,374 +12,426 @@ import { Btn, DASH, Kind } from '../../shared/constants.ts';
 import { ringAt } from '../../shared/rings.ts';
 import { AREAS, blooms, dewSpots, GROUNDS, WILD } from '../../shared/wild.ts';
 import { World, ZONE_KEYS } from '../../shared/world.ts';
-import { Player, run, work, world } from './helpers.ts';
+import { advance, createGame, type GameSetup, Player, placeInAir, workOn } from './helpers.ts';
 
-/** Uçabilen, dersleri bitmiş yetişkin arı. */
-function adult(o: Parameters<typeof world>[0] = {}, kind = 0) {
-  const g = world({ bees: 4, ...o });
-  const p = new Player(g).join({ kind });
-  run(g, 0.2, [p]);
-  const e = p.ent;
-  if (!kind) g.emerge(e);
-  e.owner!.profile.meta.taught = 3;
-  Object.assign(e, { age: 22, energy: 90, hp: 100, heat: 37 });
-  return { g, p, e };
+const FOREST_ZONE = 7;
+const HIVE_ZONE = 8;
+
+/** A grown bee (or hornet) that can fly and has finished its lessons. */
+function startAdult(setup: GameSetup = {}, kind: number = Kind.bee) {
+  const game = createGame({ bees: 4, ...setup });
+  const player = new Player(game).join({ kind });
+  advance(game, 0.2, [player]);
+  const entity = player.entity;
+  if (kind === Kind.bee) game.emerge(entity);
+  entity.owner!.profile.meta.taught = 3;
+  Object.assign(entity, { age: 22, energy: 90, hp: 100, heat: 37 });
+  return { game, player, entity };
 }
-const put = (e: Ent, x: number, y: number, z: number) =>
-  Object.assign(e.body, { mode: Mode.fly, x, y, z, vx: 0, vy: 0, vz: 0, nx: 0, ny: 1, nz: 0, air: 1 });
-const beside = (e: Ent, b: Beast, dx: number, dy: number, dz: number) =>
-  put(e, b.e.body.x + dx, b.e.body.y + dy, b.e.body.z + dz);
+const placeBeside = (entity: Ent, beast: Beast, dx: number, dy: number, dz: number) =>
+  placeInAir(entity, beast.e.body.x + dx, beast.e.body.y + dy, beast.e.body.z + dz);
 
-test('avlaklar: her bölgenin sakini yerleşir, adlar ve merkezler tutar', () => {
-  const W = new World();
+test('hunting grounds: the animals of every zone settle, names and centres agree', () => {
+  const world = new World();
   assert.equal(GROUNDS.length, ZONE_KEYS.length);
   assert.equal(AREAS.length, ZONE_KEYS.length);
-  for (let z = 0; z < 8; z++) assert.equal(W.zone(AREAS[z]!.x, AREAS[z]!.z), z, ZONE_KEYS[z]);
-  assert.equal(dewSpots(W).length, 5);
-  for (const d of dewSpots(W)) assert.equal(W.zone(d.x, d.z), 7);
-  const { g } = adult({ wild: true, season: 1.2 });
-  run(g, 30);
-  GROUNDS.forEach((G, z) => {
-    for (const [k, n] of G.foes)
-      assert.ok(g.wild.alive(k, z) === n, `${ZONE_KEYS[z]}: ${WILD[k]!.key} ${g.wild.alive(k, z)}/${n}`);
+  for (let zone = 0; zone < 8; zone++) assert.equal(world.zone(AREAS[zone]!.x, AREAS[zone]!.z), zone, ZONE_KEYS[zone]);
+  assert.equal(dewSpots(world).length, 5);
+  for (const spot of dewSpots(world)) assert.equal(world.zone(spot.x, spot.z), FOREST_ZONE);
+
+  const { game } = startAdult({ wild: true, season: 1.2 });
+  advance(game, 30);
+  GROUNDS.forEach((ground, zone) => {
+    for (const [kind, expected] of ground.foes) {
+      const alive = game.wild.alive(kind, zone);
+      assert.ok(alive === expected, `${ZONE_KEYS[zone]}: ${WILD[kind]!.key} ${alive}/${expected}`);
+    }
   });
-  for (const b of g.wild.list) {
-    const p = b.e.body;
-    assert.ok(p.y > g.world.height(p.x, p.z) - 0.5 && Number.isFinite(p.y), WILD[b.e.kind]!.key);
+  for (const beast of game.wild.list) {
+    const { x, y, z } = beast.e.body;
+    assert.ok(y > game.world.height(x, z) - 0.5 && Number.isFinite(y), WILD[beast.e.kind]!.key);
   }
 });
-for (const [kind, zone, dx, dy, dz] of [
+
+/** Waits for the attack of an animal, with or without dodging it. Returns the seconds of the warning and of the outcome. */
+function faceAttack(kind: number, zone: number, offset: readonly [number, number, number], dodges: boolean) {
+  const { game, player, entity } = startAdult();
+  const beast = game.wild.spawn(kind, zone)!;
+  assert.ok(beast, 'the animal could not settle');
+  beast.cool = 0;
+  game.sky.windX = 0;
+  game.sky.windZ = 0;
+  placeBeside(entity, beast, ...offset);
+  const startBody = { ...entity.body };
+  /** A dragonfly hunts in the air by itself, all others need a victim that stays in reach. */
+  const stayInReach = () => {
+    if (kind !== Kind.dragonfly) Object.assign(entity.body, startBody);
+  };
+  const outcome = dodges ? 'dodge' : 'hurt';
+  let warnedAt = -1;
+  let decidedAt = -1;
+  let hasDashed = false;
+  advance(game, 14, [player], (elapsed) => {
+    if (warnedAt < 0) {
+      stayInReach();
+      const aim = player.lastMessage('aim');
+      if (aim) {
+        warnedAt = elapsed;
+        assert.equal(aim.k, kind);
+        assert.equal(entity.hp >= 99, true, 'struck without a warning');
+      }
+    } else if (!dodges) stayInReach();
+
+    const isAboutToStrike = warnedAt >= 0 && elapsed > warnedAt + WILD[kind]!.aim - 0.12;
+    if (dodges && isAboutToStrike && !hasDashed) {
+      hasDashed = true;
+      Object.assign(player.input, { btn: Btn.dash, wx: 1, wy: 0.4, wz: 0 });
+    } else if (hasDashed) player.input.btn = 0;
+
+    if (!player.lastMessage(outcome)) return false;
+    decidedAt = elapsed;
+    return true;
+  });
+  return { game, player, entity, warnedAt, decidedAt };
+}
+
+for (const [kind, zone, ...offset] of [
   [Kind.crab, 0, 0.4, 0.8, 0.4],
   [Kind.mantis, 1, 3, 4, 3],
   [Kind.lizard, 2, 6, 3, 6],
   [Kind.dragonfly, 6, 30, 0, 0],
 ] as const) {
-  test(`${WILD[kind]!.key}: önce uyarır, sonra vurur; atılan kaçar ve karşı vuruş kazanır`, () => {
-    for (const dash of [false, true]) {
-      const { g, p, e } = adult();
-      const b = g.wild.spawn(kind, zone)!;
-      assert.ok(b, 'yerleşemedi');
-      b.cool = 0;
-      let warned = -1;
-      let t0 = 0;
-      let over = -1;
-      g.sky.windX = g.sky.windZ = 0;
-      beside(e, b, dx, dy, dz);
-      const home = { ...e.body };
-      run(g, 14, [p], (t) => {
-        if (warned < 0) {
-          if (kind !== Kind.dragonfly) Object.assign(e.body, home);
-          if (p.last('aim')) {
-            warned = t;
-            assert.equal(p.last('aim').k, kind);
-            assert.equal(e.hp >= 99, true, 'uyarmadan vurdu');
-          }
-        } else if (!dash && kind !== Kind.dragonfly) Object.assign(e.body, home);
-        if (dash && warned >= 0 && t > warned + WILD[kind]!.aim - 0.12 && !t0) {
-          t0 = 1;
-          Object.assign(p.input, { btn: Btn.dash, wx: 1, wy: 0.4, wz: 0 });
-        } else if (t0) p.input.btn = 0;
-        if (p.last(dash ? 'dodge' : 'hurt')) {
-          over = t;
-          return true;
-        }
-        return false;
-      });
-      assert.ok(warned >= 0, 'hiç saldırmadı');
-      assert.ok(over >= 0, dash ? 'kaçamadı' : 'vuramadı');
-      assert.ok(over - warned > WILD[kind]!.aim * 0.8, `uyarı kısa: ${(over - warned).toFixed(2)}`);
-      if (dash) {
-        assert.equal(p.last('hurt'), undefined);
-        assert.ok(e.riposte > g.time);
-        assert.ok((e.stat.dash ?? 0) >= 1);
-      } else assert.ok(e.hp < 100 - WILD[kind]!.dmg * 0.7 && e.hp > 0, `can ${e.hp}`);
+  const { key, aim, dmg } = WILD[kind]!;
+  test(`${key}: warns before it strikes; a dash escapes and earns a strike back`, () => {
+    for (const dodges of [false, true]) {
+      const { game, player, entity, warnedAt, decidedAt } = faceAttack(kind, zone, offset, dodges);
+      assert.ok(warnedAt >= 0, 'never attacked');
+      assert.ok(decidedAt >= 0, dodges ? 'could not escape' : 'could not hit');
+      assert.ok(decidedAt - warnedAt > aim * 0.8, `short warning: ${(decidedAt - warnedAt).toFixed(2)}`);
+      if (dodges) {
+        assert.equal(player.lastMessage('hurt'), undefined);
+        assert.ok(entity.riposte > game.time);
+        assert.ok((entity.stat.dash ?? 0) >= 1);
+      } else assert.ok(entity.hp < 100 - dmg * 0.7 && entity.hp > 0, `health ${entity.hp}`);
     }
   });
 }
-test('atılış: hızlandırır, enerji yakar, bekleme süresi dolmadan yinelenmez; istemci ile sunucu aynı yere varır', () => {
-  const { g, p, e } = adult();
-  put(e, 0, 120, 0);
-  run(g, 0.2, [p]);
-  const x0 = e.body.x;
-  const en = e.energy;
-  Object.assign(p.input, { wx: 1, btn: Btn.dash });
-  run(g, DASH.time, [p]);
-  const far = e.body.x - x0;
-  assert.ok(far > 26, `${far.toFixed(1)} cm`);
-  assert.ok(en - e.energy > 2);
-  const n = e.stat.dash;
-  run(g, 1.2, [p]);
-  assert.equal(e.stat.dash, n);
-  run(g, 1.2, [p]);
-  assert.equal(e.stat.dash, n! + 1);
-  e.energy = 2;
-  run(g, 3, [p]);
-  const k = e.stat.dash;
-  run(g, 3, [p]);
-  assert.equal(e.stat.dash, k, 'enerjisiz atılamaz');
+
+test('dash: speeds up, costs energy, does not repeat before it has recharged, needs energy', () => {
+  const { game, player, entity } = startAdult();
+  placeInAir(entity, 0, 120, 0);
+  advance(game, 0.2, [player]);
+  const startX = entity.body.x;
+  const startEnergy = entity.energy;
+  Object.assign(player.input, { wx: 1, btn: Btn.dash });
+  advance(game, DASH.time, [player]);
+  const flown = entity.body.x - startX;
+  assert.ok(flown > 26, `${flown.toFixed(1)} cm`);
+  assert.ok(startEnergy - entity.energy > 2);
+
+  const dashes = entity.stat.dash;
+  advance(game, 1.2, [player]);
+  assert.equal(entity.stat.dash, dashes);
+  advance(game, 1.2, [player]);
+  assert.equal(entity.stat.dash, dashes! + 1);
+
+  entity.energy = 2;
+  advance(game, 3, [player]);
+  const dashesWhenTired = entity.stat.dash;
+  advance(game, 3, [player]);
+  assert.equal(entity.stat.dash, dashesWhenTired, 'no dash without energy');
 });
-test('av: karşı vuruş güçlüdür, öldüren ve vuran payını alır, ölen bir süre sonra yerine gelir', () => {
-  const { g, p, e } = adult();
-  const q = new Player(g).join();
-  const f = q.ent;
-  run(g, 0.1, [p, q]);
-  g.emerge(f);
-  Object.assign(f, { age: 22, hp: 100, heat: 37 });
-  const b = g.wild.spawn(Kind.crab, 0)!;
-  b.cool = 99;
-  b.t = 99;
-  for (const x of [e, f]) {
-    beside(x, b, 0.3, 0.9, 0.3);
-    x.input.yaw = Math.atan2(0.3, 0.3);
+
+test('hunting: a strike back is strong, the killer and everyone who hit it get their share', () => {
+  const { game, player: killer, entity: killerBee } = startAdult();
+  const helper = new Player(game).join();
+  const helperBee = helper.entity;
+  advance(game, 0.1, [killer, helper]);
+  game.emerge(helperBee);
+  Object.assign(helperBee, { age: 22, hp: 100, heat: 37 });
+  const crab = game.wild.spawn(Kind.crab, 0)!;
+  crab.cool = 99;
+  crab.t = 99;
+  for (const bee of [killerBee, helperBee]) {
+    placeBeside(bee, crab, 0.3, 0.9, 0.3);
+    bee.input.yaw = Math.atan2(0.3, 0.3);
   }
-  run(g, 0.4, [p]);
-  beside(e, b, 0.3, 0.9, 0.3);
-  g.combat.hurt(b.e, 5, f, 'sting');
-  e.riposte = g.time + 9;
-  const xp = f.xp.guard;
-  const hp = b.e.hp;
-  p.input.btn = Btn.attack;
-  Object.assign(p.input, { yaw: Math.PI / 4, pitch: -0.6 });
-  run(g, 0.1, [p]);
-  assert.ok(hp - b.e.hp > 28, `${(hp - b.e.hp).toFixed(0)} hasar`);
-  assert.equal(p.last('hit').crit, 1);
-  g.combat.hurt(b.e, 99, e, 'sting');
-  run(g, 0.2, [p, q]);
-  assert.equal(p.last('slain').own, 1);
-  assert.equal(q.last('slain').own, 0);
-  assert.ok(f.xp.guard > xp);
-  assert.equal(e.stat.crab, 1);
+  advance(game, 0.4, [killer]);
+  placeBeside(killerBee, crab, 0.3, 0.9, 0.3);
+  game.combat.hurt(crab.e, 5, helperBee, 'sting');
+
+  killerBee.riposte = game.time + 9;
+  const helperSkill = helperBee.xp.guard;
+  const crabHealth = crab.e.hp;
+  Object.assign(killer.input, { btn: Btn.attack, yaw: Math.PI / 4, pitch: -0.6 });
+  advance(game, 0.1, [killer]);
+  const damage = crabHealth - crab.e.hp;
+  assert.ok(damage > 28, `${damage.toFixed(0)} damage`);
+  assert.equal(killer.lastMessage('hit').crit, 1);
+
+  game.combat.hurt(crab.e, 99, killerBee, 'sting');
+  advance(game, 0.2, [killer, helper]);
+  assert.equal(killer.lastMessage('slain').own, 1);
+  assert.equal(helper.lastMessage('slain').own, 0);
+  assert.ok(helperBee.xp.guard > helperSkill);
+  assert.equal(killerBee.stat.crab, 1);
 });
-test('karınca nöbeti ve çam balı: öz hızla dolar, karınca ısırır', () => {
-  const { g, p, e } = adult();
-  const d = dewSpots(g.world)[0]!;
-  const a = g.wild.spawn(Kind.ant, 7)!;
-  assert.ok(a);
-  force(g, e, 'dew');
-  e.nectar = 0;
-  Object.assign(e.body, {
+
+test('pine honeydew guarded by an ant: the crop fills quickly, the ant bites', () => {
+  const { game, player, entity } = startAdult();
+  const spot = dewSpots(game.world)[0]!;
+  const ant = game.wild.spawn(Kind.ant, FOREST_ZONE)!;
+  assert.ok(ant);
+  force(game, entity, 'dew');
+  entity.nectar = 0;
+  Object.assign(entity.body, {
     mode: Mode.walk,
-    x: d.x + d.nx * 0.38,
-    y: d.y,
-    z: d.z + d.nz * 0.38,
-    nx: d.nx,
+    x: spot.x + spot.nx * 0.38,
+    y: spot.y,
+    z: spot.z + spot.nz * 0.38,
+    nx: spot.nx,
     ny: 0,
-    nz: d.nz,
+    nz: spot.nz,
     hx: 0,
     hy: 1,
     hz: 0,
   });
-  run(g, 0.3, [p]);
-  assert.equal(e.hint, Hint.dew);
-  p.input.btn = Btn.use;
-  const t = run(g, 8, [p], () => e.duty!.k !== 'dew');
-  assert.ok(t < 6, `${t}`);
-  assert.ok(e.nectar > 0.45);
-  Object.assign(a.e.body, { x: e.body.x, y: e.body.y - 2.5, z: e.body.z });
-  a.cool = 0;
-  run(g, 5, [p], () => !!p.last('hurt'));
-  assert.equal(p.last('hurt').c, 'ant');
+  advance(game, 0.3, [player]);
+  assert.equal(entity.hint, Hint.dew);
+  player.input.btn = Btn.use;
+  const seconds = advance(game, 8, [player], () => entity.duty!.k !== 'dew');
+  assert.ok(seconds < 6, `${seconds}`);
+  assert.ok(entity.nectar > 0.45);
+
+  Object.assign(ant.e.body, { x: entity.body.x, y: entity.body.y - 2.5, z: entity.body.z });
+  ant.cool = 0;
+  advance(game, 5, [player], () => !!player.lastMessage('hurt'));
+  assert.equal(player.lastMessage('hurt').c, 'ant');
 });
-test('mum güvesi peteği kirletir, iğneyle ölür', () => {
-  const { g, p, e } = adult({ day: 0 });
-  const b = g.wild.spawn(Kind.moth, 8)!;
-  assert.ok(b);
-  g.stand(e, g.world.cell(100));
-  const n = g.colony.count[Cell.dirty]!;
-  run(g, 45, [p]);
-  assert.ok(g.colony.count[Cell.dirty]! !== n || b.e.gone);
-  assert.ok(b.e.alive);
-  g.combat.hurt(b.e, 30, e, 'sting');
-  assert.equal(e.stat.moth, 1);
+
+test('a wax moth soils the comb and dies from a sting', () => {
+  const { game, player, entity } = startAdult({ day: 0 });
+  const moth = game.wild.spawn(Kind.moth, HIVE_ZONE)!;
+  assert.ok(moth);
+  game.stand(entity, game.world.cell(100));
+  const dirtyBefore = game.colony.count[Cell.dirty]!;
+  advance(game, 45, [player]);
+  assert.ok(game.colony.count[Cell.dirty]! !== dirtyBefore || moth.e.gone);
+  assert.ok(moth.e.alive);
+  game.combat.hurt(moth.e, 30, entity, 'sting');
+  assert.equal(entity.stat.moth, 1);
 });
-test('çöp atma, halka yarışı, tarla ve sefer görevleri baştan sona yapılabilir', () => {
-  const { g, p, e } = adult();
-  const W = g.world;
-  force(g, e, 'trash');
-  for (let k = 0; k < 2; k++) {
-    const i = g.colony.pick(Cell.dirty, 20, () => g.rng.next());
-    e.hint = Hint.take;
-    e.hintRef = i;
-    g.stand(e, W.cell(i));
-    work(g, e, Hint.take, i, () => e.cargo > 0);
-    assert.equal(e.cargo, 1);
-    const o = W.gate(80);
-    put(e, o[0], o[1], o[2]);
-    run(g, 0.2, [p]);
-    assert.equal(e.cargo, 0);
-  }
-  assert.equal(p.last('done').k, 'trash');
-  force(g, e, 'race');
-  for (let i = 0; i < 6; i++) {
-    const r = ringAt(W, 'race', i);
-    put(e, r[0], r[1], r[2]);
-    run(g, 0.1, [p]);
-  }
-  run(g, 0.1, [p]);
-  assert.equal(p.last('done').k, 'race');
-  force(g, e, 'race');
-  {
-    const r = ringAt(W, 'race', 0);
-    put(e, r[0], r[1], r[2]);
-    run(g, 1, [p]);
-    assert.equal(e.duty!.n, 1);
-    assert.ok(e.duty!.ttl! > 20);
-    put(e, 0, 200, 900);
-    run(g, 32, [p], () => !!p.last('late'));
-    assert.equal(e.duty!.n, 0);
-  }
-  force(g, e, 'field');
-  const z = e.duty!.zone!;
-  for (const f of blooms(W, z).slice(0, 6)) {
-    e.lastFlower = -1;
-    e.hint = Hint.pollen;
-    e.pollen = 0;
-    e.hintRef = f.id;
-    e.body.mode = Mode.walk;
-    g.flora.pollen[f.id] = 1;
-    for (const btn of [0, Btn.use]) {
-      e.input.btn = btn;
-      g.acts.run(e, 0.1);
+
+test('the tasks waste, ring race, field round and expedition can be done from start to end', async (t) => {
+  const { game, player, entity } = startAdult();
+  const { world } = game;
+  const flyThroughRing = (index: number, seconds: number) => {
+    const [x, y, z] = ringAt(world, 'race', index);
+    placeInAir(entity, x, y, z);
+    advance(game, seconds, [player]);
+  };
+  const flyToArea = (zone: number) => {
+    const { x, z } = AREAS[zone]!;
+    placeInAir(entity, x, world.height(x, z) + 30, z);
+    advance(game, 0.2, [player]);
+  };
+
+  await t.test('waste', () => {
+    force(game, entity, 'trash');
+    for (let load = 0; load < 2; load++) {
+      const cell = game.colony.pick(Cell.dirty, 20, () => game.rng.next());
+      entity.hint = Hint.take;
+      entity.hintRef = cell;
+      game.stand(entity, world.cell(cell));
+      workOn(game, entity, Hint.take, cell, () => entity.cargo > 0);
+      assert.equal(entity.cargo, 1);
+      placeInAir(entity, ...world.gate(80));
+      advance(game, 0.2, [player]);
+      assert.equal(entity.cargo, 0);
     }
-  }
-  run(g, 0.1, [p]);
-  assert.equal(p.last('done').k, 'field');
-  force(g, e, 'trip');
-  const A = AREAS[e.duty!.zone!]!;
-  put(e, A.x, W.height(A.x, A.z) + 30, A.z);
-  run(g, 0.2, [p]);
-  assert.equal(e.duty!.n, 1);
-  g.count(e, 'sip', 4.1);
-  assert.equal(e.duty!.n, 2);
-  g.stand(e, W.cell(100));
-  run(g, 0.2, [p]);
-  assert.equal(p.last('done').k, 'trip');
-  force(g, e, 'trip');
-  const B = AREAS[e.duty!.zone!]!;
-  e.pollen = 0;
-  put(e, B.x, W.height(B.x, B.z) + 30, B.z);
-  run(g, 0.2, [p]);
-  assert.equal(e.duty!.n, 1);
-  e.pollen = 1;
-  put(e, B.x, W.height(B.x, B.z) + 30, B.z);
-  run(g, 0.2, [p]);
-  assert.equal(e.duty!.n, 2, 'dolu sepet yeter: yalnız polen veren tarlada takılmaz');
+    assert.equal(player.lastMessage('done').k, 'trash');
+  });
+
+  await t.test('ring race', () => {
+    force(game, entity, 'race');
+    for (let index = 0; index < 6; index++) flyThroughRing(index, 0.1);
+    advance(game, 0.1, [player]);
+    assert.equal(player.lastMessage('done').k, 'race');
+  });
+
+  await t.test('ring race starts over when the time is up', () => {
+    force(game, entity, 'race');
+    flyThroughRing(0, 1);
+    assert.equal(entity.duty!.n, 1);
+    assert.ok(entity.duty!.ttl! > 20);
+    placeInAir(entity, 0, 200, 900);
+    advance(game, 32, [player], () => !!player.lastMessage('late'));
+    assert.equal(entity.duty!.n, 0);
+  });
+
+  await t.test('field round', () => {
+    force(game, entity, 'field');
+    for (const flower of blooms(world, entity.duty!.zone!).slice(0, 6)) {
+      entity.lastFlower = -1;
+      entity.hint = Hint.pollen;
+      entity.pollen = 0;
+      entity.hintRef = flower.id;
+      entity.body.mode = Mode.walk;
+      game.flora.pollen[flower.id] = 1;
+      for (const button of [0, Btn.use]) {
+        entity.input.btn = button;
+        game.acts.run(entity, 0.1);
+      }
+    }
+    advance(game, 0.1, [player]);
+    assert.equal(player.lastMessage('done').k, 'field');
+  });
+
+  await t.test('expedition with nectar', () => {
+    force(game, entity, 'trip');
+    flyToArea(entity.duty!.zone!);
+    assert.equal(entity.duty!.n, 1);
+    game.count(entity, 'sip', 4.1);
+    assert.equal(entity.duty!.n, 2);
+    game.stand(entity, world.cell(100));
+    advance(game, 0.2, [player]);
+    assert.equal(player.lastMessage('done').k, 'trip');
+  });
+
+  await t.test('expedition with pollen', () => {
+    force(game, entity, 'trip');
+    const zone = entity.duty!.zone!;
+    entity.pollen = 0;
+    flyToArea(zone);
+    assert.equal(entity.duty!.n, 1);
+    entity.pollen = 1;
+    flyToArea(zone);
+    assert.equal(entity.duty!.n, 2, 'a full basket is enough, so a field that gives only pollen is no dead end');
+  });
 });
-test('seçenekler: üç farklı iş, tehlike arttıkça ödül artar, seçilen görev olur, seri çarpanı işler', () => {
-  const { g, p, e } = adult({ wild: true, seed: 5 });
-  run(g, 5, [p]);
-  let three = 0;
-  let risky = 0;
+
+test('choices: three different tasks, more danger pays more, the chosen one becomes the task, a streak counts', () => {
+  const { game, player, entity } = startAdult({ wild: true, seed: 5 });
+  advance(game, 5, [player]);
+  let offersOfThree = 0;
+  let riskyTasks = 0;
   const kinds = new Set<string>();
-  for (let i = 0; i < 40; i++) {
-    force(g, e, 'patrol');
-    g.count(e, 'patrol', 5);
-    run(g, 0.1, [p]);
-    const o = p.last('offer');
-    assert.ok(o);
-    const l = o.l as any[];
-    if (l.length === 3) three++;
-    assert.equal(new Set(l.map((x) => x.k)).size, l.length);
-    assert.equal(l[o.cur].k, e.duty!.k);
-    for (const x of l) {
-      kinds.add(x.k);
-      assert.ok(possible(g, e, x.k), x.k);
-      if (x.risk > 1) risky++;
+  for (let round = 0; round < 40; round++) {
+    force(game, entity, 'patrol');
+    game.count(entity, 'patrol', 5);
+    advance(game, 0.1, [player]);
+    const offer = player.lastMessage('offer');
+    assert.ok(offer);
+    const tasks = offer.l as { k: string; risk: number; e: number }[];
+    if (tasks.length === 3) offersOfThree++;
+    assert.equal(new Set(tasks.map((task) => task.k)).size, tasks.length);
+    assert.equal(tasks[offer.cur]!.k, entity.duty!.k);
+    for (const task of tasks) {
+      kinds.add(task.k);
+      assert.ok(possible(game, entity, task.k), task.k);
+      if (task.risk > 1) riskyTasks++;
     }
-    for (let j = 1; j < l.length; j++) assert.ok(l[j].risk >= l[j - 1].risk && l[j].e >= l[j - 1].e);
-    const pickAt = (o.cur + 1) % l.length;
-    assert.ok(take(g, e, pickAt));
-    assert.equal(e.duty!.k, l[pickAt].k);
-    e.energy = 40;
+    for (let i = 1; i < tasks.length; i++)
+      assert.ok(tasks[i]!.risk >= tasks[i - 1]!.risk && tasks[i]!.e >= tasks[i - 1]!.e);
+    const choice = (offer.cur + 1) % tasks.length;
+    assert.ok(take(game, entity, choice));
+    assert.equal(entity.duty!.k, tasks[choice]!.k);
+    entity.energy = 40;
   }
-  assert.ok(three > 32, `üçlü ${three}`);
-  assert.ok(risky > 40);
+  assert.ok(offersOfThree > 32, `offers of three: ${offersOfThree}`);
+  assert.ok(riskyTasks > 40);
   assert.ok(kinds.size >= 14, [...kinds].join());
-  assert.equal(e.streak, 5);
-  force(g, e, 'mantis');
-  g.count(e, 'mantis', 1);
-  run(g, 0.1, [p]);
-  assert.equal(p.last('done').xp, Math.round(18 * 1.4));
-  assert.equal(p.last('done').risk, 3);
-  g.fall(e, null);
-  assert.equal(e.streak, 0);
-  assert.equal(take(g, e, 0), false, 'yaralıyken seçilmez');
+
+  assert.equal(entity.streak, 5);
+  force(game, entity, 'mantis');
+  game.count(entity, 'mantis', 1);
+  advance(game, 0.1, [player]);
+  assert.equal(player.lastMessage('done').xp, Math.round(18 * 1.4));
+  assert.equal(player.lastMessage('done').risk, 3);
+  game.fall(entity, null);
+  assert.equal(entity.streak, 0);
+  assert.equal(take(game, entity, 0), false, 'no choice while down');
 });
-test('yetenek: düzey atlayan üç seçenekten birini alır, etkisi işler, yavruya geçebilir', () => {
-  const { g, p, e } = adult();
-  g.gain(e, 'forager', 13);
-  run(g, 0.1, [p]);
-  const o = p.last('perk');
-  assert.equal(o.l.length, 3);
-  g.message(p.c, { t: 'pick', k: 'yok' });
-  assert.equal(e.perks.length, 0);
-  e.choice = ['armor', 'quick', 'swift'];
-  g.message(p.c, { t: 'pick', k: 'armor' });
-  assert.deepEqual(e.perks, ['armor']);
-  assert.equal(e.picks, 0);
-  const h = e.hp;
-  g.combat.hurt(e, 20, null, 'hornet');
-  assert.ok(Math.abs(h - e.hp - 17) < 0.01);
-  for (let i = 0; i < 30; i++) g.gain(e, 'guard', 100);
-  for (let i = 0; i < 12; i++) if (e.choice.length) g.message(p.c, { t: 'pick', k: e.choice[0] });
-  assert.ok(e.perks.length <= 6 && e.perks.length >= 5);
-  assert.equal(new Set(e.perks).size, e.perks.length);
-  g.die(e, null);
-  g.message(p.c, { t: 'reborn', trait: 'armor' });
-  assert.equal(p.ent.trait, 'armor');
-  assert.deepEqual(p.ent.perks, []);
+
+test('abilities: a new level offers three, the chosen one works, it can be passed on', () => {
+  const { game, player, entity } = startAdult();
+  game.gain(entity, 'forager', 13);
+  advance(game, 0.1, [player]);
+  assert.equal(player.lastMessage('perk').l.length, 3);
+  game.message(player.client, { t: 'pick', k: 'nonsense' });
+  assert.equal(entity.perks.length, 0);
+  entity.choice = ['armor', 'quick', 'swift'];
+  game.message(player.client, { t: 'pick', k: 'armor' });
+  assert.deepEqual(entity.perks, ['armor']);
+  assert.equal(entity.picks, 0);
+
+  const health = entity.hp;
+  game.combat.hurt(entity, 20, null, 'hornet');
+  assert.ok(Math.abs(health - entity.hp - 17) < 0.01);
+
+  for (let i = 0; i < 30; i++) game.gain(entity, 'guard', 100);
+  for (let i = 0; i < 12; i++)
+    if (entity.choice.length) game.message(player.client, { t: 'pick', k: entity.choice[0] });
+  assert.ok(entity.perks.length <= 6 && entity.perks.length >= 5);
+  assert.equal(new Set(entity.perks).size, entity.perks.length);
+
+  game.die(entity, null);
+  game.message(player.client, { t: 'reborn', trait: 'armor' });
+  assert.equal(player.entity.trait, 'armor');
+  assert.deepEqual(player.entity.perks, []);
 });
-test('dünya olayları: başlar, ilerler, katkı yapan ödül alır, süre dolunca biter', () => {
-  const { g, p, e } = adult();
-  for (const k of ['flow', 'ants', 'moths', 'swarm'] as const) {
-    p.got.length = 0;
-    g.events.start(k);
-    run(g, 0.2, [p]);
-    const v = p.last('event');
-    assert.equal(v.k, k);
-    assert.ok(v.goal > 0);
-    const c = g.events.cur!;
-    if (k === 'flow') g.events.did(e, 'sip', c.zone, c.goal);
-    else g.events.did(e, 'kill', k === 'ants' ? Kind.ant : k === 'moths' ? Kind.moth : Kind.dragonfly, c.goal);
-    run(g, 0.2, [p]);
-    const end = p.last('evend');
-    assert.equal(end.ok, 1, k);
+
+test('world events: start, advance, reward who helped, end when the time is up', () => {
+  const { game, player, entity } = startAdult();
+  /** Animals that have to be beaten in an event. Nectar flow has none. */
+  const EVENT_ANIMALS = { flow: null, ants: Kind.ant, moths: Kind.moth, swarm: Kind.dragonfly } as const;
+  for (const event of ['flow', 'ants', 'moths', 'swarm'] as const) {
+    player.received.length = 0;
+    game.events.start(event);
+    advance(game, 0.2, [player]);
+    const announced = player.lastMessage('event');
+    assert.equal(announced.k, event);
+    assert.ok(announced.goal > 0);
+
+    const { zone, goal } = game.events.cur!;
+    const animal = EVENT_ANIMALS[event];
+    if (animal === null) game.events.did(entity, 'sip', zone, goal);
+    else game.events.did(entity, 'kill', animal, goal);
+    advance(game, 0.2, [player]);
+    const end = player.lastMessage('evend');
+    assert.equal(end.ok, 1, event);
     assert.equal(end.mine, 1);
-    assert.equal(g.events.cur, null);
-    assert.equal(g.wild.list.filter((b) => b.guest && b.e.kind !== Kind.moth).length, 0, k);
+    assert.equal(game.events.cur, null);
+    assert.equal(game.wild.list.filter((beast) => beast.guest && beast.e.kind !== Kind.moth).length, 0, event);
   }
-  g.events.start('ants');
-  const honey = g.colony.honey + g.colony.nectar;
-  run(g, 100, [p]);
-  assert.ok(g.wild.alive(Kind.ant) > 0);
-  assert.ok((g.events.cur?.lost ?? 0) > 0, 'karıncalar ağza varamadı');
-  run(g, 70, [p], () => !!p.last('evend') && p.last('evend').ok === 0);
-  assert.equal(p.last('evend').k, 'ants');
-  void honey;
+
+  game.events.start('ants');
+  advance(game, 100, [player]);
+  assert.ok(game.wild.alive(Kind.ant) > 0);
+  assert.ok((game.events.cur?.lost ?? 0) > 0, 'the ants never reached the entrance');
+  advance(game, 70, [player], () => player.lastMessage('evend')?.ok === 0);
+  assert.equal(player.lastMessage('evend').k, 'ants');
 });
-test('eşek arısı: tırtıl avı yuvaya besin olur, petekten bal çalınır', () => {
-  const { g, p, e } = adult({ bees: 8 }, 1);
-  const b = g.wild.spawn(Kind.grub, 0)!;
-  force(g, e, 'grub');
-  g.combat.hurt(b.e, 60, e, 'hornet');
-  run(g, 0.1, [p]);
-  assert.equal(e.prey, 1);
-  assert.equal(p.last('done').k, 'grub');
-  e.prey = 0;
-  const i = g.colony.pick(Cell.honey, 30, (c) => g.colony.level(c));
-  g.stand(e, g.world.cell(i));
-  e.body.hy = 1;
-  force(g, e, 'loot');
-  for (let k = 0; k < 3; k++) {
-    const n = e.stat.loot ?? 0;
-    work(
-      g,
-      e,
-      Hint.loot,
-      g.colony.pick(Cell.honey, 30, (c) => g.colony.level(c)),
-      () => (e.stat.loot ?? 0) > n,
-    );
+
+test('hornet: a caterpillar becomes food for the nest, honey can be stolen from the comb', () => {
+  const { game, player, entity } = startAdult({ bees: 8 }, Kind.hornet);
+  const caterpillar = game.wild.spawn(Kind.grub, 0)!;
+  force(game, entity, 'grub');
+  game.combat.hurt(caterpillar.e, 60, entity, 'hornet');
+  advance(game, 0.1, [player]);
+  assert.equal(entity.prey, 1);
+  assert.equal(player.lastMessage('done').k, 'grub');
+
+  entity.prey = 0;
+  const fullestHoneyCell = () => game.colony.pick(Cell.honey, 30, (cell) => game.colony.level(cell));
+  const timesLooted = () => entity.stat.loot ?? 0;
+  game.stand(entity, game.world.cell(fullestHoneyCell()));
+  entity.body.hy = 1;
+  force(game, entity, 'loot');
+  for (let raid = 0; raid < 3; raid++) {
+    const before = timesLooted();
+    workOn(game, entity, Hint.loot, fullestHoneyCell(), () => timesLooted() > before);
   }
-  run(g, 0.1, [p]);
-  assert.equal(p.last('done').k, 'loot');
+  advance(game, 0.1, [player]);
+  assert.equal(player.lastMessage('done').k, 'loot');
 });

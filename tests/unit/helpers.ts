@@ -1,124 +1,211 @@
-// Testler için sahte soket ve hızlandırılmış dünya yardımcıları.
+// Shared by the unit tests: a game without a clock that runs as fast as the machine allows, and players with a fake socket.
 
+import assert from 'node:assert/strict';
+import type { WebSocket } from 'ws';
 import { Brain, type Role } from '../../server/bots.ts';
 import { Client } from '../../server/client.ts';
 import type { Ent } from '../../server/ent.ts';
 import { Game, type GameOptions } from '../../server/game.ts';
-import { AUTUMN_S, Btn, DAY_S, DT, SPRING_S, SUMMER_S, WINTER_S } from '../../shared/constants.ts';
+import { Mode } from '../../shared/actions.ts';
+import { Cell, neighbors } from '../../shared/comb.ts';
+import { AUTUMN_S, Btn, DAY_S, DT, SPRING_S, SUMMER_S, WINTER_S, YEAR_S } from '../../shared/constants.ts';
 import type { NetInput } from '../../shared/protocol.ts';
+import { CELLS_PER_SIDE, COMB } from '../../shared/world.ts';
 
-/** Mevsim (0..4) ve gün saati (0..1) için epoch saniyesi. */
-export function epochFor(season: number, day: number) {
-  const len = [SPRING_S, SUMMER_S, AUTUMN_S, WINTER_S];
-  const start = [WINTER_S, WINTER_S + SPRING_S, WINTER_S + SPRING_S + SUMMER_S, 0];
-  const s = Math.floor(season);
-  let t = 7200 + 14400 * 1000 + start[s]! + (season - s) * len[s]!;
-  t += ((((day - ((t / DAY_S) % 1)) % 1) + 1) % 1) * DAY_S;
-  return t;
+const TICKS_PER_SECOND = 30;
+/** A practised player releases the key this far into the bright zone (share of its width). */
+const RELEASE_AT = 0.3;
+
+/** Years are counted from this epoch second (see shared/seasons.ts). They start with winter. */
+const YEAR_ZERO = 7200;
+
+/** Epoch second for a season (0..4, 0 is the start of spring) and a time of day (0..1). */
+export function epochFor(season: number, timeOfDay: number) {
+  const lengths = [SPRING_S, SUMMER_S, AUTUMN_S, WINTER_S];
+  const starts = [WINTER_S, WINTER_S + SPRING_S, WINTER_S + SPRING_S + SUMMER_S, 0];
+  const index = Math.floor(season);
+  let epoch = YEAR_ZERO + YEAR_S * 1000 + starts[index]! + (season - index) * lengths[index]!;
+  epoch += ((((timeOfDay - ((epoch / DAY_S) % 1)) % 1) + 1) % 1) * DAY_S;
+  return epoch;
 }
+
+/** Number of a comb cell. Sides 2 and 3 are the two faces of the middle comb. */
+export const combCell = (side: number, row: number, column: number) => side * CELLS_PER_SIDE + row * COMB.cols + column;
+/** A cell in the middle of the comb, where workers have room around them. */
+export const MIDDLE_CELL = combCell(2, 40, 30);
+
+export interface GameSetup extends GameOptions {
+  season?: number;
+  day?: number;
+}
+
+/** A small quiet colony: summer morning, clear sky, no hornets. */
+export function createGame(setup: GameSetup = {}) {
+  const game = new Game({
+    seed: 7,
+    bees: 6,
+    hornets: false,
+    epoch: epochFor(setup.season ?? 1.2, setup.day ?? 0.4),
+    ...setup,
+  });
+  game.sky.force = 'clear';
+  return game;
+}
+
+/** A player whose socket is a list of received messages and whose keys are set by the test. */
 export class Player {
-  got: any[] = [];
-  bytes = 0;
-  c: Client;
-  g: Game;
-  seq = 0;
-  brain: Brain | null = null;
+  /** Messages from the server, oldest first. */
+  received: any[] = [];
+  client: Client;
+  /** What the player holds down right now. */
   input: Omit<NetInput, 'seq'> = { wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 };
-  private h: Record<string, (...a: any[]) => void> = {};
-  closed = false;
   token = '';
-  constructor(g: Game) {
-    this.g = g;
-    const ws: any = {
+  /** Releases the use key like a practised player: inside the bright zone, and whenever the press is used up. false: keeps holding. */
+  skilled = true;
+  private game: Game;
+  private sequence = 0;
+  private autopilot: Brain | null = null;
+  private socketHandlers: Record<string, (...args: any[]) => void> = {};
+
+  constructor(game: Game) {
+    this.game = game;
+    this.client = new Client(this.fakeSocket() as unknown as WebSocket, game, '1');
+    game.clients.add(this.client);
+  }
+
+  private fakeSocket() {
+    const socket = {
       readyState: 1,
       bufferedAmount: 0,
-      on: (k: string, f: any) => {
-        this.h[k] = f;
+      on: (event: string, handler: (...args: any[]) => void) => {
+        this.socketHandlers[event] = handler;
       },
-      send: (d: any) => {
-        if (typeof d === 'string') {
-          this.bytes += d.length;
-          const m = JSON.parse(d);
-          if (m.t === 'ev') this.got.push(...m.l);
-          else this.got.push(m);
-          if (m.t === 'welcome') this.token = m.token;
-        } else this.bytes += d.length;
+      send: (data: string | Uint8Array) => {
+        if (typeof data === 'string') this.receive(JSON.parse(data));
       },
       close: () => {
-        this.closed = true;
-        ws.readyState = 3;
-        this.h.close?.();
+        socket.readyState = 3;
+        this.socketHandlers.close?.();
       },
       terminate: () => {},
     };
-    this.c = new Client(ws, g, '1');
-    g.clients.add(this.c);
+    return socket;
   }
-  get ent(): Ent {
-    return this.c.ent!;
+
+  private receive(message: any) {
+    if (message.t === 'ev') this.received.push(...message.l);
+    else this.received.push(message);
+    if (message.t === 'welcome') this.token = message.token;
   }
-  join(o: Record<string, unknown> = {}) {
-    this.g.message(this.c, { t: 'join', name: 'Test', kind: 0, ...o });
+
+  /** The bee or hornet of the player. */
+  get entity(): Ent {
+    return this.client.ent!;
+  }
+
+  join(options: Record<string, unknown> = {}) {
+    this.game.message(this.client, { t: 'join', name: 'Test', kind: 0, ...options });
     return this;
   }
-  last(t: string) {
-    return this.got.filter((m) => m.t === t).pop();
-  }
-  all(t: string) {
-    return this.got.filter((m) => m.t === t);
-  }
+
   leave() {
-    this.h.close?.();
+    this.socketHandlers.close?.();
   }
-  auto(role: Role) {
-    this.brain = new Brain(this.g, this.ent, role);
+
+  lastMessage(type: string) {
+    return this.messages(type).pop();
+  }
+
+  messages(type: string) {
+    return this.received.filter((message) => message.t === type);
+  }
+
+  /** Lets a bot brain press the keys of this player. */
+  playAs(role: Role) {
+    this.autopilot = new Brain(this.game, this.entity, role);
     return this;
   }
-  /** Releases the use key like a practised player: inside the bright zone, and whenever the press is used up. false: keeps holding. */
-  skilled = true;
-  /** Bir tiklik girdi: özdevinim ya da elle ayarlanan girdi. */
-  feed(tick: number) {
-    const e = this.c.ent;
-    if (!e?.alive) return;
-    if (this.brain) {
-      const real = e.input;
-      e.input = { seq: 0, ...this.input };
-      if (tick % 4 === 0) this.brain.think(DT * 4);
-      this.input = { ...e.input };
-      e.input = real;
+
+  /** Sends the input of one tick: from the autopilot, or what the test has set. */
+  sendInput(tick: number) {
+    const entity = this.client.ent;
+    if (!entity?.alive) return;
+    if (this.autopilot) {
+      const queuedInput = entity.input;
+      entity.input = { seq: 0, ...this.input };
+      if (tick % 4 === 0) this.autopilot.think(DT * 4);
+      this.input = { ...entity.input };
+      entity.input = queuedInput;
     }
-    const up = this.skilled && (e.spent || (e.sweet > 0 && e.work >= e.sweet + e.wide * 0.3));
-    e.queue.push({
+    const isInBrightZone = entity.sweet > 0 && entity.work >= entity.sweet + entity.wide * RELEASE_AT;
+    const releases = this.skilled && (entity.spent || isInBrightZone);
+    this.sequence = (this.sequence + 1) & 65535;
+    entity.queue.push({
       ...this.input,
-      btn: up ? this.input.btn & ~Btn.use : this.input.btn,
-      seq: (this.seq = (this.seq + 1) & 65535),
+      btn: releases ? this.input.btn & ~Btn.use : this.input.btn,
+      seq: this.sequence,
     });
   }
 }
-export function world(o: GameOptions & { season?: number; day?: number } = {}) {
-  const g = new Game({ seed: 7, bees: 6, hornets: false, epoch: epochFor(o.season ?? 1.2, o.day ?? 0.4), ...o });
-  g.sky.force = 'clear';
-  return g;
-}
-/** Works on one cell until the counter moves, pressing again for every unit. Bypasses target selection. */
-export function work(g: Game, e: Ent, hint: number, ref: number, done: () => boolean, sec = 6) {
-  let t = 0;
-  for (; t < sec * 30 && !done(); t++) {
-    e.hint = hint;
-    e.hintRef = ref;
-    e.input.btn = e.spent || (e.sweet > 0 && e.work >= e.sweet + 0.03) ? 0 : Btn.use;
-    g.acts.run(e, 1 / 30);
+
+/**
+ * Runs the game for a number of seconds, or until `onTick` returns true.
+ * Returns the time that has passed in seconds.
+ */
+export function advance(
+  game: Game,
+  seconds: number,
+  players: Player[] = [],
+  onTick?: (elapsed: number) => boolean | undefined,
+) {
+  const ticks = Math.round(seconds * TICKS_PER_SECOND);
+  for (let tick = 0; tick < ticks; tick++) {
+    for (const player of players) player.sendInput(tick);
+    game.step();
+    const elapsed = tick / TICKS_PER_SECOND;
+    if (onTick?.(elapsed)) return elapsed;
   }
-  e.input.btn = 0;
-  g.acts.run(e, 1 / 30);
-  return t / 30;
+  return seconds;
 }
-export function run(g: Game, sec: number, players: Player[] = [], each?: (t: number) => boolean | void) {
-  const n = Math.round(sec * 30);
-  for (let i = 0; i < n; i++) {
-    for (const p of players) p.feed(i);
-    g.step();
-    if (each?.(i / 30)) return i / 30;
+
+/** Works on one target until `isDone`, pressing again for every unit. Bypasses target selection. */
+export function workOn(game: Game, entity: Ent, hint: number, target: number, isDone: () => boolean, maxSeconds = 6) {
+  let tick = 0;
+  for (; tick < maxSeconds * TICKS_PER_SECOND && !isDone(); tick++) {
+    entity.hint = hint;
+    entity.hintRef = target;
+    const releases = entity.spent || (entity.sweet > 0 && entity.work >= entity.sweet + 0.03);
+    entity.input.btn = releases ? 0 : Btn.use;
+    game.acts.run(entity, 1 / TICKS_PER_SECOND);
   }
-  return sec;
+  entity.input.btn = 0;
+  game.acts.run(entity, 1 / TICKS_PER_SECOND);
+  return tick / TICKS_PER_SECOND;
+}
+
+/** Puts an entity in the air, without speed. */
+export const placeInAir = (entity: Ent, x: number, y: number, z: number) =>
+  Object.assign(entity.body, { mode: Mode.fly, x, y, z, vx: 0, vy: 0, vz: 0, nx: 0, ny: 1, nz: 0, air: 1 });
+
+/** Turns the head of an entity towards another one. */
+export function faceTowards(entity: Ent, other: Ent) {
+  const { body } = entity;
+  const x = other.body.x - body.x;
+  const y = other.body.y - body.y;
+  const z = other.body.z - body.z;
+  const distance = Math.hypot(x, y, z) || 1;
+  body.hx = x / distance;
+  body.hy = y / distance;
+  body.hz = z / distance;
+}
+
+/** The cell a standing bee works on: a little ahead of its body. */
+export const cellInFront = ({ world }: Game, { body }: Ent) =>
+  world.cellAt(body.ref, body.nx, body.y + body.hy * 0.55, body.z + body.hz * 0.55);
+
+/** Makes the cell in front of a bee and its neighbours dirty. */
+export function soilCellsAround(game: Game, entity: Ent) {
+  const cell = cellInFront(game, entity);
+  assert.ok(cell >= 0);
+  for (const dirty of [cell, ...neighbors(cell, [])]) game.colony.set(dirty, Cell.dirty, 0);
 }

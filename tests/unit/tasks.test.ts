@@ -1,4 +1,4 @@
-// Görev çeşitleri, acil görevler, dinlenme ve kolaylaştırılmış saldırı.
+// Kinds of tasks, urgent tasks, resting and the assisted attack.
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -8,39 +8,42 @@ import type { Ent } from '../../server/ent.ts';
 import type { Game } from '../../server/game.ts';
 import { HUNGER_FLOOR } from '../../server/life.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
-import { Cell, neighbors } from '../../shared/comb.ts';
 import { Btn, Kind } from '../../shared/constants.ts';
 import { ringAt } from '../../shared/rings.ts';
 import { REST } from '../../shared/rules.ts';
-import { HIVE, Hit, POND } from '../../shared/world.ts';
-import { Player, run, world } from './helpers.ts';
+import { HIVE, Hit, POND, type World } from '../../shared/world.ts';
+import {
+  advance,
+  createGame,
+  faceTowards,
+  type GameSetup,
+  MIDDLE_CELL,
+  Player,
+  placeInAir,
+  soilCellsAround,
+} from './helpers.ts';
 
-const C = 2 * 4800 + 40 * 60 + 30;
-const face = (e: Ent, o: Ent) => {
-  const b = e.body;
-  const x = o.body.x - b.x;
-  const y = o.body.y - b.y;
-  const z = o.body.z - b.z;
-  const d = Math.hypot(x, y, z) || 1;
-  b.hx = x / d;
-  b.hy = y / d;
-  b.hz = z / d;
-};
-const start = (o = {}) => {
-  const g = world({ bees: 4, ...o });
-  const p = new Player(g).join();
-  const e = p.ent;
-  g.emerge(e);
-  return { g, p, e };
-};
-const fly = (e: Ent, x: number, y: number, z: number) =>
-  Object.assign(e.body, { x, y, z, vx: 0, vy: 0, vz: 0, mode: Mode.fly, air: 1 });
-/** Açık, düz bir çayır noktasında yere konmuş arı. */
-const sit = (g: Game, e: Ent, x = 160, z = -330) => {
-  Object.assign(e.body, {
+/** Step of a task that is not a lesson. */
+const NO_LESSON = 99;
+/** Height of a standing bee above the ground. */
+const STANDING_HEIGHT = 0.38;
+/** An open, flat spot in the meadow. */
+const MEADOW = { x: 160, z: -330 };
+
+/** A player whose bee has already left its cell. */
+function start(setup: GameSetup = {}) {
+  const game = createGame({ bees: 4, ...setup });
+  const player = new Player(game).join();
+  const bee = player.entity;
+  game.emerge(bee);
+  return { game, player, bee };
+}
+/** Puts a bee on the ground. */
+function sitDown(game: Game, bee: Ent, { x, z } = MEADOW) {
+  Object.assign(bee.body, {
     x,
     z,
-    y: g.world.height(x, z) + 0.38,
+    y: game.world.height(x, z) + STANDING_HEIGHT,
     vx: 0,
     vy: 0,
     vz: 0,
@@ -55,279 +58,294 @@ const sit = (g: Game, e: Ent, x = 160, z = -330) => {
     ref: 0,
     air: 0,
   });
-};
+}
+function assertRingIsFree(world: World, flight: string, index: number) {
+  const [x, y, z] = ringAt(world, flight, index);
+  assert.ok(world.nearest(x, y, z, new Hit()).d > 6, `ring ${index} touches a surface`);
+}
 
-test('alıştırma uçuşu: dört halkadan sırayla geçince ders biter', () => {
-  const { g, p, e } = start();
-  force(g, e, 'orient');
-  assert.equal(e.duty!.step, 6);
-  run(g, 0.1, [p]);
-  for (let i = 0; i < 4; i++) {
-    assert.equal(e.duty!.k, 'orient');
-    const r = ringAt(g.world, 'orient', i);
-    assert.ok(Math.abs(e.duty!.n - i) < 1e-6);
-    fly(e, r[0], r[1], r[2]);
-    Object.assign(e, { energy: 90, heat: 37 });
-    run(g, 0.1, [p]);
+test('orientation flight: the lesson ends after four rings in order', () => {
+  const { game, player, bee } = start();
+  force(game, bee, 'orient');
+  assert.equal(bee.duty!.step, 6);
+  advance(game, 0.1, [player]);
+  for (let index = 0; index < 4; index++) {
+    assert.equal(bee.duty!.k, 'orient');
+    const [x, y, z] = ringAt(game.world, 'orient', index);
+    assert.ok(Math.abs(bee.duty!.n - index) < 1e-6);
+    placeInAir(bee, x, y, z);
+    Object.assign(bee, { energy: 90, heat: 37 });
+    advance(game, 0.1, [player]);
   }
-  assert.deepEqual([e.duty!.k, e.duty!.step], ['sip', 7]);
-  const d = p.all('done').pop();
-  assert.equal(d.k, 'orient');
-  assert.ok(d.total >= 1);
-  for (let i = 0; i < 4; i++) {
-    const r = ringAt(g.world, 'orient', i);
-    assert.ok(g.world.nearest(r[0], r[1], r[2], new Hit()).d > 6, `halka ${i} bir yüzeye değiyor`);
-  }
+  assert.deepEqual([bee.duty!.k, bee.duty!.step], ['sip', 7]);
+  const done = player.lastMessage('done');
+  assert.equal(done.k, 'orient');
+  assert.ok(done.total >= 1);
+  for (let index = 0; index < 4; index++) assertRingIsFree(game.world, 'orient', index);
 });
-test('devriye ve keşif: halkalar ağacın gövdesine girmez, varınca görev biter', () => {
-  const { g, p, e } = start();
-  for (let i = 0; i < 5; i++) {
-    const r = ringAt(g.world, 'patrol', i);
-    assert.ok(g.world.nearest(r[0], r[1], r[2], new Hit()).d > 6, `halka ${i} bir yüzeye değiyor`);
-  }
-  force(g, e, 'visit');
-  const a = e.duty!.at!;
-  assert.equal(a.length, 4);
-  fly(e, a[0], a[1], a[2]);
-  Object.assign(e, { energy: 90, heat: 37 });
-  run(g, 0.2, [p]);
-  assert.equal(p.last('done').k, 'visit');
-  assert.equal(p.last('done').zone, 4);
-  assert.notEqual(e.duty!.k, 'visit');
+
+test('patrol and scouting: no ring is inside the tree, arriving finishes the task', () => {
+  const { game, player, bee } = start();
+  for (let index = 0; index < 5; index++) assertRingIsFree(game.world, 'patrol', index);
+  force(game, bee, 'visit');
+  const place = bee.duty!.at!;
+  assert.equal(place.length, 4);
+  placeInAir(bee, place[0], place[1], place[2]);
+  Object.assign(bee, { energy: 90, heat: 37 });
+  advance(game, 0.2, [player]);
+  assert.equal(player.lastMessage('done').k, 'visit');
+  assert.equal(player.lastMessage('done').zone, 4);
+  assert.notEqual(bee.duty!.k, 'visit');
 });
-test('görevler çeşitlidir: aynı iş üst üste gelmez', () => {
-  const { g, e } = start({ bees: 8 });
-  const all = new Set<string>();
+
+test('tasks vary: the same work never comes twice in a row', () => {
+  const { game, bee } = start({ bees: 8 });
+  const given = new Set<string>();
   for (const age of [1, 6, 14, 19, 30]) {
-    let prev = '';
+    let previous = '';
     for (let i = 0; i < 60; i++) {
-      e.age = age;
-      e.duty = { ...e.duty!, step: 99, next: undefined };
-      nextDuty(g, e);
-      assert.notEqual(e.duty!.k, prev, `yaş ${age}`);
-      prev = e.duty!.k;
-      all.add(prev);
+      bee.age = age;
+      bee.duty = { ...bee.duty!, step: NO_LESSON, next: undefined };
+      nextDuty(game, bee);
+      assert.notEqual(bee.duty!.k, previous, `age ${age}`);
+      previous = bee.duty!.k;
+      given.add(previous);
     }
   }
-  for (const k of ['orient', 'emerge']) assert.ok(!all.has(k));
-  assert.ok(all.size >= 14, [...all].join(' '));
+  for (const lessonOnly of ['orient', 'emerge']) assert.ok(!given.has(lessonOnly));
+  assert.ok(given.size >= 14, [...given].join(' '));
 });
-test('başka görev istenebilir, ama hücrede ve art arda istenemez', () => {
-  const g = world({ bees: 4 });
-  const p = new Player(g).join();
-  const e = p.ent;
-  assert.equal(skip(g, e), false);
-  g.emerge(e);
-  e.duty = { k: 'nectar', goal: 24, n: 3, job: 'forager', step: 99 };
-  g.message(p.c, { t: 'skip' });
-  const k = e.duty!.k;
-  assert.notEqual(k, 'nectar');
-  g.message(p.c, { t: 'skip' });
-  assert.equal(e.duty!.k, k, 'arka arkaya istek yok sayılır');
-  run(g, 5, [p]);
-  const was = e.duty!.k;
-  g.message(p.c, { t: 'skip' });
-  assert.notEqual(e.duty!.k, was);
+
+test('a player can ask for another task, but not in the cell and not in quick succession', () => {
+  const game = createGame({ bees: 4 });
+  const player = new Player(game).join();
+  const bee = player.entity;
+  const askForAnother = () => game.message(player.client, { t: 'skip' });
+  assert.equal(skip(game, bee), false);
+  game.emerge(bee);
+  bee.duty = { k: 'nectar', goal: 24, n: 3, job: 'forager', step: NO_LESSON };
+  askForAnother();
+  const second = bee.duty!.k;
+  assert.notEqual(second, 'nectar');
+  askForAnother();
+  assert.equal(bee.duty!.k, second, 'a request right after another one is ignored');
+  advance(game, 5, [player]);
+  const later = bee.duty!.k;
+  askForAnother();
+  assert.notEqual(bee.duty!.k, later);
 });
-test('acil görev: yaralı arı araya girer, kurtarınca eski işe dönülür', () => {
-  const { g, p, e } = start({ bees: 6 });
-  e.owner!.profile.meta.lives = 1;
-  e.age = 6;
-  e.duty = { k: 'feed', goal: 4, n: 1, job: 'nurse', step: 99 };
-  const o = g.ents.find((x) => x.bot && x.isBee)!;
-  g.stand(e, g.world.cell(C));
-  g.stand(o, g.world.cell(C + 2));
-  g.combat.hurt(o, 500, null, 'frog');
-  run(g, 1.6, [p]);
-  assert.equal(e.duty!.k, 'rescue');
-  assert.equal(e.duty!.who, o.id);
-  assert.ok(p.last('duty').at);
-  face(e, o);
-  g.acts.resolve(e);
-  assert.equal(e.hint, Hint.rescue);
-  p.input.btn = Btn.use;
-  run(g, 6, [p], () => o.hp > 0);
-  assert.ok(o.hp > 0);
-  run(g, 0.2, [p]);
-  assert.equal(p.last('done').k, 'rescue');
-  assert.deepEqual([e.duty!.k, Math.floor(e.duty!.n)], ['feed', 1]);
+
+test('urgent task: a hurt bee interrupts, after the rescue the old work goes on', () => {
+  const { game, player, bee } = start({ bees: 6 });
+  bee.owner!.profile.meta.lives = 1;
+  bee.age = 6;
+  bee.duty = { k: 'feed', goal: 4, n: 1, job: 'nurse', step: NO_LESSON };
+  const hurtBee = game.ents.find((other) => other.bot && other.isBee)!;
+  game.stand(bee, game.world.cell(MIDDLE_CELL));
+  game.stand(hurtBee, game.world.cell(MIDDLE_CELL + 2));
+  game.combat.hurt(hurtBee, 500, null, 'frog');
+  advance(game, 1.6, [player]);
+  assert.equal(bee.duty!.k, 'rescue');
+  assert.equal(bee.duty!.who, hurtBee.id);
+  assert.ok(player.lastMessage('duty').at);
+
+  faceTowards(bee, hurtBee);
+  game.acts.resolve(bee);
+  assert.equal(bee.hint, Hint.rescue);
+  player.input.btn = Btn.use;
+  advance(game, 6, [player], () => hurtBee.hp > 0);
+  assert.ok(hurtBee.hp > 0);
+  advance(game, 0.2, [player]);
+  assert.equal(player.lastMessage('done').k, 'rescue');
+  assert.deepEqual([bee.duty!.k, Math.floor(bee.duty!.n)], ['feed', 1]);
 });
-test('acil görev: eşek arısı kovana gelince savunma çağrısı, uzaklaşınca sakinleşir', () => {
-  const { g, p, e } = start({ bees: 3 });
-  e.owner!.profile.meta.lives = 1;
-  e.age = 19;
-  e.duty = { k: 'guard', goal: 20, n: 5, job: 'guard', step: 99 };
-  const h = g.spawnBot(Kind.hornet);
-  fly(h, HIVE.x + 20, g.world.hiveY, HIVE.z + 130);
-  fly(e, HIVE.x - 40, g.world.hiveY, HIVE.z + 150);
-  Object.assign(e, { energy: 90, heat: 37 });
-  g.combat.alarm(h.body.x, h.body.y, h.body.z, null);
-  run(g, 1.2, [p]);
-  assert.equal(e.duty!.k, 'defend');
-  assert.equal(e.duty!.who, h.id);
-  g.remove(h);
-  run(g, 1.6, [p]);
-  assert.equal(e.duty!.k, 'guard');
-  assert.ok(e.duty!.n >= 5);
-  assert.equal(p.last('calm').k, 'defend');
+
+test('urgent task: a hornet at the hive calls for defence, once it is gone the call ends', () => {
+  const { game, player, bee } = start({ bees: 3 });
+  bee.owner!.profile.meta.lives = 1;
+  bee.age = 19;
+  bee.duty = { k: 'guard', goal: 20, n: 5, job: 'guard', step: NO_LESSON };
+  const hornet = game.spawnBot(Kind.hornet);
+  placeInAir(hornet, HIVE.x + 20, game.world.hiveY, HIVE.z + 130);
+  placeInAir(bee, HIVE.x - 40, game.world.hiveY, HIVE.z + 150);
+  Object.assign(bee, { energy: 90, heat: 37 });
+  game.combat.alarm(hornet.body.x, hornet.body.y, hornet.body.z, null);
+  advance(game, 1.2, [player]);
+  assert.equal(bee.duty!.k, 'defend');
+  assert.equal(bee.duty!.who, hornet.id);
+
+  game.remove(hornet);
+  advance(game, 1.6, [player]);
+  assert.equal(bee.duty!.k, 'guard');
+  assert.ok(bee.duty!.n >= 5);
+  assert.equal(player.lastMessage('calm').k, 'defend');
 });
-test('eski kayıtlar: ders sırası değişince aynı ders yeni yerinden sürer, acil görev kaydedilmez', () => {
-  const { e } = start();
-  const put = (d: Duty) => {
-    e.duty = d;
-    adopt(e);
-    return e.duty;
+
+test('old saves: a lesson goes on at its new position in the order, an urgent task is not kept', () => {
+  const { bee } = start();
+  const load = (duty: Duty) => {
+    bee.duty = duty;
+    adopt(bee);
+    return bee.duty;
   };
-  assert.deepEqual([put({ k: 'sip', goal: 2, n: 1, job: 'forager', step: 6 })!.step, e.duty!.n], [7, 1]);
-  assert.equal(put({ k: 'nectar', goal: 6, n: 2, job: 'forager', step: 7 })!.step, 8);
-  assert.equal(put({ k: 'feed', goal: 2, n: 0, job: 'nurse', step: 4 })!.step, 4);
-  const back: Duty = { k: 'clean', goal: 4, n: 2, job: 'cleaner', step: 99 };
-  assert.equal(put({ k: 'rescue', goal: 1, n: 0, job: 'nurse', step: 99, who: 5, ttl: 9, back }), back);
+  const sip = load({ k: 'sip', goal: 2, n: 1, job: 'forager', step: 6 })!;
+  assert.deepEqual([sip.step, sip.n], [7, 1]);
+  assert.equal(load({ k: 'nectar', goal: 6, n: 2, job: 'forager', step: 7 })!.step, 8);
+  assert.equal(load({ k: 'feed', goal: 2, n: 0, job: 'nurse', step: 4 })!.step, 4);
+  const interrupted: Duty = { k: 'clean', goal: 4, n: 2, job: 'cleaner', step: NO_LESSON };
+  const rescue: Duty = { k: 'rescue', goal: 1, n: 0, job: 'nurse', step: NO_LESSON, who: 5, ttl: 9, back: interrupted };
+  assert.equal(load(rescue), interrupted);
 });
-test('enerjisi biten arı konup dinlenerek yarım dakikada uçacak güce kavuşur', () => {
-  const { g, p, e } = start({ bees: 2 });
-  sit(g, e);
-  Object.assign(e, { energy: 0, hp: 60, heat: 34 });
-  run(g, 0.4, [p]);
-  assert.equal(e.hint, Hint.rest);
-  p.input.btn = Btn.use;
-  const t = run(g, 60, [p], () => e.energy >= REST - 0.6);
-  assert.ok(t > 18 && t < 34, `${t.toFixed(0)} sn`);
-  assert.ok(e.hp >= 50);
-  run(g, 1, [p]);
-  assert.ok(e.energy <= REST + 1, 'dinlenmek karın doyurmaz');
-  p.input.btn = 0;
-  run(g, 0.5, [p]);
-  assert.notEqual(e.hint, Hint.rest);
-  console.log(`   dinlenme ${t.toFixed(0)} sn`);
+
+test('a bee without energy lands, rests and can fly again after half a minute', () => {
+  const { game, player, bee } = start({ bees: 2 });
+  sitDown(game, bee);
+  Object.assign(bee, { energy: 0, hp: 60, heat: 34 });
+  advance(game, 0.4, [player]);
+  assert.equal(bee.hint, Hint.rest);
+  player.input.btn = Btn.use;
+  const seconds = advance(game, 60, [player], () => bee.energy >= REST - 0.6);
+  assert.ok(seconds > 18 && seconds < 34, `${seconds.toFixed(0)} s`);
+  assert.ok(bee.hp >= 50);
+  advance(game, 1, [player]);
+  assert.ok(bee.energy <= REST + 1, 'resting does not replace a meal');
+  player.input.btn = 0;
+  advance(game, 0.5, [player]);
+  assert.notEqual(bee.hint, Hint.rest);
+  console.log(`   rested for ${seconds.toFixed(0)} s`);
 });
-test('su içmek de güç verir', () => {
-  const { g, p, e } = start({ bees: 1 });
-  let x = POND.x;
-  let z = POND.z;
-  for (let r = 60; r < 430; r += 4)
-    if (g.world.height(POND.x + r, POND.z) > POND.level + 0.15) {
-      x = POND.x + r;
-      break;
+
+test('drinking water gives strength too', () => {
+  const { game, player, bee } = start({ bees: 1 });
+  const { world } = game;
+  /** The first dry spot when walking east from the middle of the pond. */
+  const findShore = () => {
+    for (let distance = 60; distance < 430; distance += 4) {
+      const x = POND.x + distance;
+      if (world.height(x, POND.z) > POND.level + 0.15) return { x, z: POND.z };
     }
-  sit(g, e, x, z);
-  e.body.y = Math.max(g.world.height(x, z), POND.level) + 0.38;
-  Object.assign(e, { energy: 10, water: 0, heat: 35 });
-  run(g, 0.3, [p]);
-  assert.equal(e.hint, Hint.water, `yer ${(e.body.y - POND.level).toFixed(2)}`);
-  p.input.btn = Btn.use;
-  run(g, 8, [p]);
-  assert.ok(e.energy > 26, `${e.energy.toFixed(0)}`);
-  assert.ok(e.water > 0.9);
-});
-test('açlık oyuncuyu tüketir ama öldürmez; botlar için kural aynıdır', () => {
-  const { g, p, e } = start({ bees: 1 });
-  sit(g, e);
-  Object.assign(e, { energy: 0, hp: 40 });
-  run(g, 150, [p], () => {
-    e.energy = 0;
-    e.heat = 34;
-    return !e.up;
-  });
-  assert.ok(e.up && e.hp >= HUNGER_FLOOR - 1 && e.hp <= HUNGER_FLOOR + 1.5, `can ${e.hp.toFixed(1)}`);
-});
-test('saldırı tuşu basılı tutulunca menzildeki eşek arısı art arda sokulur', () => {
-  const { g, p, e } = start({ bees: 1 });
-  const h = g.spawnBot(Kind.hornet);
-  h.bot = new Brain(g, h, 'idle');
-  let hits = 0;
-  const hold = () => {
-    fly(e, 160, g.world.height(160, -330) + 60, -330);
-    fly(h, 160, e.body.y, -333.4);
-    e.energy = 90;
-    h.hp = Math.max(h.hp, 60);
+    return { x: POND.x, z: POND.z };
   };
-  p.input.btn = Btn.attack;
-  run(g, 5, [p], () => {
-    hold();
-    hits = p.all('hit').length;
+  const shore = findShore();
+  sitDown(game, bee, shore);
+  bee.body.y = Math.max(world.height(shore.x, shore.z), POND.level) + STANDING_HEIGHT;
+  Object.assign(bee, { energy: 10, water: 0, heat: 35 });
+  advance(game, 0.3, [player]);
+  assert.equal(bee.hint, Hint.water, `height above the water ${(bee.body.y - POND.level).toFixed(2)}`);
+  player.input.btn = Btn.use;
+  advance(game, 8, [player]);
+  assert.ok(bee.energy > 26, `${bee.energy.toFixed(0)}`);
+  assert.ok(bee.water > 0.9);
+});
+
+test('hunger wears a player down but does not kill', () => {
+  const { game, player, bee } = start({ bees: 1 });
+  sitDown(game, bee);
+  Object.assign(bee, { energy: 0, hp: 40 });
+  advance(game, 150, [player], () => {
+    bee.energy = 0;
+    bee.heat = 34;
+    return !bee.up;
   });
-  assert.ok(hits >= 4, `${hits} vuruş`);
-  const m = p.last('hit');
-  assert.equal(m.id, h.id);
-  assert.ok(m.hp > 0 && m.d > 0);
-  const away = () => {
-    fly(e, 160, g.world.height(160, -330) + 60, -330);
-    fly(h, 160, 900, 0);
+  assert.ok(bee.up && bee.hp >= HUNGER_FLOOR - 1 && bee.hp <= HUNGER_FLOOR + 1.5, `health ${bee.hp.toFixed(1)}`);
+});
+
+test('holding the attack key stings a hornet in reach again and again', () => {
+  const { game, player, bee } = start({ bees: 1 });
+  const hornet = game.spawnBot(Kind.hornet);
+  hornet.bot = new Brain(game, hornet, 'idle');
+  const { x, z } = MEADOW;
+  const flightHeight = game.world.height(x, z) + 60;
+  player.input.btn = Btn.attack;
+  advance(game, 5, [player], () => {
+    placeInAir(bee, x, flightHeight, z);
+    placeInAir(hornet, x, bee.body.y, z - 3.4);
+    bee.energy = 90;
+    hornet.hp = Math.max(hornet.hp, 60);
+  });
+  const hits = player.messages('hit').length;
+  assert.ok(hits >= 4, `${hits} hits`);
+  const lastHit = player.lastMessage('hit');
+  assert.equal(lastHit.id, hornet.id);
+  assert.ok(lastHit.hp > 0 && lastHit.d > 0);
+
+  const moveHornetAway = (): undefined => {
+    placeInAir(bee, x, flightHeight, z);
+    placeInAir(hornet, x, 900, 0);
   };
-  run(g, 0.5, [p], away);
-  const n = p.all('hit').length;
-  run(g, 2, [p], away);
-  assert.equal(p.all('hit').length, n);
+  advance(game, 0.5, [player], moveHornetAway);
+  const hitsBefore = player.messages('hit').length;
+  advance(game, 2, [player], moveHornetAway);
+  assert.equal(player.messages('hit').length, hitsBefore);
 });
-test('bitkin arı kirli gözün başında temizliğe değil dinlenmeye başlar; güçlenince işine döner', () => {
-  const { g, p, e } = start({ bees: 2 });
-  g.stand(e, g.world.cell(C));
-  const c = g.world.cellAt(e.body.ref, e.body.nx, e.body.y + e.body.hy * 0.55, e.body.z + e.body.hz * 0.55);
-  assert.ok(c >= 0);
-  for (const i of [c, ...neighbors(c, [])]) g.colony.set(i, Cell.dirty, 0);
-  force(g, e, 'clean');
-  Object.assign(e, { energy: 60, hp: 100, heat: 36, nectar: 0, pollen: 0, water: 0 });
-  g.acts.resolve(e);
-  assert.equal(e.hint, Hint.clean);
-  e.energy = 8;
-  g.acts.resolve(e);
-  assert.equal(e.hint, Hint.rest);
-  p.input.btn = Btn.use;
-  const t = run(g, 40, [p], () => e.hint === Hint.clean);
-  assert.ok(e.energy >= 29 && e.energy < 46, `${e.energy.toFixed(0)} enerjide bıraktı`);
-  assert.ok(t < 34);
-  p.input.btn = 0;
+
+test('an exhausted bee at a dirty cell rests instead of cleaning and returns to work once it is stronger', () => {
+  const { game, player, bee } = start({ bees: 2 });
+  game.stand(bee, game.world.cell(MIDDLE_CELL));
+  soilCellsAround(game, bee);
+  force(game, bee, 'clean');
+  Object.assign(bee, { energy: 60, hp: 100, heat: 36, nectar: 0, pollen: 0, water: 0 });
+  game.acts.resolve(bee);
+  assert.equal(bee.hint, Hint.clean);
+  bee.energy = 8;
+  game.acts.resolve(bee);
+  assert.equal(bee.hint, Hint.rest);
+  player.input.btn = Btn.use;
+  const seconds = advance(game, 40, [player], () => bee.hint === Hint.clean);
+  assert.ok(bee.energy >= 29 && bee.energy < 46, `stopped resting at energy ${bee.energy.toFixed(0)}`);
+  assert.ok(seconds < 34);
 });
-test('karşılıklı temizlik, besin paylaşma ve tür tatma görevleri: her arı ve her tür bir kez sayılır', () => {
-  const { g, p, e } = start({ bees: 4 });
-  const [a, b] = g.ents.filter((x) => x.bot && x.isBee) as [Ent, Ent];
-  for (const o of [a, b]) o.bot = new Brain(g, o, 'idle');
-  force(g, e, 'groom');
-  g.stand(e, g.world.cell(C));
-  g.stand(a, g.world.cell(C + 2));
-  g.stand(b, g.world.cell(C + 400));
-  face(e, a);
-  a.hp = 50;
-  g.acts.resolve(e);
-  assert.equal(e.hint, Hint.groom);
-  p.input.btn = Btn.use;
-  run(g, 3.4, [p], () => {
-    face(e, a);
+
+test('grooming, sharing food and tasting flowers: every bee and every species counts once', () => {
+  const { game, player, bee } = start({ bees: 4 });
+  const { world, flora } = game;
+  const [sister, farSister] = game.ents.filter((other) => other.bot && other.isBee) as [Ent, Ent];
+  for (const other of [sister, farSister]) other.bot = new Brain(game, other, 'idle');
+
+  force(game, bee, 'groom');
+  game.stand(bee, world.cell(MIDDLE_CELL));
+  game.stand(sister, world.cell(MIDDLE_CELL + 2));
+  game.stand(farSister, world.cell(MIDDLE_CELL + 400));
+  faceTowards(bee, sister);
+  sister.hp = 50;
+  game.acts.resolve(bee);
+  assert.equal(bee.hint, Hint.groom);
+  player.input.btn = Btn.use;
+  advance(game, 3.4, [player], () => {
+    faceTowards(bee, sister);
   });
-  assert.equal(e.duty!.n, 1);
-  assert.ok(a.hp > 60);
-  assert.notEqual(e.hint, Hint.groom, 'aynı arı ikinci kez sayılmaz');
-  force(g, e, 'give');
-  e.nectar = 0.8;
-  face(e, a);
-  g.acts.resolve(e);
-  assert.equal(e.hint, Hint.give);
-  run(g, 9, [p], () => {
-    face(e, a);
-    return e.duty!.k !== 'give';
+  assert.equal(bee.duty!.n, 1);
+  assert.ok(sister.hp > 60);
+  assert.notEqual(bee.hint, Hint.groom, 'the same bee does not count twice');
+
+  force(game, bee, 'give');
+  bee.nectar = 0.8;
+  faceTowards(bee, sister);
+  game.acts.resolve(bee);
+  assert.equal(bee.hint, Hint.give);
+  advance(game, 9, [player], () => {
+    faceTowards(bee, sister);
+    return bee.duty!.k !== 'give';
   });
-  run(g, 0.1, [p]); /* olaylar iki tikte bir yollanır */
-  assert.equal(p.last('done').k, 'give');
-  p.input.btn = 0;
-  force(g, e, 'taste');
-  const w = g.world;
-  const one = (sp: number) => w.flowers.findIndex((f) => f.sp === sp);
-  const kinds = [
-    ...new Set(w.flowers.filter((f) => w.open[f.sp] && g.flora.pollen[f.id]! > 0.3).map((f) => f.sp)),
-  ].slice(0, 2);
-  for (const sp of [kinds[0]!, kinds[0]!, kinds[1]!]) {
-    e.pollen = 0;
-    e.nectar = 0;
-    const i = one(sp);
-    e.hint = Hint.pollen;
-    e.hintRef = i;
-    e.lastFlower = -1;
-    e.body.mode = Mode.walk;
-    for (const btn of [0, Btn.use]) {
-      e.input.btn = btn;
-      g.acts.run(e, 0.1);
+  // events are sent every second tick
+  advance(game, 0.1, [player]);
+  assert.equal(player.lastMessage('done').k, 'give');
+  player.input.btn = 0;
+
+  force(game, bee, 'taste');
+  const inBloom = world.flowers.filter((flower) => world.open[flower.sp] && flora.pollen[flower.id]! > 0.3);
+  const [firstSpecies, secondSpecies] = [...new Set(inBloom.map((flower) => flower.sp))] as [number, number];
+  for (const species of [firstSpecies, firstSpecies, secondSpecies]) {
+    bee.pollen = 0;
+    bee.nectar = 0;
+    bee.hint = Hint.pollen;
+    bee.hintRef = world.flowers.findIndex((flower) => flower.sp === species);
+    bee.lastFlower = -1;
+    bee.body.mode = Mode.walk;
+    for (const button of [0, Btn.use]) {
+      bee.input.btn = button;
+      game.acts.run(bee, 0.1);
     }
   }
-  assert.deepEqual([e.duty!.n, e.duty!.seen!.length], [2, 2]);
+  assert.deepEqual([bee.duty!.n, bee.duty!.seen!.length], [2, 2]);
 });

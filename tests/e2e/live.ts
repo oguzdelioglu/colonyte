@@ -1,79 +1,114 @@
-// Yayındaki oyunun denetimi: iki gerçek tarayıcı kısa adresten girer, doğar, birbirini görür. Geliştirici iletisi kullanmaz, sessizdir.
-//   node tests/e2e/live.ts <alan adı> [ekran görüntüsü dizini]     örnek: node tests/e2e/live.ts colonyte.com /tmp/canli
-//   VIA=<ip>: adres kaydını beklemeden belirli bir sunucuyu ya da vekili dener
+// Checks the published game: two real browsers come in through the short address, are born and see each other.
+// Uses no developer commands, silent.
+//   node tests/e2e/live.ts <domain> [directory for screenshots]     example: node tests/e2e/live.ts colonyte.com /tmp/live
+//   VIA=<ip>: tries a certain server or proxy without waiting for the address record
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from 'playwright-core';
-import { collectErrors, launch } from '../../scripts/browser.ts';
-import { Mode } from '../../shared/actions.ts';
+import { launch } from '../../scripts/browser.ts';
+import { PAGE_IS_READY } from './lib/conditions.ts';
+import { evaluate, waitUntil } from './lib/page.ts';
+import { limitTime, Report } from './lib/report.ts';
+import { DESKTOP, joinFromMenu, leaveCell, openPage } from './lib/test-game.ts';
 
-const [, , domain = '', shots = ''] = process.argv;
+const SAMPLE_SECONDS = 8;
+
+declare const game: any;
+
+const [, , domain = '', pictureDirectory = ''] = process.argv;
 if (!/^[a-z0-9.-]+$/.test(domain)) {
-  console.log('alan adı gerekli');
+  console.log('A domain is needed.');
   process.exit(1);
 }
-setTimeout(() => {
-  console.log('SÜRE AŞILDI');
-  process.exit(2);
-}, 75000).unref();
-if (shots) mkdirSync(shots, { recursive: true });
+limitTime(75);
+const report = new Report();
+if (pictureDirectory) mkdirSync(pictureDirectory, { recursive: true });
 const via = process.env.VIA;
-const b = await launch(true, via ? [`--host-resolver-rules=MAP ${domain} ${via},MAP *.${domain} ${via}`] : []);
-const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>;
-/** Yeni bir oyuncu: ilk sayfadan yürümeye başlayana kadar. */
-async function player(name: string, url: string) {
-  const ctx = await b.newContext({ viewport: { width: 960, height: 540 }, bypassCSP: true });
-  const p = await ctx.newPage();
-  const errs = collectErrors(p);
-  let bytes = 0;
-  p.on('response', (r) => {
-    bytes += Number(r.headers()['content-length'] ?? 0);
+const browser = await launch(true, via ? [`--host-resolver-rules=MAP ${domain} ${via},MAP *.${domain} ${via}`] : []);
+
+/** A new player, from the first page until the bee walks. */
+async function play(name: string, url: string) {
+  const { page, errors } = await openPage(browser, DESKTOP, { bypassCSP: true });
+  let downloadedBytes = 0;
+  page.on('response', (response) => {
+    downloadedBytes += Number(response.headers()['content-length'] ?? 0);
   });
-  const t0 = Date.now();
-  const res = await p.goto(url);
-  await p.waitForFunction('window.ready===true', undefined, { timeout: 30000 });
-  const ready = Date.now() - t0;
-  await p.fill('#name', name);
-  await p.click('.btn.go');
-  await p.waitForFunction('window.game&&game.joined&&game.self', undefined, { timeout: 15000 });
-  const joined = Date.now() - t0;
-  await p.keyboard.down('KeyE');
-  await p.waitForFunction(`game.self.mode===${Mode.walk}`, undefined, { timeout: 15000 });
-  await p.keyboard.up('KeyE');
-  return { p, errs, ready, joined, bytes: () => bytes, res };
+  const startedAt = Date.now();
+  const response = await page.goto(url);
+  await waitUntil(page, PAGE_IS_READY, 30_000, 'raf');
+  const readyAfter = Date.now() - startedAt;
+  await joinFromMenu(page, name, 'raf');
+  const joinedAfter = Date.now() - startedAt;
+  await leaveCell(page, 15_000, 'raf');
+  return { page, errors, readyAfter, joinedAfter, downloadedBytes: () => downloadedBytes, response };
 }
-const [A, B] = await Promise.all([
-  player('Deneme Bir', `http://www.${domain}/?q=low`),
-  player('Deneme İki', `https://${domain}/?q=low`),
+
+/** Watches the snapshots of the server for a while. */
+const measureConnection = (page: Page) =>
+  page.evaluate(
+    (seconds) =>
+      new Promise<{ roundTrip: number; snapshotsPerSecond: number; longestGap: number; kilobytesPerSecond: number }>(
+        (resolve) => {
+          const { net } = game;
+          const startBytes = net.bytes;
+          const startedAt = performance.now();
+          let lastTick = net.tick;
+          let lastSnapshotAt = startedAt;
+          let snapshots = 0;
+          let longestGap = 0;
+          const look = () => {
+            const now = performance.now();
+            if (net.tick !== lastTick) {
+              lastTick = net.tick;
+              snapshots++;
+              longestGap = Math.max(longestGap, now - lastSnapshotAt);
+              lastSnapshotAt = now;
+            }
+            if (now - startedAt < seconds * 1000) {
+              requestAnimationFrame(look);
+              return;
+            }
+            resolve({
+              roundTrip: net.rtt,
+              snapshotsPerSecond: snapshots / seconds,
+              longestGap,
+              kilobytesPerSecond: (net.bytes - startBytes) / (seconds * 1024),
+            });
+          };
+          look();
+        },
+      ),
+    SAMPLE_SECONDS,
+  );
+
+const [first, second] = await Promise.all([
+  play('Test One', `http://www.${domain}/?q=low`),
+  play('Test Two', `https://${domain}/?q=low`),
 ]);
-assert.equal(new URL(A.p.url()).origin, `https://${domain}`);
-console.log(`✔ kısa adres → ${new URL(A.p.url()).origin}, ${A.res!.headers()['server'] ?? 'sunucu adı yok'}`);
+const { origin } = new URL(first.page.url());
+assert.equal(origin, `https://${domain}`);
+console.log(`✔ short address → ${origin}, ${first.response!.headers().server ?? 'no server name'}`);
 console.log(
-  `✔ açılış ${A.ready} ve ${B.ready} ms, oyunda ${A.joined} ve ${B.joined} ms, inen ${(A.bytes() / 1024).toFixed(0)} KB`,
+  `✔ ready after ${first.readyAfter} and ${second.readyAfter} ms, in the game after ${first.joinedAfter} and ${second.joinedAfter} ms, downloaded ${(first.downloadedBytes() / 1024).toFixed(0)} KB`,
 );
-const ids = await Promise.all([A, B].map((x) => ev<number>(x.p, 'game.self.id')));
-await A.p
-  .waitForFunction(`game.net.known.has(${ids[1]})||game.net.remotes.has(${ids[1]})`, undefined, { timeout: 15000 })
-  .then(
-    () => console.log('✔ iki oyuncu birbirini görüyor'),
-    () => console.log('• iki oyuncu ayrı köşelerde doğdu, birbirinin ilgi alanında değil'),
-  );
-const sample = (p: Page) =>
-  ev<{ rtt: number; snaps: number; gap: number; kb: number }>(
-    p,
-    `new Promise(r=>{const n=game.net,b0=n.bytes,t0=performance.now();let last=n.tick,at=t0,c=0,g=0;const f=()=>{const t=performance.now();if(n.tick!==last){last=n.tick;c++;g=Math.max(g,t-at);at=t}t-t0<8000?requestAnimationFrame(f):r({rtt:n.rtt,snaps:c/8,gap:g,kb:(n.bytes-b0)/8192})};f()})`,
-  );
-const s = await sample(A.p);
+
+const secondId = await evaluate<number>(second.page, 'game.self.id');
+await waitUntil(first.page, `game.net.known.has(${secondId})||game.net.remotes.has(${secondId})`, 15_000, 'raf').then(
+  () => console.log('✔ the two players see each other'),
+  () => console.log('• the two players were born in different corners, out of sight of each other'),
+);
+
+const connection = await measureConnection(first.page);
 console.log(
-  `✔ gecikme ${s.rtt.toFixed(0)} ms, saniyede ${s.snaps.toFixed(1)} durum paketi, en uzun ara ${s.gap.toFixed(0)} ms, ${s.kb.toFixed(1)} KB/sn`,
+  `✔ latency ${connection.roundTrip.toFixed(0)} ms, ${connection.snapshotsPerSecond.toFixed(1)} snapshots per second, longest gap ${connection.longestGap.toFixed(0)} ms, ${connection.kilobytesPerSecond.toFixed(1)} KB/s`,
 );
-assert.ok(s.snaps > 12, 'durum paketleri seyrek');
-assert.equal(await ev(A.p, `new URL(game.net.ws.url).protocol`), 'wss:');
-if (shots) for (const [k, x] of [A, B].entries()) await x.p.screenshot({ path: join(shots, `${k}.png`) });
-const bad = [...new Set([...A.errs, ...B.errs])];
-assert.equal(bad.length, 0, bad.slice(0, 3).join('\n'));
-console.log('✔ konsolda hata yok');
-await b.close();
-console.log('HEPSİ GEÇTİ');
-process.exit(0);
+assert.ok(connection.snapshotsPerSecond > 12, 'too few snapshots');
+assert.equal(await evaluate(first.page, 'new URL(game.net.ws.url).protocol'), 'wss:');
+
+if (pictureDirectory)
+  for (const [index, player] of [first, second].entries())
+    await player.page.screenshot({ path: join(pictureDirectory, `${index}.png`) });
+report.checkConsole([...new Set([...first.errors, ...second.errors])]);
+await browser.close();
+report.finish();

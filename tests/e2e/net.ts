@@ -1,88 +1,143 @@
-// Faz 2 kabulü: iki tarayıcı birbirini görür; 120 ms yapay gecikmede kendi arında sıçrama olmaz.
-import { collectErrors, launch } from '../../scripts/browser.ts';
+// Two browsers see each other; with 120 ms of artificial latency the own bee does not jump.
+import type { Page } from 'playwright-core';
+import { launch } from '../../scripts/browser.ts';
 import { offsetFor, stage } from '../../scripts/stage.ts';
+import { Mode } from '../../shared/actions.ts';
+import { PAGE_IS_READY } from './lib/conditions.ts';
+import { evaluate, sendDev, waitUntil } from './lib/page.ts';
+import { Report } from './lib/report.ts';
+import { openPage } from './lib/test-game.ts';
 
-const S = await stage({ TIME_OFFSET: String(offsetFor(1.35, 0.42)) });
-const b = await launch();
-let bad = 0;
-const check = (n: string, ok: boolean, d: unknown = '') => {
-  console.log(ok ? '✔' : '✖', n, d);
-  if (!ok) bad++;
-};
+const LATENCY_MS = 120;
+/** Largest correction of the predicted position that nobody notices. */
+const MAX_CORRECTION = 0.05;
+
+declare const game: any;
+
+const report = new Report();
+const gameStage = await stage({ TIME_OFFSET: String(offsetFor(1.35, 0.42)) });
+const browser = await launch();
+
+async function openPlayer(name: string, latency: number) {
+  const { page, errors } = await openPage(browser, { width: 640, height: 360 });
+  await page.goto(`${gameStage.url}/?auto=${name}&q=low&lag=${latency}`);
+  await waitUntil(page, `${PAGE_IS_READY}&&game.joined&&game.pred.ready`, 30_000, 'raf');
+  return { page, errors };
+}
+
+/** Holds a key for a while. */
+async function pressFor(page: Page, key: string, milliseconds: number) {
+  await page.keyboard.down(key);
+  await page.waitForTimeout(milliseconds);
+  await page.keyboard.up(key);
+}
+
+/** A mixed flight: forward, sprint, turn, climb, brake, sideways, landing. */
+async function flyAndLand(page: Page) {
+  const { keyboard } = page;
+  await keyboard.down('w');
+  await page.waitForTimeout(900);
+  await keyboard.down('Shift');
+  await evaluate(page, 'game.input.yaw=2.4');
+  await page.waitForTimeout(900);
+  await pressFor(page, 'Space', 400);
+  await keyboard.up('Shift');
+  await keyboard.up('w');
+  await pressFor(page, 'a', 500);
+  await evaluate(page, 'game.input.pitch=-1.2');
+  await keyboard.down('w');
+  // the check "landed and walks" reports a missed landing
+  await waitUntil(page, `game.pred.body.mode===${Mode.walk}`, 9000, 'raf').catch(() => {});
+  await keyboard.up('w');
+  await page.waitForTimeout(900);
+}
+
+const readPrediction = (page: Page) =>
+  page.evaluate(() => {
+    const { pred, net, jumps } = game;
+    return {
+      worst: pred.worst as number,
+      jumps: jumps as number,
+      corrections: pred.corrections as number,
+      mode: pred.body.mode as number,
+      roundTrip: net.rtt as number,
+      pending: pred.pending.length as number,
+      position: [pred.body.x, pred.body.y, pred.body.z] as [number, number, number],
+      kilobytesPerSecond: (net.rate / 1024) as number,
+    };
+  });
+
+/** Largest change of the speed of another bee from one frame to the next, over 120 frames. */
+const measureRoughness = (page: Page, id: number) =>
+  page.evaluate(async (beeId) => {
+    let lastPosition: number[] | null = null;
+    let lastMovement: number[] | null = null;
+    let worst = 0;
+    for (let frame = 0; frame < 120; frame++) {
+      await new Promise(requestAnimationFrame);
+      const position: number[] | undefined = game.positions()[beeId];
+      if (!position) continue;
+      if (lastPosition) {
+        const from = lastPosition;
+        const movement = position.map((value, axis) => value - from[axis]!);
+        if (lastMovement) {
+          const before = lastMovement;
+          worst = Math.max(worst, Math.hypot(...movement.map((value, axis) => value - before[axis]!)));
+        }
+        lastMovement = movement;
+      }
+      lastPosition = position;
+    }
+    return worst;
+  }, id);
+
 try {
-  const open = async (name: string, lag: number) => {
-    const p = await b.newPage({ viewport: { width: 640, height: 360 } });
-    const errs = collectErrors(p);
-    await p.goto(`${S.url}/?auto=${name}&q=low&lag=${lag}`);
-    await p.waitForFunction('window.ready===true&&game.joined&&game.pred.ready', undefined, { timeout: 30000 });
-    return { p, errs };
-  };
-  const [A, B] = await Promise.all([open('Ayse', 120), open('Banu', 0)]);
-  const tp = (o: { p: typeof A.p }, at: number[]) =>
-    o.p.evaluate(`game.net.send(${JSON.stringify({ t: 'dev', tp: at, set: { heat: 36, energy: 100 } })})`);
-  await tp(A, [0, 60, -560]);
-  await tp(B, [14, 60, -556]);
-  await A.p.waitForTimeout(1200);
-  const idA = (await A.p.evaluate('game.net.self.id')) as number;
-  const idB = (await B.p.evaluate('game.net.self.id')) as number;
-  check('A, B arısını görüyor', (await A.p.evaluate(`game.net.remotes.has(${idB})`)) as boolean);
-  check('B, A arısını görüyor', (await B.p.evaluate(`game.net.remotes.has(${idA})`)) as boolean);
-  // A karışık bir uçuş yapar: ileri, sprint, dönüş, yükselme, fren, konma
-  await A.p.evaluate(
+  const [delayed, direct] = await Promise.all([openPlayer('Anna', LATENCY_MS), openPlayer('Bella', 0)]);
+  const readyToFly = { heat: 36, energy: 100 };
+  await sendDev(delayed.page, { tp: [0, 60, -560], set: readyToFly });
+  await sendDev(direct.page, { tp: [14, 60, -556], set: readyToFly });
+  await delayed.page.waitForTimeout(1200);
+  const delayedId = await evaluate<number>(delayed.page, 'game.net.self.id');
+  const directId = await evaluate<number>(direct.page, 'game.net.self.id');
+  report.check('Anna sees the bee of Bella', await evaluate(delayed.page, `game.net.remotes.has(${directId})`));
+  report.check('Bella sees the bee of Anna', await evaluate(direct.page, `game.net.remotes.has(${delayedId})`));
+
+  await evaluate(
+    delayed.page,
     'game.input.yaw=Math.PI;game.input.pitch=0;game.pred.worst=0;game.jumps=0;game.pred.corrections=0',
   );
-  const key = (k: string, d: boolean) => A.p.keyboard[d ? 'down' : 'up'](k);
-  await key('w', true);
-  await A.p.waitForTimeout(900);
-  await key('Shift', true);
-  await A.p.evaluate('game.input.yaw=2.4');
-  await A.p.waitForTimeout(900);
-  await key('Space', true);
-  await A.p.waitForTimeout(400);
-  await key('Space', false);
-  await key('Shift', false);
-  await key('w', false);
-  await key('a', true);
-  await A.p.waitForTimeout(500);
-  await key('a', false);
-  await A.p.evaluate('game.input.pitch=-1.2');
-  await key('w', true);
-  await A.p.waitForFunction('game.pred.body.mode===1', undefined, { timeout: 9000 }).catch(() => {});
-  await key('w', false);
-  await A.p.waitForTimeout(900);
-  const r = (await A.p.evaluate(
-    '({worst:game.pred.worst,jumps:game.jumps,cor:game.pred.corrections,mode:game.pred.body.mode,rtt:game.net.rtt,pend:game.pred.pending.length,pos:[game.pred.body.x,game.pred.body.y,game.pred.body.z],kbs:game.net.rate/1024})',
-  )) as any;
-  check(
-    '120 ms gecikmede öngörü sapması yok',
-    r.worst < 0.05,
-    `en büyük düzeltme ${r.worst.toFixed(4)} birim, ${r.cor} düzeltme, rtt ${r.rtt.toFixed(0)} ms, bekleyen girdi ${r.pend}`,
+  await flyAndLand(delayed.page);
+  const prediction = await readPrediction(delayed.page);
+  report.check(
+    `the prediction stays right with ${LATENCY_MS} ms of latency`,
+    prediction.worst < MAX_CORRECTION,
+    `largest correction ${prediction.worst.toFixed(4)} units, ${prediction.corrections} corrections, round trip ${prediction.roundTrip.toFixed(0)} ms, ${prediction.pending} pending inputs`,
   );
-  check('görünür sıçrama yok', r.jumps === 0, `${r.jumps}`);
-  check('arı kondu ve yürüyor', r.mode === 1, `kip ${r.mode}`);
-  const seen = (await B.p.evaluate(`game.positions()[${idA}]`)) as number[] | undefined;
-  check(
-    'B, A arısını doğru yerde görüyor',
-    !!seen && Math.hypot(seen[0]! - r.pos[0], seen[1]! - r.pos[1], seen[2]! - r.pos[2]) < 1.5,
-    seen?.map((v) => v.toFixed(1)),
+  report.check('no visible jumps', prediction.jumps === 0, `${prediction.jumps}`);
+  report.check('the bee landed and walks', prediction.mode === Mode.walk, `mode ${prediction.mode}`);
+
+  const seen = await evaluate<[number, number, number] | undefined>(direct.page, `game.positions()[${delayedId}]`);
+  const [x, y, z] = prediction.position;
+  report.check(
+    'Bella sees the bee of Anna in the right place',
+    !!seen && Math.hypot(seen[0] - x, seen[1] - y, seen[2] - z) < 1.5,
+    seen?.map((value) => value.toFixed(1)),
   );
-  // yürüyüşte de sapma olmasın
-  await A.p.evaluate('game.pred.worst=0;game.input.pitch=-0.4');
-  await key('w', true);
-  await A.p.waitForTimeout(1500);
-  await key('w', false);
-  const w = (await A.p.evaluate('game.pred.worst')) as number;
-  check('yürüyüşte sapma yok', w < 0.05, w.toFixed(4));
-  const smooth = (await B.p.evaluate(
-    `(async()=>{const id=${idA};let last=null,lv=null,worst=0;for(let i=0;i<120;i++){await new Promise(requestAnimationFrame);const p=game.positions()[id];if(!p)continue;if(last){const v=p.map((x,k)=>x-last[k]);if(lv)worst=Math.max(worst,Math.hypot(...v.map((x,k)=>x-lv[k])));lv=v;}last=p;}return worst})()`,
-  )) as number;
-  check('öteki arının hareketi pürüzsüz', smooth < 1.2, smooth.toFixed(3));
-  console.log(`  bant genişliği ${r.kbs.toFixed(1)} KB/sn`);
-  const errs = [...A.errs, ...B.errs].filter((e) => !/GPU stall|ReadPixels/.test(e));
-  check('konsol temiz', errs.length === 0, errs.slice(0, 3).join('\n'));
+
+  await evaluate(delayed.page, 'game.pred.worst=0;game.input.pitch=-0.4');
+  await pressFor(delayed.page, 'w', 1500);
+  const worstWhileWalking = await evaluate<number>(delayed.page, 'game.pred.worst');
+  report.check(
+    'the prediction stays right while walking',
+    worstWhileWalking < MAX_CORRECTION,
+    worstWhileWalking.toFixed(4),
+  );
+  const roughness = await measureRoughness(direct.page, delayedId);
+  report.check('the other bee moves smoothly', roughness < 1.2, roughness.toFixed(3));
+  console.log(`  bandwidth ${prediction.kilobytesPerSecond.toFixed(1)} KB/s`);
+  report.checkConsole([...delayed.errors, ...direct.errors].filter((error) => !/GPU stall|ReadPixels/.test(error)));
 } finally {
-  await b.close();
-  await S.close();
+  await browser.close();
+  await gameStage.close();
 }
-console.log(bad ? `${bad} BAŞARISIZ` : 'HEPSİ GEÇTİ');
-process.exit(bad ? 1 : 0);
+report.finish();

@@ -1,155 +1,154 @@
+// Movement in the world: the same for server and client, never stuck and never inside an object.
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Mode } from '../../shared/actions.ts';
-import { Btn, DT, MOVE } from '../../shared/constants.ts';
-import { type MoveInput, newBody, stepMove, takeoff, wishFrom } from '../../shared/move.ts';
+import { Btn, DT, Kind, MOVE } from '../../shared/constants.ts';
+import { type Body, type MoveInput, newBody, stepMove, takeoff, wishFrom } from '../../shared/move.ts';
 import { Rng } from '../../shared/rng.ts';
-import { F, HIVE, Hit, Surf, World } from '../../shared/world.ts';
+import { F as FlowerSpecies, HIVE, Hit, Surf, World } from '../../shared/world.ts';
 
 const world = new World();
-const env = { world, speed: 1, windX: 0, windZ: 0, canFly: true, dash: 0 };
-const idle = (): MoveInput => ({ wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 });
+const environment = { world, speed: 1, windX: 0, windZ: 0, canFly: true, dash: 0 };
+const noInput = (): MoveInput => ({ wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 });
 
-test('dünya her kuruluşta aynıdır', () => {
-  const b = new World();
-  assert.equal(b.digest, world.digest);
-  assert.equal(b.flowers.length, world.flowers.length);
+function bodyAt(kind: number, x: number, y: number, z: number) {
+  return Object.assign(newBody(kind), { x, y, z });
+}
+function step(body: Body, input: MoveInput, steps = 1) {
+  for (let i = 0; i < steps; i++) stepMove(body, input, environment, DT);
+}
+/** Holds the landing key until the body has landed. Returns the number of steps. */
+function land(body: Body, maxSteps: number) {
+  const input = { ...noInput(), btn: Btn.use };
+  let steps = 0;
+  for (; steps < maxSteps && body.mode === Mode.fly; steps++) step(body, input);
+  return steps;
+}
+
+test('the world is the same every time it is built', () => {
+  const again = new World();
+  assert.equal(again.digest, world.digest);
+  assert.equal(again.flowers.length, world.flowers.length);
 });
 
-test('aynı girdiyle iki simülasyon birebir aynı sonucu verir', () => {
-  const run = () => {
-    const b = newBody(0);
-    const r = new Rng(5);
-    b.x = 10;
-    b.z = -300;
-    b.y = world.height(10, -300) + 30;
-    let i = idle();
-    for (let t = 0; t < 1800; t++) {
-      if (t % 23 === 0)
-        i = {
-          wx: r.range(-1, 1),
-          wy: r.range(-0.7, 0.4),
-          wz: r.range(-1, 1),
-          yaw: r.range(-3, 3),
+test('two simulations with the same input give exactly the same result', () => {
+  const simulate = () => {
+    const body = bodyAt(Kind.bee, 10, world.height(10, -300) + 30, -300);
+    const rng = new Rng(5);
+    let input = noInput();
+    for (let i = 0; i < 1800; i++) {
+      if (i % 23 === 0)
+        input = {
+          wx: rng.range(-1, 1),
+          wy: rng.range(-0.7, 0.4),
+          wz: rng.range(-1, 1),
+          yaw: rng.range(-3, 3),
           pitch: 0,
-          btn: r.int(16),
+          btn: rng.int(16),
         };
-      stepMove(b, i, env, DT);
+      step(body, input);
     }
-    return b;
+    return body;
   };
-  assert.deepEqual(run(), run());
+  assert.deepEqual(simulate(), simulate());
 });
 
-test('seyir ve depar hızı tasarım değerine ulaşır', () => {
-  for (const k of [0, 1]) {
-    const b = newBody(k);
-    const s = MOVE[k]!;
-    b.y = 200;
-    const i = { ...idle(), wx: 1 };
-    for (let t = 0; t < 90; t++) stepMove(b, i, env, DT);
-    assert.ok(Math.abs(b.vx - s.cruise) < 1, `seyir ${b.vx}`);
-    i.btn = Btn.sprint;
-    for (let t = 0; t < 90; t++) stepMove(b, i, env, DT);
-    assert.ok(Math.abs(b.vx - s.sprint) < 1.5, `depar ${b.vx}`);
+test('cruising and sprinting reach their design speeds', () => {
+  for (const kind of [Kind.bee, Kind.hornet]) {
+    const body = newBody(kind);
+    const speeds = MOVE[kind]!;
+    body.y = 200;
+    const input = { ...noInput(), wx: 1 };
+    step(body, input, 90);
+    assert.ok(Math.abs(body.vx - speeds.cruise) < 1, `cruising ${body.vx}`);
+    input.btn = Btn.sprint;
+    step(body, input, 90);
+    assert.ok(Math.abs(body.vx - speeds.sprint) < 1.5, `sprinting ${body.vx}`);
   }
 });
 
-test('"kon" düğmesi her tür çiçeğin üstüne indirir', () => {
-  for (const sp of Object.values(F)) {
-    const f = world.flowers.find((q) => q.sp === sp)!;
-    const b = newBody(0);
-    b.x = f.x + f.nx * 6 + 1.5;
-    b.y = f.y + f.ny * 6 + 1;
-    b.z = f.z + f.nz * 6;
-    const i = { ...idle(), btn: Btn.use };
-    let t = 0;
-    for (; t < 150 && b.mode === Mode.fly; t++) stepMove(b, i, env, DT);
-    assert.equal(b.mode, Mode.walk, `tür ${sp} konamadı`);
-    assert.equal(b.tag, Surf.flower);
-    assert.equal(b.ref, f.id);
-    assert.ok(t * DT < 2.2, `tür ${sp} ${(t * DT).toFixed(1)} sn sürdü`);
+test('the landing key brings a bee down on every kind of flower', () => {
+  for (const species of Object.values(FlowerSpecies)) {
+    const flower = world.flowers.find((candidate) => candidate.sp === species)!;
+    const body = bodyAt(
+      Kind.bee,
+      flower.x + flower.nx * 6 + 1.5,
+      flower.y + flower.ny * 6 + 1,
+      flower.z + flower.nz * 6,
+    );
+    const seconds = land(body, 150) * DT;
+    assert.equal(body.mode, Mode.walk, `could not land on species ${species}`);
+    assert.equal(body.tag, Surf.flower);
+    assert.equal(body.ref, flower.id);
+    assert.ok(seconds < 2.2, `species ${species} took ${seconds.toFixed(1)} s`);
   }
 });
 
-test('yürüyen arı yüzeyden kopmaz: ağaç gövdesi, petek, taş, çiçek', () => {
-  const h = new Hit();
-  const start: [string, number, number, number, number][] = [
-    ['gövde', HIVE.x + 58, world.hiveY - 40, HIVE.z + 30, 0],
-    ['petek', HIVE.x + 2, world.hiveY + 10, HIVE.z, 0],
-    ['kovan duvarı', HIVE.x + 30, world.hiveY - 20, HIVE.z + 20, 0],
-  ];
-  for (const [name, x, y, z] of start) {
-    const b = newBody(0);
-    b.x = x;
-    b.y = y;
-    b.z = z;
-    const i = { ...idle(), btn: Btn.use };
-    for (let t = 0; t < 120 && b.mode === Mode.fly; t++) stepMove(b, i, env, DT);
-    assert.equal(b.mode, Mode.walk, `${name}: konamadı`);
-    const r = new Rng(9);
+test('a walking bee does not lose the surface: trunk, comb, wall of the hive', () => {
+  const nearest = new Hit();
+  for (const [place, x, y, z] of [
+    ['trunk', HIVE.x + 58, world.hiveY - 40, HIVE.z + 30],
+    ['comb', HIVE.x + 2, world.hiveY + 10, HIVE.z],
+    ['wall of the hive', HIVE.x + 30, world.hiveY - 20, HIVE.z + 20],
+  ] as const) {
+    const body = bodyAt(Kind.bee, x, y, z);
+    land(body, 120);
+    assert.equal(body.mode, Mode.walk, `${place}: could not land`);
+    const rng = new Rng(9);
     let yaw = 0;
     let pitch = 0;
-    for (let t = 0; t < 1500; t++) {
-      if (t % 40 === 0) {
-        yaw = r.range(-3, 3);
-        pitch = r.range(-0.8, 0.8);
+    for (let i = 0; i < 1500; i++) {
+      if (i % 40 === 0) {
+        yaw = rng.range(-3, 3);
+        pitch = rng.range(-0.8, 0.8);
       }
-      const w = wishFrom(b, 1, r.range(-0.3, 0.3), 0, yaw, pitch);
-      stepMove(b, { wx: w[0]!, wy: w[1]!, wz: w[2]!, yaw, pitch, btn: 0 }, env, DT);
-      assert.equal(b.mode, Mode.walk, `${name}: ${t}. adımda koptu`);
-      world.nearest(b.x, b.y, b.z, h);
-      assert.ok(Math.abs(h.d - MOVE[0]!.stand) < 0.3, `${name}: yüzey uzaklığı ${h.d.toFixed(2)} (adım ${t})`);
+      const [wx, wy, wz] = wishFrom(body, 1, rng.range(-0.3, 0.3), 0, yaw, pitch) as [number, number, number];
+      step(body, { wx, wy, wz, yaw, pitch, btn: 0 });
+      assert.equal(body.mode, Mode.walk, `${place}: lost the surface in step ${i}`);
+      world.nearest(body.x, body.y, body.z, nearest);
+      const gap = nearest.d - MOVE[Kind.bee]!.stand;
+      assert.ok(Math.abs(gap) < 0.3, `${place}: distance to the surface ${nearest.d.toFixed(2)} (step ${i})`);
     }
   }
 });
 
-test('kovan girişinden içeri uçulup peteğe konulur', () => {
-  const b = newBody(0);
-  const g = world.gate(20);
-  b.x = g[0];
-  b.y = g[1];
-  b.z = g[2];
-  const i = { ...idle(), wz: -1 };
-  for (let t = 0; t < 60; t++) stepMove(b, i, env, DT);
-  assert.ok(world.inHive(b.x, b.y, b.z) > 0.9, `içeri giremedi z=${b.z - HIVE.z}`);
+test('a bee can fly into the hive through the entrance', () => {
+  const body = bodyAt(Kind.bee, ...world.gate(20));
+  step(body, { ...noInput(), wz: -1 }, 60);
+  assert.ok(world.inHive(body.x, body.y, body.z) > 0.9, `did not get in, z=${body.z - HIVE.z}`);
 });
 
-test('hiçbir uçuş gövdeyi cismin içine sokmaz', () => {
-  const r = new Rng(3);
-  const h = new Hit();
-  const b = newBody(1);
-  b.x = 0;
-  b.y = 100;
-  b.z = -560;
-  let i = idle();
-  for (let t = 0; t < 12000; t++) {
-    if (t % 30 === 0) {
-      const a = r.range(0, 6.28);
-      i = {
-        wx: Math.cos(a) * 0.9 - b.x / 900,
-        wy: r.range(-0.6, 0.5),
-        wz: Math.sin(a) * 0.9 - (b.z + 560) / 900,
-        yaw: a,
+test('no flight pushes the body into an object', () => {
+  const rng = new Rng(3);
+  const nearest = new Hit();
+  const START_Z = -560;
+  const body = bodyAt(Kind.hornet, 0, 100, START_Z);
+  let input = noInput();
+  for (let i = 0; i < 12000; i++) {
+    if (i % 30 === 0) {
+      const heading = rng.range(0, 6.28);
+      // a random direction with a slight pull back to the start
+      input = {
+        wx: Math.cos(heading) * 0.9 - body.x / 900,
+        wy: rng.range(-0.6, 0.5),
+        wz: Math.sin(heading) * 0.9 - (body.z - START_Z) / 900,
+        yaw: heading,
         pitch: 0,
-        btn: r.int(8),
+        btn: rng.int(8),
       };
     }
-    stepMove(b, i, env, DT);
-    world.nearest(b.x, b.y, b.z, h);
-    assert.ok(h.d > -0.25, `adım ${t}: ${h.d.toFixed(2)} tag ${h.tag}`);
+    step(body, input);
+    world.nearest(body.x, body.y, body.z, nearest);
+    assert.ok(nearest.d > -0.25, `step ${i}: ${nearest.d.toFixed(2)} surface ${nearest.tag}`);
   }
 });
 
-test('suya düşen arı çırpınarak kurtulur', () => {
-  const b = newBody(0);
-  b.x = 950;
-  b.z = 800;
-  b.y = 30;
-  const i = { ...idle(), wy: -1 };
-  for (let t = 0; t < 40; t++) stepMove(b, i, env, DT);
-  assert.ok(b.swim > 0);
-  for (let t = 0; t < 60; t++) stepMove(b, { ...idle(), btn: Btn.up, wy: 1 }, env, DT);
-  assert.ok(b.swim === 0 && b.y > 30);
-  takeoff(b);
+test('a bee that falls into the water gets out by struggling', () => {
+  const body = bodyAt(Kind.bee, 950, 30, 800);
+  step(body, { ...noInput(), wy: -1 }, 40);
+  assert.ok(body.swim > 0);
+  step(body, { ...noInput(), btn: Btn.up, wy: 1 }, 60);
+  assert.ok(body.swim === 0 && body.y > 30);
+  takeoff(body);
 });

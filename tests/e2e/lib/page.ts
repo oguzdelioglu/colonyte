@@ -1,0 +1,77 @@
+// Talking to an open page of the game. The page offers its insides as the globals `game`, `session` and `sound`.
+import type { Page } from 'playwright-core';
+
+type Polling = number | 'raf';
+
+const DEFAULT_TIMEOUT_MS = 9000;
+/** How often a condition is looked at. */
+const DEFAULT_POLLING_MS = 30;
+
+export const evaluate = <T>(page: Page, expression: string) => page.evaluate(expression) as Promise<T>;
+
+/** Waits until an expression is true in the page. */
+export const waitUntil = (
+  page: Page,
+  condition: string,
+  timeout = DEFAULT_TIMEOUT_MS,
+  polling: Polling = DEFAULT_POLLING_MS,
+) => page.waitForFunction(condition, undefined, { timeout, polling });
+
+/** Sends a developer command to the server: moves the bee, sets its values, starts tasks, brings animals. */
+export const sendDev = (page: Page, command: object) =>
+  evaluate(page, `game.net.send(${JSON.stringify({ t: 'dev', ...command })})`);
+
+/** Holds a key down until a condition is true. */
+export async function holdKey(page: Page, key: string, condition: string, timeout?: number, polling?: Polling) {
+  await page.keyboard.down(key);
+  try {
+    await waitUntil(page, condition, timeout, polling);
+  } finally {
+    await page.keyboard.up(key);
+  }
+}
+
+/** One well-timed press: holds the use key and lets go when the ring says so. */
+export const releaseInBrightZone = (page: Page, polling?: Polling) =>
+  holdKey(page, 'KeyE', `document.querySelector('.prompt.now')`, DEFAULT_TIMEOUT_MS, polling);
+
+/** Moves a slider and fires its input event. */
+export const setSlider = (page: Page, label: string, value: number) =>
+  page.getByLabel(label, { exact: true }).evaluate((slider, newValue) => {
+    (slider as HTMLInputElement).value = String(newValue);
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  }, value);
+
+declare const game: any;
+declare const session: any;
+
+/** What a failed step prints: task, place, load, enemies and messages on the screen. */
+export const describeGame = (page: Page) =>
+  page
+    .evaluate(() => {
+      const status = (window as any).session?.status;
+      if (!(window as any).game?.self) return JSON.stringify({ status });
+      const { self, guide, assist, threats, input, pred } = game;
+      return JSON.stringify({
+        name: self.id,
+        status: session.status,
+        mode: self.mode,
+        action: self.act,
+        position: [self.x, self.y, self.z].map((value: number) => Number(value.toFixed(1))),
+        surface: [pred.body.tag, pred.body.ref],
+        task: guide.duty?.k,
+        taskStep: guide.step?.say,
+        taskFlower: guide.step?.flower,
+        distanceToTask: guide.far,
+        hint: self.hint,
+        hintTarget: self.hintRef,
+        load: [self.nectar, self.water, self.pollen, self.resin, self.flags],
+        energy: self.energy,
+        assist: [assist.busy, assist.spot?.id, assist.foe?.d],
+        threats: threats.list.length,
+        buttons: input.btn,
+        inputEnabled: input.enabled,
+        toasts: [...document.querySelectorAll('.toast')].map((toast) => toast.textContent),
+      });
+    })
+    .catch(() => '?');

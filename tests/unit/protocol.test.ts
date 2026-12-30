@@ -1,3 +1,5 @@
+// The binary protocol: what one side writes, the other side reads back.
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -23,34 +25,40 @@ import {
 } from '../../shared/protocol.ts';
 import { Rng } from '../../shared/rng.ts';
 
-test('girdi gidiş-dönüşte birebir korunur (öngörü ile sunucu aynı değeri görür)', () => {
-  const r = new Rng(1);
-  for (let k = 0; k < 500; k++) {
-    const i = quantInput({
-      seq: r.int(65536),
-      wx: r.range(-1, 1),
-      wy: r.range(-1, 1),
-      wz: r.range(-1, 1),
-      yaw: r.range(-3.14, 3.14),
-      pitch: r.range(-1.5, 1.5),
-      btn: r.int(512),
+const INPUT_LENGTH = 12;
+
+test('input survives the round trip exactly, so prediction and server see the same values', () => {
+  const rng = new Rng(1);
+  for (let round = 0; round < 500; round++) {
+    const input = quantInput({
+      seq: rng.int(65536),
+      wx: rng.range(-1, 1),
+      wy: rng.range(-1, 1),
+      wz: rng.range(-1, 1),
+      yaw: rng.range(-3.14, 3.14),
+      pitch: rng.range(-1.5, 1.5),
+      btn: rng.int(512),
     });
-    const w = new Writer();
-    writeInput(w, i);
-    assert.equal(w.n, 12);
-    const q = new Reader(w.done());
-    q.u8();
-    assert.deepEqual(readInput(q), i);
+    const writer = new Writer();
+    writeInput(writer, input);
+    assert.equal(writer.n, INPUT_LENGTH);
+    const reader = new Reader(writer.done());
+    reader.u8();
+    assert.deepEqual(readInput(reader), input);
   }
 });
 
-test('varlık fark kodlaması hatayı biriktirmez', () => {
-  const r = new Rng(4);
+test('delta coding of entities does not add up errors', () => {
+  const UPDATES = 3000;
+  /** Largest allowed error of a coordinate, in quantisation steps. */
+  const TOLERANCE = 4;
+  const rng = new Rng(4);
   const known = new Map<number, NetEnt>();
   let base: NetEnt | undefined;
-  const e: NetEnt = {
+  const entity: NetEnt = {
     id: 7,
     kind: 0,
+    // letters outside ASCII take more than one byte
     name: 'Bal Köpüğü',
     look2: 3,
     px: posQ(10),
@@ -66,36 +74,51 @@ test('varlık fark kodlaması hatayı biriktirmez', () => {
     hp: 250,
     flags: 0,
   };
+  /** Mostly small moves, regularly a larger one, sometimes a teleport. */
+  const moveSize = (update: number) => {
+    if (update % 50 === 0) return 4000;
+    return update % 3 ? 90 : 700;
+  };
   let bytes = 0;
-  for (let k = 0; k < 3000; k++) {
-    const s = k % 50 === 0 ? 4000 : k % 3 ? 90 : 700;
-    e.px = posQ(posD(e.px) + r.range(-s, s) / 256);
-    e.py = posQ(posD(e.py) + r.range(-s, s) / 256);
-    e.pz = posQ(posD(e.pz) + r.range(-s, s) / 256);
-    if (k % 9 === 0) {
-      e.mode = r.int(3);
-      e.act = r.int(5);
-      e.o1 = r.int(256);
+  for (let update = 0; update < UPDATES; update++) {
+    const size = moveSize(update);
+    entity.px = posQ(posD(entity.px) + rng.range(-size, size) / 256);
+    entity.py = posQ(posD(entity.py) + rng.range(-size, size) / 256);
+    entity.pz = posQ(posD(entity.pz) + rng.range(-size, size) / 256);
+    if (update % 9 === 0) {
+      entity.mode = rng.int(3);
+      entity.act = rng.int(5);
+      entity.o1 = rng.int(256);
     }
-    e.o0 = r.int(256);
-    if (e.mode === 0) e.o1 = e.o2 = 0;
-    e.look = packLook(r.next(), r.int(9), r.next(), 0.5, 0, 0, 0, 0);
-    const w = new Writer();
-    const wrote = writeEnt(w, e, base);
-    bytes += w.n;
-    if (!base) base = { ...e };
-    if (!wrote) continue;
-    const g = readEnt(new Reader(w.done()), known)!;
-    assert.equal(g.name, 'Bal Köpüğü');
-    assert.ok(Math.abs(g.px - e.px) <= 4 && Math.abs(g.py - e.py) <= 4 && Math.abs(g.pz - e.pz) <= 4, `adım ${k}`);
-    assert.equal(g.mode, e.mode);
-    assert.equal(g.o0, e.o0);
-    assert.equal(g.look, e.look);
+    entity.o0 = rng.int(256);
+    if (entity.mode === 0) {
+      entity.o1 = 0;
+      entity.o2 = 0;
+    }
+    entity.look = packLook(rng.next(), rng.int(9), rng.next(), 0.5, 0, 0, 0, 0);
+
+    const writer = new Writer();
+    const wasWritten = writeEnt(writer, entity, base);
+    bytes += writer.n;
+    if (!base) base = { ...entity };
+    if (!wasWritten) continue;
+    const received = readEnt(new Reader(writer.done()), known)!;
+    assert.equal(received.name, 'Bal Köpüğü');
+    assert.ok(
+      Math.abs(received.px - entity.px) <= TOLERANCE &&
+        Math.abs(received.py - entity.py) <= TOLERANCE &&
+        Math.abs(received.pz - entity.pz) <= TOLERANCE,
+      `update ${update}`,
+    );
+    assert.equal(received.mode, entity.mode);
+    assert.equal(received.o0, entity.o0);
+    assert.equal(received.look, entity.look);
   }
-  assert.ok(bytes / 3000 < 20);
+  assert.ok(bytes / UPDATES < 20);
 });
-test('bilinmeyen varlık paketi akışı bozmaz', () => {
-  const e: NetEnt = {
+
+test('a packet about an unknown entity does not break the stream', () => {
+  const entity: NetEnt = {
     id: 9,
     kind: 0,
     name: 'x',
@@ -113,16 +136,17 @@ test('bilinmeyen varlık paketi akışı bozmaz', () => {
     hp: 1,
     flags: 0,
   };
-  const b = { ...e, px: 1, look: 0 };
-  const w = new Writer();
-  writeEnt(w, e, b);
-  w.u8(42);
-  const r = new Reader(w.done());
-  assert.equal(readEnt(r, new Map()), null);
-  assert.equal(r.u8(), 42);
+  const base = { ...entity, px: 1, look: 0 };
+  const writer = new Writer();
+  writeEnt(writer, entity, base);
+  writer.u8(42);
+  const reader = new Reader(writer.done());
+  assert.equal(readEnt(reader, new Map()), null);
+  assert.equal(reader.u8(), 42);
 });
-test('kendi durumun gidiş-dönüşü', () => {
-  const s = {
+
+test('round trip of the own state', () => {
+  const state = {
     ack: 9,
     id: 3,
     kind: 1,
@@ -165,30 +189,35 @@ test('kendi durumun gidiş-dönüşü', () => {
     prog: 0.5,
     meter: 0,
   } as SelfState;
-  const w = new Writer();
-  writeSelf(w, s);
-  const o = readSelf(new Reader(w.done()));
-  for (const k in s) assert.ok(Math.abs((o as any)[k] - (s as any)[k]) < 0.01, k);
+  const writer = new Writer();
+  writeSelf(writer, state);
+  const received = readSelf(new Reader(writer.done()));
+  for (const field of Object.keys(state) as (keyof SelfState)[])
+    assert.ok(Math.abs(received[field] - state[field]) < 0.01, field);
 });
-test('görünüm, normal ve RLE', () => {
-  const l = unpackLook(packLook(1, 6, 0.2, 0, 1, 0, 0.4, 1));
-  assert.equal(l.pollen, 1);
-  assert.equal(l.pollenSp, 6);
-  assert.ok(Math.abs(l.dust - 0.4) < 0.04);
-  for (const v of [
+
+test('appearance, normals and run-length coding', () => {
+  const look = unpackLook(packLook(1, 6, 0.2, 0, 1, 0, 0.4, 1));
+  assert.equal(look.pollen, 1);
+  assert.equal(look.pollenSp, 6);
+  assert.ok(Math.abs(look.dust - 0.4) < 0.04);
+
+  for (const [x, y, z] of [
     [0, 1, 0],
     [0, -1, 0],
     [1, 0, 0],
     [0.6, -0.8, 0],
     [-0.3, 0.2, 0.93],
   ] as const) {
-    const d = octDec(...octEnc(v[0], v[1], v[2]));
-    const n = Math.hypot(v[0], v[1], v[2]);
-    assert.ok(d[0] * v[0] + d[1] * v[1] + d[2] * v[2] > n * 0.999);
+    const decoded = octDec(...octEnc(x, y, z));
+    const length = Math.hypot(x, y, z);
+    assert.ok(decoded[0] * x + decoded[1] * y + decoded[2] * z > length * 0.999);
   }
-  const a = new Uint8Array(28800);
-  a.fill(3, 100, 9000);
-  a[20000] = 7;
-  assert.deepEqual(unrle(rle(a), a.length), a);
-  assert.ok(rle(a).length < 300);
+
+  const cells = new Uint8Array(28800);
+  cells.fill(3, 100, 9000);
+  cells[20000] = 7;
+  const packed = rle(cells);
+  assert.deepEqual(unrle(packed, cells.length), cells);
+  assert.ok(packed.length < 300);
 });

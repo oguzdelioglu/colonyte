@@ -1,103 +1,105 @@
-// Koloni ekonomisi: yalnız sanal işçilerle 10 yıl (oyun yılı) ne çökmeli ne sınırsız büyümeli.
+// The economy of the colony: with virtual workers only, it must neither collapse nor grow without limit in 10 game years.
+// LOG=1 [SEED=1] [YEARS=2] node tests/unit/colony.test.ts prints the course of the years instead.
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Colony } from '../../server/colony.ts';
 import { Sky } from '../../server/weather.ts';
 import { Cell } from '../../shared/comb.ts';
-import { YEAR_S } from '../../shared/constants.ts';
+import { WINTER_S, YEAR_S } from '../../shared/constants.ts';
 import { Rng } from '../../shared/rng.ts';
 
-function run(seed: number, years: number, log = false, start = 7200 + 1200 + 600) {
+/** Epoch second at which the simulation begins: years start at second 7200 with winter, this is 600 s into spring. */
+const START = 7200 + WINTER_S + 600;
+const STEP_S = 2;
+const SAMPLE_EVERY_S = 600;
+const LOG_EVERY_S = 1200;
+/** Levels of a full cell. */
+const CELL_LEVELS = 15;
+const inFullCells = (levels: number) => Math.round(levels / CELL_LEVELS);
+
+function logState(colony: Colony, sky: Sky) {
+  console.log(
+    sky.cal.season.toFixed(2),
+    `population ${Math.round(colony.pop)}`,
+    `honey ${inFullCells(colony.honey)}`,
+    `nectar ${inFullCells(colony.nectar)}`,
+    `pollen ${inFullCells(colony.pollen)}`,
+    `brood ${colony.brood}`,
+    `empty ${colony.count[Cell.clean]}`,
+    `dirty ${colony.count[Cell.dirty]}`,
+    `built ${colony.built}`,
+    `hive ${colony.temp.toFixed(1)}°C`,
+    `air ${sky.temp.toFixed(0)}°C`,
+  );
+}
+
+function simulate(seed: number, years: number, log = false) {
   const rng = new Rng(seed);
-  const c = new Colony(rng);
-  const t0 = start;
-  const sky = new Sky(rng, t0);
-  const ev: string[] = [];
-  c.onEvent = (e) => ev.push(e);
-  const pops: number[] = [];
-  const honeys: number[] = [];
-  const dt = 2;
-  for (let t = 0; t < years * YEAR_S; t += dt) {
-    sky.step(dt, t0 + t);
-    c.step(dt, { season: sky.cal.season, night: sky.night, rain: sky.rain, air: sky.temp });
-    c.dirtySet.clear();
-    if (t % 600 === 0) {
-      pops.push(c.pop);
-      honeys.push(c.honey + c.nectar);
-      if (log && t % 1200 === 0)
-        console.log(
-          sky.cal.season.toFixed(2),
-          'nüfus',
-          Math.round(c.pop),
-          'bal',
-          Math.round(c.honey / 15),
-          'nektar',
-          Math.round(c.nectar / 15),
-          'polen',
-          Math.round(c.pollen / 15),
-          'kuluçka',
-          c.brood,
-          'boş',
-          c.count[Cell.clean],
-          'kirli',
-          c.count[Cell.dirty],
-          'örülü',
-          c.built,
-          'ısı',
-          c.temp.toFixed(1),
-          'hava',
-          sky.temp.toFixed(0),
-        );
-    }
+  const colony = new Colony(rng);
+  const sky = new Sky(rng, START);
+  const events: string[] = [];
+  colony.onEvent = (event) => events.push(event);
+  const populations: number[] = [];
+  const stores: number[] = [];
+  for (let elapsed = 0; elapsed < years * YEAR_S; elapsed += STEP_S) {
+    sky.step(STEP_S, START + elapsed);
+    colony.step(STEP_S, { season: sky.cal.season, night: sky.night, rain: sky.rain, air: sky.temp });
+    colony.dirtySet.clear();
+    if (elapsed % SAMPLE_EVERY_S !== 0) continue;
+    populations.push(colony.pop);
+    stores.push(colony.honey + colony.nectar);
+    if (log && elapsed % LOG_EVERY_S === 0) logState(colony, sky);
   }
   return {
-    c,
-    ev,
-    minPop: Math.min(...pops),
-    maxPop: Math.max(...pops),
-    minHoney: Math.min(...honeys),
-    maxHoney: Math.max(...honeys),
+    colony,
+    events,
+    minPopulation: Math.min(...populations),
+    maxPopulation: Math.max(...populations),
+    minHoney: Math.min(...stores),
+    maxHoney: Math.max(...stores),
   };
 }
+
 if (process.env.LOG) {
-  const r = run(Number(process.env.SEED ?? 1), Number(process.env.YEARS ?? 2), true);
+  const result = simulate(Number(process.env.SEED ?? 1), Number(process.env.YEARS ?? 2), true);
   console.log(
-    r.ev,
-    Math.round(r.minPop),
-    Math.round(r.maxPop),
-    Math.round(r.minHoney / 15),
-    Math.round(r.maxHoney / 15),
+    result.events,
+    `population ${Math.round(result.minPopulation)} to ${Math.round(result.maxPopulation)}`,
+    `honey ${inFullCells(result.minHoney)} to ${inFullCells(result.maxHoney)}`,
   );
 } else {
-  test('sayaçlar hücrelerle tutarlı kalır', () => {
-    const { c } = run(5, 0.3);
-    const n = new Array(16).fill(0);
-    const s = new Array(16).fill(0);
-    for (const b of c.cells) {
-      n[b & 15]++;
-      s[b & 15] += b >> 4;
+  test('the counters stay in step with the cells', () => {
+    const { colony } = simulate(5, 0.3);
+    const counts = new Array(16).fill(0);
+    const levels = new Array(16).fill(0);
+    for (const cell of colony.cells) {
+      const type = cell & 15;
+      counts[type]++;
+      levels[type] += cell >> 4;
     }
-    for (let t = 0; t < 16; t++) {
-      assert.equal(c.count[t], n[t]);
-      assert.equal(Math.round(c.sum[t]!), s[t]);
+    for (let type = 0; type < 16; type++) {
+      assert.equal(colony.count[type], counts[type]);
+      assert.equal(Math.round(colony.sum[type]!), levels[type]);
     }
   });
+
   for (const seed of [1, 2, 3])
-    test(`10 yıl dengede kalır (tohum ${seed})`, () => {
-      const r = run(seed, 10);
-      assert.ok(!r.ev.includes('collapse'), 'koloni çöktü');
-      assert.ok(r.minPop > 500, `en düşük nüfus ${r.minPop}`);
-      assert.ok(r.maxPop < 9000, `en yüksek nüfus ${r.maxPop}`);
-      assert.ok(r.minHoney > 1500, `en düşük bal ${r.minHoney}`);
+    test(`stays in balance for 10 years (seed ${seed})`, () => {
+      const { events, minPopulation, maxPopulation, minHoney } = simulate(seed, 10);
+      assert.ok(!events.includes('collapse'), 'the colony collapsed');
+      assert.ok(minPopulation > 500, `lowest population ${minPopulation}`);
+      assert.ok(maxPopulation < 9000, `highest population ${maxPopulation}`);
+      assert.ok(minHoney > 1500, `lowest honey ${minHoney}`);
     });
-  test('kayıt ve geri yükleme aynı durumu verir', () => {
-    const { c } = run(9, 0.2);
-    const o = JSON.parse(JSON.stringify(c.save()));
-    const d = new Colony(new Rng(1));
-    d.load(o);
-    assert.deepEqual([...d.cells], [...c.cells]);
-    assert.equal(d.honey, c.honey);
-    assert.ok(Math.abs(d.pop - c.pop) < 1e-9);
+
+  test('saving and loading gives the same state', () => {
+    const { colony } = simulate(9, 0.2);
+    const saved = JSON.parse(JSON.stringify(colony.save()));
+    const restored = new Colony(new Rng(1));
+    restored.load(saved);
+    assert.deepEqual([...restored.cells], [...colony.cells]);
+    assert.equal(restored.honey, colony.honey);
+    assert.ok(Math.abs(restored.pop - colony.pop) < 1e-9);
   });
 }

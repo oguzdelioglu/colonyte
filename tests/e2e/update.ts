@@ -1,93 +1,111 @@
-// Sabit oyun sunucusu (scripts/play.ts): biri oynarken güncelleme yayınlanır ve sunucu çöker; oyuncu kendiliğinden, yerinden sürdürür.
-// Kendi kapısı, paket dizini ve veritabanıyla koşar; açık oyun sunucusuna dokunmaz.
+// The permanent game server (scripts/play.ts): while somebody plays, an update is published and the server crashes; the
+// player goes on by itself from the same place. Runs with a port, package directory and database of its own and does not
+// touch a game server that is running.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { collectErrors, launch } from '../../scripts/browser.ts';
-import { Mode } from '../../shared/actions.ts';
+import { launch } from '../../scripts/browser.ts';
+import { PAGE_IS_READY } from './lib/conditions.ts';
+import { evaluate, waitUntil } from './lib/page.ts';
+import { limitTime, Report } from './lib/report.ts';
+import { joinFromMenu, leaveCell, openPage } from './lib/test-game.ts';
 
-setTimeout(() => {
-  console.log('SÜRE AŞILDI');
-  process.exit(2);
-}, 75000).unref();
-const tmp = mkdtempSync(join(tmpdir(), 'colonyte-'));
-const pack = `.play/test-${process.pid}`;
+// Words that scripts/play.ts and the server print.
+const READY_WORD = 'hazır';
+const RELEASE_PATTERN = /sürüm (r-\d+)/;
+const PLAYED_RELEASE = 'oynanan sürüm';
+
+const POLLING_MS = 50;
+/** Farthest the bee may be from its old place after an update, in cm. */
+const MAX_SHIFT = 1.5;
+
+limitTime(75);
+const report = new Report();
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'colonyte-'));
+const packageDirectory = `.play/test-${process.pid}`;
 const port = 20000 + (process.pid % 20000);
-const env = { ...process.env, PLAY_DIR: pack, DB: join(tmp, 'oyun.db'), PORT: `${port},${port + 1}` };
-const boss = spawn(process.execPath, ['scripts/play.ts'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
-let log = '';
-boss.stdout.on('data', (d) => {
-  log += d;
+const env = {
+  ...process.env,
+  PLAY_DIR: packageDirectory,
+  DB: join(temporaryDirectory, 'game.db'),
+  PORT: `${port},${port + 1}`,
+};
+
+const supervisor = spawn(process.execPath, ['scripts/play.ts'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
+let supervisorOutput = '';
+supervisor.stdout.on('data', (output) => {
+  supervisorOutput += output;
 });
 process.on('exit', () => {
   try {
-    boss.kill('SIGTERM');
+    supervisor.kill('SIGTERM');
   } catch {
-    /* kapandı */
+    // it has already ended
   }
-  for (const d of [tmp, pack]) rmSync(d, { recursive: true, force: true });
+  for (const directory of [temporaryDirectory, packageDirectory]) rmSync(directory, { recursive: true, force: true });
 });
-const until = async (f: () => boolean | Promise<boolean>, ms: number, what: string) => {
-  const t = Date.now();
-  while (!(await f())) {
-    if (Date.now() - t > ms) throw new Error(`olmadı: ${what}`);
-    await new Promise((r) => setTimeout(r, 50));
+
+/** Waits for a condition and returns how long it took, in ms. */
+async function waitFor(condition: () => boolean | Promise<boolean>, timeout: number, failure: string) {
+  const startedAt = Date.now();
+  while (!(await condition())) {
+    if (Date.now() - startedAt > timeout) throw new Error(failure);
+    await new Promise((resolve) => setTimeout(resolve, POLLING_MS));
   }
-  return Date.now() - t;
-};
-const kid = () =>
-  Number(
-    execFileSync('pgrep', ['-P', String(boss.pid)], { encoding: 'utf8' })
-      .trim()
-      .split('\n')[0],
+  return Date.now() - startedAt;
+}
+
+/** Process id of the game server that the supervisor runs. */
+function findServerProcess() {
+  const children = execFileSync('pgrep', ['-P', String(supervisor.pid)], { encoding: 'utf8' });
+  return Number(children.trim().split('\n')[0]);
+}
+
+await waitFor(() => supervisorOutput.includes(READY_WORD), 15_000, 'the server did not start');
+const browser = await launch(true);
+const { page, errors } = await openPage(browser, { width: 640, height: 360 }, { bypassCSP: true });
+await page.goto(`http://127.0.0.1:${port}/?q=low`);
+await waitUntil(page, PAGE_IS_READY, 25_000, 'raf');
+await joinFromMenu(page, 'Stayer', 'raf');
+await leaveCell(page, 12_000, 'raf');
+await page.waitForTimeout(400);
+
+const isOnline = () => evaluate<boolean>(page, `session.status==='online'&&!!game.self&&game.pred.ready`);
+const readBee = () =>
+  evaluate<{ x: number; y: number; z: number; age: number; token: string }>(
+    page,
+    '({x:game.self.x,y:game.self.y,z:game.self.z,age:game.self.age,token:session.token})',
   );
-await until(() => log.includes('hazır'), 15000, 'sunucu açılmadı');
-const b = await launch(true);
-const p = await (await b.newContext({ viewport: { width: 640, height: 360 }, bypassCSP: true })).newPage();
-const errs = collectErrors(p);
-const ev = <T>(js: string) => p.evaluate(js) as Promise<T>;
-const online = () => ev<boolean>(`session.status==='online'&&!!game.self&&game.pred.ready`);
-await p.goto(`http://127.0.0.1:${port}/?q=low`);
-await p.waitForFunction('window.ready===true', undefined, { timeout: 25000 });
-await p.fill('#name', 'Kalıcı');
-await p.click('.btn.go');
-await p.waitForFunction('window.game&&game.joined&&game.self', undefined, { timeout: 15000 });
-await p.keyboard.down('KeyE');
-await p.waitForFunction(`game.self.mode===${Mode.walk}`, undefined, { timeout: 12000 });
-await p.keyboard.up('KeyE');
-await p.waitForTimeout(400);
-const state = () =>
-  ev<{ x: number; y: number; z: number; age: number; token: string }>(
-    `({x:game.self.x,y:game.self.y,z:game.self.z,age:game.self.age,token:session.token})`,
-  );
-const gap = async (what: string, act: () => void) => {
-  const s = await state();
-  const old = kid();
-  act();
-  await until(async () => !(await online()), 20000, `${what}: bağlantı kesilmedi`);
-  const ms = await until(online, 12000, `${what}: geri dönülmedi`);
-  const n = await state();
-  const d = Math.hypot(n.x - s.x, n.y - s.y, n.z - s.z);
-  assert.notEqual(kid(), old);
-  assert.equal(n.token, s.token);
-  assert.ok(n.age >= s.age - 0.02, `yaş ${s.age} → ${n.age}`);
-  console.log(`✔ ${what}: ${(ms / 1000).toFixed(1)} sn sonra döndü, yerinden ${d.toFixed(1)} cm oynadı`);
-  return d;
-};
-const r0 = log.match(/sürüm (r-\d+)/)![1]!;
-let out = '';
-const upd = spawn(process.execPath, ['scripts/play.ts', 'update'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
-upd.stdout.on('data', (d) => {
-  out += d;
+
+/** Follows the player through a break of the connection. Returns how far the bee was moved, in cm. */
+async function surviveBreak(name: string, cause: () => void) {
+  const before = await readBee();
+  const oldProcess = findServerProcess();
+  cause();
+  await waitFor(async () => !(await isOnline()), 20_000, `${name}: the connection did not break`);
+  const offlineMs = await waitFor(isOnline, 12_000, `${name}: the player did not come back`);
+  const after = await readBee();
+  const shift = Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z);
+  assert.notEqual(findServerProcess(), oldProcess);
+  assert.equal(after.token, before.token);
+  assert.ok(after.age >= before.age - 0.02, `age ${before.age} → ${after.age}`);
+  console.log(`✔ ${name}: back after ${(offlineMs / 1000).toFixed(1)} s, moved by ${shift.toFixed(1)} cm`);
+  return shift;
+}
+
+const firstRelease = RELEASE_PATTERN.exec(supervisorOutput)![1]!;
+let updateOutput = '';
+const update = spawn(process.execPath, ['scripts/play.ts', 'update'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
+update.stdout.on('data', (output) => {
+  updateOutput += output;
 });
-assert.ok((await gap('güncelleme', () => {})) < 1.5, 'yer korunmadı');
-assert.ok(out.includes('oynanan sürüm') && !out.includes(r0), out);
-await p.waitForTimeout(500);
-await gap('çökme', () => process.kill(kid(), 'SIGKILL'));
-const bad = [...new Set(errs)].filter((e) => !/WebSocket/i.test(e));
-assert.equal(bad.length, 0, bad.slice(0, 2).join('\n'));
-await b.close();
-console.log('HEPSİ GEÇTİ');
-process.exit(0);
+assert.ok((await surviveBreak('update', () => {})) < MAX_SHIFT, 'the bee lost its place');
+assert.ok(updateOutput.includes(PLAYED_RELEASE) && !updateOutput.includes(firstRelease), updateOutput);
+await page.waitForTimeout(500);
+await surviveBreak('crash', () => process.kill(findServerProcess(), 'SIGKILL'));
+
+report.checkConsole([...new Set(errors)].filter((error) => !/WebSocket/i.test(error)));
+await browser.close();
+report.finish();

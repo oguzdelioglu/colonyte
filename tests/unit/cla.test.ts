@@ -1,4 +1,4 @@
-// Katkı sözleşmesi denetimi: imzasız, eksik ya da başka commit'e ait kayıtla onay çıkmamalı.
+// The check of the contributor agreement: no approval with a missing or incomplete signature, or one for another commit.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,75 +8,91 @@ import { test } from 'node:test';
 import { missing, shipped } from '../../scripts/licenses.ts';
 
 const cla = await import(new URL('../../.github/scripts/cla.mjs', import.meta.url).href);
-const text = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
-const real = JSON.parse(text('legal/config.json'));
-const config = { ...real, allow: [{ login: 'owner', id: 1 }] };
-const claText = text('CLA.md');
-const SHA = 'a'.repeat(40);
-const OLD = 'b'.repeat(40);
-const blob = (c: string) => c.repeat(40);
-const ann = { login: 'Ann', id: 7 };
-const owner = { login: 'owner', id: 1 };
+const readProjectFile = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+
+const projectConfig = JSON.parse(readProjectFile('legal/config.json'));
+const claText = readProjectFile('CLA.md');
+const config = { ...projectConfig, allow: [{ login: 'owner', id: 1 }] };
+
+const HEAD_SHA = 'a'.repeat(40);
+const OLD_SHA = 'b'.repeat(40);
+const blobSha = (digit: string) => digit.repeat(40);
+
+interface User {
+  login: string;
+  id: number;
+}
+const contributor: User = { login: 'Ann', id: 7 };
+const owner: User = { login: 'owner', id: 1 };
+
 const files = [
-  { status: 'modified', filename: 'server/sim.ts', sha: blob('1') },
-  { status: 'added', filename: 'shared/new.ts', sha: blob('2') },
+  { status: 'modified', filename: 'server/sim.ts', sha: blobSha('1') },
+  { status: 'added', filename: 'shared/new.ts', sha: blobSha('2') },
 ];
 const changes = cla.fromApi(files);
-const hash = cla.patchHash(changes);
-const pull = (user: any, over = {}) => ({
+const patchHash = cla.patchHash(changes);
+
+const pullRequest = (user: User, overrides = {}) => ({
   number: 12,
   state: 'open',
   title: 'Fix',
   user,
-  head: { sha: SHA },
+  head: { sha: HEAD_SHA },
   base: { ref: 'main' },
   commits: 1,
   changed_files: files.length,
-  ...over,
+  ...overrides,
 });
-const commit = (author: any, message = 'x') => ({ sha: blob('c'), author, commit: { message } });
-const agreement = { login: 'ann', githubId: 7, claVersion: real.claVersion, method: 'wet-ink' };
-const signed = {
+const commitBy = (author: User | null, message = 'x') => ({ sha: blobSha('c'), author, commit: { message } });
+
+const agreement = { login: 'ann', githubId: 7, claVersion: projectConfig.claVersion, method: 'wet-ink' };
+const assignment = {
   schedule: 'PR12-7-aaaaaaaa',
   pr: 12,
   login: 'ann',
   githubId: 7,
-  headSha: SHA,
-  patchHash: hash,
+  headSha: HEAD_SHA,
+  patchHash,
   rights: cla.RIGHTS,
   method: 'wet-ink',
 };
-const run = (o: any = {}) =>
+const EMPTY_REGISTRY = { agreements: [], assignments: [] };
+const SIGNED_REGISTRY = { agreements: [agreement], assignments: [assignment] };
+
+/** Judges a pull request that is signed completely, apart from the given differences. */
+const evaluate = (overrides: Record<string, unknown> = {}) =>
   cla.evaluate({
-    pr: pull(ann),
-    commits: [commit(ann)],
+    pr: pullRequest(contributor),
+    commits: [commitBy(contributor)],
     changes,
     config,
-    registry: { agreements: [agreement], assignments: [signed] },
-    ...o,
+    registry: SIGNED_REGISTRY,
+    ...overrides,
   });
 
-test('kayıt yoksa bekler, tam kayıt varsa geçer', () => {
-  assert.equal(run({ registry: { agreements: [], assignments: [] } }).state, 'pending');
-  assert.equal(run({ registry: { agreements: [agreement], assignments: [] } }).state, 'pending');
-  assert.equal(run({ registry: { agreements: [], assignments: [signed] } }).state, 'pending');
-  assert.equal(run().state, 'success');
+test('waits without a record, passes with a complete one', () => {
+  assert.equal(evaluate({ registry: EMPTY_REGISTRY }).state, 'pending');
+  assert.equal(evaluate({ registry: { agreements: [agreement], assignments: [] } }).state, 'pending');
+  assert.equal(evaluate({ registry: { agreements: [], assignments: [assignment] } }).state, 'pending');
+  assert.equal(evaluate().state, 'success');
 });
-test('başka commit, başka içerik, başka PR, başka kişi ya da eksik hak geçmez', () => {
-  const w = (o: any) => run({ registry: { agreements: [agreement], assignments: [{ ...signed, ...o }] } }).state;
-  assert.equal(w({ headSha: OLD }), 'failure');
-  assert.equal(w({ patchHash: 'sha256:0' }), 'failure');
-  assert.equal(w({ pr: 13 }), 'pending');
-  assert.equal(w({ githubId: 8 }), 'pending');
-  assert.equal(w({ method: 'checkbox' }), 'failure');
-  for (const r of cla.RIGHTS) assert.equal(w({ rights: cla.RIGHTS.filter((x: string) => x !== r) }), 'failure');
-  assert.equal(
-    run({ registry: { agreements: [{ ...agreement, claVersion: '0.9' }], assignments: [signed] } }).state,
-    'pending',
-  );
+
+test('another commit, content, pull request or person, or a missing right does not pass', () => {
+  const stateWith = (difference: Record<string, unknown>) =>
+    evaluate({ registry: { agreements: [agreement], assignments: [{ ...assignment, ...difference }] } }).state;
+  assert.equal(stateWith({ headSha: OLD_SHA }), 'failure');
+  assert.equal(stateWith({ patchHash: 'sha256:0' }), 'failure');
+  assert.equal(stateWith({ pr: 13 }), 'pending');
+  assert.equal(stateWith({ githubId: 8 }), 'pending');
+  assert.equal(stateWith({ method: 'checkbox' }), 'failure');
+  for (const missingRight of cla.RIGHTS)
+    assert.equal(stateWith({ rights: cla.RIGHTS.filter((right: string) => right !== missingRight) }), 'failure');
+  const oldAgreement = { ...agreement, claVersion: '0.9' };
+  assert.equal(evaluate({ registry: { agreements: [oldAgreement], assignments: [assignment] } }).state, 'pending');
 });
-test('korunan dosyaya dışarıdan dokunulmaz; bakımcı dokunabilir', () => {
-  for (const f of [
+
+test('nobody from outside touches a protected file; a maintainer may', () => {
+  for (const filename of [
     'LICENSE',
     'license',
     'legal/registry.json',
@@ -84,167 +100,190 @@ test('korunan dosyaya dışarıdan dokunulmaz; bakımcı dokunabilir', () => {
     'scripts/cla-record.ts',
     'CLA.md',
   ]) {
-    const r = run({ changes: cla.fromApi([{ status: 'modified', filename: f, sha: blob('1') }]) });
-    assert.equal(r.state, 'failure', f);
-    assert.equal(r.protectedFiles.length, 1);
+    const result = evaluate({ changes: cla.fromApi([{ status: 'modified', filename, sha: blobSha('1') }]) });
+    assert.equal(result.state, 'failure', filename);
+    assert.equal(result.protectedFiles.length, 1);
   }
+  const renamed = { status: 'renamed', previous_filename: 'LICENSE', filename: 'x', sha: blobSha('1') };
+  assert.equal(evaluate({ changes: cla.fromApi([renamed]) }).protectedFiles[0], 'LICENSE');
+  const similarNames = [{ path: 'legalx/a' }, { path: 'docs/LICENSE' }];
+  assert.deepEqual(cla.protectedHits(similarNames, projectConfig.protected), []);
   assert.equal(
-    run({ changes: cla.fromApi([{ status: 'renamed', previous_filename: 'LICENSE', filename: 'x', sha: blob('1') }]) })
-      .protectedFiles[0],
-    'LICENSE',
-  );
-  assert.deepEqual(cla.protectedHits([{ path: 'legalx/a' }, { path: 'docs/LICENSE' }], real.protected), []);
-  assert.equal(
-    run({
-      pr: pull(owner),
-      commits: [commit(owner)],
-      changes: cla.fromApi([{ status: 'modified', filename: 'LICENSE', sha: blob('1') }]),
+    evaluate({
+      pr: pullRequest(owner),
+      commits: [commitBy(owner)],
+      changes: cla.fromApi([{ status: 'modified', filename: 'LICENSE', sha: blobSha('1') }]),
     }).state,
     'success',
   );
 });
-test('bakımcının PR’ındaki yabancı commit ve kimliği belirsiz yazar gözden kaçmaz', () => {
-  const none = { agreements: [], assignments: [] };
-  assert.equal(run({ pr: pull(owner), commits: [commit(owner), commit(ann)], registry: none }).state, 'pending');
-  assert.equal(run({ pr: pull(owner), commits: [commit(null)] }).state, 'failure');
-  assert.equal(run({ pr: pull(ann), commits: [commit(owner)], registry: none }).state, 'pending');
-  assert.equal(run({ pr: pull({ login: 'owner', id: 99 }), commits: [], registry: none }).state, 'failure');
-  assert.equal(cla.allowed({ login: 'owner', id: 99 }, config), false);
-  assert.equal(run({ pr: pull(ann, { commits: 251 }) }).state, 'failure');
-  assert.deepEqual(run({ commits: [commit(ann, 'x\n\nCo-authored-by: Bob <b@x.example>')] }).coauthors, ['Bob']);
+
+test('a foreign commit in the pull request of a maintainer and an unknown author are noticed', () => {
+  const unsigned = { registry: EMPTY_REGISTRY };
+  const impostor = { login: 'owner', id: 99 };
+  assert.equal(
+    evaluate({ pr: pullRequest(owner), commits: [commitBy(owner), commitBy(contributor)], ...unsigned }).state,
+    'pending',
+  );
+  assert.equal(evaluate({ pr: pullRequest(owner), commits: [commitBy(null)] }).state, 'failure');
+  assert.equal(evaluate({ pr: pullRequest(contributor), commits: [commitBy(owner)], ...unsigned }).state, 'pending');
+  assert.equal(evaluate({ pr: pullRequest(impostor), commits: [], ...unsigned }).state, 'failure');
+  assert.equal(cla.allowed(impostor, config), false);
+  assert.equal(evaluate({ pr: pullRequest(contributor, { commits: 251 }) }).state, 'failure');
+  const withCoauthor = commitBy(contributor, 'x\n\nCo-authored-by: Bob <b@x.example>');
+  assert.deepEqual(evaluate({ commits: [withCoauthor] }).coauthors, ['Bob']);
 });
-test('özet: GitHub listesi ile yerel git aynı sonucu verir', () => {
-  const d = mkdtempSync(join(tmpdir(), 'colonyte-cla-'));
-  const git = (...a: string[]) =>
-    execFileSync(
-      'git',
-      [
-        '-c',
-        'user.name=t',
-        '-c',
-        'user.email=t@t.example',
-        '-c',
-        'commit.gpgsign=false',
-        '-c',
-        'core.hooksPath=/dev/null',
-        ...a,
-      ],
-      { cwd: d, encoding: 'utf8' },
-    );
+
+test('hash: the file list of GitHub and the local git give the same result', () => {
+  const NEUTRAL_SETTINGS = [
+    'user.name=t',
+    'user.email=t@t.example',
+    'commit.gpgsign=false',
+    'core.hooksPath=/dev/null',
+  ];
+  const folder = mkdtempSync(join(tmpdir(), 'colonyte-cla-'));
+  const git = (...args: string[]) =>
+    execFileSync('git', [...NEUTRAL_SETTINGS.flatMap((setting) => ['-c', setting]), ...args], {
+      cwd: folder,
+      encoding: 'utf8',
+    });
   try {
     git('init', '-q');
-    for (const f of ['a.txt', 'eski ad.txt', 'sil.txt']) writeFileSync(join(d, f), f);
+    // a name with a space and one with a letter outside ASCII: git may quote them
+    for (const file of ['a.txt', 'old name.txt', 'delete.txt']) writeFileSync(join(folder, file), file);
     git('add', '.');
     git('commit', '-qm', '1');
-    writeFileSync(join(d, 'a.txt'), 'yeni');
-    renameSync(join(d, 'eski ad.txt'), join(d, 'çiçek.txt'));
-    rmSync(join(d, 'sil.txt'));
+    writeFileSync(join(folder, 'a.txt'), 'new');
+    renameSync(join(folder, 'old name.txt'), join(folder, 'façade.txt'));
+    rmSync(join(folder, 'delete.txt'));
     git('add', '-A');
     git('commit', '-qm', '2');
-    const id = (f: string) => git('rev-parse', `HEAD:${f}`).trim();
-    const local = cla.fromGit(git('diff', '--raw', '-z', '--no-renames', '--no-abbrev', 'HEAD~1', 'HEAD'));
-    const api = cla.fromApi([
-      { status: 'renamed', previous_filename: 'eski ad.txt', filename: 'çiçek.txt', sha: id('çiçek.txt') },
-      { status: 'removed', filename: 'sil.txt', sha: blob('9') },
-      { status: 'modified', filename: 'a.txt', sha: id('a.txt') },
+    const blobOf = (file: string) => git('rev-parse', `HEAD:${file}`).trim();
+    const fromGit = cla.fromGit(git('diff', '--raw', '-z', '--no-renames', '--no-abbrev', 'HEAD~1', 'HEAD'));
+    const fromApi = cla.fromApi([
+      { status: 'renamed', previous_filename: 'old name.txt', filename: 'façade.txt', sha: blobOf('façade.txt') },
+      { status: 'removed', filename: 'delete.txt', sha: blobSha('9') },
+      { status: 'modified', filename: 'a.txt', sha: blobOf('a.txt') },
     ]);
-    assert.equal(local.length, 4);
-    assert.equal(cla.patchHash(local), cla.patchHash(api));
-    assert.match(cla.patchHash(api), /^sha256:[0-9a-f]{64}$/);
-    assert.notEqual(cla.patchHash(api), cla.patchHash(api.slice(1)));
+    assert.equal(fromGit.length, 4);
+    assert.equal(cla.patchHash(fromGit), cla.patchHash(fromApi));
+    assert.match(cla.patchHash(fromApi), /^sha256:[0-9a-f]{64}$/);
+    assert.notEqual(cla.patchHash(fromApi), cla.patchHash(fromApi.slice(1)));
   } finally {
-    rmSync(d, { recursive: true, force: true });
+    rmSync(folder, { recursive: true, force: true });
   }
 });
-test('taslak belge: beş hak ayrı satırda, alanlar dolu, PR metni zararsız', () => {
-  const pr = pull(ann, { title: '{{LOGIN}} `@everyone` <img src=x> | a\n# b' });
-  const s = cla.renderSchedule(claText, {
+
+test('draft schedule: five rights in rows of their own, fields filled in, harmless text from the pull request', () => {
+  const schedule = cla.renderSchedule(claText, {
     repo: 'o/r',
-    pr,
-    user: ann,
-    hash,
-    changes: [...changes, { op: 'A', path: 'a```\n@x\u202e', sha: SHA }],
+    pr: pullRequest(contributor, { title: '{{LOGIN}} `@everyone` <img src=x> | a\n# b' }),
+    user: contributor,
+    hash: patchHash,
+    changes: [...changes, { op: 'A', path: 'a```\n@x\u202e', sha: HEAD_SHA }],
     claVersion: '1.0',
   });
-  for (const [i, art] of [21, 22, 23, 24, 25].entries())
-    assert.match(s, new RegExp(`\\| ${i + 1} \\| .*\\| Art\\. ${art} \\| _+ \\|`));
-  assert.ok(s.includes(SHA) && s.includes(hash) && s.includes('PR12-7-aaaaaaaa'));
-  assert.ok(s.includes("`{{LOGIN}} '@everyone' <img src=x> \u2758 a # b`"));
-  assert.ok(s.includes('A a```\\n@x\\u202e') && s.includes('````text'));
-  assert.equal(s.match(/\{\{/g)?.length, 1);
+  for (const [index, article] of [21, 22, 23, 24, 25].entries())
+    assert.match(schedule, new RegExp(`\\| ${index + 1} \\| .*\\| Art\\. ${article} \\| _+ \\|`));
+  assert.ok(schedule.includes(HEAD_SHA) && schedule.includes(patchHash) && schedule.includes('PR12-7-aaaaaaaa'));
+  assert.ok(schedule.includes("`{{LOGIN}} '@everyone' <img src=x> \u2758 a # b`"));
+  assert.ok(schedule.includes('A a```\\n@x\\u202e') && schedule.includes('````text'));
+  assert.equal(schedule.match(/\{\{/g)?.length, 1);
 });
-test('yorum: imza olmadığını söyler, uzun listede sınırı aşmaz', () => {
-  const body = (r: any, c = changes) =>
-    cla.renderComment(r, { repo: 'o/r', branch: 'main', pr: pull(ann), changes: c, config, claText });
-  const none = { agreements: [], assignments: [] };
-  const b = body(run({ registry: none }));
-  assert.ok(b.startsWith(cla.MARKER) && b.includes('It is not a signature') && b.includes('Draft Schedule for Ann'));
-  assert.ok(!body(run()).includes('Draft Schedule'));
-  const many = Array.from({ length: 2900 }, (_, i) => ({ op: 'A', path: `${'x'.repeat(2000)}${i}`, sha: SHA }));
-  const long = body(run({ registry: none, changes: many }), many);
+
+test('comment: says that it is not a signature, stays below the size limit with a long file list', () => {
+  const commentOn = (result: unknown, changedFiles = changes) =>
+    cla.renderComment(result, {
+      repo: 'o/r',
+      branch: 'main',
+      pr: pullRequest(contributor),
+      changes: changedFiles,
+      config,
+      claText,
+    });
+  const unsigned = commentOn(evaluate({ registry: EMPTY_REGISTRY }));
+  assert.ok(unsigned.startsWith(cla.MARKER));
+  assert.ok(unsigned.includes('It is not a signature') && unsigned.includes('Draft Schedule for Ann'));
+  assert.ok(!commentOn(evaluate()).includes('Draft Schedule'));
+
+  const manyChanges = Array.from({ length: 2900 }, (_, index) => ({
+    op: 'A',
+    path: `${'x'.repeat(2000)}${index}`,
+    sha: HEAD_SHA,
+  }));
+  const long = commentOn(evaluate({ registry: EMPTY_REGISTRY, changes: manyChanges }), manyChanges);
   assert.ok(long.length < 65000 && long.includes('job summary'));
 });
-test('denetim: durumu tam commit’e yazar, tek yorumu günceller, okurken değişen PR’ı yeniden okur', async () => {
-  const log: any[] = [];
-  const comments: any[] = [{ id: 3, user: { login: 'ann' }, body: cla.MARKER }];
-  let reads = 0;
-  const heads = [OLD, SHA, SHA, SHA];
+
+test('check: writes the state to the full commit, updates its one comment, reads again when the pull request changes', async () => {
+  const requests: { method: string; path: string; body: any }[] = [];
+  const comments = [{ id: 3, user: { login: 'ann' }, body: cla.MARKER }];
+  /** Head commit at each reading: it changes after the first one. */
+  const heads = [OLD_SHA, HEAD_SHA, HEAD_SHA, HEAD_SHA];
+  let readings = 0;
   const api = {
-    call: async (m: string, p: string, body: any) => {
-      if (m === 'GET') return pull(ann, { head: { sha: heads[reads++] ?? SHA } });
-      log.push([m, p, body]);
-      if (p.endsWith('/comments')) comments.push({ id: 4, user: { login: 'github-actions[bot]' }, body: body.body });
+    call: async (method: string, path: string, body: any) => {
+      if (method === 'GET') return pullRequest(contributor, { head: { sha: heads[readings++] ?? HEAD_SHA } });
+      requests.push({ method, path, body });
+      if (path.endsWith('/comments')) comments.push({ id: 4, user: { login: 'github-actions[bot]' }, body: body.body });
       return {};
     },
-    all: async (p: string) => (p.endsWith('/files') ? files : p.endsWith('/commits') ? [commit(ann)] : comments),
+    all: async (path: string) => {
+      if (path.endsWith('/files')) return files;
+      return path.endsWith('/commits') ? [commitBy(contributor)] : comments;
+    },
   };
-  const opt = { repo: 'o/r', branch: 'main', config, claText, registry: { agreements: [], assignments: [] } };
-  assert.equal((await cla.check(api, 12, opt)).state, 'pending');
-  assert.deepEqual(
-    log.map((l) => `${l[0]} ${l[1]}`),
-    [`POST /statuses/${SHA}`, 'POST /issues/12/comments'],
-  );
-  assert.equal(log[0][2].context, 'cla/assignment');
-  log.length = 0;
-  assert.equal(
-    (await cla.check(api, 12, { ...opt, registry: { agreements: [agreement], assignments: [signed] } })).state,
-    'success',
-  );
-  assert.deepEqual(
-    log.map((l) => `${l[0]} ${l[1]}`),
-    [`POST /statuses/${SHA}`, 'PATCH /issues/comments/4'],
-  );
-  log.length = 0;
-  assert.equal(await cla.check({ ...api, call: async () => pull(ann, { base: { ref: 'other' } }) }, 12, opt), null);
+  const requestLines = () => requests.map(({ method, path }) => `${method} ${path}`);
+  const options = { repo: 'o/r', branch: 'main', config, claText, registry: EMPTY_REGISTRY };
+
+  assert.equal((await cla.check(api, 12, options)).state, 'pending');
+  assert.deepEqual(requestLines(), [`POST /statuses/${HEAD_SHA}`, 'POST /issues/12/comments']);
+  assert.equal(requests[0]!.body.context, 'cla/assignment');
+
+  requests.length = 0;
+  assert.equal((await cla.check(api, 12, { ...options, registry: SIGNED_REGISTRY })).state, 'success');
+  assert.deepEqual(requestLines(), [`POST /statuses/${HEAD_SHA}`, 'PATCH /issues/comments/4']);
+
+  const otherBranch = { ...api, call: async () => pullRequest(contributor, { base: { ref: 'other' } }) };
+  assert.equal(await cla.check(otherBranch, 12, options), null);
 });
-test('hangi olay neyi denetler', () => {
+
+test('which event checks what', () => {
   assert.deepEqual(cla.targets('pull_request_target', { pull_request: { number: 5 } }), [5]);
-  const c = (body: string, pr: any = {}) =>
-    cla.targets('issue_comment', { issue: { number: 6, pull_request: pr }, comment: { body } });
-  assert.deepEqual(c('/cla recheck'), [6]);
-  assert.deepEqual(c('/cla recheck; rm'), []);
-  assert.deepEqual(c('/cla recheck', null), []);
+  const targetsOfComment = (body: string, pull_request: object | null = {}) =>
+    cla.targets('issue_comment', { issue: { number: 6, pull_request }, comment: { body } });
+  assert.deepEqual(targetsOfComment('/cla recheck'), [6]);
+  assert.deepEqual(targetsOfComment('/cla recheck; rm'), []);
+  assert.deepEqual(targetsOfComment('/cla recheck', null), []);
   assert.equal(cla.targets('push', {}), 'all');
 });
-test('belgeler ve ayarlar birbirini tutar', () => {
-  const reg = JSON.parse(text('legal/registry.json'));
-  assert.ok(Array.isArray(reg.agreements) && Array.isArray(reg.assignments));
-  assert.ok(claText.includes(`**Version ${real.claVersion}**`));
-  assert.ok(claText.includes(real.statusContext));
-  for (const f of real.protected.filter((p: string) => !p.includes('*'))) assert.ok(text(f).length > 0, f);
-  for (const f of ['cla.yml', 'ci.yml'])
-    for (const m of text(`.github/workflows/${f}`).matchAll(/^\s*(?:- )?uses: (\S+)/gm))
-      assert.match(m[1]!, /@[0-9a-f]{40}$/);
-  const y = text('.github/workflows/cla.yml');
-  assert.ok(!/head\.(sha|ref)/.test(y));
-  assert.ok(!/run:.*\$\{\{/.test(y));
+
+test('documents, settings and workflows agree', () => {
+  const registry = JSON.parse(readProjectFile('legal/registry.json'));
+  assert.ok(Array.isArray(registry.agreements) && Array.isArray(registry.assignments));
+  assert.ok(claText.includes(`**Version ${projectConfig.claVersion}**`));
+  assert.ok(claText.includes(projectConfig.statusContext));
+  for (const path of projectConfig.protected.filter((pattern: string) => !pattern.includes('*')))
+    assert.ok(readProjectFile(path).length > 0, path);
+  // actions are pinned to a full commit
+  for (const workflow of ['cla.yml', 'ci.yml'])
+    for (const [, action] of readProjectFile(`.github/workflows/${workflow}`).matchAll(/^\s*(?:- )?uses: (\S+)/gm))
+      assert.match(action!, /@[0-9a-f]{40}$/);
+  // the workflow with write access neither checks out foreign code nor puts foreign text into a script
+  const claWorkflow = readProjectFile('.github/workflows/cla.yml');
+  assert.ok(!/head\.(sha|ref)/.test(claWorkflow));
+  assert.ok(!/run:.*\$\{\{/.test(claWorkflow));
 });
-test('üçüncü taraf bildirimleri paket listesini karşılar', () => {
+
+test('the third-party notices cover the list of packages', () => {
   assert.deepEqual(missing(), []);
-  const p = (license: string, dev = true) => ({ packages: { '': {}, 'node_modules/yeni-paket': { license, dev } } });
-  assert.deepEqual(missing(undefined, p('MIT')), ['yeni-paket (MIT)']);
-  assert.deepEqual(missing(undefined, p('MIT', false)), ['yeni-paket (MIT)']);
-  const s = shipped();
-  for (const w of ['SIL OPEN FONT LICENSE', 'three.js authors', 'VoidZero', 'Luigi Pinca']) assert.ok(s.includes(w), w);
-  assert.ok(!s.includes('```'));
+  const lockfileWith = (license: string, dev = true) => ({
+    packages: { '': {}, 'node_modules/new-package': { license, dev } },
+  });
+  assert.deepEqual(missing(undefined, lockfileWith('MIT')), ['new-package (MIT)']);
+  assert.deepEqual(missing(undefined, lockfileWith('MIT', false)), ['new-package (MIT)']);
+  const notices = shipped();
+  for (const text of ['SIL OPEN FONT LICENSE', 'three.js authors', 'VoidZero', 'Luigi Pinca'])
+    assert.ok(notices.includes(text), text);
+  assert.ok(!notices.includes('```'));
 });
