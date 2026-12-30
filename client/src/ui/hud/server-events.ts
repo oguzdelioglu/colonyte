@@ -1,0 +1,314 @@
+// Turns the messages of the server into announcements, short notices and changes of the HUD.
+import { FLOWERS } from '../../../../shared/world.ts';
+import { KIND_OF } from '../../game/threat.ts';
+import { distance, eventText, flowerName, jobName, type MessageKey, t } from '../../i18n/index.ts';
+import type { Choice } from '../choice.ts';
+import { type IconName, rich } from '../dom.ts';
+import { FOE, type FoeMarks } from '../foes.ts';
+import type { ColonyInfo } from './colony-info.ts';
+import type { HudContext } from './context.ts';
+import type { DamageFeedback } from './damage.ts';
+import type { EvadeWarning } from './evade-warning.ts';
+import type { EventStrip } from './event-strip.ts';
+import type { Gauges } from './gauges.ts';
+import type { ServerMessages } from './server-messages.ts';
+import type { SprayWarning } from './spray-warning.ts';
+import { DANGER_SIGNAL, eventIcon, SIG } from './symbols.ts';
+import type { TaskCard } from './task-card.ts';
+import type { ToastTone } from './toasts.ts';
+import type { WorkPrompt } from './work-prompt.ts';
+
+export interface HudParts {
+  choice: Choice;
+  colonyInfo: ColonyInfo;
+  damage: DamageFeedback;
+  evadeWarning: EvadeWarning;
+  eventStrip: EventStrip;
+  foeMarks: FoeMarks;
+  gauges: Gauges;
+  sprayWarning: SprayWarning;
+  taskCard: TaskCard;
+  workPrompt: WorkPrompt;
+}
+
+type Listen = <Name extends keyof ServerMessages>(
+  name: Name,
+  listener: (message: ServerMessages[Name]) => void,
+) => void;
+
+/** Pause between two notices about bees that follow the player's dance. */
+const FOLLOWERS_PAUSE_SECONDS = 5;
+const BIRD_ATTACKS = 2;
+const CAUGHT_IN_WEB = 2;
+
+const nameOf = ({ by }: { by?: string }) => by || t('work.aBee');
+
+export function listenToServer(context: HudContext, parts: HudParts) {
+  const listen: Listen = (name, listener) => context.game.net.listen(name, listener);
+  listenToTasks(listen, context, parts);
+  listenToMastery(listen, context, parts);
+  listenToFight(listen, context, parts);
+  listenToEnemies(listen, context);
+  listenToColony(listen, context, parts);
+  listenToColonyEvents(listen, context, parts);
+  listenToHelp(listen, context);
+  listenToOtherBees(listen, context);
+  listenToDances(listen, context);
+}
+
+function listenToTasks(listen: Listen, context: HudContext, { choice, taskCard, workPrompt }: HudParts) {
+  const { toasts } = context;
+  listen('offer', (message) => {
+    if (context.isShown) choice.offer(message.l, message.cur, message.s);
+  });
+  listen('duty', (duty) => taskCard.receive(duty));
+  listen('done', (message) => taskCard.complete(message));
+  listen('late', () => {
+    toasts.show(t('notices.ringsRestart'), 'flag', { tone: 'bad', key: 'late' });
+    context.cue('late');
+  });
+  listen('calm', () => toasts.show(t('play.calm'), 'check', { tone: 'good', key: 'calm' }));
+  listen('work', (message) => workPrompt.showGrade(message.q, message.n));
+}
+
+function listenToMastery(listen: Listen, context: HudContext, { choice, gauges }: HudParts) {
+  listen('perk', (message) => choice.perk(message.l, message.n));
+  listen('perked', () => choice.picked());
+  listen('level', (message) => {
+    const job = jobName(message.job);
+    context.fest.push({
+      kind: 'level',
+      small: job,
+      title: t('play.levelUp', { job, level: message.lv }),
+      sub: `<span>${t('play.levelUpNote')}</span>`,
+      icon: 'star',
+      sec: 2.4,
+    });
+    context.cue('level');
+  });
+  listen('me', ({ perks, trait }) => gauges.showPerks([...(perks ?? []), ...(trait ? [trait] : [])]));
+}
+
+function hitCue(isEnd: boolean, isCritical: boolean): string {
+  if (isEnd) return 'end2';
+  return isCritical ? 'crit' : 'hit';
+}
+
+function listenToFight(listen: Listen, context: HudContext, parts: HudParts) {
+  const { damage, evadeWarning, foeMarks, gauges } = parts;
+  listen('hurt', (message) => {
+    damage.showDamage(message.x, message.z, message.c);
+    const bee = context.game.pred.view;
+    if (message.d >= 1) foeMarks.num(`−${message.d}`, bee.x, bee.y + 0.5, bee.z, 'me');
+    gauges.flashHealth();
+    context.cue('hurt', message.d);
+  });
+  listen('hit', (message) => {
+    const isEnd = !!message.end;
+    const isCritical = !!message.crit;
+    damage.showHit(isEnd);
+    foeMarks.hit(message.id, message.d, message.hp, isEnd, isCritical);
+    context.cue(hitCue(isEnd, isCritical), message.d);
+    if (isCritical) evadeWarning.endPraise();
+  });
+  listen('slain', (message) => {
+    const kind = KIND_OF[message.k];
+    if (!kind) return;
+    const animal = t(FOE[kind].name);
+    const notice = t(message.own ? 'notices.defeated' : 'notices.defeatedTogether', { animal });
+    const reward = message.xp ? `  +${message.xp}` : '';
+    context.toasts.show(notice + reward, FOE[kind].icon, { tone: 'good', key: 'slain' });
+  });
+  listen('aim', () => {
+    evadeWarning.endPraise();
+    context.cue('aim');
+  });
+  listen('dodge', () => {
+    evadeWarning.praiseDodge();
+    context.cue('dodge');
+  });
+  listen('grabbed', () => context.cue('grabbed'));
+  listen('alarm', () => {
+    // A player who is hunted or has an urgent task knows already.
+    if (!context.toasts.has('hunt') && !parts.taskCard.isHot)
+      context.toasts.show(t('notices.alarm'), 'alarm', { tone: 'bad', seconds: 5, key: 'alarm' });
+    context.cue('alarm');
+  });
+}
+
+function listenToEnemies(listen: Listen, { toasts, cue }: HudContext) {
+  listen('frog', () => {
+    toasts.show(t('notices.frogWatching'), 'frog', { tone: 'bad', key: 'frog' });
+    cue('warn');
+  });
+  listen('hunt', () => {
+    toasts.remove('alarm');
+    toasts.show(t('notices.hunted'), 'sting', { tone: 'bad', key: 'hunt' });
+    cue('warn');
+  });
+  listen('bird', (message) => {
+    const isAttack = message.w === BIRD_ATTACKS;
+    const notice = t(isAttack ? 'notices.birdAttack' : 'notices.tooHigh');
+    toasts.show(notice, 'bird', { tone: 'bad', seconds: 5, key: 'bird' });
+    cue(isAttack ? 'screech' : 'warn');
+  });
+  listen('web', (message) => {
+    if (message.on === CAUGHT_IN_WEB) cue('web');
+  });
+  listen('ballkill', () => {
+    toasts.show(t('notices.ballKilled'), 'warm', { tone: 'good', seconds: 7 });
+    cue('level');
+  });
+}
+
+interface Notice {
+  text: MessageKey;
+  icon: IconName;
+  tone: ToastTone;
+}
+const COLONY_NOTICES: Record<string, Notice> = {
+  queendead: { text: 'notices.queenDied', icon: 'queen', tone: 'bad' },
+  newqueen: { text: 'notices.queenNew', icon: 'queen', tone: 'good' },
+  swarm: { text: 'notices.swarmed', icon: 'hex', tone: 'good' },
+  collapse: { text: 'notices.collapsed', icon: 'hex', tone: 'bad' },
+};
+
+function listenToColony(listen: Listen, { toasts, cue }: HudContext, { colonyInfo, sprayWarning }: HudParts) {
+  listen('col', (colony) => colonyInfo.update(colony));
+  listen('colony', (message) => {
+    const notice = COLONY_NOTICES[message.e];
+    if (!notice) return;
+    toasts.show(t(notice.text), notice.icon, { tone: notice.tone, seconds: 8 });
+    cue(notice.tone === 'bad' ? 'warn' : 'level');
+  });
+  listen('hz', (message) => sprayWarning.setActive(!!message.spray));
+  listen('spray', (message) => {
+    if (message.on) sprayWarning.announce(message.s);
+    else sprayWarning.end();
+  });
+}
+
+function listenToColonyEvents(listen: Listen, context: HudContext, { eventStrip }: HudParts) {
+  const { fest, toasts } = context;
+  listen('event', (message) => {
+    eventStrip.start({
+      name: message.k,
+      progress: message.n,
+      goal: message.goal,
+      endsAt: context.time + message.s,
+    });
+    if (!message.fresh || !context.isShown) return;
+    const event = eventText(message.k, message.zone);
+    fest.push({
+      kind: 'event',
+      small: t('play.eventStarted'),
+      title: event.title,
+      sub: rich(event.text),
+      icon: eventIcon(message.k),
+      sec: 4,
+    });
+    context.cue('event');
+  });
+  listen('evend', (message) => {
+    eventStrip.stop();
+    if (!context.isShown) return;
+    if (!message.ok) {
+      const notice = message.lost ? t('play.eventHoneyLost', { n: Math.round(message.lost) }) : t('play.eventLate');
+      toasts.show(notice, eventIcon(message.k), { tone: 'bad', seconds: 6, key: 'ev' });
+      return;
+    }
+    fest.push({
+      kind: 'event',
+      small: eventText(message.k).title,
+      title: t('play.eventWon'),
+      sub: rich(t(message.mine ? 'play.eventWonReward' : 'play.eventWonOthers')),
+      icon: 'star',
+      sec: 3.4,
+    });
+    context.cue('level');
+  });
+}
+
+function listenToHelp(listen: Listen, { toasts, cue }: HudContext) {
+  listen('sos', (message) => {
+    const notice = t('notices.callsHelp', { name: nameOf(message) });
+    toasts.show(notice, 'sos', { tone: 'bad', seconds: 6, key: `sos${message.id}` });
+    cue('warn');
+  });
+  listen('coming', ({ n: helpers }) => {
+    if (!helpers) {
+      toasts.show(t('notices.helpAlone'), 'sos', { seconds: 6, key: 'coming' });
+      return;
+    }
+    toasts.show(t('notices.helpComing', { n: helpers }), 'thanks', { tone: 'good', seconds: 6, key: 'coming' });
+    cue('soft');
+  });
+  listen('saved', (message) => {
+    toasts.show(t('notices.savedYou', { name: nameOf(message) }), 'thanks', { tone: 'good', seconds: 6 });
+    cue('level');
+  });
+  listen('rescued', (message) => {
+    toasts.show(t('notices.youSaved', { name: nameOf(message) }), 'thanks', { tone: 'good', seconds: 6 });
+    cue('level');
+  });
+}
+
+function listenToOtherBees(listen: Listen, { game, toasts, cue }: HudContext) {
+  listen('groomed', (message) => {
+    toasts.show(t('notices.groomedYou', { name: nameOf(message) }), 'thanks', { tone: 'good', key: 'groomed' });
+    cue('soft');
+  });
+  listen('fed', (message) => {
+    toasts.show(t('notices.fedYou', { name: nameOf(message) }), 'drop', { tone: 'good', key: 'fed' });
+    cue('soft');
+  });
+  listen('ask', (message) => {
+    toasts.show(t('notices.asksFood', { name: nameOf(message) }), 'drop', { seconds: 6, key: `ask${message.id}` });
+    cue('soft');
+  });
+  listen('bornfrom', (message) => {
+    toasts.show(t('notices.larvaBorn', { name: nameOf(message) }), 'thanks', { tone: 'good', seconds: 7 });
+    cue('level');
+  });
+  listen('raised', (message) =>
+    toasts.show(t('notices.raisedYou', { name: nameOf(message) }), 'thanks', { tone: 'good', seconds: 7 }),
+  );
+  listen('friend', (message) => {
+    toasts.show(t('notices.friendNear', { name: nameOf(message) }), 'friend', { tone: 'good', seconds: 7 });
+    cue('level');
+  });
+  listen('sig', (message) => {
+    const signal = SIG[message.k];
+    if (!signal) return;
+    if (message.id !== game.net.self?.id) {
+      const sender = game.net.remotes.get(message.id)?.net.name ?? '';
+      const tone = message.k === DANGER_SIGNAL ? 'bad' : '';
+      toasts.show(`${sender}: ${t(signal.name)}`, signal.icon, { tone, key: `sig${message.id}` });
+    }
+    cue('sig', message.k);
+  });
+}
+
+function listenToDances(listen: Listen, context: HudContext) {
+  const { game, toasts } = context;
+  let followersNoticedAt = -9;
+  listen('nodance', () => toasts.show(t('notices.danceNeedsPatch'), 'dance', { seconds: 5, key: 'dance0' }));
+  listen('danceroom', () => toasts.show(t('notices.danceNeedsRoom'), 'dance', { seconds: 5, key: 'dance0' }));
+  listen('dance', (message) => {
+    const gate = game.world.gate(0);
+    const notice = t('notices.danceSeen', {
+      name: nameOf(message),
+      flower: flowerName(FLOWERS[message.sp]?.key),
+      distance: distance(Math.hypot(message.x - gate[0], message.z - gate[2])),
+    });
+    toasts.show(notice, 'dance', { tone: 'good', seconds: 6, key: 'dance' });
+    // The dance repeats, the sound belongs to its beginning.
+    if (message.k <= 1) context.cue('soft');
+  });
+  listen('followers', (message) => {
+    if (context.time - followersNoticedAt <= FOLLOWERS_PAUSE_SECONDS) return;
+    followersNoticedAt = context.time;
+    const notice = t('notices.danceFollowers', { n: message.n });
+    toasts.show(notice, 'dance', { tone: 'good', key: 'follow' });
+  });
+}

@@ -1,0 +1,295 @@
+// The task card: what to do, how far it is done, and as a second line the next step with its distance.
+import { RINGS } from '../../../../shared/rings.ts';
+import { ZONE_KEYS } from '../../../../shared/world.ts';
+import { clamp } from '../../engine/math.ts';
+import type { Duty, Step } from '../../game/guide.ts';
+import {
+  distance,
+  jobName,
+  lessonProgress,
+  lowerCase,
+  NO_LESSON,
+  percent,
+  type TitledText,
+  t,
+  taskText,
+  zoneName,
+} from '../../i18n/index.ts';
+import type { Choice } from '../choice.ts';
+import { CELL, flash, h, html, keycap, rich, show, svg, text } from '../dom.ts';
+import { FOE } from '../foes.ts';
+import { pips } from '../risk.ts';
+import type { HudContext } from './context.ts';
+import { DUTY_ICON } from './symbols.ts';
+
+/** The server reports that a task is done. */
+export interface DoneMessage {
+  /** Name of the task. */
+  k: string;
+  step: number;
+  zone?: number;
+  job: string;
+  /** Energy gained. */
+  e: number;
+  xp: number;
+  /** Tasks done in this life. */
+  total: number;
+}
+
+const ANYWHERE = ZONE_KEYS.length - 1;
+/** How long the card shows that a task is done before it shows the next one. */
+const DONE_SECONDS = 1.6;
+/** Every this many tasks their number is mentioned. */
+const MILESTONE = 5;
+/** From here on the time of a race is running out. */
+const RUSH_SECONDS = 8;
+/** The lessons of a hornet begin with this step. They cannot be skipped. */
+const FIRST_HORNET_LESSON = 20;
+/** A step that is nearer needs no distance. */
+const MIN_SHOWN_DISTANCE = 4;
+/** Their progress is a share, not a count. */
+const TASKS_IN_PERCENT = new Set(['water', 'resin', 'dew', 'trip']);
+
+const isUrgent = (duty: Duty) => duty.who !== undefined;
+const canSkip = ({ k, step }: Duty) => k !== 'emerge' && !(step >= FIRST_HORNET_LESSON && step < NO_LESSON);
+const hasNoCount = ({ goal }: Duty) => goal <= 1 || !Number.isFinite(goal);
+
+function createElements(onSkip: () => void) {
+  const symbol = h('div', 'di');
+  const lesson = h('small', 'les');
+  const title = h('h2');
+  const count = h('b', 'n');
+  const step = h('span');
+  const stepDistance = h('span', 'far');
+  const bar = h('div', 'bar', {}, h('i'));
+  const skip = h('button', 'skip', {
+    type: 'button',
+    tabindex: -1,
+    'aria-label': t('controls.skip'),
+    onclick: onSkip,
+  });
+  skip.innerHTML = `<span class="kb">${keycap('skip')} ${t('play.anotherTask')}</span><span class="ti">${svg('skip')}</span>`;
+  const card = h(
+    'section',
+    'duty',
+    { 'aria-live': 'polite' },
+    symbol,
+    h('div', 'dh', {}, lesson, title),
+    count,
+    h('p', '', {}, step, stepDistance),
+    bar,
+    skip,
+  );
+  return { card, symbol, lesson, title, count, step, stepDistance, bar };
+}
+
+export class TaskCard {
+  private elements!: ReturnType<typeof createElements>;
+  private readonly context: HudContext;
+  private readonly choice: Choice;
+  private readonly onSkip: () => void;
+  /** Text of the task, shown while there is no step. */
+  private description = '';
+  /** Seconds left for an urgent task or a race. */
+  private secondsLeft = 0;
+  /** Progress of the last message, to notice the next ring of a flight. */
+  private lastProgress = { task: '', n: 0 };
+  /** Until this time the card shows that the last task is done; 0 when it does not. */
+  private doneUntil = 0;
+  /** The task that was announced last. */
+  private announced = '';
+
+  constructor(context: HudContext, choice: Choice, onSkip: () => void) {
+    this.context = context;
+    this.choice = choice;
+    this.onSkip = onSkip;
+  }
+
+  get root(): HTMLElement {
+    return this.elements.card;
+  }
+
+  /** Whether the card shows an urgent task. */
+  get isHot(): boolean {
+    return this.root.classList.contains('hot');
+  }
+
+  private get duty(): Duty | null {
+    return this.context.game.guide.duty;
+  }
+
+  build() {
+    this.elements = createElements(this.onSkip);
+    this.announced = '';
+  }
+
+  /** A new game begins. */
+  reset() {
+    this.doneUntil = 0;
+    this.announced = '';
+    this.lastProgress.task = '';
+  }
+
+  // ---- messages of the server ----
+
+  /** The task or its progress changed. */
+  receive(duty: Duty) {
+    this.secondsLeft = duty.ttl ?? 0;
+    if (this.choice.open === 'offer' && isUrgent(duty)) this.choice.drop();
+    if (duty.k in RINGS && this.lastProgress.task === duty.k && duty.n > this.lastProgress.n) {
+      this.context.cue('ring');
+      flash(this.elements.count);
+    }
+    this.lastProgress = { task: duty.k, n: duty.n };
+    if (this.context.time >= this.doneUntil) this.refresh(true);
+  }
+
+  /** The task is done: the card shows it for a moment and the reward is announced. */
+  complete(message: DoneMessage) {
+    const { context, elements } = this;
+    if (!context.isShown) return;
+    this.doneUntil = context.time + DONE_SECONDS;
+    elements.card.classList.add('ok');
+    text(elements.step, t('notices.done'));
+    text(elements.stepDistance, '');
+    text(elements.count, '');
+    elements.bar.style.setProperty('--v', '1');
+    context.cue('done');
+    const rewards = [
+      message.e > 0 ? t('play.rewardEnergy', { n: message.e }) : '',
+      message.xp > 0 ? t('play.rewardSkill', { n: message.xp, job: jobName(message.job) }) : '',
+      message.total % MILESTONE === 0 ? t('play.taskNumber', { n: message.total }) : '',
+    ];
+    context.fest.push({
+      kind: 'done',
+      small: t('play.taskDone'),
+      title: taskText(message.k, message.step, message.zone).title,
+      sub: rewards
+        .filter(Boolean)
+        .map((reward) => `<span>${reward}</span>`)
+        .join(''),
+      icon: 'check',
+      sec: 2,
+    });
+  }
+
+  // ---- drawing ----
+
+  /** Runs in every frame. */
+  updateTime(dt: number) {
+    this.secondsLeft = Math.max(0, this.secondsLeft - dt);
+    if (this.doneUntil && this.context.time > this.doneUntil) {
+      this.doneUntil = 0;
+      this.refresh(true);
+    }
+  }
+
+  updateProgress() {
+    if (this.doneUntil) return;
+    this.drawCount();
+    this.drawStep();
+  }
+
+  /** Draws the current task. `announce`: a task that is new for the player also appears on the stage. */
+  refresh(announce: boolean) {
+    const { duty } = this;
+    show(this.root, !!duty);
+    if (!duty) return;
+    const task = taskText(duty.k, duty.step, duty.zone);
+    text(this.elements.title, task.title);
+    this.description = task.text;
+    html(this.elements.symbol, `${CELL}${svg(DUTY_ICON[duty.k] ?? 'come')}`);
+    this.drawHeading(duty);
+    this.root.classList.remove('ok');
+    this.root.classList.toggle('hot', isUrgent(duty));
+    this.root.classList.toggle('noskip', !canSkip(duty));
+    if (announce) this.announce(duty, task);
+    this.drawCount();
+    this.drawStep();
+  }
+
+  /** The line above the title: number of the lesson, "urgent", or danger and series of an ordinary task. */
+  private drawHeading(duty: Duty) {
+    const { lesson: heading } = this.elements;
+    const lesson = lessonProgress(duty.step);
+    if (lesson || isUrgent(duty)) {
+      html(heading, lesson ? t('play.lesson', lesson) : t('play.urgentTask'));
+      show(heading, true);
+      return;
+    }
+    const risk = duty.risk ?? 1;
+    const { streak } = this.context.game;
+    const series = streak > 1 ? `<span>${t('play.streak', { n: streak })}</span>` : '';
+    html(heading, `${risk > 1 ? pips(risk) : ''}${series}`);
+    show(heading, risk > 1 || streak > 1);
+  }
+
+  private announce(duty: Duty, task: TitledText) {
+    const { context } = this;
+    const key = `${duty.k}${duty.step}${duty.zone ?? ''}${duty.who ?? ''}`;
+    if (this.announced === key) return;
+    this.announced = key;
+    flash(this.root);
+    const urgent = isUrgent(duty);
+    if (urgent) context.toasts.remove('alarm');
+    if (!context.isShown) return;
+    if (this.choice.open === 'offer' && !urgent) {
+      // The player is still choosing: the task is announced when the choice closes.
+      this.announced = '';
+      return;
+    }
+    context.fest.push({
+      kind: urgent ? 'urgent' : 'duty',
+      small: this.announcementHeading(duty),
+      title: task.title,
+      sub: rich(task.text),
+      icon: DUTY_ICON[duty.k] ?? 'come',
+      sec: urgent ? 3.4 : 3,
+      to: () => (this.root.hidden ? null : this.root.getBoundingClientRect()),
+    });
+  }
+
+  private announcementHeading(duty: Duty): string {
+    if (isUrgent(duty)) return t('play.urgentTask');
+    const lesson = lessonProgress(duty.step);
+    return lesson ? t('play.lesson', lesson) : t('play.newTask');
+  }
+
+  private drawCount() {
+    const { duty } = this;
+    if (!duty) return;
+    const { count, bar } = this.elements;
+    text(count, this.countText(duty));
+    count.classList.toggle('rush', this.isTimedRace(duty) && this.secondsLeft < RUSH_SECONDS);
+    bar.style.setProperty('--v', clamp(duty.n / Math.max(1e-6, duty.goal)).toFixed(3));
+    show(bar, !(hasNoCount(duty) && duty.n <= 0));
+  }
+
+  private isTimedRace(duty: Duty): boolean {
+    return duty.k === 'race' && duty.ttl !== undefined && this.secondsLeft > 0;
+  }
+
+  private countText(duty: Duty): string {
+    const seconds = Math.ceil(this.secondsLeft);
+    if (this.isTimedRace(duty)) return `${Math.floor(duty.n)}/${duty.goal} · ${t('actions.seconds', { n: seconds })}`;
+    if (isUrgent(duty)) return t('actions.seconds', { n: Math.max(0, seconds) });
+    if (hasNoCount(duty)) return '';
+    if (TASKS_IN_PERCENT.has(duty.k)) return percent(duty.n / duty.goal);
+    return `${Math.floor(duty.n)}/${Math.round(duty.goal)}`;
+  }
+
+  /** The second line: what to do right now, and how far away it is. */
+  private drawStep() {
+    const { duty } = this;
+    if (!duty || this.doneUntil) return;
+    const { step, far } = this.context.game.guide;
+    html(this.elements.step, rich(step ? this.stepText(step, duty) : this.description));
+    text(this.elements.stepDistance, step?.p && far > MIN_SHOWN_DISTANCE ? distance(far) : '');
+    this.root.classList.toggle('rest', step?.say === 'steps.rest');
+  }
+
+  private stepText(step: Step, duty: Duty): string {
+    const animal = step.foe ? lowerCase(t(FOE[step.foe].name)) : '';
+    return t(step.say, { place: zoneName(duty.zone ?? ANYWHERE), animal });
+  }
+}

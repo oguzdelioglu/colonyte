@@ -1,0 +1,169 @@
+// The body of the player: comb cells that fill like honey, and below them the age or, for a hornet, the nest.
+import { DASH, jobForAge, Kind, LIFE_DAYS } from '../../../../shared/constants.ts';
+import { Flag, type SelfState } from '../../../../shared/protocol.ts';
+import { clamp } from '../../engine/math.ts';
+import { jobName, type MessageKey, t } from '../../i18n/index.ts';
+import { flash, HEX, h, hexSvg, type IconName, svg, text } from '../dom.ts';
+import { perkRow } from '../perks.ts';
+import { hasFlag } from '../player-state.ts';
+import type { HudContext } from './context.ts';
+
+/** Smaller changes of the level are not drawn. */
+const VISIBLE_CHANGE = 0.004;
+/** A larger change makes the surface slosh. */
+const SLOSH_CHANGE = 0.03;
+const WAVE = '<path class="w" d="M-30 1.500q6.500-4 13 0t13 0 13 0 13 0 13 0 13 0V64H-30z"/>';
+const CELL = `<path class="b" d="${HEX}"/><g clip-path="url(#hx)"><g class="q">${WAVE}</g></g><path class="r" d="${HEX}"/>`;
+
+/** One comb cell. The variable --v of its style is the level, 0..1. */
+class Gauge {
+  readonly root: HTMLElement;
+  private readonly label: HTMLElement;
+  private level = -1;
+  private shownLabel = '';
+  private className = '';
+
+  constructor(symbol: IconName, color: string, x: number, y: number, name: string) {
+    this.root = h('div', 'gz', { role: 'img', 'aria-label': name, style: `left:${x}px;top:${y}px;--k:${color}` });
+    this.root.innerHTML = `${hexSvg(CELL)}<div class="i">${svg(symbol)}<span></span></div>`;
+    this.label = this.root.querySelector('span')!;
+  }
+
+  set(value: number, label = '', state = '') {
+    const level = clamp(value);
+    let className = `gz ${state}`.trim();
+    const difference = Math.abs(level - this.level);
+    if (difference > VISIBLE_CHANGE) {
+      this.root.style.setProperty('--v', level.toFixed(3));
+      if (difference > SLOSH_CHANGE) className += ' mv';
+      this.level = level;
+    }
+    if (label !== this.shownLabel) {
+      this.shownLabel = label;
+      this.label.textContent = label;
+    }
+    if (className !== this.className) {
+      this.className = className;
+      this.root.className = className;
+    }
+  }
+}
+
+/** The cells stand in two rows; the upper one is shifted by half a cell. */
+const COLUMN_WIDTH = 55;
+const UPPER_ROW = { x: COLUMN_WIDTH / 2, y: 1 };
+const LOWER_ROW = { x: 0, y: 50 };
+
+function createGauges() {
+  const gauge = (symbol: IconName, color: string, column: number, row: typeof UPPER_ROW, name: MessageKey) =>
+    new Gauge(symbol, color, column * COLUMN_WIDTH + row.x, row.y, t(name));
+  return {
+    energy: gauge('bolt', '#f5b335', 0, LOWER_ROW, 'status.energy'),
+    health: gauge('heart', '#e8654a', 1, LOWER_ROW, 'status.health'),
+    heat: gauge('therm', '#f08a3c', 2, LOWER_ROW, 'status.heat'),
+    nectar: gauge('flower', '#e9a02a', 0, UPPER_ROW, 'status.nectar'),
+    pollen: gauge('pollen', '#ffd76a', 1, UPPER_ROW, 'status.pollen'),
+    water: gauge('water', '#5fb9dc', 2, UPPER_ROW, 'status.water'),
+    resin: gauge('resin', '#a3502a', 3, UPPER_ROW, 'status.resin'),
+    jelly: gauge('queen', '#e8dcb8', 3, LOWER_ROW, 'status.royalJelly'),
+    dash: gauge('dash', '#ffe9b0', 4, LOWER_ROW, 'actions.dash'),
+  };
+}
+
+const LOW_ENERGY = 22;
+const LOW_HEALTH = 35;
+/** Body temperature in °C: below the first the bee is cold, above the second too hot. */
+const COLD = 30;
+const HOT = 42;
+/** The gauge of the temperature begins at 14 °C and is full at 46 °C. */
+const GAUGE_MIN_HEAT = 14;
+const GAUGE_HEAT_RANGE = 32;
+/** Smaller loads are not shown. */
+const MIN_LOAD = 0.015;
+const MIN_JELLY = 0.03;
+
+const HEAT_LOOKS = {
+  cold: { state: 'cold', color: '#79b8ff' },
+  normal: { state: '', color: '#f08a3c' },
+  hot: { state: 'low', color: '#ff5a30' },
+};
+
+function heatLook(heat: number) {
+  if (heat < COLD) return HEAT_LOOKS.cold;
+  return heat > HOT ? HEAT_LOOKS.hot : HEAT_LOOKS.normal;
+}
+
+export class Gauges {
+  /** The comb cells. */
+  cells!: HTMLElement;
+  /** The line with age and abilities. */
+  life!: HTMLElement;
+  private readonly context: HudContext;
+  private gauges!: ReturnType<typeof createGauges>;
+  private lifeText!: HTMLElement;
+  private readonly lifeBar = h('i');
+  private readonly perks = h('span', 'pk');
+
+  constructor(context: HudContext) {
+    this.context = context;
+  }
+
+  build() {
+    this.gauges = createGauges();
+    this.cells = h('div', 'cells', {}, ...Object.values(this.gauges).map((gauge) => gauge.root));
+    this.lifeText = h('span');
+    this.life = h('div', 'life sh', {}, this.lifeText, this.lifeBar, this.perks);
+    this.showPerks(this.context.game.perks);
+  }
+
+  showPerks(perks: string[]) {
+    this.perks.replaceChildren(...perkRow(perks));
+  }
+
+  flashHealth() {
+    flash(this.gauges.health.root);
+  }
+
+  update(self: SelfState, isInside: boolean) {
+    const { energy, health, heat, nectar, pollen, water, resin, jelly } = this.gauges;
+    const isBee = self.kind !== Kind.hornet;
+    energy.set(self.energy / 100, String(Math.round(self.energy)), self.energy < LOW_ENERGY ? 'low' : '');
+    health.set(self.hp / 100, String(Math.ceil(self.hp)), self.hp < LOW_HEALTH ? 'low' : '');
+    const { state, color } = heatLook(self.heat);
+    heat.set((self.heat - GAUGE_MIN_HEAT) / GAUGE_HEAT_RANGE, `${Math.round(self.heat)}°`, state);
+    heat.root.style.setProperty('--k', color);
+    this.setLoad(nectar, self.nectar, self.nectar > MIN_LOAD);
+    this.setLoad(pollen, self.pollen, self.pollen > MIN_LOAD);
+    this.setLoad(water, self.water, self.water > MIN_LOAD);
+    this.setLoad(resin, self.resin, self.resin > MIN_LOAD);
+    this.setLoad(jelly, self.jelly, isBee && isInside && self.jelly > MIN_JELLY);
+    this.updateDash(self);
+    this.updateLife(self, isBee);
+  }
+
+  private setLoad(gauge: Gauge, load: number, isVisible: boolean) {
+    gauge.set(load, '', isVisible ? '' : 'gone');
+  }
+
+  private updateDash(self: SelfState) {
+    const secondsLeft = this.context.game.pred.body.dash;
+    const pause = hasFlag(self, Flag.quick) ? DASH.quick : DASH.cool;
+    let state = '';
+    if (secondsLeft > 0) state = 'wait';
+    else if (!hasFlag(self, Flag.dash)) state = 'gone';
+    this.gauges.dash.set(1 - secondsLeft / pause, '', state);
+  }
+
+  private updateLife(self: SelfState, isBee: boolean) {
+    text(this.lifeText, isBee ? this.ageText(self) : this.nestText());
+    this.lifeBar.style.setProperty('--v', clamp(self.age / LIFE_DAYS).toFixed(3));
+  }
+
+  private ageText(self: SelfState): string {
+    return `${t('status.day', { day: Math.floor(self.age) + 1 })} · ${jobName(jobForAge(self.age))}`;
+  }
+
+  private nestText(): string {
+    return `${t('menu.hornet')} · ${t('status.nestSecretion')} ${this.context.session.col?.nest ?? 0}`;
+  }
+}

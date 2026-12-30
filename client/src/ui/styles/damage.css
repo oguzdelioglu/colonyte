@@ -1,0 +1,71 @@
+/* The direction of damage and the mark of a hit. */
+
+.dmg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+.dmg::after {
+  content: '';
+  position: absolute;
+  left: -120px;
+  top: -206px;
+  width: 240px;
+  height: 74px;
+  background: radial-gradient(
+    ellipse 124px 66px at 50% 104%,
+    transparent 64%,
+    rgb(255 84 50 / 0.95) 68%,
+    rgb(239 60 30 / 0.5) 80%,
+    transparent 100%
+  );
+}
+.dmg span {
+  position: absolute;
+  left: -13px;
+  top: -236px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+}
+.dmg .ic {
+  width: 26px;
+  height: 26px;
+  color: #ff8a66;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.8));
+}
+.dmg.on {
+  animation: hit 1.25s ease-out;
+}
+.tick {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 26px;
+  height: 26px;
+  margin: -13px;
+  opacity: 0;
+  background:
+    conic-gradient(from 45deg, var(--cream) 0 0) 50% 0 / 2px 8px no-repeat,
+    conic-gradient(var(--cream) 0 0) 50% 100% / 2px 8px no-repeat,
+    conic-gradient(var(--cream) 0 0) 0 50% / 8px 2px no-repeat,
+    conic-gradient(var(--cream) 0 0) 100% 50% / 8px 2px no-repeat;
+  rotate: 45deg;
+}
+.tick.on {
+  animation: tick 0.34s ease-out;
+}
+.tick.kill {
+  background:
+    conic-gradient(var(--danger) 0 0) 50% 0 / 3px 11px no-repeat,
+    conic-gradient(var(--danger) 0 0) 50% 100% / 3px 11px no-repeat,
+    conic-gradient(var(--danger) 0 0) 0 50% / 11px 3px no-repeat,
+    conic-gradient(var(--danger) 0 0) 100% 50% / 11px 3px no-repeat;
+  width: 38px;
+  height: 38px;
+  margin: -19px;
+}

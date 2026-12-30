@@ -1,0 +1,157 @@
+/* Full status screens: caught, wounded, the heat ball, and the lost connection. */
+
+.mash,
+.down,
+.ball {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.mash {
+  bottom: 25%;
+}
+.mash h2,
+.down h2 {
+  font-size: 30px;
+  font-weight: 750;
+  line-height: 1.05;
+}
+.mash p,
+.down p {
+  font-size: 15px;
+  font-weight: 500;
+  max-width: 34ch;
+}
+.meter {
+  position: relative;
+  width: min(330px, 72vw);
+  height: 17px;
+  background: var(--ink-b);
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
+}
+.meter i {
+  position: absolute;
+  inset: 3px;
+  transform-origin: 0 0;
+  transform: scaleX(var(--v, 0));
+  background: var(--honey);
+  transition: transform 0.12s;
+}
+.meter u {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--cream);
+}
+.mash .btn {
+  pointer-events: auto;
+  min-height: 92px;
+  min-width: 210px;
+  font-size: 22px;
+  font-weight: 700;
+  --c: 26px;
+  background: var(--honey);
+  color: var(--ink);
+}
+.down {
+  top: calc(var(--st) + 66px);
+  gap: 9px;
+}
+.down .row {
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.down .btn {
+  background: var(--ink-b);
+}
+.down .btn.hot {
+  background: var(--danger);
+}
+.count {
+  position: relative;
+  width: 92px;
+  height: 106px;
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+  font-weight: 700;
+}
+.count span {
+  position: relative;
+  z-index: 1;
+}
+/* While the player is wounded, the messages are below the panel. */
+#hud.isdown .toasts {
+  top: auto;
+  bottom: calc(var(--sb) + 21%);
+}
+.down::before {
+  content: '';
+  position: absolute;
+  inset: -70px -130px;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(30 8 2 / 0.78), rgb(30 8 2 / 0.4) 62%, transparent);
+}
+.count svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.count .a {
+  fill: rgb(86 26 10 / 0.7);
+  stroke: rgb(255 244 217 / 0.25);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.count .p {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--v, 0));
+  transition: stroke-dashoffset 0.3s linear;
+}
+.ball {
+  top: calc(var(--st) + 108px);
+  font-weight: 600;
+}
+.ball .meter {
+  height: 21px;
+}
+.ball .meter i {
+  background: linear-gradient(90deg, var(--honey), #f3752f 84%, #ff3c1f);
+}
+.ball b {
+  font-size: 16px;
+}
+.ball span {
+  font-size: 14px;
+  font-weight: 500;
+}
+.net {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  transform: translateX(-50%);
+  padding: 14px 26px;
+  background: var(--ink-b);
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 500;
+  text-align: center;
+  pointer-events: auto;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}

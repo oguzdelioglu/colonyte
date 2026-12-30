@@ -1,0 +1,389 @@
+/* Touch controls, and the changes to the game layer on touch screens. */
+
+#touch {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+.tb.sm {
+  right: calc(var(--sr) - 2px);
+  top: calc(var(--st) + var(--i) * 52px);
+}
+.touch.panel-on #touch .tb:not(.sm) {
+  display: none;
+}
+.panel {
+  pointer-events: auto;
+}
+
+/* Buttons */
+.tb {
+  position: absolute;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: var(--s, 58px);
+  height: calc(var(--s, 58px) * 1.1547);
+  color: var(--cream);
+  touch-action: none;
+}
+.tb svg.h {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.tb .f {
+  fill: rgb(23 16 7 / 0.5);
+  stroke: rgb(255 244 217 / 0.36);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.tb .ic {
+  position: relative;
+  width: 44%;
+  height: 44%;
+}
+.tb.on .f,
+.tb.lit.on .f {
+  fill: var(--honey);
+  stroke: #fff1c4;
+}
+.tb.on .ic {
+  color: var(--ink);
+}
+.tb.lit .f {
+  fill: rgb(142 88 10 / 0.82);
+  stroke: var(--honey);
+}
+.tb.dim {
+  opacity: 0.42;
+}
+
+/* Movement stick */
+.stick {
+  position: absolute;
+  width: 112px;
+  height: 129px;
+  margin: -64.5px -56px;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.stick.on {
+  opacity: 1;
+}
+.stick svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.stick .f {
+  fill: rgb(23 16 7 / 0.28);
+  stroke: rgb(255 244 217 / 0.4);
+  stroke-width: 1.2;
+}
+.stick i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 55px;
+  margin: -27.5px -24px;
+  background: rgb(255 244 217 / 0.86);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+
+/* Hint for the place of the stick */
+.ghost {
+  position: absolute;
+  left: calc(var(--sl) + 46px);
+  bottom: calc(var(--sb) + 40px);
+  width: 96px;
+  height: 111px;
+  opacity: 0.5;
+}
+.ghost svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ghost .f {
+  fill: none;
+  stroke: rgb(255 244 217 / 0.5);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 5;
+}
+
+/* The game layer on touch screens */
+.touch .chips,
+.touch .life i {
+  display: none;
+}
+.touch .cells {
+  bottom: auto;
+  top: calc(var(--st) + 84px);
+  transform: scale(0.76);
+  transform-origin: 0 0;
+}
+.touch .life {
+  bottom: auto;
+  top: calc(var(--st) + 84px + 92px);
+  font-size: 12.5px;
+}
+.touch .duty {
+  padding: 8px 44px 9px 10px;
+  width: min(310px, calc(100vw - 132px));
+  gap: 5px 9px;
+  grid-template-columns: 30px 1fr auto;
+}
+.touch .duty .di {
+  width: 30px;
+  height: 34px;
+}
+.touch .duty .di .ic {
+  width: 16px;
+  height: 16px;
+}
+.touch .duty h2 {
+  font-size: 15px;
+}
+.touch .duty p {
+  font-size: 13.5px;
+  line-height: 1.42;
+  min-height: 0;
+}
+.touch .duty .bar {
+  height: 4px;
+}
+.touch .duty .skip {
+  position: absolute;
+  grid-column: auto;
+  right: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.touch .duty .skip .kb {
+  display: none;
+}
+.touch .duty .skip .ti {
+  display: grid;
+  place-items: center;
+}
+.touch .duty .skip .ic {
+  width: 20px;
+  height: 20px;
+}
+.touch .duty.noskip {
+  padding-right: 13px;
+}
+.touch .colony {
+  right: calc(var(--sr) + 52px);
+}
+.touch .prompt {
+  bottom: calc(var(--sb) + 204px);
+  left: auto;
+  right: var(--sr);
+  transform: none;
+  font-size: 16px;
+}
+.touch .prompt .ring {
+  display: none;
+}
+.touch .prompt.work .ring {
+  display: block;
+}
+.touch .tip {
+  bottom: auto;
+  top: calc(var(--st) + 112px);
+}
+
+/* Upright screens */
+@media (max-aspect-ratio: 1 / 1) {
+  #hud.isdown :is(.duty, .compass, .cells, .life, .colony) {
+    visibility: hidden;
+  }
+  .down {
+    top: calc(var(--st) + 84px);
+  }
+  .duty {
+    width: calc(100vw - 150px);
+  }
+  .touch .colony {
+    right: calc(var(--sr) + 54px);
+    top: calc(var(--st) + 92px);
+    font-size: 12.5px;
+    gap: 6px;
+  }
+  .touch .colony small {
+    font-size: 12px;
+  }
+  .touch .colony .iw {
+    display: none;
+  }
+  .touch .duty {
+    width: calc(100vw - 92px);
+  }
+  .compass {
+    top: calc(var(--st) + 207px);
+    width: min(390px, 94vw);
+  }
+  .toasts {
+    top: calc(var(--st) + 258px + var(--ev, 0px));
+  }
+  .festive .tip {
+    opacity: 0;
+  }
+  .toast {
+    font-size: 13.5px;
+    min-height: 34px;
+    padding: 6px 18px 6px 16px;
+  }
+  .fests {
+    top: calc(var(--st) + 262px + var(--ev, 0px));
+  }
+  .festive .toasts {
+    opacity: 0;
+  }
+  .ft h2 {
+    font-size: 24px;
+  }
+  .ft p {
+    font-size: 14.5px;
+  }
+  .fh {
+    width: 60px;
+    height: 69px;
+  }
+  .touch .cells {
+    top: calc(var(--st) + 92px);
+  }
+  .touch .life {
+    top: calc(var(--st) + 92px + 91px);
+  }
+  .touch .tip {
+    top: calc(var(--st) + 346px);
+  }
+  .ball {
+    top: calc(var(--st) + 312px);
+  }
+  .panel {
+    top: calc(var(--st) + 116px);
+  }
+}
+
+/* Phones held sideways */
+@media (max-height: 500px) and (min-aspect-ratio: 1 / 1) {
+  .touch .prompt {
+    bottom: calc(var(--sb) + 4px);
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .touch .tip {
+    top: auto;
+    bottom: calc(var(--sb) + 40px);
+  }
+  .compass {
+    width: 34vw;
+  }
+  .toasts {
+    top: calc(var(--st) + 50px + var(--ev, 0px));
+    left: 57.5%;
+    width: min(352px, 42vw);
+  }
+  .fests {
+    top: calc(var(--st) + 44px + var(--ev, 0px));
+  }
+  .fest {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+  }
+  .ft {
+    justify-items: start;
+  }
+  .ft h2 {
+    font-size: 20px;
+  }
+  .ft p {
+    font-size: 13.5px;
+  }
+  .fh,
+  .fest.f-duty .fh {
+    width: 48px;
+    height: 55px;
+  }
+  .fest.f-duty .fh .ic,
+  .fh .ic {
+    width: 24px;
+    height: 24px;
+  }
+  .fest.f-done .ft p,
+  .fest.f-level .ft p {
+    justify-content: flex-start;
+  }
+  .toast {
+    font-size: 13px;
+    min-height: 32px;
+    padding: 5px 18px 5px 16px;
+  }
+  .festive .toasts {
+    opacity: 0;
+  }
+  .touch .duty {
+    width: min(290px, 34vw);
+  }
+  .touch .panel {
+    top: calc(var(--st) + 48px);
+    right: var(--sr);
+    padding: 10px 16px;
+    gap: 6px;
+    font-size: 13px;
+    width: min(420px, 60vw);
+    max-height: calc(100dvh - 70px);
+    overflow: auto;
+  }
+  .touch .panel .rows {
+    gap: 5px;
+  }
+  .tb.sm {
+    top: calc(var(--st) - 4px);
+    right: calc(var(--sr) - 4px + var(--i) * 50px);
+  }
+  .touch .colony {
+    top: calc(var(--st) + 52px);
+    right: var(--sr);
+  }
+  .touch .colony .iw {
+    display: none;
+  }
+  .down {
+    top: calc(var(--st) + 40px);
+    gap: 6px;
+  }
+  .down h2,
+  .mash h2 {
+    font-size: 22px;
+  }
+  .down p {
+    display: none;
+  }
+  .mash {
+    bottom: 16%;
+  }
+  .count {
+    width: 66px;
+    height: 76px;
+    font-size: 24px;
+  }
+  .wheel button {
+    scale: 0.8;
+  }
+}

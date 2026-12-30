@@ -1,0 +1,67 @@
+// Names above other players. Bots have none, they are the crowd.
+import { Kind, MOVE } from '../../../../shared/constants.ts';
+import { EntFlag, type SelfState } from '../../../../shared/protocol.ts';
+import { clamp } from '../../engine/math.ts';
+import type { Remote } from '../../net/net.ts';
+import { h } from '../dom.ts';
+import { settings } from '../store.ts';
+import type { HudContext } from './context.ts';
+
+const MAX_DISTANCE = 190;
+
+/** Hornets see each other's names; bees do not see the names of hornets. */
+function hasTag({ net: { flags, kind } }: Remote, self: SelfState): boolean {
+  if (flags & EntFlag.bot || kind > Kind.hornet) return false;
+  return kind !== Kind.hornet || self.kind === Kind.hornet;
+}
+
+/** How far a name is above the middle of the body. */
+const tagHeight = (kind: number) => (kind === Kind.hornet ? 1.7 : 1) * (MOVE[kind]?.scale ?? 0.4) * 2.2 + 0.2;
+
+export class NameTags {
+  readonly root = h('div');
+  private readonly context: HudContext;
+  private readonly tags = new Map<number, HTMLElement>();
+
+  constructor(context: HudContext) {
+    this.context = context;
+  }
+
+  update(self: SelfState, hide: boolean) {
+    const { game } = this.context;
+    const { w: width, h: height } = game.view;
+    const seen = new Set<number>();
+    if (!hide && settings.names) {
+      for (const [id, remote] of game.net.remotes) {
+        if (!hasTag(remote, self)) continue;
+        const bee = game.seen(id);
+        if (!bee) continue;
+        const range = Math.hypot(bee.x - self.x, bee.y - self.y, bee.z - self.z);
+        if (range > MAX_DISTANCE) continue;
+        const point = game.project(bee.x, bee.y + tagHeight(remote.net.kind), bee.z);
+        if (!point || point[0] < 0 || point[0] > width || point[1] < 0 || point[1] > height) continue;
+        seen.add(id);
+        const { style } = this.tagOf(id, remote);
+        style.transform = `translate(${point[0].toFixed(1)}px,${point[1].toFixed(1)}px)`;
+        style.opacity = clamp(1.3 - range / 150).toFixed(2);
+      }
+    }
+    for (const [id, tag] of this.tags) {
+      if (seen.has(id)) continue;
+      tag.remove();
+      this.tags.delete(id);
+    }
+  }
+
+  private tagOf(id: number, { net }: Remote): HTMLElement {
+    let tag = this.tags.get(id);
+    if (!tag) {
+      const friendClass = net.flags & EntFlag.friend ? ' fr' : '';
+      const hornetClass = net.kind === Kind.hornet ? ' hr' : '';
+      tag = h('div', `nm${friendClass}${hornetClass}`, {}, h('span', 'sh', {}, net.name));
+      this.tags.set(id, tag);
+      this.root.append(tag);
+    }
+    return tag;
+  }
+}

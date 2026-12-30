@@ -1,188 +1,221 @@
-// Seçim kartları: biten işin ardından sıradaki iş, düzey atlayınca yeni yetenek. Oyunu durdurmaz.
-// Klavyede 1-3, dokunmatikte dokunuş. İş seçenekleri süresi dolunca kapanır, yetenek seçilene kadar bekler.
+// Cards to choose from: the next task after one is done, a new ability after a new level. The game goes on meanwhile.
+// Keys 1 to 3 or a touch choose. An offer of tasks closes when its time is up, a choice of abilities waits.
+import { jobName, NO_LESSON, onLanguageChange, t, taskText } from '../i18n/index.ts';
+import { CELL, h, type IconName, show, svg, text, touch } from './dom.ts';
+import { DUTY_ICON } from './hud/symbols.ts';
+import { PERK } from './perks.ts';
+import { pips } from './risk.ts';
 
-import type { Risk } from '../../../shared/rules.ts';
-import { jobName, type MessageKey, NO_LESSON, onLanguageChange, t, taskText } from '../i18n/index.ts';
-import { RISK_KEYS } from '../i18n/keys.ts';
-import { HEX, h, type IconName, icon, show, svg, text, touch } from './dom.ts';
-import { DUTY_ICON } from './hud.ts';
+export { PERK, perkRow } from './perks.ts';
+export { pips } from './risk.ts';
 
+/** A task on offer, as the server sends it. */
 export interface Offer {
+  /** Name of the task. */
   k: string;
   goal: number;
   job: string;
   zone?: number;
   risk?: 1 | 2 | 3;
+  /** Skill points. */
   xp: number;
+  /** Energy. */
   e: number;
 }
-export const PERK: Record<string, [MessageKey, MessageKey, IconName]> = {
-  wings: ['abilities.wings', 'abilities.wingsNote', 'wing'],
-  sting: ['abilities.sting', 'abilities.stingNote', 'sting'],
-  crop: ['abilities.crop', 'abilities.cropNote', 'drop'],
-  warm: ['abilities.warm', 'abilities.warmNote', 'warm'],
-  wise: ['abilities.wise', 'abilities.wiseNote', 'book'],
-  armor: ['abilities.armor', 'abilities.armorNote', 'guard'],
-  quick: ['abilities.quick', 'abilities.quickNote', 'dash'],
-  thrift: ['abilities.thrift', 'abilities.thriftNote', 'bolt'],
-  scout: ['abilities.scout', 'abilities.scoutNote', 'eye'],
-  healer: ['abilities.healer', 'abilities.healerNote', 'heart'],
-  swift: ['abilities.swift', 'abilities.swiftNote', 'sprint'],
-};
-/** Tehlike petekleri: 1 sakin, 2 riskli, 3 ölümcül. */
-export const pips = (n: Risk) =>
-  `<span class="pips r${n}" role="img" aria-label="${t(RISK_KEYS[n])}">${`<svg viewBox="0 0 52 60"><path d="${HEX}"/></svg>`.repeat(3)}</span>`;
+
+type Mode = '' | 'offer' | 'perk';
+interface CardContent {
+  icon: IconName;
+  title: string;
+  note: string;
+  /** Markup at the end of the card. */
+  tail: string;
+  isCurrent: boolean;
+}
+const DEFAULT_OFFER_SECONDS = 16;
+
 export class Choice {
   root = h('section', 'choice', { 'aria-live': 'polite' });
-  private head = h('h3');
-  private sub = h('small');
-  private bar = h('div', 'bar', {}, h('i'));
-  private list = h('div', 'cl');
+  private readonly heading = h('h3');
+  private readonly note = h('small');
+  /** Time left for an offer. */
+  private readonly timeBar = h('div', 'bar', {}, h('i'));
+  private readonly cards = h('div', 'cl');
   private offers: Offer[] = [];
-  private cur = -1;
-  private left = 0;
-  private all = 16;
+  /** Index of the task the player already has, or -1. */
+  private currentOffer = -1;
+  private secondsLeft = 0;
+  private totalSeconds = DEFAULT_OFFER_SECONDS;
   private perks: string[] = [];
-  private n = 0;
-  private mode: '' | 'offer' | 'perk' = '';
+  /** How many abilities the player may still choose. */
+  private perksToChoose = 0;
+  private mode: Mode = '';
   onTake: (i: number) => void = () => {};
-  onPick: (k: string) => void = () => {}; /** iş seçimi kapandı; same: şimdiki işte kalındı */
+  onPick: (k: string) => void = () => {};
+  /** The choice of a task has closed. same: the player stays with the current one. */
   onShut: (same: boolean) => void = () => {};
   onOpen: (kind: 'offer' | 'perk') => void = () => {};
+
   constructor() {
-    this.root.append(h('div', 'ch', {}, this.head, this.sub), this.bar, this.list);
+    this.root.append(h('div', 'ch', {}, this.heading, this.note), this.timeBar, this.cards);
     show(this.root, false);
     onLanguageChange(() => this.draw());
   }
+
+  /** What is being chosen, or ''. */
   get open() {
     return this.mode;
   }
-  offer(l: Offer[], cur: number, sec: number) {
-    this.offers = l;
-    this.cur = cur;
-    this.left = this.all = sec;
-    this.next(true);
+
+  offer(offers: Offer[], current: number, seconds: number) {
+    this.offers = offers;
+    this.currentOffer = current;
+    this.secondsLeft = seconds;
+    this.totalSeconds = seconds;
+    this.openNext(true);
   }
-  perk(l: string[], n: number) {
-    this.perks = l;
-    this.n = n;
-    this.next();
+
+  perk(perks: string[], count: number) {
+    this.perks = perks;
+    this.perksToChoose = count;
+    this.openNext();
   }
-  /** Yetenek seçimi sunucuda işlendi. */
+
+  /** The server has registered the choice of an ability. */
   picked() {
     this.perks = [];
-    this.n = 0;
-    this.next();
+    this.perksToChoose = 0;
+    this.openNext();
   }
+
   clear() {
     this.offers = [];
     this.perks = [];
-    this.left = 0;
+    this.secondsLeft = 0;
     this.mode = '';
     show(this.root, false);
   }
-  /** Görev kendiliğinden değişti ya da bitti: eski seçenekler kalkar. */
+
+  /** The task changed or ended by itself: the old offer goes away. */
   drop() {
     if (!this.offers.length) return;
     this.offers = [];
-    this.next();
+    this.openNext();
   }
-  private next(fresh = false) {
-    const m = this.offers.length ? 'offer' : this.perks.length ? 'perk' : '';
-    if (m === this.mode && !fresh && m !== 'perk') return;
-    const was = this.mode;
-    this.mode = m;
-    this.draw();
-    if (m && (m !== was || fresh)) this.onOpen(m);
-  }
-  /** i. seçenek: klavye ya da dokunuş. */
-  take(i: number): boolean {
-    if (this.mode === 'offer') {
-      if (i >= this.offers.length) return false;
-      const same = i === this.cur;
-      this.offers = [];
-      if (!same) this.onTake(i);
-      this.next();
-      this.onShut(same);
-      return true;
-    }
-    if (this.mode === 'perk') {
-      const k = this.perks[i];
-      if (!k) return false;
-      this.perks = [];
-      this.onPick(k);
-      this.next();
-      return true;
-    }
+
+  /** Chooses a card by its position, with a key or a touch. */
+  take(index: number): boolean {
+    if (this.mode === 'offer') return this.takeOffer(index);
+    if (this.mode === 'perk') return this.takePerk(index);
     return false;
   }
-  private card(i: number, ic: IconName, title: string, sub: string, tail: string, on: boolean) {
-    const e = h('button', `cc${on ? ' on' : ''}`, { type: 'button', tabindex: -1, onclick: () => this.take(i) });
-    const d = h('div', 'di');
-    const b = h('div', 'cb', {}, h('b', '', {}, title), h('span', '', {}, sub));
-    d.innerHTML = `<svg class="h" viewBox="0 0 52 60" aria-hidden="true"><path class="f" d="${HEX}"/></svg>${svg(ic)}`;
-    e.append(d, b);
-    const x = h('div', 'ce');
-    x.innerHTML = tail;
-    e.append(x);
-    if (!touch()) e.append(h('kbd', '', {}, String(i + 1)));
-    return e;
-  }
-  private draw() {
-    show(this.root, !!this.mode);
-    this.root.className = `choice ${this.mode}`;
-    show(this.bar, this.mode === 'offer');
-    if (this.mode === 'offer') {
-      text(this.head, t('play.chooseTask'));
-      text(this.sub, '');
-      this.list.replaceChildren(
-        ...this.offers.map((o, i) => {
-          const now = i === this.cur;
-          return this.card(
-            i,
-            DUTY_ICON[o.k] ?? 'come',
-            taskText(o.k, NO_LESSON, o.zone).title,
-            [
-              now ? t('play.chooseTaskCurrent') : '',
-              t('play.rewardEnergy', { n: o.e }),
-              o.xp ? `+${o.xp} ${jobName(o.job)}` : '',
-            ]
-              .filter(Boolean)
-              .join(' · '),
-            pips(o.risk ?? 1),
-            now,
-          );
-        }),
-      );
-    } else if (this.mode === 'perk') {
-      text(this.head, t('play.chooseAbility'));
-      text(this.sub, this.n > 1 ? t('play.choicesLeft', { n: this.n }) : '');
-      this.list.replaceChildren(
-        ...this.perks.map((k, i) => {
-          const p = PERK[k] ?? PERK.wings!;
-          return this.card(i, p[2], t(p[0]), t(p[1]), '', false);
-        }),
-      );
-    } else this.list.replaceChildren();
-  }
+
   update(dt: number) {
     if (this.mode !== 'offer') return;
-    this.left -= dt;
-    this.bar.style.setProperty('--v', Math.max(0, this.left / this.all).toFixed(3));
-    if (this.left <= 0) {
+    this.secondsLeft -= dt;
+    this.timeBar.style.setProperty('--v', Math.max(0, this.secondsLeft / this.totalSeconds).toFixed(3));
+    if (this.secondsLeft <= 0) {
       this.offers = [];
-      this.next();
+      this.openNext();
       this.onShut(true);
     }
   }
+
+  private takeOffer(index: number): boolean {
+    if (index >= this.offers.length) return false;
+    const isSame = index === this.currentOffer;
+    this.offers = [];
+    if (!isSame) this.onTake(index);
+    this.openNext();
+    this.onShut(isSame);
+    return true;
+  }
+
+  private takePerk(index: number): boolean {
+    const perk = this.perks[index];
+    if (!perk) return false;
+    this.perks = [];
+    this.onPick(perk);
+    this.openNext();
+    return true;
+  }
+
+  private nextMode(): Mode {
+    if (this.offers.length) return 'offer';
+    return this.perks.length ? 'perk' : '';
+  }
+
+  /** Shows what is waiting: tasks first, then abilities. */
+  private openNext(isNew = false) {
+    const next = this.nextMode();
+    const previous = this.mode;
+    if (next === previous && !isNew && next !== 'perk') return;
+    this.mode = next;
+    this.draw();
+    if (next && (next !== previous || isNew)) this.onOpen(next);
+  }
+
+  private draw() {
+    show(this.root, !!this.mode);
+    this.root.className = `choice ${this.mode}`;
+    show(this.timeBar, this.mode === 'offer');
+    if (this.mode === 'offer') this.drawOffers();
+    else if (this.mode === 'perk') this.drawPerks();
+    else this.cards.replaceChildren();
+  }
+
+  private drawOffers() {
+    text(this.heading, t('play.chooseTask'));
+    text(this.note, '');
+    this.cards.replaceChildren(
+      ...this.offers.map((offer, index) => {
+        const isCurrent = index === this.currentOffer;
+        const notes = [
+          isCurrent ? t('play.chooseTaskCurrent') : '',
+          t('play.rewardEnergy', { n: offer.e }),
+          offer.xp ? `+${offer.xp} ${jobName(offer.job)}` : '',
+        ];
+        return this.createCard(index, {
+          icon: DUTY_ICON[offer.k] ?? 'come',
+          title: taskText(offer.k, NO_LESSON, offer.zone).title,
+          note: notes.filter(Boolean).join(' · '),
+          tail: pips(offer.risk ?? 1),
+          isCurrent,
+        });
+      }),
+    );
+  }
+
+  private drawPerks() {
+    text(this.heading, t('play.chooseAbility'));
+    text(this.note, this.perksToChoose > 1 ? t('play.choicesLeft', { n: this.perksToChoose }) : '');
+    this.cards.replaceChildren(
+      ...this.perks.map((key, index) => {
+        const perk = PERK[key] ?? PERK.wings!;
+        return this.createCard(index, {
+          icon: perk.icon,
+          title: t(perk.name),
+          note: t(perk.note),
+          tail: '',
+          isCurrent: false,
+        });
+      }),
+    );
+  }
+
+  private createCard(index: number, content: CardContent) {
+    const symbol = h('div', 'di');
+    symbol.innerHTML = `${CELL}${svg(content.icon)}`;
+    const tail = h('div', 'ce');
+    tail.innerHTML = content.tail;
+    return h(
+      'button',
+      `cc${content.isCurrent ? ' on' : ''}`,
+      { type: 'button', tabindex: -1, onclick: () => this.take(index) },
+      symbol,
+      h('div', 'cb', {}, h('b', '', {}, content.title), h('span', '', {}, content.note)),
+      tail,
+      touch() ? null : h('kbd', '', {}, String(index + 1)),
+    );
+  }
 }
-/** Sahip olunan yetenekler: küçük simge sırası. */
-export const perkRow = (l: string[]) =>
-  l
-    .map((k) => PERK[k])
-    .filter((p) => !!p)
-    .map((p) => {
-      const e = icon(p![2]);
-      e.title = `${t(p![0])}: ${t(p![1])}`;
-      return e;
-    });

@@ -1,0 +1,146 @@
+// Tips for the situation the player is in. Some appear only once per player, others may come back after a while.
+import { Mode } from '../../../../shared/actions.ts';
+import { Kind } from '../../../../shared/constants.ts';
+import { Flag, type SelfState } from '../../../../shared/protocol.ts';
+import { type MessageKey, NO_LESSON, t } from '../../i18n/index.ts';
+import { h, html, rich, touch } from '../dom.ts';
+import { hasFlag } from '../player-state.ts';
+import { load, save, settings } from '../store.ts';
+import type { HudContext } from './context.ts';
+
+const SAVED_AS = 'tips';
+const DEFAULT_SECONDS = 6.5;
+const PAUSE_SECONDS = 5;
+const REPEAT_SECONDS = 240;
+const FIRST_TIP_AFTER_SECONDS = 3;
+/** The first tip of a new game. */
+const NEW_GAME_PAUSE_SECONDS = 2;
+const LAST_LESSON = 7;
+const LANDING_LESSON = 7;
+const FIRST_WALKING_LESSON = 3;
+const WINTER = 3;
+/** Darkness from which it counts as night, 0..1. */
+const NIGHT = 0.62;
+const LOW_ENERGY = 28;
+/** Body temperature in °C. */
+const COLD = 31;
+const HOT = 41.5;
+/** Without progress for so many seconds the player learns how to skip a task. */
+const STUCK_SECONDS = 95;
+const OLD_AGE_DAYS = 38;
+
+export class Tips {
+  readonly root = h('div', 'tip sh');
+  private readonly context: HudContext;
+  /** Names of tips and enemies that the player has seen already. */
+  private readonly seen = new Set(load(SAVED_AS).split(',').filter(Boolean));
+  private readonly shownAt = new Map<string, number>();
+  private secondsLeft = 0;
+  private nextAt = FIRST_TIP_AFTER_SECONDS;
+
+  constructor(context: HudContext) {
+    this.context = context;
+  }
+
+  reset() {
+    this.nextAt = this.context.time + NEW_GAME_PAUSE_SECONDS;
+  }
+
+  hide() {
+    this.root.classList.add('bye');
+  }
+
+  hasSeen(key: MessageKey): boolean {
+    return this.seen.has(key);
+  }
+
+  remember(key: MessageKey) {
+    this.seen.add(key);
+    save(SAVED_AS, [...this.seen].join(','));
+  }
+
+  show(key: MessageKey) {
+    this.open(key, DEFAULT_SECONDS);
+  }
+
+  /** Shows a tip that the player has not seen before. */
+  showOnce(key: MessageKey, seconds = DEFAULT_SECONDS) {
+    if (!this.seen.has(key) && this.open(key, seconds)) this.remember(key);
+  }
+
+  /** Shows a tip if there is room for one now. */
+  private open(key: MessageKey, seconds: number): boolean {
+    const { time } = this.context;
+    if (!settings.tips || this.secondsLeft > 0 || time < this.nextAt) return false;
+    if (time - (this.shownAt.get(key) ?? -999) < REPEAT_SECONDS) return false;
+    this.shownAt.set(key, time);
+    this.secondsLeft = seconds;
+    this.nextAt = time + seconds + PAUSE_SECONDS;
+    html(this.root, rich(t(key)));
+    this.root.classList.remove('bye');
+    return true;
+  }
+
+  /** Runs in every frame. `isBusy`: the player has other worries and the tip goes away. */
+  updateTime(dt: number, isBusy: boolean) {
+    if (this.secondsLeft <= 0) return;
+    this.secondsLeft -= dt;
+    if (this.secondsLeft <= 0 || isBusy) {
+      this.secondsLeft = 0;
+      this.hide();
+    }
+  }
+
+  /** Looks for a tip that fits the situation. The first one that fits wins. */
+  update(self: SelfState, isInside: boolean) {
+    if (self.mode === Mode.cell || self.hp <= 0 || self.mode === Mode.held) return;
+    this.updateForBody(self, isInside);
+    if (self.kind === Kind.bee) this.updateForBee(self, isInside);
+    else this.updateForHornet(self, isInside);
+  }
+
+  private get lesson(): number {
+    return this.context.game.guide.duty?.step ?? NO_LESSON;
+  }
+
+  private updateForBody(self: SelfState, isInside: boolean) {
+    const isBee = self.kind === Kind.bee;
+    const isWalking = self.mode === Mode.walk;
+    if (self.heat < COLD && isWalking) {
+      const isWinter = this.context.game.scene.cal.season >= WINTER;
+      this.show(isBee && isWinter && isInside ? 'tips.winter' : 'tips.cold');
+    }
+    if (self.heat > HOT && !self.clingers && self.mode !== Mode.cling) this.show('tips.hot');
+    if (self.energy < LOW_ENERGY) this.show(isBee ? 'tips.tired' : 'tips.tiredHornet');
+    if (this.lesson >= 1 && isWalking) this.showOnce(touch() ? 'controls.touchMove' : 'tips.move');
+    if (self.mode === Mode.fly) this.showOnce('tips.air', 8);
+  }
+
+  private updateForHornet(self: SelfState, isInside: boolean) {
+    if (hasFlag(self, Flag.holding)) this.showOnce('tips.carry', 8);
+    if (!isInside && this.context.game.scene.at.night > NIGHT) this.show('tips.nightHornet');
+  }
+
+  private updateForBee(self: SelfState, isInside: boolean) {
+    const { lesson } = this;
+    const { fest, game, session } = this.context;
+    const isFlying = self.mode === Mode.fly;
+    if (!isInside && isFlying && lesson === LANDING_LESSON) this.showOnce('tips.land');
+    if (game.assist.foe && game.assist.foe.d < 30 && isFlying && !fest.busy) this.showOnce('tips.attack', 7);
+    if (isInside && self.mode === Mode.walk && lesson >= FIRST_WALKING_LESSON && game.guide.step?.cell !== undefined)
+      this.showOnce('tips.walk', 7);
+    if (game.guide.idle > STUCK_SECONDS && self.mode !== Mode.cling)
+      this.show(touch() ? 'tips.skipTouch' : 'tips.skip');
+    if (!isInside) this.updateForForager(self);
+    if (self.age > OLD_AGE_DAYS) this.show('tips.old');
+    if ((session.col?.players ?? 0) > 1 && lesson > LAST_LESSON) this.showOnce('tips.wheel', 8);
+  }
+
+  private updateForForager(self: SelfState) {
+    const { scene } = this.context.game;
+    if (scene.wx.rain > 0.3 && !hasFlag(self, Flag.sheltered)) this.show('tips.rain');
+    if (scene.at.night > NIGHT) this.show('tips.night');
+    if (self.nectar > 0.95 || self.pollen > 0.97) this.show('tips.full');
+    if (self.mode === Mode.fly && this.lesson > LAST_LESSON) this.showOnce('tips.vision', 8);
+  }
+}

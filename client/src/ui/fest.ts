@@ -1,108 +1,165 @@
-// Duyuru sahnesi: biten görev, yeni görev, acil görev, ilk kez görülen düşman, yeni ustalık düzeyi.
-// Sırayla gösterilir, üst üste binmez. Yeni görev küçülerek görev kartına uçar: göz nereye bakacağını öğrenir.
-import { HEX, h, type IconName, svg } from './dom.ts';
+// The stage for announcements: task done, new task, urgent task, first meeting with an enemy, new level of mastery.
+// They are shown one after another. A new task shrinks into the task card, so the eye learns where to look.
+import { HEX, h, hexSvg, type IconName, svg } from './dom.ts';
 import { calm } from './store.ts';
 
 export type FestKind = 'done' | 'duty' | 'urgent' | 'enemy' | 'level' | 'event';
 export interface Fest {
   kind: FestKind;
+  /** Small line above the title. */
   small: string;
-  title: string /** hazır HTML (tuş kutuları için) */;
+  title: string;
+  /** Line below the title, as finished markup because of the key caps. */
   sub: string;
   icon: IconName;
-  sec: number /** kapanırken uçacağı yer */;
+  /** How long it stays, in seconds. */
+  sec: number;
+  /** Where it flies to when it closes. */
   to?: () => DOMRect | null;
 }
-const HUES = ['#f5b335', '#ffd76a', '#fff4d9', '#c97a12', '#b9d66b'];
+
+const MAX_WAITING = 3;
+/** Longest rest of the current announcement while others wait. */
+const HURRY_SECONDS = 0.9;
+/** The current announcement makes room at once. */
+const CUT_SECONDS = 0.05;
+const CONFETTI_PIECES = 18;
+const CONFETTI_COLORS = ['#f5b335', '#ffd76a', '#fff4d9', '#c97a12', '#b9d66b'];
+const FLIGHT_MS = 460;
+const FADE_MS = 360;
+const CHECK_MARK = '<path class="ck" pathLength="1" d="M15.500 31 23 38.500 37 22.500"/>';
+
+/** Danger comes first: these are shown while everything else waits. */
+const isPressing = ({ kind }: Fest) => kind === 'urgent' || kind === 'enemy';
+const isCelebration = ({ kind, icon }: Fest) =>
+  kind === 'done' || kind === 'level' || (kind === 'event' && icon === 'star');
+
+function confettiPiece(index: number): HTMLElement {
+  const angle = (index / CONFETTI_PIECES) * Math.PI * 2 + Math.random() * 0.3;
+  const distance = 70 + Math.random() * 90;
+  const style = [
+    `--x:${(Math.cos(angle) * distance * 1.35).toFixed(0)}px`,
+    `--y:${(Math.sin(angle) * distance - 26).toFixed(0)}px`,
+    `--r:${Math.round(Math.random() * 540 - 270)}deg`,
+    `--s:${(7 + Math.random() * 8).toFixed(1)}px`,
+    `--k:${CONFETTI_COLORS[index % CONFETTI_COLORS.length]}`,
+    `--l:${(0.8 + Math.random() * 0.6).toFixed(2)}s`,
+  ];
+  return h('i', 'cf', { style: style.join(';') });
+}
+
+function createBanner(fest: Fest): HTMLElement {
+  const isDone = fest.kind === 'done';
+  const outline = `<path class="g" d="${HEX}"/><path class="f" d="${HEX}"/>${isDone ? CHECK_MARK : ''}`;
+  const banner = h('div', `fest f-${fest.kind}`);
+  banner.innerHTML = `<div class="fh">${hexSvg(outline)}${isDone ? '' : svg(fest.icon)}</div><div class="ft"><small></small><h2></h2><p>${fest.sub}</p></div>`;
+  banner.querySelector('small')!.textContent = fest.small;
+  banner.querySelector('h2')!.textContent = fest.title;
+  return banner;
+}
+
+/** Shrinks a banner into its target, then removes it. */
+function flyInto(banner: HTMLElement, target: DOMRect) {
+  const from = banner.getBoundingClientRect();
+  const scale = Math.max(0.2, Math.min(1, target.width / Math.max(1, from.width)));
+  const dx = target.left + target.width / 2 - from.left - from.width / 2;
+  const dy = target.top + target.height / 2 - from.top - from.height / 2;
+  const remove = () => banner.remove();
+  banner
+    .animate(
+      [
+        { transform: 'none', opacity: 1 },
+        { transform: `translate(${dx}px,${dy}px) scale(${scale * 0.72})`, opacity: 0.1 },
+      ],
+      { duration: FLIGHT_MS, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' },
+    )
+    .finished.then(remove, remove);
+}
+
 export class FestStage {
   root = h('div', 'fests', { role: 'status', 'aria-live': 'polite' });
-  private q: Fest[] = [];
-  private cur: Fest | null = null;
-  private el: HTMLElement | null = null;
-  private t = 0; /** tehlike anı: yalnız acil görev ve düşman tanıtımı gösterilir, ötekiler bekler */
-  hold = false; /** sahnede bir duyuru var ya da yok */
-  onBusy: (on: boolean) => void = () => {}; /** duyuru görünürken */
+  private waiting: Fest[] = [];
+  private current: Fest | null = null;
+  private banner: HTMLElement | null = null;
+  private secondsLeft = 0;
+  /** A moment of danger: only urgent tasks and enemies are shown, the rest waits. */
+  hold = false;
+  /** Whether an announcement is on the stage. */
+  onBusy: (on: boolean) => void = () => {};
+  /** An announcement appears. */
   onShow: (f: Fest) => void = () => {};
+
   get busy() {
-    return this.cur !== null;
+    return this.current !== null;
   }
-  push(f: Fest) {
-    this.q = this.q.filter((x) => x.kind !== f.kind && !(f.kind === 'urgent' && x.kind === 'duty')); // aynı türden bekleyenin yerini yenisi alır
-    if (f.kind === 'urgent') {
-      this.q.unshift(f);
-      this.t = Math.min(this.t, 0.05);
-    } else this.q.push(f);
-    if (this.q.length > 3) this.q.shift();
-    if (this.q.length > 1) this.t = Math.min(this.t, 0.9);
+
+  push(fest: Fest) {
+    // A new announcement replaces a waiting one of its kind, and an urgent task replaces a waiting new task.
+    this.waiting = this.waiting.filter(
+      (other) => other.kind !== fest.kind && !(fest.kind === 'urgent' && other.kind === 'duty'),
+    );
+    if (fest.kind === 'urgent') {
+      this.waiting.unshift(fest);
+      this.shortenTo(CUT_SECONDS);
+    } else {
+      this.waiting.push(fest);
+    }
+    if (this.waiting.length > MAX_WAITING) this.waiting.shift();
+    if (this.waiting.length > 1) this.shortenTo(HURRY_SECONDS);
   }
+
   clear() {
-    this.q = [];
-    this.cur = null;
+    this.waiting = [];
+    this.current = null;
     this.root.replaceChildren();
-    this.el = null;
+    this.banner = null;
     this.onBusy(false);
   }
-  private open(f: Fest) {
-    const e = (this.el = h('div', `fest f-${f.kind}`));
-    const big = f.kind === 'done' || f.kind === 'level' || (f.kind === 'event' && f.icon === 'star');
-    e.innerHTML = `<div class="fh"><svg class="h" viewBox="0 0 52 60" aria-hidden="true"><path class="g" d="${HEX}"/><path class="f" d="${HEX}"/>${f.kind === 'done' ? '<path class="ck" pathLength="1" d="M15.500 31 23 38.500 37 22.500"/>' : ''}</svg>${f.kind === 'done' ? '' : svg(f.icon)}</div><div class="ft"><small></small><h2></h2><p>${f.sub}</p></div>`;
-    e.querySelector('small')!.textContent = f.small;
-    e.querySelector('h2')!.textContent = f.title;
-    if (big && !calm())
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2 + Math.random() * 0.3;
-        const d = 70 + Math.random() * 90;
-        e.firstElementChild!.append(
-          h('i', 'cf', {
-            style: `--x:${(Math.cos(a) * d * 1.35).toFixed(0)}px;--y:${(Math.sin(a) * d - 26).toFixed(0)}px;--r:${Math.round(Math.random() * 540 - 270)}deg;--s:${(7 + Math.random() * 8).toFixed(1)}px;--k:${HUES[i % HUES.length]};--l:${(0.8 + Math.random() * 0.6).toFixed(2)}s`,
-          }),
-        );
-      }
-    this.root.replaceChildren(e);
-    this.cur = f;
-    this.t = f.sec;
-    this.onBusy(true);
-    this.onShow(f);
-  }
-  private shut() {
-    const e = this.el;
-    const f = this.cur;
-    this.cur = null;
-    this.el = null;
-    if (!e || !f) return;
-    const to = f.to?.();
-    if (to && !calm()) {
-      const r = e.getBoundingClientRect();
-      const k = Math.max(0.2, Math.min(1, to.width / Math.max(1, r.width)));
-      e.animate(
-        [
-          { transform: 'none', opacity: 1 },
-          {
-            transform: `translate(${to.left + to.width / 2 - r.left - r.width / 2}px,${to.top + to.height / 2 - r.top - r.height / 2}px) scale(${k * 0.72})`,
-            opacity: 0.1,
-          },
-        ],
-        { duration: 460, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' },
-      ).finished.then(
-        () => e.remove(),
-        () => e.remove(),
-      );
-    } else {
-      e.classList.add('bye');
-      setTimeout(() => e.remove(), 360);
-    }
-    if (this.next() < 0) this.onBusy(false);
-  }
-  private next() {
-    return this.q.findIndex((f) => !this.hold || f.kind === 'urgent' || f.kind === 'enemy');
-  }
+
   update(dt: number) {
-    if (this.cur) {
-      if (this.hold && this.cur.kind !== 'urgent' && this.cur.kind !== 'enemy') this.t = Math.min(this.t, 0.05);
-      if ((this.t -= dt) <= 0) this.shut();
+    if (this.current) {
+      if (this.hold && !isPressing(this.current)) this.shortenTo(CUT_SECONDS);
+      this.secondsLeft -= dt;
+      if (this.secondsLeft <= 0) this.close();
       return;
     }
-    const i = this.next();
-    if (i >= 0) this.open(this.q.splice(i, 1)[0]!);
+    const next = this.nextIndex();
+    if (next >= 0) this.open(this.waiting.splice(next, 1)[0]!);
+  }
+
+  private shortenTo(seconds: number) {
+    this.secondsLeft = Math.min(this.secondsLeft, seconds);
+  }
+
+  private nextIndex() {
+    return this.waiting.findIndex((fest) => !this.hold || isPressing(fest));
+  }
+
+  private open(fest: Fest) {
+    const banner = createBanner(fest);
+    if (isCelebration(fest) && !calm())
+      for (let i = 0; i < CONFETTI_PIECES; i++) banner.firstElementChild!.append(confettiPiece(i));
+    this.root.replaceChildren(banner);
+    this.banner = banner;
+    this.current = fest;
+    this.secondsLeft = fest.sec;
+    this.onBusy(true);
+    this.onShow(fest);
+  }
+
+  private close() {
+    const banner = this.banner;
+    const fest = this.current;
+    this.current = null;
+    this.banner = null;
+    if (!banner || !fest) return;
+    const target = fest.to?.();
+    if (target && !calm()) {
+      flyInto(banner, target);
+    } else {
+      banner.classList.add('bye');
+      setTimeout(() => banner.remove(), FADE_MS);
+    }
+    if (this.nextIndex() < 0) this.onBusy(false);
   }
 }

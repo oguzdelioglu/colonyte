@@ -1,24 +1,41 @@
-// Açılış ekranı: arkada orijinal makro sahne, solda isim, taraf ve başlama düğmesi. Üyelik yok.
-
+// The start screen: the macro scene behind it, on the left the name, the side to play and the button to begin. There are
+// no accounts.
 import { jobForAge } from '../../../shared/constants.ts';
 import { calendar } from '../../../shared/seasons.ts';
-import type { Session } from '../game/session.ts';
+import type { Peek, Session } from '../game/session.ts';
 import { jobName, language, languageInfo, type MessageKey, setLanguage, t } from '../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
 import { REPO } from '../links.ts';
 import { h, icon, logo, show, text } from './dom.ts';
 import { recoverSheet, settingsSheet } from './panels.ts';
+import { SEASONS } from './seasons.ts';
+
+export { SEASONS } from './seasons.ts';
+
+const SEASON_ICONS = ['flower', 'sun', 'empty', 'snow'] as const;
+/** Values of Menu.side. */
+const BEE = 0;
+const HORNET = 1;
+/** Length of the animation that closes the menu. */
+const CLOSE_MS = 520;
 
 /** The language button steps through all languages. */
 const nextLanguage = () => LANGUAGE_CODES[(LANGUAGE_CODES.indexOf(language()) + 1) % LANGUAGE_CODES.length]!;
 
-export const SEASONS: MessageKey[] = ['seasons.spring', 'seasons.summer', 'seasons.autumn', 'seasons.winter'];
-const SEASON_ICON = ['flower', 'sun', 'empty', 'snow'] as const;
 export class Menu {
   root = h('div', '', { id: 'menu' });
-  side = 0;
-  private s: Session;
-  private name = h('input', '', {
+  /** 0: bee, 1: hornet. */
+  side = BEE;
+  /** Whether the models are ready. */
+  ready = false;
+  /** Whether the game is connecting. */
+  busy = false;
+  onPlay: (name: string, side: number) => void = () => {};
+  onSide: (side: number) => void = () => {};
+  onTap: () => void = () => {};
+
+  private readonly session: Session;
+  private readonly nameInput = h('input', '', {
     maxlength: 16,
     autocomplete: 'off',
     autocapitalize: 'words',
@@ -26,260 +43,276 @@ export class Menu {
     enterkeyhint: 'go',
     id: 'name',
   });
-  private go = h('button', 'btn go', { type: 'submit' });
-  private note = h('p', 'm-note', { role: 'status' });
-  private saved = h('p', 'm-saved');
-  private now = h('span', 'now');
-  private sides: HTMLButtonElement[] = [];
-  private quota = h('em');
-  private mark!: HTMLElement;
-  private p = 0;
-  private touched = false; /** modeller hazır mı */
-  ready = false;
-  private queued = false;
-  busy = false;
-  onPlay: (name: string, side: number) => void = () => {};
-  onSide: (side: number) => void = () => {};
-  onTap: () => void = () => {};
-  constructor(s: Session) {
-    this.s = s;
-    this.name.value = s.name;
-    this.name.addEventListener('input', () => {
-      this.touched = true;
-      this.name.closest('.field')?.classList.remove('bad');
+  private readonly playButton = h('button', 'btn go', { type: 'submit' });
+  private readonly note = h('p', 'm-note', { role: 'status' });
+  /** What awaits the player: a saved bee or hornet, or the next life. */
+  private readonly savedLife = h('p', 'm-saved');
+  /** Season, population and players right now. */
+  private readonly worldState = h('span', 'now');
+  private readonly sideButtons: HTMLButtonElement[] = [];
+  private readonly hornetSpots = h('em');
+  private title!: HTMLElement;
+  /** Progress of loading, 0..1. */
+  private loaded = 0;
+  private nameWasTyped = false;
+  /** The player wants to begin as soon as the models are ready. */
+  private isQueued = false;
+
+  constructor(session: Session) {
+    this.session = session;
+    this.nameInput.value = session.name;
+    this.nameInput.addEventListener('input', () => {
+      this.nameWasTyped = true;
+      this.nameInput.closest('.field')?.classList.remove('bad');
     });
     this.build();
     document.body.append(this.root);
   }
-  /** Dil değişince de yeniden kurulur. */
+
+  /** Runs again when the language changes. */
   build() {
-    const pick = (k: number, a: MessageKey, d: MessageKey, extra: Node | null) => {
-      const b = h(
-        'button',
-        'side',
-        { type: 'button', role: 'radio', 'data-k': k, onclick: () => this.choose(k) },
-        h('b', '', {}, t(a)),
-        h('span', '', {}, t(d)),
-        extra,
-      );
-      this.sides[k] = b;
-      return b;
+    this.nameInput.placeholder = t('menu.namePlaceholder');
+    this.title = h('h1', '', {});
+    this.title.innerHTML = logo();
+    this.root.replaceChildren(this.createTopBar(), this.createMain(), this.createFooter());
+    this.choose(this.side, true);
+    this.progress(this.loaded);
+    this.refresh();
+  }
+
+  private createTopBar(): HTMLElement {
+    const next = nextLanguage();
+    const changeLanguage = () => {
+      this.onTap();
+      setLanguage(nextLanguage());
     };
-    this.name.placeholder = t('menu.namePlaceholder');
-    this.mark = h('h1', '', {});
-    this.mark.innerHTML = logo();
-    const form = h(
+    const openSettings = () => {
+      this.onTap();
+      settingsSheet();
+    };
+    return h(
+      'div',
+      'm-top',
+      {},
+      h(
+        'button',
+        'btn quiet',
+        { type: 'button', 'aria-label': t('pause.language'), onclick: changeLanguage },
+        LANGUAGES[next].name,
+      ),
+      h(
+        'button',
+        'btn quiet',
+        { type: 'button', 'aria-label': t('pause.settings'), onclick: openSettings },
+        icon('gear'),
+      ),
+    );
+  }
+
+  private createMain(): HTMLElement {
+    return h(
+      'main',
+      'm-main',
+      {},
+      this.title,
+      h('p', 'm-tag', {}, t('menu.tagline')),
+      h('p', 'm-intro', {}, t('menu.intro')),
+      this.createForm(),
+      h(
+        'a',
+        'm-guide',
+        { href: languageInfo().guidePath },
+        icon('book'),
+        h('span', '', {}, h('b', '', {}, t('menu.guide')), h('small', '', {}, t('menu.guideNote'))),
+      ),
+    );
+  }
+
+  private createForm(): HTMLElement {
+    const onsubmit = (event: Event) => {
+      event.preventDefault();
+      this.submit();
+    };
+    return h(
       'form',
       'm-form',
-      {
-        onsubmit: (e: Event) => {
-          e.preventDefault();
-          this.submit();
-        },
-      },
-      h('label', 'field', {}, h('span', '', {}, t('menu.nameLabel')), this.name),
+      { onsubmit },
+      h('label', 'field', {}, h('span', '', {}, t('menu.nameLabel')), this.nameInput),
       h(
         'div',
         'pick',
         { role: 'radiogroup', 'aria-label': t('menu.chooseSide') },
-        pick(0, 'menu.bee', 'menu.beeNote', null),
-        pick(1, 'menu.hornet', 'menu.hornetNote', this.quota),
+        this.createSideButton(BEE, 'menu.bee', 'menu.beeNote', null),
+        this.createSideButton(HORNET, 'menu.hornet', 'menu.hornetNote', this.hornetSpots),
       ),
       this.note,
-      h('div', 'm-go', {}, this.go, this.saved),
+      h('div', 'm-go', {}, this.playButton, this.savedLife),
     );
-    this.root.replaceChildren(
-      h(
-        'div',
-        'm-top',
-        {},
-        h(
-          'button',
-          'btn quiet',
-          {
-            type: 'button',
-            'aria-label': t('pause.language'),
-            onclick: () => {
-              this.onTap();
-              setLanguage(nextLanguage());
-            },
-          },
-          LANGUAGES[nextLanguage()].name,
-        ),
-        h(
-          'button',
-          'btn quiet',
-          {
-            type: 'button',
-            'aria-label': t('pause.settings'),
-            onclick: () => {
-              this.onTap();
-              settingsSheet();
-            },
-          },
-          icon('gear'),
-        ),
-      ),
-      h(
-        'main',
-        'm-main',
-        {},
-        this.mark,
-        h('p', 'm-tag', {}, t('menu.tagline')),
-        h('p', 'm-intro', {}, t('menu.intro')),
-        form,
-        h(
-          'a',
-          'm-guide',
-          { href: languageInfo().guidePath },
-          icon('book'),
-          h('span', '', {}, h('b', '', {}, t('menu.guide')), h('small', '', {}, t('menu.guideNote'))),
-        ),
-      ),
-      h(
-        'footer',
-        'm-foot',
-        {},
-        this.now,
-        h('a', 'link src', { href: REPO, target: '_blank', rel: 'noopener' }, icon('github'), t('menu.source')),
-        h(
-          'button',
-          'link',
-          {
-            type: 'button',
-            onclick: () => {
-              this.onTap();
-              recoverSheet(this.s);
-            },
-          },
-          t('pause.recover'),
-        ),
-      ),
-    );
-    this.choose(this.side, true);
-    this.progress(this.p);
-    this.refresh();
   }
-  choose(k: number, quiet = false) {
+
+  private createSideButton(side: number, name: MessageKey, note: MessageKey, extra: Node | null) {
+    const button = h(
+      'button',
+      'side',
+      { type: 'button', role: 'radio', 'data-k': side, onclick: () => this.choose(side) },
+      h('b', '', {}, t(name)),
+      h('span', '', {}, t(note)),
+      extra,
+    );
+    this.sideButtons[side] = button;
+    return button;
+  }
+
+  private createFooter(): HTMLElement {
+    const recover = () => {
+      this.onTap();
+      recoverSheet(this.session);
+    };
+    return h(
+      'footer',
+      'm-foot',
+      {},
+      this.worldState,
+      h('a', 'link src', { href: REPO, target: '_blank', rel: 'noopener' }, icon('github'), t('menu.source')),
+      h('button', 'link', { type: 'button', onclick: recover }, t('pause.recover')),
+    );
+  }
+
+  choose(side: number, quiet = false) {
     if (!quiet) this.onTap();
-    this.side = k;
-    this.sides.forEach((b, i) => {
-      b.setAttribute('aria-checked', String(i === k));
-      b.tabIndex = i === k ? 0 : -1;
+    this.side = side;
+    this.sideButtons.forEach((button, index) => {
+      button.setAttribute('aria-checked', String(index === side));
+      button.tabIndex = index === side ? 0 : -1;
     });
     this.say('');
     this.refresh();
-    this.onSide(k);
+    this.onSide(side);
   }
-  progress(p: number) {
-    this.p = p;
-    this.mark.style.setProperty('--p', String(p));
-    if (!this.ready) this.label();
+
+  /** Progress of loading, 0..1. The logotype fills with it. */
+  progress(share: number) {
+    this.loaded = share;
+    this.title.style.setProperty('--p', String(share));
+    if (!this.ready) this.updatePlayButton();
   }
-  private label() {
-    const w = !this.ready || this.busy;
-    this.go.classList.toggle('wait', w);
-    this.go.style.setProperty('--p', this.busy ? '100%' : `${Math.round(this.p * 100)}%`);
-    const me = this.s.peek?.me;
-    text(
-      this.go,
-      this.busy
-        ? t('menu.connecting')
-        : !this.ready
-          ? t('app.loadingPercent', { percent: Math.round(this.p * 100) })
-          : this.side === 1
-            ? t('menu.playHornet')
-            : t(me?.bee ? 'menu.wakeUp' : 'menu.play'),
-    );
+
+  private updatePlayButton() {
+    this.playButton.classList.toggle('wait', !this.ready || this.busy);
+    this.playButton.style.setProperty('--p', this.busy ? '100%' : `${Math.round(this.loaded * 100)}%`);
+    text(this.playButton, this.playButtonText());
   }
+
+  private playButtonText(): string {
+    if (this.busy) return t('menu.connecting');
+    if (!this.ready) return t('app.loadingPercent', { percent: Math.round(this.loaded * 100) });
+    if (this.side === HORNET) return t('menu.playHornet');
+    return t(this.session.peek?.me?.bee ? 'menu.wakeUp' : 'menu.play');
+  }
+
   setReady() {
     this.ready = true;
-    this.p = 1;
-    this.label();
-    if (this.queued) this.submit();
+    this.loaded = 1;
+    this.updatePlayButton();
+    if (this.isQueued) this.submit();
   }
-  say(m: string, bad = false) {
+
+  /** Shows a message under the form. */
+  say(message: string, bad = false) {
     this.note.className = `m-note${bad ? ' err' : ''}`;
-    text(this.note, m);
+    text(this.note, message);
   }
+
   submit() {
-    const n = this.name.value.trim();
-    if (!n) {
-      const f = this.name.closest('.field')!;
-      f.classList.remove('bad');
-      void (f as HTMLElement).offsetWidth;
-      f.classList.add('bad');
-      this.say(t('menu.nameMissing'), true);
-      this.name.focus();
+    const name = this.nameInput.value.trim();
+    if (!name) {
+      this.askForName();
       return;
     }
-    if (this.side === 1 && this.full()) {
+    if (this.side === HORNET && this.isHornetSideFull()) {
       this.say(t('menu.hornetsFull'), true);
       return;
     }
     this.onTap();
     if (!this.ready) {
-      this.queued = true;
+      this.isQueued = true;
       return;
     }
-    this.queued = false;
-    this.name.blur();
+    this.isQueued = false;
+    this.nameInput.blur();
     this.busy = true;
-    this.label();
-    this.onPlay(n, this.side);
+    this.updatePlayButton();
+    this.onPlay(name, this.side);
   }
-  private full() {
-    const p = this.s.peek;
-    return !!p && !p.me?.hornet && p.quota.have >= p.quota.cap;
+
+  private askForName() {
+    const field = this.nameInput.closest<HTMLElement>('.field')!;
+    field.classList.remove('bad');
+    // Reading the layout restarts the animation.
+    void field.offsetWidth;
+    field.classList.add('bad');
+    this.say(t('menu.nameMissing'), true);
+    this.nameInput.focus();
   }
-  /** Sunucudan gelen son durum: kayıtlı ömür, kota, mevsim ve nüfus. */
+
+  /** A player with a saved hornet always has a place. */
+  private isHornetSideFull(): boolean {
+    const { peek } = this.session;
+    return !!peek && !peek.me?.hornet && peek.quota.have >= peek.quota.cap;
+  }
+
+  /** Shows the latest state of the server: saved life, places for hornets, season and population. */
   refresh() {
-    const p = this.s.peek;
-    const me = p?.me;
-    if (me?.name && !this.touched && !this.name.value) this.name.value = me.name;
-    this.quota.textContent = p ? t('menu.hornetSpots', { taken: p.quota.have, places: p.quota.cap }) : '';
-    this.sides[1]?.setAttribute('aria-disabled', String(this.full()));
-    const s =
-      this.side === 1
-        ? me?.hornet
-          ? t('menu.savedHornet')
-          : ''
-        : me?.bee
-          ? t('menu.savedBee', { day: Math.floor(me.bee.age) + 1, job: jobName(jobForAge(me.bee.age)) })
-          : me && me.lives > 0
-            ? t('lifeCard.life', { n: me.lives + 1 })
-            : '';
-    this.saved.textContent = s;
-    show(this.saved, !!s);
-    if (p) {
-      const c = calendar(p.now);
-      const k = Math.floor(c.season);
-      this.now.replaceChildren(
-        icon(SEASON_ICON[k]!),
-        h(
-          'span',
-          '',
-          {},
-          `${t(SEASONS[k]!)} · ${t('status.bees', { n: p.col.pop })} · ${p.players ? t('menu.playersOnline', { n: p.players }) : t('menu.onlyBots')}`,
-        ),
-      );
-    }
-    if (this.s.status === 'offline') this.say(t('menu.serverUnreachable'), true);
+    const { peek, status } = this.session;
+    const savedName = peek?.me?.name;
+    if (savedName && !this.nameWasTyped && !this.nameInput.value) this.nameInput.value = savedName;
+    this.hornetSpots.textContent = peek
+      ? t('menu.hornetSpots', { taken: peek.quota.have, places: peek.quota.cap })
+      : '';
+    this.sideButtons[HORNET]?.setAttribute('aria-disabled', String(this.isHornetSideFull()));
+    const savedLife = this.savedLifeText(peek?.me ?? null);
+    this.savedLife.textContent = savedLife;
+    show(this.savedLife, !!savedLife);
+    if (peek) this.updateWorldState(peek);
+    if (status === 'offline') this.say(t('menu.serverUnreachable'), true);
     else if (this.note.textContent === t('menu.serverUnreachable')) this.say('');
-    this.label();
+    this.updatePlayButton();
   }
+
+  private savedLifeText(me: Peek['me']): string {
+    if (!me) return '';
+    if (this.side === HORNET) return me.hornet ? t('menu.savedHornet') : '';
+    if (me.bee) {
+      const { age } = me.bee;
+      return t('menu.savedBee', { day: Math.floor(age) + 1, job: jobName(jobForAge(age)) });
+    }
+    return me.lives > 0 ? t('lifeCard.life', { n: me.lives + 1 }) : '';
+  }
+
+  private updateWorldState(peek: Peek) {
+    const season = Math.floor(calendar(peek.now).season);
+    const players = peek.players ? t('menu.playersOnline', { n: peek.players }) : t('menu.onlyBots');
+    const bees = t('status.bees', { n: peek.col.pop });
+    this.worldState.replaceChildren(
+      icon(SEASON_ICONS[season]!),
+      h('span', '', {}, `${t(SEASONS[season]!)} · ${bees} · ${players}`),
+    );
+  }
+
   open() {
     this.busy = false;
     this.root.classList.remove('out');
     show(this.root, true);
-    this.label();
+    this.updatePlayButton();
   }
+
   close() {
     this.root.classList.add('out');
     setTimeout(() => {
       if (this.root.classList.contains('out')) show(this.root, false);
-    }, 520);
+    }, CLOSE_MS);
   }
+
   get visible() {
     return !this.root.hidden && !this.root.classList.contains('out');
   }

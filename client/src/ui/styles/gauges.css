@@ -1,0 +1,107 @@
+/* The gauges, honeycomb cells that fill like honey, and the bar of the life span. */
+
+.cells {
+  position: absolute;
+  left: var(--sl);
+  bottom: calc(var(--sb) + 30px);
+  width: 272px;
+  height: 112px;
+}
+.gz {
+  position: absolute;
+  width: 50px;
+  height: 57.7px;
+  transition:
+    opacity 0.3s,
+    transform 0.3s var(--ease);
+}
+.gz svg.h {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.gz .b {
+  fill: var(--ink-a);
+}
+.gz .r {
+  fill: none;
+  stroke: rgb(255 244 217 / 0.3);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.gz .q {
+  transform: translateY(calc((1 - var(--v, 0)) * 60px));
+  transition: transform 0.35s linear;
+}
+.gz .w {
+  fill: var(--k, var(--honey));
+}
+.gz.mv .w {
+  animation: wave 1.9s linear infinite;
+}
+.gz .i {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.gz .i .ic {
+  width: 19px;
+  height: 19px;
+}
+.gz .i,
+.gz .i .ic {
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.75));
+}
+.gz.on {
+  animation: shake 0.42s ease-out;
+}
+.gz.gone {
+  opacity: 0;
+  transform: scale(0.7);
+}
+.gz.low .r {
+  stroke: var(--danger);
+  stroke-width: 2.6;
+}
+.gz.low {
+  animation: beat 0.9s ease-in-out infinite;
+}
+.gz.cold .r {
+  stroke: var(--cold);
+  stroke-width: 2.6;
+}
+.life {
+  position: absolute;
+  left: var(--sl);
+  bottom: var(--sb);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.life i {
+  position: relative;
+  width: 86px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(23 16 7 / 0.6);
+  overflow: hidden;
+}
+.life i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  transform: scaleX(var(--v, 0));
+  background: var(--honey);
+  border-radius: 3px;
+}

@@ -1,56 +1,48 @@
-// Feromon çarkı: altı hazır koku iletisi. Masaüstünde T basılı tutulur, fareyle seçilir, bırakınca salınır.
-
+// The pheromone wheel with six ready messages. On a computer its key is held, the mouse selects, and letting go sends.
 import { t } from '../i18n/index.ts';
 import { h, icon } from './dom.ts';
-import { SIG } from './hud.ts';
+import { SIG } from './hud/symbols.ts';
 
-const KEYS = ['1', '2', '3', '4', '5', '6'];
+/** The virtual pointer stays within this distance of the middle, in pixels. */
+const POINTER_RANGE = 70;
+/** Closer to the middle nothing is selected. */
+const DEAD_ZONE = 24;
+/** The server accepts one signal in 1.2 seconds. */
+const SEND_INTERVAL_MS = 1250;
+const NOTHING = -1;
+const UP = -Math.PI / 2;
+
 export class Wheel {
   private root: HTMLElement | null = null;
   private items: HTMLButtonElement[] = [];
-  private x = 0;
-  private y = 0;
-  private sel = -1;
-  private send: (k: number) => void;
-  private at = -9;
+  private pointerX = 0;
+  private pointerY = 0;
+  private selected = NOTHING;
+  private readonly send: (k: number) => void;
+  private sentAt = -9;
   onOpen: (open: boolean) => void = () => {};
+
   constructor(send: (k: number) => void) {
     this.send = send;
   }
+
   get open() {
     return this.root !== null;
   }
+
   show(touch: boolean) {
     if (this.root) return;
-    this.x = this.y = 0;
-    this.sel = -1;
-    const R = Math.min(150, innerHeight * 0.29, innerWidth * 0.33);
-    this.items = SIG.map(([k, ic], i) => {
-      const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
-      const b = h(
-        'button',
-        '',
-        {
-          type: 'button',
-          tabindex: -1,
-          style: `transform:translate(${(Math.cos(a) * R).toFixed(1)}px,${(Math.sin(a) * R).toFixed(1)}px)`,
-          onclick: () => {
-            this.fire(i);
-            this.hide();
-          },
-        },
-        icon(ic),
-        h('span', '', {}, t(k)),
-        touch ? null : h('small', '', {}, KEYS[i]!),
-      );
-      return b;
-    });
+    this.pointerX = 0;
+    this.pointerY = 0;
+    this.selected = NOTHING;
+    const radius = Math.min(150, innerHeight * 0.29, innerWidth * 0.33);
+    this.items = SIG.map((_, index) => this.createItem(index, radius, touch));
     this.root = h(
       'div',
       'wheel',
       {
-        onpointerdown: (e: Event) => {
-          if (e.target === this.root) this.hide();
+        onpointerdown: (event) => {
+          if (event.target === this.root) this.hide();
         },
       },
       ...this.items,
@@ -59,34 +51,64 @@ export class Wheel {
     document.body.append(this.root);
     this.onOpen(true);
   }
-  /** Fare hareketi sanal imleci iter; yönü seçimi belirler. */
+
+  private createItem(index: number, radius: number, touch: boolean): HTMLButtonElement {
+    const signal = SIG[index]!;
+    const angle = (index / 6) * Math.PI * 2 + UP;
+    const x = (Math.cos(angle) * radius).toFixed(1);
+    const y = (Math.sin(angle) * radius).toFixed(1);
+    const send = () => {
+      this.fire(index);
+      this.hide();
+    };
+    return h(
+      'button',
+      '',
+      { type: 'button', tabindex: -1, style: `transform:translate(${x}px,${y}px)`, onclick: send },
+      icon(signal.icon),
+      h('span', '', {}, t(signal.name)),
+      touch ? null : h('small', '', {}, String(index + 1)),
+    );
+  }
+
+  /** A movement of the mouse moves the virtual pointer. Its direction selects the message. */
   move(dx: number, dy: number) {
-    this.x += dx;
-    this.y += dy;
-    const l = Math.hypot(this.x, this.y);
-    const m = 70;
-    if (l > m) {
-      this.x *= m / l;
-      this.y *= m / l;
+    this.pointerX += dx;
+    this.pointerY += dy;
+    const length = Math.hypot(this.pointerX, this.pointerY);
+    if (length > POINTER_RANGE) {
+      this.pointerX *= POINTER_RANGE / length;
+      this.pointerY *= POINTER_RANGE / length;
     }
-    this.pick(l < 24 ? -1 : (Math.round((Math.atan2(this.y, this.x) + Math.PI / 2) / (Math.PI / 3)) + 6) % 6);
+    this.select(length < DEAD_ZONE ? NOTHING : this.itemAtPointer());
   }
-  private pick(i: number) {
-    if (i === this.sel) return;
-    this.sel = i;
-    this.items.forEach((b, k) => b.classList.toggle('on', k === i));
+
+  private itemAtPointer(): number {
+    const angle = Math.atan2(this.pointerY, this.pointerX) - UP;
+    return (Math.round(angle / (Math.PI / 3)) + 6) % 6;
   }
-  fire(k: number) {
-    if (performance.now() - this.at < 1250) return;
-    this.at = performance.now();
-    this.send(k);
+
+  private select(index: number) {
+    if (index === this.selected) return;
+    this.selected = index;
+    this.items.forEach((item, other) => {
+      item.classList.toggle('on', other === index);
+    });
   }
-  /** Bırakılınca seçili ileti gider. */
+
+  fire(index: number) {
+    if (performance.now() - this.sentAt < SEND_INTERVAL_MS) return;
+    this.sentAt = performance.now();
+    this.send(index);
+  }
+
+  /** Letting go of the key sends the selected message. */
   release() {
     if (!this.root) return;
-    if (this.sel >= 0) this.fire(this.sel);
+    if (this.selected >= 0) this.fire(this.selected);
     this.hide();
   }
+
   hide() {
     if (!this.root) return;
     this.root.remove();

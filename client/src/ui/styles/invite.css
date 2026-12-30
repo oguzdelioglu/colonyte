@@ -1,0 +1,31 @@
+/* The rows of the invite sheet. */
+
+.invite {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+.invite > div:last-child {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.invite span {
+  font-size: 13px;
+  color: var(--soft);
+}
+.invite .inp {
+  font-size: 14px;
+  height: 40px;
+}
+.invite .btn.go {
+  height: 42px;
+  font-size: 15px;
+  min-height: 0;
+}
+.qr svg {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}

@@ -1,0 +1,71 @@
+/* What the player chose in the settings: gauge size, colors for color blindness, calm motion, large and left-handed touch controls. */
+
+#hud :is(.duty, .cells, .life, .colony, .prompt, .chips, .choice, .evt, .tip, .toasts, .compass, .panel, .ground) {
+  zoom: var(--hz, 1);
+}
+@media (max-aspect-ratio: 1 / 1) {
+  #hud :is(.duty, .cells, .life, .colony, .prompt, .chips, .choice, .evt, .tip, .toasts, .compass, .panel, .ground) {
+    zoom: min(var(--hz, 1), 1.08);
+  }
+}
+.no-compass .compass {
+  display: none;
+}
+.cb {
+  --danger: #c569ff;
+  --leaf: #62b8ff;
+}
+.calm *,
+.calm *::before,
+.calm *::after {
+  animation-duration: 0.01s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01s !important;
+}
+.tb.big {
+  right: calc(var(--sr) - 6px + var(--x) * var(--pk, 1));
+  bottom: calc(var(--sb) - 4px + var(--y) * var(--pk, 1));
+  opacity: var(--pa, 1);
+}
+.tb.big:is(.lit, .on) {
+  opacity: 1;
+}
+.tb.big.dim {
+  opacity: calc(var(--pa, 1) * 0.42);
+}
+.lefty .tb.big {
+  right: auto;
+  left: calc(var(--sl) - 6px + var(--x) * var(--pk, 1));
+}
+.lefty .ghost {
+  left: auto;
+  right: calc(var(--sr) + 46px);
+}
+.touch.lefty .prompt {
+  right: auto;
+  left: var(--sl);
+}
+/* On a phone held sideways the choice cards replace the gauges. */
+@media (max-height: 500px) and (min-aspect-ratio: 1 / 1) {
+  .touch .choosing :is(.cells, .life) {
+    opacity: 0;
+  }
+  .touch.lefty .prompt {
+    left: 50%;
+  }
+  .fest {
+    margin-left: calc(min(520px, 92vw) / -2 + 5vw);
+  }
+}
+.traits.many {
+  grid-template-columns: 1fr 1fr;
+}
+.traits.many .trait {
+  padding: 7px 11px 8px;
+  column-gap: 9px;
+  align-content: center;
+}
+.traits.many .trait span {
+  font-size: 12.5px;
+  line-height: 1.3;
+}

@@ -1,0 +1,137 @@
+/* The cards to choose a task or an ability. */
+
+.choice {
+  position: absolute;
+  right: var(--sr);
+  top: calc(var(--st) + 86px);
+  width: min(320px, 31vw);
+  display: grid;
+  gap: 7px;
+  animation: slide 0.32s var(--ease);
+}
+.choice .ch {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+}
+.choice h3 {
+  font-size: 15.5px;
+  font-weight: 650;
+}
+.choice small {
+  color: var(--soft);
+  font-size: 13px;
+}
+.choice .bar {
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(23 16 7 / 0.6);
+  overflow: hidden;
+}
+.choice .bar i {
+  display: block;
+  height: 100%;
+  transform-origin: 0 0;
+  transform: scaleX(var(--v, 1));
+  background: var(--honey);
+}
+.choice .cl {
+  display: grid;
+  gap: 6px;
+}
+
+/* One card */
+.cc {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: 32px 1fr auto auto;
+  align-items: center;
+  gap: 4px 11px;
+  width: 100%;
+  min-height: 52px;
+  padding: 7px 12px 8px 10px;
+  text-align: left;
+  background: var(--ink-b);
+  border-radius: 9px;
+  transition: background 0.14s;
+}
+.cc:hover {
+  background: rgb(74 48 8 / 0.94);
+}
+.cc:active {
+  transform: scale(0.985);
+}
+.cc .di {
+  position: relative;
+  width: 32px;
+  height: 37px;
+  display: grid;
+  place-items: center;
+}
+.cc .di svg.h {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.cc .f {
+  fill: rgb(245 179 53 / 0.18);
+  stroke: var(--honey);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.cc .di .ic {
+  position: relative;
+  width: 17px;
+  height: 17px;
+  color: var(--honey);
+}
+.cc b {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.cc span {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--soft);
+}
+.cc .pips {
+  display: inline-flex;
+}
+.cc.on {
+  box-shadow: inset 3px 0 0 var(--honey);
+}
+
+/* Abilities */
+.choice.perk .f {
+  fill: rgb(185 214 107 / 0.2);
+  stroke: var(--leaf);
+}
+.choice.perk .di .ic {
+  color: var(--leaf);
+}
+.pk {
+  display: inline-flex;
+  gap: 5px;
+}
+.pk .ic {
+  width: 15px;
+  height: 15px;
+  color: var(--leaf);
+}
+.duty .les {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.duty .n.rush {
+  color: #ff9d80;
+}
+.gz.wait .i .ic {
+  opacity: 0.5;
+}

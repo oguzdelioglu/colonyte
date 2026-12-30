@@ -1,77 +1,108 @@
-// Tarayıcı deposu ve oyuncu ayarları. Gizli pencerede ya da depo engellenmişse oyun yine çalışır.
-const P = 'colonyte.';
-export function load(k: string): string {
-  try {
-    return localStorage.getItem(P + k) ?? '';
-  } catch {
-    return '';
-  }
-}
-export function save(k: string, v: string) {
-  try {
-    if (v) localStorage.setItem(P + k, v);
-    else localStorage.removeItem(P + k);
-  } catch {
-    /* depo kapalı */
-  }
-}
+// Settings of the player: their type, defaults and limits, and the saved choice.
+import { load, save } from './storage.ts';
 
+export { load, save } from './storage.ts';
+
+/** The names of the settings are also their names in the storage. */
 export interface Settings {
-  // ---- görüntü ----
-  quality: '' | 'high' | 'mid' | 'low' /** çözünürlük çarpanı */;
-  res: number /** kare süresine göre çözünürlüğü kendisi düşürsün */;
-  auto: boolean /** gölge: 0 yalın, 1 kademenin kendisi */;
+  // ---- picture ----
+  quality: '' | 'high' | 'mid' | 'low';
+  /** Factor of the resolution. */
+  res: number;
+  /** Lowers the resolution by itself when frames take too long. */
+  auto: boolean;
+  /** 0: plain shadows, 1: the shadows of the quality level. */
   shadow: number;
   grass: number;
   hair: number;
   dof: boolean;
   bloom: number;
-  light: number /** en çok kare; 0 sınırsız */;
+  light: number;
+  /** Most frames per second; 0 is no limit. */
   fps: number;
   meter: boolean;
-  // ---- kamera ----
-  /** uzaklık ve görüş açısı çarpanları */ dist: number;
-  fov: number /** yükseklik ve omuz kayması, -1..1 */;
+
+  // ---- camera ----
+  /** Factor of the distance. */
+  dist: number;
+  /** Factor of the field of view. */
+  fov: number;
+  /** Offset of the height, -1..1. */
   height: number;
-  side: number /** takip yumuşaklığı 0..1 */;
-  soft: number /** uçarken bakışın gidişe dönmesi 0..1 */;
-  follow: number /** kamera hareketi (hepsi) */;
+  /** Offset to one shoulder, -1..1. */
+  side: number;
+  /** How softly the camera follows, 0..1. */
+  soft: number;
+  /** How strongly the view turns to the direction of flight, 0..1. */
+  follow: number;
+  /** All motion of the camera. */
   shake: boolean;
-  shakeK: number /** hızlanınca açının açılması ve dönüşte yana yatma */;
+  /** Strength of the shaking. */
+  shakeK: number;
+  /** How far the view widens at speed. */
   rush: number;
+  /** How far the camera leans in a turn. */
   bank: number;
-  /** bakış hızı; dikey, dokunmatik ve oyun kolu çarpanları */ sens: number;
+  /** Speed of looking around. */
+  sens: number;
+  /** Factor of the vertical speed. */
   sensY: number;
+  /** Factor for touch. */
   sensT: number;
+  /** Factor for a gamepad. */
   sensP: number;
   invert: boolean;
   invertX: boolean;
-  // ---- kumanda ----
-  /** değiştirilen ana tuşlar */ keys: Record<string, string> /** hızlanma bas bırak çalışsın */;
-  runLock: boolean /** yön tuşuna çift basınca atıl */;
-  tap2: boolean /** konma ve saldırı yardımı */;
+
+  // ---- controls ----
+  /** Main keys that the player changed, by action. */
+  keys: Record<string, string>;
+  /** Sprint is switched with a press instead of held. */
+  runLock: boolean;
+  /** A double tap of a movement key dashes. */
+  tap2: boolean;
+  /** Help with landing. */
   aidLand: boolean;
-  aidFoe: boolean /** telefon ve oyun kolu titreşimi */;
-  buzz: boolean /** dokunmatik düğme boyu ve saydamlığı, solak düzen */;
+  /** Help with attacking. */
+  aidFoe: boolean;
+  /** Vibration of phone and gamepad. */
+  buzz: boolean;
+  /** Size of the touch buttons. */
   pad: number;
+  /** Opacity of the touch buttons. */
   padA: number;
+  /** Touch buttons on the left side. */
   lefty: boolean;
-  // ---- ses ----
+
+  // ---- sound ----
   vol: number;
+  /** Effects. */
   vFx: number;
+  /** Wings. */
   vWing: number;
+  /** Nature. */
   vAmb: number;
+  /** Interface. */
   vUi: number;
-  // ---- arayüz ----
+
+  // ---- interface ----
+  /** Size of the display. */
   hud: number;
+  /** Names of other players. */
   names: boolean;
+  /** Numbers of damage. */
   nums: boolean;
+  /** Markers in the world. */
   marks: boolean;
   compass: boolean;
-  tips: boolean /** renk körlüğüne uygun renkler */;
-  cb: boolean /** azaltılmış hareket */;
+  tips: boolean;
+  /** Colours for colour blindness. */
+  cb: boolean;
+  /** Reduced motion. */
   calm: boolean;
 }
+
+/** Values of a new player. */
 export const BASE: Settings = {
   quality: '',
   res: 1,
@@ -123,7 +154,8 @@ export const BASE: Settings = {
   cb: false,
   calm: false,
 };
-/** Sekmelerin ayarları: "varsayılana dön" yalnız o sekmeyi sıfırlar. */
+
+/** Settings of each tab. Restoring the defaults resets one tab only. */
 export const GROUPS = {
   view: ['quality', 'res', 'auto', 'shadow', 'grass', 'hair', 'dof', 'bloom', 'light', 'fps', 'meter'],
   camera: [
@@ -148,10 +180,15 @@ export const GROUPS = {
   sound: ['vol', 'vFx', 'vWing', 'vAmb', 'vUi'],
   hud: ['hud', 'names', 'nums', 'marks', 'compass', 'tips', 'cb', 'calm'],
 } as const satisfies Record<string, readonly (keyof Settings)[]>;
-/** Sürgülerin sınırları. Kamera uzaklığı: arının dibi ile rahat bir kuş bakışı arası. */
-export const DIST = [0.55, 1.9] as const,
-  FOV = [0.8, 1.25] as const;
-export const RANGE: Partial<Record<keyof Settings, readonly [number, number]>> = {
+
+type Range = readonly [min: number, max: number];
+
+/** Distance of the camera: from right behind the bee to a comfortable overview. */
+export const DIST: Range = [0.55, 1.9];
+export const FOV: Range = [0.8, 1.25];
+
+/** Limits of the sliders. */
+export const RANGE: Partial<Record<keyof Settings, Range>> = {
   res: [0.5, 1],
   shadow: [0, 1],
   grass: [0.2, 1],
@@ -181,65 +218,92 @@ export const RANGE: Partial<Record<keyof Settings, readonly [number, number]>> =
   vUi: [0, 1],
   hud: [0.8, 1.35],
 };
-/** Depodaki bozuk ya da eski değerleri ayıklar: her alan kendi türünde ve sınırında olmalı. */
-export function clean(o: unknown): Partial<Settings> {
-  const r: Record<string, unknown> = {};
-  const q = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>;
-  for (const k of Object.keys(BASE) as (keyof Settings)[]) {
-    const v = q[k];
-    const b = BASE[k];
-    if (typeof v !== typeof b || v === null) continue;
-    if (typeof v === 'number') {
-      if (!Number.isFinite(v)) continue;
-      const l = RANGE[k];
-      r[k] = l ? Math.min(l[1], Math.max(l[0], v)) : v;
-    } else if (k === 'keys')
-      r[k] = Array.isArray(v)
-        ? {}
-        : Object.fromEntries(Object.entries(v as object).filter(([, c]) => typeof c === 'string' && c.length < 24));
-    else if (k === 'quality') {
-      if (['', 'high', 'mid', 'low'].includes(v as string)) r[k] = v;
-    } else r[k] = v;
-  }
-  return r as Partial<Settings>;
+
+const QUALITIES: unknown[] = ['', 'high', 'mid', 'low'];
+/** Longer key codes do not exist. */
+const MAX_KEY_CODE_LENGTH = 24;
+
+function cleanNumber(key: keyof Settings, value: number): number {
+  const range = RANGE[key];
+  return range ? Math.min(range[1], Math.max(range[0], value)) : value;
 }
-/** Kameranın temel uzaklığı değişince eski uzaklık seçimi anlamını yitirir: bir kez bırakılır. */
-const CAM = '2';
-const stored = (): Partial<Settings> => {
-  try {
-    const s = clean(JSON.parse(load('settings') || '{}'));
-    if (load('cam') !== CAM) {
-      delete s.dist;
-      save('cam', CAM);
+
+function cleanKeys(value: object): Record<string, string> {
+  if (Array.isArray(value)) return {};
+  const isKeyCode = (code: unknown) => typeof code === 'string' && code.length < MAX_KEY_CODE_LENGTH;
+  return Object.fromEntries(Object.entries(value).filter(([, code]) => isKeyCode(code)));
+}
+
+/** Drops broken or outdated values of the storage: every setting must have its own type and be within its limits. */
+export function clean(input: unknown): Partial<Settings> {
+  const stored = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const result: Record<string, unknown> = {};
+  for (const key of Object.keys(BASE) as (keyof Settings)[]) {
+    const value = stored[key];
+    if (typeof value !== typeof BASE[key] || value === null) continue;
+    if (typeof value === 'number') {
+      if (Number.isFinite(value)) result[key] = cleanNumber(key, value);
+    } else if (key === 'keys') {
+      result[key] = cleanKeys(value as object);
+    } else if (key !== 'quality' || QUALITIES.includes(value)) {
+      result[key] = value;
     }
-    return s;
+  }
+  return result as Partial<Settings>;
+}
+
+/** Version of the camera's base distance. A new one gives an old choice of distance another meaning, so that is dropped once. */
+const CAMERA_VERSION = '2';
+
+function loadSettings(): Partial<Settings> {
+  try {
+    const stored = clean(JSON.parse(load('settings') || '{}'));
+    if (load('cam') !== CAMERA_VERSION) {
+      delete stored.dist;
+      save('cam', CAMERA_VERSION);
+    }
+    return stored;
   } catch {
     return {};
   }
-};
-export const settings: Settings = { ...BASE, ...stored() };
-/** Geliştirme adresinde (5173) ses kapalı başlar; ayarlardan açılırsa o tercih ayrıca hatırlanır. */
-const DEV =
+}
+
+/** The current settings. Change them with `change`. */
+export const settings: Settings = { ...BASE, ...loadSettings() };
+
+const DEV_SERVER_PORT = '5173';
+/** During development the sound starts muted. Turning it on is remembered separately. */
+const IS_DEVELOPMENT =
   !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV ||
-  (typeof location !== 'undefined' && location.port === '5173');
-if (DEV) settings.vol = Number(load('vol.dev') || 0);
-const subs: (() => void)[] = [];
-export const onSettings = (f: () => void) => {
-  subs.push(f);
-  f();
+  (typeof location !== 'undefined' && location.port === DEV_SERVER_PORT);
+if (IS_DEVELOPMENT) settings.vol = Number(load('vol.dev') || 0);
+
+const listeners: (() => void)[] = [];
+
+/** Calls the listener now and after every change. */
+export const onSettings = (listener: () => void) => {
+  listeners.push(listener);
+  listener();
 };
-export function change(p: Partial<Settings>) {
-  Object.assign(settings, p);
-  if (DEV && p.vol !== undefined) save('vol.dev', String(p.vol));
+
+export function change(changes: Partial<Settings>) {
+  Object.assign(settings, changes);
+  if (IS_DEVELOPMENT && changes.vol !== undefined) save('vol.dev', String(changes.vol));
   save('settings', JSON.stringify(settings));
-  for (const f of subs) f();
+  for (const listener of listeners) listener();
 }
-export function reset(g: keyof typeof GROUPS) {
-  change(
-    Object.fromEntries(
-      GROUPS[g].map((k) => [k, k === 'keys' ? {} : k === 'vol' && DEV ? 0 : BASE[k]]),
-    ) as Partial<Settings>,
-  );
+
+function defaultOf(key: keyof Settings): Settings[keyof Settings] {
+  // A new object, so that the defaults are never changed.
+  if (key === 'keys') return {};
+  if (key === 'vol' && IS_DEVELOPMENT) return 0;
+  return BASE[key];
 }
-/** Az hareket: oyuncunun seçimi ya da sistemin tercihi. */
+
+/** Restores the defaults of one tab. */
+export function reset(group: keyof typeof GROUPS) {
+  change(Object.fromEntries(GROUPS[group].map((key) => [key, defaultOf(key)])) as Partial<Settings>);
+}
+
+/** Reduced motion: the choice of the player or of the system. */
 export const calm = () => settings.calm || matchMedia('(prefers-reduced-motion:reduce)').matches;

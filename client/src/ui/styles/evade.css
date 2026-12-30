@@ -1,0 +1,77 @@
+/* The warning to evade an attack. */
+
+.evade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  will-change: transform;
+}
+.evade .er {
+  position: absolute;
+  left: -52px;
+  top: -60px;
+  width: 104px;
+  height: 120px;
+}
+.evade .er svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.evade .c {
+  fill: none;
+  stroke: rgb(255 241 196 / 0.55);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.evade .o {
+  fill: none;
+  stroke: #ff8a5f;
+  stroke-linejoin: round;
+  transform-origin: 50% 50%;
+  transform: scale(var(--z, 1));
+  vector-effect: non-scaling-stroke;
+  stroke-width: 5px;
+}
+.aiming .fests,
+.aiming .tip {
+  opacity: 0.18;
+}
+.evade b {
+  position: absolute;
+  left: 0;
+  top: -104px;
+  transform: translateX(-50%);
+  font-size: 19px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #ffd0bd;
+}
+.evade.now .o {
+  stroke: #fff;
+  stroke-width: 9px;
+}
+.evade.now .c {
+  fill: rgb(255 90 50 / 0.24);
+  stroke: #fff;
+}
+.evade.now b {
+  color: #fff;
+  font-size: 22px;
+  animation: beat 0.2s infinite;
+}
+.evade.no .o {
+  stroke: #ef6d4b;
+}
+.evade.no b {
+  color: #ffb39c;
+}
+.evade.slip .er {
+  display: none;
+}
+.evade.slip b {
+  font-size: 21px;
+  color: var(--pollen);
+  animation: pop 0.4s var(--ease);
+}

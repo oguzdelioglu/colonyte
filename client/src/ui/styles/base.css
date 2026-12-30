@@ -1,0 +1,153 @@
+/* Fonts, color and size tokens, the reset, and the icons, key caps and hexagons that every component uses. */
+
+@font-face {
+  font-family: Rubik;
+  src: url(/fonts/rubik-latin.woff2) format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: Rubik;
+  src: url(/fonts/rubik-latin-ext.woff2) format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB;
+}
+
+/* Tokens */
+:root {
+  --ink: #171007;
+  --ink-a: rgb(23 16 7 / 0.66);
+  --ink-b: rgb(23 16 7 / 0.86);
+  --line: rgb(255 244 217 / 0.13);
+  --honey: #f5b335;
+  --deep: #c97a12;
+  --pollen: #ffd76a;
+  --cream: #fff4d9;
+  --soft: rgb(255 244 217 / 0.72);
+  --water: #8fd3ee;
+  --danger: #ef6d4b;
+  --cold: #79b8ff;
+  --leaf: #b9d66b;
+  --sl: max(16px, env(safe-area-inset-left));
+  --sr: max(16px, env(safe-area-inset-right));
+  --st: max(14px, env(safe-area-inset-top));
+  --sb: max(16px, env(safe-area-inset-bottom));
+  --ease: cubic-bezier(0.22, 0.9, 0.3, 1);
+}
+
+/* Reset */
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0b1207;
+  color: var(--cream);
+  font:
+    400 14px / 1.42 Rubik,
+    ui-rounded,
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+canvas#c {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+ul {
+  list-style: none;
+}
+:focus-visible {
+  outline: 2px solid var(--pollen);
+  outline-offset: 3px;
+}
+
+/* Icons */
+.iw {
+  display: inline-flex;
+}
+.ic {
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+  display: block;
+  flex: none;
+}
+.ic.ln {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Key caps */
+kbd {
+  display: inline-block;
+  min-width: 1.72em;
+  padding: 0.16em 0.42em 0.14em;
+  margin: 0 0.1em;
+  text-align: center;
+  font:
+    600 0.86em / 1.2 Rubik,
+    sans-serif;
+  color: var(--ink);
+  background: var(--cream);
+  border-radius: 0.34em;
+  box-shadow: 0 0.14em 0 rgb(255 244 217 / 0.42);
+}
+.tk {
+  display: inline-grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  margin: -0.3em 0.1em;
+  vertical-align: middle;
+  color: var(--ink);
+  background: var(--cream);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.tk .ic {
+  width: 0.95em;
+  height: 0.95em;
+}

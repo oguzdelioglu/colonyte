@@ -1,0 +1,132 @@
+/* The work prompt with its progress ring, the grade of a finished work, and the key hints. */
+
+.prompt {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sb) + 4px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ring {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex: none;
+}
+.ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ring .a {
+  fill: var(--ink-b);
+  stroke: rgb(255 244 217 / 0.34);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+.ring .p {
+  fill: none;
+  stroke: var(--honey);
+  stroke-width: 4.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--v, 0));
+}
+.ring b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+}
+.prompt.on .a {
+  fill: #4b3106;
+}
+.ring .z {
+  fill: none;
+  stroke: none;
+}
+.prompt.work .ring {
+  width: 62px;
+  height: 62px;
+}
+.prompt.work .ring .z {
+  stroke: var(--leaf, #b9d66b);
+  stroke-width: 10;
+  stroke-dasharray: var(--w, 0) 1;
+  stroke-dashoffset: calc(-1 * var(--z, 0));
+}
+.prompt.now {
+  color: var(--leaf, #b9d66b);
+}
+.prompt.now .ring .a {
+  fill: #3f5212;
+}
+.prompt.now .ring .p {
+  stroke: #fff4d9;
+}
+.prompt.spent .ring {
+  opacity: 0.45;
+}
+.grade {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  translate: -50% 0;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 17px;
+  opacity: 0;
+  pointer-events: none;
+}
+.grade.go {
+  animation: grade 1.1s ease-out;
+}
+.grade.g2 {
+  color: var(--leaf, #b9d66b);
+  font-size: 20px;
+}
+.grade.g1 {
+  color: var(--soft);
+}
+.grade.g0 {
+  color: var(--pollen);
+}
+@keyframes grade {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  14%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.chips {
+  position: absolute;
+  right: var(--sr);
+  bottom: var(--sb);
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+  font-size: 14px;
+  font-weight: 500;
+}
+.chips div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

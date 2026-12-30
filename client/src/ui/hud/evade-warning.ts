@@ -1,0 +1,81 @@
+// The warning before an attack: a comb cell around the bee that closes in as the strike comes nearer. It flashes at the
+// last moment, when a dash avoids all damage.
+import { Mode } from '../../../../shared/actions.ts';
+import { DASH } from '../../../../shared/constants.ts';
+import { Flag, type SelfState } from '../../../../shared/protocol.ts';
+import { clamp } from '../../engine/math.ts';
+import type { Aim } from '../../game/threat.ts';
+import { t } from '../../i18n/index.ts';
+import { HEX, h, hexSvg, html, keycap, show } from '../dom.ts';
+import { hasFlag } from '../player-state.ts';
+import type { HudContext } from './context.ts';
+
+/** How long the praise for a dodge stays. */
+const DODGED_SECONDS = 2.4;
+/** Size of the closing cell at the start of the attack; it ends at 1. */
+const START_SCALE = 2.7;
+const SCALE_RANGE = 1.7;
+
+export class EvadeWarning {
+  root!: HTMLElement;
+  private readonly context: HudContext;
+  private ring!: HTMLElement;
+  private label!: HTMLElement;
+  /** Seconds left for the praise after a dodge. */
+  private dodgedFor = 0;
+
+  constructor(context: HudContext) {
+    this.context = context;
+  }
+
+  build() {
+    this.label = h('b', 'sh');
+    this.ring = h('span', 'er');
+    this.ring.innerHTML = hexSvg(`<path class="o" d="${HEX}"/><path class="c" d="${HEX}"/>`);
+    this.root = h('div', 'evade', {}, this.ring, this.label);
+  }
+
+  praiseDodge() {
+    this.dodgedFor = DODGED_SECONDS;
+  }
+
+  endPraise() {
+    this.dodgedFor = 0;
+  }
+
+  update(self: SelfState, dt: number) {
+    const { aim } = this.context.game.threats;
+    const canAct = self.hp > 0 && self.mode !== Mode.held;
+    if (this.dodgedFor > 0) this.dodgedFor -= dt;
+    const isVisible = canAct && (!!aim || this.dodgedFor > 0);
+    show(this.root, isVisible);
+    this.context.root.classList.toggle('aiming', !!aim && isVisible);
+    if (!isVisible) return;
+    this.moveToBee();
+    if (aim) this.showAttack(aim, self);
+    else this.showPraise();
+  }
+
+  private showPraise() {
+    this.root.className = 'evade slip';
+    html(this.label, t('play.dodged'));
+  }
+
+  private moveToBee() {
+    const { game } = this.context;
+    const bee = game.pred.view;
+    const point = game.project(bee.x, bee.y, bee.z);
+    const x = point ? point[0] : game.view.w / 2;
+    const y = point ? point[1] : game.view.h * 0.55;
+    this.root.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  }
+
+  private showAttack(aim: Aim, self: SelfState) {
+    const progress = clamp(aim.t / aim.s);
+    const secondsLeft = aim.s - aim.t;
+    const canDash = hasFlag(self, Flag.dash) && this.context.game.pred.body.dash <= 0;
+    this.root.className = `evade${secondsLeft < DASH.safe ? ' now' : ''}${canDash ? '' : ' no'}`;
+    this.ring.style.setProperty('--z', (START_SCALE - SCALE_RANGE * progress).toFixed(3));
+    html(this.label, canDash ? `${keycap('dash')} ${t('actions.evade')}` : t('actions.getAway'));
+  }
+}

@@ -1,0 +1,22 @@
+/* The logo. */
+
+.logo {
+  display: block;
+  overflow: visible;
+  fill: none;
+  stroke: var(--cream);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.logo .o {
+  stroke: var(--honey);
+}
+.logo .lq {
+  fill: var(--honey);
+  stroke: none;
+  opacity: 0.5;
+  transform-origin: 50% 100%;
+  transform: translateY(calc((1 - var(--p, 1)) * 42px));
+  transition: transform 0.5s var(--ease);
+}

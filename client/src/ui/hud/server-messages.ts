@@ -1,0 +1,86 @@
+import type { Duty } from '../../game/guide.ts';
+import type { Colony } from '../../game/session.ts';
+import type { Offer } from '../choice.ts';
+import type { DoneMessage } from './task-card.ts';
+
+/** Flags are sent as 1, or 0 or nothing. */
+type Bit = 0 | 1 | undefined;
+/** `by` is the name of the other bee; it can be empty. */
+interface FromBee {
+  by?: string;
+}
+
+/** The messages of the server that the HUD shows. Short names save bandwidth. */
+export interface ServerMessages {
+  // ---- tasks ----
+  /** Tasks to choose from. l: the tasks, cur: index of the current one, s: seconds. */
+  offer: { l: Offer[]; cur: number; s: number };
+  duty: Duty;
+  done: DoneMessage;
+  /** Too slow for a race. */
+  late: object;
+  calm: object;
+  /** A timed press. q: grade, n: good ones in a row. */
+  work: { q: number; n: number };
+
+  // ---- mastery ----
+  /** Abilities to choose from. l: their names, n: how many may be chosen. */
+  perk: { l: string[]; n: number };
+  perked: object;
+  level: { job: string; lv: number };
+  me: { perks?: string[]; trait?: string };
+
+  // ---- fight ----
+  /** The player was hurt. d: damage, c: cause, x and z: where it came from. */
+  hurt: { d: number; c: string; x: number; z: number };
+  /** The player hit. d: damage, hp: health left in percent, end: the enemy is beaten. */
+  hit: { id: number; d: number; hp?: number; end?: Bit; crit?: Bit };
+  /** An animal was beaten. k: its kind, own: by the player alone. */
+  slain: { k: number; own: Bit; xp: number };
+  aim: object;
+  dodge: object;
+  grabbed: object;
+  alarm: object;
+  frog: object;
+  hunt: object;
+  /** w: 2 when the bird attacks, otherwise it only watches. */
+  bird: { w: number };
+  /** on: 2 when the player is caught. */
+  web: { on: number };
+  ballkill: object;
+
+  // ---- colony ----
+  /** An event of the colony. k: name, n: progress, s: seconds left. */
+  event: { k: string; n: number; goal: number; s: number; zone?: number; fresh?: number };
+  /** An event ended. mine: the player had a share, lost: honey that was stolen. */
+  evend: { k: string; ok: Bit; mine: Bit; lost?: number };
+  colony: { e: string };
+  col: Colony;
+  /** State of the hazards when the player joins. */
+  hz: { spray: Bit };
+  /** s: seconds until the gardener begins. */
+  spray: { on: Bit; s?: number };
+
+  // ---- other bees ----
+  groomed: FromBee;
+  fed: FromBee;
+  ask: FromBee & { id: number };
+  /** Another bee dances. sp: flower, k: round of the dance. */
+  dance: FromBee & { x: number; z: number; sp: number; k: number };
+  nodance: object;
+  danceroom: object;
+  followers: { n: number };
+  sos: FromBee & { id: number };
+  saved: FromBee;
+  rescued: FromBee;
+  /** n: how many bees come to help. */
+  coming: { n: number };
+  bornfrom: FromBee;
+  raised: FromBee;
+  friend: FromBee;
+  /** k: position of the signal in SIG. */
+  sig: { id: number; k: number };
+
+  /** A new life begins. */
+  welcome: object;
+}

@@ -1,0 +1,37 @@
+/* The layer over the running game, with the shade at its upper and lower edge. */
+
+#hud {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 0.35s;
+}
+#hud.off {
+  opacity: 0;
+}
+#hud::before,
+#hud::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+#hud::before {
+  top: 0;
+  height: 132px;
+  background: linear-gradient(rgb(14 9 2 / 0.5), rgb(14 9 2 / 0.2) 52%, transparent);
+}
+#hud::after {
+  bottom: 0;
+  height: 118px;
+  background: linear-gradient(transparent, rgb(14 9 2 / 0.2) 48%, rgb(14 9 2 / 0.44));
+  z-index: -1;
+}
+.sh {
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 0.72),
+    0 0 12px rgb(0 0 0 / 0.42);
+}

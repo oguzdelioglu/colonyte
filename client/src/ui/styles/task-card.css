@@ -1,0 +1,150 @@
+/* The card of the current duty or task. */
+
+.duty {
+  --h: var(--honey);
+  position: absolute;
+  left: var(--sl);
+  top: var(--st);
+  width: clamp(264px, 28.5vw, 340px);
+  display: grid;
+  grid-template-columns: 38px 1fr auto;
+  align-items: center;
+  gap: 7px 12px;
+  padding: 11px 16px 11px 12px;
+  background: var(--ink-a);
+  border-radius: 10px;
+  border-top-left-radius: 3px;
+  transition:
+    opacity 0.3s,
+    background 0.3s;
+}
+.duty::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--h);
+  border-radius: 3px;
+}
+.duty .di {
+  position: relative;
+  width: 38px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+}
+.duty .di svg.h {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.duty .di .f {
+  fill: rgb(245 179 53 / 0.18);
+  stroke: var(--h);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.duty .di .ic {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  color: var(--h);
+}
+.duty .les {
+  display: block;
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--pollen);
+  font-weight: 500;
+}
+.duty.hot {
+  --h: var(--danger);
+  background: rgb(70 20 8 / 0.8);
+  animation: alarm 1.1s ease-in-out infinite;
+}
+.duty.hot .les {
+  color: #ffb39c;
+}
+.duty.hot .n {
+  color: #ffb39c;
+}
+.duty .far {
+  white-space: nowrap;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: rgb(245 179 53 / 0.2);
+  color: var(--pollen);
+  font-weight: 600;
+  font-size: 12.5px;
+}
+.duty .far:empty {
+  display: none;
+}
+.duty .skip {
+  grid-column: 1 / -1;
+  justify-self: start;
+  pointer-events: auto;
+  font-size: 12.5px;
+  color: var(--soft);
+  min-height: 22px;
+}
+.duty .skip .ti {
+  display: none;
+}
+.duty.noskip .skip {
+  display: none;
+}
+.duty h2 {
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 600;
+}
+.duty p {
+  grid-column: 1 / -1;
+  font-size: 14.5px;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--cream);
+  text-wrap: pretty;
+}
+.duty .n {
+  font-weight: 600;
+  color: var(--pollen);
+  align-self: center;
+}
+.duty .bar {
+  grid-column: 1 / -1;
+  margin-top: 0;
+  height: 6px;
+  background: rgb(255 244 217 / 0.16);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.duty .bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: 0 0;
+  transform: scaleX(var(--v, 0));
+  background: var(--honey);
+  border-radius: 3px;
+  transition: transform 0.3s;
+}
+.duty.on {
+  animation: slide 0.5s var(--ease);
+}
+.duty .n.on {
+  animation: pop 0.5s var(--ease);
+}
+.duty.ok {
+  background: rgb(116 74 8 / 0.86);
+}
+.duty.ok h2::before {
+  content: '✓ ';
+  color: var(--pollen);
+}

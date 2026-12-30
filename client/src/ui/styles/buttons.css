@@ -1,0 +1,81 @@
+/* Buttons. Their ends are cut at the angle of a honeycomb cell (60 degrees). */
+
+.btn {
+  --c: 13px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 9px 26px;
+  font-weight: 550;
+  color: var(--cream);
+  background: rgb(255 244 217 / 0.11);
+  clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% 50%, calc(100% - var(--c)) 100%, var(--c) 100%, 0 50%);
+  transition:
+    background 0.18s,
+    color 0.18s,
+    transform 0.12s;
+}
+.btn:hover {
+  background: rgb(255 244 217 / 0.2);
+}
+.btn:active {
+  transform: translateY(1px) scale(0.985);
+}
+.btn:focus-visible {
+  outline-offset: -5px;
+}
+.btn .ic {
+  width: 18px;
+  height: 18px;
+}
+.btn.go {
+  --c: 17px;
+  min-height: 58px;
+  padding: 12px 40px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  color: #2a1604;
+  background: linear-gradient(180deg, #ffdc7c, #f5b335 52%, #e79a1d);
+}
+.btn.go:hover {
+  background: linear-gradient(180deg, #ffe597, #fabf45 52%, #efa526);
+}
+.btn.go:focus-visible {
+  outline-color: var(--ink);
+}
+.btn.go.wait {
+  background: linear-gradient(90deg, #f5b335 var(--p, 0%), #6b4a16 var(--p, 0%));
+  color: var(--cream);
+  cursor: progress;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.btn.quiet {
+  background: none;
+  color: var(--soft);
+  padding: 9px 14px;
+}
+.btn.quiet:hover {
+  color: var(--cream);
+  background: rgb(255 244 217 / 0.1);
+}
+.btn[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+.link {
+  color: var(--soft);
+  text-decoration: underline;
+  text-decoration-color: rgb(255 244 217 / 0.34);
+  text-underline-offset: 4px;
+  min-height: 32px;
+}
+.link:hover {
+  color: var(--cream);
+  text-decoration-color: currentColor;
+}

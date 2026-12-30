@@ -1,0 +1,47 @@
+/* The pheromone wheel. */
+
+.wheel {
+  position: fixed;
+  inset: 0;
+  z-index: 22;
+  background: radial-gradient(circle, rgb(12 9 3 / 0.62), rgb(12 9 3 / 0.2) 60%, transparent);
+  animation: fade 0.14s;
+}
+.wheel button {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 112px;
+  height: 129px;
+  margin: -64.5px -56px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 5px;
+  padding: 0 13px;
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 600;
+  text-align: center;
+  background: var(--ink-b);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  transition: background 0.1s;
+}
+.wheel button .ic {
+  width: 27px;
+  height: 27px;
+  color: var(--honey);
+}
+.wheel button small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--soft);
+}
+.wheel button.on {
+  background: var(--honey);
+  color: var(--ink);
+}
+.wheel button.on .ic,
+.wheel button.on small {
+  color: var(--ink);
+}

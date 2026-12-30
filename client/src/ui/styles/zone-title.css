@@ -1,0 +1,63 @@
+/* The title of a zone, and the cells that show its risk. */
+
+.ground {
+  position: absolute;
+  left: 50%;
+  top: 21%;
+  transform: translateX(-50%);
+  text-align: center;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  animation: fade 0.5s;
+  transition: opacity 0.4s;
+}
+.ground.bye {
+  opacity: 0;
+}
+.ground h3 {
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.ground p {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.ground .ic {
+  width: 19px;
+  height: 19px;
+  color: #ffc2ae;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.7));
+}
+.pips {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: -1px;
+}
+.pips svg {
+  width: 11px;
+  height: 12.7px;
+  overflow: visible;
+}
+.pips path {
+  fill: rgb(23 16 7 / 0.5);
+  stroke: rgb(255 244 217 / 0.55);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.pips.r1 svg:nth-child(1) path {
+  fill: var(--leaf);
+  stroke: var(--leaf);
+}
+.pips.r2 svg:nth-child(-n + 2) path {
+  fill: var(--pollen);
+  stroke: var(--pollen);
+}
+.pips.r3 path {
+  fill: var(--danger);
+  stroke: var(--danger);
+}

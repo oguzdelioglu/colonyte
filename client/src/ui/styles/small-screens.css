@@ -1,0 +1,94 @@
+/* Changes for small screens and for upright screens. */
+
+@media (max-height: 500px) and (min-aspect-ratio: 1 / 1) {
+  .sheet {
+    width: min(640px, 100%);
+  }
+  .sheet .list {
+    grid-template-columns: 1fr 1fr;
+  }
+  .sheet .list .go {
+    grid-column: 1 / -1;
+  }
+}
+.touch .choice {
+  width: min(300px, 38vw);
+}
+.panel-on .choice {
+  display: none;
+}
+@media (max-aspect-ratio: 1 / 1) {
+  .choice,
+  .touch .choice {
+    left: 50%;
+    right: auto;
+    width: min(430px, 94vw);
+    transform: translateX(-50%);
+    top: calc(var(--st) + 256px + var(--ev, 0px));
+    gap: 5px;
+    animation: fade 0.3s;
+  }
+  .choice .cl {
+    gap: 4px;
+  }
+  .cc {
+    min-height: 44px;
+    padding: 4px 12px 5px 9px;
+  }
+  .cc .di {
+    width: 27px;
+    height: 31px;
+  }
+  .evt {
+    top: calc(var(--st) + 256px);
+    font-size: 13px;
+  }
+  .ground {
+    top: 38%;
+  }
+  .ground h3 {
+    font-size: 21px;
+  }
+  .choice:not([hidden]) ~ .toasts {
+    top: calc(var(--st) + 446px);
+  }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1 / 1) {
+  .evt {
+    top: calc(var(--st) + 40px);
+    left: 57.5%;
+    font-size: 12.5px;
+    padding: 4px 12px 6px;
+  }
+  .has-ev {
+    --ev: 38px;
+  }
+  .choice,
+  .touch .choice {
+    top: calc(var(--st) + 98px);
+    right: auto;
+    left: var(--sl);
+    width: min(290px, 34vw);
+    gap: 4px;
+  }
+  .choice .cl {
+    gap: 3px;
+  }
+  .cc {
+    min-height: 40px;
+    padding: 2px 10px;
+  }
+  .cc .di {
+    width: 24px;
+    height: 28px;
+  }
+  .cc b {
+    font-size: 13.5px;
+  }
+  .cc span {
+    font-size: 12px;
+  }
+  .ground {
+    top: 30%;
+  }
+}

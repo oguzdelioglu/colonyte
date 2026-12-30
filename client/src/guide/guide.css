@@ -1,4 +1,9 @@
-/* COLONYTE rehberi. Oyunun renkleri ve petek açısı; uzun okumaya göre ayarlı. */
+/*
+ * The styles of the player guide.
+ * It uses the colors and the honeycomb angle of the game, adjusted for long reading.
+ */
+
+/* Fonts */
 @font-face {
   font-family: Rubik;
   src: url(/fonts/rubik-latin.woff2) format('woff2');
@@ -15,6 +20,8 @@
   font-display: swap;
   unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB;
 }
+
+/* Tokens */
 :root {
   --bg: #14160b;
   --deep: #0d0f06;
@@ -32,6 +39,8 @@
   --ease: cubic-bezier(0.22, 0.9, 0.3, 1);
   color-scheme: dark;
 }
+
+/* Reset */
 * {
   box-sizing: border-box;
 }
@@ -91,6 +100,8 @@ input {
   outline-offset: 3px;
   border-radius: 3px;
 }
+
+/* Shared parts: hidden text, icons, logo, key caps, buttons */
 .sr {
   position: absolute;
   width: 1px;
@@ -221,7 +232,7 @@ kbd {
   text-decoration-color: currentColor;
 }
 
-/* ---- üst çubuk ---- */
+/* Top bar */
 :root {
   --side: max(var(--gap), calc((100vw - 1330px) / 2 + var(--gap)));
 }
@@ -262,6 +273,8 @@ kbd {
 .find input::placeholder {
   color: var(--soft);
 }
+
+/* Search results */
 #hits {
   position: absolute;
   top: 50px;
@@ -336,7 +349,7 @@ kbd {
   white-space: nowrap;
 }
 
-/* ---- kapak ---- */
+/* Cover */
 .hero {
   position: relative;
   height: min(62vh, 560px);
@@ -378,7 +391,7 @@ kbd {
   text-wrap: pretty;
 }
 
-/* ---- gövde ---- */
+/* Body */
 .page {
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
@@ -387,6 +400,8 @@ kbd {
   margin: 0 auto;
   padding: 0 max(var(--gap), env(safe-area-inset-right)) 0 max(var(--gap), env(safe-area-inset-left));
 }
+
+/* Contents */
 #toc {
   position: sticky;
   top: 68px;
@@ -425,6 +440,8 @@ kbd {
   background: rgb(245 179 53 / 0.17);
   font-weight: 550;
 }
+
+/* Chapters */
 main {
   padding: 24px 0 80px;
 }
@@ -501,6 +518,8 @@ figure > img {
   border-radius: 12px;
   width: 100%;
 }
+
+/* Numbered steps */
 .steps {
   counter-reset: s;
   display: grid;
@@ -538,7 +557,7 @@ figure > img {
   color: var(--ink);
 }
 
-/* ---- tablo ---- */
+/* Tables */
 .scroll {
   overflow-x: auto;
   margin-top: 20px;
@@ -598,6 +617,8 @@ th:last-child {
 .num td {
   font-variant-numeric: tabular-nums;
 }
+
+/* Risk cells and facts */
 .risk {
   display: inline-flex;
   align-items: center;
@@ -644,7 +665,7 @@ th:last-child {
   color: var(--soft);
 }
 
-/* ---- ekran, ömür, yıl ---- */
+/* Picture of the screen, life span, year */
 .shot {
   position: relative;
 }
@@ -750,7 +771,7 @@ th:last-child {
   min-width: 112px;
 }
 
-/* ---- harita, takvim ---- */
+/* Map and calendar */
 .map svg {
   width: 100%;
   height: auto;
@@ -930,7 +951,7 @@ th:last-child {
   --c: var(--pollen);
 }
 
-/* ---- bölge, canlı, yetenek ---- */
+/* Zones, creatures, abilities */
 .zones,
 .beasts {
   display: grid;
@@ -1016,6 +1037,8 @@ th:last-child {
   gap: 32px;
   align-items: center;
 }
+
+/* Dance of the bees */
 .wag {
   width: 100%;
   fill: none;
@@ -1041,6 +1064,8 @@ th:last-child {
     sans-serif;
   text-anchor: middle;
 }
+
+/* Signals */
 .sig {
   display: flex;
   flex-wrap: wrap;
@@ -1059,6 +1084,8 @@ th:last-child {
 .sig b {
   font-weight: 500;
 }
+
+/* Questions and answers */
 details {
   border-top: 1px solid var(--line);
 }
@@ -1101,6 +1128,8 @@ details p {
   align-items: center;
   gap: 14px 26px;
 }
+
+/* Footer */
 footer {
   display: grid;
   justify-items: center;
@@ -1110,6 +1139,8 @@ footer {
   text-align: center;
   color: var(--soft);
 }
+
+/* Mark of a chapter that the search opened */
 .lit {
   animation: lit 2.4s var(--ease);
 }
@@ -1121,6 +1152,7 @@ footer {
   }
 }
 
+/* Small screens */
 @media (max-width: 980px) {
   html {
     scroll-padding-top: 78px;
@@ -1175,6 +1207,8 @@ footer {
     scroll-margin-top: 40px;
   }
 }
+
+/* Phones */
 @media (max-width: 640px) {
   body {
     font-size: 16.5px;
@@ -1333,6 +1367,8 @@ footer {
     scale: 1;
   }
 }
+
+/* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -1342,6 +1378,8 @@ footer {
     outline: 3px solid var(--honey);
   }
 }
+
+/* Print */
 @media print {
   .top,
   #toc,

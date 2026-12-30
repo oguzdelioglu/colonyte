@@ -1,0 +1,250 @@
+/* Marks over enemies, hit numbers, and the direction of danger. */
+
+.foes {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.th {
+  --k: var(--danger);
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  will-change: transform;
+}
+.th > div {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  transform: translate(-50%, -100%);
+}
+.th .d {
+  position: relative;
+  width: 30px;
+  height: 35px;
+  display: grid;
+  place-items: center;
+}
+.th .d svg.h {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.th .f {
+  fill: rgb(74 18 6 / 0.88);
+  stroke: var(--k);
+  stroke-width: 3.6;
+  stroke-linejoin: round;
+}
+.th .d .ic {
+  position: relative;
+  width: 19px;
+  height: 19px;
+  color: #ffd0bd;
+}
+.th .l {
+  color: #ffc2ae;
+}
+.th .fa {
+  color: #ffd9cc;
+}
+.th.far {
+  opacity: 0.82;
+}
+.th.far .d {
+  width: 23px;
+  height: 26px;
+}
+.th.far .d .ic {
+  width: 14px;
+  height: 14px;
+}
+
+/* An enemy that attacks */
+.th.hot .d {
+  width: 40px;
+  height: 46px;
+  animation: beat 0.55s ease-in-out infinite;
+}
+.th.hot .d .ic {
+  width: 25px;
+  height: 25px;
+  color: #fff;
+}
+.th.hot .f {
+  fill: #d8401d;
+  stroke: #ffd0bd;
+}
+.th.hot .l {
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: #c23a19;
+  color: #fff;
+  text-shadow: none;
+  font-size: 13px;
+}
+.th.hot {
+  z-index: 2;
+  font-size: 14px;
+}
+
+/* Locked targets, webs and bees */
+.th.lock .f {
+  stroke: #fff1c4;
+}
+.th.web .f {
+  stroke: #cdbfae;
+  fill: rgb(40 32 24 / 0.86);
+}
+.th.web .d .ic {
+  color: #efe6d8;
+}
+.th.bee {
+  --k: var(--honey);
+}
+.th.bee .f {
+  fill: rgb(50 32 4 / 0.8);
+}
+.th.bee .d {
+  width: 22px;
+  height: 25px;
+}
+.th.bee .d .ic {
+  width: 12px;
+  height: 12px;
+  color: var(--pollen);
+}
+.th.bee.lock .d {
+  width: 32px;
+  height: 37px;
+}
+.th.bee.lock .d .ic {
+  width: 18px;
+  height: 18px;
+}
+
+/* Arrow and health bar */
+.th .ar {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+.th .ar::after {
+  content: '';
+  position: absolute;
+  left: 24px;
+  top: -8px;
+  border: 8px solid transparent;
+  border-left: 12px solid var(--k);
+  border-right: 0;
+}
+.th.hot .ar::after {
+  left: 29px;
+  top: -10px;
+  border-width: 10px 0 10px 15px;
+  border-left-color: #ff6a45;
+}
+.th .hb {
+  width: 58px;
+  height: 7px;
+  background: rgb(20 8 3 / 0.84);
+  border-radius: 4px;
+  padding: 1.5px;
+}
+.th .hb i {
+  display: block;
+  height: 100%;
+  transform-origin: 0 0;
+  transform: scaleX(var(--v, 1));
+  background: #ff6a45;
+  border-radius: 3px;
+  transition: transform 0.18s;
+}
+
+/* Hit numbers */
+.num {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: -14px 0 0 -14px;
+  min-width: 28px;
+  text-align: center;
+  font-size: 21px;
+  font-weight: 750;
+  color: #fff1c4;
+  -webkit-text-stroke: 3.5px rgb(60 20 4 / 0.85);
+  paint-order: stroke fill;
+  will-change: transform, opacity;
+}
+.num.kill {
+  font-size: 31px;
+  color: #ffd76a;
+}
+.num.me {
+  color: #ff7a57;
+  font-size: 24px;
+}
+.peril {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 96vmin;
+  height: 96vmin;
+  margin: -48vmin;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(239 62 28 / 0.62), rgb(239 62 28 / 0.2) 56%, transparent);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+/* Hunter and prey marks. */
+.th.meek {
+  --k: var(--pollen);
+}
+.th.meek .f {
+  fill: rgb(70 46 6 / 0.86);
+}
+.th.meek .d .ic {
+  color: #ffe6a3;
+}
+.th.meek .l,
+.th.meek .fa {
+  color: #ffe6a3;
+}
+.th.aim .d {
+  width: 46px;
+  height: 53px;
+  animation: beat 0.22s ease-in-out infinite;
+}
+.th.aim .f {
+  fill: #fff1c4;
+  stroke: var(--danger);
+}
+.th.aim .d .ic {
+  width: 29px;
+  height: 29px;
+  color: #c22c0c;
+}
+.th.aim .l {
+  padding: 2px 9px;
+  border-radius: 5px;
+  background: #fff1c4;
+  color: #8d1f07;
+  text-shadow: none;
+  font-size: 13.5px;
+}
+.th.aim {
+  z-index: 3;
+}
+.num.crit {
+  font-size: 36px;
+  color: #fff;
+  -webkit-text-stroke-color: #b0350f;
+}

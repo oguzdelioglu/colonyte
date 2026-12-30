@@ -1,0 +1,63 @@
+/* The strip of the current colony event. */
+
+.evt {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--st) + 48px);
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto auto auto auto;
+  align-items: center;
+  gap: 3px 10px;
+  padding: 6px 14px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: rgb(44 54 10 / 0.82);
+  border-radius: 8px;
+  animation: drop 0.4s var(--ease);
+}
+.evt .ic {
+  width: 19px;
+  height: 19px;
+  color: var(--leaf);
+}
+.evt .n {
+  color: #e6f4b4;
+}
+.evt .s {
+  font-weight: 500;
+  color: var(--soft);
+  min-width: 3ch;
+}
+.evt .bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 244 217 / 0.16);
+  overflow: hidden;
+}
+.evt .bar i {
+  display: block;
+  height: 100%;
+  transform-origin: 0 0;
+  transform: scaleX(var(--v, 0));
+  background: var(--leaf);
+  transition: transform 0.3s;
+}
+.evt.rush .s {
+  color: #ffb39c;
+}
+.has-ev {
+  --ev: 46px;
+}
+.fest.f-event .f {
+  fill: var(--leaf);
+  stroke: #f0f9cf;
+}
+.fest.f-event .g {
+  stroke: var(--leaf);
+}
+.fest.f-event .ft small {
+  color: var(--leaf);
+}

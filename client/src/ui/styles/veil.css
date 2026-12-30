@@ -1,0 +1,22 @@
+/* The veil that covers the scene while the place changes. */
+
+#veil {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 46%, #241505, #0b0702 78%);
+  transition: opacity 0.7s;
+  pointer-events: none;
+  opacity: 0;
+}
+#veil.on {
+  opacity: 1;
+  pointer-events: auto;
+  transition-duration: 0.18s;
+}
+#veil p {
+  font-size: 16px;
+  color: var(--soft);
+}
