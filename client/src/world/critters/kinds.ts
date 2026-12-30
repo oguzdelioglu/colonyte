@@ -1,0 +1,58 @@
+// All kinds of animals: mesh, look of the skin and pose.
+import { Kind } from '../../../../shared/constants.ts';
+import { ant } from '../critter-mesh/ant.ts';
+import { bird } from '../critter-mesh/bird.ts';
+import { crab } from '../critter-mesh/crab.ts';
+import { crumb } from '../critter-mesh/crumb.ts';
+import { dragonfly } from '../critter-mesh/dragonfly.ts';
+import { frog } from '../critter-mesh/frog.ts';
+import { grub } from '../critter-mesh/grub.ts';
+import { lizard } from '../critter-mesh/lizard.ts';
+import { mantis } from '../critter-mesh/mantis.ts';
+import { moth } from '../critter-mesh/moth.ts';
+import { spider } from '../critter-mesh/spider.ts';
+import type { Model, Skin } from '../critter-mesh/types.ts';
+import type { Place } from './beast.ts';
+import type { Poser } from './poser.ts';
+import { poseAnt } from './poses/ant.ts';
+import { poseBird } from './poses/bird.ts';
+import { poseCrab } from './poses/crab.ts';
+import { poseDragonfly } from './poses/dragonfly.ts';
+import { poseFrog } from './poses/frog.ts';
+import { poseGrub } from './poses/grub.ts';
+import { poseLizard } from './poses/lizard.ts';
+import { poseMantis } from './poses/mantis.ts';
+import { poseMoth } from './poses/moth.ts';
+import { poseSpider } from './poses/spider.ts';
+
+/** Not an animal: the rubbish that a bee carries is drawn in the same way. */
+export const CRUMB = 13;
+
+export interface CritterKind {
+  build: (detail: number) => Model & { wing?: Skin };
+  /** uK in the shader: frequency of the texture, bumpiness, fuzz, translucency */
+  surface: [number, number, number, number];
+  pose: (poser: Poser, prey: Place | null) => void;
+}
+
+const poseCrumb = (poser: Poser) => {
+  poser.bone(0, poser.stand(1, 1));
+};
+
+/** By number of the kind, beginning with the spider. */
+export const CRITTER_KINDS: CritterKind[] = [
+  { build: spider, surface: [0.55, 0.5, 1.6, 0.15], pose: poseSpider },
+  { build: frog, surface: [0.2, 0.22, 0.25, 0.1], pose: poseFrog },
+  { build: bird, surface: [0.09, 0.34, 0.7, 0.35], pose: poseBird },
+  { build: crab, surface: [0.7, 0.2, 0.5, 0.35], pose: poseCrab },
+  { build: mantis, surface: [0.3, 0.22, 0.4, 0.3], pose: poseMantis },
+  { build: dragonfly, surface: [0.28, 0.2, 0.3, 0.1], pose: poseDragonfly },
+  { build: lizard, surface: [0.24, 0.5, 0.2, 0.08], pose: poseLizard },
+  { build: moth, surface: [0.7, 0.4, 1.4, 0.3], pose: poseMoth },
+  { build: ant, surface: [0.9, 0.25, 0.5, 0.05], pose: poseAnt },
+  { build: grub, surface: [0.5, 0.35, 0.9, 0.45], pose: poseGrub },
+  { build: crumb, surface: [0.8, 0.5, 0.3, 0.2], pose: poseCrumb },
+];
+
+/** Place of a kind in `CRITTER_KINDS`. */
+export const kindIndex = (kind: number) => kind - Kind.spider;
