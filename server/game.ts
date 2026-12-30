@@ -5,7 +5,7 @@ import { DT, hornetCap, type Job, Kind, MIN_BEES, SNAP_EVERY, TICK } from '../sh
 import type { SelfState } from '../shared/protocol.ts';
 import { Rng } from '../shared/rng.ts';
 import { calendar } from '../shared/seasons.ts';
-import { World } from '../shared/world.ts';
+import { Surface, World } from '../shared/world.ts';
 import { Acts } from './acts.ts';
 import type { Role } from './bots.ts';
 import type { Client } from './client.ts';
@@ -317,6 +317,7 @@ export class Game {
     sky.step(DT, this.now());
     if (tick % EVERY_SECOND === SEASON_OFFSET) this.world.setSeason(sky.calendar.season);
     this.flora.step(sky.calendar.season, sky.night, sky.rain);
+    this.reserveCells();
     for (const entity of [...this.entities]) if (!entity.gone) this.entityStep.step(entity);
     this.hazards.step(DT);
     this.wild.step(DT);
@@ -332,6 +333,14 @@ export class Game {
     }
     if (tick % SAVE_TICKS === SAVE_OFFSET) this.saveAll();
     if (this.clients.size) this.sendSnapshots();
+  }
+  /** Keeps the cells in front of the players free from bots and from the virtual workers of the colony. */
+  private reserveCells() {
+    const { reserved } = this.colony;
+    reserved.clear();
+    for (const { entity } of this.clients) {
+      if (entity?.hint && entity.body.tag === Surface.comb) reserved.set(entity.hintTarget, entity);
+    }
   }
   private stepColony() {
     const { colony, sky, nest } = this;

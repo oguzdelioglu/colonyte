@@ -194,3 +194,13 @@ test('a cell in front of a player is not taken by a bot before the player presse
   assert.equal(game.colony.type(cell), Cell.dirty);
   assert.equal(cellsCleaned(), 0);
 });
+
+test('the virtual workers of the colony leave the cell of a player alone', () => {
+  const { game, player, bee } = startCleaner(false);
+  const { colony } = game;
+  const cell = bee.hintTarget;
+  for (let i = 0; colony.count[Cell.dirty]! < 400; i++) if (i !== cell) colony.set(i, Cell.dirty);
+  advance(game, 60, [player]);
+  assert.ok(colony.count[Cell.dirty]! < 300, 'the virtual workers clean other cells');
+  assert.equal(colony.type(cell), Cell.dirty);
+});

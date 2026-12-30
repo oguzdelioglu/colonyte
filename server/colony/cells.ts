@@ -29,6 +29,8 @@ export class CombCells {
   time = 0;
   /** Cells whose change has not been sent yet. */
   dirtySet = new Set<number>();
+  /** Cells at which a player works or stands ready to, with the bee of the player. Nobody else changes them then. */
+  reserved = new Map<number, unknown>();
   protected rng: Rng;
   /** The cells of each type, in any order, and the place of each cell in its list. */
   private lists: Int32Array[] = [];
@@ -88,7 +90,7 @@ export class CombCells {
     this.listIndex[last] = index;
   }
 
-  /** The cell with the best score among `tries` random cells of the type; -1 = none. */
+  /** The cell with the best score among `tries` random cells of the type that no player uses; -1 = none. */
   pick(t: number, tries: number, score: (i: number) => number): number {
     const count = this.count[t]!;
     const list = this.lists[t]!;
@@ -97,7 +99,7 @@ export class CombCells {
     if (!count) return -1;
     for (let k = 0; k < tries; k++) {
       const cell = list[(this.rng.next() * count) | 0]!;
-      const cellScore = score(cell);
+      const cellScore = this.reserved.has(cell) ? UNSUITABLE : score(cell);
       if (cellScore > bestScore) {
         bestScore = cellScore;
         best = cell;

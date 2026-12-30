@@ -1,7 +1,7 @@
 // Work on the cells of the comb: find a suitable cell, walk there, hold the use key.
 import { cellSide } from '../../shared/comb.ts';
 import { Button } from '../../shared/constants.ts';
-import { CELLS_PER_SIDE, Surface } from '../../shared/world.ts';
+import { CELLS_PER_SIDE } from '../../shared/world.ts';
 import { UNSUITABLE } from '../colony/cells.ts';
 import type { Brain } from './brain.ts';
 
@@ -12,11 +12,8 @@ const allEqual: CellScore = () => 0;
 
 /** Whether a player works on the cell or stands ready to. Bots leave it alone then. */
 function isUsedByPlayer({ game, entity }: Brain, cell: number): boolean {
-  for (const { entity: player } of game.clients) {
-    if (!player?.hint || player === entity) continue;
-    if (player.body.tag === Surface.comb && player.hintTarget === cell) return true;
-  }
-  return false;
+  const player = game.colony.reserved.get(cell);
+  return player !== undefined && player !== entity;
 }
 
 /** A good cell of this type on the bot's own side of the comb, the near ones first; -1 = none. */
@@ -25,7 +22,7 @@ export function findCell(brain: Brain, cellType: number, score: CellScore = allE
   const { body } = brain.entity;
   const firstCell = brain.side * CELLS_PER_SIDE;
   return colony.pick(cellType, tries, (cell) => {
-    if (cell < firstCell || cell >= firstCell + CELLS_PER_SIDE || isUsedByPlayer(brain, cell)) return UNSUITABLE;
+    if (cell < firstCell || cell >= firstCell + CELLS_PER_SIDE) return UNSUITABLE;
     world.cell(cell, cellPosition);
     return score(cell) - Math.hypot(cellPosition[1]! - body.y, cellPosition[2]! - body.z) * 0.35;
   });

@@ -113,7 +113,7 @@ export class Colony extends CombCells {
     for (let k = 0; k < visits; k++) {
       const cell = this.nextCell;
       this.nextCell = (cell + 1) % CELLS;
-      this.visitCell(cell, nursing, heatStress, coldStress);
+      if (!this.reserved.has(cell)) this.visitCell(cell, nursing, heatStress, coldStress);
     }
   }
 
