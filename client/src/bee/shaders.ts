@@ -51,7 +51,7 @@ void main(){vec4 a,b,c;boneAt(iRow,aSkin,a,b,c);vec3 q=aPos;
 }`;
 
 export const BODY_F = SKIN + PBR + ATLAS + `
-uniform vec4 uMat[12];uniform vec2 uBump[12];uniform sampler2DArray uBumpTex;uniform sampler2D uEnv,uEnvHive;uniform int uDouble,uPollenMat;
+uniform vec4 uMat[12];uniform vec2 uBump[12];uniform sampler2DArray uBumpTex;uniform sampler2D uEnv,uEnvHive;uniform int uDouble,uPollenMat;uniform vec4 uFur;/* rgb ortalama kürk rengi, a uzak LOD'da boyama oranı */
 in vec3 vP,vN,vC,vL;in vec2 vU;flat in int vM;flat in int vRow;layout(location=0)out vec4 o;
 #ifdef GOLDEN
 ${GOLDEN_SHADOW_F}
@@ -66,7 +66,9 @@ vec3 refl(vec3 V,vec3 N,float r){vec3 R=normalize(mix(reflect(-V,N),N,r*r));retu
 void main(){float face=gl_FrontFacing?1.:-1.;vec3 N=normalize(vN);if(uDouble==1)N*=face;vec3 N0=N;vec4 M=uMat[vM];vec2 B=uBump[vM];vec3 alb=vC;float rough=M.x,coat=M.y,coatR=M.z;
 #ifndef GOLDEN
  vec4 pb=bt(P_BODY,vRow),pt=bt(P_TINT,vRow),pd=bt(P_DUST,vRow),pk=bt(P_BASKET,vRow),pm=bt(P_MISC,vRow);
- if(vM==uPollenMat){alb=mix(alb,pk.yzw*(.55+.9*vC.r),pk.x);}else{alb*=pt.rgb;alb=mix(alb,alb*.55+vec3(.004,.002,.001),pb.z*.6);
+ if(vM==uPollenMat){alb=mix(alb,pk.yzw*(.30+1.0*vC.r),pk.x);}else{
+  if(uFur.a>0.&&(vM==0||vM==3)){float fk=uFur.a*(.55+.75*hv(vL*31.));alb=mix(alb,uFur.rgb*(1.-.5*pb.z),fk*(vM==0?1.:.6));rough=mix(rough,.9,fk);coat*=1.-fk;}
+  alb*=pt.rgb;alb=mix(alb,alb*.55+vec3(.004,.002,.001),pb.z*.6);
   float dn=smoothstep(.55,.9,hv(vL*46.)+pd.w*.55-.25*step(.0,-pd.w+.01));alb=mix(alb,pd.rgb*.75,dn*pd.w*.8);rough=mix(rough,.95,dn*pd.w);}
  rough=mix(rough,.16,pb.w*.7);coat=mix(coat,1.,pb.w*.8);
 #endif
@@ -151,14 +153,18 @@ void main(){vec3 T=normalize(vT),N=normalize(vN),V=-normalize(vP);
 
 export const WING_V = SKIN + `
 layout(location=2)in vec2 aUv;layout(location=7)in ivec4 iW;/* satır, kanat (0..3), alt örnek, örnek sayısı */
-uniform vec3 uWingPos[4];uniform float uJit;
+uniform vec3 uWingPos[4];uniform float uJit;uniform vec3 uWingK;/* boy, en, katlanınca en */
 out vec2 vU;out vec3 vN,vP;out float vA;flat out int vHind;flat out float vWear;
 #ifndef GOLDEN
 flat out float vIn;
 #endif
 float S,Hi,Fold,Amp,Tilt,Ph;
 vec3 wpos(vec2 u){float sp=u.x,ch=u.y,ph=Ph-sp*sp*.42-ch*sp*.35;
- float L=mix(2.0,1.42,Hi),Cw=mix(.74,.58,Hi),x=(ch-mix(.33,.32,Hi))*Cw,z=sp*L;
+ float L=mix(2.0,1.42,Hi),Cw=mix(.74,.58,Hi);
+#ifndef GOLDEN
+ L*=uWingK.x;Cw*=mix(uWingK.y,uWingK.z,Fold);
+#endif
+ float x=(ch-mix(.33,.32,Hi))*Cw,z=sp*L;
  float cam=.05*sin(3.14159*ch)*sp+.012*sin(ch*26.)*(1.-sp)*sp*3.,y=cam;
  float pit=.18+.62*cos(ph)*(.35+.65*sp),sw=mix(.40,.66,Hi)+.20*cos(ph),fl=.52+.70*sin(ph);
 #ifndef GOLDEN
@@ -186,7 +192,7 @@ ${SHADOW}
 ${FOG}
 flat in float vIn;uniform sampler2D uEnv,uEnvHive;uniform vec3 uWingTint;
 vec3 env(vec3 d){return vIn>.5?envRead(uEnvHive,d,.45)*uEnvK.y:envRead(uEnv,d,.45)*uEnvK.x;}
-#define SUNK (vIn>.5?0.:sunShadow(vP,vec3(0.))*min(uSunCol.g*.33,1.3))
+#define SUNK (vIn>.5?0.:sunShadow(vP,vec3(0.))*min(uSunCol.g*.22,1.3))
 #define RIMK (vIn>.5?.35:min(uRimCol.g*.3,1.))
 #endif
 void main(){vec3 t=texture(uWing,vec3(vU,float(vHind))).rgb;float mem=smoothstep(.4,.6,t.b);if(mem+t.r<.02)discard;

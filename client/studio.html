@@ -1,4 +1,14 @@
 <!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><title>COLONYTE stüdyo</title><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<style>html,body{margin:0;height:100%;background:#0b1207;overflow:hidden;color:#f3ead2;font:14px/1.4 system-ui}canvas{display:block;width:100vw;height:100vh}</style></head>
-<body><canvas id="c"></canvas><script type="module" src="/src/studio.ts"></script></body></html>
+<html lang="tr"><head><meta charset="utf-8"><title>COLONYTE arı stüdyosu</title><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;background:#0b1207;overflow:hidden;color:#f6ecd2;font:500 13px/1.35 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}
+canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#p{position:fixed;left:12px;top:12px;bottom:12px;width:218px;overflow:auto;padding:14px;box-sizing:border-box;border-radius:16px;background:#120d06c9;backdrop-filter:blur(14px);box-shadow:0 0 0 1px #ffd98a22 inset}
+#p h1{font-size:15px;margin:0 0 2px}#p h2{font-size:11px;margin:14px 0 6px;color:#ffcf6e;font-weight:600}#p .g{display:flex;flex-wrap:wrap;gap:5px}
+button{all:unset;cursor:pointer;padding:7px 10px;border-radius:9px;background:#ffffff12;transition:background .15s}button:hover{background:#ffffff24}button.on{background:#ffc24a;color:#251403}button:focus-visible{outline:2px solid #ffc24a}
+#s{position:fixed;right:12px;top:12px;padding:10px 13px;border-radius:12px;background:#120d06c9;font-variant-numeric:tabular-nums;white-space:pre;text-align:right}
+.lb{position:fixed;transform:translate(-50%,0);padding:2px 8px;border-radius:8px;background:#120d06b0;font-size:12px;pointer-events:none;white-space:nowrap}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#0b1207}label{display:block;margin-top:6px}input[type=range]{width:100%;accent-color:#ffc24a}
+@media (max-width:700px){#p{top:auto;width:auto;right:12px;max-height:38vh}}
+</style></head>
+<body><canvas id="c"></canvas><div id="p" hidden></div><div id="s" hidden></div><div id="labels"></div><div id="load">Arı hazırlanıyor…</div><script type="module" src="/src/studio.ts"></script></body></html>

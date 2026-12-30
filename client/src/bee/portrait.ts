@@ -1,5 +1,5 @@
 // Mercek birikimli "fotoğraf" çizimi: orijinal draw(t, N, obturator). Açılış ekranı ve Yaşam Kartı bunu kullanır.
-import { gl, Program, target, bindTarget, fullscreen, resolveTarget, frame, caps, FULL, type Target } from '../engine/gl.ts';
+import { gl, Program, target, bindTarget, fullscreen, resolveTarget, frame, caps, FULL, editTex, type Target } from '../engine/gl.ts';
 import { V3, Color, TAU, mul, lookMat, frustum, ortho } from '../engine/math.ts';
 import { EnvMap } from '../engine/pmrem.ts';
 import { MEADOW_F, FINAL_F, ACCUM_F, STUDIO_SKY } from './shaders.ts';
@@ -25,7 +25,7 @@ export class Portrait {
     this.r = r; this.W = W; this.H = H; this.env = new EnvMap(STUDIO_SKY); this.env.bake();
     this.meadow = new Program('meadow', FULL, MEADOW_F); this.final = new Program('final', FULL, FINAL_F); this.accum = new Program('accum', FULL, ACCUM_F);
     this.back = target(W, H); this.scene = target(W, H, { depth: 'buffer', samples }); this.sum = target(W, H, { fmt: caps.floatColor && caps.floatBlend ? gl.RGBA32F : gl.RGBA16F });
-    const t = gl.createTexture()!; gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT32F, 2048, 2048);
+    const t = gl.createTexture()!; editTex(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT32F, 2048, 2048);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     const f = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.drawBuffers([gl.NONE]); this.shadow = { fbo: f, tex: t };
     this.lightVP = mul(ortho(-3, 3, 3, -3, 1, 16), lookMat(KEY, KEY.clone().scale(-1))) as number[]; this.lightTex = mul([0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0.5, 0.5, 0.5, 1], this.lightVP) as number[];

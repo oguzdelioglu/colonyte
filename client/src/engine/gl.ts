@@ -96,7 +96,7 @@ function bindTex(unit: number, target: number, t: WebGLTexture | null) {
   gl.bindTexture(target, t); texBound[unit] = t;
 }
 /** Doku oluşturma/güncelleme için ayrı birim: çizim durumunu bozmaz. */
-function editTex(target: number, t: WebGLTexture) { if (activeUnit !== 15) { gl.activeTexture(gl.TEXTURE15); activeUnit = 15; } gl.bindTexture(target, t); texBound[15] = t; }
+export function editTex(target: number, t: WebGLTexture) { if (activeUnit !== 15) { gl.activeTexture(gl.TEXTURE15); activeUnit = 15; } gl.bindTexture(target, t); texBound[15] = t; }
 
 // ---- köşe dizileri ----
 export interface Attr { data: ArrayBufferView | WebGLBuffer; size: number; type?: number; norm?: boolean; int?: boolean; div?: number; stride?: number; offset?: number }

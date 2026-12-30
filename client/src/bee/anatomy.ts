@@ -18,10 +18,11 @@ export function abdomenSkin(u: number, edges = SEG_EDGE): Skin {
   return [BONE.abd + s, BONE.abd + s, 0];
 }
 
-export interface BuildOpt { q: number; hair: number }
+export interface BuildOpt { q: number; hair: number; queen?: boolean }
 
-export function buildBee({ q, hair }: BuildOpt): BeeModel {
-  const B = new Builder(q, hair), { rnd, pick, seg } = B;
+export function buildBee({ q, hair, queen }: BuildOpt): BeeModel {
+  // Kraliçe aynı kalıptandır: uzun karın, daha çıplak sırt, kehribar tonlar.
+  const B = new Builder(q, hair), { rnd, pick, seg } = B, LEN = queen ? 2.85 : ABD_LEN;
   const thorax = B.material(0.5, 0.55, 0.28, 0.8, 1.2, 0), abdomen = B.material(0.48, 0.4, 0.34, 0.8, 0.8, 0), waistM = B.material(0.42, 0.55, 0.28, 0.8, 1.2, 0), headM = B.material(0.46, 0.55, 0.28, 0.8, 1.2, 0);
   const eyeM = B.material(0.34, 0.35, 0.22, 0.75, 5, 1), ocelli = B.material(0.08, 1, 0.28, 0.8, 0, 0), legM = B.material(0.38, 0.7, 0.28, 0.8, 1.2, 0), antM = B.material(0.6, 0.2, 0.28, 0.8, 1.2, 0), pollenM = B.material(0.92, 0, 0, 1, 3, 0);
   const HEAD = new V3(-0.8, -0.07, 0), ABD = new V3(0.56, -0.1, 0), O = new V3();
@@ -33,17 +34,17 @@ export function buildBee({ q, hair }: BuildOpt): BeeModel {
   thG.displace((v) => { const x = v.x, y = v.y; v.set(x * 0.6, y * 0.52 + 0.02, v.z * 0.52); v.y += 0.05 * sst(0.6, -0.4, Math.abs(x)) * sst(0, 1, y); const n = fbm(v.x * 9 + 5, v.y * 9, v.z * 9); v.scale(1 + 0.02 * (n - 0.5)); });
   B.color(thG, (_, k) => k.set(0x120b07)); B.add(thG, thorax, BONE.body);
   B.hairs(thG, 30000, O, BONE.body, (p) => {
-    const bald = sst(0.36, 0.14, Math.hypot(p.x - 0.04, p.z * 1.0)) * sst(0.35, 0.5, p.y); if (rnd() < bald * 0.8) return null; const under = sst(0.0, -0.45, p.y);
+    const bald = sst(queen ? 0.5 : 0.36, 0.14, Math.hypot(p.x - 0.04, p.z * 1.0)) * sst(queen ? 0.15 : 0.35, 0.5, p.y); if (rnd() < bald * 0.8) return null; const under = sst(0.0, -0.45, p.y);
     const l = lerp(0.19, 0.07, bald) * lerp(1, 0.85, under) * (0.85 + 0.35 * fbm(p.x * 6, p.y * 6, p.z * 6 + 3));
     return { l, w: 0.0024, c: rnd() < 0.1 ? pick(dark) : under * 0.7 > rnd() ? pick(pale) : pick(gold), comb: new V3(0.42, -0.05, 0), curl: 0.75, j: 0.38 };
   });
 
   // ---- karın ----
   const R = (u: number) => 0.53 * 2.05 * Math.pow(Math.max(u, 1e-4), 0.42) * Math.pow(Math.max(1 - u, 0), 0.56);
-  const ctr = (u: number) => new V3(u * ABD_LEN, -0.06 * Math.sin(u * 2.4) - 0.4 * u * u, 0);
+  const ctr = (u: number) => new V3(u * LEN, -0.06 * Math.sin(u * 2.4) - 0.4 * u * u, 0);
   for (let i = 0; i < 6; i++) { const c = ctr(i ? SEG_EDGE[i]! : 0); B.pivot(BONE.abd + i, ABD.x + c.x, ABD.y + c.y, 0); }
   const NU = seg(420, 24), NV = seg(160, 12), aP: number[] = [], aU: number[] = [], aI: number[] = [], aK: number[] = [];
-  { const am = C(0xb85f12), am2 = C(0xd98426), dk = C(0x140a05), c = new Color();
+  { const am = C(queen ? 0x9a4a10 : 0xb85f12), am2 = C(queen ? 0xb9621a : 0xd98426), dk = C(queen ? 0x3a1a0a : 0x140a05), c = new Color();
     for (let i = 0; i <= NU; i++) {
       const u = i / NU, [s, f] = segOf(u), c0 = ctr(u), c1 = ctr(Math.min(1, u + 0.01)), c2 = ctr(Math.max(0, u - 0.01)), t = c1.sub(c2).normalize(), up = new V3(-t.y, t.x, 0);
       for (let j = 0; j <= NV; j++) {
@@ -60,8 +61,8 @@ export function buildBee({ q, hair }: BuildOpt): BeeModel {
   const abdSkin = (v: V3, i: number): Skin => { void v; return abdomenSkin(Math.floor(i / (NV + 1)) / NU); };
   B.add(aG, abdomen, abdSkin, ABD, true);
   B.hairs(aG, 30000, ABD, abdSkin, (p, n) => {
-    const u = clamp(p.x / ABD_LEN), [s, f] = segOf(u), vent = n.y < -0.35;
-    if (s === 0 || u < 0.1) return rnd() < 0.6 ? { l: 0.15, w: 0.0024, c: pick(gold), comb: new V3(0.7, 0, 0), j: 0.4 } : null;
+    const u = clamp(p.x / LEN), [s, f] = segOf(u), vent = n.y < -0.35;
+    if (queen && rnd() < 0.6) return null; if (s === 0 || u < 0.1) return rnd() < 0.6 ? { l: 0.15, w: 0.0024, c: pick(gold), comb: new V3(0.7, 0, 0), j: 0.4 } : null;
     const base = sst(0.34, 0.06, f);
     if (rnd() < base * 0.55) return { l: s > 1 ? 0.06 : 0.09, w: 0.0022, c: pick(rnd() < 0.35 ? gold : pale), comb: new V3(1.5, -0.2, 0), j: 0.25, curl: 0.4 };
     if (vent && rnd() < 0.16) return { l: 0.1, w: 0.0026, c: pick(pale), comb: new V3(0.9, 0, 0), j: 0.3 };

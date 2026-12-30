@@ -1,5 +1,6 @@
 // Ağır üretim ana iş parçacığını kilitlemesin diye Web Worker'da yapılır.
 import { buildBee, type BuildOpt } from './anatomy.ts';
+import { buildHornet } from './hornet.ts';
 import { wingTexture, bumpLayers } from './wings.ts';
 import type { BeeModel } from './builder.ts';
 
@@ -11,6 +12,6 @@ self.onmessage = (e: MessageEvent<Job>) => {
   try {
     if (j.kind === 'wing') { const d = wingTexture(j.hind, j.w, j.h, j.exact); post({ id: j.id, data: d }, [d.buffer as ArrayBuffer]); }
     else if (j.kind === 'bump') { const d = bumpLayers(); post({ id: j.id, data: d }, d.map((x) => x.buffer as ArrayBuffer)); }
-    else { const m = buildBee(j.opts); post({ id: j.id, data: m }, buffers(m)); }
+    else { const m = j.kind === 'hornet' ? buildHornet(j.opts) : buildBee({ ...j.opts, queen: j.kind === 'queen' }); post({ id: j.id, data: m }, buffers(m)); }
   } catch (err) { post({ id: j.id, error: String((err as Error).stack ?? err) }, []); }
 };
