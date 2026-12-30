@@ -13,8 +13,10 @@ export const GARDEN = { x: -1250, z: -450, r: 330 } as const;
 export const NEST = { x: 1300, z: -1090, lift: 24, R: 27, r: 21.5, half: 70, ax: -0.955, ay: 0.02, az: 0.296 } as const;
 
 // ---- petek ----
-/** Kovan ağzı: kabuğun kendi üstüne kıvrıldığı yuvarlak dudak. R halka yarıçapı, z gövde eksenine uzaklığı, r kalınlığı; shelf: konma tahtasının başladığı yer. */
-export const LIP = { R: 7.2, z: 59.2, r: 2.3, shelf: 59.7 } as const;
+/** Kovan ağzı: kabuğun kendi üstüne kıvrıldığı yuvarlak dudak. R halka yarıçapı, z gövde eksenine uzaklığı, r kalınlığı. */
+export const LIP = { R: 7.2, z: 59.2, r: 2.3 } as const;
+/** Konma tahtası: dudağın altından çıkan mantar. Üstü tünelin tabanıyla aynı düzlemde başlar, gövdeyle join genişliğinde kaynaşır; arada boşluk ve basamak yoktur. */
+const SHELF = { y: -5.85, z: 61, r: 13, join: 1.8 } as const;
 export const COMB = { count: 3, gap: 21, halfT: 1.15, cols: 60, rows: 80, cell: 0.6, row: 0.5196, halfZ: 18, top: 36, sides: 6 } as const;
 export const CELLS_PER_SIDE = COMB.cols * COMB.rows, CELLS = CELLS_PER_SIDE * COMB.sides, COMB_BOTTOM = COMB.top - COMB.rows * COMB.row;
 
@@ -106,6 +108,8 @@ const tmp = new Hit(), tmp2 = new Hit();
 export class World {
   hm = new Float32Array(HM_N * HM_N); prims: Prim[] = []; flowers: Flower[] = []; trees: Tree[] = []; limbs: Limb[] = []; webs: Web[] = []; resins: Resin[] = []; grid: (number[] | undefined)[] = new Array(GN * GN);
   hiveY = 0; nestY = 0; digest = 0;
+  /** Konma tahtasının yüzeydeki payı: 0 gövde, 1 mantar, arası kaynaşma yeri. */
+  shelfShare: (x: number, y: number, z: number) => number = () => 0;
   constructor(seed = WORLD_SEED) {
     this.bake(seed); this.hiveY = this.height(HIVE.x, HIVE.z) + HIVE.chamberY; this.nestY = this.height(NEST.x, NEST.z) + NEST.lift; const R = new Rng(seed ^ 0x51ed);
     this.addHive(); this.addNest(); this.addPond(R); this.addForest(R); this.addGarden(R); this.addStones(R); this.addFlowers(R); this.addWebs(R); this.trees.forEach((t, k) => { if (!t.pine) this.addLimbs(k, t.x, t.y, t.z, t.r, t.h, 0.3); }); this.addLimbs(-1, HIVE.x, this.hiveY - HIVE.chamberY, HIVE.z, HIVE.r1, HIVE.top, 0.46);
@@ -161,18 +165,23 @@ export class World {
   zone(x: number, z: number): number { if (Math.hypot(x - HIVE.x, z - HIVE.z) < 110) return 8; const q: [number, number, number][] = [[0, -230, 400], [-780, 280, 380], [720, -160, 350], [-240, 1250, 330], [330, 560, 300]]; for (let i = 0; i < 5; i++) if (Math.hypot(x - q[i]![0], z - q[i]![1]) < q[i]![2]) return i; if (Math.hypot(x - GARDEN.x, z - GARDEN.z) < 400) return 5; if (Math.hypot(x - POND.x, z - POND.z) < 400) return 6; if (x + -z > 1700) return 7; return 9; }
 
   private addHive() {
-    const { x: X, z: Z } = HIVE, CY = this.hiveY, g0 = CY - HIVE.chamberY, a = new Hit(), b = new Hit(), ix = HIVE.hx - HIVE.round, iy = HIVE.hy - HIVE.round, iz = HIVE.hz - HIVE.round;
+    const { x: X, z: Z } = HIVE, CY = this.hiveY, g0 = CY - HIVE.chamberY, a = new Hit(), b = new Hit(), c = new Hit(), ix = HIVE.hx - HIVE.round, iy = HIVE.hy - HIVE.round, iz = HIVE.hz - HIVE.round;
+    const shelf = dish(Surf.fungus, 0, X, CY + HIVE.mouthY + SHELF.y, Z + SHELF.z, 0, 0.995, 0.1, SHELF.r, -0.03, 0.9, { type: 'fungus', n: [0, 0.995, 0.1] }), near = (dx: number, dy: number, dz: number) => dz > 40 && dx * dx + (dy - HIVE.mouthY) * (dy - HIVE.mouthY) < 1156;
+    /** Gövde ve ağız çevresindeki dudak, boşluklar oyulmadan. */
+    const bark = (dx: number, dy: number, dz: number, mouth: boolean, o: Hit) => {
+      const p = Math.sqrt(dx * dx + dz * dz) || 1e-9; o.d = (p - oakRadius(dy + HIVE.chamberY)) * 0.985; o.nx = dx / p; o.ny = 0; o.nz = dz / p; if (!mouth) return;
+      const ey = dy - HIVE.mouthY, e = Math.sqrt(dx * dx + ey * ey) || 1e-9, q = e - LIP.R, w = dz - LIP.z, l = Math.sqrt(q * q + w * w) || 1e-9; b.d = l - LIP.r; b.nx = (dx * q) / e / l; b.ny = (ey * q) / e / l; b.nz = w / l; smin(o, b, 2.6);
+    };
+    this.shelfShare = (x, y, z) => { const dx = x - X, dy = y - CY, dz = z - Z; if (!near(dx, dy, dz)) return 0; bark(dx, dy, dz, true, c); shelf.sd(x, y, z, b); return clamp(0.5 + (0.5 * (c.d - b.d)) / SHELF.join); };
     this.add({ tag: Surf.oak, ref: 0, x0: X - 96, x1: X + 96, y0: g0 - 20, y1: g0 + HIVE.top, z0: Z - 96, z1: Z + 96, draw: { type: 'oak' }, sd(x, y, z, o) {
-      const dx = x - X, dz = z - Z, dy = y - CY, p = Math.sqrt(dx * dx + dz * dz) || 1e-9, d = (p - oakRadius(y - g0)) * 0.985; o.d = d; o.nx = dx / p; o.ny = 0; o.nz = dz / p; o.tag = Surf.oak;
-      const ex = dx, ey = dy - HIVE.mouthY, e = Math.sqrt(ex * ex + ey * ey) || 1e-9, mouth = dz > 44 && e < 20; if ((d > 1 && !mouth) || Math.abs(dy) > 60) return;
-      if (mouth) { const q = e - LIP.R, w = dz - LIP.z, l = Math.sqrt(q * q + w * w) || 1e-9; b.d = l - LIP.r; b.nx = (ex * q) / e / l; b.ny = (ey * q) / e / l; b.nz = w / l; smin(o, b, 2.6); } // dudak
+      const dx = x - X, dz = z - Z, dy = y - CY, mouth = near(dx, dy, dz); bark(dx, dy, dz, mouth, o); o.tag = Surf.oak; if ((o.d > 1 && !mouth) || Math.abs(dy) > 60) return;
+      if (mouth) { shelf.sd(x, y, z, b); if (b.d < o.d) o.tag = Surf.fungus; smin(o, b, SHELF.join); }
       boxSd(dx, dy, dz, ix, iy, iz, HIVE.round, a); // oda boşluğu
-      const ez = dz - clamp(dz, 24, 90), l = Math.sqrt(e * e + ez * ez) || 1e-9; b.d = l - HIVE.mouthR; b.nx = ex / l; b.ny = ey / l; b.nz = ez / l; smin(a, b, 5); // tünel, odaya huni gibi açılır
+      const ex = dx, ey = dy - HIVE.mouthY, ez = dz - clamp(dz, 24, 62.5), l = Math.sqrt(ex * ex + ey * ey + ez * ez) || 1e-9; b.d = l - HIVE.mouthR; b.nx = ex / l; b.ny = ey / l; b.nz = ez / l; smin(a, b, 5); // tünel, odaya huni gibi açılır; dışta tahtanın üstünde sığ bir yalak olarak biter
       if (-a.d > o.d) o.tag = Surf.hive; o.d = -o.d; o.nx = -o.nx; o.ny = -o.ny; o.nz = -o.nz; smin(o, a, 2.4); o.d = -o.d; o.nx = -o.nx; o.ny = -o.ny; o.nz = -o.nz; // boşluğu gövdeden oy
     } });
     for (let i = 0; i < COMB.count; i++) this.add(box3(Surf.comb, i, X + (i - 1) * COMB.gap, CY + (COMB.top + COMB_BOTTOM) / 2, Z, COMB.halfT, (COMB.top - COMB_BOTTOM) / 2, COMB.halfZ, 0, 0.35, { type: 'comb' }));
-    const shelf = dish(Surf.fungus, 0, X, CY + HIVE.mouthY - HIVE.mouthR - 0.6, Z + 61, 0, 0.995, 0.1, 13, -0.03, 0.9, { type: 'fungus', n: [0, 0.995, 0.1] }); // konma tahtası: tünele girmez, dudakta biter
-    this.add({ ...shelf, sd(x, y, z, o) { shelf.sd(x, y, z, o); const c = Z + LIP.shelf - z; if (c > o.d) { o.d = c; o.nx = 0; o.ny = 0; o.nz = -1; } } });
+    this.add({ ...shelf, sd(_x, _y, _z, o) { o.d = 1e9; } }); // yalnız çizim için: çarpışması gövdeyle birlikte hesaplanır
     for (const [a0, y0, r] of [[0.9, 34, 10], [2.2, 52, 8], [3.9, 40, 11], [5.2, 150, 9], [1.2, 170, 8]] as const) { const R = oakRadius(y0) - 1; this.add(dish(Surf.fungus, 1, X + Math.cos(a0) * R, g0 + y0, Z + Math.sin(a0) * R, Math.cos(a0) * 0.1, 0.99, Math.sin(a0) * 0.1, r, -0.05, 0.8, { type: 'fungus', n: [Math.cos(a0) * 0.1, 0.99, Math.sin(a0) * 0.1] })); }
   }
   /** Girişin hemen dışı ve içi. */
