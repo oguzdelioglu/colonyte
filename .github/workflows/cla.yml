@@ -1,0 +1,55 @@
+# Katkı sözleşmesi denetimi: PR birleşmeden önce imzalı belgenin kayda geçmiş olması gerekir.
+#
+# pull_request_target yazma yetkili jetonla çalışır; bu yüzden PR'ın kodu burada HİÇ indirilmez ve
+# çalıştırılmaz. Yalnız varsayılan daldaki betik, kurallar ve kayıtlar kullanılır. PR'dan gelen
+# değerler `run:` satırlarına yazılmaz; betik onları olay dosyasından veri olarak okur.
+#
+# Bu denetim imza değildir ve hak devretmez (bkz. CLA.md, 12. bölüm).
+name: CLA
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  issue_comment:
+    types: [created]
+  push:
+    branches: [main]
+    paths: ['legal/registry.json', 'legal/config.json', 'CLA.md']
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: cla-${{ github.event.pull_request.number || github.event.issue.number || 'all' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request_target' }}
+
+jobs:
+  assignment:
+    name: Assignment record
+    # Yorumlarda yalnız PR'a yazılan "/cla recheck" işlenir.
+    if: github.event_name != 'issue_comment' || (github.event.issue.pull_request && startsWith(github.event.comment.body, '/cla recheck'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write # tek bilgi yorumu
+      statuses: write # cla/assignment durumu
+    steps:
+      - name: Check out the default branch only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            /CLA.md
+            /legal/
+            /.github/scripts/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Compare the pull request with the records
+        run: node .github/scripts/cla.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

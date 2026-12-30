@@ -1,0 +1,145 @@
+# Contributing to COLONYTE
+
+Thank you for wanting to improve the game. Please read this page before you start, because this project differs from most repositories on GitHub in two ways:
+
+1. **It is source-available, not open source.** You may read, run and change the code privately and send improvements. You may not publish your own version of the game or use it commercially. The [LICENSE](LICENSE) is what counts; this page only explains it.
+2. **Accepted contributions are assigned to the Owner.** Before a pull request is merged, its authors sign a document that transfers the economic copyright in that contribution, including the right to use it commercially. There is no payment. Details are in [CLA.md](CLA.md). If you do not want this, please do not send code; bug reports and ideas are welcome without any signature.
+
+Opening a pull request does not transfer any rights.
+
+## Ways to help
+
+| | Signature needed? |
+|---|---|
+| Report a bug or propose a feature in an [issue](../../issues) | no |
+| Test a pull request, review code, answer questions | no |
+| Report a security problem ([SECURITY.md](SECURITY.md), privately) | no |
+| Code, shaders, balance values, translations, documentation, tests, original assets | yes, before merging |
+
+Please do not paste code, texts or images into issues with the expectation that they will be used. Send them as a pull request, so that the rights are clear.
+
+## What you can and cannot submit
+
+**Welcome:** bug fixes, performance work, accessibility, mobile and browser compatibility, translations, tests, and features that were agreed in an issue.
+
+**Not accepted:**
+
+- code, images, sounds, fonts or texts from other games or from sources whose license you cannot show;
+- material under licenses that would restrict the game as a whole (for example GPL, AGPL, CC BY-NC, CC BY-SA);
+- anything that uses other companies' brands or characters;
+- advertising, tracking, or calls to outside services;
+- secrets, keys, personal data;
+- changes to the files that define the license, the contribution rules and the checks (`LICENSE`, `CLA.md`, this file, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `THIRD_PARTY_NOTICES.md`, `ASSETS.md`, `legal/`, `.github/`, `scripts/cla-record.ts`). Open an issue instead.
+
+## Fork and pull request workflow
+
+### 1. Agree on larger changes first
+
+Small fixes need no announcement. For features, balance changes, new dependencies or larger refactoring, open an issue and wait for a maintainer's reply before you invest time.
+
+### 2. Fork and set up
+
+Use GitHub's **Fork** button. Your fork exists only to prepare contributions: do not publish releases, packages or playable builds from it, do not host it publicly, and do not rename it into a game of its own.
+
+You need Node.js 26 (24 or newer works) and a browser with WebGL 2.
+
+```sh
+npm ci
+npm run dev          # client on http://localhost:5173, game server on port 8787
+```
+
+You can play your local version with people you know on your own network, free of charge.
+
+### 3. Make the change
+
+Create a branch, keep the pull request to one topic, and commit with an e-mail address that is linked to your GitHub account. Otherwise the authorship check fails. A `noreply` address from GitHub works and keeps your e-mail private.
+
+Before you push:
+
+```sh
+npm run typecheck
+npm test
+npm run build
+```
+
+If you changed something that players see or feel, also run the matching browser test. These tests need an installed Google Chrome. They run without a window and without sound.
+
+| Command | Checks |
+|---|---|
+| `npm run e2e` | the complete game in the browser |
+| `npm run e2e:net` | connection problems and reconnecting |
+| `npm run e2e:camera` | camera |
+| `npm run e2e:duties` | duties and their markers |
+| `npm run e2e:loop` | hunting, evading, traits, events and long trips, played with real keys |
+| `npm run e2e:settings` | every settings tab, live effect and key rebinding |
+| `npm run e2e:solid` | collisions match the visible surfaces |
+| `npm run e2e:audio` | sound (measured, not audible) |
+| `npm run golden` | the original bee still looks the same |
+| `npm run load` | server load with 80 simulated players |
+
+### 4. Open the pull request and go through review
+
+Fill in the template. Automated checks run the type check, the unit tests and the build. A second check, `cla/assignment`, stays yellow until the signed documents are recorded. That is normal during review, and there is nothing to sign yet.
+
+A maintainer reviews the change and may ask for corrections or decline it. Not every good change fits the game, and the Owner makes the final decision. When everything is ready, the maintainer accepts the change and confirms the **final commit**. Please do not push anything after that.
+
+### 5. Sign the documents
+
+1. The maintainer sends you two documents: the **Framework Agreement** from [CLA.md](CLA.md) (only the first time) and the **Contribution Assignment Schedule** for this pull request. The Schedule names the pull request, the commit, the files and the patch hash.
+2. Compare the commit SHA and the file list with your pull request.
+3. Fill in your details, initial **each** of the five rights separately, and sign. Two forms are accepted:
+   - by hand on paper, sent as an original to the address that the Owner gives you;
+   - with a secure electronic signature based on a qualified certificate under the Turkish Law No. 5070.
+
+   If neither is possible for you, ask before you sign anything else. A checkbox, a comment or a typed name is not enough.
+4. Send the documents privately, using the contact address [CONTACT EMAIL]. **Never upload them to GitHub.** They contain personal data.
+5. If your employer, client or university may have rights in your work, include Annex B. If you are a minor, your legal representative signs too.
+6. The Owner countersigns, sends you a copy and records the signature. The registry contains your GitHub login, the commit and a hash of the document, but not your legal name or address.
+
+You can withdraw the pull request at any time before you sign.
+
+### 6. Merge
+
+The check turns green for exactly the commit that you signed, and the maintainer merges that commit. If a commit is added, the check turns red and a new Schedule is needed.
+
+## Code quality
+
+- **Language:** identifiers in English, code comments in Turkish as in the existing code. If you do not speak Turkish, write the comment in English and a maintainer will translate it. Player-facing texts are needed in Turkish and English.
+- **TypeScript:** strict, no `any` without a reason, only syntax that Node can run directly (no enums, namespaces or parameter properties).
+- **Dependencies:** the game ships with one runtime dependency (`ws`). New ones need approval in an issue first, including development tools.
+- **Server authority:** the server never trusts the client. Every new message is validated, limited in rate, and tested with bad input.
+- **Protocol:** a change to the binary format needs a new protocol version. New JSON event fields do not.
+- **Performance:** no allocations in per-frame code where they can be avoided. Name the device you measured on.
+- **Tests:** a bug fix comes with a test that fails without it. Tests make no sound and contact no outside servers.
+- **Look of the bee:** the original bee is protected by `npm run golden`. Do not change the reference image.
+
+## AI-assisted contributions
+
+AI tools are allowed under these conditions:
+
+- say in the pull request which tool you used and for which parts;
+- you have read, understood and tested every line, and you can explain it in review;
+- the output does not reproduce recognizable code or images of others, and the terms of the tool allow this use;
+- you are the author of the commits. A tool does not sign and cannot assign rights.
+
+In many countries, purely machine-generated material has no copyright or an unclear status. That is why the Schedule asks for the AI-generated parts. A maintainer may decline contributions that consist mostly of generated material.
+
+## Third-party assets and dependencies
+
+List everything that you did not create yourself, with source, author, license and a link. Licenses that usually work are MIT, BSD, ISC, Apache-2.0, Zlib, CC0 and, for fonts, OFL 1.1. The maintainer adds the notice to [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Third-party material keeps its license and is not covered by the assignment.
+
+## Reporting bugs
+
+Use the bug report form. Good reports contain the steps, what you expected, what happened, the device, the browser and, if possible, a short video. Remove your recovery code and other private data from screenshots. Report security problems and exploitable cheats privately ([SECURITY.md](SECURITY.md)).
+
+## Proposing features
+
+Use the feature form. Describe the problem or the experience first and the solution second. Ideas are not protected by copyright: the Project may develop a similar idea on its own, without any claim by the person who proposed it.
+
+## What stays forbidden
+
+Contributing does not extend your rights under the license. Without the Owner's prior signed authorization, no one may sell or monetize the game or parts of it, publish a clone, rebranded version or derivative game, host a public server, or reuse the art, sound, name or logo in other projects. For permission, write to [CONTACT EMAIL].
+
+## Conduct
+
+Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).

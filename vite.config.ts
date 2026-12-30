@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
+import { licenses } from './scripts/licenses.ts';
 
 const root = resolve(import.meta.dirname, 'client');
 const serverPort = Number(process.env.PORT ?? 8787);
@@ -7,6 +8,7 @@ const serverPort = Number(process.env.PORT ?? 8787);
 export default defineConfig({
   root,
   publicDir: resolve(root, 'public'),
+  plugins: [licenses()],
   server: {
     port: 5173,
     host: true,

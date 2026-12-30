@@ -1,0 +1,36 @@
+# Her PR'da ve main'de: tür denetimi, birim testleri, derleme.
+#
+# Tarayıcı testleri (npm run e2e, golden, load …) burada yok: kurulu Google Chrome ve gerçek bir ekran
+# kartı ister; yazılımla çizen CI makinesinde kare süresi ve görüntü karşılaştırması güvenilir olmaz.
+# Bunları birleştirmeden önce bakımcı kendi makinesinde çalıştırır (bkz. CONTRIBUTING.md).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

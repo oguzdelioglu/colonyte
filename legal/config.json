@@ -1,0 +1,26 @@
+{
+  "claVersion": "1.0",
+  "statusContext": "cla/assignment",
+  "allow": [
+    { "login": "oguzdelioglu", "id": 7416787 }
+  ],
+  "protected": [
+    "LICENSE",
+    "CLA.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "SECURITY.md",
+    "THIRD_PARTY_NOTICES.md",
+    "ASSETS.md",
+    "legal/**",
+    ".github/**",
+    "scripts/cla-record.ts"
+  ],
+  "placeholders": {
+    "[OWNER LEGAL NAME]": "Full legal name of the person or company that owns the rights",
+    "[CONTACT EMAIL]": "Public contact address for licensing, CLA documents and private reports",
+    "[GOVERNING LAW]": "Law that governs LICENSE and CLA.md (to be chosen with a lawyer)",
+    "[VENUE]": "Competent court or arbitration (to be chosen with a lawyer)",
+    "[OFFICIAL REPOSITORY URL]": "Probably https://github.com/oguzdelioglu/colonyte, once the repository exists"
+  }
+}
