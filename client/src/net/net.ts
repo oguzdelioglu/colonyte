@@ -15,9 +15,11 @@ export class Net {
   private emit(t: string, m: any) { for (const f of this.on.get(t) ?? []) f(m); }
   connect(url: string) {
     const ws = (this.ws = new WebSocket(url)); ws.binaryType = 'arraybuffer'; const half = this.lag / 2, later = (f: () => void) => (half ? setTimeout(f, half) : f());
-    ws.onopen = () => { this.open = true; this.emit('open', null); }; ws.onclose = (e) => { this.open = false; this.emit('close', e); }; ws.onmessage = (e) => later(() => { if (typeof e.data === 'string') { this.bytes += e.data.length; this.text(JSON.parse(e.data)); } else { this.bytes += e.data.byteLength; this.binary(new Reader(e.data)); } });
+    ws.onopen = () => { if (this.ws !== ws) return; this.open = true; this.emit('open', null); }; ws.onclose = (e) => { if (this.ws !== ws) return; this.open = false; this.rtt = 0; this.emit('close', e); }; ws.onmessage = (e) => later(() => { if (this.ws !== ws) return; /* eski bağlantının artığı */ if (typeof e.data === 'string') { this.bytes += e.data.length; this.text(JSON.parse(e.data)); } else { this.bytes += e.data.byteLength; this.binary(new Reader(e.data)); } });
   }
   close() { this.ws?.close(); }
+  /** Bağlantıyı bilerek bırakır: kapanış olayı yayılmaz. */
+  drop() { const ws = this.ws; if (!ws) return; ws.onclose = ws.onmessage = ws.onopen = null; ws.close(); this.open = false; this.self = null; this.known.clear(); this.remotes.clear(); }
   send(o: unknown) { const s = JSON.stringify(o), f = () => { if (this.ws.readyState === 1) this.ws.send(s); }; if (this.lag) setTimeout(f, this.lag / 2); else f(); }
   input(i: NetInput) { writeInput(this.w.reset(), i); const b = this.w.done(), f = () => { if (this.ws.readyState === 1) this.ws.send(b); }; if (this.lag) setTimeout(f, this.lag / 2); else f(); }
   private text(m: any) {

@@ -9,7 +9,7 @@ float shCas(int i,vec3 p){vec3 s=(uShadow[i]*vec4(p,1.)).xyz;if(s.z>=1.)return 1
  t+=texture(uShadowMap,vec3(clamp(s.xy+tx*vec2(-1.2,-.5),lo,hi),s.z));t+=texture(uShadowMap,vec3(clamp(s.xy+tx*vec2(.5,-1.2),lo,hi),s.z));return t*.2;}
 bool shIn(int i,vec3 p){vec3 s=(uShadow[i]*vec4(p,1.)).xyz;vec2 q=vec2(s.x*uSplit.w-float(i),s.y);return q.x>.02&&q.x<.98&&q.y>.02&&q.y<.98&&s.z<1.;}
 /** rel: kamera göreli konum, n: dünya normali (kendi gölgesini önleyen kaydırma için) */
-float sunShadow(vec3 rel,vec3 n){int c=int(uSplit.w);for(int i=0;i<3;i++){if(i>=c)break;vec3 p=rel+n*uSplit[i]*1.6;if(shIn(i,p))return shCas(i,p);}return 1.;}`;
+float sunShadow(vec3 rel,vec3 n){int c=int(uSplit.w);for(int i=0;i<3;i++){if(i>=c)break;vec3 p=rel+n*uSplit[i]*1.6;if(shIn(i,p)){float s=shCas(i,p);/* yakın kademede ağaç yok: gölgesi uzak kademeden alınır */if(i==0&&c>2)s=min(s,shCas(2,rel+n*uSplit[2]*1.6));return s;}}return 1.;}`;
 
 export const FOG = `
 vec3 fogColor(vec3 d){float s=pow(max(dot(d,uSunDir.xyz),0.),8.);return uFogCol.rgb+uSunCol.rgb*s*.09;}

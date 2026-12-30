@@ -9,7 +9,9 @@ export const HIGH: Quality = { name: 'yüksek', msaa: 4, dpr: 2, heroHair: 57000
 export const MID: Quality = { name: 'orta', msaa: 2, dpr: 1.25, heroHair: 24000, nearHair: 2600, hairDist: 22, grass: 0.55, grassDist: 0.8, cascades: 2, shadow: 1536, dof: 1, bloom: true, heroLod: 1, wings: 9, bump: true, particles: 0.6, wingTex: [1024, 512], portraitN: 4 };
 export const LOW: Quality = { name: 'düşük', msaa: 2, dpr: 1, heroHair: 9000, nearHair: 900, hairDist: 13, grass: 0.24, grassDist: 0.6, cascades: 1, shadow: 1024, dof: 0, bloom: true, heroLod: 2, wings: 5, bump: false, particles: 0.35, wingTex: [512, 256], portraitN: 2 };
 
-export function detectQuality(force?: string | null): Quality {
+/** lower: önceki oturumda en düşük çözünürlükte bile yetişilemediyse bir kademe aşağıdan başlar. */
+export function detectQuality(force?: string | null, lower = false): Quality {
+  if (!force && lower) return detectQuality().name === 'yüksek' ? { ...MID } : { ...LOW };
   if (force === 'high') return { ...HIGH }; if (force === 'mid') return { ...MID }; if (force === 'low') return { ...LOW };
   const r = caps.renderer.toLowerCase(), touch = matchMedia('(pointer:coarse)').matches, mem = (navigator as any).deviceMemory ?? 8;
   if (touch) return /a1[7-9]|a2\d|m\d|adreno \(tm\) [78]\d\d/.test(r) ? { ...MID, msaa: 2, grass: 0.4, heroHair: 14000 } : { ...LOW };

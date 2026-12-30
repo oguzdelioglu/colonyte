@@ -15,7 +15,7 @@ uint gH;float rnd(){gH=uh1(gH+0x9e3779b9U);return float(gH>>8)*(1./16777216.);}
 vec2 scatter(float fi,out float d,out float s){uvec2 q=uvec2(ivec2(aT)+16384);uint th=uh1(q.x*73856093U^q.y*19349663U);vec2 o=vec2(float(th&65535U),float(th>>16))/65536.;vec2 w=aT+fract(o+(fi+.5)*vec2(.7548776662,.5698402910))*${TILE}.;gH=uh1(th^uint(fi)*2654435761U);
  d=sqrt(dot(w-uCam.xz,w-uCam.xz)+uG.w);float k=uG.x*min(1.,uG.y/d);s=smoothstep(k,k*.76,fi)*smoothstep(uG.z,uG.z*.55,d);return w;}
 /** Kamera ile arı arasını açar: hat yakınındaki yapraklar kısalır. */
-float clearLine(vec3 p){float t=clamp(dot(p,uFocus)/max(dot(uFocus,uFocus),1e-4),0.,1.);vec3 e=p-uFocus*t;e.y*=.35;return smoothstep(.35,1.7,length(e)*mix(1.6,1.,t));}
+float clearLine(vec3 p){float t=clamp(dot(p,uFocus)/max(dot(uFocus,uFocus),1e-4),0.,1.);vec3 e=p-uFocus*t;e.y*=.35;float R=1.+max(uBee.w-3.4,0.)*1.5;return smoothstep(.35*R,1.7*R,length(e)*mix(1.6,1.,t));}
 `;
 const BLADE_V = HEAD + `
 out vec3 vP,vN,vC;out float vT;

@@ -16,14 +16,15 @@ import { Foliage } from './foliage.ts';
 import { Water } from './water.ts';
 import { Motes } from './motes.ts';
 import { Comb } from './comb.ts';
+import { Critters } from './critters.ts';
 import { Sky, atmosphere, envSky, type Atmosphere } from './sky.ts';
 import { HIVE_SKY } from './hive-light.ts';
 
 export interface Weather { cloud: number; rain: number; fog: number; windX: number; windZ: number; snow: number }
 export class Scene {
-  shared: Shared; terrain = new Terrain(); grass: Grass; flowers: Flowers; props: Props; foliage: Foliage; water: Water; motes: Motes; comb: Comb; combBytes: Uint8Array | null = null; /** kamera göreli arı gölgeleri */ blobs: number[] = []; private dt = 0; flowerBytes: Uint8Array | null = null; sky = new Sky(); env = new EnvMap(envSky); hive = new EnvMap(HIVE_SKY); at: Atmosphere; cal: Calendar; q: Quality; world: World;
+  shared: Shared; terrain = new Terrain(); grass: Grass; flowers: Flowers; props: Props; foliage: Foliage; water: Water; motes: Motes; comb: Comb; critters: Critters; combBytes: Uint8Array | null = null; /** kamera göreli arı gölgeleri */ blobs: number[] = []; private dt = 0; flowerBytes: Uint8Array | null = null; sky = new Sky(); env = new EnvMap(envSky); hive = new EnvMap(HIVE_SKY); at: Atmosphere; cal: Calendar; q: Quality; world: World;
   /** Yumuşatılmış hava. */ wx: Weather = { cloud: 0.2, rain: 0, fog: 0, windX: 0, windZ: 0, snow: 0 }; wind: [number, number, number, number] = [0.4, 0.4, 0, 0]; private bakeT = 0; private hiveStep = false; time = 0; inside = 0; /** test ve fotoğraf kipi için sabit saat/mevsim */ force: { day?: number; season?: number } = {}; u: Record<string, UniVal> = {};
-  constructor(world: World, q: Quality, epoch: number) { this.world = world; this.q = q; this.shared = new Shared(world); this.grass = new Grass(q); this.flowers = new Flowers(world, q); this.props = new Props(world, q); this.foliage = new Foliage(world, this.props.limbs, q); this.water = new Water(world); this.motes = new Motes(q); this.comb = new Comb(world, q.heroLod > 1); this.cal = calendar(epoch); this.at = atmosphere(this.cal.day, 0.2, 0, this.cal.season, 0); this.env.bake({ uSky: this.at.sky }); this.hive.bake({ uHiveSky: [0.8, 0.85, 0.8, 0.6] }); }
+  constructor(world: World, q: Quality, epoch: number) { this.world = world; this.q = q; this.shared = new Shared(world); this.grass = new Grass(q); this.flowers = new Flowers(world, q); this.props = new Props(world, q); this.foliage = new Foliage(world, this.props.limbs, q); this.water = new Water(world); this.motes = new Motes(q); this.comb = new Comb(world, q.heroLod > 1); this.critters = new Critters(world, q); this.cal = calendar(epoch); this.at = atmosphere(this.cal.day, 0.2, 0, this.cal.season, 0); this.env.bake({ uSky: this.at.sky }); this.hive.bake({ uHiveSky: [0.8, 0.85, 0.8, 0.6] }); }
   tick(dt: number, epoch: number, w: Weather, inside: number) {
     this.time += dt; this.dt = dt; this.inside = inside; const c = (this.cal = { ...calendar(epoch), ...this.force }); this.world.setSeason(c.season); const k = damp(0.35, dt), x = this.wx; for (const f of ['cloud', 'rain', 'fog', 'windX', 'windZ', 'snow'] as const) x[f] += (w[f] - x[f]) * k;
     this.at = atmosphere(c.day, x.cloud, x.rain, c.season, this.time); this.at.fogDensity *= 1 + x.fog * 2.4; const sp = Math.hypot(x.windX, x.windZ); this.wind = [x.windX / 9, clamp(sp / 9, 0.05, 1.4), x.windZ / 9, 0];
@@ -38,9 +39,9 @@ export class Scene {
   /** Kare başında görünen parçaları seçer. focus: oyuncunun arısı (dünya). */
   private focus = [0, 0, 0];
   prepare(cam: Camera, focus: V3, push: number, h: number, dt: number) { this.focus = [focus.x - cam.pos.x, focus.y - cam.pos.y, focus.z - cam.pos.z]; this.flowers.sync(this.flowerBytes, this.cal.season, dt); this.flowers.select(cam, h); this.props.select(cam, this.inside); this.foliage.select(cam, this.at.light); this.grass.select(cam, this.world.height(cam.pos.x, cam.pos.z), this.focus as [number, number, number], push); }
-  shadow(m: Mat4, i: number, c: V3, R: number) { this.grass.shadow(m, i, this.u); this.flowers.shadow(m, i, this.u); this.props.shadow(m, i, c, R); this.foliage.shadow(m, i, this.u); }
-  opaque(cam: Camera) { if (this.combBytes) this.comb.draw(cam, this.u, this.combBytes, this.blobs, this.dt); this.props.draw(this.u); this.flowers.draw(this.u, this.focus); this.grass.draw(this.u); this.terrain.draw(cam, this.u); this.foliage.draw(this.u); }
+  shadow(m: Mat4, i: number, c: V3, R: number) { this.grass.shadow(m, i, this.u); this.flowers.shadow(m, i, this.u); this.props.shadow(m, i, c, R); this.foliage.shadow(m, i, this.u); this.critters.shadow(m, i, c, R); }
+  opaque(cam: Camera) { if (this.combBytes) this.comb.draw(cam, this.u, this.combBytes, this.blobs, this.dt); this.props.draw(this.u); this.flowers.draw(this.u, this.focus); this.grass.draw(this.u); this.terrain.draw(cam, this.u); this.foliage.draw(this.u); this.critters.opaque(this.u); }
   background(cam: Camera) { this.sky.draw(this.at, cam.rays()); this.water.draw(cam, this.u); }
-  transparent(_cam: Camera) { if (this.inside < 0.7) this.motes.draw(this.u, this.foliage.atlas); }
+  transparent(cam: Camera) { if (this.inside > 0.7) return; this.critters.transparent(cam, this.u, this.cal.day); this.motes.draw(this.u, this.foliage.atlas); }
 }
 void gl;

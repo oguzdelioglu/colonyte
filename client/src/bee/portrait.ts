@@ -1,5 +1,5 @@
 // Mercek birikimli "fotoğraf" çizimi: orijinal draw(t, N, obturator). Açılış ekranı ve Yaşam Kartı bunu kullanır.
-import { gl, Program, target, bindTarget, fullscreen, resolveTarget, frame, caps, FULL, editTex, type Target } from '../engine/gl.ts';
+import { gl, Program, target, bindTarget, drawVerts, fullscreen, resolveTarget, frame, caps, FULL, editTex, type Target } from '../engine/gl.ts';
 import { V3, Color, TAU, mul, lookMat, frustum, ortho } from '../engine/math.ts';
 import { EnvMap } from '../engine/pmrem.ts';
 import { MEADOW_F, FINAL_F, ACCUM_F, STUDIO_SKY } from './shaders.ts';
@@ -11,6 +11,8 @@ const KEY = new V3(-3.2, 6.2, 4.2), RIM = new V3(5, 5.2, -5.5);
 const halton = (i: number, b: number) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 const ORIGIN = new V3();
 
+/** Bulanık çayır 16:9 için çizilmiştir: başka oranlarda esnetilmez, sağ tarafı ağırlıklı kırpılır. */
+export function drawMeadow(p: Program, t: Target) { const a = t.w / t.h, k = 16 / 9; if (Math.abs(a - k) < 0.01) { fullscreen(p, t); return; } const w = a < k ? Math.round(t.h * k) : t.w, h = a < k ? t.h : Math.round(t.w / k); p.use(); bindTarget(t, -Math.round((w - t.w) * 0.74), -Math.round((h - t.h) * 0.5), w, h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); drawVerts(3); }
 export interface Shot { target: V3; camera: V3; fov: number; lens: number; focus: V3 }
 export const HERO_SHOT: Shot = { target: new V3(-1.45, 0.17, 0), camera: new V3(-6.6, 2.35, 11.2), fov: 22.5, lens: 0.04, focus: new V3(-0.35, 0, 0.35) };
 
@@ -29,7 +31,7 @@ export class Portrait {
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     const f = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.drawBuffers([gl.NONE]); this.shadow = { fbo: f, tex: t };
     this.lightVP = mul(ortho(-3, 3, 3, -3, 1, 16), lookMat(KEY, KEY.clone().scale(-1))) as number[]; this.lightTex = mul([0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0.5, 0.5, 0.5, 1], this.lightVP) as number[];
-    gl.disable(gl.BLEND); fullscreen(this.meadow, this.back);
+    gl.disable(gl.BLEND); drawMeadow(this.meadow, this.back);
   }
   private place(t: number, cam: V3, side = 1) {
     const r = this.r, sp = r.species[this.species]!, d = r.data; d.fill(0, 0, ROW.width * 4);

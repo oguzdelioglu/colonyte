@@ -63,7 +63,7 @@ export class Acts {
 
   /** E basılıyken seçili işi ilerletir. */
   run(e: Ent, dt: number) {
-    const m = e.body.mode, on = e.held(Btn.use) && e.hint > Hint.land && (m === Mode.walk || m === Mode.cell); if (!on) { if (e.busy) { if (e.act === e.busy) e.setAct(Act.none); e.busy = 0; } e.prog = m === Mode.cell ? e.work : 0; if (m !== Mode.cell) e.work = 0; return; }
+    const m = e.body.mode, on = e.held(Btn.use) && e.hint > Hint.land && (m === Mode.walk || m === Mode.cell); if (!on) { if (e.busy) { if (e.act === e.busy) e.setAct(Act.none); e.busy = 0; } e.prog = m === Mode.cell ? e.work : m === Mode.held ? Math.min(1, e.struggle) : 0; if (m !== Mode.cell) e.work = 0; return; }
     const g = this.g, C = g.colony, F = g.flora, a = HINT_ACT[e.hint] ?? Act.clean, ref = e.hintRef; e.setAct(a); e.busy = a;
     /** Süreli iş: dolunca true. */ const timed = (sec: number, job: 'cleaner' | 'nurse' | 'builder' | 'guard' | 'forager') => { e.work += (dt * e.skill(job)) / sec; e.prog = Math.min(1, e.work); if (e.work < 1) return false; e.work = 0; return true; };
     switch (e.hint) {

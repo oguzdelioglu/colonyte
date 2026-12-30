@@ -22,6 +22,8 @@ import { cleanName } from './names.ts';
 import { Store, type Profile } from './persist.ts';
 
 export interface GameOptions { store?: Store; seed?: number; /** başlangıç epoch saniyesi */ epoch?: number; bees?: number; hornets?: boolean }
+/** Doğmamış arının hücre içindeki yeri: yüzü kapağa dayalı. */
+const CRADLE = -0.56;
 const SHARE: [Role, number][] = [['forager', 0.46], ['nurse', 0.18], ['guard', 0.16], ['builder', 0.11], ['cleaner', 0.09]], hit = new Hit();
 export class Game {
   world = new World(); tick = 0; ents: Ent[] = []; byId = new Map<number, Ent>(); clients = new Set<Client>(); rng: Rng; private nextId = 1; private env: MoveEnv = { world: this.world, speed: 1, windX: 0, windZ: 0, canFly: true }; tickMs = new Float32Array(600); private timer: NodeJS.Timeout | null = null;
@@ -89,7 +91,7 @@ export class Game {
   /** Kapalı bir kuluçka hücresinde uyanır. Besleyeni olan larva önceliklidir; arkadaş linkiyle gelen komşu hücrede doğar. */
   private birth(e: Ent, friend: string) {
     const C = this.colony, pal = friend ? this.ents.find((x) => x.owner?.profile.meta.inv === friend && x !== e && x.isBee) : undefined, home = pal ? this.world.cell(pal.cell >= 0 ? pal.cell : 2 * CELLS_PER_SIDE + 2000, []) : null, sc = (i: number) => { const s = cSide(i); if (home) { if (pal!.cell >= 0 && s !== cSide(pal!.cell)) return -1e9; const c = this.world.cell(i); return -Math.hypot(c[1]! - home[1]!, c[2]! - home[2]!); } return s === 2 || s === 3 ? (this.bonds.has(i) ? 6 : 0) + C.care[i]! * 0.4 - C.zone[i]! * 2 + this.rng.next() : -1e9; };
-    let i = C.pick(Cell.brood, 160, sc); if (i < 0) i = C.pick(Cell.clean, 160, sc); if (i < 0) i = 2 * CELLS_PER_SIDE + 47 * COMB.cols + 30; C.set(i, Cell.brood, 0); const care = C.care[i]!, c = this.world.cell(i), b = e.body, bond = this.bonds.get(i); e.cell = i; Object.assign(b, { mode: Mode.cell, x: c[0]! - c[3]! * 0.75, y: c[1], z: c[2], vx: 0, vy: 0, vz: 0, nx: 0, ny: 1, nz: 0, hx: c[3], hy: 0, hz: 0, tag: Surf.comb, ref: cSide(i) >> 1 }); e.inside = 1; e.energy = 52 + care * 3; e.heat = 34; e.jelly = 0.25; e.wax = 0.1; for (const j of JOBS) e.xp[j] += care * 0.6;
+    let i = C.pick(Cell.brood, 160, sc); if (i < 0) i = C.pick(Cell.clean, 160, sc); if (i < 0) i = 2 * CELLS_PER_SIDE + 47 * COMB.cols + 30; C.set(i, Cell.brood, 0); const care = C.care[i]!, c = this.world.cell(i), b = e.body, bond = this.bonds.get(i); e.cell = i; Object.assign(b, { mode: Mode.cell, x: c[0]! + c[3]! * CRADLE, y: c[1], z: c[2], vx: 0, vy: 0, vz: 0, nx: 0, ny: 1, nz: 0, hx: c[3], hy: 0, hz: 0, tag: Surf.comb, ref: cSide(i) >> 1 }); e.inside = 1; e.energy = 52 + care * 3; e.heat = 34; e.jelly = 0.25; e.wax = 0.1; for (const j of JOBS) e.xp[j] += care * 0.6;
     if (bond && !bond.e.gone && bond.e.client) { bond.e.client.event({ t: 'bornfrom', by: e.owner?.profile.name ?? '', n: bond.n }); this.gain(bond.e, 'nurse', 6); queueMicrotask(() => e.client?.event({ t: 'raised', by: bond.e.name })); } this.bonds.delete(i); if (pal) { e.friend = pal; queueMicrotask(() => { e.client?.event({ t: 'friend', id: pal.id, by: pal.name }); pal.client?.event({ t: 'friend', id: e.id, by: e.name }); }); }
     // ilk besini verecek bakıcı yakında olsun
     const n = this.ents.find((x) => x.bot && x.isBee && x.up && x.bot.role === 'nurse' && !x.bot.greet); if (n) { const s = cSide(i), row = Math.floor((i % CELLS_PER_SIDE) / COMB.cols), col = i % COMB.cols, at = s * CELLS_PER_SIDE + clamp(row + (row > 45 ? -9 : 9), 4, 76) * COMB.cols + clamp(col + (col > 30 ? -8 : 8), 4, 55); this.stand(n, this.world.cell(at)); n.bot!.side = s; n.bot!.greet = e; }
@@ -109,8 +111,10 @@ export class Game {
       case 'join': this.join(c, m); break;
       case 'reborn': if (e && !e.alive && e.owner) { const p = e.owner.profile, tr = String(m.trait ?? ''); p.meta.trait = (TRAITS as readonly string[]).includes(tr) ? tr : ''; const token = e.owner.token; e.owner = null; e.client = null; c.ent = null; this.owned.delete(token); this.store.put(token, p); this.join(c, { token, name: p.name, kind: m.kind === 1 ? 1 : 0, lang: c.lang }); } break;
       case 'sig': if (e && e.up) { const k = Number(m.k), now = this.time; if (!(k >= 0 && k < SIGNALS.length) || now - c.sigAt < 1.2) return; c.sigAt = now; this.signal(e, SIGNALS[k]!, k); } break;
+      case 'giveup': if (e && e.alive && e.hp <= 0) this.die(e, e.lastBy); break;
+      case 'help': if (e && e.alive && e.hp <= 0 && this.time - c.helpAt > 8) { c.helpAt = this.time; this.sos(e); } break;
       case 'code': if (e?.owner && this.time - c.codeAt > 5) { c.codeAt = this.time; this.save(e); c.raw({ t: 'code', code: this.store.code(e.owner.token) }); } break;
-      case 'recover': { if (Date.now() - c.codeAt < 1500) return; c.codeAt = Date.now(); const t = this.store.recover(String(m.code ?? '')); c.raw({ t: 'recovered', token: t }); if (!t) c.strikes += 3; break; }
+      case 'recover': { if (Date.now() - c.recoverAt < 1500) return; c.recoverAt = Date.now(); const t = this.store.recover(String(m.code ?? '')); c.raw({ t: 'recovered', token: t }); if (!t) c.strikes += 3; break; }
       case 'peek': { const p = typeof m.token === 'string' ? this.store.get(m.token) : null, sum = (o: any) => (o ? { age: +Number(o.age).toFixed(1), hp: Math.round(o.hp) } : null); c.raw({ t: 'peek', me: p ? { name: p.name, bee: sum(p.bee), hornet: sum(p.hornet), lives: p.meta.lives } : null, quota: this.quota(), players: [...this.clients].filter((x) => x.ent).length, now: this.now(), col: this.summary() }); break; }
       case 'dev': if (process.env.DEV === '1' && e) this.dev(e, m); break;
     }
@@ -139,8 +143,10 @@ export class Game {
   // ---- yaralanma, kurtarma, ölüm ----
   fall(o: Ent, by: Ent | null) {
     if (!o.alive) return; o.hp = 0; this.combat.drop(o, true); this.combat.release(o); for (const c of [...o.clingers]) this.combat.release(c); if (o.kind !== Kind.bee || o.cause === 'age') { this.die(o, by); return; }
-    o.downT = o.owner ? DOWN_S : DOWN_BOT_S; o.setAct(Act.none); o.web = -1; o.prog = 0; if (!o.holder) o.body.mode = Mode.down; o.client?.event({ t: 'down', c: o.cause, s: o.downT }); if (o.owner) for (const c of this.clients) if (c.ent && c.ent !== o && c.ent.isBee && c.ent.dist2(o.body) < 500 * 500) c.event({ t: 'sos', id: o.id, by: o.name, x: Math.round(o.body.x), y: Math.round(o.body.y), z: Math.round(o.body.z) });
+    o.downT = o.owner ? DOWN_S : DOWN_BOT_S; o.setAct(Act.none); o.web = -1; o.prog = 0; if (!o.holder) o.body.mode = Mode.down; o.client?.event({ t: 'down', c: o.cause, s: o.downT }); if (o.owner) this.sos(o);
   }
+  /** Yaralı oyuncunun yardım çağrısı: çevredeki arı oyunculara işaret düşer. */
+  private sos(o: Ent) { for (const c of this.clients) if (c.ent && c.ent !== o && c.ent.isBee && c.ent.dist2(o.body) < 500 * 500) c.event({ t: 'sos', id: o.id, by: o.name, x: Math.round(o.body.x), y: Math.round(o.body.y), z: Math.round(o.body.z) }); }
   revive(o: Ent, by: Ent) { if (!o.alive || o.hp > 0) return; o.hp = 45; o.energy = Math.max(o.energy, 40); o.heat = Math.max(o.heat, 33); o.wet *= 0.4; o.body.mode = Mode.walk; o.setAct(Act.none); o.lastHurt = this.time; this.gain(by, 'nurse', 14); this.count(by, 'rescue', 1); o.client?.event({ t: 'saved', by: by.name }); by.client?.event({ t: 'rescued', by: o.name }); }
   die(o: Ent, by: Ent | null) {
     if (!o.alive) return; this.combat.drop(o, true); if (o.holder) { o.holder.holding = null; o.holder = null; } this.combat.release(o); for (const c of [...o.clingers]) this.combat.release(c); o.body.mode = Mode.dead; o.hp = 0; o.web = -1; o.setAct(Act.none); o.downT = 22; if (o.isBee) this.colony.lose(1); if (by && by !== o) this.count(by, 'kill', 1);
@@ -173,7 +179,7 @@ export class Game {
         e.budget = Math.min(e.budget + 1, 10); let n = 0; while (e.queue.length && e.budget >= 1) { const i = e.queue.shift()!; this.move(e, i); e.ack = i.seq; e.budget--; n++; this.buttons(e, DT); } e.idle = n ? 0 : e.idle + DT; if (e.idle > 0.6) { this.move(e, { ...e.input, wx: 0, wy: 0, wz: 0, btn: 0 }); this.buttons(e, DT); }
       }
       if (e.gone) continue; live(this, e, DT); if (!e.alive || e.gone) continue; if (b.mode === Mode.down && e.hp > 0 && e.kind <= Kind.queen) { this.world.nearest(b.x, b.y, b.z, hit); if (hit.d < MOVE[e.kind]!.stand + 0.35) b.mode = Mode.walk; }
-      if (b.mode === Mode.cell) { const c = this.world.cell(e.cell); b.x = c[0]! + c[3]! * (-0.75 + 0.85 * clamp(e.work)); } if (e.kind <= Kind.hornet) { if ((this.tick + e.id) % 3 === 0) this.acts.resolve(e); this.acts.run(e, DT); }
+      if (b.mode === Mode.cell) { const c = this.world.cell(e.cell); b.x = c[0]! + c[3]! * (CRADLE + 0.72 * clamp(e.work)); } if (e.kind <= Kind.hornet) { if ((this.tick + e.id) % 3 === 0) this.acts.resolve(e); this.acts.run(e, DT); }
       e.actT += DT; if (e.actUntil > 0 && e.actT > e.actUntil) e.setAct(Act.none); const was = e.inside; e.inside = Math.max(this.world.inHive(b.x, b.y, b.z), this.world.inNest(b.x, b.y, b.z)); if (was > 0.3 && e.inside <= 0.3 && !e.bot) this.count(e, 'exit', 1); e.record(this.tick);
     }
     this.hazards.step(DT); if (S.changed || this.tick % 240 === 0) { S.changed = false; this.broadcast(S.message()); }
