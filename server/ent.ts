@@ -1,0 +1,48 @@
+// Sunucudaki tek bir canlı: oyuncu, bot, kraliçe ya da avcı.
+import { newBody, type Body } from '../shared/move.ts';
+import { Kind } from '../shared/constants.ts';
+import { angQ, octEnc, packLook, posQ, surfBasis, EntFlag, type NetEnt, type NetInput } from '../shared/protocol.ts';
+import { Act, Mode } from '../shared/actions.ts';
+import { clamp } from '../shared/rng.ts';
+import type { Client } from './client.ts';
+import type { Brain } from './bots.ts';
+
+export const neutral = (): NetInput => ({ seq: 0, wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 });
+export const HIST = 32;
+
+export class Ent {
+  id: number; kind: number; name = ''; look2 = 0; body: Body; client: Client | null = null; bot: Brain | null = null; gone = false;
+  input: NetInput = neutral(); prevBtn = 0; queue: NetInput[] = []; ack = 0; budget = 4; idle = 0;
+  act = 0; actT = 0; actUntil = 0;
+  // ---- yaşamsal değerler ----
+  energy = 85; heat = 36; hp = 100; wear = 0; wet = 0; age = 0; speed = 1; canFly = true; inside = 0; sheltered = false;
+  // ---- yükler (0..1) ----
+  nectar = 0; pollen = 0; pollenSp = 0; water = 0; resin = 0; wax = 0; jelly = 0; dust = 0;
+  hint = 0; hintRef = 0; prog = 0; meter = 0; alarm = 0; flags = 0;
+  // ---- etkileşim ----
+  holder: Ent | null = null; holding: Ent | null = null; cling: Ent | null = null; clingers = new Set<Ent>(); struggle = 0; downT = 0; lastHurt = 0; cool = 0; stun = 0; core = 30;
+  hist = new Float32Array(HIST * 3); private look = 0; net: NetEnt; born = Date.now();
+  constructor(id: number, kind: number) { this.id = id; this.kind = kind; this.body = newBody(kind); this.look2 = (id * 37) & 255; this.net = { id, kind, name: '', look2: this.look2, px: 0, py: 0, pz: 0, mode: 0, act: 0, actAge: 0, o0: 0, o1: 0, o2: 0, look: 0, hp: 0, flags: 0 }; }
+  get isBee() { return this.kind === Kind.bee; }
+  get isHornet() { return this.kind === Kind.hornet; }
+  get alive() { return this.body.mode !== Mode.dead; }
+  get up() { return this.body.mode !== Mode.dead && this.body.mode !== Mode.down; }
+  /** Yeni basılan düğmeler. */
+  pressed(b: number) { return (this.input.btn & b) !== 0 && (this.prevBtn & b) === 0; }
+  held(b: number) { return (this.input.btn & b) !== 0; }
+  setAct(a: number, until = 0) { if (this.act !== a) { this.act = a; this.actT = 0; } this.actUntil = until; }
+  dist2(o: { x: number; y: number; z: number }) { const b = this.body, x = b.x - o.x, y = b.y - o.y, z = b.z - o.z; return x * x + y * y + z * z; }
+  record(tick: number) { const i = (tick % HIST) * 3, b = this.body; this.hist[i] = b.x; this.hist[i + 1] = b.y; this.hist[i + 2] = b.z; }
+  /** Gecikme telafisi: verilen tikteki konum. */
+  at(tick: number, now: number): [number, number, number] { const i = (Math.max(now - HIST + 1, Math.min(now, Math.round(tick))) % HIST) * 3; return [this.hist[i]!, this.hist[i + 1]!, this.hist[i + 2]!]; }
+
+  /** Ağ görünümünü tazeler (anlık görüntü başına bir kez). */
+  refresh() {
+    const n = this.net, b = this.body; n.name = this.name; n.look2 = this.look2; n.px = posQ(b.x); n.py = posQ(b.y); n.pz = posQ(b.z); n.mode = b.mode; n.act = this.act; n.actAge = Math.min(255, Math.round(this.actT * 15));
+    if (b.mode === Mode.fly) { n.o0 = angQ(Math.atan2(-b.hx, -b.hz)); n.o1 = n.o2 = 0; }
+    else { const [p, q] = octEnc(b.nx, b.ny, b.nz), t = surfBasis(b.nx, b.ny, b.nz); n.o0 = angQ(Math.atan2(b.hx * t[3] + b.hy * t[4] + b.hz * t[5], b.hx * t[0] + b.hy * t[1] + b.hz * t[2])); n.o1 = p & 255; n.o2 = q & 255; }
+    this.look = packLook(this.pollen, this.pollenSp, this.nectar, clamp(this.age / 42), this.wet, this.kind === Kind.hornet ? clamp((this.core - 34) / 12) : clamp((this.heat - 38) / 6), this.dust, this.wear); n.look = this.look; n.hp = Math.round(clamp(this.hp / 100) * 250);
+    n.flags = (this.bot ? EntFlag.bot : 0) | (this.alarm > 0 ? EntFlag.alarm : 0) | (this.holding ? EntFlag.carrying : 0);
+  }
+}
+void Act;
