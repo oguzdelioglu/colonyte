@@ -10,7 +10,7 @@ import type { Game } from './game.ts';
 export const HUNGER_FLOOR = 15;
 
 export function live(g: Game, e: Ent, dt: number) {
-  const b = e.body, S = g.sky; if (b.mode === Mode.dead) return; if (e.kind === Kind.queen) { e.speed = 1; e.canFly = false; e.hp = Math.min(260, e.hp + dt * 0.5); return; } if (e.kind > Kind.hornet) return;
+  const b = e.body, S = g.sky; if (b.mode === Mode.dead) return; if (e.kind === Kind.queen) { e.speed = 1; e.canFly = false; e.hp = Math.min(260, e.hp + dt * 0.5); e.energy = Math.max(20, e.energy - dt * 0.08); /* yumurtladıkça acıkır: bakıcılara hep iş kalır */ return; } if (e.kind > Kind.hornet) return;
   if (e.hp <= 0) { if (!e.holder?.isHornet) e.downT -= dt * (e.holder ? 0.3 : 1); if (e.downT <= 0) g.die(e, e.lastBy); return; } // yaralı: süre işler
   const fly = b.mode === Mode.fly, sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz), dance = b.mode === Mode.dance, fast = fly && e.held(Btn.sprint) && sp > 30, home = e.inside > 0.5, warm = e.trait === 'warm';
   if ((g.tick + e.id) % 10 === 0) e.sheltered = e.inside > 0.35 || g.sheltered(b.x, b.y, b.z); if (b.mode === Mode.cell) { e.age += dt / BEE_DAY_S; return; }

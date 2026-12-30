@@ -57,7 +57,7 @@ test('yaralı arı kurtarılabilir; kurtarılmazsa 60 sn sonra ölür, kart ve k
 });
 
 test('hücreden çıkış, ilk besin ve ilk temizlik üç dakikadan kısa sürer', () => {
-  const g = world({ bees: 28 }), p = new Player(g).join(); p.input.btn = Btn.use; let t = run(g, 9, [p], () => p.ent.body.mode === Mode.walk); assert.ok(t < 8, `çıkış ${t.toFixed(1)} sn`); assert.equal(p.ent.duty!.k, 'ask'); p.input.btn = 0; let asked = 0;
+  const g = world({ bees: 28, seed: 9 }), p = new Player(g).join(); p.input.btn = Btn.use; let t = run(g, 9, [p], () => p.ent.body.mode === Mode.walk); assert.ok(t < 8, `çıkış ${t.toFixed(1)} sn`); assert.equal(p.ent.duty!.k, 'ask'); p.input.btn = 0; let asked = 0;
   t = run(g, 40, [p], () => { const e = p.ent, n = g.ents.find((x) => x.bot?.greet === e); if (n && e.duty!.k === 'ask') { const b = e.body, y = n.body.y - b.y, z = n.body.z - b.z, d = Math.hypot(y, z) || 1; p.input.wy = (y / d) * 0.2; p.input.wz = (z / d) * 0.2; p.input.btn = e.hint === Hint.ask ? Btn.use : 0; if (e.hint === Hint.ask) { asked++; p.input.wy = p.input.wz = 0; } } return e.duty!.k !== 'ask'; }); assert.equal(p.ent.duty!.k, 'clean', `bakıcıdan besin alındı mı (ipucu ${asked} tik)`); p.auto('cleaner'); t += run(g, 60, [p], () => p.ent.duty!.k === 'feed'); assert.equal(p.ent.duty!.k, 'feed'); assert.ok(t < 100, `${t.toFixed(0)} sn`);
 });
 

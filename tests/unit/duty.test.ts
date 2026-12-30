@@ -2,12 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Player, run, world } from './helpers.ts';
-import { Kind } from '../../shared/constants.ts';
+import { Btn, Kind } from '../../shared/constants.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
 import { HIVE } from '../../shared/world.ts';
 import { Brain } from '../../server/bots.ts';
-import { nextDuty, possible } from '../../server/duty.ts';
+import { force, nextDuty, possible } from '../../server/duty.ts';
 import type { Ent } from '../../server/ent.ts';
 
 const C = 2 * 4800 + 40 * 60 + 30, face = (e: Ent, o: Ent) => { const b = e.body, x = o.body.x - b.x, y = o.body.y - b.y, z = o.body.z - b.z, d = Math.hypot(x, y, z); b.hx = 0; b.hy = y / d; b.hz = z / d; };
@@ -41,4 +41,16 @@ for (const [rookie, want] of [[true, false], [false, true]] as const) test(`bot 
 });
 test('yardım çağıran yaralı oyuncuya yakındaki bot arı gelir', () => {
   const g = world({ bees: 10, seed: 5 }), p = new Player(g).join({ name: 'Yaralı' }), e = p.ent; g.emerge(e); Object.assign(e.body, { x: 160, z: -330, y: g.world.height(160, -330) + 12, mode: Mode.fly, air: 1 }); run(g, 0.2, [p]); g.combat.hurt(e, 500, null, 'frog'); run(g, 6, [p]); assert.ok(e.hp <= 0); assert.ok(!g.ents.some((x) => x.bot?.help === e), 'çağrı yoksa kimse gelmez'); g.message(p.c, { t: 'help' }); const t = run(g, 52, [p], () => e.hp > 0); assert.ok(e.hp > 0, 'kurtarılmadı'); assert.equal(p.last('coming').n, 2); run(g, 0.2, [p]); assert.ok(p.last('saved')); assert.ok(t > 3, `${t.toFixed(0)} sn`); console.log(`   kurtarma ${t.toFixed(0)} sn`);
+});
+
+test('kraliçeyi besleme: sırtı dönükken ve hücreler arasındayken de E hep kraliçeye gider, kraliçe bekler', () => {
+  const g = world({ bees: 10 }), p = new Player(g).join(); run(g, 0.2, [p]); const e = p.ent, q = g.ents.find((x) => x.kind === Kind.queen)!; g.emerge(e); e.age = 6; e.jelly = 0.6; run(g, 1, [p]);
+  Object.assign(e.body, { mode: Mode.walk, x: q.body.x, y: q.body.y - 3.4, z: q.body.z, nx: q.body.nx, ny: 0, nz: 0, hx: 0, hy: -1, hz: 0, tag: q.body.tag, ref: q.body.ref }); force(g, e, 'queen'); q.energy = 97;
+  const other = new Set<number>(), at = { x: q.body.x, y: q.body.y, z: q.body.z }; run(g, 0.3, [p]); p.input.btn = Btn.use; const T = run(g, 8, [p], () => { if (e.duty?.k === 'queen') other.add(e.hint); return e.duty?.k !== 'queen'; });
+  assert.deepEqual([...other], [Hint.feedQueen], 'başka iş araya girdi'); assert.ok(T < 4, `uzun sürdü: ${T}`); assert.ok(q.dist2(at) < 9, 'kraliçe beklemedi');
+});
+test('kraliçe yürürken yanındaki bakıcıyı bekler: arı ona yetişir', () => {
+  const g = world({ bees: 10 }), p = new Player(g).join(); run(g, 0.2, [p]); const e = p.ent, q = g.ents.find((x) => x.kind === Kind.queen)!; g.emerge(e); e.age = 6; e.jelly = 0.6; force(g, e, 'queen');
+  Object.assign(e.body, { mode: Mode.walk, x: q.body.x, y: q.body.y - 7, z: q.body.z + 1, nx: q.body.nx, ny: 0, nz: 0, hx: 0, hy: 1, hz: 0, tag: q.body.tag, ref: q.body.ref });
+  run(g, 0.2, [p]); const T = run(g, 6, [p], () => { const x = q.body.x - e.body.x, y = q.body.y - e.body.y, z = q.body.z - e.body.z, l = Math.hypot(x, y, z) || 1; Object.assign(p.input, { wx: x / l, wy: y / l, wz: z / l }); assert.ok(e.hint === 0 || e.hint === Hint.feedQueen, `hücre işi önerildi: ${e.hint}`); return e.hint === Hint.feedQueen; }); assert.ok(T < 3, `yetişemedi: ${T}`);
 });
