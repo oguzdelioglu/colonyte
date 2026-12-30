@@ -1,12 +1,15 @@
 // Yayın güvenceleri: çalışırken yedek, yabancı sayfadan bağlanmama, vekil arkasında gerçek adres.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { WebSocket } from 'ws';
 import { server } from '../../scripts/stage.ts';
 import { Store } from '../../server/persist.ts';
+import { serveStatic } from '../../server/static.ts';
 
 const tmp = mkdtempSync(join(tmpdir(), 'colonyte-test-')), S = await server({ TRUST_PROXY: '2', MAX_PER_IP: '2' }); after(async () => { await S.close(); rmSync(tmp, { recursive: true, force: true }); });
 const dial = (headers: Record<string, string>) => new Promise<WebSocket | null>((r) => { const w = new WebSocket(S.ws, { headers }); w.once('open', () => r(w)); w.once('error', () => r(null)); });
@@ -21,4 +24,8 @@ test('soket yalnız kendi sayfamızdan ya da tarayıcı dışından açılır', 
 });
 test('vekil arkasında sınır oyuncunun kendi adresine uygulanır; başa eklenen sahte adres işe yaramaz', async () => {
   const a = await dial({ 'x-forwarded-for': '5.5.5.5, 1.1.1.1' }), b = await dial({ 'x-forwarded-for': '7.7.7.7, 5.5.5.5, 1.1.1.1' }); assert.ok(a); assert.ok(b); assert.equal(await dial({ 'x-forwarded-for': '8.8.8.8, 5.5.5.5, 1.1.1.1' }), null); const c = await dial({ 'x-forwarded-for': '6.6.6.6, 1.1.1.1' }); assert.ok(c); for (const w of [a, b, c]) w.terminate();
+});
+test('sayfalar tam adresle, sıkıştırılmış ve vekilin değiştiremeyeceği biçimde gider', async () => {
+  const d = join(tmp, 'site'); mkdirSync(d); writeFileSync(join(d, 'index.html'), `<meta property="og:image" content="/og.jpg">${'arı '.repeat(400)}`); const f = serveStatic(d), w = createServer((a, b) => void f(a, b)); await new Promise<void>((r) => w.listen(0, '127.0.0.1', r)); after(() => { w.close(); });
+  const u = `http://127.0.0.1:${(w.address() as AddressInfo).port}/`; for (const enc of ['br', 'gzip', 'identity']) { const r = await fetch(u, { headers: { 'accept-encoding': enc, 'x-forwarded-proto': 'https' } }), t = await r.text(); assert.equal(r.headers.get('content-encoding'), enc === 'identity' ? null : enc); assert.match(r.headers.get('cache-control')!, /no-transform/); assert.ok(t.includes(`content="https://127.0.0.1:`) && t.includes('/og.jpg"')); if (enc !== 'identity') assert.ok(Number(r.headers.get('content-length')) < 500); }
 });
