@@ -24,5 +24,15 @@ export const WINTER_S = 1200, SPRING_S = 4200, SUMMER_S = 5400, AUTUMN_S = 3600;
 /** 1 arı günü = 4 dakika etkin oyun; ömür 42 gün = 168 dakika. */
 export const BEE_DAY_S = 240, LIFE_DAYS = 42;
 
+// ---- beden ----
+/** Kursak (nektar birimi) ve polen sepeti (polen birimi) kapasitesi. */
+export const CROP = 8, BASKET = 5;
+/** Göğüs ısısı eşikleri (°C): kalkış ve havada kalma. */
+export const HEAT = { takeoff: 30, sustain: 25.5 } as const;
+export const JOBS = ['cleaner', 'nurse', 'builder', 'guard', 'forager'] as const;
+export type Job = (typeof JOBS)[number];
+/** Mesleğin doğal yaş aralığı (arı günü). Kilit değil, verim. */
+export const JOB_AGE: Record<Job, [number, number]> = { cleaner: [0, 3], nurse: [3, 12], builder: [12, 18], guard: [18, 21], forager: [21, 60] };
+
 // ---- nüfus ----
 export const MIN_BEES = 28, MAX_PLAYERS = 80, HORNET_RATIO = 7;

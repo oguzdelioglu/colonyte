@@ -48,6 +48,7 @@ export const frame = {
 };
 
 export type UniVal = number | boolean | ArrayLike<number> | V3 | WebGLTexture | null | undefined;
+export const programs: Program[] = [];
 export class Program {
   p: WebGLProgram; u: Record<string, Uni> = {}; name: string;
   constructor(name: string, vs: string, fs: string, defs = '') {
@@ -55,7 +56,7 @@ export class Program {
     for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
       const o = gl.createShader(t)!; gl.shaderSource(o, HEAD + defs + FRAME + s); gl.compileShader(o); gl.attachShader(p, o);
     }
-    gl.linkProgram(p);
+    gl.linkProgram(p); programs.push(this);
   }
   private ready = false;
   /** Bağlama sonucu ilk kullanımda okunur; sürücü programları paralel derleyebilir. */
@@ -91,6 +92,8 @@ export class Program {
     return this;
   }
 }
+/** Bütün programları bağlar; hataları kısa metin olarak döndürür (testler için). */
+export function checkPrograms(): string[] { const out: string[] = []; for (const p of programs) try { p.use(); } catch (e) { out.push(String((e as Error).message).slice(0, 900)); } return out; }
 function bindTex(unit: number, target: number, t: WebGLTexture | null) {
   if (texBound[unit] === t) return; if (activeUnit !== unit) { gl.activeTexture(gl.TEXTURE0 + unit); activeUnit = unit; }
   gl.bindTexture(target, t); texBound[unit] = t;

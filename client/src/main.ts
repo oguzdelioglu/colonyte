@@ -1,5 +1,5 @@
 // Açılış: motor, arı modelleri, dünya ve sunucu bağlantısı paralel hazırlanır.
-import { initGL, stats } from './engine/gl.ts';
+import { checkPrograms, initGL, stats } from './engine/gl.ts';
 import { detectQuality } from './engine/quality.ts';
 import { Crew } from './bee/crew.ts';
 import { World } from '../../shared/world.ts';
@@ -16,6 +16,6 @@ async function boot() {
   net.listen('welcome', (m) => { if (m.protocol !== PROTOCOL || m.digest !== world.digest) { load.hidden = false; load.textContent = 'Sürüm farklı; sayfa yenilenmeli.'; return; } game.start(); load.hidden = true; });
   const join = () => net.send({ t: 'join', name: q.get('auto') ?? 'Misafir', kind: Number(q.get('kind') ?? 0) }); if (net.open) join(); else net.listen('open', join);
   let last = performance.now(); const manual = q.has('manual'), loop = (now: number) => { const dt = Math.min(0.1, (now - last) / 1000); last = now; if (!manual) { game.frame(dt); if (game.gov.tick(dt * 1000)) void 0; } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
-  Object.assign(window, { game, stats, bootMs: performance.now() - t0, ready: true });
+  Object.assign(window, { game, stats, checkPrograms, bootMs: performance.now() - t0, ready: true });
 }
 boot().catch((e) => { console.error(e); load.textContent = String(e); });

@@ -15,7 +15,7 @@ void main(){vec2 w=vW;float dist=length(vP),near=1.-smoothstep(14.,90.,dist);vec
  vec3 soil=mix(vec3(.048,.031,.017),vec3(.135,.092,.050),b.r*.8+c.a*.35-.1);soil=mix(soil,vec3(.17,.14,.10),smoothstep(.55,.9,c.b)*smoothstep(.5,.8,b.g)*.5);
  vec3 litter=mix(vec3(.052,.030,.014),vec3(.150,.082,.030),c.r*.7+b.g*.5-.15);litter=mix(litter,vec3(.030,.052,.012),smoothstep(.55,.75,a.g+b.r*.3-.12)*.8);
  vec3 sand=mix(vec3(.15,.115,.070),vec3(.29,.235,.150),c.r*.6+c.a*.5);sand=mix(sand,vec3(.055,.052,.028),under*.7);
- vec3 thatch=mix(soil*.8,meadow(w)*.55,.42+.3*b.r);vec3 field=meadow(w)*(.62+.62*c.g*.6+.4*b.a)*(.78+.44*nz(w*.9).a);
+ vec3 thatch=mix(soil*.8,meadow(w)*.55,.42+.3*b.r);vec4 tf=nz(w*.105),tg=nz(w*.031+.5);vec3 field=meadow(w)*(.30+.34*tf.r+.22*tg.g)*(.78+.44*nz(w*.9).a);field=mix(field,field*vec3(1.35,1.1,.9),smoothstep(.55,.8,tg.r)*.5)*mix(vec3(.47,.44,.95),vec3(.86,.68,1.05),smoothstep(150.,750.,dist));
  vec3 al=mix(field,thatch,near*.85);al=mix(al,soil,smoothstep(.12,.7,B.g+(b.r-.5)*.5));al=mix(al,litter,smoothstep(.15,.75,B.b+(b.g-.5)*.5));al=mix(al,sand,smoothstep(.2,.7,B.a+(b.r-.5)*.4));
  float bump=mix(.9,.25,smoothstep(20.,240.,dist));vec4 e=nz(w*.27+vec2(.004,0.)),f=nz(w*.27+vec2(0.,.004));vec3 dn=vec3((c.r-e.r)+(c.a-e.a)*.7,0.,(c.r-f.r)+(c.a-f.a)*.7)*bump*2.2;N=normalize(N+dn);
  float snow=uSea.z*smoothstep(.35,.62,b.r*.4+c.r*.25+N.y*.55);al=mix(al,vec3(.72,.77,.84),snow);float wet=max(uSea.w*(1.-snow),B.a*.8*(1.-under));al*=1.-.42*wet;float ro=mix(.95,.34,wet*smoothstep(.45,.75,b.g));

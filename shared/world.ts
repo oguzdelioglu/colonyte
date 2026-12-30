@@ -3,6 +3,7 @@
 // böylece arılar her yüzeyde yürüyebilir. Yönler: +x doğu, -z kuzey.
 import { WORLD_HALF, WORLD_SEED } from './constants.ts';
 import { Rng, TAU, clamp, hash, lerp, rand, smooth, vnoise } from './rng.ts';
+import { bloomAt } from './seasons.ts';
 
 // ---- arazi ----
 export const HM_N = 512, HM_STEP = 8, HM_HALF = 2048;
@@ -38,7 +39,7 @@ export interface Flower { id: number; sp: number; /** kök */ bx: number; by: nu
 export const ZONES = [['Yonca düzlüğü', 'Clover flats'], ['Lavanta tarlası', 'Lavender field'], ['Gelincikli yamaç', 'Poppy slope'], ['Ayçiçekleri', 'Sunflowers'], ['Papatyalık', 'Daisy patch'], ['İnsan bahçesi', 'Human garden'], ['Gölet', 'Pond'], ['Orman kenarı', 'Forest edge'], ['Kovan ağacı', 'Hive tree'], ['Çayır', 'Meadow']] as const;
 
 export class Hit { d = 1e9; nx = 0; ny = 1; nz = 0; /** cisim sırası, -1 arazi */ prim = -1; tag: number = Surf.ground; ref = -1; copy(h: Hit) { this.d = h.d; this.nx = h.nx; this.ny = h.ny; this.nz = h.nz; this.prim = h.prim; this.tag = h.tag; this.ref = h.ref; return this; } }
-export interface Prim { id: number; tag: number; ref: number; x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; sd: (x: number, y: number, z: number, o: Hit) => void; /** çizim için ölçüler */ draw?: Shape3 }
+export interface Prim { id: number; tag: number; ref: number; x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; sd: (x: number, y: number, z: number, o: Hit) => void; /** çizim için ölçüler */ draw?: Shape3; /** mevsimi geçmiş çiçek: yok sayılır */ off?: boolean }
 /** Çizicinin kullandığı serbest ölçü kaydı. */
 export type Shape3 = { type: string } & Record<string, any>;
 type PrimIn = Omit<Prim, 'id'>;
@@ -132,16 +133,19 @@ export class World {
     const q: Prim = { ...p, id: this.prims.length }; this.prims.push(q); const f = (v: number) => clamp(Math.floor((v + HM_HALF) / CELL), 0, GN - 1);
     for (let j = f(p.z0 - PAD); j <= f(p.z1 + PAD); j++) for (let i = f(p.x0 - PAD); i <= f(p.x1 + PAD); i++) (this.grid[j * GN + i] ??= []).push(q.id); return q;
   }
+  /** Türün açık olup olmadığı; kapalı çiçeklere konulmaz. */
+  open: boolean[] = FLOWERS.map(() => true);
+  setSeason(season: number) { let ch = false; FLOWERS.forEach((f, i) => { const o = bloomAt(f.bloom, season) > 0.3; if (o !== this.open[i]) { this.open[i] = o; ch = true; } }); if (ch) for (const p of this.prims) if (p.tag === Surf.flower) p.off = !this.open[this.flowers[p.ref]!.sp]; return ch; }
   private g4 = [0, 0, 1, 0];
   /** En yakın yüzey. d işaretlidir (içeride eksi). */
-  nearest(x: number, y: number, z: number, o: Hit): Hit {
+  nearest(x: number, y: number, z: number, o: Hit, skip = -1): Hit {
     const g = this.g4, h = this.height(x, z, g); o.d = (y - h) * g[2]!; o.nx = g[1]!; o.ny = g[2]!; o.nz = g[3]!; o.prim = -1; o.tag = Surf.ground; o.ref = -1;
     const c = this.grid[clamp(Math.floor((z + HM_HALF) / CELL), 0, GN - 1) * GN + clamp(Math.floor((x + HM_HALF) / CELL), 0, GN - 1)]; if (!c) return o;
-    for (const id of c) { const p = this.prims[id]!; if (y < p.y0 - PAD || y > p.y1 + PAD) continue; tmp.tag = p.tag; tmp.ref = p.ref; p.sd(x, y, z, tmp); if (tmp.d < o.d) { o.copy(tmp); o.prim = id; } }
+    for (const id of c) { const p = this.prims[id]!; if (y < p.y0 - PAD || y > p.y1 + PAD || p.tag === skip || p.off) continue; tmp.tag = p.tag; tmp.ref = p.ref; p.sd(x, y, z, tmp); if (tmp.d < o.d) { o.copy(tmp); o.prim = id; } }
     return o;
   }
   /** Işın boyunca ilk engel uzaklığı (kamera ve görüş hattı için). */
-  march(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number, r: number, h = tmp2): number { let t = 0; for (let i = 0; i < 40 && t < max; i++) { this.nearest(x + dx * t, y + dy * t, z + dz * t, h); const d = h.d - r; if (d < 0.02) return t; t += Math.min(d * 0.9 + 0.01, 8); } return Math.min(t, max); }
+  march(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number, r: number, h = tmp2, skip = -1): number { let t = 0; for (let i = 0; i < 40 && t < max; i++) { this.nearest(x + dx * t, y + dy * t, z + dz * t, h, skip); const d = h.d - r; if (d < 0.02) return t; t += Math.min(d * 0.9 + 0.01, 8); } return Math.min(t, max); }
   /** Kovan ağacının içinde mi? 0 dışarıda, 1 tamamen içeride (ışık geçişi için kesirli). */
   inHive(x: number, y: number, z: number): number { const dx = x - HIVE.x, dz = z - HIVE.z, d2 = dx * dx + dz * dz; if (d2 > 4900 || y > this.hiveY + 60 || y < this.hiveY - 60) return 0; const R = oakRadius(y - this.hiveY + HIVE.chamberY); return smooth(R - 1, R - 13, Math.sqrt(d2)); }
   inNest(x: number, y: number, z: number): number { const dx = x - NEST.x, dy = y - this.nestY, dz = z - NEST.z, a = dx * NEST.ax + dy * NEST.ay + dz * NEST.az; if (Math.abs(a) > NEST.half + 4) return 0; const r = Math.hypot(dx - NEST.ax * a, dy - NEST.ay * a, dz - NEST.az * a); return r > NEST.R ? 0 : smooth(NEST.half + 2, NEST.half - 14, a); }
@@ -210,10 +214,10 @@ export class World {
   private addFlowers(R: Rng) {
     const free = (x: number, z: number, d: number) => { const h = tmp2; this.nearest(x, this.height(x, z) + 2, z, h); if (h.prim >= 0 && h.d < d) return false; for (const f of this.flowers) if (Math.abs(f.bx - x) < d * 4 && Math.hypot(f.bx - x, f.bz - z) < d + f.r * 0.8) return false; return this.height(x, z) > POND.level + 2 || Math.hypot(x - POND.x, z - POND.z) > 420; };
     const patch = (sp: number, cx: number, cz: number, rad: number, n: number, gap: number, clump = 1) => { for (let k = 0, t = 0; k < n && t < n * 9; t++) { const a = R.range(0, TAU), d = rad * Math.pow(R.next(), 0.62), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; for (let c = 0; c < clump && k < n; c++) { const px = x + (c ? R.range(-1, 1) * gap * 3.2 : 0), pz = z + (c ? R.range(-1, 1) * gap * 3.2 : 0); if (Math.abs(px) > WORLD_HALF - 80 || Math.abs(pz) > WORLD_HALF - 80 || !free(px, pz, gap)) continue; this.flower(sp, px, pz, R); k++; } } };
-    patch(F.clover, 0, -230, 370, 330, 5, 5); patch(F.clover, -520, 760, 260, 90, 5, 4); patch(F.dandelion, 60, -330, 460, 130, 7, 2); patch(F.dandelion, 330, 420, 520, 70, 7, 2); patch(F.crocus, 30, -480, 300, 120, 5, 4); patch(F.crocus, -420, -150, 330, 50, 5, 4);
-    patch(F.daisy, 330, 560, 290, 190, 9, 3); patch(F.daisy, -330, -80, 330, 60, 9, 2); patch(F.poppy, 720, -160, 330, 200, 11, 3); patch(F.poppy, 250, 80, 260, 30, 12, 2);
+    patch(F.clover, 0, -230, 390, 900, 4.6, 7); patch(F.clover, -520, 760, 280, 260, 5, 6); patch(F.clover, 480, 1300, 240, 160, 5, 6); patch(F.dandelion, 60, -330, 480, 260, 7, 3); patch(F.dandelion, 330, 420, 560, 170, 7, 3); patch(F.dandelion, -900, -700, 420, 120, 7, 3); patch(F.crocus, 30, -480, 320, 260, 5, 6); patch(F.crocus, -420, -150, 360, 130, 5, 5);
+    patch(F.daisy, 330, 560, 310, 420, 9, 5); patch(F.daisy, -330, -80, 350, 150, 9, 4); patch(F.daisy, 180, -420, 300, 60, 10, 3); patch(F.poppy, 720, -160, 350, 420, 10, 5); patch(F.poppy, 250, 80, 280, 80, 11, 3); patch(F.poppy, -1150, 500, 260, 90, 11, 4);
     // lavanta sıraları
-    for (let row = -5; row <= 5; row++) for (let i = -15; i <= 15; i++) { const u = i * 22 + R.range(-6, 6), v = row * 58 + R.range(-7, 7), x = -780 + u * 0.94 - v * 0.34, z = 280 + u * 0.34 + v * 0.94; if (Math.hypot(u, v) > 350 || R.chance(0.08) || !free(x, z, 5)) continue; this.flower(F.lavender, x, z, R); }
+    for (let row = -5; row <= 5; row++) for (let i = -21; i <= 21; i++) { const u = i * 16 + R.range(-4, 4), v = row * 58 + R.range(-7, 7), x = -780 + u * 0.94 - v * 0.34, z = 280 + u * 0.34 + v * 0.94; if (Math.hypot(u, v) > 350 || R.chance(0.08) || !free(x, z, 5)) continue; this.flower(F.lavender, x, z, R); }
     patch(F.sunflower, -240, 1250, 300, 56, 34); patch(F.sunflower, GARDEN.x + 90, GARDEN.z + 190, 90, 6, 34);
     for (const p of this.prims.filter((q) => q.tag === Surf.pot)) { const d = p.draw!, n = 5; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + R.range(-0.3, 0.3), r = d.R! * R.range(0.25, 0.72); this.flower(F.geranium, d.cx! + Math.cos(a) * r, d.cz! + Math.sin(a) * r, R, d.cy! + d.hh! - 0.5); } }
     // sarmaşık: yaşlı gövdelerin güneş gören yüzünde

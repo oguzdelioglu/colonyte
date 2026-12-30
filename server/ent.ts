@@ -1,12 +1,14 @@
 // Sunucudaki tek bir canlı: oyuncu, bot, kraliçe ya da avcı.
 import { newBody, type Body } from '../shared/move.ts';
-import { Kind } from '../shared/constants.ts';
+import { JOB_AGE, Kind, type Job } from '../shared/constants.ts';
 import { angQ, octEnc, packLook, posQ, surfBasis, EntFlag, type NetEnt, type NetInput } from '../shared/protocol.ts';
 import { Act, Mode } from '../shared/actions.ts';
 import { clamp } from '../shared/rng.ts';
 import type { Client } from './client.ts';
 import type { Brain } from './bots.ts';
 
+/** En son verimli besin yeri: dansla anlatılır. */
+export interface Site { x: number; z: number; sp: number; q: number }
 export const neutral = (): NetInput => ({ seq: 0, wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 });
 export const HIST = 32;
 
@@ -21,6 +23,7 @@ export class Ent {
   hint = 0; hintRef = 0; prog = 0; meter = 0; alarm = 0; flags = 0;
   // ---- etkileşim ----
   holder: Ent | null = null; holding: Ent | null = null; cling: Ent | null = null; clingers = new Set<Ent>(); struggle = 0; downT = 0; lastHurt = 0; cool = 0; stun = 0; core = 30;
+  busy = 0; cause = ''; site: Site | null = null; xp: Record<Job, number> = { cleaner: 0, nurse: 0, builder: 0, guard: 0, forager: 0 };
   hist = new Float32Array(HIST * 3); private look = 0; net: NetEnt; born = Date.now();
   constructor(id: number, kind: number) { this.id = id; this.kind = kind; this.body = newBody(kind); this.look2 = (id * 37) & 255; this.net = { id, kind, name: '', look2: this.look2, px: 0, py: 0, pz: 0, mode: 0, act: 0, actAge: 0, o0: 0, o1: 0, o2: 0, look: 0, hp: 0, flags: 0 }; }
   get isBee() { return this.kind === Kind.bee; }
@@ -30,6 +33,10 @@ export class Ent {
   /** Yeni basılan düğmeler. */
   pressed(b: number) { return (this.input.btn & b) !== 0 && (this.prevBtn & b) === 0; }
   held(b: number) { return (this.input.btn & b) !== 0; }
+  /** Ustalık düzeyi 0..5 (kare kök eğrisi). */
+  level(j: Job) { return Math.min(5, Math.floor(Math.sqrt(this.xp[j] / 12))); }
+  /** İş hızı: yaşına uygun iş daha verimli, ustalık hızlandırır. */
+  skill(j: Job) { const r = JOB_AGE[j], fit = this.age >= r[0] - 0.5 && this.age <= r[1] + 0.5 ? 1 : 0.72; return fit * (1 + 0.1 * this.level(j)); }
   setAct(a: number, until = 0) { if (this.act !== a) { this.act = a; this.actT = 0; } this.actUntil = until; }
   dist2(o: { x: number; y: number; z: number }) { const b = this.body, x = b.x - o.x, y = b.y - o.y, z = b.z - o.z; return x * x + y * y + z * z; }
   record(tick: number) { const i = (tick % HIST) * 3, b = this.body; this.hist[i] = b.x; this.hist[i + 1] = b.y; this.hist[i + 2] = b.z; }

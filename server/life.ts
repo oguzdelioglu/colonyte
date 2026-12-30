@@ -1,0 +1,27 @@
+// Bir arının bedeni: ısı, enerji, ıslanma, kanat yıpranması, can ve yaş. Uçabilirliği ve hızı bunlar belirler.
+import { BEE_DAY_S, Btn, HEAT, LIFE_DAYS } from '../shared/constants.ts';
+import { Act, Mode } from '../shared/actions.ts';
+import { clamp } from '../shared/rng.ts';
+import type { Ent } from './ent.ts';
+import type { Game } from './game.ts';
+
+export function live(g: Game, e: Ent, dt: number) {
+  const b = e.body, S = g.sky, fly = b.mode === Mode.fly, sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz), fast = fly && e.held(Btn.sprint) && sp > 30, home = e.inside > 0.5; if (b.mode === Mode.dead) return;
+  if ((g.tick + e.id) % 10 === 0) e.sheltered = e.inside > 0.35 || g.sheltered(b.x, b.y, b.z);
+  // ---- ıslanma ----
+  e.wet = clamp(S.wetness > 0.05 && !e.sheltered ? e.wet + dt * S.wetness * (fly ? 0.05 : 0.028) : e.wet - dt * (home ? 0.06 : 0.024)); if (b.swim > 0) e.wet = Math.min(1, e.wet + dt * 0.5);
+  // ---- ısı ---- (titreme: R ya da soğukken Boşluk)
+  const cold = e.heat < HEAT.takeoff, shiver = b.mode === Mode.walk && e.energy > 1 && (e.held(Btn.warm) || (cold && e.held(Btn.up))); if (shiver) { if (e.act === Act.none || e.act === Act.shiver) e.setAct(Act.shiver); } else if (e.act === Act.shiver) e.setAct(Act.none);
+  const air = home ? g.homeTemp(e) : S.temp; let gain = fly ? (fast ? 24 : 19) : shiver ? 27 : sp > 1 ? 6 : 3; gain -= 9 * e.wet; let eq = air + gain; if (eq > 40) { const wet = e.water > 0.02; eq = 40 + (eq - 40) * (wet ? 0.12 : 0.42); if (wet) e.water = Math.max(0, e.water - dt * 0.012); }
+  e.heat += (eq - e.heat) * (1 - Math.exp(-dt / (shiver ? 13 : fly ? 30 : 46)));
+  // ---- enerji ----
+  const load = e.nectar + e.water + e.pollen * 0.5 + e.resin * 0.4 + (e.holding ? 0.8 : 0), k = e.isHornet ? 1.35 : 1; e.energy = Math.max(0, e.energy - dt * k * (fly ? (fast ? 0.9 : 0.28) * (1 + 0.22 * load) : shiver ? 0.55 : sp > 1 ? 0.07 : home ? 0.018 : 0.035));
+  if (e.energy < 30 && e.nectar > 0 && !home) { const q = Math.min(e.nectar, dt * 0.05); e.nectar -= q; e.energy += q * 70; } // yolda acıkınca kursaktan yer
+  // ---- can ----
+  let d = 0; if (e.energy <= 0) d -= 0.7; if (e.heat > 43.5) d -= (e.heat - 43.5) * 1.6; if (e.heat < 9) d -= 0.35; const old = Math.max(0, e.age - LIFE_DAYS), cap = 100 - old * 20; if (g.time - e.lastHurt > 6) { if (home && e.energy > 25) d += 1.1; else if (e.energy > 60) d += 0.16; } if (d > 0 && e.hp >= cap) d = 0; e.hp = Math.min(e.hp + d * dt, Math.max(cap, 0) + 0.01); if (d < 0) e.cause = e.energy <= 0 ? 'hunger' : e.heat < 9 ? 'cold' : 'heat'; else if (old > 0 && e.hp < 20) e.cause = 'age';
+  // ---- yıpranma ve yaş ----
+  if (fly) e.wear = Math.min(1, e.wear + (dt * (fast ? 2 : 1) * (e.age < 15 ? 1.3 : 1)) / 5900); e.age += dt / BEE_DAY_S; e.dust = Math.max(0, e.dust - dt * 0.012);
+  // ---- uçabilirlik ve hız ----
+  e.canFly = e.energy > 0 && e.wet < 0.8 && e.heat > (fly ? HEAT.sustain : HEAT.takeoff) && e.clingers.size < 5 && e.stun <= 0;
+  const v = (1 - 0.1 * Math.min(load, 2)) * (1 - 0.32 * e.wear) * (1 - 0.3 * e.wet) * (e.energy < 8 ? 0.78 : 1) * (e.heat < 20 ? 0.62 : 1) * (1 - 0.09 * Math.min(8, e.clingers.size)) * (e.stun > 0 ? 0.4 : 1); e.speed = Math.round(clamp(v, 0.15, 1.5) * 160) / 160;
+}
