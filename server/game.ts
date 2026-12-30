@@ -12,14 +12,14 @@ import type { Client } from './client.ts';
 import { Colony } from './colony.ts';
 import { Combat } from './combat.ts';
 import { progress, review } from './duty.ts';
-import { Ent } from './ent.ts';
+import { Entity } from './entity.ts';
 import { Events } from './events.ts';
 import { Flora } from './flora.ts';
 import { countPlayers, join } from './game/arrival.ts';
 import { emerge, type NursingBond, rememberNurse } from './game/birth.ts';
 import { die, fall, letGo, revive } from './game/casualties.ts';
 import { leave, save, saveAll } from './game/departure.ts';
-import { EntStep } from './game/ent-step.ts';
+import { EntityStep } from './game/entity-step.ts';
 import { makeLifeCard } from './game/life-card.ts';
 import { handleMessage } from './game/messages.ts';
 import { standOnCell } from './game/placement.ts';
@@ -78,11 +78,11 @@ const SAVE_OFFSET = 450;
 export class Game {
   world = new World();
   tick = 0;
-  ents: Ent[] = [];
-  byId = new Map<number, Ent>();
+  entities: Entity[] = [];
+  byId = new Map<number, Entity>();
   clients = new Set<Client>();
   /** the being that belongs to each key of a player */
-  owned = new Map<string, Ent>();
+  owned = new Map<string, Entity>();
   /** who fed the larva in each cell */
   bonds = new Map<number, NursingBond>();
   rng: Rng;
@@ -108,7 +108,7 @@ export class Game {
   private epoch: number;
   private nextId = 1;
   private timer: NodeJS.Timeout | null = null;
-  private entStep: EntStep;
+  private entityStep: EntityStep;
 
   constructor(options: GameOptions = {}) {
     this.rng = new Rng(options.seed ?? Date.now());
@@ -118,14 +118,14 @@ export class Game {
     this.store = options.store ?? new Store(':memory:');
     this.flora = new Flora(this.world);
     this.sky = new Sky(this.rng, this.now());
-    this.world.setSeason(this.sky.cal.season);
+    this.world.setSeason(this.sky.calendar.season);
     this.acts = new Acts(this);
     this.colony = new Colony(this.rng);
     this.combat = new Combat(this);
     this.hazards = new Hazards(this);
     this.wild = new Wild(this, options.wild ?? options.hornets ?? true);
     this.events = new Events(this);
-    this.entStep = new EntStep(this);
+    this.entityStep = new EntityStep(this);
     this.loadWorld();
     this.colony.onEvent = (event) => this.onColonyEvent(event);
     fillPopulation(this, true);
@@ -145,7 +145,7 @@ export class Game {
 
   private onColonyEvent(event: string) {
     this.broadcast({ t: 'colony', e: event });
-    if (event === 'collapse') for (const ent of this.ents) if (ent.kind === Kind.queen) this.remove(ent);
+    if (event === 'collapse') for (const entity of this.entities) if (entity.kind === Kind.queen) this.remove(entity);
     fillPopulation(this, true);
   }
 
@@ -180,60 +180,60 @@ export class Game {
   }
 
   // ---- beings ----
-  spawn(kind: number): Ent {
+  spawn(kind: number): Entity {
     let id = this.nextId;
     while (this.byId.has(id) || id === 0) id = (id + 1) & MAX_ID;
     this.nextId = (id + 1) & MAX_ID;
-    const ent = new Ent(id, kind);
-    this.ents.push(ent);
-    this.byId.set(id, ent);
-    return ent;
+    const entity = new Entity(id, kind);
+    this.entities.push(entity);
+    this.byId.set(id, entity);
+    return entity;
   }
-  remove(ent: Ent) {
-    if (ent.gone) return;
-    this.combat.drop(ent, true);
-    if (ent.holder) this.combat.drop(ent.holder, false);
-    letGo(this, ent);
-    ent.gone = true;
-    this.byId.delete(ent.id);
-    const index = this.ents.indexOf(ent);
-    if (index >= 0) this.ents.splice(index, 1);
-    if (ent.owner && this.owned.get(ent.owner.token) === ent) this.owned.delete(ent.owner.token);
+  remove(entity: Entity) {
+    if (entity.gone) return;
+    this.combat.drop(entity, true);
+    if (entity.holder) this.combat.drop(entity.holder, false);
+    letGo(this, entity);
+    entity.gone = true;
+    this.byId.delete(entity.id);
+    const index = this.entities.indexOf(entity);
+    if (index >= 0) this.entities.splice(index, 1);
+    if (entity.owner && this.owned.get(entity.owner.token) === entity) this.owned.delete(entity.owner.token);
   }
   /** Everyone within this distance of a point. */
-  near(x: number, y: number, z: number, radius: number): Ent[] {
-    const found: Ent[] = [];
+  near(x: number, y: number, z: number, radius: number): Entity[] {
+    const found: Entity[] = [];
     const radiusSquared = radius * radius;
-    for (const ent of this.ents) {
-      const dx = ent.body.x - x;
-      const dy = ent.body.y - y;
-      const dz = ent.body.z - z;
-      if (dx * dx + dy * dy + dz * dz < radiusSquared) found.push(ent);
+    for (const entity of this.entities) {
+      const dx = entity.body.x - x;
+      const dy = entity.body.y - y;
+      const dz = entity.body.z - z;
+      if (dx * dx + dy * dy + dz * dz < radiusSquared) found.push(entity);
     }
     return found;
   }
   /** Stands a being on a cell of the comb. `cell`: the result of world.cell. */
-  stand(ent: Ent, cell: number[]) {
-    standOnCell(ent, cell);
+  stand(entity: Entity, cell: number[]) {
+    standOnCell(entity, cell);
   }
 
   // ---- population ----
   /** Number of living beings of a kind that meet a condition. */
-  count2(kind: number, condition: (ent: Ent) => boolean = () => true) {
+  countAlive(kind: number, condition: (entity: Entity) => boolean = () => true) {
     let count = 0;
-    for (const ent of this.ents) if (ent.kind === kind && ent.alive && condition(ent)) count++;
+    for (const entity of this.entities) if (entity.kind === kind && entity.alive && condition(entity)) count++;
     return count;
   }
   get hornetPlayers() {
-    return this.count2(Kind.hornet, (ent) => !!ent.owner);
+    return this.countAlive(Kind.hornet, (entity) => !!entity.owner);
   }
   /** One hornet player is allowed for every seven bees, bots included. */
   quota() {
-    const bees = Math.max(this.count2(Kind.bee), this.minBees);
+    const bees = Math.max(this.countAlive(Kind.bee), this.minBees);
     return { cap: hornetCap(bees), have: this.hornetPlayers };
   }
   /** `isAbroad`: a forager may start in the meadow instead of the hive. */
-  spawnBot(kind: number, role?: Role, isAbroad = false): Ent {
+  spawnBot(kind: number, role?: Role, isAbroad = false): Entity {
     return spawnBot(this, kind, role, isAbroad);
   }
 
@@ -247,11 +247,11 @@ export class Game {
   message(client: Client, message: Record<string, unknown>) {
     handleMessage(this, client, message);
   }
-  emerge(bee: Ent) {
+  emerge(bee: Entity) {
     emerge(this, bee);
   }
-  save(ent: Ent) {
-    save(this, ent);
+  save(entity: Entity) {
+    save(this, entity);
   }
   /** `isRestarting`: connected players who come back in time continue where they were. */
   saveAll(isRestarting = false) {
@@ -262,31 +262,31 @@ export class Game {
   sheltered(x: number, y: number, z: number) {
     return isUnderTree(this, x, y, z);
   }
-  homeTemp(ent: Ent) {
-    return temperatureAtHome(this, ent);
+  homeTemp(entity: Entity) {
+    return temperatureAtHome(this, entity);
   }
 
   // ---- progress ----
   /** Adds experience in a job. Every new level gives a perk to choose. */
-  gain(ent: Ent, job: Job, experience: number) {
-    const levelBefore = ent.level(job);
-    ent.xp[job] += ent.has('wise') ? experience * 1.15 : experience;
-    const level = ent.level(job);
+  gain(entity: Entity, job: Job, experience: number) {
+    const levelBefore = entity.level(job);
+    entity.xp[job] += entity.has('wise') ? experience * 1.15 : experience;
+    const level = entity.level(job);
     if (level <= levelBefore) return;
-    ent.client?.event({ t: 'level', job, lv: level });
-    if (ent.bot) return;
-    for (let i = levelBefore; i < level; i++) earn(this, ent);
+    entity.client?.event({ t: 'level', job, lv: level });
+    if (entity.bot) return;
+    for (let i = levelBefore; i < level; i++) earn(this, entity);
   }
   /** Raises a counter of the life, which may advance the duty. */
-  count(ent: Ent, counter: string, amount: number) {
-    ent.stat[counter] = (ent.stat[counter] ?? 0) + amount;
-    if (ent.duty) progress(this, ent, counter, amount);
+  count(entity: Entity, counter: string, amount: number) {
+    entity.stat[counter] = (entity.stat[counter] ?? 0) + amount;
+    if (entity.duty) progress(this, entity, counter, amount);
   }
-  bond(nurse: Ent, cell: number) {
+  bond(nurse: Entity, cell: number) {
     rememberNurse(this, nurse, cell);
   }
   /** A hornet feeds its prey to the larvae of the nest. */
-  feedNest(hornet: Ent) {
+  feedNest(hornet: Entity) {
     hornet.prey = 0;
     this.nest.sugar = Math.min(MAX_NEST_SUGAR, this.nest.sugar + 42);
     this.nest.fed++;
@@ -296,17 +296,17 @@ export class Game {
   }
 
   // ---- casualties ----
-  fall(ent: Ent, by: Ent | null) {
-    fall(this, ent, by);
+  fall(entity: Entity, by: Entity | null) {
+    fall(this, entity, by);
   }
-  revive(wounded: Ent, rescuer: Ent) {
+  revive(wounded: Entity, rescuer: Entity) {
     revive(this, wounded, rescuer);
   }
-  die(ent: Ent, by: Ent | null) {
-    die(this, ent, by);
+  die(entity: Entity, by: Entity | null) {
+    die(this, entity, by);
   }
-  card(ent: Ent, by: Ent | null = null) {
-    return makeLifeCard(ent, by, this.colony.generation);
+  card(entity: Entity, by: Entity | null = null) {
+    return makeLifeCard(entity, by, this.colony.generation);
   }
 
   // ---- tick ----
@@ -315,9 +315,9 @@ export class Game {
     this.time += DT;
     const { sky, tick } = this;
     sky.step(DT, this.now());
-    if (tick % EVERY_SECOND === SEASON_OFFSET) this.world.setSeason(sky.cal.season);
-    this.flora.step(sky.cal.season, sky.night, sky.rain);
-    for (const ent of [...this.ents]) if (!ent.gone) this.entStep.step(ent);
+    if (tick % EVERY_SECOND === SEASON_OFFSET) this.world.setSeason(sky.calendar.season);
+    this.flora.step(sky.calendar.season, sky.night, sky.rain);
+    for (const entity of [...this.entities]) if (!entity.gone) this.entityStep.step(entity);
     this.hazards.step(DT);
     this.wild.step(DT);
     if (tick % EVERY_SECOND === EVENTS_OFFSET) this.events.step();
@@ -335,7 +335,7 @@ export class Game {
   }
   private stepColony() {
     const { colony, sky, nest } = this;
-    colony.step(COLONY_TICKS / TICK, { season: sky.cal.season, night: sky.night, rain: sky.rain, air: sky.temp });
+    colony.step(COLONY_TICKS / TICK, { season: sky.calendar.season, night: sky.night, rain: sky.rain, air: sky.temp });
     nest.sugar = Math.max(0, Math.min(MAX_NEST_SUGAR, nest.sugar + 0.03 - nest.sugar * 0.0002));
     if (this.clients.size) {
       this.sendChanges();
@@ -350,56 +350,56 @@ export class Game {
     const flowers = this.flora.delta();
     const cells = this.colony.delta();
     for (const client of this.clients) {
-      if (!client.ent) continue;
+      if (!client.entity) continue;
       if (flowers) client.bin(flowers);
       if (cells) client.bin(cells);
     }
   }
   private reviewPlayers() {
     fillPopulation(this);
-    for (const { ent } of this.clients) {
-      if (!ent) continue;
-      ent.tellMe();
-      review(this, ent);
+    for (const { entity } of this.clients) {
+      if (!entity) continue;
+      entity.sendSummary();
+      review(this, entity);
     }
   }
   /** Every client has its own tick, so that the snapshots are not all written in the same one. */
   private sendSnapshots() {
-    for (const ent of this.ents) ent.refresh();
+    for (const entity of this.entities) entity.refresh();
     for (const client of this.clients) {
-      if ((this.tick + client.phase) % SNAP_EVERY === 0) client.snapshot(this.ents);
+      if ((this.tick + client.phase) % SNAP_EVERY === 0) client.snapshot(this.entities);
     }
   }
 
   // ---- messages ----
   broadcast(message: unknown) {
-    for (const client of this.clients) if (client.ent) client.event(message);
+    for (const client of this.clients) if (client.entity) client.event(message);
   }
   /** The state of the colony and its best players. */
   summary() {
-    const top = this.ents
-      .filter((ent) => ent.owner && ent.isBee && ent.alive)
+    const top = this.entities
+      .filter((entity) => entity.owner && entity.isBee && entity.alive)
       .sort((a, b) => b.score - a.score)
       .slice(0, 5)
-      .map((ent) => ({ id: ent.id, n: ent.name, s: Math.round(ent.score) }));
+      .map((entity) => ({ id: entity.id, n: entity.name, s: Math.round(entity.score) }));
     return {
       ...this.colony.summary(),
-      bees: this.count2(Kind.bee),
-      hornets: this.count2(Kind.hornet),
+      bees: this.countAlive(Kind.bee),
+      hornets: this.countAlive(Kind.hornet),
       players: countPlayers(this),
       nest: Math.round(this.nest.sugar),
       top,
     };
   }
-  selfState(ent: Ent): SelfState {
-    return describeSelf(this, ent);
+  selfState(entity: Entity): SelfState {
+    return describeSelf(this, entity);
   }
   /** Statistics for the health check of the server. */
   stats() {
     const durations = [...this.tickMs].sort((a, b) => a - b);
     return {
       players: countPlayers(this),
-      ents: this.ents.length,
+      entities: this.entities.length,
       tickAvg: durations.reduce((sum, duration) => sum + duration, 0) / durations.length,
       tickP99: durations[Math.floor(durations.length * 0.99)]!,
       calendar: calendar(this.now()),

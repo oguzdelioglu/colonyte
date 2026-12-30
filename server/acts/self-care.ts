@@ -10,23 +10,23 @@ const REST_WARMUP_SECONDS = 5;
 const REST_HEALTH = 40;
 const PEACE_SECONDS = 3;
 
-export function emerge({ game, ent, dt }: WorkStep) {
-  ent.work += dt / EMERGE_SECONDS;
-  ent.prog = ent.work;
-  if (ent.work < 1) return;
-  ent.work = 0;
-  game.emerge(ent);
+export function emerge({ game, entity, dt }: WorkStep) {
+  entity.work += dt / EMERGE_SECONDS;
+  entity.workProgress = entity.work;
+  if (entity.work < 1) return;
+  entity.work = 0;
+  game.emerge(entity);
 }
 
 /** Licking dew: from nothing, 6 seconds give enough energy to take off and 25 enough to reach the hive. */
 export function rest(step: WorkStep) {
-  const { game, ent, dt } = step;
-  ent.work = Math.min(1, ent.work + dt / REST_WARMUP_SECONDS);
-  ent.energy = Math.min(REST, ent.energy + dt * (0.9 + 0.9 * ent.work));
-  if (ent.hp < REST_HEALTH && game.time - ent.lastHurt > PEACE_SECONDS) ent.hp += dt * 0.7;
-  ent.prog = ent.energy / REST;
-  if (ent.energy >= REST) {
-    game.count(ent, 'rest', 1);
+  const { game, entity, dt } = step;
+  entity.work = Math.min(1, entity.work + dt / REST_WARMUP_SECONDS);
+  entity.energy = Math.min(REST, entity.energy + dt * (0.9 + 0.9 * entity.work));
+  if (entity.hp < REST_HEALTH && game.time - entity.lastHurt > PEACE_SECONDS) entity.hp += dt * 0.7;
+  entity.workProgress = entity.energy / REST;
+  if (entity.energy >= REST) {
+    game.count(entity, 'rest', 1);
     step.reselect();
   }
 }

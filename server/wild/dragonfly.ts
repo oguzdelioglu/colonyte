@@ -1,7 +1,7 @@
 // The dragonfly: patrols the shore of the pond, chases what flies there, dives in from the side and flies off again.
 import { Act, Mode } from '../../shared/actions.ts';
 import { Hit, POND, Surf } from '../../shared/world.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Wild } from '../wild.ts';
 import { aimAhead, dodged, findPrey, letSlip, loseTarget, strike, takeAim } from './attack.ts';
 import type { Beast } from './beast.ts';
@@ -24,28 +24,28 @@ const WATER_CLEARANCE = 4;
 const surface = new Hit();
 
 export function flyLikeDragonfly(wild: Wild, beast: Beast, dt: number) {
-  if (beast.st === 'strike') dive(wild, beast);
-  else if ((beast.st === 'chase' || beast.st === 'aim') && beast.target) pursue(wild, beast, beast.target, dt);
-  else if (beast.st === 'flee') flyOff(beast, dt);
+  if (beast.state === 'strike') dive(wild, beast);
+  else if ((beast.state === 'chase' || beast.state === 'aim') && beast.target) pursue(wild, beast, beast.target, dt);
+  else if (beast.state === 'flee') flyOff(beast, dt);
   else patrol(wild, beast, dt);
   moveFreely(wild, beast, dt);
 }
 
 export function onDragonflyHurt(wild: Wild, beast: Beast) {
-  if (beast.st === 'strike') return;
+  if (beast.state === 'strike') return;
   loseTarget(beast);
-  beast.st = 'flee';
-  beast.t = 2.2;
-  beast.a = wild.g.rng.range(0, 6.28);
+  beast.state = 'flee';
+  beast.stateTimeLeft = 2.2;
+  beast.phase = wild.game.rng.range(0, 6.28);
 }
 
 /** Whether it may chase this one: it only hunts in the air. */
-const isInTerritory = (beast: Beast, { body }: Ent) =>
+const isInTerritory = (beast: Beast, { body }: Entity) =>
   body.mode === Mode.fly && (beast.guest || Math.hypot(body.x - POND.x, body.z - POND.z) < TERRITORY_RADIUS);
 
 /** Bends the velocity towards a point; the higher the agility, the sharper the turn. */
 function steer(beast: Beast, tx: number, ty: number, tz: number, speed: number, agility: number, dt: number) {
-  const { body } = beast.e;
+  const { body } = beast.animal;
   const x = tx - body.x;
   const y = ty - body.y;
   const z = tz - body.z;
@@ -57,11 +57,11 @@ function steer(beast: Beast, tx: number, ty: number, tz: number, speed: number, 
 }
 
 function dive(wild: Wild, beast: Beast) {
-  const { body } = beast.e;
-  const x = beast.px - body.x;
-  const y = beast.py - body.y;
-  const z = beast.pz - body.z;
-  if (beast.t <= 0 || Math.hypot(x, y, z) < 3) {
+  const { body } = beast.animal;
+  const x = beast.goalX - body.x;
+  const y = beast.goalY - body.y;
+  const z = beast.goalZ - body.z;
+  if (beast.stateTimeLeft <= 0 || Math.hypot(x, y, z) < 3) {
     finishDive(wild, beast);
     return;
   }
@@ -72,25 +72,25 @@ function dive(wild: Wild, beast: Beast) {
 }
 
 function finishDive(wild: Wild, beast: Beast) {
-  const { e: animal, s: spec, target: victim } = beast;
+  const { animal, spec, target: victim } = beast;
   const { body } = animal;
-  if (victim && Math.sqrt(victim.dist2(body)) < 13) {
-    beast.px = body.x + body.vx * 0.02;
-    beast.py = body.y;
-    beast.pz = body.z + body.vz * 0.02;
-    strike(wild.g, beast, spec.reach);
-  } else if (victim) dodged(wild.g, victim, animal);
+  if (victim && Math.sqrt(victim.distanceSquaredTo(body)) < 13) {
+    beast.goalX = body.x + body.vx * 0.02;
+    beast.goalY = body.y;
+    beast.goalZ = body.z + body.vz * 0.02;
+    strike(wild.game, beast, spec.reach);
+  } else if (victim) dodged(wild.game, victim, animal);
   beast.target = null;
-  beast.st = 'flee';
-  beast.t = 2.6;
-  beast.cool = spec.cool;
-  beast.a = Math.atan2(body.vz, body.vx) + wild.g.rng.range(-0.5, 0.5);
+  beast.state = 'flee';
+  beast.stateTimeLeft = 2.6;
+  beast.attackCooldown = spec.cool;
+  beast.phase = Math.atan2(body.vz, body.vx) + wild.game.rng.range(-0.5, 0.5);
   animal.setAct(Act.none);
 }
 
 /** Stays beside the victim; the warning starts when it is close enough. */
-function pursue(wild: Wild, beast: Beast, victim: Ent, dt: number) {
-  const { e: animal } = beast;
+function pursue(wild: Wild, beast: Beast, victim: Entity, dt: number) {
+  const { animal } = beast;
   const { body } = animal;
   const goal = victim.body;
   const x = body.x - goal.x;
@@ -101,68 +101,68 @@ function pursue(wild: Wild, beast: Beast, victim: Ent, dt: number) {
     goal.x + (x / side) * 20 + goal.vx * 0.2,
     goal.y + 7,
     goal.z + (z / side) * 20 + goal.vz * 0.2,
-    beast.st === 'aim' ? AIM_SPEED : beast.s.speed,
+    beast.state === 'aim' ? AIM_SPEED : beast.spec.speed,
     4,
     dt,
   );
   turnTo(animal, -x, 0, -z, 0.3);
-  const distance = Math.sqrt(victim.dist2(body));
-  if (beast.st === 'aim') threaten(wild, beast, victim, distance);
-  else if (!isInTerritory(beast, victim) || beast.t < 0) {
+  const distance = Math.sqrt(victim.distanceSquaredTo(body));
+  if (beast.state === 'aim') threaten(wild, beast, victim, distance);
+  else if (!isInTerritory(beast, victim) || beast.stateTimeLeft < 0) {
     loseTarget(beast);
-    beast.st = 'rest';
-    beast.cool = 6;
+    beast.state = 'rest';
+    beast.attackCooldown = 6;
   } else if (distance < AIM_DISTANCE) takeAim(beast, victim);
 }
 
-function threaten(wild: Wild, beast: Beast, victim: Ent, distance: number) {
-  const { e: animal } = beast;
+function threaten(wild: Wild, beast: Beast, victim: Entity, distance: number) {
+  const { animal } = beast;
   if (distance > GIVE_UP_DISTANCE || !isInTerritory(beast, victim)) {
-    letSlip(wild.g, beast);
-    beast.st = 'flee';
-    beast.t = 2;
-    beast.cool = 3;
+    letSlip(wild.game, beast);
+    beast.state = 'flee';
+    beast.stateTimeLeft = 2;
+    beast.attackCooldown = 3;
     animal.setAct(Act.none);
-  } else if (beast.t <= 0) {
+  } else if (beast.stateTimeLeft <= 0) {
     aimAhead(beast, 0.14);
-    beast.st = 'strike';
-    beast.t = 0.45;
+    beast.state = 'strike';
+    beast.stateTimeLeft = 0.45;
     animal.setAct(Act.bite);
   }
 }
 
 function flyOff(beast: Beast, dt: number) {
-  const { x, y, z } = beast.e.body;
-  steer(beast, x + Math.cos(beast.a) * 60, y + 6, z + Math.sin(beast.a) * 60, beast.s.speed, 3, dt);
-  if (beast.t <= 0) beast.st = 'rest';
+  const { x, y, z } = beast.animal.body;
+  steer(beast, x + Math.cos(beast.phase) * 60, y + 6, z + Math.sin(beast.phase) * 60, beast.spec.speed, 3, dt);
+  if (beast.stateTimeLeft <= 0) beast.state = 'rest';
 }
 
 /** Circles around the pond, guests around the place of their event. */
 function patrol(wild: Wild, beast: Beast, dt: number) {
-  const { g: game } = wild;
-  const { e: animal, guest } = beast;
-  beast.a += dt * 0.16;
-  const radius = 300 + 110 * Math.sin(beast.a * 2.3 + animal.id);
-  const centerX = guest ? beast.hx : POND.x;
-  const centerZ = guest ? beast.hz : POND.z;
+  const { game } = wild;
+  const { animal, guest } = beast;
+  beast.phase += dt * 0.16;
+  const radius = 300 + 110 * Math.sin(beast.phase * 2.3 + animal.id);
+  const centerX = guest ? beast.homeX : POND.x;
+  const centerZ = guest ? beast.homeZ : POND.z;
   const scale = guest ? 0.35 : 1;
-  const angle = beast.a * (animal.id & 1 ? 1 : -1);
+  const angle = beast.phase * (animal.id & 1 ? 1 : -1);
   const x = centerX + Math.cos(angle) * radius * scale;
   const z = centerZ + Math.sin(angle) * radius * scale;
-  const height = Math.max(game.world.height(x, z), POND.level) + 26 + 10 * Math.sin(beast.a * 5);
+  const height = Math.max(game.world.height(x, z), POND.level) + 26 + 10 * Math.sin(beast.phase * 5);
   steer(beast, x, height, z, PATROL_SPEED, 1.6, dt);
-  if (beast.cool > 0) return;
+  if (beast.attackCooldown > 0) return;
   const victim = findPrey(game, beast, (other) => isInTerritory(beast, other));
   if (!victim) return;
   beast.target = victim;
-  beast.st = 'chase';
-  beast.t = CHASE_SECONDS;
+  beast.state = 'chase';
+  beast.stateTimeLeft = CHASE_SECONDS;
   victim.client?.event({ t: 'stalk', id: animal.id, k: animal.kind });
 }
 
 function moveFreely(wild: Wild, beast: Beast, dt: number) {
-  const { world } = wild.g;
-  const { e: animal } = beast;
+  const { world } = wild.game;
+  const { animal } = beast;
   const { body } = animal;
   body.x += body.vx * dt;
   body.y += body.vy * dt;
@@ -175,5 +175,5 @@ function moveFreely(wild: Wild, beast: Beast, dt: number) {
     body.z += surface.nz * push;
   }
   body.y = Math.max(body.y, world.water(body.x, body.z) + WATER_CLEARANCE);
-  if (beast.st !== 'aim' && beast.st !== 'chase') turnTo(animal, body.vx, 0, body.vz, 1 - Math.exp(-7 * dt));
+  if (beast.state !== 'aim' && beast.state !== 'chase') turnTo(animal, body.vx, 0, body.vz, 1 - Math.exp(-7 * dt));
 }

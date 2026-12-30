@@ -3,7 +3,7 @@ import { Hint, Mode } from '../../shared/actions.ts';
 import { REST } from '../../shared/rules.ts';
 import { nearDew } from '../../shared/wild.ts';
 import { FLOWERS, HIVE, POND, Surf } from '../../shared/world.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { offerCombWork, offerHoneyToRob } from './comb-choice.ts';
 import { offerPartnerWork, offerSocialWork } from './company.ts';
@@ -20,22 +20,22 @@ const RESIN_REACH_SQUARED = 36;
 /** Target of a hornet that drinks at a tree instead of a flower. */
 const TREE_SAP = 65535;
 
-export function offerWork(game: Game, ent: Ent) {
-  const { mode } = ent.body;
+export function offerWork(game: Game, entity: Entity) {
+  const { mode } = entity.body;
   if (mode === Mode.cell) {
-    setHint(ent, Hint.emerge, 0);
+    setHint(entity, Hint.emerge, 0);
     return;
   }
-  const previous: Choice = { hint: ent.hint, target: ent.hintRef };
-  setHint(ent, Hint.none, 0);
+  const previous: Choice = { hint: entity.hint, target: entity.hintTarget };
+  setHint(entity, Hint.none, 0);
   if (mode !== Mode.walk) return;
-  if (ent.isHornet) offerHornetWork(game, ent);
-  else if (ent.isBee) offerBeeWork(game, ent, previous);
+  if (entity.isHornet) offerHornetWork(game, entity);
+  else if (entity.isBee) offerBeeWork(game, entity, previous);
 }
 
 // ---- bees ----
 
-function offerBeeWork(game: Game, bee: Ent, previous: Choice) {
+function offerBeeWork(game: Game, bee: Entity, previous: Choice) {
   const { tag } = bee.body;
   if (tag === Surf.flower) {
     offerFlower(game, bee);
@@ -58,7 +58,7 @@ function offerBeeWork(game: Game, bee: Ent, previous: Choice) {
   if (tag === Surf.wood) offerTree(game, bee);
 }
 
-function offerFlower({ world, flora }: Game, bee: Ent) {
+function offerFlower({ world, flora }: Game, bee: Entity) {
   const flower = bee.body.ref;
   const species = FLOWERS[world.flowers[flower]!.sp]!;
   const hasNectar = species.nectar && flora.nectar[flower]! > MIN_FLOWER_CONTENT;
@@ -69,7 +69,7 @@ function offerFlower({ world, flora }: Game, bee: Ent) {
 }
 
 /** Resin becomes propolis at the entrance of the hive, until the entrance is as narrow as it gets. */
-function canNarrowEntrance({ colony, world }: Game, bee: Ent): boolean {
+function canNarrowEntrance({ colony, world }: Game, bee: Entity): boolean {
   if (bee.resin <= 0.08 || colony.gate >= FULL_CROP) return false;
   const { x, y, z } = bee.body;
   const distanceToMouth = Math.hypot(x - HIVE.x, y - world.hiveY - HIVE.mouthY);
@@ -77,7 +77,7 @@ function canNarrowEntrance({ colony, world }: Game, bee: Ent): boolean {
 }
 
 /** The shore of the pond or the bird bath. */
-export function isAtWater({ world }: Game, { body }: Ent): boolean {
+export function isAtWater({ world }: Game, { body }: Entity): boolean {
   const pondDistanceSquared = (body.x - POND.x) ** 2 + (body.z - POND.z) ** 2;
   if (pondDistanceSquared < 440 * 440 && body.y < POND.level + 1.7) return true;
   const [x, y, z, radius] = world.birdbath;
@@ -85,10 +85,10 @@ export function isAtWater({ world }: Game, { body }: Ent): boolean {
 }
 
 /** Honeydew for the crop, otherwise resin for the baskets. */
-function offerTree(game: Game, bee: Ent) {
+function offerTree(game: Game, bee: Entity) {
   const { world, sky } = game;
   const { x, y, z } = bee.body;
-  const { season } = sky.cal;
+  const { season } = sky.calendar;
   const isDewSeason = season < 2.9 && season > 0.15;
   if (isDewSeason && bee.nectar + bee.water < FULL_CROP && bee.duty?.k !== 'resin') {
     const dew = nearDew(world, x, y, z);
@@ -103,14 +103,14 @@ function offerTree(game: Game, bee: Ent) {
 }
 
 /** Index of the drop of resin within reach, or -1. */
-const findResin = ({ world }: Game, { body }: Ent) =>
+const findResin = ({ world }: Game, { body }: Entity) =>
   world.resins.findIndex(
     ({ x, y, z }) => (x - body.x) ** 2 + (y - body.y) ** 2 + (z - body.z) ** 2 < RESIN_REACH_SQUARED,
   );
 
 // ---- hornets ----
 
-function offerHornetWork(game: Game, hornet: Ent) {
+function offerHornetWork(game: Game, hornet: Entity) {
   const { tag, ref } = hornet.body;
   if (tag === Surf.comb) {
     offerHoneyToRob(game, hornet);

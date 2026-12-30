@@ -24,9 +24,9 @@ export class CombCells {
   zone = new Float32Array(CELLS);
   /** Number of cells and sum of their levels, by type. */
   count = new Int32Array(CELL_TYPES);
-  sum = new Float64Array(CELL_TYPES);
+  levelSum = new Float64Array(CELL_TYPES);
   /** Colony time (s). */
-  T = 0;
+  time = 0;
   /** Cells whose change has not been sent yet. */
   dirtySet = new Set<number>();
   protected rng: Rng;
@@ -56,14 +56,14 @@ export class CombCells {
     const typeBefore = before & 15;
     const after = cPack(t, l);
     if (before === after && !fresh) return;
-    this.sum[typeBefore]! -= before >> 4;
-    this.sum[t]! += after >> 4;
+    this.levelSum[typeBefore]! -= before >> 4;
+    this.levelSum[t]! += after >> 4;
     if (typeBefore !== t) {
       this.removeFromList(i, typeBefore);
       this.addToList(i, t);
       if (t !== Cell.larva && t !== Cell.brood && t !== Cell.egg) this.care[i] = 0;
     }
-    if (fresh) this.since[i] = this.T;
+    if (fresh) this.since[i] = this.time;
     if (before !== after) {
       this.cells[i] = after;
       this.dirtySet.add(i);
@@ -118,7 +118,7 @@ export class CombCells {
   protected clear() {
     this.cells.fill(0);
     this.count.fill(0);
-    this.sum.fill(0);
+    this.levelSum.fill(0);
     for (let i = 0; i < CELLS; i++) {
       this.listIndex[i] = i;
       this.lists[Cell.none]![i] = i;
@@ -129,17 +129,17 @@ export class CombCells {
 
   /** Ages of the contents in tenths of a second, as they are saved. */
   protected agesInTenths(): Uint16Array {
-    return Uint16Array.from(this.since, (since) => Math.min(65535, Math.max(0, Math.round((this.T - since) * 10))));
+    return Uint16Array.from(this.since, (since) => Math.min(65535, Math.max(0, Math.round((this.time - since) * 10))));
   }
 
   protected restore(cells: Uint8Array, agesInTenths: Uint16Array, time: number) {
-    this.T = time;
+    this.time = time;
     this.count.fill(0);
-    this.sum.fill(0);
+    this.levelSum.fill(0);
     for (let i = 0; i < CELLS; i++) {
       const cell = cells[i]!;
       this.cells[i] = cell;
-      this.sum[cell & 15]! += cell >> 4;
+      this.levelSum[cell & 15]! += cell >> 4;
       this.addToList(i, cell & 15);
       this.since[i] = time - (agesInTenths[i] ?? 0) / 10;
       this.dirtySet.add(i);
@@ -148,15 +148,15 @@ export class CombCells {
 
   // ---- stores ----
   get honey() {
-    return this.sum[Cell.honey]!;
+    return this.levelSum[Cell.honey]!;
   }
 
   get nectar() {
-    return this.sum[Cell.nectar]!;
+    return this.levelSum[Cell.nectar]!;
   }
 
   get pollen() {
-    return this.sum[Cell.pollen]!;
+    return this.levelSum[Cell.pollen]!;
   }
 
   get brood() {

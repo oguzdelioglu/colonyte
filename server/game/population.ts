@@ -3,7 +3,7 @@ import { HORNET_RATIO, hornetCap, Kind } from '../../shared/constants.ts';
 import { clamp } from '../../shared/rng.ts';
 import { HIVE } from '../../shared/world.ts';
 import { Brain, type Role } from '../bots.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { placeInNest, placeOnComb } from './placement.ts';
 
@@ -37,7 +37,7 @@ const UNSEEN_DISTANCE = 70;
 function missingRole(game: Game): Role {
   const counts: Partial<Record<Role, number>> = {};
   let total = 0;
-  for (const { bot, isBee, alive } of game.ents) {
+  for (const { bot, isBee, alive } of game.entities) {
     if (!bot || !isBee || !alive) continue;
     counts[bot.role] = (counts[bot.role] ?? 0) + 1;
     total++;
@@ -55,21 +55,21 @@ function missingRole(game: Game): Role {
 }
 
 /** `isAbroad`: a forager may start in the meadow instead of the hive. */
-export function spawnBot(game: Game, kind: number, role?: Role, isAbroad = false): Ent {
-  const ent = game.spawn(kind);
-  if (kind === Kind.queen) becomeQueen(game, ent);
-  else if (kind === Kind.hornet) becomeHornet(game, ent);
-  else becomeWorker(game, ent, role ?? missingRole(game), isAbroad);
-  return ent;
+export function spawnBot(game: Game, kind: number, role?: Role, isAbroad = false): Entity {
+  const entity = game.spawn(kind);
+  if (kind === Kind.queen) becomeQueen(game, entity);
+  else if (kind === Kind.hornet) becomeHornet(game, entity);
+  else becomeWorker(game, entity, role ?? missingRole(game), isAbroad);
+  return entity;
 }
 
-function becomeQueen(game: Game, queen: Ent) {
+function becomeQueen(game: Game, queen: Entity) {
   queen.hp = queen.maxHp;
   queen.bot = new Brain(game, queen, 'queen');
   placeOnComb(game, queen, QUEEN_SIDE);
 }
 
-function becomeHornet(game: Game, hornet: Ent) {
+function becomeHornet(game: Game, hornet: Entity) {
   const { rng } = game;
   const brain = new Brain(game, hornet, 'hornet');
   hornet.bot = brain;
@@ -79,7 +79,7 @@ function becomeHornet(game: Game, hornet: Ent) {
   brain.timer = rng.range(4, 26);
 }
 
-function becomeWorker(game: Game, bee: Ent, role: Role, isAbroad: boolean) {
+function becomeWorker(game: Game, bee: Entity, role: Role, isAbroad: boolean) {
   const { rng, sky } = game;
   const brain = new Brain(game, bee, role);
   bee.bot = brain;
@@ -88,13 +88,13 @@ function becomeWorker(game: Game, bee: Ent, role: Role, isAbroad: boolean) {
   bee.jelly = rng.range(0.3, 0.9);
   bee.wax = rng.range(0.2, 0.7);
   bee.wear = clamp((bee.age - 18) / 46) * rng.range(0.5, 1);
-  const isFlyingWeather = sky.night < 0.4 && sky.cal.season < 2.9 && sky.rain < 0.2;
+  const isFlyingWeather = sky.night < 0.4 && sky.calendar.season < 2.9 && sky.rain < 0.2;
   if (role === 'forager' && isAbroad && isFlyingWeather) placeInMeadow(game, bee);
   else placeOnComb(game, bee, brain.side);
 }
 
 /** Somewhere in front of the hive, in flight. */
-function placeInMeadow({ rng, world }: Game, bee: Ent) {
+function placeInMeadow({ rng, world }: Game, bee: Entity) {
   const { body } = bee;
   const angle = rng.range(0, 6.28);
   const distance = rng.range(90, 420);
@@ -107,51 +107,53 @@ function placeInMeadow({ rng, world }: Game, bee: Ent) {
  *  `atOnce`: adds all missing bees, for a new world. */
 export function fillPopulation(game: Game, atOnce = false) {
   const wantedBees = Math.max(game.minBees, game.hornetPlayers * HORNET_RATIO);
-  let bees = game.count2(Kind.bee);
+  let bees = game.countAlive(Kind.bee);
   while (bees < wantedBees) {
     spawnBot(game, Kind.bee, undefined, atOnce);
     bees++;
     if (!atOnce) break;
   }
   if (bees > wantedBees) withdrawBee(game, bees - wantedBees);
-  const hasQueen = game.ents.some((ent) => ent.kind === Kind.queen && ent.alive);
+  const hasQueen = game.entities.some((entity) => entity.kind === Kind.queen && entity.alive);
   if (game.colony.queenless <= 0 && !hasQueen) spawnBot(game, Kind.queen);
   adjustHornets(game, bees);
 }
 
 function withdrawBee(game: Game, surplus: number) {
-  const isWatched = (ent: Ent) => {
-    for (const { ent: player } of game.clients) {
-      if (player && player.dist2(ent.body) < UNSEEN_DISTANCE * UNSEEN_DISTANCE) return true;
+  const isWatched = (entity: Entity) => {
+    for (const { entity: player } of game.clients) {
+      if (player && player.distanceSquaredTo(entity.body) < UNSEEN_DISTANCE * UNSEEN_DISTANCE) return true;
     }
     return false;
   };
-  const isWithdrawable = (ent: Ent) => ent.bot && ent.isBee && !ent.owner && ent.up;
-  const unseen = game.ents.find((ent) => isWithdrawable(ent) && !ent.holder && !ent.cling && !isWatched(ent));
+  const isWithdrawable = (entity: Entity) => entity.bot && entity.isBee && !entity.owner && entity.isOnFeet;
+  const unseen = game.entities.find(
+    (entity) => isWithdrawable(entity) && !entity.holder && !entity.cling && !isWatched(entity),
+  );
   if (unseen) game.remove(unseen);
   else if (surplus > TOLERATED_SURPLUS) {
-    const anyone = game.ents.find(isWithdrawable);
+    const anyone = game.entities.find(isWithdrawable);
     if (anyone) game.remove(anyone);
   }
 }
 
 function adjustHornets(game: Game, bees: number) {
   const wanted = wantedBotHornets(game, bees);
-  const present = game.count2(Kind.hornet, (ent) => !ent.owner);
+  const present = game.countAlive(Kind.hornet, (entity) => !entity.owner);
   if (present < wanted) {
     spawnBot(game, Kind.hornet);
     return;
   }
   if (present === wanted) return;
-  const resting = game.ents.find(
-    (ent) => ent.isHornet && ent.bot && !ent.owner && ent.inside > 0.5 && !ent.clingers.size,
+  const resting = game.entities.find(
+    (entity) => entity.isHornet && entity.bot && !entity.owner && entity.inside > 0.5 && !entity.clingers.size,
   );
   if (resting) game.remove(resting);
 }
 
 function wantedBotHornets(game: Game, bees: number): number {
   if (!game.hasHornets) return 0;
-  const { season } = game.sky.cal;
+  const { season } = game.sky.calendar;
   const inSeason = season > 0.9 && season < 2.8 ? MAX_WILD_HORNETS : 0;
   const allowed = hornetCap(Math.max(bees, game.minBees));
   return Math.max(0, Math.min(inSeason, allowed) - game.hornetPlayers);

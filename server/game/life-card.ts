@@ -1,20 +1,20 @@
 import { JOBS, LIFE_DAYS } from '../../shared/constants.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 
 /** The card that sums up a life. */
-export function makeLifeCard(ent: Ent, killer: Ent | null, generation: number) {
-  const statistic = (name: string) => +(ent.stat[name] ?? 0).toFixed(0);
-  const mainJob = JOBS.reduce((best, job) => (ent.xp[job] > ent.xp[best] ? job : best));
+export function makeLifeCard(entity: Entity, killer: Entity | null, generation: number) {
+  const statistic = (name: string) => +(entity.stat[name] ?? 0).toFixed(0);
+  const mainJob = JOBS.reduce((best, job) => (entity.xp[job] > entity.xp[best] ? job : best));
   return {
-    name: ent.name,
-    kind: ent.kind,
-    cause: ent.cause || 'age',
+    name: entity.name,
+    kind: entity.kind,
+    cause: entity.cause || 'age',
     by: killer?.name ?? '',
-    age: +ent.age.toFixed(1),
-    full: ent.age >= LIFE_DAYS,
+    age: +entity.age.toFixed(1),
+    full: entity.age >= LIFE_DAYS,
     gen: generation,
     job: mainJob,
-    lv: JOBS.map((job) => ent.level(job)),
+    lv: JOBS.map((job) => entity.level(job)),
     flowers: statistic('flowers'),
     nectar: statistic('nectar'),
     pollen: statistic('pollen'),
@@ -26,11 +26,11 @@ export function makeLifeCard(ent: Ent, killer: Ent | null, generation: number) {
     rescues: statistic('rescue'),
     balls: statistic('ball'),
     prey: statistic('prey'),
-    km: +((ent.stat.dist ?? 0) / 1000).toFixed(2),
-    trait: ent.trait,
-    perks: ent.perks,
+    km: +((entity.stat.dist ?? 0) / 1000).toFixed(2),
+    trait: entity.trait,
+    perks: entity.perks,
     hunts: statistic('hunt'),
-    life: (ent.owner?.profile.meta.lives ?? 0) + 1,
+    life: (entity.owner?.profile.meta.lives ?? 0) + 1,
     date: Math.round(Date.now() / 1000),
   };
 }

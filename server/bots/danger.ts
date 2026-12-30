@@ -2,7 +2,7 @@
 import { Mode } from '../../shared/actions.ts';
 import { BALL, Btn } from '../../shared/constants.ts';
 import { HIVE, Surf } from '../../shared/world.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Brain } from './brain.ts';
 
 /** From how far away an alarm is answered (cm). */
@@ -15,7 +15,7 @@ const CLING_DISTANCE = 3.4;
 
 /** Looks for an alarm or a hornet nearby and switches to defending or fleeing. */
 export function noticeDanger(brain: Brain) {
-  const { g: game, e: bee } = brain;
+  const { game, entity: bee } = brain;
   const { x, y, z } = bee.body;
   const isGuard = brain.role === 'guard';
   const alarm = game.combat.nearestAlarm(x, y, z, isGuard ? GUARD_ALARM_RADIUS : ALARM_RADIUS);
@@ -24,7 +24,7 @@ export function noticeDanger(brain: Brain) {
   if (alarm && (isGuard || isVolunteer) && bee.hp > 45 && bee.inside < 0.9 + (isGuard ? 1 : 0)) {
     const hornet = nearestHornet(brain, alarm.x, alarm.y, alarm.z, 160);
     if (hornet) {
-      brain.prey = hornet;
+      brain.opponent = hornet;
       brain.state = 'defend';
       brain.timer = 24;
     }
@@ -37,12 +37,12 @@ export function noticeDanger(brain: Brain) {
   }
 }
 
-function nearestHornet(brain: Brain, x: number, y: number, z: number, radius: number): Ent | null {
-  let nearest: Ent | null = null;
+function nearestHornet(brain: Brain, x: number, y: number, z: number, radius: number): Entity | null {
+  let nearest: Entity | null = null;
   let nearestSquared = radius * radius;
-  for (const other of brain.g.ents) {
-    if (!other.isHornet || !other.up || other.inside >= 0.5 + (brain.home ? 1 : 0)) continue;
-    const squared = other.dist2({ x, y, z });
+  for (const other of brain.game.entities) {
+    if (!other.isHornet || !other.isOnFeet || other.inside >= 0.5 + (brain.home ? 1 : 0)) continue;
+    const squared = other.distanceSquaredTo({ x, y, z });
     if (squared < nearestSquared) {
       nearestSquared = squared;
       nearest = other;
@@ -53,7 +53,7 @@ function nearestHornet(brain: Brain, x: number, y: number, z: number, radius: nu
 
 /** Flies home at full speed. */
 export function flee(brain: Brain) {
-  const { e: bee } = brain;
+  const { entity: bee } = brain;
   const { body } = bee;
   const hornet = nearestHornet(brain, body.x, body.y, body.z, 60);
   if (brain.timer < 0 || bee.inside > 0.6 || !hornet) {
@@ -64,23 +64,23 @@ export function flee(brain: Brain) {
     brain.rise();
     return;
   }
-  const [x, y, z] = brain.g.world.gate(20);
+  const [x, y, z] = brain.game.world.gate(20);
   brain.fly(x, y, z, 1);
   bee.input.btn |= Btn.sprint;
 }
 
 /** Joins the ball: grabs hold of the hornet and shivers. */
 export function defend(brain: Brain) {
-  const { e: bee, prey: hornet } = brain;
+  const { entity: bee, opponent: hornet } = brain;
   const { body, input } = bee;
   if (!hornet || !canDefendAgainst(brain, hornet)) {
     brain.state = 'start';
-    brain.prey = null;
+    brain.opponent = null;
     brain.timer = 0;
     return;
   }
   if (body.mode === Mode.walk) {
-    if (hornet.dist2(body) < 9) input.btn = Btn.guard;
+    if (hornet.distanceSquaredTo(body) < 9) input.btn = Btn.guard;
     else if (brain.home && body.tag === Surf.comb) brain.leaveHive();
     else brain.rise();
     return;
@@ -95,7 +95,7 @@ export function defend(brain: Brain) {
     target.y + target.vy * 0.12,
     target.z + target.vz * 0.12,
     1,
-    hornet.dist2(body) > 900,
+    hornet.distanceSquaredTo(body) > 900,
   );
   input.btn = (distance > 9 ? Btn.sprint : 0) | (distance < CLING_DISTANCE ? Btn.guard : 0);
   if (distance < CLING_DISTANCE) {
@@ -105,9 +105,9 @@ export function defend(brain: Brain) {
   }
 }
 
-function canDefendAgainst(brain: Brain, hornet: Ent): boolean {
-  if (hornet.gone || !hornet.up || brain.timer < 0 || brain.e.hp < 22) return false;
+function canDefendAgainst(brain: Brain, hornet: Entity): boolean {
+  if (hornet.gone || !hornet.isOnFeet || brain.timer < 0 || brain.entity.hp < 22) return false;
   if (hornet.clingers.size >= BALL.max) return false;
-  const entrance = { x: HIVE.x, y: brain.g.world.hiveY, z: HIVE.z + 60 };
-  return hornet.dist2(entrance) <= PURSUIT_RADIUS * PURSUIT_RADIUS;
+  const entrance = { x: HIVE.x, y: brain.game.world.hiveY, z: HIVE.z + 60 };
+  return hornet.distanceSquaredTo(entrance) <= PURSUIT_RADIUS * PURSUIT_RADIUS;
 }

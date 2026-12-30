@@ -2,19 +2,19 @@
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Btn } from '../../shared/constants.ts';
 import { Surf } from '../../shared/world.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Brain } from './brain.ts';
 
 /** Walks to a newborn player and stays next to them. False once they are fed: the bot goes back to work. */
-export function visitNewborn(brain: Brain, newborn: Ent): boolean {
-  if (!canVisit(brain.e, newborn)) return false;
-  const { body, input } = brain.e;
+export function visitNewborn(brain: Brain, newborn: Entity): boolean {
+  if (!canVisit(brain.entity, newborn)) return false;
+  const { body, input } = brain.entity;
   const y = newborn.body.y - body.y;
   const z = newborn.body.z - body.z;
   input.btn = 0;
   input.wx = 0;
   if (newborn.body.mode === Mode.cell) {
-    waitBesideCell(brain.e, y, z);
+    waitBesideCell(brain.entity, y, z);
     return true;
   }
   const distance = Math.hypot(y, z) || 1;
@@ -24,16 +24,16 @@ export function visitNewborn(brain: Brain, newborn: Ent): boolean {
   return true;
 }
 
-function canVisit(bee: Ent, newborn: Ent): boolean {
+function canVisit(bee: Entity, newborn: Entity): boolean {
   const { body } = bee;
-  if (newborn.gone || !newborn.client || !newborn.up || newborn.energy > 88) return false;
+  if (newborn.gone || !newborn.client || !newborn.isOnFeet || newborn.energy > 88) return false;
   if (body.tag !== Surf.comb || body.mode !== Mode.walk || newborn.inside < 0.5) return false;
   if (newborn.body.mode === Mode.cell) return true;
   return newborn.body.tag === Surf.comb && newborn.body.nx * body.nx >= 0.5;
 }
 
 /** Waits next to the cell until the young bee hatches, without covering its face; (y, z) points to the cell. */
-function waitBesideCell(bee: Ent, y: number, z: number) {
+function waitBesideCell(bee: Entity, y: number, z: number) {
   const { body, input } = bee;
   const cellDistance = Math.hypot(y, z) || 1;
   const sideY = y - 3.1;
@@ -52,8 +52,8 @@ function waitBesideCell(bee: Ent, y: number, z: number) {
 }
 
 /** Lands next to the injured bee and feeds it mouth to mouth. False if that is done or cannot be done. */
-export function giveFirstAid(brain: Brain, patient: Ent): boolean {
-  const { e: bee } = brain;
+export function giveFirstAid(brain: Brain, patient: Entity): boolean {
+  const { entity: bee } = brain;
   const { body, input } = bee;
   const place = patient.body;
   if (patient.gone || !patient.alive || patient.hp > 0 || patient.holder || bee.hp < 25 || bee.energy < 8) return false;
@@ -67,7 +67,7 @@ export function giveFirstAid(brain: Brain, patient: Ent): boolean {
     return true;
   }
   brain.stop();
-  if (bee.hint === Hint.rescue && bee.hintRef === patient.id) {
+  if (bee.hint === Hint.rescue && bee.hintTarget === patient.id) {
     input.btn = Btn.use;
     return true;
   }
@@ -84,8 +84,8 @@ export function giveFirstAid(brain: Brain, patient: Ent): boolean {
   return true;
 }
 
-function flyToPatient(brain: Brain, patient: Ent, distance: number) {
-  const { e: bee } = brain;
+function flyToPatient(brain: Brain, patient: Entity, distance: number) {
+  const { entity: bee } = brain;
   const { x, y, z } = patient.body;
   const remaining = brain.fly(x, y + (distance > 9 ? 5 : 1), z, 1, distance > 40, 9);
   if (remaining > 45 && bee.energy > 30) bee.input.btn = Btn.sprint;

@@ -1,6 +1,6 @@
 // Watches a world of bots in fast motion: where they are and what they do, how much work is done, who dies of what.
 // node tests/sim/watch.ts [seconds] [season 0..4] [time of day 0..1] [seed]
-import type { Ent } from '../../server/ent.ts';
+import type { Entity } from '../../server/entity.ts';
 import { Game } from '../../server/game.ts';
 import { HIVE } from '../../shared/world.ts';
 import { epochFor } from '../unit/helpers.ts';
@@ -38,15 +38,15 @@ function countWork(game: Game) {
   return work;
 }
 
-const describeBot = ({ bot, body, inside }: Ent) =>
+const describeBot = ({ bot, body, inside }: Entity) =>
   `${bot!.role}/${bot!.state}/${inside > 0.5 ? 'inside' : 'outside'}/mode ${body.mode}`;
 
 function printState(game: Game, seconds: number) {
   const { sky, colony } = game;
   const bots: Counts = {};
-  for (const entity of game.ents) if (entity.bot) add(bots, describeBot(entity));
+  for (const entity of game.entities) if (entity.bot) add(bots, describeBot(entity));
   console.log(
-    `— ${seconds.toFixed(0)} s, season ${sky.cal.season.toFixed(2)}, day ${sky.cal.day.toFixed(2)}, weather ${sky.name} ${sky.temp.toFixed(0)} °C, hive ${colony.temp.toFixed(1)} °C`,
+    `— ${seconds.toFixed(0)} s, season ${sky.calendar.season.toFixed(2)}, day ${sky.calendar.day.toFixed(2)}, weather ${sky.name} ${sky.temp.toFixed(0)} °C, hive ${colony.temp.toFixed(1)} °C`,
   );
   const parts = Object.entries(bots)
     .sort()
@@ -67,7 +67,7 @@ function watch(seconds: number, season: number, day: number, seed: number) {
   }
   const millisecondsPerTick = (performance.now() - startedAt) / ticks;
   const roundedWork = Object.entries(work).map(([kind, amount]) => [kind, Number(amount.toFixed(1))]);
-  const farAway = game.ents.filter(
+  const farAway = game.entities.filter(
     ({ isBee, body }) => isBee && Math.hypot(body.x - HIVE.x, body.z - HIVE.z) > FAR_AWAY,
   );
   console.log('work', Object.fromEntries(roundedWork));

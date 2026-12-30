@@ -12,8 +12,8 @@ const allEqual: CellScore = () => 0;
 
 /** A good cell of this type on the bot's own side of the comb, the near ones first; -1 = none. */
 export function findCell(brain: Brain, cellType: number, score: CellScore = allEqual, tries = 60): number {
-  const { colony, world } = brain.g;
-  const { body } = brain.e;
+  const { colony, world } = brain.game;
+  const { body } = brain.entity;
   const firstCell = brain.side * CELLS_PER_SIDE;
   return colony.pick(cellType, tries, (cell) => {
     if (cell < firstCell || cell >= firstCell + CELLS_PER_SIDE) return UNSUITABLE;
@@ -24,8 +24,8 @@ export function findCell(brain: Brain, cellType: number, score: CellScore = allE
 
 /** Keeps doing the work named by `hint` on cells of this type. False if there is none left. */
 export function workOnCells(brain: Brain, hint: number, cellType: number, score?: CellScore): boolean {
-  const { colony } = brain.g;
-  const { e: bee } = brain;
+  const { colony } = brain.game;
+  const { entity: bee } = brain;
   if (!brain.focus || brain.focus.hint !== hint) {
     brain.focus = { hint, cell: -1 };
     brain.target = -1;

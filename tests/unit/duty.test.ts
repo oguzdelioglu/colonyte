@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Brain } from '../../server/bots.ts';
 import { force, nextDuty, possible } from '../../server/duty.ts';
-import type { Ent } from '../../server/ent.ts';
+import type { Entity } from '../../server/entity.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
 import { Btn, DAY_S, Kind } from '../../shared/constants.ts';
@@ -19,7 +19,7 @@ const HORNET_LESSONS_FROM = 20;
 test('a lesson never blocks: a player who is not hungry can ask for food too, and eating honey counts as well', () => {
   const game = createGame({ bees: 2 });
   const bee = new Player(game).join().entity;
-  const nurse = game.ents.find((other) => other.bot && other.isBee)!;
+  const nurse = game.entities.find((other) => other.bot && other.isBee)!;
   nurse.bot = new Brain(game, nurse, 'idle');
   game.emerge(bee);
   assert.equal(bee.duty!.k, 'ask');
@@ -148,7 +148,7 @@ for (const isRookie of [true, false])
     const game = createGame({ bees: 0 });
     const player = new Player(game).join();
     const bee = player.entity;
-    for (const other of [...game.ents]) if (other.bot && other.isBee) game.remove(other);
+    for (const other of [...game.entities]) if (other.bot && other.isBee) game.remove(other);
     game.emerge(bee);
     if (!isRookie) bee.owner!.profile.meta.lives = 1;
     const hornet = game.spawnBot(Kind.hornet);
@@ -184,7 +184,7 @@ test('a hurt player who calls for help is reached by a bot bee nearby', () => {
   game.combat.hurt(bee, 500, null, 'frog');
   advance(game, 6, [player]);
   assert.ok(bee.hp <= 0);
-  assert.ok(!game.ents.some((other) => other.bot?.help === bee), 'nobody comes without a call');
+  assert.ok(!game.entities.some((other) => other.bot?.patient === bee), 'nobody comes without a call');
   game.message(player.client, { t: 'help' });
   const seconds = advance(game, 52, [player], () => bee.hp > 0);
   assert.ok(bee.hp > 0, 'nobody saved the bee');
@@ -201,14 +201,14 @@ function startNurse() {
   const player = new Player(game).join();
   advance(game, 0.2, [player]);
   const bee = player.entity;
-  const queen = game.ents.find((other) => other.kind === Kind.queen)!;
+  const queen = game.entities.find((other) => other.kind === Kind.queen)!;
   game.emerge(bee);
   bee.age = 6;
   bee.jelly = 0.6;
   return { game, player, bee, queen };
 }
 /** Puts the bee on the comb below the queen. headingY: 1 looks up to her, -1 looks away. */
-function standBelowQueen(bee: Ent, queen: Ent, below: number, aside: number, headingY: number) {
+function standBelowQueen(bee: Entity, queen: Entity, below: number, aside: number, headingY: number) {
   const { x, y, z, nx, tag, ref } = queen.body;
   Object.assign(bee.body, {
     mode: Mode.walk,
@@ -243,7 +243,7 @@ test('feeding the queen: the use key always goes to her, even facing away betwee
   });
   assert.deepEqual([...hints], [Hint.feedQueen], 'other work got in the way');
   assert.ok(seconds > 3 && seconds < 7, `took ${seconds} s`);
-  assert.ok(queen.dist2(queenStart) < 9, 'the queen did not wait');
+  assert.ok(queen.distanceSquaredTo(queenStart) < 9, 'the queen did not wait');
 });
 
 test('a walking queen waits for the nurse next to her, so the bee catches up', () => {

@@ -2,7 +2,7 @@
 import { Act, Mode } from '../../shared/actions.ts';
 import { Kind } from '../../shared/constants.ts';
 import type { Web } from '../../shared/world.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import type { Hazards } from '../hazards.ts';
 
@@ -14,7 +14,7 @@ const SPIDER_DELAY_SECONDS = 4;
 const WEB_INTACT = 1;
 const WEB_CAUGHT_YOU = 2;
 
-export function spawnSpiders(game: Game): Ent[] {
+export function spawnSpiders(game: Game): Entity[] {
   return game.world.webs.map((web) => {
     const spider = game.spawn(Kind.spider);
     const { x, y, z, nx, nz } = web;
@@ -25,9 +25,9 @@ export function spawnSpiders(game: Game): Ent[] {
 }
 
 export function updateWebs(hazards: Hazards, dt: number) {
-  const { g: game, broken, spiders } = hazards;
+  const { game, broken, spiders } = hazards;
   const { webs } = game.world;
-  const { season } = game.sky.cal;
+  const { season } = game.sky.calendar;
   const isWinter = season > 2.95 || season < 0.2;
   for (let i = 0; i < webs.length; i++) {
     const web = webs[i]!;
@@ -44,7 +44,7 @@ export function updateWebs(hazards: Hazards, dt: number) {
   }
 }
 
-function repairWeb({ g: game, broken }: Hazards, i: number, web: Web, spider: Ent) {
+function repairWeb({ game, broken }: Hazards, i: number, web: Web, spider: Entity) {
   broken[i] = -1;
   game.broadcast({ t: 'web', i, on: WEB_INTACT });
   spider.body.x = web.x;
@@ -54,16 +54,16 @@ function repairWeb({ g: game, broken }: Hazards, i: number, web: Web, spider: En
   spider.hp = SPIDER_HP;
 }
 
-function hunt(hazards: Hazards, i: number, web: Web, spider: Ent, dt: number) {
-  const { g: game } = hazards;
-  let prey: Ent | null = null;
-  for (const insect of game.ents) {
+function hunt(hazards: Hazards, i: number, web: Web, spider: Entity, dt: number) {
+  const { game } = hazards;
+  let prey: Entity | null = null;
+  for (const insect of game.entities) {
     if (insect.web === i && insect.body.mode === Mode.held) {
-      insect.heldT += dt;
+      insect.heldSeconds += dt;
       prey = insect;
       continue;
     }
-    if (insect.body.mode !== Mode.fly || insect.kind > Kind.hornet || !insect.up) continue;
+    if (insect.body.mode !== Mode.fly || insect.kind > Kind.hornet || !insect.isOnFeet) continue;
     if (!touchesWeb(insect, web, dt)) continue;
     if (insect.isHornet) {
       // too strong: it flies through the web
@@ -78,9 +78,9 @@ function hunt(hazards: Hazards, i: number, web: Web, spider: Ent, dt: number) {
 }
 
 /** Distance of the insect from the plane of the web, along its normal (cm). */
-const distanceToPlane = ({ body }: Ent, web: Web) => (body.x - web.x) * web.nx + (body.z - web.z) * web.nz;
+const distanceToPlane = ({ body }: Entity, web: Web) => (body.x - web.x) * web.nx + (body.z - web.z) * web.nz;
 
-function touchesWeb(insect: Ent, web: Web, dt: number): boolean {
+function touchesWeb(insect: Entity, web: Web, dt: number): boolean {
   const { body } = insect;
   const x = body.x - web.x;
   const y = body.y - web.y;
@@ -90,12 +90,12 @@ function touchesWeb(insect: Ent, web: Web, dt: number): boolean {
   return Math.abs(toPlane) <= 1.3 + pathThisStep && x * x + y * y + z * z - toPlane * toPlane <= web.r * web.r * 0.9;
 }
 
-function catchInWeb(insect: Ent, i: number, web: Web) {
+function catchInWeb(insect: Entity, i: number, web: Web) {
   const { body } = insect;
   const toPlane = distanceToPlane(insect, web);
   insect.web = i;
   insect.struggle = 0;
-  insect.heldT = 0;
+  insect.heldSeconds = 0;
   body.mode = Mode.held;
   body.x -= web.nx * toPlane;
   body.z -= web.nz * toPlane;
@@ -113,10 +113,10 @@ function catchInWeb(insect: Ent, i: number, web: Web) {
 }
 
 /** Goes to the prey, or back to the middle of the web. */
-function moveSpider(game: Game, i: number, web: Web, spider: Ent, prey: Ent | null, dt: number) {
+function moveSpider(game: Game, i: number, web: Web, spider: Entity, prey: Entity | null, dt: number) {
   const { body } = spider;
   const goal = prey ? prey.body : web;
-  const mayMove = !prey || prey.heldT > SPIDER_DELAY_SECONDS;
+  const mayMove = !prey || prey.heldSeconds > SPIDER_DELAY_SECONDS;
   const dx = goal.x - body.x;
   const dy = goal.y - body.y;
   const dz = goal.z - body.z;

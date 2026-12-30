@@ -2,7 +2,7 @@
 import { Act, Mode } from '../../shared/actions.ts';
 import { WORK } from '../../shared/rules.ts';
 import { unique } from '../duty.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { WorkStep } from './work-step.ts';
 
 /** Squared distance within which work that has begun goes on, in cm. */
@@ -10,72 +10,72 @@ const REACH_SQUARED = 36;
 /** Energy that a hungry bee gets per portion. */
 const ENERGY_PER_PORTION = 11;
 
-const isInReach = (ent: Ent, other: Ent) => other.dist2(ent.body) <= REACH_SQUARED;
+const isInReach = (entity: Entity, other: Entity) => other.distanceSquaredTo(entity.body) <= REACH_SQUARED;
 
 /** The bee this work is about, if it is on its feet and still near. */
-function findPartner({ game, ent, target }: WorkStep): Ent | null {
+function findPartner({ game, entity, target }: WorkStep): Entity | null {
   const partner = game.byId.get(target);
-  return partner?.up && isInReach(ent, partner) ? partner : null;
+  return partner?.isOnFeet && isInReach(entity, partner) ? partner : null;
 }
 
 export function groomBee(step: WorkStep) {
-  const { game, ent } = step;
+  const { game, entity } = step;
   const partner = findPartner(step);
   if (!partner) {
     step.reselect();
     return;
   }
-  if (partner.bot) partner.bot.pause(0.8, ent);
+  if (partner.bot) partner.bot.pause(0.8, entity);
   const factor = step.advanceUnit(WORK.groom, 'cleaner');
   if (!factor) return;
   partner.dust = 0;
   partner.wet *= 0.3;
   partner.hp = Math.min(100, partner.hp + 14);
-  partner.client?.event({ t: 'groomed', by: ent.name });
-  game.gain(ent, 'cleaner', 1.6 * factor);
-  unique(game, ent, 'groom', partner.id);
+  partner.client?.event({ t: 'groomed', by: entity.name });
+  game.gain(entity, 'cleaner', 1.6 * factor);
+  unique(game, entity, 'groom', partner.id);
   step.reselect();
 }
 
 /** Gives nectar from the crop. A bot does it continuously, a player in units. */
 export function giveFood(step: WorkStep) {
-  const { game, ent } = step;
+  const { game, entity } = step;
   const partner = findPartner(step);
   if (!partner) {
     step.reselect();
     return;
   }
-  if (partner.bot) partner.bot.pause(0.8, ent);
+  if (partner.bot) partner.bot.pause(0.8, entity);
   let seconds = step.dt;
   let factor = 1;
-  if (!ent.bot) {
+  if (!entity.bot) {
     factor = step.advanceUnit(WORK.give, 'nurse');
     if (!factor) return;
     seconds = step.isWellTimed ? 1.1 : 0.75;
   }
-  const amount = Math.min(ent.nectar, seconds * 0.11);
-  ent.nectar -= amount;
+  const amount = Math.min(entity.nectar, seconds * 0.11);
+  entity.nectar -= amount;
   partner.energy = Math.min(100, partner.energy + amount * 150);
   partner.hp = Math.min(100, partner.hp + seconds * 4);
-  game.gain(ent, 'nurse', seconds * 0.8 * factor);
-  game.count(ent, 'give', amount);
-  partner.fedBy(ent, seconds);
-  if (ent.bot) ent.prog = partner.energy / 100;
+  game.gain(entity, 'nurse', seconds * 0.8 * factor);
+  game.count(entity, 'give', amount);
+  partner.fedBy(entity, seconds);
+  if (entity.bot) entity.workProgress = partner.energy / 100;
   // the duty can go on with a bot that has had enough
-  const isPartOfDuty = !!partner.bot && ent.duty?.k === 'give';
-  if ((partner.energy > 97 && !isPartOfDuty) || ent.nectar <= 0.02) step.reselect();
+  const isPartOfDuty = !!partner.bot && entity.duty?.k === 'give';
+  if ((partner.energy > 97 && !isPartOfDuty) || entity.nectar <= 0.02) step.reselect();
 }
 
 /** Asks for food. A bot passes on some from the stores, a player gets a notice. */
 export function askForFood(step: WorkStep) {
-  const { game, ent, dt } = step;
+  const { game, entity, dt } = step;
   const partner = findPartner(step);
   if (!partner) {
     step.reselect();
     return;
   }
   if (partner.bot) {
-    partner.bot.pause(1.2, ent);
+    partner.bot.pause(1.2, entity);
     partner.setAct(Act.feed);
     if (step.completesPortion(dt * 1.9)) {
       const areStoresEmpty = game.colony.eat(1) < 1;
@@ -83,48 +83,48 @@ export function askForFood(step: WorkStep) {
         step.reselect();
         return;
       }
-      ent.energy = Math.min(100, ent.energy + ENERGY_PER_PORTION);
-      ent.hp = Math.min(100, ent.hp + 2);
-      game.count(ent, 'ask', 1);
+      entity.energy = Math.min(100, entity.energy + ENERGY_PER_PORTION);
+      entity.hp = Math.min(100, entity.hp + 2);
+      game.count(entity, 'ask', 1);
     }
-  } else partner.client?.notify('ask', ent);
-  ent.prog = ent.energy / 100;
-  if (ent.energy >= 97) step.reselect();
+  } else partner.client?.notify('ask', entity);
+  entity.workProgress = entity.energy / 100;
+  if (entity.energy >= 97) step.reselect();
 }
 
 export function rescueBee(step: WorkStep) {
-  const { game, ent, target } = step;
+  const { game, entity, target } = step;
   const wounded = game.byId.get(target);
   if (!wounded || wounded.body.mode !== Mode.down) {
     step.reselect();
     return;
   }
-  const seconds = ent.has('healer') ? WORK.rescue / 2 : WORK.rescue;
+  const seconds = entity.has('healer') ? WORK.rescue / 2 : WORK.rescue;
   if (!step.advanceUnit(seconds, 'nurse')) return;
-  game.revive(wounded, ent);
+  game.revive(wounded, entity);
   step.reselect();
 }
 
 export function feedQueen(step: WorkStep) {
-  const { game, ent, target } = step;
+  const { game, entity, target } = step;
   const queen = game.byId.get(target);
-  if (!queen || !isInReach(ent, queen)) {
+  if (!queen || !isInReach(entity, queen)) {
     step.reselect();
     return;
   }
-  queen.bot?.pause(1.2, ent);
+  queen.bot?.pause(1.2, entity);
   let seconds = step.dt;
   let factor = 1;
-  if (!ent.bot) {
+  if (!entity.bot) {
     factor = step.advanceUnit(WORK.queen, 'nurse');
     if (!factor) return;
     seconds = step.isWellTimed ? 0.8 : 0.5;
   }
-  const amount = Math.min(ent.jelly, seconds * 0.16);
-  ent.jelly -= amount;
+  const amount = Math.min(entity.jelly, seconds * 0.16);
+  entity.jelly -= amount;
   queen.energy = Math.min(100, queen.energy + amount * 90);
-  game.gain(ent, 'nurse', amount * 9 * factor);
-  game.count(ent, 'queen', amount);
-  if (ent.bot) ent.prog = queen.energy / 100;
-  if ((queen.energy > 98 && ent.duty?.k !== 'queen') || ent.jelly < 0.02) step.reselect();
+  game.gain(entity, 'nurse', amount * 9 * factor);
+  game.count(entity, 'queen', amount);
+  if (entity.bot) entity.workProgress = queen.energy / 100;
+  if ((queen.energy > 98 && entity.duty?.k !== 'queen') || entity.jelly < 0.02) step.reselect();
 }

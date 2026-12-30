@@ -1,35 +1,35 @@
 import type { WildSpec } from '../../shared/wild.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 
 export type BeastState = 'rest' | 'aim' | 'strike' | 'back' | 'chase' | 'flee' | 'go' | 'steal';
 
 /** An animal of the wild: its body in the world and what it is up to. */
 export interface Beast {
-  e: Ent;
-  s: WildSpec;
+  animal: Entity;
+  spec: WildSpec;
   zone: number;
-  st: BeastState;
+  state: BeastState;
   /** Time left for the current state (s); keeps counting below 0. */
-  t: number;
+  stateTimeLeft: number;
   /** Time until the next attack is possible (s). */
-  cool: number;
-  target: Ent | null;
+  attackCooldown: number;
+  target: Entity | null;
   /** The point it strikes at or walks to. */
-  px: number;
-  py: number;
-  pz: number;
+  goalX: number;
+  goalY: number;
+  goalZ: number;
   /** Its home. */
-  hx: number;
-  hy: number;
-  hz: number;
+  homeX: number;
+  homeY: number;
+  homeZ: number;
   /** The flower it sits on, for the moth the comb cell it walks to; -1 = none. */
-  ref: number;
+  seat: number;
   /** Came with a world event and leaves with it. */
   guest: boolean;
   /** Time left of its anger after being hurt (s). */
-  mad: number;
+  angerLeft: number;
   /** Angle of the flight (dragonfly), age (moth, s). */
-  a: number;
+  phase: number;
   /** Duration of the flight to another flower (mantis, s), time spent soiling the cell (moth, s), stolen honey (ant). */
-  hot: number;
+  progress: number;
 }

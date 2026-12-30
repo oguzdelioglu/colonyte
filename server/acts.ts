@@ -24,7 +24,7 @@ import { HINT_ACT, isFlowerWork, setHint } from './acts/hints.ts';
 import { drinkSap, drinkSecretion, feedNest, lootHoney } from './acts/hornet-work.ts';
 import { emerge, rest } from './acts/self-care.ts';
 import { Grade, reportGrade, WorkStep } from './acts/work-step.ts';
-import type { Ent } from './ent.ts';
+import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
 
 export { BASKET_LV, CROP_LV, HINT_ACT } from './acts/hints.ts';
@@ -69,33 +69,33 @@ const RETARGET_SECONDS = 0.25;
 const MIN_REPORTED_WORK = 0.12;
 
 export class Acts {
-  g: Game;
+  game: Game;
   private step: WorkStep;
 
   constructor(game: Game) {
-    this.g = game;
-    this.step = new WorkStep(game, (ent) => this.resolve(ent));
+    this.game = game;
+    this.step = new WorkStep(game, (entity) => this.resolve(entity));
   }
 
   /** Chooses the work for the place where the bee stands (every few ticks). */
-  resolve(ent: Ent) {
-    const previousHint = ent.hint;
-    const previousTarget = ent.hintRef;
-    if (ent.energy < EXHAUSTED_ENERGY) ent.weak = !ent.bot && ent.isBee;
-    else if (ent.energy >= RECOVERED_ENERGY) ent.weak = false;
-    offerWork(this.g, ent);
+  resolve(entity: Entity) {
+    const previousHint = entity.hint;
+    const previousTarget = entity.hintTarget;
+    if (entity.energy < EXHAUSTED_ENERGY) entity.weak = !entity.bot && entity.isBee;
+    else if (entity.energy >= RECOVERED_ENERGY) entity.weak = false;
+    offerWork(this.game, entity);
     // rest that has begun goes on almost to the limit
     const restBelow = previousHint === Hint.rest ? REST - 0.5 : REST - 5;
-    const canRest = !ent.hint && !ent.bot && ent.body.mode === Mode.walk;
-    if (canRest && ent.energy < restBelow) setHint(ent, Hint.rest, 0);
-    if (ent.hint !== previousHint || ent.hintRef !== previousTarget) {
-      ent.work = 0;
-      ent.sweet = 0;
+    const canRest = !entity.hint && !entity.bot && entity.body.mode === Mode.walk;
+    if (canRest && entity.energy < restBelow) setHint(entity, Hint.rest, 0);
+    if (entity.hint !== previousHint || entity.hintTarget !== previousTarget) {
+      entity.work = 0;
+      entity.zoneStart = 0;
     }
   }
 
-  atWater(ent: Ent) {
-    return isAtWater(this.g, ent);
+  atWater(entity: Entity) {
+    return isAtWater(this.game, entity);
   }
 
   /**
@@ -103,67 +103,73 @@ export class Acts {
    * bright zone, releasing inside it finishes the unit at once with a bonus, releasing early loses it, and holding on
    * finishes it slowly for less. Bots just hold the key.
    */
-  run(ent: Ent, dt: number) {
-    const { mode } = ent.body;
-    const isHeld = ent.held(Btn.use);
-    const canWork = ent.hint > Hint.land && (mode === Mode.walk || mode === Mode.cell);
-    const isWellTimed = !isHeld && canWork && isInBrightZone(ent);
-    ent.pace = 0;
+  run(entity: Entity, dt: number) {
+    const { mode } = entity.body;
+    const isHeld = entity.held(Btn.use);
+    const canWork = entity.hint > Hint.land && (mode === Mode.walk || mode === Mode.cell);
+    const isWellTimed = !isHeld && canWork && isInBrightZone(entity);
+    entity.pace = 0;
     if (!isHeld) {
-      ent.spent = false;
-      ent.doing = null;
-    } else if (!ent.bot && canWork) followPress(ent, dt);
+      entity.mustRelease = false;
+      entity.currentPress = null;
+    } else if (!entity.bot && canWork) followPress(entity, dt);
 
-    if (!canWork || ent.spent || (!isHeld && !isWellTimed)) {
-      pauseWork(ent, canWork, isHeld);
+    if (!canWork || entity.mustRelease || (!isHeld && !isWellTimed)) {
+      pauseWork(entity, canWork, isHeld);
       return;
     }
     if (isHeld) {
-      const act = HINT_ACT[ent.hint] ?? Act.clean;
-      ent.setAct(act);
-      ent.busy = act;
+      const act = HINT_ACT[entity.hint] ?? Act.clean;
+      entity.setAct(act);
+      entity.busy = act;
     }
-    this.step.set(ent, dt, isWellTimed);
-    WORK_BY_HINT[ent.hint]?.(this.step);
+    this.step.set(entity, dt, isWellTimed);
+    WORK_BY_HINT[entity.hint]?.(this.step);
   }
 }
 
 /** Whether the ring is inside the bright zone. Both edges are forgiving. */
-function isInBrightZone(ent: Ent): boolean {
-  return ent.sweet > 0 && ent.work >= ent.sweet - ZONE.grace && ent.work <= ent.sweet + ent.wide + ZONE.grace;
+function isInBrightZone(entity: Entity): boolean {
+  return (
+    entity.zoneStart > 0 &&
+    entity.work >= entity.zoneStart - ZONE.grace &&
+    entity.work <= entity.zoneStart + entity.zoneWidth + ZONE.grace
+  );
 }
 
 /** One press belongs to one piece of work. When the work changes, the key has to be released first. */
-function followPress(ent: Ent, dt: number) {
-  const { doing } = ent;
-  if (!doing) {
-    ent.doing = [ent.hint, ent.hintRef, 0];
+function followPress(entity: Entity, dt: number) {
+  const { currentPress } = entity;
+  if (!currentPress) {
+    entity.currentPress = [entity.hint, entity.hintTarget, 0];
     return;
   }
-  const [hint, target, seconds] = doing;
-  const hasChanged = isFlowerWork(hint) ? ent.hintRef !== target || !isFlowerWork(ent.hint) : hint !== ent.hint;
-  if (!hasChanged) doing[2] += dt;
-  else if (seconds < RETARGET_SECONDS) ent.doing = [ent.hint, ent.hintRef, 0];
-  else ent.spent = true;
+  const [hint, target, seconds] = currentPress;
+  const hasChanged = isFlowerWork(hint)
+    ? entity.hintTarget !== target || !isFlowerWork(entity.hint)
+    : hint !== entity.hint;
+  if (!hasChanged) currentPress[2] += dt;
+  else if (seconds < RETARGET_SECONDS) entity.currentPress = [entity.hint, entity.hintTarget, 0];
+  else entity.mustRelease = true;
 }
 
 /** Nothing is advanced in this step: ends the animation and settles work that was released too early. */
-function pauseWork(ent: Ent, canWork: boolean, isHeld: boolean) {
-  const { mode } = ent.body;
-  if (ent.busy) {
-    if (ent.act === ent.busy) ent.setAct(Act.none);
-    ent.busy = 0;
+function pauseWork(entity: Entity, canWork: boolean, isHeld: boolean) {
+  const { mode } = entity.body;
+  if (entity.busy) {
+    if (entity.act === entity.busy) entity.setAct(Act.none);
+    entity.busy = 0;
   }
   // released after the bright zone: the work waits and can be continued
-  const isWaiting = !isHeld && canWork && ent.sweet > 0 && ent.work > ent.sweet;
-  if (!isHeld && ent.sweet > 0 && !isWaiting) {
-    if (ent.work > MIN_REPORTED_WORK) reportGrade(ent, Grade.tooEarly);
-    ent.sweet = 0;
+  const isWaiting = !isHeld && canWork && entity.zoneStart > 0 && entity.work > entity.zoneStart;
+  if (!isHeld && entity.zoneStart > 0 && !isWaiting) {
+    if (entity.work > MIN_REPORTED_WORK) reportGrade(entity, Grade.tooEarly);
+    entity.zoneStart = 0;
   }
   if (mode === Mode.cell || isWaiting) {
-    ent.prog = ent.work;
+    entity.workProgress = entity.work;
     return;
   }
-  ent.prog = mode === Mode.held ? Math.min(1, ent.struggle) : 0;
-  ent.work = 0;
+  entity.workProgress = mode === Mode.held ? Math.min(1, entity.struggle) : 0;
+  entity.work = 0;
 }

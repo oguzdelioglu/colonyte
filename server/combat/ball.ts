@@ -2,7 +2,7 @@
 // players who shiver actively (R) only make it heat up faster.
 import { Act, Mode } from '../../shared/actions.ts';
 import { BALL, Btn } from '../../shared/constants.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 
 /** Distance of the bees from the middle of the hornet (cm). */
@@ -20,7 +20,7 @@ const MAX_BEE_HEAT = 43.4;
 const heatGauge = (temperature: number) => Math.max(0, Math.min(1, (temperature - GAUGE_START) / GAUGE_RANGE));
 
 /** The bee holds on to the hornet: where it touches it, or at another place if that one is taken. */
-export function clingTo(game: Game, bee: Ent, hornet: Ent) {
+export function clingTo(game: Game, bee: Entity, hornet: Entity) {
   const { body } = bee;
   const x = body.x - hornet.body.x;
   const y = body.y - hornet.body.y;
@@ -28,7 +28,7 @@ export function clingTo(game: Game, bee: Ent, hornet: Ent) {
   const distance = Math.sqrt(x * x + y * y + z * z) || 1;
   const touch = { x: x / distance, y: y / distance, z: z / distance };
   const place = isPlaceTaken(hornet, touch) ? freePlace(hornet.clingers.size) : touch;
-  bee.off = [place.x * CLING_RADIUS, place.y * CLING_RADIUS, place.z * CLING_RADIUS];
+  bee.clingOffset = [place.x * CLING_RADIUS, place.y * CLING_RADIUS, place.z * CLING_RADIUS];
   bee.cling = hornet;
   hornet.clingers.add(bee);
   body.mode = Mode.cling;
@@ -36,7 +36,7 @@ export function clingTo(game: Game, bee: Ent, hornet: Ent) {
   body.vy = 0;
   body.vz = 0;
   bee.setAct(Act.shiver);
-  bee.clingT = 0;
+  bee.clingSeconds = 0;
   hornet.client?.event({ t: 'cling', n: hornet.clingers.size });
   game.combat.alarm(hornet.body.x, hornet.body.y, hornet.body.z, bee);
 }
@@ -47,8 +47,8 @@ interface Direction {
   z: number;
 }
 
-function isPlaceTaken(hornet: Ent, place: Direction): boolean {
-  for (const { off } of hornet.clingers) {
+function isPlaceTaken(hornet: Entity, place: Direction): boolean {
+  for (const { clingOffset: off } of hornet.clingers) {
     const closeness = off[0]! * place.x + off[1]! * place.y + off[2]! * place.z;
     if (closeness > 0.55 * CLING_RADIUS) return true;
   }
@@ -64,8 +64,8 @@ function freePlace(index: number): Direction {
   return { x: x / length, y: y / length, z: z / length };
 }
 
-export function letGo(bee: Ent) {
-  const { cling: hornet, body, off } = bee;
+export function letGo(bee: Entity) {
+  const { cling: hornet, body, clingOffset: off } = bee;
   if (!hornet) return;
   hornet.clingers.delete(bee);
   bee.cling = null;
@@ -82,10 +82,10 @@ export function letGo(bee: Ent) {
 }
 
 /** One step of a bee in the ball: it is carried along, shivers and uses energy. */
-export function stayInBall(game: Game, bee: Ent, dt: number) {
+export function stayInBall(game: Game, bee: Entity, dt: number) {
   const { cling: hornet } = bee;
-  bee.clingT += dt;
-  const wantsToLeave = bee.pressed(Btn.up) && bee.clingT > 0.5;
+  bee.clingSeconds += dt;
+  const wantsToLeave = bee.pressed(Btn.up) && bee.clingSeconds > 0.5;
   if (!hornet || hornet.gone || !hornet.alive || bee.energy <= 1 || wantsToLeave) {
     letGo(bee);
     return;
@@ -93,13 +93,13 @@ export function stayInBall(game: Game, bee: Ent, dt: number) {
   attachToHornet(bee, hornet);
   const isShiveringHard = bee.client !== null && bee.held(Btn.warm);
   bee.energy = Math.max(0, bee.energy - dt * (isShiveringHard ? 1.5 : 0.55));
-  bee.heat += (Math.min(hornet.core, MAX_BEE_HEAT) - bee.heat) * dt * 0.1;
-  bee.meter = heatGauge(hornet.core);
+  bee.heat += (Math.min(hornet.ballTemperature, MAX_BEE_HEAT) - bee.heat) * dt * 0.1;
+  bee.meter = heatGauge(hornet.ballTemperature);
   game.gain(bee, 'guard', dt * (isShiveringHard ? 0.8 : 0.35));
   if (bee.client) game.count(bee, 'cling', dt * 0.4);
 }
 
-function attachToHornet({ body, off }: Ent, { body: hornet }: Ent) {
+function attachToHornet({ body, clingOffset: off }: Entity, { body: hornet }: Entity) {
   const [offX, offY, offZ] = off as [number, number, number];
   body.x = hornet.x + offX;
   body.y = hornet.y + offY;
@@ -121,7 +121,7 @@ function attachToHornet({ body, off }: Ent, { body: hornet }: Ent) {
 }
 
 /** One step of a hornet: it heats up with the bees around it and dies above the lethal temperature. */
-export function heatUp(game: Game, hornet: Ent, dt: number) {
+export function heatUp(game: Game, hornet: Entity, dt: number) {
   let warmth = 0;
   let hardShiverers = 0;
   for (const bee of hornet.clingers) {
@@ -134,15 +134,15 @@ export function heatUp(game: Game, hornet: Ent, dt: number) {
   }
   const balance = BALL.base + BALL.per * warmth;
   const timeConstant = warmth ? BALL.tau / (1 + 0.35 * Math.min(4, hardShiverers)) : COOLING_SECONDS;
-  hornet.core += (balance - hornet.core) * (1 - Math.exp(-dt / timeConstant));
-  hornet.meter = heatGauge(hornet.core);
-  if (hornet.core > BALL.lethal) overheat(game, hornet, dt);
+  hornet.ballTemperature += (balance - hornet.ballTemperature) * (1 - Math.exp(-dt / timeConstant));
+  hornet.meter = heatGauge(hornet.ballTemperature);
+  if (hornet.ballTemperature > BALL.lethal) overheat(game, hornet, dt);
 }
 
-function overheat(game: Game, hornet: Ent, dt: number) {
+function overheat(game: Game, hornet: Entity, dt: number) {
   const bees = [...hornet.clingers];
   hornet.cause = 'ball';
-  hornet.hp -= dt * (hornet.core - BALL.lethal) * 9;
+  hornet.hp -= dt * (hornet.ballTemperature - BALL.lethal) * 9;
   hornet.lastHurt = game.time;
   if (hornet.hp > 0) return;
   for (const bee of bees) {

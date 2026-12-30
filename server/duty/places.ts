@@ -3,7 +3,7 @@ import { Kind } from '../../shared/constants.ts';
 import { ringAt } from '../../shared/rings.ts';
 import { AREAS, dewSpots } from '../../shared/wild.ts';
 import { POND } from '../../shared/world.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { Zone } from '../zones.ts';
 import { TARGET_ANIMAL } from './catalog.ts';
@@ -49,16 +49,19 @@ export function placeOfZone({ world }: Game, zone: number): At {
   }
 }
 
-const around = ({ body }: Ent, radius: number): At => [body.x, body.y, body.z, radius];
+const around = ({ body }: Entity, radius: number): At => [body.x, body.y, body.z, radius];
 
-function nearestAnimal({ wild }: Game, kind: number | number[], ent: Ent, radius: number): At | undefined {
-  const animal = wild.nearest(kind, ent);
+function nearestAnimal({ wild }: Game, kind: number | number[], entity: Entity, radius: number): At | undefined {
+  const animal = wild.nearest(kind, entity);
   return animal ? around(animal, radius) : undefined;
 }
 
-function nearestDew({ world }: Game, ent: Ent): At {
+function nearestDew({ world }: Game, entity: Entity): At {
   const spots = dewSpots(world);
-  const { x, y, z } = spots.reduce((best, spot) => (ent.dist2(spot) < ent.dist2(best) ? spot : best), spots[0]!);
+  const { x, y, z } = spots.reduce(
+    (best, spot) => (entity.distanceSquaredTo(spot) < entity.distanceSquaredTo(best) ? spot : best),
+    spots[0]!,
+  );
   return [x, y, z, 9];
 }
 
@@ -68,7 +71,7 @@ function fieldPlace({ world }: Game, zone: number): At {
 }
 
 /** Brings the place of a duty up to date. Work without a fixed place keeps what it has. */
-export function aim(game: Game, duty: Duty, ent: Ent) {
+export function aim(game: Game, duty: Duty, entity: Entity) {
   const { world, byId } = game;
   switch (duty.k) {
     case 'race':
@@ -87,18 +90,18 @@ export function aim(game: Game, duty: Duty, ent: Ent) {
       duty.at = duty.n >= 2 ? [...world.gate(30), 26] : placeOfZone(game, duty.zone!);
       return;
     case 'dew':
-      duty.at = nearestDew(game, ent);
+      duty.at = nearestDew(game, entity);
       return;
     case 'trash':
-      duty.at = ent.cargo > 0 ? [...world.gate(95), 40] : undefined;
+      duty.at = entity.cargo > 0 ? [...world.gate(95), 40] : undefined;
       return;
     case 'dodge':
-      duty.at = nearestAnimal(game, [Kind.mantis, Kind.lizard, Kind.dragonfly], ent, DODGE_RADIUS);
+      duty.at = nearestAnimal(game, [Kind.mantis, Kind.lizard, Kind.dragonfly], entity, DODGE_RADIUS);
       return;
   }
   const animal = TARGET_ANIMAL[duty.k];
   if (animal !== undefined) {
-    duty.at = nearestAnimal(game, animal, ent, ANIMAL_RADIUS[duty.k] ?? DEFAULT_ANIMAL_RADIUS);
+    duty.at = nearestAnimal(game, animal, entity, ANIMAL_RADIUS[duty.k] ?? DEFAULT_ANIMAL_RADIUS);
     return;
   }
   if (duty.who === undefined) return;

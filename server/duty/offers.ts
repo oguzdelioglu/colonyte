@@ -2,7 +2,7 @@
 // Whoever does not choose simply continues with the given one.
 import { JOBS, type Job } from '../../shared/constants.ts';
 import { REWARDS } from '../../shared/rules.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { makeDuty, remember, send } from './assign.ts';
 import { DEADLY_TASKS, HORNET_TASKS, JOB_TASKS } from './catalog.ts';
@@ -31,18 +31,18 @@ const HORNET_OFFERS: readonly OfferedTask[] = HORNET_TASKS.map(([name, goal]): O
 const riskLevel = (duty: Duty) => duty.risk ?? 1;
 
 /** Presents the choices next to the current duty. */
-export function offer(game: Game, ent: Ent) {
-  const current = ent.duty;
-  if (!current || !ent.client || !isReplaceable(current)) return;
-  const zoneBefore = ent.lastZone;
-  const choices = drawChoices(game, ent, current);
+export function offer(game: Game, entity: Entity) {
+  const current = entity.duty;
+  if (!current || !entity.client || !isReplaceable(current)) return;
+  const zoneBefore = entity.lastZone;
+  const choices = drawChoices(game, entity, current);
   // the zones of the offers do not count as visited
-  ent.lastZone = current.zone ?? zoneBefore;
+  entity.lastZone = current.zone ?? zoneBefore;
   if (choices.length < 2) return;
   choices.sort((a, b) => riskLevel(a) - riskLevel(b));
-  ent.offers = choices;
-  ent.offerT = game.time + OFFER_S;
-  ent.client.event({ t: 'offer', s: OFFER_S, cur: choices.indexOf(current), l: choices.map(describe) });
+  entity.offers = choices;
+  entity.offerEndsAt = game.time + OFFER_S;
+  entity.client.event({ t: 'offer', s: OFFER_S, cur: choices.indexOf(current), l: choices.map(describe) });
 }
 
 function isReplaceable(duty: Duty): boolean {
@@ -50,17 +50,19 @@ function isReplaceable(duty: Duty): boolean {
 }
 
 /** Tries to find one duty for each other level of danger and fills up with any. */
-function drawChoices(game: Game, ent: Ent, current: Duty): Duty[] {
+function drawChoices(game: Game, entity: Entity, current: Duty): Duty[] {
   const choices = [current];
-  const tasks = ent.isHornet ? HORNET_OFFERS : BEE_OFFERS;
+  const tasks = entity.isHornet ? HORNET_OFFERS : BEE_OFFERS;
   const isUnsuitable = (name: string) =>
-    choices.some((choice) => choice.k === name) || ent.past.slice(0, 2).includes(name) || !possible(game, ent, name);
+    choices.some((choice) => choice.k === name) ||
+    entity.recentDuties.slice(0, 2).includes(name) ||
+    !possible(game, entity, name);
   const otherRisks = [1, 2, 3].filter((risk) => risk !== riskLevel(current));
   for (const wantedRisk of [...otherRisks, ANY_RISK]) {
     for (let draw = 0; draw < DRAWS_PER_RISK && choices.length < MAX_CHOICES; draw++) {
       const [name, goal, job] = game.rng.pick(tasks);
       if (isUnsuitable(name)) continue;
-      const duty = makeDuty(game, ent, name, goal, job);
+      const duty = makeDuty(game, entity, name, goal, job);
       if (wantedRisk === ANY_RISK) choices.push(duty);
       else if (duty.risk === wantedRisk) {
         choices.push(duty);
@@ -85,17 +87,17 @@ function describe(duty: Duty) {
 }
 
 /** Takes the duty the player chose. Work that has already begun can be exchanged as well. */
-export function take(game: Game, ent: Ent, index: number) {
-  const chosen = ent.offers[index];
-  const current = ent.duty;
-  const isTooLate = game.time > ent.offerT + LATE_CHOICE_SECONDS;
-  if (!chosen || !current || isTooLate || !ent.up || current.who !== undefined) return false;
-  ent.offers = [];
+export function take(game: Game, entity: Entity, index: number) {
+  const chosen = entity.offers[index];
+  const current = entity.duty;
+  const isTooLate = game.time > entity.offerEndsAt + LATE_CHOICE_SECONDS;
+  if (!chosen || !current || isTooLate || !entity.isOnFeet || current.who !== undefined) return false;
+  entity.offers = [];
   if (chosen === current) return true;
-  if (!possible(game, ent, chosen.k)) return false;
-  remember(ent, chosen.k);
-  if (chosen.zone !== undefined) ent.lastZone = chosen.zone;
-  ent.duty = chosen;
-  send(game, ent);
+  if (!possible(game, entity, chosen.k)) return false;
+  remember(entity, chosen.k);
+  if (chosen.zone !== undefined) entity.lastZone = chosen.zone;
+  entity.duty = chosen;
+  send(game, entity);
   return true;
 }

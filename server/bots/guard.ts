@@ -9,7 +9,7 @@ import { sleepOrShiver } from './house.ts';
 const FANNING_TEMPERATURE = 35.6;
 
 export function guardEntrance(brain: Brain, isBadWeather: boolean) {
-  const { g: game, e: bee } = brain;
+  const { game, entity: bee } = brain;
   const { body, input } = bee;
   if (isBadWeather || bee.energy < 45) {
     goOffDuty(brain);
@@ -35,7 +35,7 @@ export function guardEntrance(brain: Brain, isBadWeather: boolean) {
 
 /** Eats and sleeps on the comb. */
 function goOffDuty(brain: Brain) {
-  const { g: game, e: bee } = brain;
+  const { game, entity: bee } = brain;
   const { body } = bee;
   if (body.mode !== Mode.walk || body.tag !== Surf.comb) {
     brain.landOnComb(brain.side, game.world.hiveY - 2, HIVE.z + 12);
@@ -51,9 +51,9 @@ function goOffDuty(brain: Brain) {
 
 /** Every guard has its own post on the landing board. */
 function flyToPost(brain: Brain) {
-  const { e: bee } = brain;
+  const { entity: bee } = brain;
   const { body, input, id } = bee;
-  const entranceY = brain.g.world.hiveY + HIVE.mouthY;
+  const entranceY = brain.game.world.hiveY + HIVE.mouthY;
   const angle = (id * 2.4) % 6.28;
   const x = HIVE.x + Math.cos(angle) * (7 + (id % 4));
   const z = HIVE.z + 66 + Math.abs(Math.sin(angle)) * 5;
@@ -62,11 +62,11 @@ function flyToPost(brain: Brain) {
 }
 
 function actOnWatch(brain: Brain) {
-  const { e: bee } = brain;
-  const { colony, rng } = brain.g;
+  const { entity: bee } = brain;
+  const { colony, rng } = brain.game;
   if (colony.temp > FANNING_TEMPERATURE && bee.id % 2) {
     bee.setAct(Act.fan);
-    colony.cool = Math.min(4, colony.cool + 0.004);
+    colony.cooling = Math.min(4, colony.cooling + 0.004);
   } else if (bee.act === Act.none && rng.chance(0.06)) bee.setAct(rng.chance(0.6) ? Act.guard : Act.sniff);
   else if (rng.chance(0.05)) bee.setAct(Act.none);
 }

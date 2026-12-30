@@ -18,7 +18,7 @@ const NEST_CENTRE = 2 * CELLS_PER_SIDE + 40 * COMB.cols + 30;
 const cellPosition: number[] = [];
 
 export function ruleAsQueen(brain: Brain, dt: number) {
-  const { g: game, e: queen } = brain;
+  const { game, entity: queen } = brain;
   const { colony } = game;
   const { body, input } = queen;
   if (body.tag !== Surf.comb || body.mode !== Mode.walk) {
@@ -42,7 +42,7 @@ export function ruleAsQueen(brain: Brain, dt: number) {
   input.wy *= 0.8;
   input.wz *= 0.8;
   if (distance >= 0.4) return;
-  if (colony.queenless <= 0 && game.sky.cal.season < LAST_LAYING_SEASON) {
+  if (colony.queenless <= 0 && game.sky.calendar.season < LAST_LAYING_SEASON) {
     brain.state = 'lay';
     brain.timer = LAY_SECONDS;
     queen.setAct(Act.lay);
@@ -52,7 +52,7 @@ export function ruleAsQueen(brain: Brain, dt: number) {
 const broodNestScore = (zone: number) => (zone < BROOD_NEST_EDGE ? -zone * 3 : UNSUITABLE);
 
 function returnToBroodNest(brain: Brain) {
-  const { g: game, e: queen } = brain;
+  const { game, entity: queen } = brain;
   const { colony } = game;
   queen.body.mode = Mode.walk;
   const cleanCell = colony.pick(Cell.clean, 60, (i) => (cSide(i) === 2 ? -colony.zone[i]! : UNSUITABLE));
@@ -60,11 +60,11 @@ function returnToBroodNest(brain: Brain) {
 }
 
 function layEgg(brain: Brain) {
-  const { colony } = brain.g;
+  const { colony } = brain.game;
   brain.stop();
   if (brain.timer >= 0) return;
   if (colony.type(brain.target) === Cell.clean) colony.set(brain.target, Cell.egg, 0);
-  brain.e.setAct(Act.none);
+  brain.entity.setAct(Act.none);
   brain.state = 'roam';
   brain.target = -1;
 }

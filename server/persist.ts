@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { SavedLife } from './ent.ts';
+import type { SavedLife } from './entity.ts';
 
 /** Without the characters that are easily mistaken for one another (0 and O, 1, I and L). */
 const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';

@@ -20,7 +20,7 @@ const inFullCells = (levels: number) => Math.round(levels / CELL_LEVELS);
 
 function logState(colony: Colony, sky: Sky) {
   console.log(
-    sky.cal.season.toFixed(2),
+    sky.calendar.season.toFixed(2),
     `population ${Math.round(colony.pop)}`,
     `honey ${inFullCells(colony.honey)}`,
     `nectar ${inFullCells(colony.nectar)}`,
@@ -44,7 +44,7 @@ function simulate(seed: number, years: number, log = false) {
   const stores: number[] = [];
   for (let elapsed = 0; elapsed < years * YEAR_S; elapsed += STEP_S) {
     sky.step(STEP_S, START + elapsed);
-    colony.step(STEP_S, { season: sky.cal.season, night: sky.night, rain: sky.rain, air: sky.temp });
+    colony.step(STEP_S, { season: sky.calendar.season, night: sky.night, rain: sky.rain, air: sky.temp });
     colony.dirtySet.clear();
     if (elapsed % SAMPLE_EVERY_S !== 0) continue;
     populations.push(colony.pop);
@@ -80,7 +80,7 @@ if (process.env.LOG) {
     }
     for (let type = 0; type < 16; type++) {
       assert.equal(colony.count[type], counts[type]);
-      assert.equal(Math.round(colony.sum[type]!), levels[type]);
+      assert.equal(Math.round(colony.levelSum[type]!), levels[type]);
     }
   });
 

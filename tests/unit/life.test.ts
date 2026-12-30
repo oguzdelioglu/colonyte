@@ -35,7 +35,7 @@ test('a full life from cocoon to old age', () => {
       roleChanges.push(`day ${bee.age.toFixed(0)} ${roleNow}`);
     }
     if (bee.hp <= 0 && bee.alive && bee.cause !== 'age') {
-      const helper = game.ents.find((other) => other.isBee && other.up && other !== bee)!;
+      const helper = game.entities.find((other) => other.isBee && other.isOnFeet && other !== bee)!;
       injuries.push(`day ${bee.age.toFixed(1)} hurt (${bee.cause})`);
       game.revive(bee, helper);
     }

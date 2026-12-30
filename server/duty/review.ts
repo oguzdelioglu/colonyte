@@ -1,6 +1,6 @@
 // Once per second: urgent calls, moving targets, the clock of a race and duties that have become impossible.
 import { Mode } from '../../shared/actions.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { give, send } from './assign.ts';
 import { TARGET_ANIMAL } from './catalog.ts';
@@ -17,75 +17,78 @@ const RAIN_PATIENCE_SECONDS = 75;
 const ANIMAL_MOVED = 10;
 const MOTH_MOVED = 2;
 
-export function review(game: Game, ent: Ent) {
-  const { duty } = ent;
-  if (!duty || ent.bot) return;
+export function review(game: Game, entity: Entity) {
+  const { duty } = entity;
+  if (!duty || entity.bot) return;
   if (duty.who !== undefined) {
-    reviewUrgent(game, ent, duty);
+    reviewUrgent(game, entity, duty);
     return;
   }
-  if (!ent.up || ent.body.mode === Mode.cell) return;
-  if (ent.isBee && callIfNeeded(game, ent)) return;
-  if (duty.k === 'follow' && ent.inside > 0.5) askForDance(game, ent);
-  if (duty.k === 'race') runRaceClock(game, ent, duty);
-  if (isAboutAnimal(duty)) followAnimal(game, ent, duty);
-  replaceIfImpossible(game, ent, duty);
+  if (!entity.isOnFeet || entity.body.mode === Mode.cell) return;
+  if (entity.isBee && callIfNeeded(game, entity)) return;
+  if (duty.k === 'follow' && entity.inside > 0.5) askForDance(game, entity);
+  if (duty.k === 'race') runRaceClock(game, entity, duty);
+  if (isAboutAnimal(duty)) followAnimal(game, entity, duty);
+  replaceIfImpossible(game, entity, duty);
 }
 
 const isAboutAnimal = (duty: Duty) => TARGET_ANIMAL[duty.k] !== undefined || duty.k === 'dodge';
 
 /** Lets the nearest forager bot dance when nobody else does. */
-function askForDance(game: Game, ent: Ent) {
-  const candidates = dancers(game, ent);
+function askForDance(game: Game, entity: Entity) {
+  const candidates = dancers(game, entity);
   if (candidates.some(({ body }) => body.mode === Mode.dance)) return;
-  const [nearest] = candidates.filter(({ bot }) => bot).sort((a, b) => a.dist2(ent.body) - b.dist2(ent.body));
+  const [nearest] = candidates
+    .filter(({ bot }) => bot)
+    .sort((a, b) => a.distanceSquaredTo(entity.body) - b.distanceSquaredTo(entity.body));
   if (nearest?.bot && nearest.bot.state !== 'dance') nearest.bot.perform();
 }
 
 /** The race starts again when its time is over. */
-function runRaceClock(game: Game, ent: Ent, duty: Duty) {
+function runRaceClock(game: Game, entity: Entity, duty: Duty) {
   if (duty.ttl === undefined) return;
   duty.ttl -= 1;
   if (duty.ttl > 0) return;
   duty.n = 0;
   duty.ttl = undefined;
-  ent.client?.event({ t: 'late' });
-  send(game, ent);
+  entity.client?.event({ t: 'late' });
+  send(game, entity);
 }
 
-function followAnimal(game: Game, ent: Ent, duty: Duty) {
+function followAnimal(game: Game, entity: Entity, duty: Duty) {
   const before = duty.at;
-  aim(game, duty, ent);
+  aim(game, duty, entity);
   const after = duty.at;
   if (!before && !after) return;
   const tolerance = duty.k === 'moth' ? MOTH_MOVED : ANIMAL_MOVED;
   const hasMoved =
     !before || !after || Math.hypot(before[0] - after[0], before[1] - after[1], before[2] - after[2]) > tolerance;
-  if (hasMoved) send(game, ent);
+  if (hasMoved) send(game, entity);
 }
 
 /** A bee that is outside or carries something is not interrupted. */
-function isBusy(game: Game, ent: Ent, duty: Duty): boolean {
-  if (!ent.isBee) return false;
-  const hasLoad = ent.nectar > 0.04 || ent.pollen > 0.05 || ent.water > 0.08 || ent.resin > 0.1 || ent.cargo > 0;
-  if (ent.inside >= 0.5 && !hasLoad) return false;
+function isBusy(game: Game, entity: Entity, duty: Duty): boolean {
+  if (!entity.isBee) return false;
+  const hasLoad =
+    entity.nectar > 0.04 || entity.pollen > 0.05 || entity.water > 0.08 || entity.resin > 0.1 || entity.cargo > 0;
+  if (entity.inside >= 0.5 && !hasLoad) return false;
   const animal = TARGET_ANIMAL[duty.k];
-  return animal === undefined || game.wild.alive(animal) > 0;
+  return animal === undefined || game.wild.countAlive(animal) > 0;
 }
 
 /** Whether the weather would do if it were not for the rain. */
 function isOnlyRaining({ sky }: Game): boolean {
-  return sky.rain >= 0.3 && sky.night < 0.6 && sky.temp > 10 && sky.cal.season < 2.9;
+  return sky.rain >= 0.3 && sky.night < 0.6 && sky.temp > 10 && sky.calendar.season < 2.9;
 }
 
-function replaceIfImpossible(game: Game, ent: Ent, duty: Duty) {
-  if (isBusy(game, ent, duty) || possible(game, ent, duty.k)) {
-    ent.wait = 0;
+function replaceIfImpossible(game: Game, entity: Entity, duty: Duty) {
+  if (isBusy(game, entity, duty) || possible(game, entity, duty.k)) {
+    entity.impossibleSeconds = 0;
     return;
   }
-  ent.wait++;
-  if (ent.wait < (isOnlyRaining(game) ? RAIN_PATIENCE_SECONDS : PATIENCE_SECONDS)) return;
-  ent.wait = 0;
-  const index = lessonIndex(ent, duty);
-  give(game, ent, index >= 0 ? index : (duty.next ?? lessonsOf(ent).length), duty.k);
+  entity.impossibleSeconds++;
+  if (entity.impossibleSeconds < (isOnlyRaining(game) ? RAIN_PATIENCE_SECONDS : PATIENCE_SECONDS)) return;
+  entity.impossibleSeconds = 0;
+  const index = lessonIndex(entity, duty);
+  give(game, entity, index >= 0 ? index : (duty.next ?? lessonsOf(entity).length), duty.k);
 }

@@ -77,7 +77,7 @@ export class Sky {
   temp = 18;
   /** Name of the current regime. */
   name = 'fair';
-  cal: Calendar;
+  calendar: Calendar;
   windX = 0;
   windZ = 0;
   /** Fixed regime, for tests. */
@@ -92,16 +92,16 @@ export class Sky {
 
   constructor(rng: Rng, now: number) {
     this.rng = rng;
-    this.cal = calendar(now);
-    if (this.cal.season >= 3.1 && this.cal.season < 3.85) this.snow = 0.8;
+    this.calendar = calendar(now);
+    if (this.calendar.season >= 3.1 && this.calendar.season < 3.85) this.snow = 0.8;
     this.until = now + 90;
   }
 
   step(dt: number, now: number) {
-    this.cal = calendar(now);
+    this.calendar = calendar(now);
     if (now > this.until || (this.force && this.force !== this.name)) this.startRegime(now);
     this.approachRegime(dt);
-    const { day, season } = this.cal;
+    const { day, season } = this.calendar;
     this.temp = airTemp(day, season, this.cloud, this.rain);
     this.updateSnow(dt, season);
     const sunHeight = Math.sin((day - 0.25) * Math.PI * 2);
@@ -111,7 +111,7 @@ export class Sky {
   }
 
   private startRegime(now: number) {
-    const { season } = this.cal;
+    const { season } = this.calendar;
     this.name = this.chooseRegime(season);
     // winter begins with snow
     if (season >= 3 && season < 3.1) this.name = 'snow';

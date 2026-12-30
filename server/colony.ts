@@ -51,7 +51,7 @@ export class Colony extends CombCells {
   /** 0..1: how far the entrance is narrowed with propolis. */
   gate = 0;
   /** Cooling by water and fanning; wears off. */
-  cool = 0;
+  cooling = 0;
   /** Heating by shivering bees; wears off. */
   heatWork = 0;
   generation = 1;
@@ -85,7 +85,7 @@ export class Colony extends CombCells {
 
   // ---- virtual workers ----
   step(dt: number, v: ColonyEnv) {
-    this.T += dt;
+    this.time += dt;
     const food = this.honey + this.nectar;
     const heatStress = clamp((this.temp - 36.6) / 3);
     const coldStress = clamp((31.5 - this.temp) / 5);
@@ -118,7 +118,7 @@ export class Colony extends CombCells {
   }
 
   private visitCell(cell: number, nursing: number, heatStress: number, coldStress: number) {
-    const age = this.T - this.since[cell]!;
+    const age = this.time - this.since[cell]!;
     switch (this.type(cell)) {
       case Cell.egg:
         if (age > BROOD.egg) this.set(cell, Cell.larva, 9);
@@ -174,7 +174,7 @@ export class Colony extends CombCells {
     const before = this.cells[cell]!;
     const after = cPack(Cell.larva, satiety);
     if (before === after) return;
-    this.sum[Cell.larva]! += satiety - (before >> 4);
+    this.levelSum[Cell.larva]! += satiety - (before >> 4);
     this.cells[cell] = after;
     if (isNoticeable) this.dirtySet.add(cell);
   }
@@ -288,10 +288,10 @@ export class Colony extends CombCells {
 
   /** In summer water and fanning cool the hive, in winter the cluster keeps it warm. */
   private regulateTemperature(dt: number, v: ColonyEnv, food: number) {
-    this.cool = Math.max(0, this.cool - dt * 0.02);
+    this.cooling = Math.max(0, this.cooling - dt * 0.02);
     this.heatWork = Math.max(0, this.heatWork - dt * 0.12);
     const summerHeat = Math.max(0, v.air - 29) * 0.42;
-    const cooling = Math.min(this.cool, 3) * 0.9;
+    const cooling = Math.min(this.cooling, 3) * 0.9;
     const target = 34.6 + summerHeat - cooling - this.winterHeatLoss(v.air, food);
     this.temp += (Math.max(target, v.air + 4) - this.temp) * (1 - Math.exp(-dt / 40));
   }
@@ -311,7 +311,7 @@ export class Colony extends CombCells {
 
   /** A crowded and full colony divides in spring: the natural limit of its growth. A tiny one starts again. */
   private swarmOrCollapse({ season }: ColonyEnv, food: number, built: number) {
-    const year = Math.floor(this.T / YEAR_S);
+    const year = Math.floor(this.time / YEAR_S);
     const isSwarmSeason = season > 0.45 && season < 1.6 && this.swarmed !== year;
     if (isSwarmSeason && this.pop > SWARM_POPULATION && this.count[Cell.clean]! < built * 0.12) {
       this.swarmed = year;
@@ -431,7 +431,7 @@ export class Colony extends CombCells {
     return {
       cells: Buffer.from(rle(this.cells)).toString('base64'),
       ages: Buffer.from(new Uint8Array(this.agesInTenths().buffer)).toString('base64'),
-      T: this.T,
+      T: this.time,
       pop: this.pop,
       temp: this.temp,
       gate: this.gate,

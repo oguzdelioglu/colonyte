@@ -28,7 +28,8 @@ const surface = new Hit();
 
 /** Whether a player is within this distance. */
 export function isPlayerNear(game: Game, x: number, y: number, z: number, radius: number): boolean {
-  for (const client of game.clients) if (client.ent && client.ent.dist2({ x, y, z }) < radius * radius) return true;
+  for (const client of game.clients)
+    if (client.entity && client.entity.distanceSquaredTo({ x, y, z }) < radius * radius) return true;
   return false;
 }
 
@@ -39,7 +40,7 @@ export const isSeatFor = (world: World, kind: number, flower: Flower) =>
 
 /** A free place for a new animal, out of sight of the players. */
 export function findPlace(wild: Wild, kind: number, zone: number): Place | null {
-  const { g: game } = wild;
+  const { game } = wild;
   const { stand } = MOVE[kind]!;
   if (kind === Kind.crab || kind === Kind.mantis || (kind === Kind.grub && game.rng.chance(0.6)))
     return placeOnFlower(wild, kind, zone, stand);
@@ -51,7 +52,7 @@ export function findPlace(wild: Wild, kind: number, zone: number): Place | null 
 }
 
 function placeOnFlower(wild: Wild, kind: number, zone: number, stand: number): Place | null {
-  const { g: game } = wild;
+  const { game } = wild;
   const seats = blooms(game.world, zone).filter((flower) => isSeatFor(game.world, kind, flower));
   if (!seats.length) return null;
   for (let k = 0; k < PLACE_TRIES; k++) {
@@ -64,14 +65,14 @@ function placeOnFlower(wild: Wild, kind: number, zone: number, stand: number): P
 
 /** Whether an animal sits on the flower. The seat of a moth is a cell of the comb, not a flower. */
 export const isFlowerTaken = (wild: Wild, flower: number) =>
-  wild.list.some((beast) => beast.ref === flower && beast.e.kind !== Kind.moth);
+  wild.list.some((beast) => beast.seat === flower && beast.animal.kind !== Kind.moth);
 
 /** Crab spiders and caterpillars have the colour of their flower: the network reuses the pollen species for it. */
 export function takeFlowerColor(world: World, beast: Beast) {
-  const flower = world.flowers[beast.ref];
+  const flower = world.flowers[beast.seat];
   if (!flower) return;
-  beast.e.pollen = 1;
-  beast.e.pollenSp = flower.sp;
+  beast.animal.pollen = 1;
+  beast.animal.pollenSp = flower.sp;
 }
 
 function placeAtPond(game: Game): Place {

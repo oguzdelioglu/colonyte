@@ -18,7 +18,7 @@ export function eatFromComb(brain: Brain) {
 
 /** Sleeps; in the cold it joins the winter cluster and shivers. */
 export function sleepOrShiver(brain: Brain) {
-  const { g: game, e: bee } = brain;
+  const { game, entity: bee } = brain;
   if (game.sky.temp < 12) {
     joinWinterCluster(brain);
     return;
@@ -28,7 +28,7 @@ export function sleepOrShiver(brain: Brain) {
 }
 
 function joinWinterCluster(brain: Brain) {
-  const { g: game, e: bee } = brain;
+  const { game, entity: bee } = brain;
   const { body, input } = bee;
   const y = game.world.hiveY + 8 - body.y;
   const z = HIVE.z - body.z;
@@ -46,7 +46,7 @@ function joinWinterCluster(brain: Brain) {
 }
 
 export function workIndoors(brain: Brain, isWinter: boolean) {
-  const { g: game, e: bee } = brain;
+  const { game, entity: bee } = brain;
   const { body } = bee;
   if (body.mode !== Mode.walk || body.tag !== Surf.comb) {
     brain.landOnComb(brain.side, game.world.hiveY + 10, HIVE.z);
@@ -66,7 +66,7 @@ export function workIndoors(brain: Brain, isWinter: boolean) {
 
 /** Now and then the bee moves to another side of the comb or takes a break. True if it is taking off. */
 function planNextShift(brain: Brain): boolean {
-  const { rng } = brain.g;
+  const { rng } = brain.game;
   brain.timer = rng.range(25, 60);
   if (rng.chance(0.18)) {
     brain.side = rng.pick([1, 2, 3, 4]);
@@ -89,8 +89,8 @@ function doOwnWork(brain: Brain): boolean {
 }
 
 function nurse(brain: Brain): boolean {
-  const { colony } = brain.g;
-  if (brain.e.jelly < 0.12) return workOnCells(brain, Hint.eatPollen, Cell.pollen);
+  const { colony } = brain.game;
+  if (brain.entity.jelly < 0.12) return workOnCells(brain, Hint.eatPollen, Cell.pollen);
   return workOnCells(brain, Hint.feedLarva, Cell.larva, (cell) => {
     const level = colony.level(cell);
     return level <= HUNGRY_LARVA_LEVEL ? (HUNGRY_LARVA_LEVEL - level) * 0.8 : UNSUITABLE;
@@ -98,8 +98,8 @@ function nurse(brain: Brain): boolean {
 }
 
 function build(brain: Brain): boolean {
-  const { colony } = brain.g;
-  const canBuild = brain.e.wax > 0.08 && colony.honey > HONEY_FOR_BUILDING;
+  const { colony } = brain.game;
+  const canBuild = brain.entity.wax > 0.08 && colony.honey > HONEY_FOR_BUILDING;
   if (canBuild && workOnCells(brain, Hint.build, Cell.none, (cell) => (colony.frontier(cell) ? 5 : UNSUITABLE)))
     return true;
   return workOnCells(brain, Hint.ripen, Cell.nectar, (cell) => (colony.level(cell) >= 8 ? 4 : UNSUITABLE));

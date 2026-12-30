@@ -22,7 +22,7 @@ interface Health {
   tickAvg: number;
   tickP99: number;
   players: number;
-  ents: number;
+  entities: number;
 }
 
 const report = new Report();
@@ -93,7 +93,7 @@ const kilobytesPerSecond = (client: LoadClient) => client.receivedBytes / 1024 /
 report.check(
   'connected clients',
   playing.length === CLIENTS,
-  `${playing.length}/${CLIENTS}, on the server ${health.players} players, ${health.ents} entities`,
+  `${playing.length}/${CLIENTS}, on the server ${health.players} players, ${health.entities} entities`,
 );
 
 const worstP99 = Math.max(...tickTimes.p99s, health.tickP99);

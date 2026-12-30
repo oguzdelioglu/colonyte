@@ -1,7 +1,7 @@
 // Urgent duties interrupt other work: saving a wounded bee nearby, or fighting a hornet that attacks the hive.
 import { Mode } from '../../shared/actions.ts';
 import { HIVE } from '../../shared/world.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { send } from './assign.ts';
 import { finish, resume } from './completion.ts';
@@ -31,12 +31,12 @@ const RETREAT_DISTANCE = 420;
 const TARGET_MOVED = 12;
 
 /** Interrupts the player's work with an urgent duty. False when the player cannot come. */
-export function call(game: Game, ent: Ent, kind: UrgentKind, target: Ent, seconds: number) {
-  const { duty } = ent;
-  if (!duty || !canBeCalled(ent, duty)) return false;
-  if (game.time - (ent.called[kind] ?? -1e9) < CALL_INTERVAL[kind]) return false;
-  ent.called[kind] = game.time;
-  ent.duty = {
+export function call(game: Game, entity: Entity, kind: UrgentKind, target: Entity, seconds: number) {
+  const { duty } = entity;
+  if (!duty || !canBeCalled(entity, duty)) return false;
+  if (game.time - (entity.called[kind] ?? -1e9) < CALL_INTERVAL[kind]) return false;
+  entity.called[kind] = game.time;
+  entity.duty = {
     k: kind,
     goal: kind === 'defend' ? 2 : 1,
     n: 0,
@@ -46,73 +46,75 @@ export function call(game: Game, ent: Ent, kind: UrgentKind, target: Ent, second
     ttl: seconds,
     back: duty,
   };
-  send(game, ent);
+  send(game, entity);
   return true;
 }
 
-function canBeCalled(ent: Ent, duty: Duty): boolean {
-  const { mode } = ent.body;
+function canBeCalled(entity: Entity, duty: Duty): boolean {
+  const { mode } = entity.body;
   const isStuck = mode === Mode.cell || mode === Mode.held;
-  return !!ent.client && ent.isBee && ent.up && !isStuck && duty.who === undefined && duty.k !== 'emerge';
+  return (
+    !!entity.client && entity.isBee && entity.isOnFeet && !isStuck && duty.who === undefined && duty.k !== 'emerge'
+  );
 }
 
 /** Once per second: is there somebody to fight or to save nearby? */
-export function callIfNeeded(game: Game, ent: Ent): boolean {
-  const hornet = findIntruder(game, ent);
-  if (hornet && call(game, ent, 'defend', hornet, DEFEND_SECONDS)) return true;
-  const wounded = findWoundedBot(game, ent);
-  if (!wounded || ent.rookie || !call(game, ent, 'rescue', wounded, RESCUE_SECONDS)) return false;
-  wounded.downT = Math.max(wounded.downT, RESCUE_DOWN_SECONDS);
+export function callIfNeeded(game: Game, entity: Entity): boolean {
+  const hornet = findIntruder(game, entity);
+  if (hornet && call(game, entity, 'defend', hornet, DEFEND_SECONDS)) return true;
+  const wounded = findWoundedBot(game, entity);
+  if (!wounded || entity.rookie || !call(game, entity, 'rescue', wounded, RESCUE_SECONDS)) return false;
+  wounded.downSeconds = Math.max(wounded.downSeconds, RESCUE_DOWN_SECONDS);
   return true;
 }
 
-function findWoundedBot(game: Game, ent: Ent): Ent | undefined {
-  return game.ents.find(
+function findWoundedBot(game: Game, entity: Entity): Entity | undefined {
+  return game.entities.find(
     (other) =>
-      other !== ent &&
+      other !== entity &&
       other.bot &&
       other.isBee &&
       other.body.mode === Mode.down &&
-      other.downT > MIN_RESCUE_SECONDS &&
-      other.inside > 0.5 === ent.inside > 0.5 &&
-      other.dist2(ent.body) < RESCUE_DISTANCE * RESCUE_DISTANCE,
+      other.downSeconds > MIN_RESCUE_SECONDS &&
+      other.inside > 0.5 === entity.inside > 0.5 &&
+      other.distanceSquaredTo(entity.body) < RESCUE_DISTANCE * RESCUE_DISTANCE,
   );
 }
 
 /** A hornet in front of the hive, if there was an alarm and the player is near and strong enough. */
-function findIntruder(game: Game, ent: Ent): Ent | undefined {
-  if (ent.rookie || ent.hp < 45 || ent.energy < 20) return undefined;
+function findIntruder(game: Game, entity: Entity): Entity | undefined {
+  if (entity.rookie || entity.hp < 45 || entity.energy < 20) return undefined;
   const hasAlarm = game.combat.alarms.some((alarm) => game.time - alarm.t < ALARM_SECONDS);
   if (!hasAlarm) return undefined;
   const front = { x: HIVE.x, y: game.world.hiveY, z: HIVE.z + HIVE_FRONT };
-  if (ent.dist2(front) > DEFENDER_DISTANCE * DEFENDER_DISTANCE) return undefined;
-  return game.ents.find(
-    ({ isHornet, up, inside, body }) =>
+  if (entity.distanceSquaredTo(front) > DEFENDER_DISTANCE * DEFENDER_DISTANCE) return undefined;
+  return game.entities.find(
+    ({ isHornet, isOnFeet: up, inside, body }) =>
       isHornet && up && inside < 0.5 && Math.hypot(body.x - HIVE.x, body.z - HIVE.z - HIVE_FRONT) < INTRUDER_DISTANCE,
   );
 }
 
 /** Once per second: ends an urgent duty when its time or its reason is over. */
-export function reviewUrgent(game: Game, ent: Ent, duty: Duty) {
+export function reviewUrgent(game: Game, entity: Entity, duty: Duty) {
   const target = game.byId.get(duty.who!);
   duty.ttl = (duty.ttl ?? 0) - 1;
   if (!target || isSettled(duty, target) || duty.ttl <= 0) {
-    if (duty.n > 0) finish(game, ent, duty);
+    if (duty.n > 0) finish(game, entity, duty);
     else {
-      ent.client?.event({ t: 'calm', k: duty.k });
-      resume(game, ent, duty);
+      entity.client?.event({ t: 'calm', k: duty.k });
+      resume(game, entity, duty);
     }
     return;
   }
   const { x, y, z } = target.body;
   const hasMoved = !duty.at || Math.hypot(duty.at[0] - x, duty.at[1] - y, duty.at[2] - z) > TARGET_MOVED;
-  if (hasMoved) send(game, ent);
+  if (hasMoved) send(game, entity);
 }
 
 /** Whether the bee has been saved or has died, or the hornet has been beaten or has left. */
-function isSettled(duty: Duty, target: Ent): boolean {
+function isSettled(duty: Duty, target: Entity): boolean {
   if (target.gone || !target.alive) return true;
   if (duty.k === 'rescue') return target.hp > 0;
   const { body } = target;
-  return !target.up || target.inside > 0.5 || Math.hypot(body.x - HIVE.x, body.z - HIVE.z) > RETREAT_DISTANCE;
+  return !target.isOnFeet || target.inside > 0.5 || Math.hypot(body.x - HIVE.x, body.z - HIVE.z) > RETREAT_DISTANCE;
 }

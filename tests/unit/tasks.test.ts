@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Brain } from '../../server/bots.ts';
 import { adopt, type Duty, force, nextDuty, skip } from '../../server/duty.ts';
-import type { Ent } from '../../server/ent.ts';
+import type { Entity } from '../../server/entity.ts';
 import type { Game } from '../../server/game.ts';
 import { HUNGER_FLOOR } from '../../server/life.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
@@ -39,7 +39,7 @@ function start(setup: GameSetup = {}) {
   return { game, player, bee };
 }
 /** Puts a bee on the ground. */
-function sitDown(game: Game, bee: Ent, { x, z } = MEADOW) {
+function sitDown(game: Game, bee: Entity, { x, z } = MEADOW) {
   Object.assign(bee.body, {
     x,
     z,
@@ -140,7 +140,7 @@ test('urgent task: a hurt bee interrupts, after the rescue the old work goes on'
   bee.owner!.profile.meta.lives = 1;
   bee.age = 6;
   bee.duty = { k: 'feed', goal: 4, n: 1, job: 'nurse', step: NO_LESSON };
-  const hurtBee = game.ents.find((other) => other.bot && other.isBee)!;
+  const hurtBee = game.entities.find((other) => other.bot && other.isBee)!;
   game.stand(bee, game.world.cell(MIDDLE_CELL));
   game.stand(hurtBee, game.world.cell(MIDDLE_CELL + 2));
   game.combat.hurt(hurtBee, 500, null, 'frog');
@@ -245,9 +245,9 @@ test('hunger wears a player down but does not kill', () => {
   advance(game, 150, [player], () => {
     bee.energy = 0;
     bee.heat = 34;
-    return !bee.up;
+    return !bee.isOnFeet;
   });
-  assert.ok(bee.up && bee.hp >= HUNGER_FLOOR - 1 && bee.hp <= HUNGER_FLOOR + 1.5, `health ${bee.hp.toFixed(1)}`);
+  assert.ok(bee.isOnFeet && bee.hp >= HUNGER_FLOOR - 1 && bee.hp <= HUNGER_FLOOR + 1.5, `health ${bee.hp.toFixed(1)}`);
 });
 
 test('holding the attack key stings a hornet in reach again and again', () => {
@@ -299,7 +299,7 @@ test('an exhausted bee at a dirty cell rests instead of cleaning and returns to 
 test('grooming, sharing food and tasting flowers: every bee and every species counts once', () => {
   const { game, player, bee } = start({ bees: 4 });
   const { world, flora } = game;
-  const [sister, farSister] = game.ents.filter((other) => other.bot && other.isBee) as [Ent, Ent];
+  const [sister, farSister] = game.entities.filter((other) => other.bot && other.isBee) as [Entity, Entity];
   for (const other of [sister, farSister]) other.bot = new Brain(game, other, 'idle');
 
   force(game, bee, 'groom');
@@ -339,7 +339,7 @@ test('grooming, sharing food and tasting flowers: every bee and every species co
     bee.pollen = 0;
     bee.nectar = 0;
     bee.hint = Hint.pollen;
-    bee.hintRef = world.flowers.findIndex((flower) => flower.sp === species);
+    bee.hintTarget = world.flowers.findIndex((flower) => flower.sp === species);
     bee.lastFlower = -1;
     bee.body.mode = Mode.walk;
     for (const button of [0, Btn.use]) {
@@ -352,21 +352,21 @@ test('grooming, sharing food and tasting flowers: every bee and every species co
 
 test('grooming: the chosen bee stays chosen when another one comes a little nearer', () => {
   const { game, bee } = start({ bees: 4 });
-  const [first, second] = game.ents.filter((other) => other.bot && other.isBee) as [Ent, Ent];
+  const [first, second] = game.entities.filter((other) => other.bot && other.isBee) as [Entity, Entity];
   game.stand(bee, game.world.cell(MIDDLE_CELL));
   force(game, bee, 'groom');
-  const placeAbove = (other: Ent, distance: number) =>
+  const placeAbove = (other: Entity, distance: number) =>
     Object.assign(other.body, bee.body, { y: bee.body.y + distance });
   placeAbove(first, 2);
   placeAbove(second, 3);
   game.acts.resolve(bee);
-  assert.deepEqual([bee.hint, bee.hintRef], [Hint.groom, first.id]);
+  assert.deepEqual([bee.hint, bee.hintTarget], [Hint.groom, first.id]);
   placeAbove(second, 1.5);
   game.acts.resolve(bee);
-  assert.equal(bee.hintRef, first.id);
+  assert.equal(bee.hintTarget, first.id);
   placeAbove(second, 0.2);
   game.acts.resolve(bee);
-  assert.equal(bee.hintRef, second.id);
+  assert.equal(bee.hintTarget, second.id);
 });
 
 test('the signal wheel accepts only signals that exist', () => {

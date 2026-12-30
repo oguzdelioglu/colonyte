@@ -3,7 +3,7 @@
 import { Mode } from '../../shared/actions.ts';
 import { Btn } from '../../shared/constants.ts';
 import { COMB_BOTTOM, HIVE, Hit, Surf } from '../../shared/world.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 
 /** Obstacles nearer than this push the bot away (cm). */
@@ -25,8 +25,8 @@ const cellPosition: number[] = [];
 export const laneX = (side: number) => HIVE.x + COMB_LANES[side]!;
 
 export class Pilot {
-  g: Game;
-  e: Ent;
+  game: Game;
+  entity: Entity;
   /** Comb face on which the bot lives and works (0..5). */
   side = 2;
   /** Landing place on the comb [y, z]: chosen once per approach. */
@@ -34,14 +34,14 @@ export class Pilot {
   /** Time left of the flight into the face of the comb (s). */
   private combDive = 0;
 
-  constructor(g: Game, e: Ent) {
-    this.g = g;
-    this.e = e;
+  constructor(game: Game, entity: Entity) {
+    this.game = game;
+    this.entity = entity;
   }
 
   // ---- basic input ----
   stop() {
-    const { input } = this.e;
+    const { input } = this.entity;
     input.wx = 0;
     input.wy = 0;
     input.wz = 0;
@@ -51,14 +51,14 @@ export class Pilot {
   /** Takes off from the surface. */
   rise() {
     this.stop();
-    this.e.input.btn = Btn.up;
-    this.e.input.wy = 0.5;
+    this.entity.input.btn = Btn.up;
+    this.entity.input.wy = 0.5;
   }
 
   /** Flies to a point while avoiding obstacles, slower within `near` cm of it. Returns the distance. */
   fly(tx: number, ty: number, tz: number, top = 1, avoid = true, near = 14): number {
-    const { body, input } = this.e;
-    const { world } = this.g;
+    const { body, input } = this.entity;
+    const { world } = this.game;
     const dx = tx - body.x;
     let dy = ty - body.y;
     const dz = tz - body.z;
@@ -83,11 +83,16 @@ export class Pilot {
 
   /** Looks ahead along the velocity and bends the direction in the input away from the nearest surface. */
   private steerAroundObstacle(distanceToTarget: number) {
-    const { body, input } = this.e;
+    const { body, input } = this.entity;
     const speed = Math.hypot(body.vx, body.vy, body.vz);
     const lookAhead = Math.min(26, Math.max(4, speed * 0.5));
     const seconds = speed > 1 ? lookAhead / speed : 0;
-    this.g.world.nearest(body.x + body.vx * seconds, body.y + body.vy * seconds, body.z + body.vz * seconds, obstacle);
+    this.game.world.nearest(
+      body.x + body.vx * seconds,
+      body.y + body.vy * seconds,
+      body.z + body.vz * seconds,
+      obstacle,
+    );
     if (obstacle.d >= AVOID_RADIUS || distanceToTarget <= 12) return;
     const push = ((AVOID_RADIUS - obstacle.d) / AVOID_RADIUS) * 1.7;
     const towardsSurface = input.wx * obstacle.nx + input.wy * obstacle.ny + input.wz * obstacle.nz;
@@ -99,26 +104,26 @@ export class Pilot {
   // ---- hive ----
   /** Whether the bee is in the hive or right in its entrance. */
   get home() {
-    const { body } = this.e;
-    const { hiveY } = this.g.world;
+    const { body } = this.entity;
+    const { hiveY } = this.game.world;
     if (
-      this.e.isHornet ||
+      this.entity.isHornet ||
       Math.abs(body.x - HIVE.x) > 45 ||
       Math.abs(body.z - HIVE.z) > 72 ||
       Math.abs(body.y - hiveY) > 45
     )
       return false;
-    return this.e.inside > 0.3 || (Math.abs(body.x - HIVE.x) < 6 && Math.abs(body.y - hiveY - HIVE.mouthY) < 6);
+    return this.entity.inside > 0.3 || (Math.abs(body.x - HIVE.x) < 6 && Math.abs(body.y - hiveY - HIVE.mouthY) < 6);
   }
 
   /** Flies into the hive and lands on the given face of the comb, near (centerY, centerZ). True once it stands there. */
   landOnComb(side: number, centerY: number, centerZ: number): boolean {
     this.landingSpot ??= [
-      centerY + this.g.rng.range(-LANDING_SPREAD, LANDING_SPREAD) * 0.8,
-      centerZ + this.g.rng.range(-LANDING_SPREAD, LANDING_SPREAD),
+      centerY + this.game.rng.range(-LANDING_SPREAD, LANDING_SPREAD) * 0.8,
+      centerZ + this.game.rng.range(-LANDING_SPREAD, LANDING_SPREAD),
     ];
     const [y, z] = this.landingSpot;
-    const { body } = this.e;
+    const { body } = this.entity;
     const comb = side >> 1;
     const outward = side & 1 ? 1 : -1;
     if (body.mode === Mode.walk) {
@@ -136,7 +141,7 @@ export class Pilot {
       return false;
     }
     const lane = laneX(side);
-    if (body.z - HIVE.z > 31 || this.e.inside < 0.3) this.flyThroughEntrance();
+    if (body.z - HIVE.z > 31 || this.entity.inside < 0.3) this.flyThroughEntrance();
     else if (Math.abs(body.x - lane) > 2.6) this.changeLane(lane, y);
     else if (this.fly(lane, y, z, 1, false, 4) < 4 || Math.abs(body.y - y) + Math.abs(body.z - z) < 4) {
       this.flyIntoComb(outward);
@@ -146,7 +151,7 @@ export class Pilot {
   }
 
   private flyIntoComb(outward: number) {
-    const { input } = this.e;
+    const { input } = this.entity;
     input.wx = -outward;
     input.wy = 0;
     input.wz = 0;
@@ -154,8 +159,8 @@ export class Pilot {
   }
 
   private flyThroughEntrance() {
-    const { body, input, inside } = this.e;
-    const entranceY = this.g.world.hiveY + HIVE.mouthY;
+    const { body, input, inside } = this.entity;
+    const entranceY = this.game.world.hiveY + HIVE.mouthY;
     const depth = body.z - HIVE.z;
     const offAxis = Math.hypot(body.x - HIVE.x, body.y - entranceY);
     const isBehindWall = offAxis > 4 && inside < 0.6;
@@ -176,17 +181,17 @@ export class Pilot {
 
   /** Between the combs there is no way sideways: comes out to the front first, then moves to the lane. */
   private changeLane(lane: number, y: number) {
-    const { body } = this.e;
-    const { hiveY } = this.g.world;
+    const { body } = this.entity;
+    const { hiveY } = this.game.world;
     if (body.z - HIVE.z < 20.5) this.fly(body.x, body.y, HIVE.z + 26, 1, false, 3);
     else this.fly(lane, Math.min(hiveY + 28, Math.max(hiveY - 20, y)), HIVE.z + 25, 1, false, 3);
   }
 
   /** Flies out of the hive. True once it is outside. */
   leaveHive(): boolean {
-    const { body } = this.e;
+    const { body } = this.entity;
     const depth = body.z - HIVE.z;
-    const entranceY = this.g.world.hiveY + HIVE.mouthY;
+    const entranceY = this.game.world.hiveY + HIVE.mouthY;
     if (!this.home || depth > 88) return true;
     if (body.mode === Mode.walk) {
       this.rise();
@@ -202,8 +207,8 @@ export class Pilot {
   // ---- on the comb ----
   /** Walks to a cell of the comb, with the head over it. Returns the distance. */
   walkToCell(cell: number): number {
-    const { body, input } = this.e;
-    this.g.world.cell(cell, cellPosition);
+    const { body, input } = this.entity;
+    this.game.world.cell(cell, cellPosition);
     const y = cellPosition[1]! - body.y - body.hy * 0.5;
     const z = cellPosition[2]! - body.z - body.hz * 0.5;
     const distance = Math.hypot(y, z) || 1e-6;
@@ -221,8 +226,8 @@ export class Pilot {
 
   /** Strolls about on the comb without leaving it. */
   wander() {
-    const { rng, world } = this.g;
-    const { body, input } = this.e;
+    const { rng, world } = this.game;
+    const { body, input } = this.entity;
     if (rng.chance(0.12)) {
       const angle = rng.range(0, 6.28);
       input.wy = Math.cos(angle) * 0.35;

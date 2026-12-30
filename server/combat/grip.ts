@@ -2,7 +2,7 @@
 import { Act, Mode } from '../../shared/actions.ts';
 import { Btn } from '../../shared/constants.ts';
 import { type Body, takeoff } from '../../shared/move.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { dodged, evading } from '../wild.ts';
 import { findTarget } from './targeting.ts';
@@ -22,14 +22,14 @@ const BOT_AGAINST_JAWS = 0.055;
 const BOT_AGAINST_WEB = 0.05;
 const STRUGGLE_LOSS = 0.06;
 
-const isCatchable = (other: Ent) =>
+const isCatchable = (other: Entity) =>
   other.isBee && other.alive && !other.holder && other.body.mode !== Mode.cell && other.body.mode !== Mode.cling;
 
-const isLiftable = (other: Ent) => other.isBee && other.hp <= 0 && other.body.mode === Mode.down && !other.holder;
+const isLiftable = (other: Entity) => other.isBee && other.hp <= 0 && other.body.mode === Mode.down && !other.holder;
 
 // ---- hornet ----
 /** The hornet seizes a bee in front of it; a healthy one often gets away with a wound. */
-export function catchBee(game: Game, hornet: Ent) {
+export function catchBee(game: Game, hornet: Entity) {
   const bee = findTarget(game, hornet, CATCH_REACH, isCatchable);
   if (!bee) return;
   if (evading(bee)) {
@@ -46,7 +46,7 @@ export function catchBee(game: Game, hornet: Ent) {
   bee.holder = hornet;
   hornet.holding = bee;
   bee.struggle = 0;
-  bee.heldT = 0;
+  bee.heldSeconds = 0;
   body.mode = Mode.held;
   body.vx = 0;
   body.vy = 0;
@@ -57,15 +57,15 @@ export function catchBee(game: Game, hornet: Ent) {
 }
 
 /** After a while the bee dies and becomes food for the larvae of the nest. */
-export function carryPrey(game: Game, hornet: Ent, dt: number) {
+export function carryPrey(game: Game, hornet: Entity, dt: number) {
   const bee = hornet.holding!;
   if (!bee.alive || bee.gone) {
     hornet.holding = null;
     return;
   }
   if (hornet.act === Act.none) hornet.setAct(Act.carry);
-  bee.heldT += dt;
-  if (bee.heldT <= (bee.hp <= 0 ? KILL_INJURED_SECONDS : KILL_SECONDS)) return;
+  bee.heldSeconds += dt;
+  if (bee.heldSeconds <= (bee.hp <= 0 ? KILL_INJURED_SECONDS : KILL_SECONDS)) return;
   hornet.holding = null;
   bee.holder = null;
   bee.cause = 'hornet';
@@ -78,7 +78,7 @@ export function carryPrey(game: Game, hornet: Ent, dt: number) {
 
 // ---- carrying the wounded ----
 /** Picks up an injured bee in front. False if there is none. */
-export function liftWounded(game: Game, bee: Ent): boolean {
+export function liftWounded(game: Game, bee: Entity): boolean {
   const patient = findTarget(game, bee, LIFT_REACH, isLiftable);
   if (!patient) return false;
   patient.holder = bee;
@@ -89,7 +89,7 @@ export function liftWounded(game: Game, bee: Ent): boolean {
 }
 
 /** The injured bee recovers as soon as it is put down in the hive. */
-export function carryWounded(game: Game, bee: Ent) {
+export function carryWounded(game: Game, bee: Entity) {
   const patient = bee.holding!;
   if (!patient.alive || patient.gone) {
     dropCarried(bee, false);
@@ -102,7 +102,7 @@ export function carryWounded(game: Game, bee: Ent) {
   } else if (bee.pressed(Btn.guard)) dropCarried(bee, true);
 }
 
-export function dropCarried(carrier: Ent, free: boolean) {
+export function dropCarried(carrier: Entity, free: boolean) {
   const { holding: carried } = carrier;
   if (!carried) return;
   carrier.holding = null;
@@ -128,11 +128,11 @@ function jumpFree(body: Body, strength: number) {
 
 // ---- breaking free ----
 /** A bee held by a hornet or a web breaks free by pressing keys again and again. */
-export function struggle(game: Game, bee: Ent, dt: number) {
+export function struggle(game: Game, bee: Entity, dt: number) {
   const { holder } = bee;
   if (holder) {
     attachToHolder(bee.body, holder.body);
-    if (holder.gone || !holder.up) {
+    if (holder.gone || !holder.isOnFeet) {
       dropCarried(holder, true);
       return;
     }
@@ -143,10 +143,10 @@ export function struggle(game: Game, bee: Ent, dt: number) {
   }
   if (bee.act !== Act.struggle) bee.setAct(Act.struggle);
   bee.struggle = Math.max(0, bee.struggle + effortOfKeys(bee) + effortOfBot(game, bee, dt) - dt * STRUGGLE_LOSS);
-  bee.prog = Math.min(1, bee.struggle);
+  bee.workProgress = Math.min(1, bee.struggle);
   if (bee.struggle < 1) return;
   bee.struggle = 0;
-  bee.prog = 0;
+  bee.workProgress = 0;
   if (holder) escapeFromHolder(game, bee, holder);
   else if (bee.web >= 0) escapeFromWeb(game, bee);
 }
@@ -166,25 +166,25 @@ function attachToHolder(body: Body, holder: Body) {
   body.nz = holder.nz;
 }
 
-function effortOfKeys(bee: Ent): number {
+function effortOfKeys(bee: Entity): number {
   const hasPressed = bee.pressed(Btn.up) || bee.pressed(Btn.attack) || bee.pressed(Btn.use);
   if (!hasPressed) return 0;
   return bee.holder ? PRESS_AGAINST_JAWS : PRESS_AGAINST_WEB;
 }
 
-function effortOfBot(game: Game, bee: Ent, dt: number): number {
+function effortOfBot(game: Game, bee: Entity, dt: number): number {
   if (!bee.bot) return 0;
   return dt * (bee.holder ? BOT_AGAINST_JAWS : BOT_AGAINST_WEB) * game.rng.range(0, 2);
 }
 
-function escapeFromHolder(game: Game, bee: Ent, holder: Ent) {
+function escapeFromHolder(game: Game, bee: Entity, holder: Entity) {
   holder.stun = 1;
   game.combat.hurt(holder, 4, bee, 'sting');
   dropCarried(holder, true);
   game.count(bee, 'escape', 1);
 }
 
-function escapeFromWeb(game: Game, bee: Ent) {
+function escapeFromWeb(game: Game, bee: Entity) {
   game.hazards.tear(bee.web);
   bee.web = -1;
   bee.setAct(Act.none);

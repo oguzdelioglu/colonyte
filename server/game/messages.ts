@@ -2,7 +2,7 @@
 import { PERKS, SIGNALS, TRAITS } from '../../shared/constants.ts';
 import type { Client } from '../client.ts';
 import { skip, take } from '../duty.ts';
-import type { Ent, SavedLife } from '../ent.ts';
+import type { Entity, SavedLife } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { pick } from '../perks.ts';
 import { countPlayers } from './arrival.ts';
@@ -22,31 +22,31 @@ const RECOVER_INTERVAL_MS = 1500;
 const WRONG_CODE_STRIKES = 3;
 
 export function handleMessage(game: Game, client: Client, message: ClientMessage) {
-  const { ent } = client;
+  const { entity } = client;
   switch (message.t) {
     case 'join':
       game.join(client, message);
       break;
     case 'reborn':
-      if (ent) beginNextLife(game, client, ent, message);
+      if (entity) beginNextLife(game, client, entity, message);
       break;
     case 'sig':
-      if (ent?.up) sendSignal(game, client, ent, Number(message.k));
+      if (entity?.isOnFeet) sendSignal(game, client, entity, Number(message.k));
       break;
     case 'giveup':
-      if (ent?.alive && ent.hp <= 0) game.die(ent, ent.lastBy);
+      if (entity?.alive && entity.hp <= 0) game.die(entity, entity.lastBy);
       break;
     case 'skip':
-      if (ent && game.time - client.skipAt > SKIP_INTERVAL && skip(game, ent)) client.skipAt = game.time;
+      if (entity && game.time - client.skipAt > SKIP_INTERVAL && skip(game, entity)) client.skipAt = game.time;
       break;
     case 'take':
-      if (ent && Number.isInteger(message.i)) take(game, ent, message.i as number);
+      if (entity && Number.isInteger(message.i)) take(game, entity, message.i as number);
       break;
     case 'pick':
-      if (ent && typeof message.k === 'string') pick(game, ent, message.k);
+      if (entity && typeof message.k === 'string') pick(game, entity, message.k);
       break;
     case 'help':
-      if (ent) requestHelp(game, client, ent);
+      if (entity) requestHelp(game, client, entity);
       break;
     case 'code':
       sendRecoveryCode(game, client);
@@ -58,47 +58,47 @@ export function handleMessage(game: Game, client: Client, message: ClientMessage
       sendOverview(game, client, message.token);
       break;
     case 'dev':
-      if (process.env.DEV === '1' && ent) runDevCommand(game, ent, message);
+      if (process.env.DEV === '1' && entity) runDevCommand(game, entity, message);
       break;
   }
 }
 
 /** After death: the next life, with a trait or one of the perks of the last one. */
-function beginNextLife(game: Game, client: Client, ent: Ent, message: ClientMessage) {
-  if (ent.alive || !ent.owner) return;
-  const { token, profile } = ent.owner;
+function beginNextLife(game: Game, client: Client, entity: Entity, message: ClientMessage) {
+  if (entity.alive || !entity.owner) return;
+  const { token, profile } = entity.owner;
   const wish = String(message.trait ?? '');
   const isTrait = (TRAITS as readonly string[]).includes(wish);
-  const isOwnPerk = (PERKS as readonly string[]).includes(wish) && ent.perks.includes(wish);
+  const isOwnPerk = (PERKS as readonly string[]).includes(wish) && entity.perks.includes(wish);
   profile.meta.trait = isTrait || isOwnPerk ? wish : '';
-  ent.owner = null;
-  ent.client = null;
-  client.ent = null;
+  entity.owner = null;
+  entity.client = null;
+  client.entity = null;
   game.owned.delete(token);
   game.store.put(token, profile);
   game.join(client, { token, name: profile.name, kind: message.kind === 1 ? 1 : 0, lang: client.lang });
 }
 
-function sendSignal(game: Game, client: Client, ent: Ent, signal: number) {
+function sendSignal(game: Game, client: Client, entity: Entity, signal: number) {
   if (SIGNALS[signal] === undefined || game.time - client.sigAt < SIGNAL_INTERVAL) return;
   client.sigAt = game.time;
-  emitSignal(game, ent, signal);
+  emitSignal(game, entity, signal);
 }
 
-function requestHelp(game: Game, client: Client, ent: Ent) {
-  const isWounded = ent.alive && ent.hp <= 0;
+function requestHelp(game: Game, client: Client, entity: Entity) {
+  const isWounded = entity.alive && entity.hp <= 0;
   if (!isWounded || game.time - client.helpAt <= HELP_INTERVAL) return;
   client.helpAt = game.time;
-  callForHelp(game, ent);
-  sendHelpers(game, ent);
+  callForHelp(game, entity);
+  sendHelpers(game, entity);
 }
 
 function sendRecoveryCode(game: Game, client: Client) {
-  const { ent } = client;
-  if (!ent?.owner || game.time - client.codeAt <= CODE_INTERVAL) return;
+  const { entity } = client;
+  if (!entity?.owner || game.time - client.codeAt <= CODE_INTERVAL) return;
   client.codeAt = game.time;
-  game.save(ent);
-  client.raw({ t: 'code', code: game.store.code(ent.owner.token) });
+  game.save(entity);
+  client.raw({ t: 'code', code: game.store.code(entity.owner.token) });
 }
 
 function recover(game: Game, client: Client, code: string) {

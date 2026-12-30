@@ -30,7 +30,7 @@ export function forage(brain: Brain, dt: number, isBadWeather: boolean) {
       drinkFromFlower(brain, dt, isBadWeather);
       break;
     case 'home':
-      if (brain.landOnComb(brain.side, brain.g.world.hiveY + 13, HIVE.z + 2)) {
+      if (brain.landOnComb(brain.side, brain.game.world.hiveY + 13, HIVE.z + 2)) {
         brain.state = 'store';
         brain.timer = 45;
         brain.focus = null;
@@ -54,7 +54,7 @@ export function forage(brain: Brain, dt: number, isBadWeather: boolean) {
 }
 
 function firstState(brain: Brain, isBadWeather: boolean): string {
-  const { e: bee } = brain;
+  const { entity: bee } = brain;
   if (brain.home && bee.body.z < HIVE.z + 60) {
     if (isBadWeather) return 'rest';
     return bee.nectar > 0.1 || bee.pollen > 0.1 ? 'store' : 'leave';
@@ -68,7 +68,7 @@ function seekFlower(brain: Brain, isBadWeather: boolean) {
     brain.state = 'home';
     return;
   }
-  const { world, flora, colony, rng } = brain.g;
+  const { world, flora, colony, rng } = brain.game;
   const pollenValue = colony.pollen < POLLEN_SHORTAGE ? 1 : 0.4;
   let best = -1;
   let bestCost = 1e9;
@@ -91,8 +91,8 @@ function seekFlower(brain: Brain, isBadWeather: boolean) {
 /** The way to the flower and part of the way home; with a tip only the distance to the place of the tip counts. */
 function flowerCost(brain: Brain, flower: Flower): number {
   const { tip } = brain;
-  const { rng } = brain.g;
-  const { body } = brain.e;
+  const { rng } = brain.game;
+  const { body } = brain.entity;
   const cost =
     Math.hypot(flower.x - body.x, flower.z - body.z) * rng.range(0.6, 1.4) +
     Math.hypot(flower.x - HIVE.x, flower.z - HIVE.z) * 0.3;
@@ -101,7 +101,7 @@ function flowerCost(brain: Brain, flower: Flower): number {
 }
 
 function flyToFlower(brain: Brain) {
-  const { g: game, e: bee } = brain;
+  const { game, entity: bee } = brain;
   const { body, input } = bee;
   const flower = game.world.flowers[brain.target];
   if (!flower) {
@@ -128,8 +128,8 @@ function flyToFlower(brain: Brain) {
 }
 
 function drinkFromFlower(brain: Brain, dt: number, isBadWeather: boolean) {
-  const { e: bee } = brain;
-  const { rng } = brain.g;
+  const { entity: bee } = brain;
+  const { rng } = brain.game;
   const { input } = bee;
   brain.stop();
   input.btn = Btn.use;
@@ -149,7 +149,7 @@ function drinkFromFlower(brain: Brain, dt: number, isBadWeather: boolean) {
 
 // ---- in the hive ----
 function storeHarvest(brain: Brain, isBadWeather: boolean) {
-  const { e: bee } = brain;
+  const { entity: bee } = brain;
   if (bee.body.tag !== Surf.comb) {
     brain.state = brain.home ? 'home' : 'start';
     return;
@@ -162,7 +162,7 @@ function storeHarvest(brain: Brain, isBadWeather: boolean) {
     brain.timer = 20;
     return;
   }
-  const wantsToDance = bee.site && bee.site.q > 2.5 && !isBadWeather && brain.g.rng.chance(0.4);
+  const wantsToDance = bee.site && bee.site.q > 2.5 && !isBadWeather && brain.game.rng.chance(0.4);
   if (wantsToDance) brain.state = 'dance';
   else brain.state = isBadWeather ? 'rest' : 'leave';
   brain.timer = 24;
@@ -170,8 +170,8 @@ function storeHarvest(brain: Brain, isBadWeather: boolean) {
 
 /** Brings the cargo into cells that are already in use, otherwise into clean ones. False if there is nothing to do. */
 function storeCargo(brain: Brain): boolean {
-  const { e: bee } = brain;
-  const { colony } = brain.g;
+  const { entity: bee } = brain;
+  const { colony } = brain.game;
   const hasSpace = (cell: number) => (colony.level(cell) < FULL_LEVEL ? 3 : UNSUITABLE);
   if (bee.nectar > 0.03)
     return (
@@ -187,7 +187,7 @@ function storeCargo(brain: Brain): boolean {
 }
 
 function dance(brain: Brain) {
-  const { e: bee } = brain;
+  const { entity: bee } = brain;
   const { body, input, id } = bee;
   if (body.mode === Mode.dance) {
     brain.stop();
@@ -200,7 +200,7 @@ function dance(brain: Brain) {
     return;
   }
   // the dance floor is near the entrance; every bee has its own place there
-  const y = brain.g.world.hiveY + 6 + (id % 5) * 2 - body.y;
+  const y = brain.game.world.hiveY + 6 + (id % 5) * 2 - body.y;
   const z = HIVE.z + 5 - (id % 3) * 4 - body.z;
   const distance = Math.hypot(y, z) || 1;
   if (distance > 1.2) {
@@ -216,7 +216,7 @@ function dance(brain: Brain) {
 }
 
 function rest(brain: Brain, isBadWeather: boolean) {
-  const { g: game, e: bee } = brain;
+  const { game, entity: bee } = brain;
   const { body } = bee;
   if (body.tag !== Surf.comb || body.mode !== Mode.walk) {
     brain.landOnComb(brain.side, game.world.hiveY + 8, HIVE.z + (bee.id % 9) - 4);
@@ -231,7 +231,7 @@ function rest(brain: Brain, isBadWeather: boolean) {
 }
 
 function leave(brain: Brain) {
-  const { body } = brain.e;
+  const { body } = brain.entity;
   brain.focus = null;
   if (brain.leaveHive()) {
     brain.state = 'seek';
@@ -240,7 +240,7 @@ function leave(brain: Brain) {
     // it does not find the way out: put it in front of the entrance
     brain.timer = 0;
     body.x = HIVE.x;
-    body.y = brain.g.world.hiveY + HIVE.mouthY;
+    body.y = brain.game.world.hiveY + HIVE.mouthY;
     body.z = HIVE.z + 90;
     body.mode = Mode.fly;
   }

@@ -3,7 +3,7 @@
 import { Act, Mode } from '../../shared/actions.ts';
 import { Btn } from '../../shared/constants.ts';
 import { FLOWERS, HIVE, Surf } from '../../shared/world.ts';
-import type { Ent, Site } from '../ent.ts';
+import type { Entity, Site } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { giveFirstAid, visitNewborn } from './care.ts';
 import { defend, flee, noticeDanger } from './danger.ts';
@@ -50,11 +50,11 @@ export class Brain extends Pilot {
   /** Feeding place learned from a dance or from a player. */
   tip: Site | null = null;
   /** The opponent being attacked. */
-  prey: Ent | null = null;
+  opponent: Entity | null = null;
   /** Newborn player: the bot goes there and feeds them. */
-  greet: Ent | null = null;
+  newborn: Entity | null = null;
   /** Injured player the bot is on the way to rescue. */
-  help: Ent | null = null;
+  patient: Entity | null = null;
   /** Number of thoughts so far: the clock for things that happen every n-th thought. */
   thoughts = 0;
   /** Time without movement (s). */
@@ -69,27 +69,27 @@ export class Brain extends Pilot {
   private helpDelay = 0;
   private helpTimeLeft = 0;
   private pauseLeft = 0;
-  private pausePartner: Ent | null = null;
+  private pausePartner: Entity | null = null;
   private lastX = 0;
   private lastY = 0;
   private lastZ = 0;
 
-  constructor(g: Game, e: Ent, role: Role = 'forager') {
-    super(g, e);
+  constructor(game: Game, entity: Entity, role: Role = 'forager') {
+    super(game, entity);
     this.role = role;
-    this.side = role === 'queen' ? 2 : g.rng.pick([1, 2, 2, 2, 3, 3, 3, 4]);
+    this.side = role === 'queen' ? 2 : game.rng.pick([1, 2, 2, 2, 3, 3, 3, 4]);
   }
 
   // ---- requests from the game ----
   /** Turns to the bee it is dealing with and waits (while giving food). */
-  pause(sec: number, o: Ent) {
-    this.pauseLeft = sec;
-    this.pausePartner = o;
+  pause(seconds: number, partner: Entity) {
+    this.pauseLeft = seconds;
+    this.pausePartner = partner;
   }
 
   /** For a player whose duty is to follow a dance: tells about a good flower place it knows or picks. */
   perform() {
-    const { g: game, e: bee } = this;
+    const { game, entity: bee } = this;
     if (!bee.site) {
       const { world, flora, rng } = game;
       const goodFlowers = world.flowers.filter(
@@ -105,23 +105,23 @@ export class Brain extends Pilot {
   }
 
   /** Answers the call of an injured player. Not at once: real players nearby get the first chance. */
-  rescue(o: Ent) {
-    this.help = o;
+  rescue(patient: Entity) {
+    this.patient = patient;
     this.helpTimeLeft = RESCUE_SECONDS;
-    this.helpDelay = this.g.rng.range(3, 8);
+    this.helpDelay = this.game.rng.range(3, 8);
   }
 
   /** Hornet: goes after this bee; a player is told about it. */
-  hunt(o: Ent, sec: number) {
-    startChase(this, o, sec);
+  hunt(opponent: Entity, seconds: number) {
+    startChase(this, opponent, seconds);
   }
 
-  onHurt(by: Ent | null) {
+  onHurt(by: Entity | null) {
     if (!by?.isHornet || this.role === 'queen' || this.role === 'hornet') return;
-    if (this.role === 'guard' || this.g.rng.chance(0.25)) {
-      this.prey = by;
+    if (this.role === 'guard' || this.game.rng.chance(0.25)) {
+      this.opponent = by;
       this.state = 'defend';
-    } else if (this.e.inside < 0.4) this.state = 'flee';
+    } else if (this.entity.inside < 0.4) this.state = 'flee';
     this.timer = 9;
   }
 
@@ -141,14 +141,14 @@ export class Brain extends Pilot {
     this.watchMovement(dt);
     if (this.stuckTime > STUCK_SECONDS && this.role !== 'queen' && this.freeItself()) return;
     if (this.actOutsideColonyLife(dt)) return;
-    if (this.greet) {
-      if (visitNewborn(this, this.greet)) return;
-      this.greet = null;
+    if (this.newborn) {
+      if (visitNewborn(this, this.newborn)) return;
+      this.newborn = null;
     }
     if (this.reactToDanger()) return;
     if (this.answerCallForHelp(dt)) return;
     if (this.role === 'homing') {
-      if (this.landOnComb(this.side, this.g.world.hiveY + 4, HIVE.z)) this.stop();
+      if (this.landOnComb(this.side, this.game.world.hiveY + 4, HIVE.z)) this.stop();
       return;
     }
     if (this.satisfyHunger()) return;
@@ -157,23 +157,26 @@ export class Brain extends Pilot {
 
   /** Dead, injured, clinging to a hornet, held or still in the cell. */
   private get isHelpless() {
-    const { mode } = this.e.body;
+    const { mode } = this.entity.body;
     return mode === Mode.dead || mode === Mode.down || mode === Mode.cling || mode === Mode.held || mode === Mode.cell;
   }
 
   private actHelpless() {
-    const { e: bee } = this;
+    const { entity: bee } = this;
     const { body, input, cling: hornet } = bee;
     this.stop();
     if (body.mode === Mode.cell) input.btn = Btn.use;
     if (body.mode !== Mode.cling || !hornet) return;
     const shouldLetGo =
-      !hornet.up || hornet.gone || bee.energy < 14 || hornet.dist2({ x: HIVE.x, y: body.y, z: HIVE.z }) > 640 * 640;
+      !hornet.isOnFeet ||
+      hornet.gone ||
+      bee.energy < 14 ||
+      hornet.distanceSquaredTo({ x: HIVE.x, y: body.y, z: HIVE.z }) > 640 * 640;
     if (shouldLetGo) input.btn = Btn.up;
   }
 
   private keepPausing(dt: number) {
-    const { e: bee, pausePartner: partner } = this;
+    const { entity: bee, pausePartner: partner } = this;
     this.pauseLeft -= dt;
     this.stop();
     if (partner && bee.body.mode === Mode.walk) this.faceBee(partner, dt);
@@ -181,8 +184,8 @@ export class Brain extends Pilot {
   }
 
   /** Comes closer step by step, then only turns the head so that the two bodies do not overlap. */
-  private faceBee(partner: Ent, dt: number) {
-    const { body, input } = this.e;
+  private faceBee(partner: Entity, dt: number) {
+    const { body, input } = this.entity;
     const x = partner.body.x - body.x;
     const y = partner.body.y - body.y;
     const z = partner.body.z - body.z;
@@ -200,7 +203,7 @@ export class Brain extends Pilot {
   }
 
   private watchMovement(dt: number) {
-    const { e: bee } = this;
+    const { entity: bee } = this;
     const { x, y, z } = bee.body;
     const moved = Math.abs(x - this.lastX) + Math.abs(y - this.lastY) + Math.abs(z - this.lastZ);
     this.stuckTime = moved > 0.25 || bee.hint || bee.act ? 0 : this.stuckTime + dt;
@@ -213,7 +216,7 @@ export class Brain extends Pilot {
 
   /** Way out for a bot that no longer gets ahead. True if this thought is used up. */
   private freeItself(): boolean {
-    const { body } = this.e;
+    const { body } = this.entity;
     this.stuckTime = 0;
     this.target = -1;
     this.focus = null;
@@ -223,7 +226,7 @@ export class Brain extends Pilot {
     }
     if (this.home) {
       body.x = laneX(this.side);
-      body.y = this.g.world.hiveY;
+      body.y = this.game.world.hiveY;
       body.z = HIVE.z + 25;
       body.vx = 0;
       body.vy = 0;
@@ -238,7 +241,7 @@ export class Brain extends Pilot {
       this.stop();
       return true;
     }
-    if (this.role === 'homing' && this.e.isHornet) {
+    if (this.role === 'homing' && this.entity.isHornet) {
       if (this.state !== 'nest') this.state = 'home';
       huntAsHornet(this, dt);
       return true;
@@ -268,7 +271,7 @@ export class Brain extends Pilot {
   }
 
   private answerCallForHelp(dt: number): boolean {
-    const { e: bee, help: patient } = this;
+    const { entity: bee, patient } = this;
     if (!patient) return false;
     this.helpDelay -= dt;
     if (this.helpDelay > 0) return false;
@@ -279,7 +282,7 @@ export class Brain extends Pilot {
       if (bee.act === Act.sleep || bee.act === Act.fan) bee.setAct(Act.none);
     }
     if (this.helpTimeLeft > 0 && giveFirstAid(this, patient)) return true;
-    this.help = null;
+    this.patient = null;
     this.social = false;
     this.state = 'start';
     this.focus = null;
@@ -288,7 +291,7 @@ export class Brain extends Pilot {
   }
 
   private satisfyHunger(): boolean {
-    const { e: bee } = this;
+    const { entity: bee } = this;
     const { body } = bee;
     const isOnComb = body.tag === Surf.comb;
     if (bee.energy < 34 && this.state !== 'eat' && this.home && body.mode === Mode.walk && isOnComb) {
@@ -306,8 +309,8 @@ export class Brain extends Pilot {
   }
 
   private doRoleWork(dt: number) {
-    const { sky } = this.g;
-    const { season } = sky.cal;
+    const { sky } = this.game;
+    const { season } = sky.calendar;
     const isWinter = season >= 2.96 || season < 0.03;
     const isBadWeather = sky.night > 0.7 || sky.rain > 0.3 || sky.temp < 11 || isWinter;
     if (this.role === 'forager') forage(this, dt, isBadWeather);

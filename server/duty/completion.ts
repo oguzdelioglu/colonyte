@@ -1,6 +1,6 @@
 // The end of a duty: reward, message and what comes next.
 import { REWARDS } from '../../shared/rules.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { give, nextDuty, send } from './assign.ts';
 import { lessonAfter, lessonIndex, PLAIN } from './lessons.ts';
@@ -12,59 +12,59 @@ export const STREAK = 5;
 /** Additional reward for every duty in a row after the first. */
 const STREAK_BONUS = 0.1;
 
-export function finish(game: Game, ent: Ent, duty: Duty) {
-  ent.stat.duty = (ent.stat.duty ?? 0) + 1;
+export function finish(game: Game, entity: Entity, duty: Duty) {
+  entity.stat.duty = (entity.stat.duty ?? 0) + 1;
   const reward = REWARDS[duty.risk ?? 1];
   const countsForStreak = duty.step === PLAIN && duty.k !== 'emerge';
-  if (countsForStreak) ent.streak = Math.min(STREAK, ent.streak + 1);
-  const factor = 1 + STREAK_BONUS * Math.max(0, ent.streak - 1);
+  if (countsForStreak) entity.streak = Math.min(STREAK, entity.streak + 1);
+  const factor = 1 + STREAK_BONUS * Math.max(0, entity.streak - 1);
   const xp = duty.job ? Math.round(reward.xp * factor) : 0;
-  const energy = Math.min(Math.round(reward.energy * factor), 100 - ent.energy);
-  ent.energy += energy;
-  if (ent.hp > 0) ent.hp = Math.min(100, ent.hp + reward.hp);
-  ent.client?.event({
+  const energy = Math.min(Math.round(reward.energy * factor), 100 - entity.energy);
+  entity.energy += energy;
+  if (entity.hp > 0) entity.hp = Math.min(100, entity.hp + reward.hp);
+  entity.client?.event({
     t: 'done',
     k: duty.k,
     step: duty.step,
     e: Math.round(energy),
     xp,
     job: duty.job,
-    total: ent.stat.duty,
+    total: entity.stat.duty,
     zone: duty.zone,
     risk: duty.risk,
-    streak: countsForStreak ? ent.streak : 0,
+    streak: countsForStreak ? entity.streak : 0,
   });
-  if (duty.job) game.gain(ent, duty.job, xp);
+  if (duty.job) game.gain(entity, duty.job, xp);
   if (duty.who !== undefined) {
-    resume(game, ent, duty);
+    resume(game, entity, duty);
     return;
   }
-  nextDuty(game, ent);
-  offer(game, ent);
+  nextDuty(game, entity);
+  offer(game, entity);
 }
 
 /** Returns to the work before an urgent duty. It may have been completed in the meantime. */
-export function resume(game: Game, ent: Ent, urgentDuty: Duty) {
+export function resume(game: Game, entity: Entity, urgentDuty: Duty) {
   const interrupted = urgentDuty.back ?? null;
-  ent.duty = interrupted;
-  if (!interrupted) nextDuty(game, ent);
-  else if (isComplete(interrupted)) finish(game, ent, interrupted);
-  else send(game, ent);
+  entity.duty = interrupted;
+  if (!interrupted) nextDuty(game, entity);
+  else if (isComplete(interrupted)) finish(game, entity, interrupted);
+  else send(game, entity);
 }
 
 /** The player asks for other work. A bee that is still in its cell has none, and the lessons of a hornet cannot be skipped. */
-export function skip(game: Game, ent: Ent) {
-  const { duty } = ent;
-  if (!duty || duty.k === 'emerge' || !ent.up) return false;
-  ent.streak = 0;
-  ent.offers = [];
+export function skip(game: Game, entity: Entity) {
+  const { duty } = entity;
+  if (!duty || duty.k === 'emerge' || !entity.isOnFeet) return false;
+  entity.streak = 0;
+  entity.offers = [];
   if (duty.who !== undefined) {
     duty.ttl = 0;
-    resume(game, ent, duty);
+    resume(game, entity, duty);
     return true;
   }
-  if (ent.isHornet && lessonIndex(ent, duty) >= 0) return false;
-  give(game, ent, lessonAfter(ent, duty), duty.k);
-  offer(game, ent);
+  if (entity.isHornet && lessonIndex(entity, duty) >= 0) return false;
+  give(game, entity, lessonAfter(entity, duty), duty.k);
+  offer(game, entity);
   return true;
 }

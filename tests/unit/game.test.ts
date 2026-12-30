@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Brain } from '../../server/bots.ts';
-import type { Ent } from '../../server/ent.ts';
+import type { Entity } from '../../server/entity.ts';
 import type { Game } from '../../server/game.ts';
 import { cleanName } from '../../server/names.ts';
 import { Store } from '../../server/persist.ts';
@@ -18,25 +18,25 @@ import { HIVE } from '../../shared/world.ts';
 import { advance, combCell, createGame, MIDDLE_CELL, Player } from './helpers.ts';
 
 const DEGREES = 57.3;
-const distanceBetween = (a: Ent['body'], b: Ent['body']) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const distanceBetween = (a: Entity['body'], b: Entity['body']) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 test('the quota of hornets cannot be exceeded; when it is full, bots keep up the number of bees', () => {
   const game = createGame({ bees: 28, hornets: true });
   const players = Array.from({ length: 12 }, () => new Player(game).join({ kind: Kind.hornet }));
-  const accepted = players.filter((player) => player.client.ent);
+  const accepted = players.filter((player) => player.client.entity);
   const rejected = players.filter((player) => player.lastMessage('quota'));
   assert.equal(accepted.length, hornetCap(28));
   assert.equal(accepted.length, 4);
   assert.equal(rejected.length, 8);
   advance(game, 6);
-  const bees = game.count2(Kind.bee);
+  const bees = game.countAlive(Kind.bee);
   assert.ok(bees >= 28);
   assert.ok(game.hornetPlayers <= Math.floor(bees / 7));
-  assert.equal(game.count2(Kind.hornet), 4, 'bot hornets made room for the players');
+  assert.equal(game.countAlive(Kind.hornet), 4, 'bot hornets made room for the players');
   accepted[0]!.leave();
   advance(game, 65);
   rejected[0]!.join({ kind: Kind.hornet });
-  assert.ok(rejected[0]!.client.ent, 'a free place can be taken');
+  assert.ok(rejected[0]!.client.entity, 'a free place can be taken');
 });
 
 for (const [count, kills] of [
@@ -48,7 +48,7 @@ for (const [count, kills] of [
     const hornet = game.spawn(Kind.hornet);
     hornet.bot = new Brain(game, hornet, 'idle');
     Object.assign(hornet.body, { x: 60, y: game.world.height(60, -400) + 60, z: -400, mode: Mode.fly });
-    const bees = game.ents.filter((entity) => entity.isBee).slice(0, count);
+    const bees = game.entities.filter((entity) => entity.isBee).slice(0, count);
     for (const bee of bees) {
       bee.energy = 100;
       Object.assign(bee.body, { x: hornet.body.x + 1, y: hornet.body.y, z: hornet.body.z, mode: Mode.fly });
@@ -58,7 +58,7 @@ for (const [count, kills] of [
     const seconds = advance(game, 110, [], () => {
       hornet.energy = 90;
       for (const bee of bees) bee.energy = Math.max(bee.energy, 60);
-      highest = Math.max(highest, hornet.core);
+      highest = Math.max(highest, hornet.ballTemperature);
       return !hornet.alive;
     });
     assert.equal(!hornet.alive, kills, `highest chest temperature ${highest.toFixed(2)} °C, ${seconds.toFixed(0)} s`);
@@ -89,7 +89,7 @@ function measureDance(game: Game, player: Player, side: number, x: number, z: nu
   advance(game, runSeconds * 0.7, [player]);
   const toTheRight = -(body.z - startZ) * face;
   const danceAngle = Math.atan2(toTheRight, body.y - startY);
-  const sun = sunDir(game.sky.cal.day);
+  const sun = sunDir(game.sky.calendar.day);
   const direction = danceAngle + bearing(sun[0], sun[2]);
   const expectedDirection = bearing(x - HIVE.x, z - HIVE.z);
   const turn = direction - expectedDirection;
@@ -293,7 +293,7 @@ test('leaving the cell, the first meal and the first cleaning take less than thr
   input.btn = 0;
   let ticksAsking = 0;
   const walkToNurseAndAsk = () => {
-    const nurse = game.ents.find((other) => other.bot?.greet === bee);
+    const nurse = game.entities.find((other) => other.bot?.newborn === bee);
     if (!nurse || bee.duty!.k !== 'ask') return;
     if (bee.hint === Hint.ask) {
       ticksAsking++;

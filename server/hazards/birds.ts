@@ -3,7 +3,7 @@ import { Act, Mode } from '../../shared/actions.ts';
 import { Kind } from '../../shared/constants.ts';
 import type { Body } from '../../shared/move.ts';
 import { clamp } from '../../shared/rng.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { dodged, evading } from '../wild.ts';
 
@@ -32,10 +32,10 @@ const ESCAPE_SPEED = 66;
 const ESCAPE_CHANCE = 0.55;
 
 export interface Bird {
-  e: Ent;
-  target: Ent;
+  animal: Entity;
+  target: Entity;
   /** Time since it appeared (s). */
-  t: number;
+  age: number;
   /** Whether it has already snapped at its prey. */
   hit: boolean;
   /** Whether the prey has been warned. */
@@ -46,11 +46,11 @@ export interface Bird {
 }
 
 /** Counts how long insects fly too high, warns them and finally sends a bird. */
-export function watchHighFlyers(game: Game, birds: Bird[], highFlyers: Map<Ent, number>, dt: number) {
+export function watchHighFlyers(game: Game, birds: Bird[], highFlyers: Map<Entity, number>, dt: number) {
   const { sky, world } = game;
-  const { season } = sky.cal;
+  const { season } = sky.calendar;
   const areBirdsActive = sky.night < 0.4 && season > 0.25 && season < 2.75 && sky.rain < 0.4;
-  for (const insect of game.ents) {
+  for (const insect of game.entities) {
     const { body } = insect;
     if ((!insect.isBee && !insect.isHornet) || body.mode !== Mode.fly) {
       highFlyers.delete(insect);
@@ -71,7 +71,7 @@ export function watchHighFlyers(game: Game, birds: Bird[], highFlyers: Map<Ent, 
   }
 }
 
-function sendBird(game: Game, birds: Bird[], prey: Ent) {
+function sendBird(game: Game, birds: Bird[], prey: Entity) {
   const angle = game.rng.range(0, 6.28);
   const animal = game.spawn(Kind.bird);
   const { x, y, z } = prey.body;
@@ -81,32 +81,32 @@ function sendBird(game: Game, birds: Bird[], prey: Ent) {
     z: clamp(z + Math.sin(angle) * APPROACH_DISTANCE, -2040, 2040),
     mode: Mode.fly,
   });
-  birds.push({ e: animal, target: prey, t: 0, hit: false, vx: 0, vy: 0, vz: 0 });
+  birds.push({ animal, target: prey, age: 0, hit: false, vx: 0, vy: 0, vz: 0 });
   prey.client?.event({ t: 'bird', w: 2, id: animal.id });
 }
 
 export function updateBirds(game: Game, birds: Bird[], dt: number) {
   for (let i = birds.length - 1; i >= 0; i--) {
     const bird = birds[i]!;
-    bird.t += dt;
+    bird.age += dt;
     const isChasing = canChase(game, bird);
     flyBird(game, bird, isChasing, dt);
     if (isChasing) attack(game, bird);
-    if (bird.t > VISIT_SECONDS) {
-      game.remove(bird.e);
+    if (bird.age > VISIT_SECONDS) {
+      game.remove(bird.animal);
       birds.splice(i, 1);
     }
   }
 }
 
 /** The prey is safe near the ground, in the hive and in the nest. */
-function canChase(game: Game, { hit, t, target: prey }: Bird): boolean {
-  if (hit || t >= CHASE_SECONDS || !prey.up || prey.gone || prey.inside >= 0.3) return false;
+function canChase(game: Game, { hit, age: t, target: prey }: Bird): boolean {
+  if (hit || t >= CHASE_SECONDS || !prey.isOnFeet || prey.gone || prey.inside >= 0.3) return false;
   return prey.body.y > game.world.height(prey.body.x, prey.body.z) + 25;
 }
 
 function flyBird(game: Game, bird: Bird, isChasing: boolean, dt: number) {
-  const { body } = bird.e;
+  const { body } = bird.animal;
   const goal = bird.target.body;
   // without prey it keeps its direction and climbs away
   const dx = (isChasing ? goal.x + goal.vx * 0.25 : body.x + bird.vx) - body.x;
@@ -134,13 +134,13 @@ function faceVelocity(body: Body, { vx, vy, vz }: Bird) {
 }
 
 function attack(game: Game, bird: Bird) {
-  const { e: animal, target: prey } = bird;
+  const { animal, target: prey } = bird;
   const { body } = animal;
-  if (!bird.warn && prey.dist2(body) < WARNING_DISTANCE * WARNING_DISTANCE) {
+  if (!bird.warn && prey.distanceSquaredTo(body) < WARNING_DISTANCE * WARNING_DISTANCE) {
     bird.warn = true;
     prey.client?.event({ t: 'aim', id: animal.id, k: Kind.bird, s: WARNING_SECONDS });
   }
-  if (prey.dist2(body) >= BITE_DISTANCE * BITE_DISTANCE) return;
+  if (prey.distanceSquaredTo(body) >= BITE_DISTANCE * BITE_DISTANCE) return;
   bird.hit = true;
   animal.setAct(Act.bite);
   const speed = Math.hypot(prey.body.vx, prey.body.vy, prey.body.vz);

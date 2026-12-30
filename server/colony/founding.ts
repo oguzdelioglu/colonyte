@@ -25,7 +25,7 @@ export function furnishComb(comb: CombCells, rng: Rng, withoutBrood: boolean) {
     if (cRow(cell) < lowestRow) continue;
     const { type, level, age } = chooseContents(comb.zone[cell]!, rng, withoutBrood);
     comb.set(cell, type, level);
-    comb.since[cell] = comb.T - age;
+    comb.since[cell] = comb.time - age;
   }
 }
 

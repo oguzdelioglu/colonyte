@@ -1,5 +1,5 @@
 import { Act, Hint } from '../../shared/actions.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 
 /** Work that was offered, and the cell, flower or being it is about. */
 export interface Choice {
@@ -60,8 +60,8 @@ export const DUTY_HINT: Record<string, number> = {
 export const isFlowerWork = (hint: number) => hint === Hint.nectar || hint === Hint.pollen;
 
 /** Offers a kind of work on a target: a cell, a flower, a place or another bee. */
-export function setHint(ent: Ent, hint: number, target: number) {
-  ent.hint = hint;
+export function setHint(entity: Entity, hint: number, target: number) {
+  entity.hint = hint;
   // the target travels as 16 bits
-  ent.hintRef = target & 65535;
+  entity.hintTarget = target & 65535;
 }

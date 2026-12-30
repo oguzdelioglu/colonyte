@@ -1,7 +1,7 @@
 // Chooses the next duty: the lessons first, then short and varied work that suits the age and what the colony needs.
 import { Cell } from '../../shared/comb.ts';
 import { JOBS, type Job, jobForAge } from '../../shared/constants.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { Zone } from '../zones.ts';
 import { DEADLY_TASKS, HORNET_TASKS, JOB_TASKS, riskOf } from './catalog.ts';
@@ -51,11 +51,11 @@ const BEE_VISITS = [
 ];
 
 /** Tells the player about the current duty. */
-export function send(game: Game, ent: Ent) {
-  const { duty } = ent;
+export function send(game: Game, entity: Entity) {
+  const { duty } = entity;
   if (!duty) return;
-  aim(game, duty, ent);
-  ent.client?.event({
+  aim(game, duty, entity);
+  entity.client?.event({
     t: 'duty',
     k: duty.k,
     n: +duty.n.toFixed(2),
@@ -73,42 +73,42 @@ export function send(game: Game, ent: Ent) {
 
 // ---- making a duty ----
 
-function visitableZones(ent: Ent): number[] {
-  if (ent.isHornet) return HORNET_VISITS;
-  return ent.age < YOUNG_BEE_DAYS ? YOUNG_BEE_VISITS : BEE_VISITS;
+function visitableZones(entity: Entity): number[] {
+  if (entity.isHornet) return HORNET_VISITS;
+  return entity.age < YOUNG_BEE_DAYS ? YOUNG_BEE_VISITS : BEE_VISITS;
 }
 
-function chooseField(game: Game, ent: Ent): number {
+function chooseField(game: Game, entity: Entity): number {
   const fields = openFields(game);
-  const others = fields.filter((zone) => zone !== ent.lastZone);
+  const others = fields.filter((zone) => zone !== entity.lastZone);
   return game.rng.pick(others.length ? others : fields);
 }
 
-function chooseVisit(game: Game, ent: Ent): number {
-  const zones = visitableZones(ent);
+function chooseVisit(game: Game, entity: Entity): number {
+  const zones = visitableZones(entity);
   const farAway = zones.filter((zone) => {
     const [x, , z, radius] = placeOfZone(game, zone);
-    return zone !== ent.lastZone && Math.hypot(x - ent.body.x, z - ent.body.z) > radius + MIN_VISIT_DISTANCE;
+    return zone !== entity.lastZone && Math.hypot(x - entity.body.x, z - entity.body.z) > radius + MIN_VISIT_DISTANCE;
   });
   return game.rng.pick(farAway.length ? farAway : zones);
 }
 
-export function makeDuty(game: Game, ent: Ent, name: string, goal: number, job: Job | '' = ''): Duty {
+export function makeDuty(game: Game, entity: Entity, name: string, goal: number, job: Job | '' = ''): Duty {
   const duty: Duty = { k: name, goal, n: 0, job, step: PLAIN };
   if (name === 'field' || name === 'trip') {
-    duty.zone = chooseField(game, ent);
-    ent.lastZone = duty.zone;
+    duty.zone = chooseField(game, entity);
+    entity.lastZone = duty.zone;
   }
   if (name === 'visit') {
-    duty.zone = chooseVisit(game, ent);
-    ent.lastZone = duty.zone;
+    duty.zone = chooseVisit(game, entity);
+    entity.lastZone = duty.zone;
   }
   duty.risk = riskOf(name, duty.zone);
   return duty;
 }
 
-export function remember(ent: Ent, name: string) {
-  ent.past = [name, ...ent.past.filter((past) => past !== name)].slice(0, REMEMBERED_DUTIES);
+export function remember(entity: Entity, name: string) {
+  entity.recentDuties = [name, ...entity.recentDuties.filter((past) => past !== name)].slice(0, REMEMBERED_DUTIES);
 }
 
 // ---- choosing ordinary work ----
@@ -129,38 +129,38 @@ function chooseJob(game: Game, ownJob: Job): Job {
   return ownJob;
 }
 
-function chooseHornetWork(game: Game, ent: Ent, previous: string): Duty {
+function chooseHornetWork(game: Game, entity: Entity, previous: string): Duty {
   const assign = (name: string, goal: number) => {
-    remember(ent, name);
-    return makeDuty(game, ent, name, goal);
+    remember(entity, name);
+    return makeDuty(game, entity, name, goal);
   };
-  if (ent.prey > 0) return assign('nestfood', 1);
+  if (entity.prey > 0) return assign('nestfood', 1);
   const suitable = HORNET_TASKS.filter(
-    ([name]) => name !== previous && name !== ent.past[0] && possible(game, ent, name),
+    ([name]) => name !== previous && name !== entity.recentDuties[0] && possible(game, entity, name),
   );
   const [name, goal] = game.rng.pick(suitable.length ? suitable : HORNET_TASKS.slice(0, 1));
   return assign(name, goal);
 }
 
 /** Ordinary work. `previous` is not given again. */
-function chooseWork(game: Game, ent: Ent, previous = ''): Duty {
-  if (ent.isHornet) return chooseHornetWork(game, ent, previous);
+function chooseWork(game: Game, entity: Entity, previous = ''): Duty {
+  if (entity.isHornet) return chooseHornetWork(game, entity, previous);
   const { rng } = game;
   const assign = (name: string, goal: number, job: Job) => {
-    remember(ent, name);
-    return makeDuty(game, ent, name, goal, job);
+    remember(entity, name);
+    return makeDuty(game, entity, name, goal, job);
   };
-  const ownJob = jobForAge(ent.age);
+  const ownJob = jobForAge(entity.age);
   const job = chooseJob(game, ownJob);
-  if (previous !== 'warm' && possible(game, ent, 'warm') && rng.chance(0.6)) return assign('warm', 15, 'nurse');
+  if (previous !== 'warm' && possible(game, entity, 'warm') && rng.chance(0.6)) return assign('warm', 15, 'nurse');
   if (previous !== 'water' && game.colony.temp > HOT_HIVE && outdoors(game)) return assign('water', 0.5, 'forager');
 
   const candidateJobs: Job[] = [job, ownJob, 'builder', 'cleaner', 'nurse', 'guard'];
   for (const repeatLimit of REPEAT_LIMITS) {
-    const recent = ent.past.slice(0, repeatLimit);
+    const recent = entity.recentDuties.slice(0, repeatLimit);
     for (const candidate of candidateJobs) {
       const suitable = JOB_TASKS[candidate].filter(
-        ([name]) => name !== previous && !recent.includes(name) && possible(game, ent, name),
+        ([name]) => name !== previous && !recent.includes(name) && possible(game, entity, name),
       );
       if (suitable.length) {
         const [name, goal] = rng.pick(suitable);
@@ -168,57 +168,57 @@ function chooseWork(game: Game, ent: Ent, previous = ''): Duty {
       }
     }
   }
-  return possible(game, ent, 'build') ? assign('build', 2, 'builder') : assign('guard', 20, 'guard');
+  return possible(game, entity, 'build') ? assign('build', 2, 'builder') : assign('guard', 20, 'guard');
 }
 
 // ---- giving a duty ----
 
 /** The first duty of a life. A bee that knows the lessons only has to leave its cell. */
-export function firstDuty(game: Game, ent: Ent) {
-  if (!hasFinishedLessons(ent)) ent.duty = makeLesson(ent, 0);
-  else if (ent.isHornet) ent.duty = chooseWork(game, ent);
-  else ent.duty = { k: 'emerge', goal: 1, n: 0, job: '', step: PLAIN };
+export function firstDuty(game: Game, entity: Entity) {
+  if (!hasFinishedLessons(entity)) entity.duty = makeLesson(entity, 0);
+  else if (entity.isHornet) entity.duty = chooseWork(game, entity);
+  else entity.duty = { k: 'emerge', goal: 1, n: 0, job: '', step: PLAIN };
 }
 
-export function nextDuty(game: Game, ent: Ent) {
-  const { duty } = ent;
-  give(game, ent, duty ? lessonAfter(ent, duty) : lessonsOf(ent).length, duty?.k);
+export function nextDuty(game: Game, entity: Entity) {
+  const { duty } = entity;
+  give(game, entity, duty ? lessonAfter(entity, duty) : lessonsOf(entity).length, duty?.k);
 }
 
 /** Gives the first possible lesson from this index on, or ordinary work. A lesson that has to wait comes later. */
-export function give(game: Game, ent: Ent, fromLesson: number, previous?: string) {
-  const lessons = lessonsOf(ent);
+export function give(game: Game, entity: Entity, fromLesson: number, previous?: string) {
+  const lessons = lessonsOf(entity);
   for (let index = fromLesson; index < lessons.length; index++) {
-    if (!possible(game, ent, lessons[index]!.k)) continue;
-    ent.duty = makeLesson(ent, index);
-    send(game, ent);
+    if (!possible(game, entity, lessons[index]!.k)) continue;
+    entity.duty = makeLesson(entity, index);
+    send(game, entity);
     return;
   }
   const areLessonsOver = fromLesson >= lessons.length;
-  if (areLessonsOver) markLessonsFinished(ent);
-  ent.duty = chooseWork(game, ent, previous);
-  if (!areLessonsOver) ent.duty.next = fromLesson;
-  send(game, ent);
+  if (areLessonsOver) markLessonsFinished(entity);
+  entity.duty = chooseWork(game, entity, previous);
+  if (!areLessonsOver) entity.duty.next = fromLesson;
+  send(game, entity);
 }
 
 /** For tests only: gives the named duty. */
-export function force(game: Game, ent: Ent, name: string) {
-  ent.duty = makeNamedDuty(game, ent, name);
-  send(game, ent);
+export function force(game: Game, entity: Entity, name: string) {
+  entity.duty = makeNamedDuty(game, entity, name);
+  send(game, entity);
 }
 
-function makeNamedDuty(game: Game, ent: Ent, name: string): Duty {
+function makeNamedDuty(game: Game, entity: Entity, name: string): Duty {
   const isNamed = ([taskName]: readonly [string, number]) => taskName === name;
   const deadly = DEADLY_TASKS.find(isNamed);
-  if (deadly && !ent.isHornet) return makeDuty(game, ent, name, deadly[1], 'guard');
+  if (deadly && !entity.isHornet) return makeDuty(game, entity, name, deadly[1], 'guard');
   const job = JOBS.find((candidate) => JOB_TASKS[candidate].some(isNamed));
   const task = job ? JOB_TASKS[job].find(isNamed) : HORNET_TASKS.find(isNamed);
   if (task) {
-    const duty = makeDuty(game, ent, name, task[1], job ?? '');
+    const duty = makeDuty(game, entity, name, task[1], job ?? '');
     if (name === 'visit') duty.zone = Zone.daisy;
     return duty;
   }
   const lesson = BEE_LESSONS.findIndex(({ k }) => k === name);
-  if (lesson >= 0 && !ent.isHornet) return makeLesson(ent, lesson);
+  if (lesson >= 0 && !entity.isHornet) return makeLesson(entity, lesson);
   return { k: name, goal: 1, n: 0, job: '', step: PLAIN };
 }

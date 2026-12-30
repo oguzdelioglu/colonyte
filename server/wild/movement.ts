@@ -2,13 +2,13 @@
 import { Kind, MOVE } from '../../shared/constants.ts';
 import type { Body } from '../../shared/move.ts';
 import { Hit, Surf, type World } from '../../shared/world.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import { dropToGround } from './placement.ts';
 
 const surface = new Hit();
 
 /** Turns the animal towards a direction along its surface; amount: 0 not at all, 1 at once. */
-export function turnTo(animal: Ent, x: number, y: number, z: number, amount: number) {
+export function turnTo(animal: Entity, x: number, y: number, z: number, amount: number) {
   const { body } = animal;
   const intoSurface = x * body.nx + y * body.ny + z * body.nz;
   x -= body.nx * intoSurface;
@@ -34,7 +34,7 @@ export function standStill(body: Body) {
 /** Walks along the surface towards a point. Returns the distance before this step. */
 export function crawl(
   world: World,
-  animal: Ent,
+  animal: Entity,
   targetX: number,
   targetY: number,
   targetZ: number,
@@ -68,7 +68,7 @@ export function crawl(
 }
 
 /** Keeps the feet on the ground and leans the body along the slope. */
-function stayOnSurface(world: World, animal: Ent, dt: number) {
+function stayOnSurface(world: World, animal: Entity, dt: number) {
   const { body, kind } = animal;
   const { stand } = MOVE[kind]!;
   // large animals walk between the flowers instead of climbing them

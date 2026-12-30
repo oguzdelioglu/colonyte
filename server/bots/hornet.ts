@@ -2,7 +2,7 @@
 import { Act, Hint, Mode } from '../../shared/actions.ts';
 import { Btn } from '../../shared/constants.ts';
 import { HIVE, NEST } from '../../shared/world.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Brain } from './brain.ts';
 
 /** From how far away a hunting hornet sees its prey (cm). */
@@ -25,12 +25,12 @@ const onNestAxis = (nestY: number, along: number, lift = 0): [number, number, nu
 ];
 
 function flyAlongNest(brain: Brain, along: number, lift: number, top: number): number {
-  const [x, y, z] = onNestAxis(brain.g.world.nestY, along, lift);
+  const [x, y, z] = onNestAxis(brain.game.world.nestY, along, lift);
   return brain.fly(x, y, z, top, false);
 }
 
 export function huntAsHornet(brain: Brain, dt: number) {
-  const { g: game, e: hornet } = brain;
+  const { game, entity: hornet } = brain;
   const { body } = hornet;
   const alongNest = (body.x - NEST.x) * NEST.ax + (body.z - NEST.z) * NEST.az;
   const isInNest =
@@ -60,7 +60,7 @@ export function huntAsHornet(brain: Brain, dt: number) {
 
 /** Bees on the back, injuries and prey to carry home come before everything else. */
 function chooseUrgentState(brain: Brain) {
-  const { e: hornet } = brain;
+  const { entity: hornet } = brain;
   if (hornet.clingers.size > 2) {
     brain.state = 'escape';
     brain.timer = 5;
@@ -74,14 +74,14 @@ function chooseUrgentState(brain: Brain) {
 
 /** Night, rain and cold keep hornets in the nest. */
 function staysInNest(brain: Brain): boolean {
-  const { night, rain, temp } = brain.g.sky;
+  const { night, rain, temp } = brain.game.sky;
   return night > 0.5 || rain > 0.3 || temp < 12;
 }
 
 function shakeOffBees(brain: Brain) {
-  const { e: hornet } = brain;
+  const { entity: hornet } = brain;
   const { input } = hornet;
-  const angle = brain.g.rng.range(0, 6.28);
+  const angle = brain.game.rng.range(0, 6.28);
   input.wx = Math.cos(angle);
   input.wz = Math.sin(angle);
   input.wy = 0.6;
@@ -91,8 +91,8 @@ function shakeOffBees(brain: Brain) {
 
 // ---- nest ----
 function restInNest(brain: Brain, isInNest: boolean) {
-  const { e: hornet } = brain;
-  const { rng } = brain.g;
+  const { entity: hornet } = brain;
+  const { rng } = brain.game;
   const { body, input } = hornet;
   if (body.mode !== Mode.walk) {
     if (isInNest) landInNest(brain);
@@ -113,7 +113,7 @@ function restInNest(brain: Brain, isInNest: boolean) {
 }
 
 function landInNest(brain: Brain) {
-  const { input } = brain.e;
+  const { input } = brain.entity;
   const distance = flyAlongNest(brain, RESTING_PLACE, 11.5, 0.8);
   if (distance >= 5) return;
   input.wy = -1;
@@ -123,7 +123,7 @@ function landInNest(brain: Brain) {
 }
 
 function flyHome(brain: Brain, alongNest: number, isInNest: boolean) {
-  const { g: game, e: hornet } = brain;
+  const { game, entity: hornet } = brain;
   const { body, input } = hornet;
   if (body.mode === Mode.walk) {
     brain.rise();
@@ -146,14 +146,14 @@ function flyHome(brain: Brain, alongNest: number, isInNest: boolean) {
 
 function isOnEntranceAxis(brain: Brain, alongNest: number): boolean {
   if (alongNest <= 40) return false;
-  const { body } = brain.e;
-  const [x, y, z] = onNestAxis(brain.g.world.nestY, alongNest);
+  const { body } = brain.entity;
+  const [x, y, z] = onNestAxis(brain.game.world.nestY, alongNest);
   return Math.hypot(body.x - x, body.y - y, body.z - z) < 8;
 }
 
 // ---- hunt ----
 function lookForPrey(brain: Brain, alongNest: number, isInNest: boolean) {
-  const { g: game, e: hornet } = brain;
+  const { game, entity: hornet } = brain;
   const { body } = hornet;
   if (body.mode === Mode.walk) {
     brain.rise();
@@ -178,33 +178,33 @@ function lookForPrey(brain: Brain, alongNest: number, isInNest: boolean) {
 
 /** Waits in front of the hive or where a bee is working outside. */
 function chooseLair(brain: Brain) {
-  const { rng, ents, time, world } = brain.g;
+  const { rng, entities, time, world } = brain.game;
   brain.target = rng.chance(0.45) ? AT_HIVE : AT_LAIR;
   brain.lairUntil = time + rng.range(14, 24);
   if (brain.target === AT_HIVE) return;
-  const bee = rng.pick(ents);
-  if (bee?.isBee && bee.inside < 0.1 && bee.up && !bee.rookie) {
+  const bee = rng.pick(entities);
+  if (bee?.isBee && bee.inside < 0.1 && bee.isOnFeet && !bee.rookie) {
     const { x, y, z } = bee.body;
     brain.lair = [x, Math.max(y, world.height(x, z)) + 28, z];
   } else brain.target = AT_HIVE;
 }
 
 function flyToLair(brain: Brain): number {
-  const { time, world } = brain.g;
+  const { time, world } = brain.game;
   if (brain.target === AT_HIVE)
-    return brain.fly(HIVE.x + Math.sin(time * 0.35 + brain.e.id) * 34, world.hiveY + 14, HIVE.z + 122);
+    return brain.fly(HIVE.x + Math.sin(time * 0.35 + brain.entity.id) * 34, world.hiveY + 14, HIVE.z + 122);
   const { lair } = brain;
   return brain.fly(lair[0]!, lair[1]!, lair[2]!);
 }
 
-function findPrey(brain: Brain): Ent | null {
-  const { body } = brain.e;
-  let best: Ent | null = null;
+function findPrey(brain: Brain): Entity | null {
+  const { body } = brain.entity;
+  let best: Entity | null = null;
   let bestDistance = SIGHT * SIGHT;
-  for (const bee of brain.g.ents) {
-    if (!bee.isBee || !bee.up || bee.inside >= 0.2 || bee.holder) continue;
+  for (const bee of brain.game.entities) {
+    if (!bee.isBee || !bee.isOnFeet || bee.inside >= 0.2 || bee.holder) continue;
     if (bee.body.mode === Mode.cling || bee.age <= 0.2 || !isFairGame(brain, bee)) continue;
-    const distance = bee.dist2(body) * (bee.client ? 0.6 : 1);
+    const distance = bee.distanceSquaredTo(body) * (bee.client ? 0.6 : 1);
     if (distance < bestDistance) {
       bestDistance = distance;
       best = bee;
@@ -214,16 +214,16 @@ function findPrey(brain: Brain): Ent | null {
 }
 
 /** Players are only attacked from time to time, new players never. The older the bee, the shorter the pause. */
-function isFairGame(brain: Brain, bee: Ent): boolean {
+function isFairGame(brain: Brain, bee: Entity): boolean {
   if (!bee.owner) return true;
   const pause = Math.max(MIN_HUNT_PAUSE_SECONDS, HUNT_PAUSE_SECONDS - HUNT_PAUSE_PER_DAY * bee.age);
-  return !bee.rookie && brain.g.time - bee.hunted > pause;
+  return !bee.rookie && brain.game.time - bee.hunted > pause;
 }
 
 /** Goes after this bee; a player is told about it. */
-export function startChase(brain: Brain, bee: Ent, seconds: number) {
-  const { g: game, e: hornet } = brain;
-  brain.prey = bee;
+export function startChase(brain: Brain, bee: Entity, seconds: number) {
+  const { game, entity: hornet } = brain;
+  brain.opponent = bee;
   brain.state = 'chase';
   brain.timer = seconds;
   brain.retreatTime = 0;
@@ -234,7 +234,7 @@ export function startChase(brain: Brain, bee: Ent, seconds: number) {
 }
 
 function chase(brain: Brain, dt: number) {
-  const { g: game, e: hornet, prey: bee } = brain;
+  const { game, entity: hornet, opponent: bee } = brain;
   const { body, input } = hornet;
   if (!bee || hasLostPrey(brain, bee)) {
     brain.state = 'hunt';
@@ -257,22 +257,22 @@ function chase(brain: Brain, dt: number) {
     target.y + target.vy * 0.1,
     target.z + target.vz * 0.1,
     1,
-    bee.dist2(body) > 500,
+    bee.distanceSquaredTo(body) > 500,
   );
   if (distance < 6) aimAt(brain, bee);
   input.btn = distance > 16 && hornet.energy > 50 ? Btn.sprint : 0;
-  if (distance < 2.9 && brain.thoughts % 2) input.btn = bee.hp < 60 || !bee.up ? Btn.guard : Btn.attack;
+  if (distance < 2.9 && brain.thoughts % 2) input.btn = bee.hp < 60 || !bee.isOnFeet ? Btn.guard : Btn.attack;
 }
 
-function hasLostPrey(brain: Brain, bee: Ent): boolean {
+function hasLostPrey(brain: Brain, bee: Entity): boolean {
   if (bee.gone || !bee.alive || bee.inside > 0.4 || brain.timer < 0) return true;
-  if (bee.holder && bee.holder !== brain.e) return true;
+  if (bee.holder && bee.holder !== brain.entity) return true;
   return bee.owner !== null && bee.hp <= 0;
 }
 
 /** Flies straight at the bee and looks at it: bites only hit what is in front. */
-function aimAt(brain: Brain, bee: Ent) {
-  const { body, input } = brain.e;
+function aimAt(brain: Brain, bee: Entity) {
+  const { body, input } = brain.entity;
   const x = bee.body.x - body.x;
   const y = bee.body.y - body.y;
   const z = bee.body.z - body.z;

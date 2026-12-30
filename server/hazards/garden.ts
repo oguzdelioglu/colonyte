@@ -24,11 +24,11 @@ export function sprayGarden(game: Game, spray: Hazards['spray'], dt: number) {
 
 /** Once each morning from spring to early autumn, only in dry weather. */
 function decideForToday(game: Game, spray: Hazards['spray']) {
-  const { cal, rain } = game.sky;
-  const isMorning = cal.day > 0.36 && cal.day < 0.5;
-  const isSeason = cal.season > 0.4 && cal.season < 2.2;
-  if (spray.day === cal.dayIndex || !isMorning || !isSeason) return;
-  spray.day = cal.dayIndex;
+  const { calendar, rain } = game.sky;
+  const isMorning = calendar.day > 0.36 && calendar.day < 0.5;
+  const isSeason = calendar.season > 0.4 && calendar.season < 2.2;
+  if (spray.day === calendar.dayIndex || !isMorning || !isSeason) return;
+  spray.day = calendar.dayIndex;
   if (rain >= 0.1 || !game.rng.chance(SPRAY_CHANCE)) return;
   spray.on = true;
   spray.warn = game.time + WARNING_SECONDS;
@@ -37,7 +37,7 @@ function decideForToday(game: Game, spray: Hazards['spray']) {
 }
 
 function poisonInsects(game: Game, dt: number) {
-  for (const insect of game.ents) {
+  for (const insect of game.entities) {
     const { x, y, z } = insect.body;
     if ((!insect.isBee && !insect.isHornet) || !insect.alive) continue;
     if (Math.hypot(x - GARDEN.x, z - GARDEN.z) >= CLOUD_RADIUS) continue;

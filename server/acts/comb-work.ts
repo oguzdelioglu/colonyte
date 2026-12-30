@@ -20,174 +20,174 @@ const JELLY_PER_PORTION = 0.18;
 const ENERGY_PER_PORTION = 11;
 
 export function cleanCell(step: WorkStep) {
-  const { game, ent, target } = step;
+  const { game, entity, target } = step;
   const factor = step.advanceUnit(WORK.clean, 'cleaner');
   if (!factor) return;
   if (game.colony.clean(target)) {
-    game.gain(ent, 'cleaner', factor);
-    game.count(ent, 'clean', 1);
+    game.gain(entity, 'cleaner', factor);
+    game.count(entity, 'clean', 1);
   }
   step.reselect();
 }
 
 /** Loads the dirt of a cell to carry it out of the hive. */
 export function takeTrash(step: WorkStep) {
-  const { game, ent, target } = step;
+  const { game, entity, target } = step;
   if (!step.advanceUnit(WORK.take, 'cleaner')) return;
-  if (game.colony.clean(target)) ent.cargo = 1;
+  if (game.colony.clean(target)) entity.cargo = 1;
   // the duty now leads outside
-  if (ent.duty?.k === 'trash') send(game, ent);
+  if (entity.duty?.k === 'trash') send(game, entity);
   step.reselect();
 }
 
 export function feedLarva(step: WorkStep) {
-  const { game, ent, target } = step;
+  const { game, entity, target } = step;
   const factor = step.advanceUnit(WORK.feed, 'nurse');
   if (!factor) return;
   if (game.colony.feed(target)) {
-    ent.jelly = Math.max(0, ent.jelly - 0.1);
-    game.gain(ent, 'nurse', 1.1 * factor);
-    game.count(ent, 'feed', 1);
-    game.bond(ent, target);
+    entity.jelly = Math.max(0, entity.jelly - 0.1);
+    game.gain(entity, 'nurse', 1.1 * factor);
+    game.count(entity, 'feed', 1);
+    game.bond(entity, target);
   }
   step.reselect();
 }
 
 export function buildCell(step: WorkStep) {
-  if (step.ent.bot) {
+  if (step.entity.bot) {
     buildAsBot(step);
     return;
   }
-  const { game, ent, target } = step;
+  const { game, entity, target } = step;
   const factor = step.advanceUnit(WORK.build, 'builder');
   if (!factor) return;
   const levels = step.isWellTimed ? LEVELS_WELL_TIMED : LEVELS_HELD;
-  ent.wax = Math.max(0, ent.wax - WAX_PER_LEVEL * levels);
+  entity.wax = Math.max(0, entity.wax - WAX_PER_LEVEL * levels);
   if (game.colony.build(target, levels)) {
-    game.gain(ent, 'builder', 2.6 * factor);
-    game.count(ent, 'build', 1);
+    game.gain(entity, 'builder', 2.6 * factor);
+    game.count(entity, 'build', 1);
   }
   step.reselect();
 }
 
 /** Bots build level by level. */
 function buildAsBot(step: WorkStep) {
-  const { game, ent, target, dt } = step;
+  const { game, entity, target, dt } = step;
   const { colony } = game;
-  if (step.completesPortion(dt * 3.2 * ent.skill('builder'))) {
-    ent.wax = Math.max(0, ent.wax - WAX_PER_LEVEL);
+  if (step.completesPortion(dt * 3.2 * entity.skill('builder'))) {
+    entity.wax = Math.max(0, entity.wax - WAX_PER_LEVEL);
     if (colony.build(target, 1)) {
-      game.gain(ent, 'builder', 2.6);
-      game.count(ent, 'build', 1);
+      game.gain(entity, 'builder', 2.6);
+      game.count(entity, 'build', 1);
       step.reselect();
-    } else if (colony.type(target) !== Cell.none || ent.wax < WAX_PER_LEVEL) step.reselect();
+    } else if (colony.type(target) !== Cell.none || entity.wax < WAX_PER_LEVEL) step.reselect();
   }
-  ent.prog = colony.type(target) === Cell.none ? colony.level(target) / FULL_LEVEL : 1;
+  entity.workProgress = colony.type(target) === Cell.none ? colony.level(target) / FULL_LEVEL : 1;
 }
 
 /** Whole levels that are unloaded in this step. */
-function unloadedLevels({ ent, dt }: WorkStep): number {
-  ent.flow += dt * UNLOAD_RATE * ent.skill('builder');
-  const levels = Math.floor(ent.flow);
-  if (levels >= 1) ent.flow -= levels;
+function unloadedLevels({ entity, dt }: WorkStep): number {
+  entity.flow += dt * UNLOAD_RATE * entity.skill('builder');
+  const levels = Math.floor(entity.flow);
+  if (levels >= 1) entity.flow -= levels;
   return levels;
 }
 
 export function storeNectar(step: WorkStep) {
-  const { game, ent, target } = step;
+  const { game, entity, target } = step;
   const { colony } = game;
   const levels = unloadedLevels(step);
   if (levels >= 1) {
-    const carried = Math.max(1, Math.round(ent.nectar * CROP_LV * ent.cap));
+    const carried = Math.max(1, Math.round(entity.nectar * CROP_LV * entity.cropFactor));
     const stored = colony.store(target, Cell.nectar, Math.min(levels, carried));
-    ent.nectar = stored >= carried ? 0 : Math.max(0, ent.nectar - stored / (CROP_LV * ent.cap));
-    if (ent.nectar < MIN_NECTAR) ent.nectar = 0;
-    game.gain(ent, 'forager', stored * 0.1);
-    game.count(ent, 'nectar', stored);
-    if (!stored || colony.level(target) >= FULL_LEVEL || !ent.nectar) step.reselect();
+    entity.nectar = stored >= carried ? 0 : Math.max(0, entity.nectar - stored / (CROP_LV * entity.cropFactor));
+    if (entity.nectar < MIN_NECTAR) entity.nectar = 0;
+    game.gain(entity, 'forager', stored * 0.1);
+    game.count(entity, 'nectar', stored);
+    if (!stored || colony.level(target) >= FULL_LEVEL || !entity.nectar) step.reselect();
   }
-  ent.prog = colony.level(target) / FULL_LEVEL;
+  entity.workProgress = colony.level(target) / FULL_LEVEL;
 }
 
 export function storePollen(step: WorkStep) {
-  const { game, ent, target } = step;
+  const { game, entity, target } = step;
   const { colony } = game;
   const levels = unloadedLevels(step);
   if (levels >= 1) {
-    const carried = Math.max(1, Math.round(ent.pollen * BASKET_LV));
+    const carried = Math.max(1, Math.round(entity.pollen * BASKET_LV));
     const stored = colony.store(target, Cell.pollen, Math.min(levels, carried));
-    ent.pollen = stored >= carried ? 0 : Math.max(0, ent.pollen - stored / BASKET_LV);
-    if (ent.pollen < MIN_POLLEN) ent.pollen = 0;
-    game.gain(ent, 'forager', stored * 0.12);
-    game.count(ent, 'pollen', stored);
-    if (!stored || colony.level(target) >= FULL_LEVEL || !ent.pollen) step.reselect();
+    entity.pollen = stored >= carried ? 0 : Math.max(0, entity.pollen - stored / BASKET_LV);
+    if (entity.pollen < MIN_POLLEN) entity.pollen = 0;
+    game.gain(entity, 'forager', stored * 0.12);
+    game.count(entity, 'pollen', stored);
+    if (!stored || colony.level(target) >= FULL_LEVEL || !entity.pollen) step.reselect();
   }
-  ent.prog = colony.level(target) / FULL_LEVEL;
+  entity.workProgress = colony.level(target) / FULL_LEVEL;
 }
 
 export function eatHoney(step: WorkStep) {
-  const { game, ent, target, dt } = step;
+  const { game, entity, target, dt } = step;
   const { colony } = game;
   if (step.completesPortion(dt * 1.8)) {
     if (colony.draw(target, 1)) {
-      ent.energy = Math.min(100, ent.energy + ENERGY_PER_PORTION);
-      game.count(ent, 'eat', 1);
+      entity.energy = Math.min(100, entity.energy + ENERGY_PER_PORTION);
+      game.count(entity, 'eat', 1);
     }
-    if (ent.energy >= 97 || colony.level(target) <= 0) step.reselect();
+    if (entity.energy >= 97 || colony.level(target) <= 0) step.reselect();
   }
-  ent.prog = ent.energy / 100;
+  entity.workProgress = entity.energy / 100;
 }
 
 /** Pollen turns into royal jelly. */
 export function eatPollen(step: WorkStep) {
-  const { ent, target, dt } = step;
+  const { entity, target, dt } = step;
   const { colony } = step.game;
   if (step.completesPortion(dt * 1.6)) {
-    if (colony.draw(target, 1)) ent.jelly = Math.min(1, ent.jelly + JELLY_PER_PORTION);
-    if (ent.jelly >= 0.98 || colony.level(target) <= 0) step.reselect();
+    if (colony.draw(target, 1)) entity.jelly = Math.min(1, entity.jelly + JELLY_PER_PORTION);
+    if (entity.jelly >= 0.98 || colony.level(target) <= 0) step.reselect();
   }
-  ent.prog = ent.jelly;
+  entity.workProgress = entity.jelly;
 }
 
 export function ripenHoney(step: WorkStep) {
-  const { game, ent, target } = step;
+  const { game, entity, target } = step;
   const factor = step.advanceUnit(WORK.ripen, 'builder');
   if (!factor) return;
   if (game.colony.ripen(target)) {
-    game.gain(ent, 'builder', 2 * factor);
-    game.count(ent, 'honey', 1);
+    game.gain(entity, 'builder', 2 * factor);
+    game.count(entity, 'honey', 1);
   }
   step.reselect();
 }
 
 /** Water evaporates on the comb and cools the hive. */
 export function coolHive(step: WorkStep) {
-  const { game, ent, dt } = step;
+  const { game, entity, dt } = step;
   const { colony } = game;
-  const amount = Math.min(ent.water, dt * 0.35);
-  ent.water -= amount;
-  colony.cool = Math.min(4, colony.cool + amount * 1.6);
-  game.gain(ent, 'forager', amount * 6);
-  game.count(ent, 'water', amount);
-  ent.prog = 1 - ent.water;
-  if (ent.water <= 0.01) {
-    ent.water = 0;
+  const amount = Math.min(entity.water, dt * 0.35);
+  entity.water -= amount;
+  colony.cooling = Math.min(4, colony.cooling + amount * 1.6);
+  game.gain(entity, 'forager', amount * 6);
+  game.count(entity, 'water', amount);
+  entity.workProgress = 1 - entity.water;
+  if (entity.water <= 0.01) {
+    entity.water = 0;
     step.reselect();
   }
 }
 
 /** Narrows the entrance of the hive against hornets. */
 export function applyPropolis(step: WorkStep) {
-  const { game, ent, dt } = step;
+  const { game, entity, dt } = step;
   const { colony } = game;
-  const amount = Math.min(ent.resin, dt * 0.22);
-  ent.resin -= amount;
+  const amount = Math.min(entity.resin, dt * 0.22);
+  entity.resin -= amount;
   colony.gate = Math.min(1, colony.gate + amount * 0.16);
-  game.gain(ent, 'guard', amount * 9);
-  game.count(ent, 'resin', amount);
-  ent.prog = colony.gate;
-  if (ent.resin <= 0.01) {
-    ent.resin = 0;
+  game.gain(entity, 'guard', amount * 9);
+  game.count(entity, 'resin', amount);
+  entity.workProgress = colony.gate;
+  if (entity.resin <= 0.01) {
+    entity.resin = 0;
     step.reselect();
   }
 }

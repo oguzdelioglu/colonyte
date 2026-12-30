@@ -12,7 +12,7 @@ import {
   writeSelf,
 } from '../shared/protocol.ts';
 import { HIVE } from '../shared/world.ts';
-import type { Ent } from './ent.ts';
+import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
 
 // ---- view: squared distances in cm ----
@@ -44,9 +44,9 @@ const NOTICE_INTERVAL_MS = 6000;
 const MAX_UNSENT_BYTES = 200_000;
 const SOCKET_OPEN = 1;
 
-interface VisibleEnt {
+interface VisibleEntity {
   distanceSquared: number;
-  ent: Ent;
+  entity: Entity;
 }
 
 let connectionCount = 0;
@@ -54,7 +54,7 @@ let connectionCount = 0;
 export class Client {
   ws: WebSocket;
   game: Game;
-  ent: Ent | null = null;
+  entity: Entity | null = null;
   /** what the client was last told about each being */
   known = new Map<number, NetEnt>();
   lang: 'tr' | 'en' = 'en';
@@ -133,7 +133,7 @@ export class Client {
     while (reader.left) {
       if (reader.u8() !== Msg.input) throw new Error('wrong type');
       const input = readInput(reader);
-      if (this.ent && this.ent.queue.length < MAX_QUEUED_INPUTS) this.ent.queue.push(input);
+      if (this.entity && this.entity.queue.length < MAX_QUEUED_INPUTS) this.entity.queue.push(input);
     }
   }
   private receiveText(data: Buffer) {
@@ -160,7 +160,7 @@ export class Client {
     if (this.queuedEvents.length < MAX_QUEUED_EVENTS) this.queuedEvents.push(message);
   }
   /** Sends a notice about another bee, but the same kind only once in a while. */
-  notify(kind: string, by: Ent) {
+  notify(kind: string, by: Entity) {
     const now = Date.now();
     if (now - (this.noticeSentAt.get(kind) ?? 0) < NOTICE_INTERVAL_MS) return;
     this.noticeSentAt.set(kind, now);
@@ -174,8 +174,8 @@ export class Client {
 
   // ---- snapshot ----
   /** Sends the queued events, the player's own state and what has changed in the surroundings. */
-  snapshot(ents: Ent[]) {
-    const player = this.ent;
+  snapshot(entities: Entity[]) {
+    const player = this.entity;
     if (this.queuedEvents.length) {
       this.raw({ t: 'ev', l: this.queuedEvents });
       this.queuedEvents = [];
@@ -189,19 +189,19 @@ export class Client {
     // the two counts are filled in once they are known
     const countsAt = writer.n;
     writer.u8(0).u8(0);
-    const visible = this.visibleFrom(player, ents);
+    const visible = this.visibleFrom(player, entities);
     const updatedCount = this.writeVisible(writer, visible, snapshotNumber);
     const removedCount = this.writeRemoved(writer, visible);
     writer.view.setUint8(countsAt, updatedCount);
     writer.view.setUint8(countsAt + 1, removedCount);
     this.bin(writer.done());
   }
-  private visibleFrom(player: Ent, ents: Ent[]): VisibleEnt[] {
-    const visible: VisibleEnt[] = [];
-    for (const ent of ents) {
-      if (ent === player) continue;
-      const distanceSquared = ent.dist2(player.body);
-      if (canSee(player, ent, distanceSquared)) visible.push({ distanceSquared, ent });
+  private visibleFrom(player: Entity, entities: Entity[]): VisibleEntity[] {
+    const visible: VisibleEntity[] = [];
+    for (const entity of entities) {
+      if (entity === player) continue;
+      const distanceSquared = entity.distanceSquaredTo(player.body);
+      if (canSee(player, entity, distanceSquared)) visible.push({ distanceSquared, entity });
     }
     if (visible.length > MAX_VISIBLE) {
       visible.sort((a, b) => a.distanceSquared - b.distanceSquared);
@@ -210,20 +210,20 @@ export class Client {
     return visible;
   }
   /** Writes the changes of those in view and returns their number. */
-  private writeVisible(writer: Writer, visible: VisibleEnt[], snapshotNumber: number): number {
+  private writeVisible(writer: Writer, visible: VisibleEntity[], snapshotNumber: number): number {
     let count = 0;
-    for (const { distanceSquared, ent } of visible) {
-      const before = this.known.get(ent.id);
-      if (before && !isDue(snapshotNumber + ent.id, distanceSquared)) continue;
-      if (writeEnt(writer, ent.net, before)) count++;
-      if (!before) this.known.set(ent.id, { ...ent.net });
+    for (const { distanceSquared, entity } of visible) {
+      const before = this.known.get(entity.id);
+      if (before && !isDue(snapshotNumber + entity.id, distanceSquared)) continue;
+      if (writeEnt(writer, entity.net, before)) count++;
+      if (!before) this.known.set(entity.id, { ...entity.net });
     }
     return count;
   }
   /** Writes who has gone out of view and returns their number. */
-  private writeRemoved(writer: Writer, visible: VisibleEnt[]): number {
+  private writeRemoved(writer: Writer, visible: VisibleEntity[]): number {
     const visibleIds = new Set<number>();
-    for (const { ent } of visible) visibleIds.add(ent.id);
+    for (const { entity } of visible) visibleIds.add(entity.id);
     let count = 0;
     for (const id of this.known.keys()) {
       if (visibleIds.has(id)) continue;
@@ -238,7 +238,7 @@ export class Client {
 }
 
 /** Walls hide those on the other side, except close to the entrance or while one holds the other. */
-function canSee(player: Ent, other: Ent, distanceSquared: number): boolean {
+function canSee(player: Entity, other: Entity, distanceSquared: number): boolean {
   if (distanceSquared >= VIEW_SQUARED) return false;
   const isPlayerInside = player.inside > 0.5;
   const isOtherInside = other.inside > 0.5;

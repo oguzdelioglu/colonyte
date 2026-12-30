@@ -3,7 +3,7 @@ import { Act, Mode } from '../../shared/actions.ts';
 import { DOWN_BOT_S, DOWN_S, JOBS, Kind } from '../../shared/constants.ts';
 import { WILD } from '../../shared/wild.ts';
 import { call } from '../duty.ts';
-import type { Ent, Owner } from '../ent.ts';
+import type { Entity, Owner } from '../entity.ts';
 import type { Game } from '../game.ts';
 
 /** Players within this distance hear a call for help, in cm. */
@@ -23,39 +23,40 @@ const INHERITED_SHARE = 0.25;
 // ---- wounded ----
 
 /** Health is gone: a bee lies wounded and can be saved, everyone else dies at once. */
-export function fall(game: Game, ent: Ent, by: Ent | null) {
-  if (!ent.alive) return;
-  ent.hp = 0;
-  ent.streak = 0;
-  ent.offers = [];
-  ent.cargo = 0;
-  game.combat.drop(ent, true);
-  letGo(game, ent);
-  if (ent.kind !== Kind.bee || ent.cause === 'age') {
-    game.die(ent, by);
+export function fall(game: Game, entity: Entity, by: Entity | null) {
+  if (!entity.alive) return;
+  entity.hp = 0;
+  entity.streak = 0;
+  entity.offers = [];
+  entity.cargo = 0;
+  game.combat.drop(entity, true);
+  letGo(game, entity);
+  if (entity.kind !== Kind.bee || entity.cause === 'age') {
+    game.die(entity, by);
     return;
   }
-  ent.downT = ent.owner ? DOWN_S : DOWN_BOT_S;
-  ent.setAct(Act.none);
-  ent.web = -1;
-  ent.prog = 0;
-  if (!ent.holder) ent.body.mode = Mode.down;
-  ent.client?.event({ t: 'down', c: ent.cause, s: ent.downT });
-  if (ent.owner) callForHelp(game, ent);
+  entity.downSeconds = entity.owner ? DOWN_S : DOWN_BOT_S;
+  entity.setAct(Act.none);
+  entity.web = -1;
+  entity.workProgress = 0;
+  if (!entity.holder) entity.body.mode = Mode.down;
+  entity.client?.event({ t: 'down', c: entity.cause, s: entity.downSeconds });
+  if (entity.owner) callForHelp(game, entity);
 }
 
 /** Ends its own grip on others, and that of others on it. */
-export function letGo({ combat }: Game, ent: Ent) {
-  combat.release(ent);
-  for (const clinger of [...ent.clingers]) combat.release(clinger);
+export function letGo({ combat }: Game, entity: Entity) {
+  combat.release(entity);
+  for (const clinger of [...entity.clingers]) combat.release(clinger);
 }
 
 /** Marks a wounded player for the other bees nearby and gives them the duty to help. */
-export function callForHelp(game: Game, wounded: Ent) {
+export function callForHelp(game: Game, wounded: Entity) {
   const { x, y, z } = wounded.body;
-  const isNear = (player: Ent) => player !== wounded && player.dist2(wounded.body) < CALL_DISTANCE * CALL_DISTANCE;
+  const isNear = (player: Entity) =>
+    player !== wounded && player.distanceSquaredTo(wounded.body) < CALL_DISTANCE * CALL_DISTANCE;
   for (const client of game.clients) {
-    if (!client.ent?.isBee || !isNear(client.ent)) continue;
+    if (!client.entity?.isBee || !isNear(client.entity)) continue;
     client.event({
       t: 'sos',
       id: wounded.id,
@@ -65,39 +66,40 @@ export function callForHelp(game: Game, wounded: Ent) {
       z: Math.round(z),
     });
   }
-  for (const { ent } of game.clients) {
-    if (ent && isNear(ent)) call(game, ent, 'rescue', wounded, wounded.downT);
+  for (const { entity } of game.clients) {
+    if (entity && isNear(entity)) call(game, entity, 'rescue', wounded, wounded.downSeconds);
   }
 }
 
 /** The nearest bots that are free come to help. */
-export function sendHelpers(game: Game, wounded: Ent) {
-  const candidates = game.ents
-    .filter((ent) => canHelp(ent, wounded))
-    .sort((a, b) => a.dist2(wounded.body) - b.dist2(wounded.body));
-  const alreadyComing = game.ents.filter((ent) => ent.bot?.help === wounded).length;
+export function sendHelpers(game: Game, wounded: Entity) {
+  const candidates = game.entities
+    .filter((entity) => canHelp(entity, wounded))
+    .sort((a, b) => a.distanceSquaredTo(wounded.body) - b.distanceSquaredTo(wounded.body));
+  const alreadyComing = game.entities.filter((entity) => entity.bot?.patient === wounded).length;
   let coming = alreadyComing;
   for (const { bot } of candidates) {
-    if (coming >= MAX_HELPERS || !bot || bot.help) continue;
+    if (coming >= MAX_HELPERS || !bot || bot.patient) continue;
     bot.rescue(wounded);
     coming++;
   }
   if (coming > alreadyComing || !coming) wounded.client?.event({ t: 'coming', n: coming });
 }
 
-function canHelp(ent: Ent, wounded: Ent): boolean {
-  const { bot } = ent;
-  if (!bot || !ent.isBee || ent.owner || !ent.up) return false;
-  if (ent.holder || ent.cling || ent.hp <= 40 || ent.energy <= 25) return false;
-  if (bot.role === 'idle' || bot.help === wounded) return false;
-  if (ent.dist2(wounded.body) >= HELPER_DISTANCE * HELPER_DISTANCE) return false;
+function canHelp(entity: Entity, wounded: Entity): boolean {
+  const { bot } = entity;
+  if (!bot || !entity.isBee || entity.owner || !entity.isOnFeet) return false;
+  if (entity.holder || entity.cling || entity.hp <= 40 || entity.energy <= 25) return false;
+  if (bot.role === 'idle' || bot.patient === wounded) return false;
+  if (entity.distanceSquaredTo(wounded.body) >= HELPER_DISTANCE * HELPER_DISTANCE) return false;
   // inside, only those on the same side of the same comb can get there
-  return wounded.inside < 0.5 || isOnSameSurface(ent, wounded);
+  return wounded.inside < 0.5 || isOnSameSurface(entity, wounded);
 }
 
-const isOnSameSurface = ({ body: a }: Ent, { body: b }: Ent) => a.tag === b.tag && a.ref === b.ref && a.nx * b.nx > 0.5;
+const isOnSameSurface = ({ body: a }: Entity, { body: b }: Entity) =>
+  a.tag === b.tag && a.ref === b.ref && a.nx * b.nx > 0.5;
 
-export function revive(game: Game, wounded: Ent, rescuer: Ent) {
+export function revive(game: Game, wounded: Entity, rescuer: Entity) {
   if (!wounded.alive || wounded.hp > 0) return;
   wounded.hp = 45;
   wounded.energy = Math.max(wounded.energy, 40);
@@ -114,31 +116,31 @@ export function revive(game: Game, wounded: Ent, rescuer: Ent) {
 
 // ---- death ----
 
-export function die(game: Game, ent: Ent, by: Ent | null) {
-  if (!ent.alive) return;
-  game.combat.drop(ent, true);
-  if (ent.holder) {
-    ent.holder.holding = null;
-    ent.holder = null;
+export function die(game: Game, entity: Entity, by: Entity | null) {
+  if (!entity.alive) return;
+  game.combat.drop(entity, true);
+  if (entity.holder) {
+    entity.holder.holding = null;
+    entity.holder = null;
   }
-  letGo(game, ent);
-  ent.body.mode = Mode.dead;
-  ent.hp = 0;
-  ent.web = -1;
-  ent.setAct(Act.none);
-  ent.downT = BODY_SECONDS;
-  if (ent.isBee) game.colony.lose(1);
-  if (ent.kind > Kind.bird) rewardHunters(game, ent, by);
-  else if (by && by !== ent) game.count(by, 'kill', 1);
-  if (ent.kind === Kind.queen) {
+  letGo(game, entity);
+  entity.body.mode = Mode.dead;
+  entity.hp = 0;
+  entity.web = -1;
+  entity.setAct(Act.none);
+  entity.downSeconds = BODY_SECONDS;
+  if (entity.isBee) game.colony.lose(1);
+  if (entity.kind > Kind.bird) rewardHunters(game, entity, by);
+  else if (by && by !== entity) game.count(by, 'kill', 1);
+  if (entity.kind === Kind.queen) {
     game.colony.queenless = QUEENLESS_SECONDS;
     game.broadcast({ t: 'colony', e: 'queendead' });
   }
-  if (ent.owner) endLife(game, ent, ent.owner, by);
+  if (entity.owner) endLife(game, entity, entity.owner, by);
 }
 
 /** Everyone who hit the animal shortly before gets a share. */
-function rewardHunters(game: Game, animal: Ent, by: Ent | null) {
+function rewardHunters(game: Game, animal: Entity, by: Entity | null) {
   const { key, xp } = WILD[animal.kind]!;
   for (const [hunter, hitAt] of animal.hitters) {
     if (hunter.gone || !hunter.alive || game.time - hitAt > HUNT_SHARE_SECONDS) continue;
@@ -146,7 +148,7 @@ function rewardHunters(game: Game, animal: Ent, by: Ent | null) {
     game.count(hunter, 'hunt', 1);
     game.gain(hunter, 'guard', xp);
     hunter.energy = Math.min(100, hunter.energy + (hunter.isHornet ? 14 : 6));
-    game.events.did(hunter, 'kill', animal.kind, 1);
+    game.events.contribute(hunter, 'kill', animal.kind, 1);
     // a hornet carries the grub to the nest
     if (animal.kind === Kind.grub && hunter === by && hunter.isHornet && !hunter.holding) {
       hunter.prey = 1;
@@ -158,20 +160,20 @@ function rewardHunters(game: Game, animal: Ent, by: Ent | null) {
 }
 
 /** Closes the life of a player: the card, the inheritance and the profile. */
-function endLife(game: Game, ent: Ent, { token, profile }: Owner, by: Ent | null) {
+function endLife(game: Game, entity: Entity, { token, profile }: Owner, by: Entity | null) {
   const { meta } = profile;
-  const card = game.card(ent, by);
+  const card = game.card(entity, by);
   meta.lives++;
-  meta.best = Math.max(meta.best, ent.age);
-  meta.heir = Object.fromEntries(JOBS.map((job) => [job, Math.round(ent.xp[job] * INHERITED_SHARE * 10) / 10]));
-  if (ent.isBee) profile.bee = null;
+  meta.best = Math.max(meta.best, entity.age);
+  meta.heir = Object.fromEntries(JOBS.map((job) => [job, Math.round(entity.xp[job] * INHERITED_SHARE * 10) / 10]));
+  if (entity.isBee) profile.bee = null;
   else profile.hornet = null;
   // a player who is away sees the card at the next visit
-  if (ent.client) ent.client.event({ t: 'death', card });
+  if (entity.client) entity.client.event({ t: 'death', card });
   else meta.card = card;
   game.store.put(token, profile);
-  if (!ent.client) {
+  if (!entity.client) {
     game.owned.delete(token);
-    ent.owner = null;
+    entity.owner = null;
   }
 }

@@ -30,7 +30,7 @@ export interface Owner {
 export const neutral = (): NetInput => ({ seq: 0, wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 });
 
 /** Number of past ticks whose positions are kept. */
-export const HIST = 32;
+export const HISTORY_TICKS = 32;
 
 /** Fields that are stored with the life of a player. */
 const SAVED_FIELDS = [
@@ -58,7 +58,7 @@ const SAVED_FIELDS = [
 type SavedField = (typeof SAVED_FIELDS)[number];
 
 /** A life in the database. Older entries may lack fields. */
-export type SavedLife = Partial<Pick<Ent, SavedField | 'stat' | 'duty'>> & { xp?: Partial<Record<Job, number>> };
+export type SavedLife = Partial<Pick<Entity, SavedField | 'stat' | 'duty'>> & { xp?: Partial<Record<Job, number>> };
 
 /** Full health of each kind. Those not listed have 100. */
 export const MAX_HP: Record<number, number> = {
@@ -83,17 +83,17 @@ const TRAVEL_PORTION = 500;
 export const MIN_SITE_YIELD = 1.5;
 const HUNGRY_ENERGY = 28;
 
-function restoreField<Field extends SavedField>(ent: Ent, saved: SavedLife, field: Field) {
+function restoreField<Field extends SavedField>(entity: Entity, saved: SavedLife, field: Field) {
   const value = saved[field];
-  if (value !== undefined) ent[field] = value as Ent[Field];
+  if (value !== undefined) entity[field] = value as Entity[Field];
 }
 
-export class Ent {
+export class Entity {
   id: number;
   kind: number;
   name = '';
   /** seed of the individual looks */
-  look2 = 0;
+  looksSeed = 0;
   body: Body;
   client: Client | null = null;
   bot: Brain | null = null;
@@ -114,7 +114,7 @@ export class Ent {
 
   // ---- current action ----
   act = 0;
-  actT = 0;
+  actSeconds = 0;
   actUntil = 0;
 
   // ---- vital values ----
@@ -142,37 +142,37 @@ export class Ent {
 
   // ---- display ----
   hint = 0;
-  hintRef = 0;
-  prog = 0;
+  hintTarget = 0;
+  workProgress = 0;
   meter = 0;
   alarm = 0;
   flags = 0;
 
   // ---- interaction ----
-  holder: Ent | null = null;
-  holding: Ent | null = null;
-  cling: Ent | null = null;
-  clingers = new Set<Ent>();
+  holder: Entity | null = null;
+  holding: Entity | null = null;
+  cling: Entity | null = null;
+  clingers = new Set<Entity>();
   struggle = 0;
   /** seconds left while wounded, or until the body disappears */
-  downT = 0;
+  downSeconds = 0;
   lastHurt = -99;
-  cool = 0;
+  attackCooldown = 0;
   stun = 0;
   /** temperature in the middle of a heat ball, °C */
-  core = 33;
+  ballTemperature = 33;
   prey = 0;
   preyId = 0;
   venom = 0;
-  lastBy: Ent | null = null;
+  lastBy: Entity | null = null;
   /** number of the web that holds it, or -1 */
   web = -1;
   warned = false;
   /** the last time a bot hunter went after it */
   hunted = -1e9;
-  heldT = 0;
-  clingT = 0;
-  off: number[] = [0, 0, 0];
+  heldSeconds = 0;
+  clingSeconds = 0;
+  clingOffset: number[] = [0, 0, 0];
 
   // ---- dash, counter strike, perks ----
   /** cooldown of the dash; 0: cannot dash now */
@@ -189,24 +189,24 @@ export class Ent {
   /** duties finished in a row */
   streak = 0;
   offers: Duty[] = [];
-  offerT = 0;
+  offerEndsAt = 0;
   cargo = 0;
   /** who hit it and when: they share the reward of the hunt */
-  hitters = new Map<Ent, number>();
+  hitters = new Map<Entity, number>();
 
   // ---- timed work ----
   /** start of the bright zone; 0: no timed work */
-  sweet = 0;
+  zoneStart = 0;
   /** width of the bright zone */
-  wide = 0;
+  zoneWidth = 0;
   /** speed of the ring, per second */
   pace = 0;
   /** well-timed releases in a row */
-  fine = 0;
+  wellTimedInRow = 0;
   /** the key has to be released before the next unit */
-  spent = false;
+  mustRelease = false;
   /** what the current press is working on and for how long: hint, target, seconds */
-  doing: [number, number, number] | null = null;
+  currentPress: [number, number, number] | null = null;
   work = 0;
   flow = 0;
 
@@ -215,9 +215,9 @@ export class Ent {
   stat: Record<string, number> = {};
   duty: Duty | null = null;
   /** how long the duty has been impossible, in seconds */
-  wait = 0;
+  impossibleSeconds = 0;
   /** the last duties that were given, newest first */
-  past: string[] = [];
+  recentDuties: string[] = [];
   /** the last zone a duty led to */
   lastZone = -1;
   /** when each kind of urgent duty was last given */
@@ -227,7 +227,7 @@ export class Ent {
   /** seconds a bee without connection stays in the world */
   orphan = 0;
   cell = -1;
-  friend: Ent | null = null;
+  friend: Entity | null = null;
   circuits = 0;
   private fedSeconds = 0;
   private fedById = -1;
@@ -241,7 +241,7 @@ export class Ent {
   site: Site | null = null;
   xp: Record<Job, number> = { cleaner: 0, nurse: 0, builder: 0, guard: 0, forager: 0 };
   /** positions of the last ticks: x, y, z */
-  hist = new Float32Array(HIST * 3);
+  positionHistory = new Float32Array(HISTORY_TICKS * 3);
   net: NetEnt;
   born = Date.now();
 
@@ -249,12 +249,12 @@ export class Ent {
     this.id = id;
     this.kind = kind;
     this.body = newBody(kind);
-    this.look2 = (id * 37) & 255;
+    this.looksSeed = (id * 37) & 255;
     this.net = {
       id,
       kind,
       name: '',
-      look2: this.look2,
+      look2: this.looksSeed,
       px: 0,
       py: 0,
       pz: 0,
@@ -281,7 +281,7 @@ export class Ent {
     return this.body.mode !== Mode.dead;
   }
   /** Alive and not wounded. */
-  get up() {
+  get isOnFeet() {
     return this.body.mode !== Mode.dead && this.body.mode !== Mode.down;
   }
   /** A player in the first days of the first life. Bot hornets leave such a bee alone until it uses its sting. */
@@ -292,7 +292,7 @@ export class Ent {
     return MAX_HP[this.kind] ?? 100;
   }
   /** Factor on the size of the crop. */
-  get cap() {
+  get cropFactor() {
     return this.has('crop') ? 1.2 : 1;
   }
   get dashCool() {
@@ -317,7 +317,7 @@ export class Ent {
 
   // ---- progress ----
   /** Counts food from another mouth. Who gives it is told once. */
-  fedBy(feeder: Ent, dt: number) {
+  fedBy(feeder: Entity, dt: number) {
     this.fedSeconds += dt;
     if (this.fedSeconds > FED_NOTICE_SECONDS && this.fedById !== feeder.id) {
       this.fedById = feeder.id;
@@ -362,7 +362,7 @@ export class Ent {
 
   // ---- messages ----
   /** Once per second: tells the player about mastery, food site and streak when something has changed. */
-  tellMe() {
+  sendSummary() {
     if (!this.client) return;
     const { site } = this;
     const message = {
@@ -384,28 +384,28 @@ export class Ent {
   setAct(act: number, until = 0) {
     if (this.act !== act) {
       this.act = act;
-      this.actT = 0;
+      this.actSeconds = 0;
     }
     this.actUntil = until;
   }
   /** Squared distance to a point. */
-  dist2(point: { x: number; y: number; z: number }) {
+  distanceSquaredTo(point: { x: number; y: number; z: number }) {
     const x = this.body.x - point.x;
     const y = this.body.y - point.y;
     const z = this.body.z - point.z;
     return x * x + y * y + z * z;
   }
   record(tick: number) {
-    const offset = (tick % HIST) * 3;
-    this.hist[offset] = this.body.x;
-    this.hist[offset + 1] = this.body.y;
-    this.hist[offset + 2] = this.body.z;
+    const offset = (tick % HISTORY_TICKS) * 3;
+    this.positionHistory[offset] = this.body.x;
+    this.positionHistory[offset + 1] = this.body.y;
+    this.positionHistory[offset + 2] = this.body.z;
   }
   /** Lag compensation: the position at an earlier tick. */
-  at(tick: number, now: number): [number, number, number] {
-    const recorded = Math.max(now - HIST + 1, Math.min(now, Math.round(tick)));
-    const offset = (recorded % HIST) * 3;
-    return [this.hist[offset]!, this.hist[offset + 1]!, this.hist[offset + 2]!];
+  positionAt(tick: number, now: number): [number, number, number] {
+    const recorded = Math.max(now - HISTORY_TICKS + 1, Math.min(now, Math.round(tick)));
+    const offset = (recorded % HISTORY_TICKS) * 3;
+    return [this.positionHistory[offset]!, this.positionHistory[offset + 1]!, this.positionHistory[offset + 2]!];
   }
 
   // ---- network view ----
@@ -413,13 +413,13 @@ export class Ent {
   refresh() {
     const { net, body } = this;
     net.name = this.name;
-    net.look2 = this.look2;
+    net.look2 = this.looksSeed;
     net.px = posQ(body.x);
     net.py = posQ(body.y);
     net.pz = posQ(body.z);
     net.mode = body.mode;
     net.act = this.act;
-    net.actAge = Math.min(255, Math.round(this.actT * 15));
+    net.actAge = Math.min(255, Math.round(this.actSeconds * 15));
     this.refreshOrientation();
     net.look = packLook(
       this.pollen,
@@ -427,7 +427,7 @@ export class Ent {
       this.nectar,
       clamp(this.age / LIFE_DAYS),
       this.wet,
-      this.kind === Kind.hornet ? clamp((this.core - 34) / 12) : clamp((this.heat - 38) / 6),
+      this.kind === Kind.hornet ? clamp((this.ballTemperature - 34) / 12) : clamp((this.heat - 38) / 6),
       this.dust,
       this.wear,
     );

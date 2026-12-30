@@ -6,7 +6,7 @@ import { WILD } from '../shared/wild.ts';
 import { clingTo, heatUp, letGo, stayInBall } from './combat/ball.ts';
 import { carryPrey, carryWounded, catchBee, dropCarried, liftWounded, struggle } from './combat/grip.ts';
 import { findOpponent, findTarget, isHornetTarget, isStingable } from './combat/targeting.ts';
-import type { Ent } from './ent.ts';
+import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
 import { dodged, evading } from './wild.ts';
 
@@ -42,83 +42,88 @@ const ALARM_RADIUS = 700;
 const MAX_ALARMS = 12;
 
 const roundToTenth = (value: number) => Math.round(value * 10) / 10;
-const isGrabbableHornet = (other: Ent) => other.isHornet && other.up;
+const isGrabbableHornet = (other: Entity) => other.isHornet && other.isOnFeet;
 
 export class Combat {
-  g: Game;
+  game: Game;
   alarms: Alarm[] = [];
   private lastAlarm = -99;
 
-  constructor(g: Game) {
-    this.g = g;
+  constructor(game: Game) {
+    this.game = game;
   }
 
   /** One step of the fight for this insect, right after its input. */
-  step(e: Ent, dt: number) {
-    const { mode } = e.body;
-    e.cool = Math.max(0, e.cool - dt);
-    e.stun = Math.max(0, e.stun - dt);
-    e.alarm = Math.max(0, e.alarm - dt);
-    e.venom = Math.max(0, e.venom - dt * 0.35);
+  step(entity: Entity, dt: number) {
+    const { mode } = entity.body;
+    entity.attackCooldown = Math.max(0, entity.attackCooldown - dt);
+    entity.stun = Math.max(0, entity.stun - dt);
+    entity.alarm = Math.max(0, entity.alarm - dt);
+    entity.venom = Math.max(0, entity.venom - dt * 0.35);
     if (mode === Mode.held) {
-      struggle(this.g, e, dt);
+      struggle(this.game, entity, dt);
       return;
     }
     if (mode === Mode.cling) {
-      stayInBall(this.g, e, dt);
+      stayInBall(this.game, entity, dt);
       return;
     }
-    if (e.isHornet) heatUp(this.g, e, dt);
-    if (!e.up || mode === Mode.cell || mode === Mode.dance) return;
-    if (e.isHornet) this.fightAsHornet(e, dt);
-    else if (e.isBee) this.fightAsBee(e, dt);
+    if (entity.isHornet) heatUp(this.game, entity, dt);
+    if (!entity.isOnFeet || mode === Mode.cell || mode === Mode.dance) return;
+    if (entity.isHornet) this.fightAsHornet(entity, dt);
+    else if (entity.isBee) this.fightAsBee(entity, dt);
   }
 
   /** For players the attack repeats on its own while the key is held and an opponent is in reach. */
-  private wantsToAttack(e: Ent): boolean {
-    if (e.pressed(Btn.attack)) return e.cool <= 0;
-    return e.client !== null && e.cool <= 0 && e.held(Btn.attack) && findOpponent(this.g, e) !== null;
+  private wantsToAttack(entity: Entity): boolean {
+    if (entity.pressed(Btn.attack)) return entity.attackCooldown <= 0;
+    return (
+      entity.client !== null &&
+      entity.attackCooldown <= 0 &&
+      entity.held(Btn.attack) &&
+      findOpponent(this.game, entity) !== null
+    );
   }
 
-  private fightAsHornet(hornet: Ent, dt: number) {
+  private fightAsHornet(hornet: Entity, dt: number) {
     if (this.wantsToAttack(hornet)) this.bite(hornet);
     if (hornet.pressed(Btn.guard)) {
       if (hornet.holding) this.drop(hornet, true);
-      else if (hornet.prey <= 0) catchBee(this.g, hornet);
+      else if (hornet.prey <= 0) catchBee(this.game, hornet);
     }
-    if (hornet.holding) carryPrey(this.g, hornet, dt);
+    if (hornet.holding) carryPrey(this.game, hornet, dt);
   }
 
-  private fightAsBee(bee: Ent, dt: number) {
+  private fightAsBee(bee: Entity, dt: number) {
     if (this.wantsToAttack(bee)) this.sting(bee);
     if (bee.holding) {
-      carryWounded(this.g, bee);
+      carryWounded(this.game, bee);
       return;
     }
-    if (bee.pressed(Btn.guard) && !bee.bot && liftWounded(this.g, bee)) return;
+    if (bee.pressed(Btn.guard) && !bee.bot && liftWounded(this.game, bee)) return;
     if (bee.held(Btn.guard)) this.guard(bee, dt);
     else if (bee.act === Act.guard && !bee.bot) bee.setAct(Act.none);
   }
 
   /** Holds on to a hornet in reach, otherwise takes up the guard posture. */
-  private guard(bee: Ent, dt: number) {
-    const hornet = findTarget(this.g, bee, CLING_REACH, isGrabbableHornet);
+  private guard(bee: Entity, dt: number) {
+    const hornet = findTarget(this.game, bee, CLING_REACH, isGrabbableHornet);
     if (hornet && hornet.clingers.size < BALL.max) {
       this.cling(bee, hornet);
       return;
     }
     if (bee.body.mode !== Mode.walk || (bee.act !== Act.none && bee.act !== Act.guard)) return;
     bee.setAct(Act.guard);
-    this.g.count(bee, 'guard', dt);
-    if ((this.g.tick & 31) === 0) this.g.gain(bee, 'guard', 0.12);
+    this.game.count(bee, 'guard', dt);
+    if ((this.game.tick & 31) === 0) this.game.gain(bee, 'guard', 0.12);
   }
 
   // ---- attack ----
-  private sting(bee: Ent) {
-    const victim = findTarget(this.g, bee, STING_REACH, isStingable);
-    const isRiposte = bee.riposte > this.g.time;
+  private sting(bee: Entity) {
+    const victim = findTarget(this.game, bee, STING_REACH, isStingable);
+    const isRiposte = bee.riposte > this.game.time;
     bee.setAct(Act.sting, 0.62);
-    bee.cool = victim ? STING_COOLDOWN : MISSED_STING_COOLDOWN;
+    bee.attackCooldown = victim ? STING_COOLDOWN : MISSED_STING_COOLDOWN;
     bee.energy = Math.max(0, bee.energy - 0.8);
     if (!victim) return;
     const base = victim.isHornet ? STING_DAMAGE_TO_HORNET : STING_DAMAGE;
@@ -129,40 +134,40 @@ export class Combat {
     this.hurt(victim, base * mastery * talent * riposte * prime, bee, 'sting', isRiposte);
     if (isRiposte) {
       bee.riposte = -1;
-      this.g.count(bee, 'riposte', 1);
+      this.game.count(bee, 'riposte', 1);
     }
     victim.venom = Math.min(1, victim.venom + 0.3);
-    this.g.gain(bee, 'guard', 3);
-    this.g.count(bee, 'sting', 1);
+    this.game.gain(bee, 'guard', 3);
+    this.game.count(bee, 'sting', 1);
     if (victim.isHornet) this.alarm(bee.body.x, bee.body.y, bee.body.z, bee);
   }
 
-  private bite(hornet: Ent) {
+  private bite(hornet: Entity) {
     hornet.setAct(Act.bite, 0.34);
-    hornet.cool = hornet.clingers.size >= BALL.ground ? BITE_COOLDOWN_IN_BALL : BITE_COOLDOWN;
+    hornet.attackCooldown = hornet.clingers.size >= BALL.ground ? BITE_COOLDOWN_IN_BALL : BITE_COOLDOWN;
     if (hornet.clingers.size) {
       this.biteOutOfBall(hornet);
       return;
     }
-    const victim = findTarget(this.g, hornet, BITE_REACH, isHornetTarget);
+    const victim = findTarget(this.game, hornet, BITE_REACH, isHornetTarget);
     if (!victim) return;
     if (victim.isBee && evading(victim)) {
-      dodged(this.g, victim, hornet);
+      dodged(this.game, victim, hornet);
       return;
     }
     const guardFactor = victim.act === Act.guard ? 0.6 : 1;
     this.hurt(victim, 34 * guardFactor * (0.95 + 0.08 * hornet.level('guard')), hornet, 'hornet');
     victim.body.vx += (victim.body.x - hornet.body.x) * 9;
     victim.body.vz += (victim.body.z - hornet.body.z) * 9;
-    this.g.gain(hornet, 'guard', 1.5);
+    this.game.gain(hornet, 'guard', 1.5);
     if (!victim.isBee && victim.kind !== Kind.queen) return;
-    this.g.count(hornet, 'bite', 1);
+    this.game.count(hornet, 'bite', 1);
     this.alarm(victim.body.x, victim.body.y, victim.body.z, victim);
   }
 
   /** Bites one of the bees holding on to it. In a large ball it can hardly move its jaws. */
-  private biteOutOfBall(hornet: Ent) {
-    const { rng } = this.g;
+  private biteOutOfBall(hornet: Entity) {
+    const { rng } = this.game;
     const count = hornet.clingers.size;
     const isTight = count >= BALL.ground;
     const bee = [...hornet.clingers][rng.int(count)]!;
@@ -171,25 +176,25 @@ export class Combat {
   }
 
   /** Every kind of damage goes through here. `cause` names it in the messages to the players. */
-  hurt(o: Ent, dmg: number, by: Ent | null, cause: string, crit = false) {
-    if (!o.alive) return;
-    const damage = o.has('armor') ? dmg * 0.85 : dmg;
-    const isWildAnimal = o.kind > Kind.bird;
+  hurt(victim: Entity, fullDamage: number, by: Entity | null, cause: string, crit = false) {
+    if (!victim.alive) return;
+    const damage = victim.has('armor') ? fullDamage * 0.85 : fullDamage;
+    const isWildAnimal = victim.kind > Kind.bird;
     if (by && isWildAnimal) {
-      o.hitters.set(by, this.g.time);
-      this.g.count(by, `hit:${WILD[o.kind]!.key}`, 1);
+      victim.hitters.set(by, this.game.time);
+      this.game.count(by, `hit:${WILD[victim.kind]!.key}`, 1);
     }
-    o.hp -= damage;
-    o.lastHurt = this.g.time;
-    o.cause = cause;
-    o.lastBy = by;
-    this.reportHit(o, damage, by, cause, crit);
-    if (isWildAnimal) this.g.wild.onHurt(o, by);
-    if (o.bot) o.bot.onHurt(by);
-    if (o.hp <= 0) this.g.fall(o, by);
+    victim.hp -= damage;
+    victim.lastHurt = this.game.time;
+    victim.cause = cause;
+    victim.lastBy = by;
+    this.reportHit(victim, damage, by, cause, crit);
+    if (isWildAnimal) this.game.wild.onHurt(victim, by);
+    if (victim.bot) victim.bot.onHurt(by);
+    if (victim.hp <= 0) this.game.fall(victim, by);
   }
 
-  private reportHit(victim: Ent, damage: number, by: Ent | null, cause: string, isCritical: boolean) {
+  private reportHit(victim: Entity, damage: number, by: Entity | null, cause: string, isCritical: boolean) {
     const source = by?.body ?? victim.body;
     victim.client?.event({
       t: 'hurt',
@@ -213,32 +218,32 @@ export class Combat {
 
   // ---- holding on to each other ----
   /** Lets go of the bee being carried; `free`: it can move again. */
-  drop(e: Ent, free: boolean) {
-    dropCarried(e, free);
+  drop(entity: Entity, free: boolean) {
+    dropCarried(entity, free);
   }
 
   /** The bee holds on to the hornet and joins the ball. */
-  cling(e: Ent, h: Ent) {
-    clingTo(this.g, e, h);
+  cling(bee: Entity, hornet: Entity) {
+    clingTo(this.game, bee, hornet);
   }
 
   /** The bee leaves the ball. */
-  release(e: Ent) {
-    letGo(e);
+  release(bee: Entity) {
+    letGo(bee);
   }
 
   // ---- alarm ----
   /** Alarm pheromone: warns the guards and the players around. */
-  alarm(x: number, y: number, z: number, by: Ent | null) {
-    const { time, clients } = this.g;
+  alarm(x: number, y: number, z: number, by: Entity | null) {
+    const { time, clients } = this.game;
     if (by) by.alarm = 6;
     if (time - this.lastAlarm < ALARM_PAUSE_SECONDS) return;
     this.lastAlarm = time;
     this.alarms.push({ x, y, z, t: time });
     if (this.alarms.length > MAX_ALARMS) this.alarms.shift();
     for (const client of clients) {
-      const { ent } = client;
-      if (!ent || ent.isHornet || ent.dist2({ x, y, z }) >= ALARM_RADIUS * ALARM_RADIUS) continue;
+      const { entity } = client;
+      if (!entity || entity.isHornet || entity.distanceSquaredTo({ x, y, z }) >= ALARM_RADIUS * ALARM_RADIUS) continue;
       client.event({ t: 'alarm', x: Math.round(x), y: Math.round(y), z: Math.round(z) });
     }
   }
@@ -248,7 +253,7 @@ export class Combat {
     let nearest: Alarm | null = null;
     let nearestSquared = r * r;
     for (const alarm of this.alarms) {
-      if (this.g.time - alarm.t > ALARM_SECONDS) continue;
+      if (this.game.time - alarm.t > ALARM_SECONDS) continue;
       const squared = (alarm.x - x) ** 2 + (alarm.y - y) ** 2 + (alarm.z - z) ** 2;
       if (squared < nearestSquared) {
         nearestSquared = squared;

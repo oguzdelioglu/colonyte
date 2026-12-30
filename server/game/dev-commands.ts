@@ -2,7 +2,7 @@
 import { Mode } from '../../shared/actions.ts';
 import { Kind } from '../../shared/constants.ts';
 import { force, nextDuty, offer } from '../duty.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { EventKind } from '../events.ts';
 import type { Game } from '../game.ts';
 import { earn } from '../perks.ts';
@@ -15,7 +15,7 @@ interface DevCommand {
   tp?: Offset;
   mode?: number;
   /** overwrites fields of the player's bee */
-  set?: Partial<Ent>;
+  set?: Partial<Entity>;
   /** shifts the clock of the game, in seconds */
   offset?: number;
   /** fixes the weather */
@@ -46,59 +46,59 @@ interface DevCommand {
   spray?: unknown;
 }
 
-export function runDevCommand(game: Game, ent: Ent, message: ClientMessage) {
+export function runDevCommand(game: Game, entity: Entity, message: ClientMessage) {
   const command = message as DevCommand;
-  if (command.tp) teleport(ent, command.tp, command.mode ?? Mode.fly);
-  if (command.set) Object.assign(ent, command.set);
+  if (command.tp) teleport(entity, command.tp, command.mode ?? Mode.fly);
+  if (command.set) Object.assign(entity, command.set);
   if (command.offset !== undefined) game.offset = Number(command.offset);
   if (command.wx !== undefined) game.sky.force = command.wx;
-  if (command.cell !== undefined) game.stand(ent, game.world.cell(Number(command.cell)));
+  if (command.cell !== undefined) game.stand(entity, game.world.cell(Number(command.cell)));
   if (command.kill) {
-    ent.cause = command.kill;
-    ent.lastBy = null;
-    game.die(ent, null);
+    entity.cause = command.kill;
+    entity.lastBy = null;
+    game.die(entity, null);
   }
-  if (command.hurt) game.combat.hurt(ent, command.hurt, null, 'hornet');
+  if (command.hurt) game.combat.hurt(entity, command.hurt, null, 'hornet');
   if (command.slay) {
-    const animal = game.wild.nearest([Number(command.slay)], ent);
-    if (animal) game.combat.hurt(animal, 9999, ent, 'sting');
+    const animal = game.wild.nearest([Number(command.slay)], entity);
+    if (animal) game.combat.hurt(animal, 9999, entity, 'sting');
   }
-  if (command.offer) offer(game, ent);
-  if (command.perk) earn(game, ent);
+  if (command.offer) offer(game, entity);
+  if (command.perk) earn(game, entity);
   if (command.event) game.events.start(command.event);
-  if (command.beast) addAnimal(game, ent, command);
-  if (typeof command.duty === 'string') force(game, ent, command.duty);
-  else if (command.duty) nextDuty(game, ent);
-  if (command.hornet) addHornet(game, ent, command.hornet, command);
+  if (command.beast) addAnimal(game, entity, command);
+  if (typeof command.duty === 'string') force(game, entity, command.duty);
+  else if (command.duty) nextDuty(game, entity);
+  if (command.hornet) addHornet(game, entity, command.hornet, command);
   if (command.spray) startSpraying(game);
 }
 
-function teleport(ent: Ent, [x, y, z]: Offset, mode: number) {
-  Object.assign(ent.body, { x, y, z, vx: 0, vy: 0, vz: 0, mode, air: 1, swim: 0 });
+function teleport(entity: Entity, [x, y, z]: Offset, mode: number) {
+  Object.assign(entity.body, { x, y, z, vx: 0, vy: 0, vz: 0, mode, air: 1, swim: 0 });
 }
 
-function addAnimal(game: Game, ent: Ent, { beast: kind, zone, at, ref }: DevCommand) {
+function addAnimal(game: Game, entity: Entity, { beast: kind, zone, at, ref }: DevCommand) {
   const animal = game.wild.spawn(Number(kind), Number(zone ?? 0), true);
   if (!animal || !at) return;
-  const { body } = animal.e;
-  Object.assign(body, { x: ent.body.x + at[0], y: ent.body.y + at[1], z: ent.body.z + at[2] });
-  animal.hx = body.x;
-  animal.hy = body.y;
-  animal.hz = body.z;
-  animal.ref = ref ?? animal.ref;
+  const { body } = animal.animal;
+  Object.assign(body, { x: entity.body.x + at[0], y: entity.body.y + at[1], z: entity.body.z + at[2] });
+  animal.homeX = body.x;
+  animal.homeY = body.y;
+  animal.homeZ = body.z;
+  animal.seat = ref ?? animal.seat;
 }
 
-function addHornet(game: Game, ent: Ent, [x, y, z]: Offset, { still, chase }: DevCommand) {
+function addHornet(game: Game, entity: Entity, [x, y, z]: Offset, { still, chase }: DevCommand) {
   const hornet = game.spawnBot(Kind.hornet);
   Object.assign(hornet.body, {
-    x: ent.body.x + x,
-    y: ent.body.y + y,
-    z: ent.body.z + z,
+    x: entity.body.x + x,
+    y: entity.body.y + y,
+    z: entity.body.z + z,
     mode: Mode.fly,
     air: 1,
   });
   if (still) hornet.bot!.role = 'idle';
-  if (chase) hornet.bot!.hunt(ent, Number(chase));
+  if (chase) hornet.bot!.hunt(entity, Number(chase));
 }
 
 function startSpraying(game: Game) {
@@ -106,7 +106,7 @@ function startSpraying(game: Game) {
     on: true,
     warn: game.time + 1,
     until: game.time + 60,
-    day: game.sky.cal.dayIndex,
+    day: game.sky.calendar.dayIndex,
   };
   game.broadcast({ t: 'spray', on: 1, s: 1 });
 }

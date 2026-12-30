@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import type { WebSocket } from 'ws';
 import { Brain, type Role } from '../../server/bots.ts';
 import { Client } from '../../server/client.ts';
-import type { Ent } from '../../server/ent.ts';
+import type { Entity } from '../../server/entity.ts';
 import { Game, type GameOptions } from '../../server/game.ts';
 import { Mode } from '../../shared/actions.ts';
 import { Cell, neighbors } from '../../shared/comb.ts';
@@ -99,8 +99,8 @@ export class Player {
   }
 
   /** The bee or hornet of the player. */
-  get entity(): Ent {
-    return this.client.ent!;
+  get entity(): Entity {
+    return this.client.entity!;
   }
 
   join(options: Record<string, unknown> = {}) {
@@ -128,7 +128,7 @@ export class Player {
 
   /** Sends the input of one tick: from the autopilot, or what the test has set. */
   sendInput(tick: number) {
-    const entity = this.client.ent;
+    const entity = this.client.entity;
     if (!entity?.alive) return;
     if (this.autopilot) {
       const queuedInput = entity.input;
@@ -137,8 +137,8 @@ export class Player {
       this.input = { ...entity.input };
       entity.input = queuedInput;
     }
-    const isInBrightZone = entity.sweet > 0 && entity.work >= entity.sweet + entity.wide * RELEASE_AT;
-    const releases = this.skilled && (entity.spent || isInBrightZone);
+    const isInBrightZone = entity.zoneStart > 0 && entity.work >= entity.zoneStart + entity.zoneWidth * RELEASE_AT;
+    const releases = this.skilled && (entity.mustRelease || isInBrightZone);
     this.sequence = (this.sequence + 1) & 65535;
     entity.queue.push({
       ...this.input,
@@ -169,12 +169,19 @@ export function advance(
 }
 
 /** Works on one target until `isDone`, pressing again for every unit. Bypasses target selection. */
-export function workOn(game: Game, entity: Ent, hint: number, target: number, isDone: () => boolean, maxSeconds = 6) {
+export function workOn(
+  game: Game,
+  entity: Entity,
+  hint: number,
+  target: number,
+  isDone: () => boolean,
+  maxSeconds = 6,
+) {
   let tick = 0;
   for (; tick < maxSeconds * TICKS_PER_SECOND && !isDone(); tick++) {
     entity.hint = hint;
-    entity.hintRef = target;
-    const releases = entity.spent || (entity.sweet > 0 && entity.work >= entity.sweet + 0.03);
+    entity.hintTarget = target;
+    const releases = entity.mustRelease || (entity.zoneStart > 0 && entity.work >= entity.zoneStart + 0.03);
     entity.input.btn = releases ? 0 : Btn.use;
     game.acts.run(entity, 1 / TICKS_PER_SECOND);
   }
@@ -184,11 +191,11 @@ export function workOn(game: Game, entity: Ent, hint: number, target: number, is
 }
 
 /** Puts an entity in the air, without speed. */
-export const placeInAir = (entity: Ent, x: number, y: number, z: number) =>
+export const placeInAir = (entity: Entity, x: number, y: number, z: number) =>
   Object.assign(entity.body, { mode: Mode.fly, x, y, z, vx: 0, vy: 0, vz: 0, nx: 0, ny: 1, nz: 0, air: 1 });
 
 /** Turns the head of an entity towards another one. */
-export function faceTowards(entity: Ent, other: Ent) {
+export function faceTowards(entity: Entity, other: Entity) {
   const { body } = entity;
   const x = other.body.x - body.x;
   const y = other.body.y - body.y;
@@ -200,11 +207,11 @@ export function faceTowards(entity: Ent, other: Ent) {
 }
 
 /** The cell a standing bee works on: a little ahead of its body. */
-export const cellInFront = ({ world }: Game, { body }: Ent) =>
+export const cellInFront = ({ world }: Game, { body }: Entity) =>
   world.cellAt(body.ref, body.nx, body.y + body.hy * 0.55, body.z + body.hz * 0.55);
 
 /** Makes the cell in front of a bee and its neighbours dirty. */
-export function soilCellsAround(game: Game, entity: Ent) {
+export function soilCellsAround(game: Game, entity: Entity) {
   const cell = cellInFront(game, entity);
   assert.ok(cell >= 0);
   for (const dirty of [cell, ...neighbors(cell, [])]) game.colony.set(dirty, Cell.dirty, 0);

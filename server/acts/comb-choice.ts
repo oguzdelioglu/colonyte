@@ -1,7 +1,7 @@
 // Finds the most useful cell in front of a bee on the comb.
 import { Hint } from '../../shared/actions.ts';
 import { Cell, neighbors } from '../../shared/comb.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { evaluateCell } from './cell-value.ts';
 import { setHint } from './hints.ts';
@@ -16,28 +16,28 @@ const MIN_LOOT_LEVEL = 3;
 const neighbourCells: number[] = [];
 
 /** The cell below the head, or -1. */
-const cellBelowHead = ({ world }: Game, { body }: Ent) =>
+const cellBelowHead = ({ world }: Game, { body }: Entity) =>
   world.cellAt(body.ref, body.nx, body.y + body.hy * HEAD_DISTANCE, body.z + body.hz * HEAD_DISTANCE);
 
 /** Chooses among the cell below the head and its neighbours. */
-export function offerCombWork(game: Game, ent: Ent) {
-  const middle = cellBelowHead(game, ent);
+export function offerCombWork(game: Game, entity: Entity) {
+  const middle = cellBelowHead(game, entity);
   if (middle < 0) return;
-  const first = evaluateCell(game, ent, middle);
+  const first = evaluateCell(game, entity, middle);
   let bestHint = first.hint;
   let bestScore = first.hint ? first.score + BELOW_HEAD_BONUS : 0;
   let bestCell = first.hint ? middle : -1;
   for (const cell of neighbors(middle, neighbourCells)) {
-    const { hint, score } = evaluateCell(game, ent, cell);
+    const { hint, score } = evaluateCell(game, entity, cell);
     if (!hint || score <= bestScore) continue;
     bestHint = hint;
     bestScore = score;
     bestCell = cell;
   }
-  if (bestCell >= 0) setHint(ent, bestHint, bestCell);
+  if (bestCell >= 0) setHint(entity, bestHint, bestCell);
 }
 
-export function offerHoneyToRob(game: Game, hornet: Ent) {
+export function offerHoneyToRob(game: Game, hornet: Entity) {
   const middle = cellBelowHead(game, hornet);
   if (middle < 0) return;
   const { colony } = game;

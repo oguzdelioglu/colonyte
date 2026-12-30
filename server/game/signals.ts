@@ -1,6 +1,6 @@
 // The pheromone wheel: players nearby see the signal, and bots react to it.
 import { SIGNALS } from '../../shared/constants.ts';
-import type { Ent, Site } from '../ent.ts';
+import type { Entity, Site } from '../entity.ts';
 import type { Game } from '../game.ts';
 
 const SIGNAL_RANGE = 320;
@@ -8,29 +8,29 @@ const SIGNAL_RANGE = 320;
 const FOLLOW_RANGE = 220;
 const MAX_FOLLOWERS = 5;
 
-export function emitSignal(game: Game, ent: Ent, signal: number) {
-  const { body } = ent;
+export function emitSignal(game: Game, entity: Entity, signal: number) {
+  const { body } = entity;
   for (const client of game.clients) {
-    const receiver = client.ent;
-    if (!receiver || receiver.isHornet !== ent.isHornet) continue;
-    if (receiver.dist2(body) >= SIGNAL_RANGE * SIGNAL_RANGE) continue;
+    const receiver = client.entity;
+    if (!receiver || receiver.isHornet !== entity.isHornet) continue;
+    if (receiver.distanceSquaredTo(body) >= SIGNAL_RANGE * SIGNAL_RANGE) continue;
     client.event({
       t: 'sig',
-      id: ent.id,
+      id: entity.id,
       k: signal,
       x: Math.round(body.x),
       y: Math.round(body.y),
       z: Math.round(body.z),
     });
   }
-  if (ent.isHornet) return;
+  if (entity.isHornet) return;
   const name = SIGNALS[signal];
-  if (name === 'danger') game.combat.alarm(body.x, body.y, body.z, ent);
-  if (name === 'food' || name === 'come') attractForagers(game, ent, name === 'food');
+  if (name === 'danger') game.combat.alarm(body.x, body.y, body.z, entity);
+  if (name === 'food' || name === 'come') attractForagers(game, entity, name === 'food');
 }
 
 /** Sends foragers to the food the caller knows, or to the caller. */
-function attractForagers(game: Game, caller: Ent, isFood: boolean) {
+function attractForagers(game: Game, caller: Entity, isFood: boolean) {
   const { x, y, z } = caller.body;
   let followers = 0;
   for (const { bot } of game.near(x, y, z, FOLLOW_RANGE)) {

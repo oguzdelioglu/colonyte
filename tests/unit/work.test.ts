@@ -39,12 +39,12 @@ test('holding the key finishes one unit only, slowly and for less', () => {
   const skill = bee.xp.cleaner;
   assert.ok(seconds > WORK.clean / bee.skill('cleaner'), `${seconds}`);
   assert.ok(Math.abs(skill - GRADE.plain) < 1e-6, `${skill}`);
-  assert.ok(bee.spent);
+  assert.ok(bee.mustRelease);
   advance(game, 12, [player]);
   assert.equal(cellsCleaned(), 1, 'the next cell needs a new press');
   player.input.btn = 0;
   advance(game, 0.2, [player]);
-  assert.ok(!bee.spent);
+  assert.ok(!bee.mustRelease);
   player.input.btn = Btn.use;
   advance(game, 12, [player]);
   assert.equal(cellsCleaned(), 2);
@@ -95,11 +95,11 @@ test('tapping and early releases never finish anything', () => {
 test('a late release keeps the progress, the next press finishes it as plain work', () => {
   const { game, player, bee, cellsCleaned } = startCleaner(false);
   player.input.btn = Btn.use;
-  advance(game, 8, [player], () => bee.sweet > 0 && bee.work > bee.sweet + bee.wide + ZONE.grace * 2);
+  advance(game, 8, [player], () => bee.zoneStart > 0 && bee.work > bee.zoneStart + bee.zoneWidth + ZONE.grace * 2);
   player.input.btn = 0;
   advance(game, 0.5, [player]);
   assert.equal(cellsCleaned(), 0);
-  assert.ok(bee.work > bee.sweet);
+  assert.ok(bee.work > bee.zoneStart);
   player.input.btn = Btn.use;
   advance(game, 6, [player], () => cellsCleaned() > 0);
   advance(game, 0.1, [player]);
@@ -112,9 +112,9 @@ test('the bright zone moves from press to press and always fits on the ring', ()
   const positions = new Set<string>();
   player.input.btn = Btn.use;
   advance(game, 14, [player], () => {
-    if (!bee.sweet) return;
-    positions.add(bee.sweet.toFixed(3));
-    assert.ok(bee.sweet >= ZONE.from && bee.sweet + bee.wide <= ZONE.to + ZONE.max);
+    if (!bee.zoneStart) return;
+    positions.add(bee.zoneStart.toFixed(3));
+    assert.ok(bee.zoneStart >= ZONE.from && bee.zoneStart + bee.zoneWidth <= ZONE.to + ZONE.max);
   });
   assert.ok(positions.size > 3, [...positions].join());
 });
@@ -140,7 +140,7 @@ test('a press used on one flower does not drink from the next', () => {
     });
     for (let tick = 0; tick < seconds * 30; tick++) {
       bee.hint = Hint.nectar;
-      bee.hintRef = flower.id;
+      bee.hintTarget = flower.id;
       bee.input.btn = button;
       game.acts.run(bee, 1 / 30);
     }

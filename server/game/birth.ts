@@ -4,13 +4,13 @@ import { Cell, CORE_ROW, cCol, cRow, cSide } from '../../shared/comb.ts';
 import { JOBS } from '../../shared/constants.ts';
 import { clamp } from '../../shared/rng.ts';
 import { CELLS_PER_SIDE, COMB } from '../../shared/world.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { placeInCell, standOnCell } from './placement.ts';
 
 /** Who fed a larva, and how often. */
 export interface NursingBond {
-  nurse: Ent;
+  nurse: Entity;
   feedings: number;
 }
 
@@ -29,7 +29,7 @@ const FRIEND_FALLBACK_CELL = 2 * CELLS_PER_SIDE + 2000;
 const NURSE_XP = 6;
 
 /** Whoever feeds a larva forms a bond with the player who is born from it. */
-export function rememberNurse(game: Game, nurse: Ent, cell: number) {
+export function rememberNurse(game: Game, nurse: Entity, cell: number) {
   if (nurse.bot) return;
   const { bonds } = game;
   const previous = bonds.get(cell);
@@ -38,7 +38,7 @@ export function rememberNurse(game: Game, nurse: Ent, cell: number) {
 }
 
 /** Wakes up in a closed cell. One who comes through the link of a friend is born next to the friend. */
-export function beBorn(game: Game, bee: Ent, friendCode: string) {
+export function beBorn(game: Game, bee: Entity, friendCode: string) {
   const { colony, bonds } = game;
   const friend = friendCode ? findFriend(game, bee, friendCode) : undefined;
   const cell = chooseBirthCell(game, friend);
@@ -57,10 +57,10 @@ export function beBorn(game: Game, bee: Ent, friendCode: string) {
   sendNurse(game, bee, cell);
 }
 
-const findFriend = (game: Game, bee: Ent, code: string) =>
-  game.ents.find((ent) => ent.owner?.profile.meta.inv === code && ent !== bee && ent.isBee);
+const findFriend = (game: Game, bee: Entity, code: string) =>
+  game.entities.find((entity) => entity.owner?.profile.meta.inv === code && entity !== bee && entity.isBee);
 
-function chooseBirthCell(game: Game, friend: Ent | undefined): number {
+function chooseBirthCell(game: Game, friend: Entity | undefined): number {
   const { colony } = game;
   const score = friend ? closenessTo(game, friend) : (cell: number) => comfortOf(game, cell);
   const brood = colony.pick(Cell.brood, CELL_SAMPLES, score);
@@ -70,7 +70,7 @@ function chooseBirthCell(game: Game, friend: Ent | undefined): number {
 }
 
 /** Scores cells by how near they are to the friend. */
-function closenessTo({ world }: Game, friend: Ent): (cell: number) => number {
+function closenessTo({ world }: Game, friend: Entity): (cell: number) => number {
   const hasCell = friend.cell >= 0;
   const [, homeY, homeZ] = world.cell(hasCell ? friend.cell : FRIEND_FALLBACK_CELL);
   return (cell) => {
@@ -86,7 +86,7 @@ function comfortOf({ colony, bonds, rng }: Game, cell: number): number {
   return (bonds.has(cell) ? 6 : 0) + colony.care[cell]! * 0.4 - colony.zone[cell]! * 2 + rng.next();
 }
 
-function thankNurse(game: Game, bee: Ent, { nurse, feedings }: NursingBond) {
+function thankNurse(game: Game, bee: Entity, { nurse, feedings }: NursingBond) {
   if (nurse.gone || !nurse.client) return;
   nurse.client.event({ t: 'bornfrom', by: bee.owner?.profile.name ?? '', n: feedings });
   game.gain(nurse, 'nurse', NURSE_XP);
@@ -94,7 +94,7 @@ function thankNurse(game: Game, bee: Ent, { nurse, feedings }: NursingBond) {
   queueMicrotask(() => bee.client?.event({ t: 'raised', by: nurse.name }));
 }
 
-function introduceFriends(bee: Ent, friend: Ent) {
+function introduceFriends(bee: Entity, friend: Entity) {
   bee.friend = friend;
   queueMicrotask(() => {
     bee.client?.event({ t: 'friend', id: friend.id, by: friend.name });
@@ -103,8 +103,10 @@ function introduceFriends(bee: Ent, friend: Ent) {
 }
 
 /** Brings a nurse close to the cell, who will give the new bee its first food. */
-function sendNurse(game: Game, bee: Ent, cell: number) {
-  const nurse = game.ents.find((ent) => ent.bot && ent.isBee && ent.up && ent.bot.role === 'nurse' && !ent.bot.greet);
+function sendNurse(game: Game, bee: Entity, cell: number) {
+  const nurse = game.entities.find(
+    (entity) => entity.bot && entity.isBee && entity.isOnFeet && entity.bot.role === 'nurse' && !entity.bot.newborn,
+  );
   if (!nurse?.bot) return;
   const side = cSide(cell);
   const row = cRow(cell);
@@ -113,11 +115,11 @@ function sendNurse(game: Game, bee: Ent, cell: number) {
   const nearbyColumn = clamp(column + (column > 30 ? -8 : 8), 4, 55);
   standOnCell(nurse, game.world.cell(side * CELLS_PER_SIDE + nearbyRow * COMB.cols + nearbyColumn));
   nurse.bot.side = side;
-  nurse.bot.greet = bee;
+  nurse.bot.newborn = bee;
 }
 
 /** Leaves the cell, which has to be cleaned afterwards. */
-export function emerge(game: Game, bee: Ent) {
+export function emerge(game: Game, bee: Entity) {
   const { colony, world } = game;
   const cell = world.cell(bee.cell);
   if (bee.cell >= 0 && colony.type(bee.cell) === Cell.brood) colony.set(bee.cell, Cell.dirty, 0);

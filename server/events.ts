@@ -3,7 +3,7 @@
 import { Kind } from '../shared/constants.ts';
 import { AREAS, blooms } from '../shared/wild.ts';
 import type { Client } from './client.ts';
-import type { Ent } from './ent.ts';
+import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
 import { FLOWER_FIELDS, Zone } from './zones.ts';
 
@@ -23,7 +23,7 @@ interface CurrentEvent {
   zone: number;
   at: Place;
   /** contribution of each player */
-  who: Map<Ent, number>;
+  who: Map<Entity, number>;
   /** honey levels stolen by the ants */
   lost: number;
 }
@@ -57,8 +57,8 @@ function isContribution(event: CurrentEvent, deed: string, target: number): bool
 }
 
 export class Events {
-  g: Game;
-  cur: CurrentEvent | null = null;
+  game: Game;
+  current: CurrentEvent | null = null;
   /** game time of the next event */
   next = 0;
   private lastKind = '';
@@ -66,23 +66,23 @@ export class Events {
   private announcedProgress = -1;
 
   constructor(game: Game) {
-    this.g = game;
+    this.game = game;
   }
 
   /** Players who can take part. */
   private get helperCount() {
     let count = 0;
-    for (const { ent } of this.g.clients) if (ent?.isBee && !ent.rookie) count++;
+    for (const { entity } of this.game.clients) if (entity?.isBee && !entity.rookie) count++;
     return count;
   }
 
   /** Once per second. */
   step() {
-    const { rng, time } = this.g;
+    const { rng, time } = this.game;
     const { helperCount } = this;
     if (!this.next) this.next = time + rng.range(...FIRST_PAUSE);
-    if (this.cur) {
-      this.continueEvent(this.cur);
+    if (this.current) {
+      this.continueEvent(this.current);
       return;
     }
     if (!helperCount) {
@@ -100,7 +100,7 @@ export class Events {
 
   private continueEvent(event: CurrentEvent) {
     this.sendReinforcements(event);
-    if (this.g.time > event.until) this.end(false);
+    if (this.game.time > event.until) this.end(false);
     else if (this.announcedProgress !== event.n) {
       this.announcedProgress = event.n;
       this.announce();
@@ -108,31 +108,33 @@ export class Events {
   }
   /** Keeps enough ants or moths around to reach the goal. */
   private sendReinforcements(event: CurrentEvent) {
-    const { wild, rng } = this.g;
+    const { wild, rng } = this.game;
     if (event.k === 'ants') {
-      const raiders = wild.list.filter((beast) => beast.guest && beast.e.kind === Kind.ant && beast.e.alive).length;
+      const raiders = wild.list.filter(
+        (beast) => beast.guest && beast.animal.kind === Kind.ant && beast.animal.alive,
+      ).length;
       if (event.n + raiders < event.goal && rng.chance(REINFORCEMENT_CHANCE)) wild.spawn(Kind.ant, Zone.hive, true);
     }
     if (event.k === 'moths') {
-      const moths = wild.alive(Kind.moth);
+      const moths = wild.countAlive(Kind.moth);
       if (event.n + moths < event.goal && rng.chance(REINFORCEMENT_CHANCE)) wild.spawn(Kind.moth, Zone.hive, true);
     }
   }
 
   private isPossible(kind: EventKind): boolean {
-    const { night, rain, temp, cal } = this.g.sky;
-    const { season } = cal;
+    const { night, rain, temp, calendar } = this.game.sky;
+    const { season } = calendar;
     if (kind === 'moths') return night > 0.6 && season > 0.2 && season < 2.8;
     const isFairWeather = season > 0.1 && season < 2.8 && rain < 0.25 && temp > 11;
     return isFairWeather && night < (kind === 'ants' ? 0.9 : 0.35);
   }
 
   start(kind: EventKind) {
-    const { world, time } = this.g;
+    const { world, time } = this.game;
     const helpers = Math.max(1, this.helperCount);
     const zone = this.chooseZone(kind);
     if (zone === null) return;
-    this.cur = {
+    this.current = {
       k: kind,
       n: 0,
       goal: goalFor(kind, helpers),
@@ -144,23 +146,23 @@ export class Events {
     };
     if (kind === 'flow' || kind === 'swarm') {
       const area = AREAS[zone]!;
-      this.cur.at = [area.x, world.height(area.x, area.z) + 22, area.z, kind === 'flow' ? area.r * 0.8 : 190];
+      this.current.at = [area.x, world.height(area.x, area.z) + 22, area.z, kind === 'flow' ? area.r * 0.8 : 190];
     }
     this.lastKind = kind;
     this.announcedProgress = 0;
-    this.sendAnimals(this.cur, helpers);
+    this.sendAnimals(this.current, helpers);
     this.announce(1);
   }
   /** Null when no field has enough open flowers. */
   private chooseZone(kind: EventKind): number | null {
-    const { world, rng } = this.g;
+    const { world, rng } = this.game;
     if (kind === 'swarm') return rng.pick(DRAGONFLY_FIELDS);
     if (kind !== 'flow') return Zone.hive;
     const inBloom = FLOWER_FIELDS.filter((zone) => blooms(world, zone).length > MIN_FLOW_BLOOMS);
     return inBloom.length ? rng.pick(inBloom) : null;
   }
   private sendAnimals(event: CurrentEvent, helpers: number) {
-    const { flora, wild } = this.g;
+    const { flora, wild } = this.game;
     switch (event.k) {
       case 'flow':
         flora.boost = event.zone;
@@ -180,34 +182,34 @@ export class Events {
   }
   /** Dragonflies hunt around the middle of the field and start on a circle around it. */
   private sendDragonfly(event: CurrentEvent) {
-    const { wild, rng } = this.g;
+    const { wild, rng } = this.game;
     const dragonfly = wild.spawn(Kind.dragonfly, event.zone, true);
     if (!dragonfly) return;
     const [x, y, z] = event.at;
-    dragonfly.hx = x;
-    dragonfly.hz = z;
+    dragonfly.homeX = x;
+    dragonfly.homeZ = z;
     const angle = rng.range(0, 6.28);
-    Object.assign(dragonfly.e.body, { x: x + Math.cos(angle) * 170, z: z + Math.sin(angle) * 170, y: y + 26 });
+    Object.assign(dragonfly.animal.body, { x: x + Math.cos(angle) * 170, z: z + Math.sin(angle) * 170, y: y + 26 });
   }
 
   stolen(levels: number) {
-    if (this.cur?.k === 'ants') this.cur.lost += levels;
+    if (this.current?.k === 'ants') this.current.lost += levels;
   }
   /** Adds a contribution: nectar that was gathered, or an animal that was hit, killed or dodged.
    *  `target` is the zone for 'sip' and the kind of animal otherwise. */
-  did(ent: Ent, deed: 'sip' | 'kill' | 'dodge' | 'hit', target: number, amount: number) {
-    const event = this.cur;
-    if (!event || !ent.isBee || ent.bot || !isContribution(event, deed, target)) return;
+  contribute(entity: Entity, deed: 'sip' | 'kill' | 'dodge' | 'hit', target: number, amount: number) {
+    const event = this.current;
+    if (!event || !entity.isBee || entity.bot || !isContribution(event, deed, target)) return;
     event.n = Math.min(event.goal, event.n + amount);
-    event.who.set(ent, (event.who.get(ent) ?? 0) + amount);
+    event.who.set(entity, (event.who.get(entity) ?? 0) + amount);
     if (event.n >= event.goal - 1e-6) this.end(true);
   }
 
   end(isWon: boolean) {
-    const event = this.cur;
+    const event = this.current;
     if (!event) return;
-    const { rng, time, flora, clients } = this.g;
-    this.cur = null;
+    const { rng, time, flora, clients } = this.game;
+    this.current = null;
     this.next = time + rng.range(...PAUSE);
     flora.boost = -1;
     this.sendGuestsAway(event, isWon);
@@ -215,19 +217,19 @@ export class Events {
   }
   /** Animals that came with an event leave, except after a lost night of moths, which stay as well when another event ends. */
   private sendGuestsAway(event: CurrentEvent, isWon: boolean) {
-    const { wild } = this.g;
+    const { wild } = this.game;
     if (event.k === 'moths' && !isWon) return;
     for (const beast of [...wild.list]) {
       if (!beast.guest) continue;
-      if (event.k === 'moths' || beast.e.kind !== Kind.moth) wild.remove(beast);
+      if (event.k === 'moths' || beast.animal.kind !== Kind.moth) wild.remove(beast);
     }
   }
   private finishFor(client: Client, event: CurrentEvent, isWon: boolean) {
-    const player = client.ent;
+    const player = client.entity;
     if (!player?.isBee) return;
     const isRewarded = isWon && (event.who.get(player) ?? 0) > 0;
     if (isRewarded) {
-      this.g.gain(player, event.k === 'flow' ? 'forager' : 'guard', REWARD.xp);
+      this.game.gain(player, event.k === 'flow' ? 'forager' : 'guard', REWARD.xp);
       player.energy = Math.min(100, player.energy + REWARD.energy);
       if (player.hp > 0) player.hp = Math.min(100, player.hp + REWARD.hp);
       player.stat.event = (player.stat.event ?? 0) + 1;
@@ -243,14 +245,14 @@ export class Events {
 
   /** The message about the current event, or null. `fresh` is 1 when it has just begun. */
   state(fresh = 0) {
-    const event = this.cur;
+    const event = this.current;
     if (!event) return null;
     return {
       t: 'event',
       k: event.k,
       n: +event.n.toFixed(1),
       goal: event.goal,
-      s: Math.round(event.until - this.g.time),
+      s: Math.round(event.until - this.game.time),
       zone: event.zone,
       at: event.at.map(Math.round),
       fresh,
@@ -259,7 +261,7 @@ export class Events {
   private announce(fresh = 0) {
     const message = this.state(fresh);
     if (!message) return;
-    for (const client of this.g.clients) if (client.ent?.isBee) client.event(message);
+    for (const client of this.game.clients) if (client.entity?.isBee) client.event(message);
   }
 }
 

@@ -1,7 +1,7 @@
 // What a place offers: shelter from the rain, and the temperature at home.
 import { clamp, lerp } from '../../shared/rng.ts';
 import { HIVE, NEST } from '../../shared/world.ts';
-import type { Ent } from '../ent.ts';
+import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 
 /** Radius of the crowns that keep the rain off, in cm. */
@@ -24,11 +24,11 @@ export function isUnderTree({ world }: Game, x: number, y: number, z: number): b
 }
 
 /** Temperature in the hive or the nest. The winter cluster is warm in the middle and cold at its edge. */
-export function temperatureAtHome({ colony, sky, world }: Game, ent: Ent): number {
-  const { body } = ent;
+export function temperatureAtHome({ colony, sky, world }: Game, entity: Entity): number {
+  const { body } = entity;
   const hiveTemperature = colony.temp - 1;
-  if (ent.isHornet) {
-    const isInNest = ent.inside > 0.5 && Math.abs(body.x - NEST.x) < 90;
+  if (entity.isHornet) {
+    const isInNest = entity.inside > 0.5 && Math.abs(body.x - NEST.x) < 90;
     return isInNest ? NEST_TEMPERATURE : hiveTemperature;
   }
   const clustering = clamp((CLUSTER_BELOW - sky.temp) / 10);

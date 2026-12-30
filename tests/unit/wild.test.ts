@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { force, possible, take } from '../../server/duty.ts';
-import type { Ent } from '../../server/ent.ts';
+import type { Entity } from '../../server/entity.ts';
 import type { Beast } from '../../server/wild.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
@@ -28,8 +28,8 @@ function startAdult(setup: GameSetup = {}, kind: number = Kind.bee) {
   Object.assign(entity, { age: 22, energy: 90, hp: 100, heat: 37 });
   return { game, player, entity };
 }
-const placeBeside = (entity: Ent, beast: Beast, dx: number, dy: number, dz: number) =>
-  placeInAir(entity, beast.e.body.x + dx, beast.e.body.y + dy, beast.e.body.z + dz);
+const placeBeside = (entity: Entity, beast: Beast, dx: number, dy: number, dz: number) =>
+  placeInAir(entity, beast.animal.body.x + dx, beast.animal.body.y + dy, beast.animal.body.z + dz);
 
 test('hunting grounds: the animals of every zone settle, names and centres agree', () => {
   const world = new World();
@@ -43,13 +43,13 @@ test('hunting grounds: the animals of every zone settle, names and centres agree
   advance(game, 30);
   GROUNDS.forEach((ground, zone) => {
     for (const [kind, expected] of ground.foes) {
-      const alive = game.wild.alive(kind, zone);
+      const alive = game.wild.countAlive(kind, zone);
       assert.ok(alive === expected, `${ZONE_KEYS[zone]}: ${WILD[kind]!.key} ${alive}/${expected}`);
     }
   });
   for (const beast of game.wild.list) {
-    const { x, y, z } = beast.e.body;
-    assert.ok(y > game.world.height(x, z) - 0.5 && Number.isFinite(y), WILD[beast.e.kind]!.key);
+    const { x, y, z } = beast.animal.body;
+    assert.ok(y > game.world.height(x, z) - 0.5 && Number.isFinite(y), WILD[beast.animal.kind]!.key);
   }
 });
 
@@ -58,7 +58,7 @@ function faceAttack(kind: number, zone: number, offset: readonly [number, number
   const { game, player, entity } = startAdult();
   const beast = game.wild.spawn(kind, zone)!;
   assert.ok(beast, 'the animal could not settle');
-  beast.cool = 0;
+  beast.attackCooldown = 0;
   game.sky.windX = 0;
   game.sky.windZ = 0;
   placeBeside(entity, beast, ...offset);
@@ -150,26 +150,26 @@ test('hunting: a strike back is strong, the killer and everyone who hit it get t
   game.emerge(helperBee);
   Object.assign(helperBee, { age: 22, hp: 100, heat: 37 });
   const crab = game.wild.spawn(Kind.crab, 0)!;
-  crab.cool = 99;
-  crab.t = 99;
+  crab.attackCooldown = 99;
+  crab.stateTimeLeft = 99;
   for (const bee of [killerBee, helperBee]) {
     placeBeside(bee, crab, 0.3, 0.9, 0.3);
     bee.input.yaw = Math.atan2(0.3, 0.3);
   }
   advance(game, 0.4, [killer]);
   placeBeside(killerBee, crab, 0.3, 0.9, 0.3);
-  game.combat.hurt(crab.e, 5, helperBee, 'sting');
+  game.combat.hurt(crab.animal, 5, helperBee, 'sting');
 
   killerBee.riposte = game.time + 9;
   const helperSkill = helperBee.xp.guard;
-  const crabHealth = crab.e.hp;
+  const crabHealth = crab.animal.hp;
   Object.assign(killer.input, { btn: Btn.attack, yaw: Math.PI / 4, pitch: -0.6 });
   advance(game, 0.1, [killer]);
-  const damage = crabHealth - crab.e.hp;
+  const damage = crabHealth - crab.animal.hp;
   assert.ok(damage > 28, `${damage.toFixed(0)} damage`);
   assert.equal(killer.lastMessage('hit').crit, 1);
 
-  game.combat.hurt(crab.e, 99, killerBee, 'sting');
+  game.combat.hurt(crab.animal, 99, killerBee, 'sting');
   advance(game, 0.2, [killer, helper]);
   assert.equal(killer.lastMessage('slain').own, 1);
   assert.equal(helper.lastMessage('slain').own, 0);
@@ -203,8 +203,8 @@ test('pine honeydew guarded by an ant: the crop fills quickly, the ant bites', (
   assert.ok(seconds < 6, `${seconds}`);
   assert.ok(entity.nectar > 0.45);
 
-  Object.assign(ant.e.body, { x: entity.body.x, y: entity.body.y - 2.5, z: entity.body.z });
-  ant.cool = 0;
+  Object.assign(ant.animal.body, { x: entity.body.x, y: entity.body.y - 2.5, z: entity.body.z });
+  ant.attackCooldown = 0;
   advance(game, 5, [player], () => !!player.lastMessage('hurt'));
   assert.equal(player.lastMessage('hurt').c, 'ant');
 });
@@ -216,9 +216,9 @@ test('a wax moth soils the comb and dies from a sting', () => {
   game.stand(entity, game.world.cell(100));
   const dirtyBefore = game.colony.count[Cell.dirty]!;
   advance(game, 45, [player]);
-  assert.ok(game.colony.count[Cell.dirty]! !== dirtyBefore || moth.e.gone);
-  assert.ok(moth.e.alive);
-  game.combat.hurt(moth.e, 30, entity, 'sting');
+  assert.ok(game.colony.count[Cell.dirty]! !== dirtyBefore || moth.animal.gone);
+  assert.ok(moth.animal.alive);
+  game.combat.hurt(moth.animal, 30, entity, 'sting');
   assert.equal(entity.stat.moth, 1);
 });
 
@@ -241,7 +241,7 @@ test('the tasks waste, ring race, field round and expedition can be done from st
     for (let load = 0; load < 2; load++) {
       const cell = game.colony.pick(Cell.dirty, 20, () => game.rng.next());
       entity.hint = Hint.take;
-      entity.hintRef = cell;
+      entity.hintTarget = cell;
       game.stand(entity, world.cell(cell));
       workOn(game, entity, Hint.take, cell, () => entity.cargo > 0);
       assert.equal(entity.cargo, 1);
@@ -275,7 +275,7 @@ test('the tasks waste, ring race, field round and expedition can be done from st
       entity.lastFlower = -1;
       entity.hint = Hint.pollen;
       entity.pollen = 0;
-      entity.hintRef = flower.id;
+      entity.hintTarget = flower.id;
       entity.body.mode = Mode.walk;
       game.flora.pollen[flower.id] = 1;
       for (const button of [0, Btn.use]) {
@@ -393,22 +393,22 @@ test('world events: start, advance, reward who helped, end when the time is up',
     assert.equal(announced.k, event);
     assert.ok(announced.goal > 0);
 
-    const { zone, goal } = game.events.cur!;
+    const { zone, goal } = game.events.current!;
     const animal = EVENT_ANIMALS[event];
-    if (animal === null) game.events.did(entity, 'sip', zone, goal);
-    else game.events.did(entity, 'kill', animal, goal);
+    if (animal === null) game.events.contribute(entity, 'sip', zone, goal);
+    else game.events.contribute(entity, 'kill', animal, goal);
     advance(game, 0.2, [player]);
     const end = player.lastMessage('evend');
     assert.equal(end.ok, 1, event);
     assert.equal(end.mine, 1);
-    assert.equal(game.events.cur, null);
-    assert.equal(game.wild.list.filter((beast) => beast.guest && beast.e.kind !== Kind.moth).length, 0, event);
+    assert.equal(game.events.current, null);
+    assert.equal(game.wild.list.filter((beast) => beast.guest && beast.animal.kind !== Kind.moth).length, 0, event);
   }
 
   game.events.start('ants');
   advance(game, 100, [player]);
-  assert.ok(game.wild.alive(Kind.ant) > 0);
-  assert.ok((game.events.cur?.lost ?? 0) > 0, 'the ants never reached the entrance');
+  assert.ok(game.wild.countAlive(Kind.ant) > 0);
+  assert.ok((game.events.current?.lost ?? 0) > 0, 'the ants never reached the entrance');
   advance(game, 70, [player], () => player.lastMessage('evend')?.ok === 0);
   assert.equal(player.lastMessage('evend').k, 'ants');
 });
@@ -417,7 +417,7 @@ test('hornet: a caterpillar becomes food for the nest, honey can be stolen from 
   const { game, player, entity } = startAdult({ bees: 8 }, Kind.hornet);
   const caterpillar = game.wild.spawn(Kind.grub, 0)!;
   force(game, entity, 'grub');
-  game.combat.hurt(caterpillar.e, 60, entity, 'hornet');
+  game.combat.hurt(caterpillar.animal, 60, entity, 'hornet');
   advance(game, 0.1, [player]);
   assert.equal(entity.prey, 1);
   assert.equal(player.lastMessage('done').k, 'grub');
