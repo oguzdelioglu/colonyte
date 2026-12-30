@@ -1,7 +1,7 @@
 // The game on the client: brings network, prediction, camera and drawing together in every frame.
 
 import { Hint, Mode } from '../../../shared/actions.ts';
-import { Btn, Kind, MOVE } from '../../../shared/constants.ts';
+import { Button, Kind, MOVE } from '../../../shared/constants.ts';
 import { type Body, wishFrom } from '../../../shared/move.ts';
 import { Flag, type NetInput, type SelfState } from '../../../shared/protocol.ts';
 import { Hit, type World } from '../../../shared/world.ts';
@@ -59,16 +59,16 @@ const wish: number[] = [0, 0, 0];
 
 export class GameClient {
   canvas: HTMLCanvasElement;
-  q: Quality;
+  quality: Quality;
   crew: Crew;
   world: World;
   net: Net;
-  pred: Predictor;
+  predictor: Predictor;
   input: Input;
   cam = new ChaseCam();
-  pipe: Pipeline;
+  pipeline: Pipeline;
   scene: Scene;
-  gov = new Governor();
+  resolutionGovernor = new Governor();
   guide: Guide;
   threats: Threats;
   assist: Assist;
@@ -118,13 +118,13 @@ export class GameClient {
 
   constructor(canvas: HTMLCanvasElement, q: Quality, crew: Crew, world: World, net: Net) {
     this.canvas = canvas;
-    this.q = q;
+    this.quality = q;
     this.crew = crew;
     this.world = world;
     this.net = net;
-    this.pred = new Predictor(world);
+    this.predictor = new Predictor(world);
     this.input = new Input(canvas);
-    this.pipe = new Pipeline(q);
+    this.pipeline = new Pipeline(q);
     this.scene = new Scene(world, q, Date.now() / 1000);
     // these three listen to messages before the game does
     this.guide = new Guide(world, net);
@@ -148,7 +148,7 @@ export class GameClient {
     const { net, scene } = this;
     net.onSelf = (self) => {
       this.own.follow(self);
-      this.pred.reconcile(self);
+      this.predictor.reconcile(self);
     };
     net.onFlower = () => {
       scene.flowerBytes = net.flowers;
@@ -172,24 +172,24 @@ export class GameClient {
     const { net, impacts } = this;
     const { critters } = this.scene;
     net.listen('hz', ({ webs, spray }) => {
-      critters.webOn = webs.slice();
-      critters.sprayOn = !!spray;
+      critters.activeWebs = webs.slice();
+      critters.isSpraying = !!spray;
     });
     net.listen('web', ({ i: index, on }) => {
       const isPlayerCaught = on >= 2;
       if (isPlayerCaught) impacts.shake(0.6);
-      else critters.webOn[index] = on;
+      else critters.activeWebs[index] = on;
     });
     let sprayTimer = 0;
     net.listen('spray', ({ on, s: seconds }) => {
       clearTimeout(sprayTimer);
       if (!on) {
-        critters.sprayOn = false;
+        critters.isSpraying = false;
         return;
       }
       sprayTimer = window.setTimeout(
         () => {
-          critters.sprayOn = true;
+          critters.isSpraying = true;
         },
         (seconds ?? 0) * 1000,
       );
@@ -206,7 +206,7 @@ export class GameClient {
     });
     net.listen('dodge', () => {
       impacts.shake(0.5);
-      const { x, y, z, vx, vy, vz, kind } = this.pred.view;
+      const { x, y, z, vx, vy, vz, kind } = this.predictor.view;
       this.effects.burst('dust', x, y, z, -vx, 0.2 - vy, -vz, 1.3, relativeSize(kind));
     });
     net.listen('aim', () => {
@@ -218,8 +218,8 @@ export class GameClient {
   }
 
   private celebrate(effect: 'heal' | 'done' | 'level') {
-    const { x, y, z, kind } = this.pred.view;
-    if (this.pred.ready) this.effects.burst(effect, x, y, z, 0, 1, 0, 1, relativeSize(kind));
+    const { x, y, z, kind } = this.predictor.view;
+    if (this.predictor.ready) this.effects.burst(effect, x, y, z, 0, 1, 0, 1, relativeSize(kind));
   }
 
   // ---- state ----
@@ -235,7 +235,7 @@ export class GameClient {
   /** Enters a new body. The server decides in which direction it looks. */
   start(yaw = 0) {
     this.joined = true;
-    this.pred.reset();
+    this.predictor.reset();
     this.cam.snap();
     this.others.clear();
     this.own.reset();
@@ -249,7 +249,7 @@ export class GameClient {
   stop() {
     this.joined = false;
     this.input.enabled = false;
-    this.pred.reset();
+    this.predictor.reset();
   }
 
   /** Place of a point of the world on the screen in CSS pixels, or null. */
@@ -291,21 +291,21 @@ export class GameClient {
   // ---- frame ----
 
   frame(dt: number) {
-    const { net, pred, input, crew, scene, world, others } = this;
+    const { net, predictor, input, crew, scene, world, others } = this;
     this.time += dt;
     input.poll(dt);
-    if (pred.ready) this.turnView(pred.body, dt);
-    net.stats(performance.now());
+    if (predictor.ready) this.turnView(predictor.body, dt);
+    net.measure(performance.now());
     this.watchDash();
     this.movePlayer(dt);
 
-    const player = pred.view;
+    const player = predictor.view;
     const { self } = net;
     const inside = Math.max(world.inHive(player.x, player.y, player.z), world.inNest(player.x, player.y, player.z));
     this.vision += ((this.visionOn ? 1 : 0) - this.vision) * damp(6, dt);
     scene.tick(dt, net.now(), this.weather, inside);
     this.resizeCanvas();
-    if (pred.ready && dt > 0) this.measureMotion(player, dt);
+    if (predictor.ready && dt > 0) this.measureMotion(player, dt);
 
     const weakness = self && player.mode !== Mode.dead ? clamp((LOW_HEALTH - self.hp) / 32) : 0;
     const beat = this.heartbeat(dt, weakness);
@@ -316,7 +316,7 @@ export class GameClient {
     this.own.passTime(dt);
     scene.critters.begin(dt);
     if (self) this.updateAids(self, player, inside, dt);
-    if (self && pred.ready) this.own.add(self, player, this.motion, inside, dt);
+    if (self && predictor.ready) this.own.add(self, player, this.motion, inside, dt);
     this.effects.tick(dt, scene.wind, (x, z) => world.height(x, z));
     others.update(dt);
     others.addAnimals(dt);
@@ -348,23 +348,29 @@ export class GameClient {
     if (input.lean) input.yaw -= input.lean * dt * (body.mode === Mode.fly ? 1 : smooth(0.6, 0.92, body.ny));
     const { follow } = settings;
     const speed = Math.hypot(body.vx, body.vz);
-    const isFollowing = follow > 0 && body.mode === Mode.fly && input.lookT > 0.5 && speed > MIN_FOLLOW_SPEED;
+    const isFollowing =
+      follow > 0 && body.mode === Mode.fly && input.secondsSinceLook > 0.5 && speed > MIN_FOLLOW_SPEED;
     if (!isFollowing) return;
     const turn = wrapPi(Math.atan2(-body.vx, -body.vz) - input.yaw);
     if (!(Math.abs(turn) < 2)) return;
     input.yaw = wrapPi(
       input.yaw +
-        Math.sin(turn) * follow * 1.5 * dt * smooth(MIN_FOLLOW_SPEED, 40, speed) * smooth(0.5, 1.1, input.lookT),
+        Math.sin(turn) *
+          follow *
+          1.5 *
+          dt *
+          smooth(MIN_FOLLOW_SPEED, 40, speed) *
+          smooth(0.5, 1.1, input.secondsSinceLook),
     );
   }
 
   private watchDash() {
-    const { pred, effects, cam } = this;
-    const dash = pred.ready ? pred.body.dash : 0;
+    const { predictor, effects, cam } = this;
+    const dash = predictor.ready ? predictor.body.dash : 0;
     if (dash > this.lastDash + DASH_START_RISE && this.joined) {
-      const { x, y, z, vx, vy, vz } = pred.body;
+      const { x, y, z, vx, vy, vz } = predictor.body;
       this.onDash();
-      effects.burst('dust', x, y, z, -vx, -vy, -vz, 0.8, relativeSize(pred.view.kind));
+      effects.burst('dust', x, y, z, -vx, -vy, -vz, 0.8, relativeSize(predictor.view.kind));
       if (this.shakeOn) cam.punch(0, 0, -0.7);
     }
     this.lastDash = dash;
@@ -372,16 +378,16 @@ export class GameClient {
 
   private movePlayer(dt: number) {
     if (!this.joined) return;
-    const { pred, input, assist, net } = this;
-    if (pred.ready) assist.update(dt, pred.body);
+    const { predictor, input, assist, net } = this;
+    if (predictor.ready) assist.update(dt, predictor.body);
     const readInput = () => {
-      const { body } = pred;
-      const up = (input.btn & Btn.up ? 1 : 0) - (input.btn & Btn.down ? 1 : 0);
-      wishFrom(body, input.fwd, input.right, up, input.yaw, input.pitch, wish);
-      const btn = assist.steer(wish, input.btn, body, dt);
+      const { body } = predictor;
+      const up = (input.buttons & Button.up ? 1 : 0) - (input.buttons & Button.down ? 1 : 0);
+      wishFrom(body, input.forward, input.right, up, input.yaw, input.pitch, wish);
+      const btn = assist.steer(wish, input.buttons, body, dt);
       return { wx: wish[0]!, wy: wish[1]!, wz: wish[2]!, yaw: input.yaw, pitch: input.pitch, btn };
     };
-    pred.update(dt, readInput, (step: NetInput) => net.input(step));
+    predictor.update(dt, readInput, (step: NetInput) => net.input(step));
   }
 
   private measureMotion({ x, y, z }: Body, dt: number) {
@@ -398,14 +404,14 @@ export class GameClient {
     const { canvas, view } = this;
     view.w = canvas.clientWidth || innerWidth;
     view.h = canvas.clientHeight || innerHeight;
-    const pixelRatio = Math.min(devicePixelRatio, this.q.dpr) * this.gov.scale * this.res;
+    const pixelRatio = Math.min(devicePixelRatio, this.quality.dpr) * this.resolutionGovernor.scale * this.res;
     const width = Math.round(view.w * pixelRatio);
     const height = Math.round(view.h * pixelRatio);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
     }
-    this.pipe.resize(width, height);
+    this.pipeline.resize(width, height);
   }
 
   private moveCamera(player: Body, inside: number, dt: number) {
@@ -422,8 +428,8 @@ export class GameClient {
     const { scene, guide } = this;
     guide.update(dt, player, inside > 0.5, self);
     this.threats.update(dt);
-    scene.comb.want = (inside > 0.5 && guide.step?.want) || [-1, 0, 0, -1];
-    scene.comb.sel = CELL_HINTS.has(self.hint) ? self.hintRef : -1;
+    scene.comb.wantedCell = (inside > 0.5 && guide.step?.wantedCells) || [-1, 0, 0, -1];
+    scene.comb.selectedCell = CELL_HINTS.has(self.hint) ? self.hintTarget : -1;
     const isInWeb = (self.flags & Flag.web) !== 0 && player.mode === Mode.held;
     if (isInWeb) scene.critters.pull = [player.x, player.y, player.z, 1];
   }
@@ -438,9 +444,9 @@ export class GameClient {
       ambient.inside(dt, this.time, player, nearby, scene.combBytes);
     }
     if (inside < 0.9) {
-      const { season } = scene.cal;
+      const { season } = scene.calendar;
       const isWinter = season < 0.15 || season > 2.85;
-      const activity = clamp((1 - scene.at.night * 1.6) * (1 - scene.wx.rain * 2) * (isWinter ? 0 : 1));
+      const activity = clamp((1 - scene.atmosphere.night * 1.6) * (1 - scene.weather.rain * 2) * (isWinter ? 0 : 1));
       ambient.outside(dt, this.time, activity, this.cam.cam.pos);
     }
   }
@@ -474,17 +480,17 @@ export class GameClient {
   }
 
   private render(player: Body, dt: number) {
-    const { scene, crew, pipe, effects } = this;
+    const { scene, crew, pipeline, effects } = this;
     const { cam } = this.cam;
-    const uniforms = scene.u;
+    const uniforms = scene.uniforms;
     const focus = new V3(player.x, player.y, player.z);
-    uniforms.uShadowMap = pipe.shadowTex;
+    uniforms.uShadowMap = pipeline.shadowTex;
     const size = (MOVE[player.kind] ?? MOVE[0]!).scale / 0.4;
     const [push, width] = grassGap(player.mode);
     scene.prepare(cam, focus, size, push * size, width * size, this.canvas.height, dt);
-    pipe.render(
+    pipeline.render(
       cam,
-      scene.at,
+      scene.atmosphere,
       focus,
       this.time,
       scene.wind,
@@ -505,7 +511,7 @@ export class GameClient {
         },
       },
       this.fx,
-      scene.wx.rain,
+      scene.weather.rain,
     );
   }
 

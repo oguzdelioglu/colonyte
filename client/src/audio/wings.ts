@@ -46,7 +46,7 @@ export class Wings {
 
   update(time: number, game: GameClient) {
     const self = game.self!;
-    this.updateOwn(time, game.pred.view, self.kind === Kind.hornet, self.act);
+    this.updateOwn(time, game.predictor.view, self.kind === Kind.hornet, self.act);
     this.updateOthers(time, game);
   }
 
@@ -79,7 +79,7 @@ export class Wings {
     for (const [id, remote] of game.net.remotes) {
       const state = game.seen(id);
       if (!state || !hasMovingWings(remote, state)) continue;
-      const wings = hear(id, remote, state, game.pred.view, game.input.yaw, time);
+      const wings = hear(id, remote, state, game.predictor.view, game.input.yaw, time);
       if (wings) heard.push(wings);
     }
     heard.sort((a, b) => b.weight - a.weight);

@@ -3,7 +3,7 @@
 import { type Quality, tune } from '../engine/quality.ts';
 import type { ChaseCam } from '../game/camera.ts';
 import type { GameClient } from '../game/game.ts';
-import { show } from '../ui/dom.ts';
+import { setVisible } from '../ui/dom.ts';
 import { change, DIST, settings } from '../ui/store.ts';
 import { palette } from '../world/effects.ts';
 import { meterElement } from './page.ts';
@@ -22,9 +22,9 @@ export function applySettings(game: GameClient, baseQuality: Quality, quality: Q
   game.fx.bloom = settings.bloom;
   game.fx.light = settings.light;
   palette(settings.cb);
-  if (!settings.auto) game.gov.scale = 1;
-  game.gov.target = settings.fps ? Math.max(DEFAULT_FRAME_MS, 1000 / settings.fps) : DEFAULT_FRAME_MS;
-  show(meterElement, settings.meter);
+  if (!settings.auto) game.resolutionGovernor.scale = 1;
+  game.resolutionGovernor.target = settings.fps ? Math.max(DEFAULT_FRAME_MS, 1000 / settings.fps) : DEFAULT_FRAME_MS;
+  setVisible(meterElement, settings.meter);
   applyQuality(game, tune(baseQuality, settings), quality);
 }
 
@@ -45,7 +45,7 @@ function applyQuality(game: GameClient, wanted: Quality, current: Quality) {
   current.dof = wanted.dof;
   current.cascades = wanted.cascades;
   current.shadow = wanted.shadow;
-  game.pipe.setQuality(current);
+  game.pipeline.setQuality(current);
 }
 
 /** factor 0: goes to the next step, after the last one back to the first. */

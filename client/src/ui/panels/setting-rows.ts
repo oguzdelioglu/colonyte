@@ -1,7 +1,7 @@
 // The rows of the settings window: slider, switch and a choice of a few values.
 import { type MessageKey, t } from '../../i18n/index.ts';
-import { h, text } from '../dom.ts';
-import { BASE, change, RANGE, type Settings, settings } from '../store.ts';
+import { createElement, setText } from '../dom.ts';
+import { change, DEFAULT_SETTINGS, RANGE, type Settings, settings } from '../store.ts';
 
 type KeysOfType<Value> = {
   [Key in keyof Settings]: Settings[Key] extends Value ? Key : never;
@@ -13,9 +13,9 @@ export type BooleanSetting = KeysOfType<boolean>;
 const ZERO_SNAP = 0.05;
 
 export const settingLabel = (name: MessageKey, note?: MessageKey) =>
-  h('span', '', {}, t(name), note ? h('small', '', {}, t(note)) : null);
+  createElement('span', '', {}, t(name), note ? createElement('small', '', {}, t(note)) : null);
 
-export const subheading = (key: MessageKey) => h('h3', '', {}, t(key));
+export const subheading = (key: MessageKey) => createElement('h3', '', {}, t(key));
 
 interface Slider {
   setting: NumberSetting;
@@ -28,12 +28,12 @@ interface Slider {
 export function sliderRow(name: MessageKey, { setting, format, note, onChange }: Slider): HTMLElement {
   const [min, max] = RANGE[setting]!;
   const hasZeroInMiddle = min < 0;
-  const output = h('output', '', {}, format(settings[setting]));
+  const output = createElement('output', '', {}, format(settings[setting]));
   const show = (value: number) => {
     input.style.setProperty('--v', `${((value - min) / (max - min)) * 100}%`);
-    text(output, format(value));
+    setText(output, format(value));
   };
-  const input: HTMLInputElement = h('input', hasZeroInMiddle ? 'mid' : '', {
+  const input: HTMLInputElement = createElement('input', hasZeroInMiddle ? 'mid' : '', {
     type: 'range',
     min,
     max,
@@ -48,12 +48,12 @@ export function sliderRow(name: MessageKey, { setting, format, note, onChange }:
       onChange();
     },
     ondblclick: () => {
-      input.value = String(BASE[setting]);
+      input.value = String(DEFAULT_SETTINGS[setting]);
       input.dispatchEvent(new Event('input'));
     },
   });
   show(settings[setting]);
-  return h('div', 'set sl', {}, settingLabel(name, note), output, input);
+  return createElement('div', 'set sl', {}, settingLabel(name, note), output, input);
 }
 
 interface Switch {
@@ -63,7 +63,7 @@ interface Switch {
 }
 
 export function switchRow(name: MessageKey, { isOn, set, note }: Switch): HTMLElement {
-  const button: HTMLButtonElement = h('button', 'sw', {
+  const button: HTMLButtonElement = createElement('button', 'sw', {
     type: 'button',
     role: 'switch',
     'aria-checked': String(isOn()),
@@ -74,7 +74,7 @@ export function switchRow(name: MessageKey, { isOn, set, note }: Switch): HTMLEl
       set(next);
     },
   });
-  return h('div', 'set', {}, settingLabel(name, note), button);
+  return createElement('div', 'set', {}, settingLabel(name, note), button);
 }
 
 /** A switch for a setting that is on or off. */
@@ -96,13 +96,13 @@ export function choiceRow<Value extends string | number>(
       onSelect(value);
     };
     const attributes = { type: 'button', role: 'radio', 'aria-checked': String(value === selected), onclick: select };
-    return h('button', '', attributes, label);
+    return createElement('button', '', attributes, label);
   });
-  return h(
+  return createElement(
     'div',
     `set${options.length > 2 ? ' wide' : ''}`,
     {},
     settingLabel(name),
-    h('div', 'seg', { role: 'radiogroup', 'aria-label': t(name) }, ...buttons),
+    createElement('div', 'seg', { role: 'radiogroup', 'aria-label': t(name) }, ...buttons),
   );
 }

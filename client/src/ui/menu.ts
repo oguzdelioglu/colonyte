@@ -6,7 +6,7 @@ import type { Peek, Session } from '../game/session.ts';
 import { jobName, language, languageInfo, type MessageKey, setLanguage, t } from '../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
 import { REPO } from '../links.ts';
-import { h, icon, logo, show, text } from './dom.ts';
+import { createElement, icon, logo, setText, setVisible } from './dom.ts';
 import { recoverSheet, settingsSheet } from './panels.ts';
 import { SEASONS } from './seasons.ts';
 
@@ -23,7 +23,7 @@ const CLOSE_MS = 520;
 const nextLanguage = () => LANGUAGE_CODES[(LANGUAGE_CODES.indexOf(language()) + 1) % LANGUAGE_CODES.length]!;
 
 export class Menu {
-  root = h('div', '', { id: 'menu' });
+  root = createElement('div', '', { id: 'menu' });
   /** 0: bee, 1: hornet. */
   side = BEE;
   /** Whether the models are ready. */
@@ -35,7 +35,7 @@ export class Menu {
   onTap: () => void = () => {};
 
   private readonly session: Session;
-  private readonly nameInput = h('input', '', {
+  private readonly nameInput = createElement('input', '', {
     maxlength: 16,
     autocomplete: 'off',
     autocapitalize: 'words',
@@ -43,14 +43,14 @@ export class Menu {
     enterkeyhint: 'go',
     id: 'name',
   });
-  private readonly playButton = h('button', 'btn go', { type: 'submit' });
-  private readonly note = h('p', 'm-note', { role: 'status' });
+  private readonly playButton = createElement('button', 'btn go', { type: 'submit' });
+  private readonly note = createElement('p', 'm-note', { role: 'status' });
   /** What awaits the player: a saved bee or hornet, or the next life. */
-  private readonly savedLife = h('p', 'm-saved');
+  private readonly savedLife = createElement('p', 'm-saved');
   /** Season, population and players right now. */
-  private readonly worldState = h('span', 'now');
+  private readonly worldState = createElement('span', 'now');
   private readonly sideButtons: HTMLButtonElement[] = [];
-  private readonly hornetSpots = h('em');
+  private readonly hornetSpots = createElement('em');
   private title!: HTMLElement;
   /** Progress of loading, 0..1. */
   private loaded = 0;
@@ -72,7 +72,7 @@ export class Menu {
   /** Runs again when the language changes. */
   build() {
     this.nameInput.placeholder = t('menu.namePlaceholder');
-    this.title = h('h1', '', {});
+    this.title = createElement('h1', '', {});
     this.title.innerHTML = logo();
     this.root.replaceChildren(this.createTopBar(), this.createMain(), this.createFooter());
     this.choose(this.side, true);
@@ -90,17 +90,17 @@ export class Menu {
       this.onTap();
       settingsSheet();
     };
-    return h(
+    return createElement(
       'div',
       'm-top',
       {},
-      h(
+      createElement(
         'button',
         'btn quiet',
         { type: 'button', 'aria-label': t('pause.language'), onclick: changeLanguage },
         LANGUAGES[next].name,
       ),
-      h(
+      createElement(
         'button',
         'btn quiet',
         { type: 'button', 'aria-label': t('pause.settings'), onclick: openSettings },
@@ -110,20 +110,26 @@ export class Menu {
   }
 
   private createMain(): HTMLElement {
-    return h(
+    return createElement(
       'main',
       'm-main',
       {},
       this.title,
-      h('p', 'm-tag', {}, t('menu.tagline')),
-      h('p', 'm-intro', {}, t('menu.intro')),
+      createElement('p', 'm-tag', {}, t('menu.tagline')),
+      createElement('p', 'm-intro', {}, t('menu.intro')),
       this.createForm(),
-      h(
+      createElement(
         'a',
         'm-guide',
         { href: languageInfo().guidePath },
         icon('book'),
-        h('span', '', {}, h('b', '', {}, t('menu.guide')), h('small', '', {}, t('menu.guideNote'))),
+        createElement(
+          'span',
+          '',
+          {},
+          createElement('b', '', {}, t('menu.guide')),
+          createElement('small', '', {}, t('menu.guideNote')),
+        ),
       ),
     );
   }
@@ -133,12 +139,12 @@ export class Menu {
       event.preventDefault();
       this.submit();
     };
-    return h(
+    return createElement(
       'form',
       'm-form',
       { onsubmit },
-      h('label', 'field', {}, h('span', '', {}, t('menu.nameLabel')), this.nameInput),
-      h(
+      createElement('label', 'field', {}, createElement('span', '', {}, t('menu.nameLabel')), this.nameInput),
+      createElement(
         'div',
         'pick',
         { role: 'radiogroup', 'aria-label': t('menu.chooseSide') },
@@ -146,17 +152,17 @@ export class Menu {
         this.createSideButton(HORNET, 'menu.hornet', 'menu.hornetNote', this.hornetSpots),
       ),
       this.note,
-      h('div', 'm-go', {}, this.playButton, this.savedLife),
+      createElement('div', 'm-go', {}, this.playButton, this.savedLife),
     );
   }
 
   private createSideButton(side: number, name: MessageKey, note: MessageKey, extra: Node | null) {
-    const button = h(
+    const button = createElement(
       'button',
       'side',
       { type: 'button', role: 'radio', 'data-k': side, onclick: () => this.choose(side) },
-      h('b', '', {}, t(name)),
-      h('span', '', {}, t(note)),
+      createElement('b', '', {}, t(name)),
+      createElement('span', '', {}, t(note)),
       extra,
     );
     this.sideButtons[side] = button;
@@ -168,13 +174,19 @@ export class Menu {
       this.onTap();
       recoverSheet(this.session);
     };
-    return h(
+    return createElement(
       'footer',
       'm-foot',
       {},
       this.worldState,
-      h('a', 'link src', { href: REPO, target: '_blank', rel: 'noopener' }, icon('github'), t('menu.source')),
-      h('button', 'link', { type: 'button', onclick: recover }, t('pause.recover')),
+      createElement(
+        'a',
+        'link src',
+        { href: REPO, target: '_blank', rel: 'noopener' },
+        icon('github'),
+        t('menu.source'),
+      ),
+      createElement('button', 'link', { type: 'button', onclick: recover }, t('pause.recover')),
     );
   }
 
@@ -200,7 +212,7 @@ export class Menu {
   private updatePlayButton() {
     this.playButton.classList.toggle('wait', !this.ready || this.busy);
     this.playButton.style.setProperty('--p', this.busy ? '100%' : `${Math.round(this.loaded * 100)}%`);
-    text(this.playButton, this.playButtonText());
+    setText(this.playButton, this.playButtonText());
   }
 
   private playButtonText(): string {
@@ -220,7 +232,7 @@ export class Menu {
   /** Shows a message under the form. */
   say(message: string, bad = false) {
     this.note.className = `m-note${bad ? ' err' : ''}`;
-    text(this.note, message);
+    setText(this.note, message);
   }
 
   submit() {
@@ -272,7 +284,7 @@ export class Menu {
     this.sideButtons[HORNET]?.setAttribute('aria-disabled', String(this.isHornetSideFull()));
     const savedLife = this.savedLifeText(peek?.me ?? null);
     this.savedLife.textContent = savedLife;
-    show(this.savedLife, !!savedLife);
+    setVisible(this.savedLife, !!savedLife);
     if (peek) this.updateWorldState(peek);
     if (status === 'offline') this.say(t('menu.serverUnreachable'), true);
     else if (this.note.textContent === t('menu.serverUnreachable')) this.say('');
@@ -295,21 +307,21 @@ export class Menu {
     const bees = t('status.bees', { n: peek.col.pop });
     this.worldState.replaceChildren(
       icon(SEASON_ICONS[season]!),
-      h('span', '', {}, `${t(SEASONS[season]!)} · ${bees} · ${players}`),
+      createElement('span', '', {}, `${t(SEASONS[season]!)} · ${bees} · ${players}`),
     );
   }
 
   open() {
     this.busy = false;
     this.root.classList.remove('out');
-    show(this.root, true);
+    setVisible(this.root, true);
     this.updatePlayButton();
   }
 
   close() {
     this.root.classList.add('out');
     setTimeout(() => {
-      if (this.root.classList.contains('out')) show(this.root, false);
+      if (this.root.classList.contains('out')) setVisible(this.root, false);
     }, CLOSE_MS);
   }
 

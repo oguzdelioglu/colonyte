@@ -1,7 +1,7 @@
 // The guard: keeps watch at the entrance of the hive.
 import { Act, Mode } from '../../shared/actions.ts';
-import { Btn } from '../../shared/constants.ts';
-import { HIVE, Surf } from '../../shared/world.ts';
+import { Button } from '../../shared/constants.ts';
+import { HIVE, Surface } from '../../shared/world.ts';
 import type { Brain } from './brain.ts';
 import { sleepOrShiver } from './house.ts';
 
@@ -16,7 +16,7 @@ export function guardEntrance(brain: Brain, isBadWeather: boolean) {
     return;
   }
   if (bee.act === Act.sleep) bee.setAct(Act.none);
-  if (brain.home && body.z < HIVE.z + 58 && body.tag !== Surf.fungus) {
+  if (brain.home && body.z < HIVE.z + 58 && body.tag !== Surface.fungus) {
     brain.leaveHive();
     return;
   }
@@ -37,7 +37,7 @@ export function guardEntrance(brain: Brain, isBadWeather: boolean) {
 function goOffDuty(brain: Brain) {
   const { game, entity: bee } = brain;
   const { body } = bee;
-  if (body.mode !== Mode.walk || body.tag !== Surf.comb) {
+  if (body.mode !== Mode.walk || body.tag !== Surface.comb) {
     brain.landOnComb(brain.side, game.world.hiveY - 2, HIVE.z + 12);
     return;
   }
@@ -58,7 +58,7 @@ function flyToPost(brain: Brain) {
   const x = HIVE.x + Math.cos(angle) * (7 + (id % 4));
   const z = HIVE.z + 66 + Math.abs(Math.sin(angle)) * 5;
   brain.fly(x, entranceY + 1.5, z, 1, Math.abs(body.z - z) > 40, 5);
-  if (Math.hypot(body.x - x, body.y - entranceY, body.z - z) < 5) input.btn = Btn.use;
+  if (Math.hypot(body.x - x, body.y - entranceY, body.z - z) < 5) input.btn = Button.use;
 }
 
 function actOnWatch(brain: Brain) {

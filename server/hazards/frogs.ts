@@ -41,10 +41,10 @@ export interface Frog {
 export function spawnFrogs(game: Game): Frog[] {
   const frogs: Frog[] = [];
   for (let i = 0; i < FROG_COUNT; i++) {
-    const e = game.spawn(Kind.frog);
-    e.body.mode = Mode.walk;
+    const animal = game.spawn(Kind.frog);
+    animal.body.mode = Mode.walk;
     const frog: Frog = {
-      animal: e,
+      animal,
       aim: 0,
       target: null,
       cooldown: 3,

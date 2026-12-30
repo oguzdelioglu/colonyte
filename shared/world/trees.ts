@@ -48,4 +48,4 @@ export const oakRadius = (y: number) => oakTaper(y) + 30 * Math.exp(-Math.max(y,
 export const treeRadius = (r: number, h: number, y: number) =>
   r * (1 - 0.55 * clamp(y / h)) + r * 0.55 * Math.exp(-Math.max(y, -6) / 11);
 /** Radius of a branch at one of its points. */
-export const limbR = (limb: Limb, point: number) => limb.r * lerp(1, 0.12, point / (limb.pts.length - 1));
+export const limbRadius = (limb: Limb, point: number) => limb.r * lerp(1, 0.12, point / (limb.pts.length - 1));

@@ -74,10 +74,10 @@ function installHelpers() {
     season = 1.3,
     index = 7,
   ) => {
-    const flower = game.world.flowers.filter((candidate: any) => candidate.sp === species)[index];
+    const flower = game.world.flowers.filter((candidate: any) => candidate.species === species)[index];
     game.scene.force = { day: 0.42, season };
     page.tp(flower.x + dx, flower.y + dy, flower.z + dz, yaw, pitch);
-    return [flower.x, flower.y, flower.z, flower.r].map((value) => Number(value.toFixed(1)));
+    return [flower.x, flower.y, flower.z, flower.radius].map((value) => Number(value.toFixed(1)));
   };
 }
 

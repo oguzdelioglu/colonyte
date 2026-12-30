@@ -1,5 +1,5 @@
 // The gamepad: both sticks and all buttons, in the order of the "standard" mapping of the browsers.
-import { Btn } from '../../../shared/constants.ts';
+import { Button } from '../../../shared/constants.ts';
 
 const STICK_DEAD_ZONE = 0.14;
 /** The right stick is slow around the centre and fast at its edge. */
@@ -7,16 +7,16 @@ const LOOK_EXPONENT = 1.7;
 
 /** Button of the pad that sets the bit. Two buttons can do the same. */
 const BUTTON_BITS: readonly (readonly [button: number, bit: number])[] = [
-  [0, Btn.up],
-  [1, Btn.down],
-  [2, Btn.use],
-  [3, Btn.dance],
-  [4, Btn.dash],
-  [5, Btn.sprint],
-  [6, Btn.guard],
-  [7, Btn.attack],
-  [10, Btn.sprint],
-  [13, Btn.warm],
+  [0, Button.up],
+  [1, Button.down],
+  [2, Button.use],
+  [3, Button.dance],
+  [4, Button.dash],
+  [5, Button.sprint],
+  [6, Button.guard],
+  [7, Button.attack],
+  [10, Button.sprint],
+  [13, Button.warm],
 ];
 const ZOOM_BUTTON = 11;
 

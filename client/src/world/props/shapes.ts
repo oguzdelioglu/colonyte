@@ -1,5 +1,5 @@
 // Basic shapes from which the solid things are put together.
-import { clamp, lerp, smooth, TAU, vnoise } from '../../../../shared/rng.ts';
+import { clamp, lerp, smoothStep, TAU, valueNoise } from '../../../../shared/rng.ts';
 import type { SolidBuilder, Vec3 } from './mesh-builder.ts';
 
 /** How much darker a groove gets per unit of depth. */
@@ -194,7 +194,7 @@ export function addEllipsoid(builder: SolidBuilder, body: Ellipsoid) {
   const bump = (column: number, height: number) => {
     // the last column lies on the first one
     const angle = ((column % columns) / columns) * TAU;
-    const noise = vnoise(Math.cos(angle) * 2 + 9, height * 2 + Math.sin(angle) * 2 + 9, noiseSeed);
+    const noise = valueNoise(Math.cos(angle) * 2 + 9, height * 2 + Math.sin(angle) * 2 + 9, noiseSeed);
     return roughness * (noise - 0.7);
   };
   const vertexAt = (column: number, row: number) => {
@@ -214,7 +214,7 @@ export function addEllipsoid(builder: SolidBuilder, body: Ellipsoid) {
     return builder.addVertex({
       position: [center[0] + cos * x + sin * z, center[1] + y, center[2] - sin * x + cos * z],
       normal: [cos * nx + sin * nz, ny, -sin * nx + cos * nz],
-      openness: 0.55 + 0.45 * smooth(-0.6, 0.4, unitY),
+      openness: 0.55 + 0.45 * smoothStep(-0.6, 0.4, unitY),
       pattern: [x, patternY, z],
       material,
       seed,

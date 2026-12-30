@@ -37,10 +37,10 @@ export function gatherNectar(step: WorkStep) {
 
 /** The site grows as long as the bee stays with the same species in the same area. */
 function rememberSite({ world }: Game, entity: Entity, flowerId: number, amount: number) {
-  const { x, z, sp } = world.flowers[flowerId]!;
+  const { x, z, species } = world.flowers[flowerId]!;
   const { site } = entity;
-  const isSameSite = site && site.sp === sp && Math.hypot(site.x - x, site.z - z) < SITE_RADIUS;
-  entity.site = { x, z, sp, q: (isSameSite ? site.q : 0) + amount };
+  const isSameSite = site && site.sp === species && Math.hypot(site.x - x, site.z - z) < SITE_RADIUS;
+  entity.site = { x, z, sp: species, q: (isSameSite ? site.q : 0) + amount };
 }
 
 export function gatherPollen(step: WorkStep) {
@@ -54,7 +54,7 @@ export function gatherPollen(step: WorkStep) {
 /** Pollen clings to the hair and is combed into the baskets, which show the colour of the species that filled them. */
 function collectPollen(game: Game, entity: Entity, flowerId: number, seconds: number) {
   if (entity.pollen >= 1 || entity.resin > 0) return;
-  const species = game.world.flowers[flowerId]!.sp;
+  const species = game.world.flowers[flowerId]!.species;
   const wanted = Math.min(0.6 * seconds * entity.skill('forager'), (1 - entity.pollen) * BASKET);
   const amount = game.flora.gather(flowerId, wanted);
   if (amount <= 0) return;
@@ -70,10 +70,10 @@ function collectPollen(game: Game, entity: Entity, flowerId: number, seconds: nu
 function visitFlower(game: Game, entity: Entity, flowerId: number) {
   if (entity.lastFlower === flowerId) return;
   entity.lastFlower = flowerId;
-  const { zone, sp } = game.world.flowers[flowerId]!;
+  const { zone, species } = game.world.flowers[flowerId]!;
   game.count(entity, 'flowers', 1);
   if (entity.duty?.k === 'field' && zone === entity.duty.zone) unique(game, entity, 'field', flowerId);
-  unique(game, entity, 'taste', sp);
+  unique(game, entity, 'taste', species);
 }
 
 /** Water for the hive, which also refreshes the bee. */

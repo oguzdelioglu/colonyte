@@ -1,5 +1,5 @@
 // Short messages that come and go by themselves.
-import { h, type IconName, icon, text } from '../dom.ts';
+import { createElement, type IconName, icon, setText } from '../dom.ts';
 
 const MAX_TOASTS = 3;
 const FADE_MS = 420;
@@ -15,7 +15,7 @@ interface ToastOptions {
 const isLeaving = (toast: Element) => toast.classList.contains('bye');
 
 export class Toasts {
-  readonly root = h('div', 'toasts', { role: 'status', 'aria-live': 'polite' });
+  readonly root = createElement('div', 'toasts', { role: 'status', 'aria-live': 'polite' });
   /** Messages are dropped while the HUD is hidden. */
   isEnabled = false;
 
@@ -23,10 +23,16 @@ export class Toasts {
     if (!this.isEnabled) return;
     const existing = key ? this.find(key) : undefined;
     if (existing) {
-      text(existing.lastElementChild as HTMLElement, message);
+      setText(existing.lastElementChild as HTMLElement, message);
       return;
     }
-    const toast = h('div', `toast ${tone}`, { 'data-k': key }, icon(symbol), h('span', '', {}, message));
+    const toast = createElement(
+      'div',
+      `toast ${tone}`,
+      { 'data-k': key },
+      icon(symbol),
+      createElement('span', '', {}, message),
+    );
     this.root.append(toast);
     setTimeout(() => {
       toast.classList.add('bye');

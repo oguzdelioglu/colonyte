@@ -1,7 +1,7 @@
 // How bees react to hornets: answering an alarm, joining the ball of bees around the hornet, or fleeing into the hive.
 import { Mode } from '../../shared/actions.ts';
-import { BALL, Btn } from '../../shared/constants.ts';
-import { HIVE, Surf } from '../../shared/world.ts';
+import { BALL, Button } from '../../shared/constants.ts';
+import { HIVE, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Brain } from './brain.ts';
 
@@ -66,7 +66,7 @@ export function flee(brain: Brain) {
   }
   const [x, y, z] = brain.game.world.gate(20);
   brain.fly(x, y, z, 1);
-  bee.input.btn |= Btn.sprint;
+  bee.input.btn |= Button.sprint;
 }
 
 /** Joins the ball: grabs hold of the hornet and shivers. */
@@ -80,8 +80,8 @@ export function defend(brain: Brain) {
     return;
   }
   if (body.mode === Mode.walk) {
-    if (hornet.distanceSquaredTo(body) < 9) input.btn = Btn.guard;
-    else if (brain.home && body.tag === Surf.comb) brain.leaveHive();
+    if (hornet.distanceSquaredTo(body) < 9) input.btn = Button.guard;
+    else if (brain.home && body.tag === Surface.comb) brain.leaveHive();
     else brain.rise();
     return;
   }
@@ -97,7 +97,7 @@ export function defend(brain: Brain) {
     1,
     hornet.distanceSquaredTo(body) > 900,
   );
-  input.btn = (distance > 9 ? Btn.sprint : 0) | (distance < CLING_DISTANCE ? Btn.guard : 0);
+  input.btn = (distance > 9 ? Button.sprint : 0) | (distance < CLING_DISTANCE ? Button.guard : 0);
   if (distance < CLING_DISTANCE) {
     input.wx = (target.x - body.x) / distance;
     input.wy = (target.y - body.y) / distance;

@@ -1,7 +1,7 @@
 // What the world is made of: solid bodies described by signed distances. Bees can walk on every one of them.
 
 /** Material of a surface. */
-export const Surf = {
+export const Surface = {
   ground: 0,
   flower: 1,
   stone: 2,
@@ -16,7 +16,7 @@ export const Surf = {
   paper: 11,
   fungus: 12,
 } as const;
-export type Surf = (typeof Surf)[keyof typeof Surf];
+export type Surface = (typeof Surface)[keyof typeof Surface];
 
 /** Distance that is farther than any surface. */
 export const FAR = 1e9;
@@ -32,7 +32,7 @@ export class Hit {
   /** Number of the body, -1 for the terrain. */
   prim = -1;
   /** Material, see `Surf`. */
-  tag: number = Surf.ground;
+  tag: number = Surface.ground;
   /** Meaning depends on the material, for example the number of the flower or of the comb. */
   ref = -1;
   copy(other: Hit) {
@@ -52,7 +52,7 @@ export type DistanceFunction = (x: number, y: number, z: number, out: Hit) => vo
 
 /** Measures for the renderer. `type` says which ones there are. */
 // biome-ignore lint/suspicious/noExplicitAny: every type has measures of its own, and the readers select by `type`
-export type Shape3 = { type: string } & Record<string, any>;
+export type DrawMeasures = { type: string } & Record<string, any>;
 
 /** A solid body. */
 export interface Prim {
@@ -66,8 +66,8 @@ export interface Prim {
   y1: number;
   z0: number;
   z1: number;
-  sd: DistanceFunction;
-  draw?: Shape3;
+  distance: DistanceFunction;
+  draw?: DrawMeasures;
   /** A flower out of season: it does not exist for queries. */
   off?: boolean;
 }

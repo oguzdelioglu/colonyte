@@ -1,5 +1,5 @@
 // Garden spider (Araneus), body 1.5 cm.
-import { lerp, smooth, vnoise } from '../../../../shared/rng.ts';
+import { lerp, smoothStep, valueNoise } from '../../../../shared/rng.ts';
 import { completeRig, legPairs, mirrored, mix3, SIDES } from './helpers.ts';
 import { limbs, merge } from './parts.ts';
 import { skinMesh } from './skin-mesh.ts';
@@ -63,12 +63,12 @@ function paintAbdomen(p: Point, n: Point): Paint {
   const x = p[0];
   const z = Math.abs(p[2]);
   const along = (x + 1.2) / 1.05;
-  const noise = vnoise(x * 9 + 40, p[2] * 9 + 40, 3);
-  const leaf = smooth(0.36, 0.24, z + 0.05 * Math.sin(along * 17)) * smooth(-0.1, 0.25, n[1]);
+  const noise = valueNoise(x * 9 + 40, p[2] * 9 + 40, 3);
+  const leaf = smoothStep(0.36, 0.24, z + 0.05 * Math.sin(along * 17)) * smoothStep(-0.1, 0.25, n[1]);
   const spots = CROSS_SPOTS.map(([spotX, spotZ, radius]) =>
-    smooth(radius, radius * 0.45, Math.hypot(x - spotX, z - spotZ)),
+    smoothStep(radius, radius * 0.45, Math.hypot(x - spotX, z - spotZ)),
   );
-  const cross = Math.max(...spots) * smooth(0, 0.3, n[1]);
+  const cross = Math.max(...spots) * smoothStep(0, 0.3, n[1]);
   const base: RGB = [lerp(0.3, 0.42, noise), lerp(0.135, 0.21, noise), lerp(0.045, 0.085, noise)];
   return [...mix3(mix3(base, DARK, leaf * 0.85), CREAM, cross), 0.5];
 }
@@ -78,13 +78,13 @@ function paintBody(p: Point, n: Point, bone: number): Paint {
   if (bone >= SpiderBone.rightFang) return [0.05, 0.022, 0.012, 0.25];
   const isEye = p[0] > 0.44 && p[1] > 0.08;
   if (isEye) return [0.008, 0.007, 0.006, 0.12];
-  return [lerp(0.2, 0.3, vnoise(p[0] * 12 + 9, p[2] * 12 + 9)), 0.13, 0.065, 0.55];
+  return [lerp(0.2, 0.3, valueNoise(p[0] * 12 + 9, p[2] * 12 + 9)), 0.13, 0.065, 0.55];
 }
 
 /** Dark rings at the end of the segments; the foot also gets darker towards its tip. */
 function paintLeg(t: number, segment: number): Paint {
   const isFoot = segment === 2;
-  const ring = smooth(0.62, 0.8, t) * (isFoot ? 0.3 : 1) + (isFoot ? smooth(0.55, 1, t) * 0.7 : 0);
+  const ring = smoothStep(0.62, 0.8, t) * (isFoot ? 0.3 : 1) + (isFoot ? smoothStep(0.55, 1, t) * 0.7 : 0);
   return [lerp(0.44, 0.1, ring), lerp(0.26, 0.045, ring), lerp(0.105, 0.02, ring), 0.5];
 }
 

@@ -5,8 +5,8 @@ import { clamp } from '../engine/math.ts';
 import type { GameClient } from '../game/game.ts';
 import type { Threat, ThreatKind } from '../game/threat.ts';
 import { distance, type MessageKey, t } from '../i18n/index.ts';
-import { CELL, h, type IconName, show, svg, text } from './dom.ts';
-import { type Area, place, type Spot2 } from './place.ts';
+import { CELL, createElement, type IconName, setText, setVisible, svg } from './dom.ts';
+import { type Area, place, type ScreenSpot } from './place.ts';
 import { settings } from './store.ts';
 
 interface FoeLook {
@@ -15,7 +15,7 @@ interface FoeLook {
   /** How far the marker is above the animal. */
   height: number;
 }
-export const FOE: Record<ThreatKind, FoeLook> = {
+export const FOE_LOOKS: Record<ThreatKind, FoeLook> = {
   hornet: { icon: 'hornet', name: 'creatures.hornet', height: 2.2 },
   spider: { icon: 'web', name: 'creatures.spider', height: 1.6 },
   frog: { icon: 'frog', name: 'creatures.frog', height: 5 },
@@ -71,24 +71,24 @@ interface FlyingNumber {
 }
 
 function createPin(kind: ThreatKind): FoePin {
-  const name = h('span', 'l sh');
-  const distanceLabel = h('span', 'fa sh');
-  const health = h('div', 'hb', {}, h('i'));
-  const arrow = h('i', 'ar');
-  const symbol = h('div', 'd');
-  symbol.innerHTML = `${CELL}${svg(FOE[kind].icon)}`;
+  const name = createElement('span', 'l sh');
+  const distanceLabel = createElement('span', 'fa sh');
+  const health = createElement('div', 'hb', {}, createElement('i'));
+  const arrow = createElement('i', 'ar');
+  const symbol = createElement('div', 'd');
+  symbol.innerHTML = `${CELL}${svg(FOE_LOOKS[kind].icon)}`;
   symbol.append(arrow);
-  const root = h('div', '', {}, h('div', '', {}, name, health, symbol, distanceLabel));
+  const root = createElement('div', '', {}, createElement('div', '', {}, name, health, symbol, distanceLabel));
   return { root, name, distance: distanceLabel, health, arrow, className: '', isSeen: false };
 }
 
 export class FoeMarks {
-  root = h('div', 'foes');
+  root = createElement('div', 'foes');
   private readonly game: GameClient;
   private readonly pins = new Map<number, FoePin>();
   private numbers: FlyingNumber[] = [];
   /** The red glow at the edge of the screen. */
-  private readonly glow = h('i', 'peril');
+  private readonly glow = createElement('i', 'peril');
   /** The last enemy hit and the health it has left, 0..1. */
   private lastHit = { id: 0, health: 1, at: -9 };
   private time = 0;
@@ -114,13 +114,13 @@ export class FoeMarks {
     if (health !== undefined) this.lastHit = { id, health: health / 100, at: this.time };
     if (!target) return;
     const endClass = isEnd ? 'kill' : '';
-    this.num(`${damage}`, target.x, target.y + 0.8, target.z, isCritical ? 'crit' : endClass);
+    this.showNumber(`${damage}`, target.x, target.y + 0.8, target.z, isCritical ? 'crit' : endClass);
   }
 
   /** Lets a number fly up from a point in the world. */
-  num(label: string, x: number, y: number, z: number, className = '') {
+  showNumber(label: string, x: number, y: number, z: number, className = '') {
     if (!settings.nums) return;
-    const element = h('b', `num ${className}`, {}, label);
+    const element = createElement('b', `num ${className}`, {}, label);
     this.root.append(element);
     this.numbers.push({ element, x, y, z, age: 0, drift: (Math.random() - 0.5) * 40 });
     if (this.numbers.length > MAX_NUMBERS) this.numbers.shift()!.element.remove();
@@ -146,15 +146,15 @@ export class FoeMarks {
       const isTarget = threat.id === targetId;
       const isAttacking = threat.id === attackerId;
       if (this.isSurplus(threat, isTarget)) continue;
-      if (threat.kind === 'bird' && !threat.hot && threat.d > BIRD_DISTANCE) continue;
-      if (threat.kind === 'frog' && !threat.hot && threat.d > FROG_DISTANCE) continue;
+      if (threat.kind === 'bird' && !threat.isHunting && threat.distance > BIRD_DISTANCE) continue;
+      if (threat.kind === 'frog' && !threat.isHunting && threat.distance > FROG_DISTANCE) continue;
       const keepAtEdge =
         isAttacking ||
-        threat.hot ||
+        threat.isHunting ||
         isTarget ||
-        (threat.kind === 'hornet' && threat.d < HORNET_EDGE_DISTANCE) ||
-        threat.id === game.guide.step?.who;
-      const spot = place(game, area, threat.x, threat.y + FOE[threat.kind].height, threat.z, keepAtEdge);
+        (threat.kind === 'hornet' && threat.distance < HORNET_EDGE_DISTANCE) ||
+        threat.id === game.guide.step?.targetId;
+      const spot = place(game, area, threat.x, threat.y + FOE_LOOKS[threat.kind].height, threat.z, keepAtEdge);
       if (spot) this.updatePin(threat, spot, isTarget, isAttacking);
     }
   }
@@ -168,34 +168,35 @@ export class FoeMarks {
     }
     if (LARGE_KINDS.has(threat.kind)) {
       count.large++;
-      return count.large > MAX_LARGE && !threat.hot;
+      return count.large > MAX_LARGE && !threat.isHunting;
     }
     count.small++;
-    return count.small > MAX_SMALL && !threat.hot;
+    return count.small > MAX_SMALL && !threat.isHunting;
   }
 
-  private updatePin(threat: Threat, spot: Spot2, isTarget: boolean, isAttacking: boolean) {
+  private updatePin(threat: Threat, spot: ScreenSpot, isTarget: boolean, isAttacking: boolean) {
     const pin = this.pinOf(threat);
     const isBee = threat.kind === 'bee';
-    const hasDetails = threat.hot || isTarget || threat.d < DETAIL_DISTANCE;
-    const className = `th ${threat.kind}${isAttacking ? ' aim' : ''}${threat.meek ? ' meek' : ''}${threat.hot ? ' hot' : ''}${isTarget ? ' lock' : ''}${hasDetails ? '' : ' far'}`;
+    const hasDetails = threat.isHunting || isTarget || threat.distance < DETAIL_DISTANCE;
+    const className = `th ${threat.kind}${isAttacking ? ' aim' : ''}${threat.isHarmless ? ' meek' : ''}${threat.isHunting ? ' hot' : ''}${isTarget ? ' lock' : ''}${hasDetails ? '' : ' far'}`;
     if (pin.className !== className) {
       pin.className = className;
       pin.root.className = className;
     }
     pin.root.style.transform = `translate(${spot.x.toFixed(1)}px,${spot.y.toFixed(1)}px)`;
-    show(pin.arrow, spot.ang !== null);
-    if (spot.ang !== null) pin.arrow.style.transform = `rotate(${spot.ang}rad)`;
+    setVisible(pin.arrow, spot.arrowAngle !== null);
+    if (spot.arrowAngle !== null) pin.arrow.style.transform = `rotate(${spot.arrowAngle}rad)`;
 
     const health = this.healthOf(threat);
-    const showHealth = health >= 0 && (isTarget || health < 0.995) && spot.ang === null && threat.d < DETAIL_DISTANCE;
-    show(pin.health, showHealth);
+    const showHealth =
+      health >= 0 && (isTarget || health < 0.995) && spot.arrowAngle === null && threat.distance < DETAIL_DISTANCE;
+    setVisible(pin.health, showHealth);
     if (showHealth) pin.health.style.setProperty('--v', clamp(health).toFixed(3));
 
-    text(pin.name, this.labelOf(threat, isAttacking));
-    show(pin.name, hasDetails && (!isBee || isTarget));
-    text(pin.distance, threat.d > 3 ? distance(threat.d) : '');
-    show(pin.distance, !isBee || isTarget);
+    setText(pin.name, this.labelOf(threat, isAttacking));
+    setVisible(pin.name, hasDetails && (!isBee || isTarget));
+    setText(pin.distance, threat.distance > 3 ? distance(threat.distance) : '');
+    setVisible(pin.distance, !isBee || isTarget);
   }
 
   private pinOf(threat: Threat): FoePin {
@@ -216,8 +217,9 @@ export class FoeMarks {
 
   private labelOf(threat: Threat, isAttacking: boolean): string {
     if (isAttacking) return t('creatures.stalking');
-    if (threat.hot && threat.kind !== 'crab' && threat.kind !== 'ant' && !threat.meek) return t('creatures.hunting');
-    return threat.bot || !threat.name ? t(FOE[threat.kind].name) : threat.name;
+    if (threat.isHunting && threat.kind !== 'crab' && threat.kind !== 'ant' && !threat.isHarmless)
+      return t('creatures.hunting');
+    return threat.bot || !threat.name ? t(FOE_LOOKS[threat.kind].name) : threat.name;
   }
 
   private removeUnseenPins() {
@@ -232,7 +234,7 @@ export class FoeMarks {
   private updateGlow(area: Area, worst: Threat | null) {
     const strength = worst ? this.glowStrength(worst) : 0;
     if (worst && strength > 0.01) {
-      const { view } = this.game.pred;
+      const { view } = this.game.predictor;
       const angle = bearing(worst.x - view.x, worst.z - view.z) + this.game.input.yaw;
       const x = area.w / 2 + Math.sin(angle) * area.w * 0.54;
       const y = area.h / 2 - Math.cos(angle) * area.h * 0.56;
@@ -242,9 +244,9 @@ export class FoeMarks {
   }
 
   private glowStrength(threat: Threat): number {
-    if (!threat.hot) return clamp(1 - threat.d / 120) * 0.42;
+    if (!threat.isHunting) return clamp(1 - threat.distance / 120) * 0.42;
     const pulse = 0.78 + 0.22 * Math.sin(this.time * 9);
-    return clamp(1 - threat.d / 300) * 0.9 * pulse;
+    return clamp(1 - threat.distance / 300) * 0.9 * pulse;
   }
 
   private updateNumbers(dt: number) {

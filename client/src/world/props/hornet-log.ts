@@ -1,7 +1,7 @@
 import { NEST, type World } from '../../../../shared/world.ts';
 import { barkRelief } from './bark.ts';
 import type { MeshDetail } from './detail.ts';
-import { Mat } from './material.ts';
+import { Material } from './material.ts';
 import { SolidBuilder, type Vec3 } from './mesh-builder.ts';
 import { addTurnedBody, type Profile } from './shapes.ts';
 
@@ -28,7 +28,7 @@ export function buildHornetLog(world: World, detail: MeshDetail): SolidBuilder {
     axis,
     profile: outside,
     sides: detail.sides(72),
-    material: Mat.log,
+    material: Material.log,
     seed: 0.4,
     // no bark on the cut ends
     relief: (angle, position, radius) => (radius < outerRadius ? 0 : bark(angle, position, radius)),
@@ -37,6 +37,6 @@ export function buildHornetLog(world: World, detail: MeshDetail): SolidBuilder {
   const inside: Profile = [[halfLength, innerRadius]];
   for (let position = halfLength - 2; position > -halfLength + 9; position -= 5) inside.push([position, innerRadius]);
   inside.push([-halfLength + 6.8, innerRadius - 1], [-halfLength + 6, innerRadius - 3], [-halfLength + 6, 0.1]);
-  addTurnedBody(builder, { origin, axis, profile: inside, sides: detail.sides(44), material: Mat.rot, seed: 0.2 });
+  addTurnedBody(builder, { origin, axis, profile: inside, sides: detail.sides(44), material: Material.rot, seed: 0.2 });
   return builder;
 }

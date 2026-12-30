@@ -3,7 +3,7 @@ import type { Rng } from '../rng.ts';
 import type { World } from '../world.ts';
 import { GARDEN } from './landmarks.ts';
 import { box, cylinder, dish } from './sdf.ts';
-import { Surf } from './surfaces.ts';
+import { Surface } from './surfaces.ts';
 
 const PLANK_REF = 50;
 const SOIL_REF = 1;
@@ -32,7 +32,7 @@ export function addGarden(world: World, random: Rng) {
 function addPlank(world: World, cx: number, cy: number, cz: number, hx: number, hy: number, hz: number) {
   const size = { cx, cy, cz, hx, hy, hz, yaw: 0 };
   const round = Math.min(0.8, hy * 0.4, hx * 0.4, hz * 0.4);
-  world.add(box(Surf.wood, PLANK_REF, { ...size, round }, { type: 'plank', ...size, kind: 0 }));
+  world.add(box(Surface.wood, PLANK_REF, { ...size, round }, { type: 'plank', ...size, kind: 0 }));
 }
 
 function addNorthFence(world: World, ground: number) {
@@ -62,7 +62,7 @@ function addRaisedBed(world: World, x: number, ground: number, z: number) {
   addPlank(world, x - BED.x, plankY, z, BED.plank, 10, BED.z);
   addPlank(world, x + BED.x, plankY, z, BED.plank, 10, BED.z);
   const soil = { cx: x, cy: ground + 6, cz: z, hx: 64, hy: 9, hz: 40 };
-  world.add(box(Surf.ground, SOIL_REF, { ...soil, yaw: 0, round: 1 }, { type: 'soil', ...soil }));
+  world.add(box(Surface.ground, SOIL_REF, { ...soil, yaw: 0, round: 1 }, { type: 'soil', ...soil }));
 }
 
 function addPots(world: World, ground: number, random: Rng) {
@@ -73,7 +73,7 @@ function addPots(world: World, ground: number, random: Rng) {
     const R = random.range(12, 17);
     const hh = R * 0.85;
     const measures = { cx, cy: ground + hh, cz, R, hh };
-    world.add(cylinder(Surf.pot, i, measures, 1.4, { type: 'pot', ...measures, seed: random.next() }));
+    world.add(cylinder(Surface.pot, i, measures, 1.4, { type: 'pot', ...measures, seed: random.next() }));
   }
 }
 
@@ -81,10 +81,10 @@ function addBirdbath(world: World, ground: number) {
   const cx = GARDEN.x + BATH.x;
   const cz = GARDEN.z + BATH.z;
   const stem = { cx, cy: ground + BATH.stemHalfHeight, cz, R: BATH.stemRadius, hh: BATH.stemHalfHeight };
-  world.add(cylinder(Surf.stone, BATH_STEM_REF, stem, 1.5, { type: 'bathstem', ...stem }));
+  world.add(cylinder(Surface.stone, BATH_STEM_REF, stem, 1.5, { type: 'bathstem', ...stem }));
   const cy = ground + 2 * BATH.stemHalfHeight;
   const basin = { cx, cy, cz, nx: 0, ny: 1, nz: 0, radius: BATH.radius, curve: 0.12, halfThickness: 1.4 };
-  world.add(dish(Surf.stone, BATH_REF, basin, { type: 'bath', cx, cy, cz, R: BATH.radius }));
+  world.add(dish(Surface.stone, BATH_REF, basin, { type: 'bath', cx, cy, cz, R: BATH.radius }));
 }
 
 /** The water of the birdbath: [x, y, z, radius]. */

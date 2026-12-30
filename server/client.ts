@@ -3,12 +3,12 @@ import type { WebSocket } from 'ws';
 import {
   INPUT_BYTES,
   Msg,
-  type NetEnt,
+  type NetEntity,
   Reader,
   readInput,
   type SelfState,
   Writer,
-  writeEnt,
+  writeEntity,
   writeSelf,
 } from '../shared/protocol.ts';
 import { HIVE } from '../shared/world.ts';
@@ -56,7 +56,7 @@ export class Client {
   game: Game;
   entity: Entity | null = null;
   /** what the client was last told about each being */
-  known = new Map<number, NetEnt>();
+  known = new Map<number, NetEntity>();
   lang: 'tr' | 'en' = 'en';
   ip: string;
   /** round trip time, ms */
@@ -215,7 +215,7 @@ export class Client {
     for (const { distanceSquared, entity } of visible) {
       const before = this.known.get(entity.id);
       if (before && !isDue(snapshotNumber + entity.id, distanceSquared)) continue;
-      if (writeEnt(writer, entity.net, before)) count++;
+      if (writeEntity(writer, entity.net, before)) count++;
       if (!before) this.known.set(entity.id, { ...entity.net });
     }
     return count;

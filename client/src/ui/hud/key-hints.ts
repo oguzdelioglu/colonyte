@@ -3,7 +3,7 @@ import { Hint, Mode } from '../../../../shared/actions.ts';
 import { Kind } from '../../../../shared/constants.ts';
 import { Flag, type SelfState } from '../../../../shared/protocol.ts';
 import { NO_LESSON, t } from '../../i18n/index.ts';
-import { h, keycap, touch } from '../dom.ts';
+import { createElement, keycap, usesTouch } from '../dom.ts';
 import { hasFlag } from '../player-state.ts';
 import type { HudContext } from './context.ts';
 
@@ -22,7 +22,7 @@ const canAct = (self: SelfState) => self.hp > 0 && self.mode !== Mode.held;
 const canTakeOff = (self: SelfState) => self.mode === Mode.walk && hasFlag(self, Flag.canFly);
 
 export class KeyHints {
-  readonly root = h('div', 'chips');
+  readonly root = createElement('div', 'chips');
   private readonly context: HudContext;
   /** Describes the hints on the screen, to draw them only after a change. */
   private shown = '';
@@ -44,14 +44,14 @@ export class KeyHints {
 
   /** `hasPrompt`: the work key has something to do. */
   update(self: SelfState, isInside: boolean, hasPrompt: boolean) {
-    if (touch()) return;
+    if (usesTouch()) return;
     const hints = canAct(self) ? this.collect(self, isInside, hasPrompt) : [];
     const description = hints.map((hint) => hint.join()).join('|') + isInside;
     if (description === this.shown) return;
     this.shown = description;
     this.root.replaceChildren(
       ...hints.map(([key, label]) => {
-        const element = h('div', 'sh');
+        const element = createElement('div', 'sh');
         element.innerHTML = keycap(key);
         element.append(label);
         return element;
@@ -86,10 +86,10 @@ export class KeyHints {
 
   private addForBee(hints: KeyHint[], self: SelfState) {
     const { foe } = this.context.game.assist;
-    const isNear = !!foe && foe.d < ENEMY_DISTANCE;
+    const isNear = !!foe && foe.distance < ENEMY_DISTANCE;
     if (isNear) hints.push(['attack', t('actions.attack')]);
     if (isNear && foe.kind === 'hornet') hints.push(['guard', t('actions.cling')]);
-    if (isNear && !foe.meek && hasFlag(self, Flag.dash)) hints.push(['dash', t('controls.dash')]);
+    if (isNear && !foe.isHarmless && hasFlag(self, Flag.dash)) hints.push(['dash', t('controls.dash')]);
     if (hasFlag(self, Flag.holding)) hints.push(['guard', t('actions.drop')]);
     else if (!isNear && this.isWoundedNear(self)) hints.push(['guard', t('actions.carry')]);
   }
@@ -101,7 +101,8 @@ export class KeyHints {
       return;
     }
     if (hasFlag(self, Flag.prey)) return;
-    if (foe && foe.d < ENEMY_DISTANCE) hints.push(['guard', t('actions.grabHold')], ['attack', t('actions.bite')]);
+    if (foe && foe.distance < ENEMY_DISTANCE)
+      hints.push(['guard', t('actions.grabHold')], ['attack', t('actions.bite')]);
     else if (this.isWoundedNear(self)) hints.push(['guard', t('actions.grab')]);
   }
 

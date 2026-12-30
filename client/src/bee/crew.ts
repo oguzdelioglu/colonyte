@@ -4,11 +4,11 @@ import { clamp, damp, smooth } from '../engine/math.ts';
 import type { Camera } from '../engine/pipeline.ts';
 import type { Quality } from '../engine/quality.ts';
 import { Animator, AnimInput, type Ground } from './animator.ts';
-import { FULL_HAIR, loadSpecies, PLANS, SP } from './crew/species.ts';
+import { FULL_HAIR, loadSpecies, PLANS, SPECIES } from './crew/species.ts';
 import type { BeeRenderer } from './renderer.ts';
 import { BONES, PARAM, ROW } from './rig.ts';
 
-export { QUEEN_PLAN, SP } from './crew/species.ts';
+export { QUEEN_PLAN, SPECIES } from './crew/species.ts';
 
 /** One animal with its animation. */
 export class Actor {
@@ -31,7 +31,7 @@ export class Actor {
 
   constructor(crew: Crew, sp: number, seed: number) {
     this.sp = sp;
-    this.anim = new Animator(crew.r.species[sp]!.sk, PLANS[sp]!, seed);
+    this.anim = new Animator(crew.renderer.species[sp]!.sk, PLANS[sp]!, seed);
   }
 
   /** Animates only in each `every`-th frame; the position is always up to date. */
@@ -87,8 +87,8 @@ function wantedHairs(pixels: number, distance: number, isHero: boolean, quality:
 }
 
 export class Crew {
-  r: BeeRenderer;
-  q: Quality;
+  renderer: BeeRenderer;
+  quality: Quality;
   /** relief texture; the renderer of the start screen uses the same one */
   bump: Uint8Array[];
   /** the camera is inside the player's bee: it is not drawn but stays animated */
@@ -102,8 +102,8 @@ export class Crew {
   private hairsWanted = 0;
 
   private constructor(r: BeeRenderer, q: Quality, bump: Uint8Array[]) {
-    this.r = r;
-    this.q = q;
+    this.renderer = r;
+    this.quality = q;
     this.bump = bump;
   }
 
@@ -124,7 +124,7 @@ export class Crew {
     this.screenHeight = pixelH;
     this.count = 0;
     this.hairsWanted = 0;
-    this.r.begin();
+    this.renderer.begin();
   }
 
   /** Animates an actor and, if it is visible, adds it to the list of this frame. */
@@ -140,7 +140,7 @@ export class Crew {
     const pixels = ((BODY_SIZE * scale) / distance) * (this.screenHeight / (2 * Math.tan(cam.fov / 2)));
     actor.dist = distance;
     actor.px = pixels;
-    const visibility = isHero ? 1 : this.clear(x, y, z, distance, scale / PLANS[SP.bee]!.scale);
+    const visibility = isHero ? 1 : this.clear(x, y, z, distance, scale / PLANS[SPECIES.bee]!.scale);
     actor.see += (visibility - actor.see) * damp(11, dt);
     if (actor.see < MIN_VISIBILITY) {
       actor.tick(dt, time, ground, 2);
@@ -152,32 +152,32 @@ export class Crew {
       if (isHero) actor.tick(dt, time, ground, 1);
       return;
     }
-    if (pixels < MIN_PIXELS || this.count >= this.r.max) return;
+    if (pixels < MIN_PIXELS || this.count >= this.renderer.max) return;
     actor.tick(dt, time, ground, isHero ? 1 : framesPerUpdate(pixels));
     this.submit(actor, x, y, z);
   }
 
   /** Adds an animated actor at a position relative to the camera to the list of the renderer. */
   private submit(actor: Actor, x: number, y: number, z: number) {
-    const { q, r } = this;
+    const { quality, renderer } = this;
     const { px: pixels, dist: distance, seen } = actor;
     const { fx, fy, fz, ux, uy, uz } = actor.input;
     const row = this.count++;
     const alpha = actor.see > OPAQUE_VISIBILITY ? 1 : actor.see;
     this.writeRow(actor, row * ROW.width * 4, alpha);
-    const hairs = seen ? wantedHairs(pixels, distance, actor === this.hero, q) : 0;
+    const hairs = seen ? wantedHairs(pixels, distance, actor === this.hero, quality) : 0;
     this.hairsWanted += hairs;
     // left direction = up x forward
     const leftX = uy * fz - uz * fy;
     const leftY = uz * fx - ux * fz;
     const leftZ = ux * fy - uy * fx;
-    r.submit({
+    renderer.submit({
       row,
       sp: actor.sp,
-      lod: levelOfDetail(pixels, q),
+      lod: levelOfDetail(pixels, quality),
       hairs,
       hairW: 1,
-      wings: seen ? wingCopies(pixels, q) : 0,
+      wings: seen ? wingCopies(pixels, quality) : 0,
       side: -(x * leftX + y * leftY + z * leftZ),
       dist: distance,
       shadow: distance < SHADOW_DISTANCE,
@@ -190,7 +190,7 @@ export class Crew {
 
   /** Copies the row of an actor to the data of the renderer and makes its matrices relative to the camera. */
   private writeRow({ row, input }: Actor, offset: number, alpha: number) {
-    const { data } = this.r;
+    const { data } = this.renderer;
     const { pos } = this.cam;
     data.set(row, offset);
     for (let bone = 0; bone < BONES; bone++) {
@@ -223,19 +223,19 @@ export class Crew {
 
   /** Shares the hairs of the frame among the animals and uploads their data. */
   finish() {
-    const { r } = this;
-    const limit = this.q.heroHair * 2.4;
+    const { renderer } = this;
+    const limit = this.quality.heroHair * 2.4;
     const share = Math.min(1, limit / Math.max(1, this.hairsWanted));
-    for (const draw of r.draws) {
-      const available = r.species[draw.sp]!.hair?.count ?? 0;
+    for (const draw of renderer.draws) {
+      const available = renderer.species[draw.sp]!.hair?.count ?? 0;
       // Species with thin fur get fewer hairs.
       const density = available / FULL_HAIR > 0.5 ? 1 : (available / FULL_HAIR) * 1.6;
       draw.hairs = Math.min(available, Math.floor(draw.hairs * share * density));
       // Fewer hairs are drawn wider, so that the fur looks equally dense.
-      const full = draw.sp === SP.bee ? FULL_HAIR : available;
+      const full = draw.sp === SPECIES.bee ? FULL_HAIR : available;
       if (draw.hairs) draw.hairW = clamp(Math.sqrt(full / draw.hairs), 1, 5.5);
     }
-    r.upload();
+    renderer.upload();
   }
 
   // ---- drawing ----
@@ -244,22 +244,22 @@ export class Crew {
   shadow(light: ArrayLike<number>, c: { x: number; y: number; z: number }, radius: number) {
     if (radius > MAX_SHADOW_RADIUS) return;
     const { pos } = this.cam;
-    this.r.drawDepth(light, {
+    this.renderer.drawDepth(light, {
       x: c.x - pos.x,
       y: c.y - pos.y,
       z: c.z - pos.z,
       r: radius * 1.5 + 3,
-      min: radius < DETAILED_SHADOW_RADIUS ? this.q.heroLod : 2,
+      min: radius < DETAILED_SHADOW_RADIUS ? this.quality.heroLod : 2,
     });
   }
 
   opaque(u: Record<string, UniVal>) {
-    this.r.drawBodies(u);
-    this.r.drawHairs(u);
+    this.renderer.drawBodies(u);
+    this.renderer.drawHairs(u);
   }
 
   transparent(u: Record<string, UniVal>, jitter = 0) {
-    this.r.drawFaded(u);
-    this.r.drawWings(u, jitter);
+    this.renderer.drawFaded(u);
+    this.renderer.drawWings(u, jitter);
   }
 }

@@ -10,13 +10,13 @@ export const Part = { petal: 0, core: 1, green: 2, leaf: 3, stem: 4 } as const;
 export interface FlowerMesh {
   pos: Float32Array;
   /** normal and translucency, -127..127 */
-  nrm: Int8Array;
+  normals: Int8Array;
   /** square root of the linear colour, 0..255 */
-  col: Uint8Array;
+  colors: Uint8Array;
   /** per vertex: distance from the centre for folding the petals, ultraviolet, position along the stem, part */
-  par: Float32Array;
+  parameters: Float32Array;
   /** vertex indexes, three per triangle */
-  ix: number[];
+  indices: number[];
 }
 
 interface Vertex {
@@ -251,24 +251,24 @@ export class FlowerBuilder {
   build(): FlowerMesh {
     const { vertexCount } = this;
     const triangleNormals = this.triangleNormals();
-    const nrm = new Int8Array(vertexCount * 4);
-    const col = new Uint8Array(vertexCount * 4);
+    const normals = new Int8Array(vertexCount * 4);
+    const colors = new Uint8Array(vertexCount * 4);
     for (let i = 0; i < vertexCount; i++) {
       const normal = this.normals[i] ?? triangleNormals.subarray(i * 3, i * 3 + 3);
       const length = Math.hypot(normal[0]!, normal[1]!, normal[2]!) || 1;
       for (let axis = 0; axis < 3; axis++) {
-        nrm[i * 4 + axis] = Math.round((normal[axis]! / length) * 127);
-        col[i * 4 + axis] = Math.round(Math.sqrt(clamp(this.colors[i * 3 + axis]!)) * 255);
+        normals[i * 4 + axis] = Math.round((normal[axis]! / length) * 127);
+        colors[i * 4 + axis] = Math.round(Math.sqrt(clamp(this.colors[i * 3 + axis]!)) * 255);
       }
-      nrm[i * 4 + 3] = Math.round(this.translucencies[i]! * 127);
-      col[i * 4 + 3] = 255;
+      normals[i * 4 + 3] = Math.round(this.translucencies[i]! * 127);
+      colors[i * 4 + 3] = 255;
     }
     return {
       pos: new Float32Array(this.positions),
-      nrm,
-      col,
-      par: new Float32Array(this.parameters),
-      ix: this.indexes,
+      normals,
+      colors,
+      parameters: new Float32Array(this.parameters),
+      indices: this.indexes,
     };
   }
 }

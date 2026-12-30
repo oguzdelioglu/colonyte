@@ -2,13 +2,13 @@
 import { Mode } from '../actions.ts';
 import type { Reader, Writer } from './bytes.ts';
 
-export interface NetEnt {
+export interface NetEntity {
   id: number;
   /** See `Kind`. */
   kind: number;
   name: string;
   /** Random number (0..255) for the individual look. */
-  look2: number;
+  looksSeed: number;
   /** Position, packed by `posQ`. */
   px: number;
   py: number;
@@ -45,7 +45,7 @@ function positionForm(dx: number, dy: number, dz: number): number {
   return largest <= I8_MAX * FAR_STEP ? Position.far : Position.full;
 }
 
-function changedParts(entity: NetEnt, base: NetEnt): number {
+function changedParts(entity: NetEntity, base: NetEntity): number {
   const actionRestarted = entity.act !== 0 && entity.actAge < base.actAge;
   const modeChanged = entity.mode !== base.mode || entity.act !== base.act || actionRestarted;
   const orientationChanged = entity.o0 !== base.o0 || entity.o1 !== base.o1 || entity.o2 !== base.o2;
@@ -65,9 +65,9 @@ const ALL_PARTS = Position.full | Part.orientation | Part.mode | Part.look | Par
  * @param base what the client knows, or undefined for a new entity. It is updated to what the client knows afterwards.
  * @returns false if nothing has changed and nothing was written
  */
-export function writeEnt(writer: Writer, entity: NetEnt, base: NetEnt | undefined): boolean {
+export function writeEntity(writer: Writer, entity: NetEntity, base: NetEntity | undefined): boolean {
   if (!base) {
-    writer.u16(entity.id).u8(ALL_PARTS).u8(entity.kind).u8(entity.look2).str(entity.name);
+    writer.u16(entity.id).u8(ALL_PARTS).u8(entity.kind).u8(entity.looksSeed).str(entity.name);
     writer.u24(entity.px).u24(entity.py).u24(entity.pz);
     writeParts(writer, entity, ALL_PARTS);
     return true;
@@ -110,7 +110,7 @@ export function writeEnt(writer: Writer, entity: NetEnt, base: NetEnt | undefine
 }
 
 /** Writes everything that follows the position. */
-function writeParts(writer: Writer, entity: NetEnt, parts: number) {
+function writeParts(writer: Writer, entity: NetEntity, parts: number) {
   if (parts & Part.mode) writer.u8(entity.mode).u8(entity.act).u8(entity.actAge);
   if (parts & Part.orientation) {
     writer.u8(entity.o0);
@@ -120,11 +120,11 @@ function writeParts(writer: Writer, entity: NetEnt, parts: number) {
   if (parts & Part.status) writer.u8(entity.hp).u8(entity.flags);
 }
 
-const blankEntity = (id: number): NetEnt => ({
+const blankEntity = (id: number): NetEntity => ({
   id,
   kind: 0,
   name: '',
-  look2: 0,
+  looksSeed: 0,
   px: 0,
   py: 0,
   pz: 0,
@@ -143,14 +143,14 @@ const blankEntity = (id: number): NetEnt => ({
  * Reads one entity and updates it in the table of the client.
  * @returns the entity, or null if the client does not know it; its bytes are read all the same
  */
-export function readEnt(reader: Reader, known: Map<number, NetEnt>): NetEnt | null {
+export function readEntity(reader: Reader, known: Map<number, NetEntity>): NetEntity | null {
   const id = reader.u16();
   const parts = reader.u8();
   let entity = known.get(id);
   if (parts & Part.fresh) {
     entity = blankEntity(id);
     entity.kind = reader.u8();
-    entity.look2 = reader.u8();
+    entity.looksSeed = reader.u8();
     entity.name = reader.str();
     known.set(id, entity);
   }
@@ -158,7 +158,7 @@ export function readEnt(reader: Reader, known: Map<number, NetEnt>): NetEnt | nu
   return entity ?? null;
 }
 
-function readParts(reader: Reader, entity: NetEnt, parts: number) {
+function readParts(reader: Reader, entity: NetEntity, parts: number) {
   readPosition(reader, entity, parts & Part.position);
   if (parts & Part.mode) {
     entity.mode = reader.u8();
@@ -179,7 +179,7 @@ function readParts(reader: Reader, entity: NetEnt, parts: number) {
   }
 }
 
-function readPosition(reader: Reader, entity: NetEnt, form: number) {
+function readPosition(reader: Reader, entity: NetEntity, form: number) {
   if (form === Position.near) {
     entity.px += reader.i8();
     entity.py += reader.i8();

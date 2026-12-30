@@ -1,6 +1,6 @@
 // Rubbish that a bee carries out of the hive: a dark crumb of wax with remains of a cocoon.
 
-import { smooth, vnoise } from '../../../../shared/rng.ts';
+import { smoothStep, valueNoise } from '../../../../shared/rng.ts';
 import { mix3 } from './helpers.ts';
 import { skinMesh } from './skin-mesh.ts';
 import type { Blob, Model, Paint, Point } from './types.ts';
@@ -12,8 +12,8 @@ const BLOBS: Blob[] = [
 ];
 
 function paint(p: Point): Paint {
-  const patches = vnoise(p[0] * 16 + 30, p[2] * 16 + p[1] * 9 + 30, 4);
-  return [...mix3([0.2, 0.1, 0.035], [0.46, 0.27, 0.08], smooth(0.45, 0.6, patches)), 0.75];
+  const patches = valueNoise(p[0] * 16 + 30, p[2] * 16 + p[1] * 9 + 30, 4);
+  return [...mix3([0.2, 0.1, 0.035], [0.46, 0.27, 0.08], smoothStep(0.45, 0.6, patches)), 0.75];
 }
 
 /** detail: 1 is the full resolution, less is coarser. */

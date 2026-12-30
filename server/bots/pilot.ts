@@ -1,8 +1,8 @@
 // The basic movements of a bot: flying around obstacles, landing on the combs, leaving the hive, walking on the comb.
 // They only write the input of the bot, the movement simulation does the rest.
 import { Mode } from '../../shared/actions.ts';
-import { Btn } from '../../shared/constants.ts';
-import { COMB_BOTTOM, HIVE, Hit, Surf } from '../../shared/world.ts';
+import { Button } from '../../shared/constants.ts';
+import { COMB_BOTTOM, HIVE, Hit, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 
@@ -51,7 +51,7 @@ export class Pilot {
   /** Takes off from the surface. */
   rise() {
     this.stop();
-    this.entity.input.btn = Btn.up;
+    this.entity.input.btn = Button.up;
     this.entity.input.wy = 0.5;
   }
 
@@ -128,7 +128,7 @@ export class Pilot {
     const outward = side & 1 ? 1 : -1;
     if (body.mode === Mode.walk) {
       this.combDive = 0;
-      if (body.tag === Surf.comb && body.ref === comb && body.nx * outward > 0.5) {
+      if (body.tag === Surface.comb && body.ref === comb && body.nx * outward > 0.5) {
         this.landingSpot = null;
         return true;
       }
@@ -155,7 +155,7 @@ export class Pilot {
     input.wx = -outward;
     input.wy = 0;
     input.wz = 0;
-    input.btn = Btn.use;
+    input.btn = Button.use;
   }
 
   private flyThroughEntrance() {

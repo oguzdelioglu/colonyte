@@ -34,8 +34,8 @@ export function buildDandelion(plant: Plant) {
 
 /** Height of the head at a distance from its centre: a dome that runs out into a flat edge. */
 function headHeight(plant: Plant, radius: number): number {
-  const { dome, k: curvature } = plant.spec;
-  const domeHeight = radius < dome ? dome * 0.62 * Math.sqrt(1 - (radius / dome) ** 2) : -1;
+  const { domeRadius, curvature } = plant.spec;
+  const domeHeight = radius < domeRadius ? domeRadius * 0.62 * Math.sqrt(1 - (radius / domeRadius) ** 2) : -1;
   return Math.max(domeHeight, curvature * radius * radius + 0.03);
 }
 

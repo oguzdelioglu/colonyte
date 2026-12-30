@@ -22,11 +22,11 @@ export class Abdomen {
     const breath = Math.sin(time * TAU * p.pumpHz) * p.pump;
     const yaw = c[Ch.abdY]! + lagYaw * 0.5 + root.waggleSwing * 0.12;
     const pitch = c[Ch.abdP]! - (m.flying ? 0 : 0.02) + lagPitch + root.hover * 0.03 * Math.sin(time * 2.6 + 0.2);
-    pose.rot(BONE.abd, qEuler(0, yaw, pitch));
+    pose.rot(BONE.abdomen, qEuler(0, yaw, pitch));
     for (let ring = 1; ring < ABDOMEN_RINGS; ring++) {
       const waggle = p.waggle * 0.085 * Math.sin(time * TAU * WAGGLE_HZ - ring * 0.5);
-      pose.rot(BONE.abd + ring, qEuler(0, lagYaw * 0.16 + waggle, c[Ch.abdC]! + lagPitch * 0.12));
-      pose.move(BONE.abd + ring, breath * 0.0065 + c[Ch.abdX]! * 0.01, 0, 0);
+      pose.rot(BONE.abdomen + ring, qEuler(0, lagYaw * 0.16 + waggle, c[Ch.abdC]! + lagPitch * 0.12));
+      pose.move(BONE.abdomen + ring, breath * 0.0065 + c[Ch.abdX]! * 0.01, 0, 0);
     }
     pose.move(BONE.sting, c[Ch.sting]! * 0.2, -c[Ch.sting]! * 0.07, 0);
   }
@@ -46,10 +46,10 @@ export function poseMouth(pose: Pose, time: number, c: Float32Array) {
   pose.rot(BONE.mandR, qEuler(0.42 * c[Ch.mand]!, 0, 0));
   const stretched = c[Ch.prob]!;
   const lick = stretched * 0.09 * Math.sin(time * 15);
-  pose.rot(BONE.prob, qEuler(0, 0, -0.5 * stretched));
-  pose.rot(BONE.prob + 1, qEuler(0, 0, -0.72 * stretched + lick));
-  pose.rot(BONE.prob + 2, qEuler(0, 0, -0.5 * stretched - lick));
-  pose.move(BONE.prob, 0, -0.06 * stretched, 0);
+  pose.rot(BONE.proboscis, qEuler(0, 0, -0.5 * stretched));
+  pose.rot(BONE.proboscis + 1, qEuler(0, 0, -0.72 * stretched + lick));
+  pose.rot(BONE.proboscis + 2, qEuler(0, 0, -0.5 * stretched - lick));
+  pose.move(BONE.proboscis, 0, -0.06 * stretched, 0);
 }
 
 /** The scale of the baskets shows the load of pollen; empty ones almost disappear. */

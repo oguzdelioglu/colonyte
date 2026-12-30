@@ -73,12 +73,12 @@ export class Scene {
   env = new EnvMap(envSky);
   /** reflections inside the hive */
   hive = new EnvMap(HIVE_SKY);
-  at: Atmosphere;
-  cal: Calendar;
-  q: Quality;
+  atmosphere: Atmosphere;
+  calendar: Calendar;
+  quality: Quality;
   world: World;
   /** smoothed weather */
-  wx: Weather = { cloud: 0.2, rain: 0, fog: 0, windX: 0, windZ: 0, snow: 0 };
+  weather: Weather = { cloud: 0.2, rain: 0, fog: 0, windX: 0, windZ: 0, snow: 0 };
   /** x, strength, z, unused; as in the shaders */
   wind: [number, number, number, number] = [0.4, 0.4, 0, 0];
   private untilReflection = 0;
@@ -90,15 +90,15 @@ export class Scene {
   /** fixed time of day and season, for tests and photos */
   force: { day?: number; season?: number } = {};
   /** uniforms for all programs of the world */
-  u: Record<string, UniVal> = {};
+  uniforms: Record<string, UniVal> = {};
   /** bee relative to the camera, body scale */
   private focus = [0, 0, 0, 1];
   /** The camera is inside the hive and the entrance is not in the picture: only the hive is drawn. */
-  shut = false;
+  isWorldHidden = false;
 
   constructor(world: World, q: Quality, epoch: number) {
     this.world = world;
-    this.q = q;
+    this.quality = q;
     this.shared = new Shared(world);
     this.grass = new Grass(q);
     this.flowers = new Flowers(world, q);
@@ -108,9 +108,9 @@ export class Scene {
     this.motes = new Motes(q);
     this.comb = new Comb(world, q.heroLod > 1);
     this.critters = new Critters(world, q);
-    this.cal = calendar(epoch);
-    this.at = atmosphere(this.cal.day, 0.2, 0, this.cal.season, 0);
-    this.env.bake({ uSky: this.at.sky });
+    this.calendar = calendar(epoch);
+    this.atmosphere = atmosphere(this.calendar.day, 0.2, 0, this.calendar.season, 0);
+    this.env.bake({ uSky: this.atmosphere.sky });
     this.hive.bake({ uHiveSky: [0.8, 0.85, 0.8, 0.6] });
   }
 
@@ -119,49 +119,50 @@ export class Scene {
     this.time += dt;
     this.dt = dt;
     this.inside = inside;
-    this.cal = { ...calendar(epoch), ...this.force };
-    this.world.setSeason(this.cal.season);
+    this.calendar = { ...calendar(epoch), ...this.force };
+    this.world.setSeason(this.calendar.season);
     this.updateWeather(weather, dt);
     this.updateSeason();
     this.updateMotes();
     this.motes.tick(dt, this.wind);
     this.updateReflections(dt);
-    this.u = { ...this.shared.u, uEnv: this.env.tex, uEnvHive: this.hive.tex };
+    this.uniforms = { ...this.shared.uniforms, uEnv: this.env.tex, uEnvHive: this.hive.tex };
   }
 
   private updateWeather(target: Weather, dt: number) {
     const step = damp(0.35, dt);
-    const current = this.wx;
+    const current = this.weather;
     for (const key of WEATHER_KEYS) current[key] += (target[key] - current[key]) * step;
-    this.at = atmosphere(this.cal.day, current.cloud, current.rain, this.cal.season, this.time);
-    this.at.fogDensity *= 1 + current.fog * 2.4;
+    this.atmosphere = atmosphere(this.calendar.day, current.cloud, current.rain, this.calendar.season, this.time);
+    this.atmosphere.fogDensity *= 1 + current.fog * 2.4;
     const speed = Math.hypot(current.windX, current.windZ);
     this.wind = [current.windX / WIND_UNIT, clamp(speed / WIND_UNIT, 0.05, 1.4), current.windZ / WIND_UNIT, 0];
   }
 
   /** Colours of the plants, falling leaves and ice. */
   private updateSeason() {
-    const season = this.cal.season;
+    const season = this.calendar.season;
     const autumn = smooth(2.05, 2.55, season) * smooth(4.02, 3.7, season);
-    this.shared.u.uSea = [freshness(season), autumn, this.wx.snow, clamp(this.wx.rain * 1.2)];
+    this.shared.uniforms.uSea = [freshness(season), autumn, this.weather.snow, clamp(this.weather.rain * 1.2)];
     this.foliage.fall = fallenLeaves(season);
     this.water.ice = smooth(3.12, 3.3, season) * smooth(3.98, 3.86, season);
   }
 
   /** What floats in the air now. */
   private updateMotes() {
-    const season = this.cal.season;
-    const weather = this.wx;
+    const season = this.calendar.season;
+    const weather = this.weather;
     const windSpeed = Math.hypot(weather.windX, weather.windZ);
-    const daylight = 1 - this.at.night;
+    const daylight = 1 - this.atmosphere.night;
     const dry = 1 - clamp(weather.rain * 3);
-    const amounts = this.motes.amt;
+    const amounts = this.motes.amounts;
     amounts.pollen = dry * (season < 3 ? 0.75 : 0.12) * (0.25 + 0.75 * daylight);
     amounts.seeds = dry * smooth(0.45, 0.7, season) * smooth(1.5, 1.2, season) * daylight;
     amounts.rain = weather.snow > 0.3 ? 0 : clamp(weather.rain * 1.3);
     amounts.snow = season > 2.95 ? clamp(weather.rain * 1.4) : 0;
     amounts.leaves = smooth(2.1, 2.45, season) * smooth(3.02, 2.85, season) * (0.3 + windSpeed / 14);
-    amounts.flies = dry * smooth(0.9, 1.1, season) * smooth(1.95, 1.7, season) * smooth(0.75, 0.95, this.at.night);
+    amounts.flies =
+      dry * smooth(0.9, 1.1, season) * smooth(1.95, 1.7, season) * smooth(0.75, 0.95, this.atmosphere.night);
   }
 
   /** Renews the reflection maps in the background, one small step per frame. */
@@ -169,7 +170,7 @@ export class Scene {
     this.untilReflection -= dt;
     if (this.untilReflection >= 0) return;
     if (!this.hiveReflectionNext) {
-      if (this.env.advance({ uSky: this.at.sky })) this.hiveReflectionNext = true;
+      if (this.env.advance({ uSky: this.atmosphere.sky })) this.hiveReflectionNext = true;
     } else if (this.hive.advance({ uHiveSky: this.hiveLight() })) {
       this.hiveReflectionNext = false;
       this.untilReflection = REFLECTION_INTERVAL;
@@ -178,9 +179,9 @@ export class Scene {
 
   /** Daylight at the entrance of the hive (rgb) and warmth of the wax. */
   private hiveLight() {
-    const daylight = 1 - this.at.night;
+    const daylight = 1 - this.atmosphere.night;
     return [
-      lerp(0.03, 0.95, daylight) * (0.6 + this.at.sunCol[0] * 0.08),
+      lerp(0.03, 0.95, daylight) * (0.6 + this.atmosphere.sunColor[0] * 0.08),
       lerp(0.05, 0.92, daylight),
       lerp(0.09, 0.82, daylight),
       0.6,
@@ -202,12 +203,12 @@ export class Scene {
     dt: number,
   ) {
     this.focus = [focus.x - cam.pos.x, focus.y - cam.pos.y, focus.z - cam.pos.z, bodyScale];
-    this.flowers.sync(this.flowerBytes, this.cal.season, dt);
+    this.flowers.sync(this.flowerBytes, this.calendar.season, dt);
     // from inside the hornet log, the log itself and the landscape stay visible
-    this.shut = this.props.select(cam, this.world.inHive(focus.x, focus.y, focus.z));
-    if (this.shut) return;
+    this.isWorldHidden = this.props.select(cam, this.world.inHive(focus.x, focus.y, focus.z));
+    if (this.isWorldHidden) return;
     this.flowers.select(cam, pictureHeight);
-    this.foliage.select(cam, this.at.light);
+    this.foliage.select(cam, this.atmosphere.light);
     const ground = this.world.height(cam.pos.x, cam.pos.z);
     const bee = this.focus.slice(0, 3) as [number, number, number];
     this.grass.select(cam, ground, bee, push, clearWidth);
@@ -215,37 +216,37 @@ export class Scene {
 
   /** Draws a shadow cascade, which covers a sphere. */
   shadow(lightMatrix: Mat4, cascade: number, center: V3, radius: number) {
-    if (this.shut) return;
-    this.grass.shadow(lightMatrix, cascade, this.u);
-    this.flowers.shadow(lightMatrix, cascade, this.u);
+    if (this.isWorldHidden) return;
+    this.grass.shadow(lightMatrix, cascade, this.uniforms);
+    this.flowers.shadow(lightMatrix, cascade, this.uniforms);
     this.props.shadow(lightMatrix, cascade, center, radius);
-    this.foliage.shadow(lightMatrix, cascade, this.u);
+    this.foliage.shadow(lightMatrix, cascade, this.uniforms);
     this.critters.shadow(lightMatrix, cascade, center, radius);
   }
 
   opaque(cam: Camera) {
-    if (this.combBytes) this.comb.draw(cam, this.u, this.combBytes, this.blobs, this.dt);
-    this.props.draw(this.u, this.blobs);
-    if (this.shut) {
-      this.critters.opaque(this.u, true);
+    if (this.combBytes) this.comb.draw(cam, this.uniforms, this.combBytes, this.blobs, this.dt);
+    this.props.draw(this.uniforms, this.blobs);
+    if (this.isWorldHidden) {
+      this.critters.opaque(this.uniforms, true);
       return;
     }
-    this.flowers.draw(this.u, this.focus);
-    this.grass.draw(this.u);
-    this.terrain.draw(cam, this.u);
-    this.foliage.draw(this.u, this.focus);
-    this.critters.opaque(this.u);
+    this.flowers.draw(this.uniforms, this.focus);
+    this.grass.draw(this.uniforms);
+    this.terrain.draw(cam, this.uniforms);
+    this.foliage.draw(this.uniforms, this.focus);
+    this.critters.opaque(this.uniforms);
   }
 
   background(cam: Camera) {
-    if (this.shut) return;
-    this.sky.draw(this.at, cam.rays());
-    this.water.draw(cam, this.u);
+    if (this.isWorldHidden) return;
+    this.sky.draw(this.atmosphere, cam.rays());
+    this.water.draw(cam, this.uniforms);
   }
 
   transparent(cam: Camera) {
     if (this.inside > 0.7) return;
-    this.critters.transparent(cam, this.u, this.cal.day);
-    this.motes.draw(this.u, this.foliage.atlas);
+    this.critters.transparent(cam, this.uniforms, this.calendar.day);
+    this.motes.draw(this.uniforms, this.foliage.atlas);
   }
 }

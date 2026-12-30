@@ -51,25 +51,25 @@ export const describeGame = (page: Page) =>
     .evaluate(() => {
       const status = (window as any).session?.status;
       if (!(window as any).game?.self) return JSON.stringify({ status });
-      const { self, guide, assist, threats, input, pred } = game;
+      const { self, guide, assist, threats, input, predictor } = game;
       return JSON.stringify({
         name: self.id,
         status: session.status,
         mode: self.mode,
         action: self.act,
         position: [self.x, self.y, self.z].map((value: number) => Number(value.toFixed(1))),
-        surface: [pred.body.tag, pred.body.ref],
+        surface: [predictor.body.tag, predictor.body.ref],
         task: guide.duty?.k,
-        taskStep: guide.step?.say,
+        taskStep: guide.step?.messageKey,
         taskFlower: guide.step?.flower,
         distanceToTask: guide.far,
         hint: self.hint,
-        hintTarget: self.hintRef,
+        hintTarget: self.hintTarget,
         load: [self.nectar, self.water, self.pollen, self.resin, self.flags],
         energy: self.energy,
-        assist: [assist.busy, assist.spot?.id, assist.foe?.d],
+        assist: [assist.busy, assist.spot?.id, assist.foe?.distance],
         threats: threats.list.length,
-        buttons: input.btn,
+        buttons: input.buttons,
         inputEnabled: input.enabled,
         toasts: [...document.querySelectorAll('.toast')].map((toast) => toast.textContent),
       });

@@ -1,6 +1,6 @@
 // Turns placeholders such as {use} into the player's key, or into the symbol of the touch button.
 import { type Action, keyName, primary } from '../game/keys.ts';
-import { touch } from './elements.ts';
+import { usesTouch } from './elements.ts';
 import { type IconName, svg } from './icons.ts';
 
 interface KeyCap {
@@ -37,7 +37,7 @@ export const moveKeys = () => MOVEMENT.map((action) => keyName(primary(action)))
 export const keycap = (name: string) => {
   const cap = KEY_CAPS[name];
   if (!cap) return '';
-  if (touch()) return `<i class="tk">${svg(cap.icon)}</i>`;
+  if (usesTouch()) return `<i class="tk">${svg(cap.icon)}</i>`;
   return `<kbd>${cap.action ? escapeHtml(keyName(primary(cap.action))) : moveKeys()}</kbd>`;
 };
 

@@ -21,9 +21,9 @@ export class Comb {
   /** true when the cell bytes have changed and must be uploaded again */
   dirty = true;
   /** selected cell, -1 for none */
-  sel = -1;
+  selectedCell = -1;
   /** cells that the current task needs: content, lowest and highest level, the nearest one */
-  want: [number, number, number, number] = [-1, 0, 0, -1];
+  wantedCell: [number, number, number, number] = [-1, 0, 0, -1];
   private clock = 0;
 
   constructor(world: World, low: boolean) {
@@ -62,8 +62,8 @@ export class Comb {
       uEnv: u.uEnv,
       uEnvHive: u.uEnvHive,
       uBlob: this.shadowBuffer,
-      uSel: this.sel,
-      uWant: this.want,
+      uSel: this.selectedCell,
+      uWant: this.wantedCell,
       uPulse: this.clock,
     });
     drawMesh(this.mesh);

@@ -129,7 +129,7 @@ const agentPlugin: Plugin = {
 /** Waits until the game is open and returns what WebKit offers. */
 function waitForGame(isMenu: boolean) {
   const page = window as any;
-  const isOpen = () => page.ready === true && (isMenu || (page.game?.joined && page.game.pred.ready));
+  const isOpen = () => page.ready === true && (isMenu || (page.game?.joined && page.game.predictor.ready));
   const describe = () => {
     const gl = (document.getElementById('c') as HTMLCanvasElement).getContext('webgl2')!;
     const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');

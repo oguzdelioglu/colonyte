@@ -1,5 +1,5 @@
 /** Materials of the solid things. The number is a vertex attribute, the shader paints by it. */
-export const Mat = {
+export const Material = {
   oak: 0,
   pine: 1,
   plank: 2,

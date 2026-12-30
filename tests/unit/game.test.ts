@@ -11,7 +11,7 @@ import type { Game } from '../../server/game.ts';
 import { cleanName } from '../../server/names.ts';
 import { Store } from '../../server/persist.ts';
 import { Act, Hint, Mode } from '../../shared/actions.ts';
-import { Btn, hornetCap, Kind } from '../../shared/constants.ts';
+import { Button, hornetCap, Kind } from '../../shared/constants.ts';
 import { DANCE } from '../../shared/move.ts';
 import { bearing, sunDir } from '../../shared/seasons.ts';
 import { HIVE } from '../../shared/world.ts';
@@ -75,7 +75,7 @@ function measureDance(game: Game, player: Player, side: number, x: number, z: nu
   bee.setAct(Act.none);
   player.input = { wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 };
   advance(game, 0.2, [player]);
-  player.input.btn = Btn.dance;
+  player.input.btn = Button.dance;
   advance(game, 0.1, [player]);
   player.input.btn = 0;
   assert.equal(body.mode, Mode.dance);
@@ -96,7 +96,7 @@ function measureDance(game: Game, player: Player, side: number, x: number, z: nu
   const distance = Math.hypot(x - HIVE.x, z - HIVE.z);
   assert.equal(body.mode, Mode.dance);
 
-  player.input.btn = Btn.up;
+  player.input.btn = Button.up;
   advance(game, 0.1, [player]);
   player.input.btn = 0;
   assert.notEqual(body.mode, Mode.dance);
@@ -136,7 +136,7 @@ test('a player who watches a dance learns the place it tells about', () => {
   game.stand(watcher.entity, game.world.cell(MIDDLE_CELL + 4));
   dancer.entity.site = { x: 720, z: -160, sp: 2, q: 9 };
   advance(game, 0.2, [dancer, watcher]);
-  dancer.input.btn = Btn.dance;
+  dancer.input.btn = Button.dance;
   advance(game, 0.1, [dancer, watcher]);
   dancer.input.btn = 0;
   advance(game, 9, [dancer, watcher]);
@@ -253,7 +253,7 @@ test('a hurt bee can be saved; otherwise it dies after 60 s and is born again wi
   game.stand(rescuer.entity, game.world.cell(MIDDLE_CELL + 2));
   game.combat.hurt(firstBee, 500, null, 'hornet');
   assert.equal(firstBee.body.mode, Mode.down);
-  rescuer.input.btn = Btn.use;
+  rescuer.input.btn = Button.use;
   advance(game, 6, [victim, rescuer], () => firstBee.hp > 0);
   assert.ok(victim.lastMessage('down'), 'the player was told');
   assert.ok(firstBee.hp > 0, 'saved');
@@ -285,7 +285,7 @@ test('leaving the cell, the first meal and the first cleaning take less than thr
   const game = createGame({ bees: 28, seed: 9 });
   const player = new Player(game).join();
   const { input, entity: bee } = player;
-  input.btn = Btn.use;
+  input.btn = Button.use;
   const secondsToLeave = advance(game, 9, [player], () => bee.body.mode === Mode.walk);
   assert.ok(secondsToLeave < 8, `left the cell after ${secondsToLeave.toFixed(1)} s`);
   assert.equal(bee.duty!.k, 'ask');
@@ -297,7 +297,7 @@ test('leaving the cell, the first meal and the first cleaning take less than thr
     if (!nurse || bee.duty!.k !== 'ask') return;
     if (bee.hint === Hint.ask) {
       ticksAsking++;
-      Object.assign(input, { btn: Btn.use, wy: 0, wz: 0 });
+      Object.assign(input, { btn: Button.use, wy: 0, wz: 0 });
       return;
     }
     const y = nurse.body.y - bee.body.y;
@@ -338,7 +338,7 @@ test('a bee caught in a spider web breaks free by struggling', () => {
   let tick = 0;
   const seconds = advance(game, 14, [player], () => {
     const isKeyDown = tick % 6 < 3;
-    player.input.btn = isKeyDown ? Btn.up : 0;
+    player.input.btn = isKeyDown ? Button.up : 0;
     tick++;
     return bee.body.mode === Mode.fly;
   });

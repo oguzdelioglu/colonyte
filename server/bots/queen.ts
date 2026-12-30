@@ -1,7 +1,7 @@
 // The queen: walks over the brood nest and lays eggs into clean cells.
 import { Act, Mode } from '../../shared/actions.ts';
-import { Cell, cSide } from '../../shared/comb.ts';
-import { CELLS_PER_SIDE, COMB, Surf } from '../../shared/world.ts';
+import { Cell, cellSide } from '../../shared/comb.ts';
+import { CELLS_PER_SIDE, COMB, Surface } from '../../shared/world.ts';
 import { UNSUITABLE } from '../colony/cells.ts';
 import type { Brain } from './brain.ts';
 import { findCell } from './cell-work.ts';
@@ -21,7 +21,7 @@ export function ruleAsQueen(brain: Brain, dt: number) {
   const { game, entity: queen } = brain;
   const { colony } = game;
   const { body, input } = queen;
-  if (body.tag !== Surf.comb || body.mode !== Mode.walk) {
+  if (body.tag !== Surface.comb || body.mode !== Mode.walk) {
     returnToBroodNest(brain);
     return;
   }
@@ -55,7 +55,7 @@ function returnToBroodNest(brain: Brain) {
   const { game, entity: queen } = brain;
   const { colony } = game;
   queen.body.mode = Mode.walk;
-  const cleanCell = colony.pick(Cell.clean, 60, (i) => (cSide(i) === 2 ? -colony.zone[i]! : UNSUITABLE));
+  const cleanCell = colony.pick(Cell.clean, 60, (i) => (cellSide(i) === 2 ? -colony.zone[i]! : UNSUITABLE));
   game.stand(queen, game.world.cell(cleanCell >= 0 ? cleanCell : NEST_CENTRE, cellPosition));
 }
 

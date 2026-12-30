@@ -1,7 +1,7 @@
 // What the tabs of the settings window contain.
 import { amount, language, type MessageKey, percent, setLanguage, t } from '../../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../../i18n/languages.ts';
-import { type IconName, touch } from '../dom.ts';
+import { type IconName, usesTouch } from '../dom.ts';
 import { change, type GROUPS, settings } from '../store.ts';
 import { keyBinder } from './key-binder.ts';
 import { choiceRow, type NumberSetting, sliderRow, subheading, switchRow, toggleRow } from './setting-rows.ts';
@@ -40,7 +40,7 @@ export function createSettingsPage(tab: Tab, onChange: () => void): HTMLElement[
       subheading('settings.lookHeading'),
       slider('settings.lookSpeed', 'sens', asFactor),
       slider('settings.lookSpeedVertical', 'sensY', asFactor),
-      touch()
+      usesTouch()
         ? slider('settings.lookSpeedTouch', 'sensT', asFactor)
         : slider('settings.lookSpeedGamepad', 'sensP', asFactor),
       toggleRow('settings.invertVertical', 'invert'),
@@ -96,7 +96,7 @@ export function createSettingsPage(tab: Tab, onChange: () => void): HTMLElement[
       toggleRow('settings.landingAssist', 'aidLand', 'settings.landingAssistNote'),
       toggleRow('settings.attackAssist', 'aidFoe', 'settings.attackAssistNote'),
       toggleRow('settings.vibration', 'buzz', 'settings.vibrationNote'),
-      ...(touch() ? touchRows() : keyboardRows()),
+      ...(usesTouch() ? touchRows() : keyboardRows()),
     ],
     sound: () => [
       slider('settings.volume', 'vol', percent),

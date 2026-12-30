@@ -1,7 +1,7 @@
 // The recovery code moves a bee to another device: one window shows it, the other accepts it.
 import type { Session } from '../../game/session.ts';
 import { t } from '../../i18n/index.ts';
-import { h, text } from '../dom.ts';
+import { createElement, setText } from '../dom.ts';
 import { backButton, closeSheet, heading, paragraph, sheet } from './sheet.ts';
 
 const CODE_LENGTH = 14;
@@ -11,15 +11,15 @@ const CLOSE_AFTER_MS = 900;
 /** Shows the code of this player. */
 export function codeSheet(session: Session, onClose: () => void) {
   let code = '';
-  const field = h('div', 'code', { 'aria-live': 'polite' }, '· · ·');
+  const field = createElement('div', 'code', { 'aria-live': 'polite' }, '· · ·');
   session.onCode = (received) => {
     code = received;
-    text(field, received);
+    setText(field, received);
   };
   session.code();
   sheet(
     () => {
-      if (code) text(field, code);
+      if (code) setText(field, code);
       return [heading('pause.recoveryCode'), paragraph('pause.recoveryCodeNote'), field, backButton()];
     },
     () => {
@@ -31,7 +31,7 @@ export function codeSheet(session: Session, onClose: () => void) {
 
 /** Asks for the code from the other device. */
 export function recoverSheet(session: Session) {
-  const input = h('input', 'inp', {
+  const input = createElement('input', 'inp', {
     maxlength: CODE_LENGTH,
     autocomplete: 'off',
     autocapitalize: 'characters',
@@ -39,10 +39,10 @@ export function recoverSheet(session: Session) {
     placeholder: t('pause.recoverPlaceholder'),
     'aria-label': t('pause.recoverPlaceholder'),
   });
-  const note = h('p', 'm-note', { role: 'status' });
+  const note = createElement('p', 'm-note', { role: 'status' });
   session.onRecover = (ok) => {
     note.className = `m-note${ok ? '' : ' err'}`;
-    text(note, t(ok ? 'pause.recoverDone' : 'pause.recoverFailed'));
+    setText(note, t(ok ? 'pause.recoverDone' : 'pause.recoverFailed'));
     if (ok) setTimeout(() => closeSheet(), CLOSE_AFTER_MS);
   };
   const onsubmit = (event: Event) => {
@@ -52,13 +52,13 @@ export function recoverSheet(session: Session) {
   sheet(
     () => [
       heading('pause.recover'),
-      h(
+      createElement(
         'form',
         'm-form',
         { onsubmit },
         input,
         note,
-        h('button', 'btn go', { type: 'submit' }, t('pause.recoverSubmit')),
+        createElement('button', 'btn go', { type: 'submit' }, t('pause.recoverSubmit')),
       ),
       backButton(),
     ],

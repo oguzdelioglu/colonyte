@@ -51,7 +51,7 @@ const valueByDetail = (detail: number, near: number, middle: number, far: number
 function addEar(plant: Plant, ear: Ear) {
   const { random } = plant;
   const { scale } = ear;
-  const halfLength = plant.spec.len / 2;
+  const halfLength = plant.spec.spikeLength / 2;
   const whorlCount = valueByDetail(ear.detail, 13, 7, 3);
   const flowersPerWhorl = valueByDetail(ear.detail, 8, 5, 3);
   for (let whorl = 0; whorl < whorlCount; whorl++) {

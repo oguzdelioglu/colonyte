@@ -3,11 +3,11 @@ import { Mode } from '../../../../shared/actions.ts';
 import type { SelfState } from '../../../../shared/protocol.ts';
 import type { Mark, MarkKind } from '../../game/guide.ts';
 import { distance, eventText, t } from '../../i18n/index.ts';
-import { CELL, h, type IconName, icon, show, text } from '../dom.ts';
-import { type Area, place, type Spot2 } from '../place.ts';
+import { CELL, createElement, type IconName, icon, setText, setVisible } from '../dom.ts';
+import { type Area, place, type ScreenSpot } from '../place.ts';
 import { settings } from '../store.ts';
 import type { HudContext } from './context.ts';
-import { DUTY_ICON, isPlaced, markIcon, SIG } from './symbols.ts';
+import { DUTY_ICON, isPlaced, markIcon, SIGNAL_LOOKS } from './symbols.ts';
 
 /** These markers move to the edge of the screen instead of disappearing. */
 const KEPT_AT_EDGE = new Set<MarkKind>(['goal', 'sos', 'alarm', 'signal', 'food']);
@@ -30,13 +30,13 @@ interface MarkerPin {
 }
 
 function createPin(symbolName: IconName): MarkerPin {
-  const arrow = h('i', 'ar');
-  const symbol = h('div', 'd');
+  const arrow = createElement('i', 'ar');
+  const symbol = createElement('div', 'd');
   symbol.innerHTML = CELL;
   symbol.append(icon(symbolName), arrow);
-  const distanceLabel = h('span', 'sh');
-  const label = h('span', 'l sh');
-  const root = h('div', '', {}, h('div', '', {}, label, symbol, distanceLabel));
+  const distanceLabel = createElement('span', 'sh');
+  const label = createElement('span', 'l sh');
+  const root = createElement('div', '', {}, createElement('div', '', {}, label, symbol, distanceLabel));
   return { root, symbol, arrow, label, distance: distanceLabel, icon: symbolName, className: '' };
 }
 
@@ -44,13 +44,13 @@ function createPin(symbolName: IconName): MarkerPin {
 const goalFirst = (a: Mark, b: Mark) => Number(b.kind === 'goal') - Number(a.kind === 'goal');
 
 function labelOf(mark: Mark): string {
-  if (mark.kind === 'signal') return t(SIG[Number(mark.icon)]?.name ?? 'signals.come');
+  if (mark.kind === 'signal') return t(SIGNAL_LOOKS[Number(mark.icon)]?.name ?? 'signals.come');
   if (mark.kind === 'event') return eventText(mark.icon ?? '').title;
   return mark.label;
 }
 
 export class WorldMarkers {
-  readonly root = h('div');
+  readonly root = createElement('div');
   private readonly context: HudContext;
   private readonly pins = new Map<string, MarkerPin>();
 
@@ -91,10 +91,10 @@ export class WorldMarkers {
     if (mark.kind !== 'goal') return false;
     if (range < ARRIVED_DISTANCE) return true;
     const { step } = guide;
-    return !!step?.foe && threats.list.some((threat) => threat.id === step.who);
+    return !!step?.foe && threats.list.some((threat) => threat.id === step.targetId);
   }
 
-  private updatePin(mark: Mark, spot: Spot2, range: number) {
+  private updatePin(mark: Mark, spot: ScreenSpot, range: number) {
     const pin = this.pinOf(mark);
     const isGoal = mark.kind === 'goal';
     const isUrgent = isGoal && this.context.game.guide.step?.tone === URGENT_TONE;
@@ -104,10 +104,10 @@ export class WorldMarkers {
       pin.root.className = className;
     }
     pin.root.style.transform = `translate(${spot.x.toFixed(1)}px,${spot.y.toFixed(1)}px)`;
-    show(pin.arrow, spot.ang !== null);
-    if (spot.ang !== null) pin.arrow.style.transform = `rotate(${spot.ang}rad)`;
-    text(pin.label, labelOf(mark));
-    text(pin.distance, range > MIN_SHOWN_DISTANCE ? distance(range) : '');
+    setVisible(pin.arrow, spot.arrowAngle !== null);
+    if (spot.arrowAngle !== null) pin.arrow.style.transform = `rotate(${spot.arrowAngle}rad)`;
+    setText(pin.label, labelOf(mark));
+    setText(pin.distance, range > MIN_SHOWN_DISTANCE ? distance(range) : '');
   }
 
   private pinOf(mark: Mark): MarkerPin {

@@ -1,6 +1,6 @@
 // The dragonfly: patrols the shore of the pond, chases what flies there, dives in from the side and flies off again.
 import { Act, Mode } from '../../shared/actions.ts';
-import { Hit, POND, Surf } from '../../shared/world.ts';
+import { Hit, POND, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Wild } from '../wild.ts';
 import { aimAhead, dodged, findPrey, letSlip, loseTarget, strike, takeAim } from './attack.ts';
@@ -167,7 +167,7 @@ function moveFreely(wild: Wild, beast: Beast, dt: number) {
   body.x += body.vx * dt;
   body.y += body.vy * dt;
   body.z += body.vz * dt;
-  world.nearest(body.x, body.y, body.z, surface, Surf.flower);
+  world.nearest(body.x, body.y, body.z, surface, Surface.flower);
   if (surface.d < CLEARANCE) {
     const push = CLEARANCE - surface.d;
     body.x += surface.nx * push;

@@ -2,7 +2,7 @@
 // first, then it comes closer.
 
 import type { Body } from '../../../shared/move.ts';
-import { Hit, Surf, type World } from '../../../shared/world.ts';
+import { Hit, Surface, type World } from '../../../shared/world.ts';
 import { clamp, damp, V3 } from '../engine/math.ts';
 import type { Shot } from './camera-shot.ts';
 
@@ -123,7 +123,7 @@ export class CameraBoom {
     const x = pivot.x + body.vx * seconds;
     const y = pivot.y + body.vy * seconds;
     const z = pivot.z + body.vz * seconds;
-    if (world.nearest(x, y, z, hit, Surf.flower).d <= 0.15) return FAR_AWAY;
+    if (world.nearest(x, y, z, hit, Surface.flower).d <= 0.15) return FAR_AWAY;
     const direction = this.trial
       .copy(shot.direction)
       .addScaled(shot.right, clamp(shot.yawRate, -4, 4) * 0.2)
@@ -141,7 +141,7 @@ export class CameraBoom {
       const x = pivot.x + direction.x * this.distance;
       const y = pivot.y + direction.y * this.distance;
       const z = pivot.z + direction.z * this.distance;
-      world.nearest(x, y, z, hit, Surf.flower);
+      world.nearest(x, y, z, hit, Surface.flower);
       if (hit.d < CAMERA_RADIUS * 0.8) this.distance = clearDistance;
       else this.distance += (clearDistance - this.distance) * damp(20, dt);
     } else if (clearSoon < this.distance - 0.05) {
@@ -165,7 +165,7 @@ export function freeDistance(world: World, origin: V3, direction: V3, max: numbe
     const x = origin.x + direction.x * distance;
     const y = origin.y + direction.y * distance;
     const z = origin.z + direction.z * distance;
-    world.nearest(x, y, z, hit, Surf.flower);
+    world.nearest(x, y, z, hit, Surface.flower);
     const radius = Math.min(CAMERA_RADIUS, 0.05 + distance * 0.3);
     const free = Math.min(hit.d, y - world.water(x, z) + 0.3) - radius;
     if (free < 0.015) return distance;

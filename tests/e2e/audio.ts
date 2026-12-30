@@ -38,7 +38,7 @@ const { page, errors } = await openPage(
   { initScript: `localStorage.setItem('colonyte.vol.dev','0.8')` },
 );
 await page.goto(`${gameStage.url}/?auto=Sound&sound&q=low`);
-await waitUntil(page, `${PAGE_IS_READY}&&game.joined&&game.pred.ready`, 30_000, 'raf');
+await waitUntil(page, `${PAGE_IS_READY}&&game.joined&&game.predictor.ready`, 30_000, 'raf');
 await page.mouse.click(300, 200);
 await waitUntil(page, `sound.ctx&&sound.ctx.state==='running'`, 5000, 'raf').catch(() => {});
 report.check('the audio context runs', (await evaluate(page, 'sound.ctx?.state')) === 'running');

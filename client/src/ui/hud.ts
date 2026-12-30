@@ -6,8 +6,8 @@ import type { GameClient } from '../game/game.ts';
 import type { Colony, Session } from '../game/session.ts';
 import { onLanguageChange, t } from '../i18n/index.ts';
 import { Choice } from './choice.ts';
-import { HEX, h, type IconName, show } from './dom.ts';
-import { type Fest, FestStage } from './fest.ts';
+import { createElement, HEXAGON_PATH, type IconName, setVisible } from './dom.ts';
+import { type Announcement, AnnouncementStage } from './fest.ts';
 import { FoeMarks } from './foes.ts';
 import { ColonyInfo } from './hud/colony-info.ts';
 import { Compass } from './hud/compass.ts';
@@ -34,7 +34,7 @@ import { area } from './place.ts';
 import { hasFlag } from './player-state.ts';
 import { onSettings, settings } from './store.ts';
 
-export { DUTY_ICON, SIG } from './hud/symbols.ts';
+export { DUTY_ICON, SIGNAL_LOOKS } from './hud/symbols.ts';
 
 /** Parts that do not need every frame are updated this often. */
 const SLOW_UPDATE_SECONDS = 0.08;
@@ -43,30 +43,30 @@ const DANGER_DISTANCE = 160;
 
 /** The shape of a comb cell, to which the gauges are clipped. */
 function createClipPath(): HTMLElement {
-  const holder = h('div');
-  holder.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="hx"><path d="${HEX}"/></clipPath></defs></svg>`;
+  const holder = createElement('div');
+  holder.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="hx"><path d="${HEXAGON_PATH}"/></clipPath></defs></svg>`;
   return holder;
 }
 
 export class Hud {
-  root = h('div', 'off', { id: 'hud' });
+  root = createElement('div', 'off', { id: 'hud' });
   readonly choice = new Choice();
   /** For sounds and vibration. */
   onCue: (name: string, v?: number) => void = () => {};
   /** The player wants to go on in this tab. */
-  onHere: () => void = () => {};
+  onContinueHere: () => void = () => {};
   /** The player asked for another task. */
   onSkip: () => void = () => {};
   /** Whether a landing place is near. */
   canLand = false;
   /** The lesson is to take off: the button for it should stand out. */
-  lift = false;
+  shouldTakeOff = false;
 
   private readonly game: GameClient;
   private readonly session: Session;
   private readonly context: HudContext;
   private readonly toasts = new Toasts();
-  private readonly fest = new FestStage();
+  private readonly fest = new AnnouncementStage();
   private readonly foeMarks: FoeMarks;
   private readonly worldMarkers: WorldMarkers;
   private readonly nameTags: NameTags;
@@ -85,7 +85,7 @@ export class Hud {
   private readonly sprayWarning: SprayWarning;
   private readonly covered = new CoveredBoxes(() => this.coveringElements());
   /** State of the connection. */
-  private readonly connection = h('div', 'net');
+  private readonly connection = createElement('div', 'net');
   private untilSlowUpdate = 0;
 
   constructor(game: GameClient, session: Session) {
@@ -125,12 +125,12 @@ export class Hud {
     this.choice.onShut = (same) => {
       if (same) this.taskCard.refresh(true);
     };
-    show(this.connection, false);
+    setVisible(this.connection, false);
     this.build();
     document.body.append(this.root);
     onLanguageChange(() => {
       this.build();
-      this.colony(this.session.col);
+      this.colony(this.session.colony);
     });
     listenToServer(context, {
       choice: this.choice,
@@ -148,7 +148,7 @@ export class Hud {
     this.followSettings();
   }
 
-  private cueAnnouncement({ kind }: Fest) {
+  private cueAnnouncement({ kind }: Announcement) {
     if (kind === 'duty') this.onCue('duty');
     else if (kind === 'urgent' || kind === 'enemy') this.onCue('warn');
   }
@@ -194,7 +194,7 @@ export class Hud {
       this.gauges.cells,
       this.gauges.life,
       this.taskCard.root,
-      h('div', 'compass', {}, this.compass.canvas),
+      createElement('div', 'compass', {}, this.compass.canvas),
       this.eventStrip.root,
       this.zoneTitle.root,
       this.colonyInfo.corner,
@@ -209,7 +209,8 @@ export class Hud {
       this.connection,
     );
     this.statusScreens.hide();
-    for (const element of [this.workPrompt.root, this.evadeWarning.root, this.zoneTitle.root]) show(element, false);
+    for (const element of [this.workPrompt.root, this.evadeWarning.root, this.zoneTitle.root])
+      setVisible(element, false);
     this.eventStrip.rebuild();
     this.keyHints.reset();
     this.colonyInfo.reopenPanel();
@@ -236,19 +237,19 @@ export class Hud {
     if (on) return;
     this.choice.clear();
     this.statusScreens.hide();
-    show(this.evadeWarning.root, false);
+    setVisible(this.evadeWarning.root, false);
     this.colonyInfo.closePanel();
   }
 
   /** Shows the state of the connection, or hides it when the message is empty. here: offer to go on in this tab. */
   status(message: string, here = false) {
     this.connection.replaceChildren();
-    show(this.connection, !!message);
+    setVisible(this.connection, !!message);
     if (!message) return;
     this.connection.append(message);
     if (here) {
-      const onclick = () => this.onHere();
-      this.connection.append(h('button', 'btn go', { type: 'button', onclick }, t('app.continueHere')));
+      const onclick = () => this.onContinueHere();
+      this.connection.append(createElement('button', 'btn go', { type: 'button', onclick }, t('app.continueHere')));
     }
   }
 
@@ -281,14 +282,14 @@ export class Hud {
 
     const hasPrompt = this.workPrompt.update(self);
     this.canLand = this.workPrompt.canLand;
-    this.lift = this.keyHints.shouldTakeOff(self);
+    this.shouldTakeOff = this.keyHints.shouldTakeOff(self);
     this.keyHints.update(self, isInside, hasPrompt);
     this.statusScreens.update(self);
     this.updateMarkers(self, dt, isHelpless);
     this.evadeWarning.update(self, dt);
     this.choice.update(dt);
     this.root.classList.toggle('choosing', !!this.choice.open);
-    this.fest.hold = (this.game.threats.hunter?.d ?? 1e9) < DANGER_DISTANCE || self.mode === Mode.held;
+    this.fest.hold = (this.game.threats.hunter?.distance ?? 1e9) < DANGER_DISTANCE || self.mode === Mode.held;
     this.fest.update(dt);
     this.taskCard.updateTime(dt);
 

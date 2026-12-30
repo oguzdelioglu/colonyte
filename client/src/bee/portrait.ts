@@ -4,7 +4,7 @@ import {
   bindTarget,
   caps,
   drawVerts,
-  FULL,
+  FULLSCREEN_VERTEX,
   frame,
   fullscreen,
   gl,
@@ -136,9 +136,9 @@ export class Portrait {
     this.H = H;
     this.env = new EnvMap(STUDIO_SKY);
     this.env.bake();
-    this.meadow = new Program('meadow', FULL, MEADOW_F);
-    this.final = new Program('final', FULL, FINAL_F);
-    this.accum = new Program('accum', FULL, ACCUM_F);
+    this.meadow = new Program('meadow', FULLSCREEN_VERTEX, MEADOW_F);
+    this.final = new Program('final', FULLSCREEN_VERTEX, FINAL_F);
+    this.accum = new Program('accum', FULLSCREEN_VERTEX, ACCUM_F);
     this.back = target(W, H);
     this.scene = target(W, H, { depth: 'buffer', samples });
     this.sum = target(W, H, { fmt: caps.floatColor && caps.floatBlend ? gl.RGBA32F : gl.RGBA16F });

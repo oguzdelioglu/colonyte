@@ -1,5 +1,5 @@
 // Tree frog, 5 cm, sitting.
-import { clamp, lerp, smooth, vnoise } from '../../../../shared/rng.ts';
+import { clamp, lerp, smoothStep, valueNoise } from '../../../../shared/rng.ts';
 import { mirrored, mix3, SIDES } from './helpers.ts';
 import { merge } from './parts.ts';
 import { skinMesh } from './skin-mesh.ts';
@@ -78,24 +78,24 @@ function bodyBlobs(): Blob[] {
 
 /** Green back, pale belly, and a dark stripe with a light edge from the eye to the hip. */
 function skinColor([x, y, z]: Point, n: Point, bone: number): RGB {
-  const patches = vnoise(x * 2.3 + 30, z * 2.3 + y * 1.7 + 30, 5);
-  const grain = 0.82 + 0.36 * vnoise(x * 7 + 30, z * 7 + y * 5 + 30, 6);
+  const patches = valueNoise(x * 2.3 + 30, z * 2.3 + y * 1.7 + 30, 5);
+  const grain = 0.82 + 0.36 * valueNoise(x * 7 + 30, z * 7 + y * 5 + 30, 6);
   const back: RGB = [lerp(0.12, 0.2, patches) * grain, lerp(0.23, 0.34, patches) * grain, lerp(0.03, 0.055, patches)];
-  const belly = smooth(0.05, -0.45, n[1] - 0.25 * smooth(0.9, 0.2, y));
-  const side = smooth(0.35, 0.6, Math.abs(z));
+  const belly = smoothStep(0.05, -0.45, n[1] - 0.25 * smoothStep(0.9, 0.2, y));
+  const side = smoothStep(0.35, 0.6, Math.abs(z));
   const stripeY = lerp(1.62, 0.95, clamp((0.6 - x) / 1.7));
   const hasStripe = bone === FrogBone.body || bone === FrogBone.head || bone === FrogBone.jaw;
   const stripe =
-    smooth(0.17, 0.08, Math.abs(y - stripeY)) *
-    smooth(-1.5, -0.9, x) *
-    smooth(1.95, 1.4, x) *
+    smoothStep(0.17, 0.08, Math.abs(y - stripeY)) *
+    smoothStep(-1.5, -0.9, x) *
+    smoothStep(1.95, 1.4, x) *
     side *
     (hasStripe ? 1 : 0);
   const hasEdge = bone === FrogBone.body || bone === FrogBone.head;
   const edge =
-    smooth(0.09, 0.04, Math.abs(y - stripeY - 0.17)) *
-    smooth(-1.4, -0.8, x) *
-    smooth(1.8, 1.3, x) *
+    smoothStep(0.09, 0.04, Math.abs(y - stripeY - 0.17)) *
+    smoothStep(-1.4, -0.8, x) *
+    smoothStep(1.8, 1.3, x) *
     side *
     (hasEdge ? 1 : 0);
   let color = mix3(back, BELLY_COLOR, belly);
@@ -110,12 +110,12 @@ function paintBody(p: Point, n: Point, bone: number): Paint {
   const isEye = eyeDistance < 0.42 && n[1] > -0.3 && Math.abs(z) > EYE[2];
   if (!isEye) return [...color, 0.34];
   // the pupil is a horizontal slit
-  const pupil = smooth(0.2, 0.15, Math.hypot(x - 1.02, (y - 2.04) * 2.1));
-  const iris = smooth(0.34, 0.27, Math.hypot(x - 1.02, y - 2.03));
+  const pupil = smoothStep(0.2, 0.15, Math.hypot(x - 1.02, (y - 2.04) * 2.1));
+  const iris = smoothStep(0.34, 0.27, Math.hypot(x - 1.02, y - 2.03));
   return [...mix3(mix3(color, IRIS_COLOR, iris), PUPIL_COLOR, pupil * iris), iris > 0.5 ? 0.06 : 0.34];
 }
 
-const paintTongue = (p: Point): Paint => [0.78, 0.2 + 0.05 * vnoise(p[0] * 9, p[2] * 9 + 9), 0.21, 0.16];
+const paintTongue = (p: Point): Paint => [0.78, 0.2 + 0.05 * valueNoise(p[0] * 9, p[2] * 9 + 9), 0.21, 0.16];
 
 /** detail: 1 is the full resolution, less is coarser. */
 export function frog(detail: number): Model {

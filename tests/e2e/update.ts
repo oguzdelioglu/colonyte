@@ -72,7 +72,7 @@ await joinFromMenu(page, 'Stayer', 'raf');
 await leaveCell(page, 12_000, 'raf');
 await page.waitForTimeout(400);
 
-const isOnline = () => evaluate<boolean>(page, `session.status==='online'&&!!game.self&&game.pred.ready`);
+const isOnline = () => evaluate<boolean>(page, `session.status==='online'&&!!game.self&&game.predictor.ready`);
 const readBee = () =>
   evaluate<{ x: number; y: number; z: number; age: number; token: string }>(
     page,

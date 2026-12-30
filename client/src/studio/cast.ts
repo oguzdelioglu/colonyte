@@ -1,6 +1,6 @@
 // The bees of each view with their names.
 import { ACT_NAMES, Act, Mode } from '../../../shared/actions.ts';
-import { type Actor, type Crew, SP } from '../bee/crew.ts';
+import { type Actor, type Crew, SPECIES } from '../bee/crew.ts';
 import { type Path, type Settings, View } from './settings.ts';
 
 /** A bee of the studio and what it does. */
@@ -84,7 +84,16 @@ function single(crew: Crew, { sp, act, mode, path }: Settings): Cell[] {
   const cells: Cell[] = [{ a: crew.actor(sp, 1), act, mode, x: 0, z: 0, name: '', path, seed: 1 }];
   // the partner that takes the food
   if (act === Act.feed)
-    cells.push({ a: crew.actor(SP.bee, 5), act: Act.drink, mode, x: -1.86, z: 0, name: '', path: 'none', seed: 5 });
+    cells.push({
+      a: crew.actor(SPECIES.bee, 5),
+      act: Act.drink,
+      mode,
+      x: -1.86,
+      z: 0,
+      name: '',
+      path: 'none',
+      seed: 5,
+    });
   return cells;
 }
 
@@ -103,7 +112,7 @@ const crowd = (crew: Crew, { count }: Settings): Cell[] =>
     const walks = i % 3 === 2;
     const seed = i * 1.37 + 0.5;
     return {
-      a: crew.actor(i % 9 === 8 ? SP.hornet : SP.bee, seed),
+      a: crew.actor(i % 9 === 8 ? SPECIES.hornet : SPECIES.bee, seed),
       act: 0,
       mode: walks ? Mode.walk : Mode.fly,
       x: 0,

@@ -1,6 +1,6 @@
 // Day and season from the wall clock. The server and the client use the same functions.
 import { AUTUMN_S, DAY_S, SPRING_S, SUMMER_S, WINTER_S, YEAR_S } from './constants.ts';
-import { clamp, smooth } from './rng.ts';
+import { clamp, smoothStep } from './rng.ts';
 
 export const Season = { spring: 0, summer: 1, autumn: 2, winter: 3 } as const;
 
@@ -56,7 +56,7 @@ export function bloomAt(bloom: readonly [number, number], season: number): numbe
   let s = season;
   if (s < start - 0.12) s += 4;
   if (s > end + 0.12 && s - 4 >= start - 0.12) s -= 4;
-  return smooth(start - 0.1, start + 0.08, s) * smooth(end + 0.1, end - 0.06, s);
+  return smoothStep(start - 0.1, start + 0.08, s) * smoothStep(end + 0.1, end - 0.06, s);
 }
 
 /** Direction of the sun. day: 0 is midnight, 0.5 is noon. */

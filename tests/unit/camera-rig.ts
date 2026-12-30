@@ -4,9 +4,9 @@ import { wrapPi } from '../../client/src/engine/math.ts';
 import { ChaseCam } from '../../client/src/game/camera.ts';
 import { Predictor } from '../../client/src/game/predict.ts';
 import { Mode } from '../../shared/actions.ts';
-import { Btn, MOVE } from '../../shared/constants.ts';
+import { Button, MOVE } from '../../shared/constants.ts';
 import { type Body, wishFrom } from '../../shared/move.ts';
-import { Hit, Surf, World } from '../../shared/world.ts';
+import { Hit, Surface, World } from '../../shared/world.ts';
 
 export const world = new World();
 world.setSeason(1.35);
@@ -34,7 +34,7 @@ export class CameraRig {
   readonly predictor = new Predictor(world);
   readonly camera = new ChaseCam();
   /** What the player holds and where the player looks. */
-  readonly input = { yaw: 0, pitch: DEFAULT_PITCH, fwd: 0, right: 0, btn: 0 };
+  readonly input = { yaw: 0, pitch: DEFAULT_PITCH, forward: 0, right: 0, buttons: 0 };
 
   /** Measured frames, and how many of them had a problem. */
   frames = 0;
@@ -110,7 +110,7 @@ export class CameraRig {
   }
 
   move(forward: number, right = 0, buttons = 0) {
-    Object.assign(this.input, { fwd: forward, right, btn: buttons });
+    Object.assign(this.input, { forward, right, buttons });
     return this;
   }
 
@@ -169,9 +169,9 @@ export class CameraRig {
     this.predictor.update(
       dt,
       () => {
-        const climb = (input.btn & Btn.up ? 1 : 0) - (input.btn & Btn.down ? 1 : 0);
-        wishFrom(this.body, input.fwd, input.right, climb, input.yaw, input.pitch, wish);
-        return { wx: wish[0]!, wy: wish[1]!, wz: wish[2]!, yaw: input.yaw, pitch: input.pitch, btn: input.btn };
+        const climb = (input.buttons & Button.up ? 1 : 0) - (input.buttons & Button.down ? 1 : 0);
+        wishFrom(this.body, input.forward, input.right, climb, input.yaw, input.pitch, wish);
+        return { wx: wish[0]!, wy: wish[1]!, wz: wish[2]!, yaw: input.yaw, pitch: input.pitch, btn: input.buttons };
       },
       () => {},
     );
@@ -212,7 +212,7 @@ export class CameraRig {
     if (!this.camera.hide && Math.max(Math.abs(screenX), Math.abs(screenY)) > 0.95) this.framesOutOfView++;
     if (distance < 1.4 * size) this.framesTooClose++;
     if (this.isBeeHidden(beeX, size)) this.framesHidden++;
-    world.nearest(pos.x, pos.y, pos.z, nearest, Surf.flower);
+    world.nearest(pos.x, pos.y, pos.z, nearest, Surface.flower);
     if (nearest.d < 0.08 || pos.y < world.water(pos.x, pos.z) + 0.1) this.framesInsideObject++;
 
     // what the eye notices is the size of a jump in relation to the distance
@@ -244,7 +244,7 @@ export class CameraRig {
     const dy = pos.y - y;
     const dz = pos.z - z;
     const length = Math.hypot(dx, dy, dz) || 1;
-    const free = world.march(x, y, z, dx / length, dy / length, dz / length, length, 0.03, undefined, Surf.flower);
+    const free = world.march(x, y, z, dx / length, dy / length, dz / length, length, 0.03, undefined, Surface.flower);
     return free < length - 0.2;
   }
 }

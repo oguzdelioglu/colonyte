@@ -126,7 +126,7 @@ async function boot() {
 
   backdrop.draw(0.016);
   menu.setReady();
-  const lastKind = session.again();
+  const lastKind = session.kindToResume();
   if (isAutomatic) session.play(automaticName || 'Guest', Number(parameters.get('kind') ?? 0));
   else if (lastKind !== null) app.startJoining(session.name, lastKind);
 

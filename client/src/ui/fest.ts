@@ -1,10 +1,10 @@
 // The stage for announcements: task done, new task, urgent task, first meeting with an enemy, new level of mastery.
 // They are shown one after another. A new task shrinks into the task card, so the eye learns where to look.
-import { HEX, h, hexSvg, type IconName, svg } from './dom.ts';
+import { createElement, HEXAGON_PATH, hexSvg, type IconName, svg } from './dom.ts';
 import { calm } from './store.ts';
 
 export type FestKind = 'done' | 'duty' | 'urgent' | 'enemy' | 'level' | 'event';
-export interface Fest {
+export interface Announcement {
   kind: FestKind;
   /** Small line above the title. */
   small: string;
@@ -13,7 +13,7 @@ export interface Fest {
   sub: string;
   icon: IconName;
   /** How long it stays, in seconds. */
-  sec: number;
+  seconds: number;
   /** Where it flies to when it closes. */
   to?: () => DOMRect | null;
 }
@@ -30,8 +30,8 @@ const FADE_MS = 360;
 const CHECK_MARK = '<path class="ck" pathLength="1" d="M15.500 31 23 38.500 37 22.500"/>';
 
 /** Danger comes first: these are shown while everything else waits. */
-const isPressing = ({ kind }: Fest) => kind === 'urgent' || kind === 'enemy';
-const isCelebration = ({ kind, icon }: Fest) =>
+const isPressing = ({ kind }: Announcement) => kind === 'urgent' || kind === 'enemy';
+const isCelebration = ({ kind, icon }: Announcement) =>
   kind === 'done' || kind === 'level' || (kind === 'event' && icon === 'star');
 
 function confettiPiece(index: number): HTMLElement {
@@ -45,13 +45,13 @@ function confettiPiece(index: number): HTMLElement {
     `--k:${CONFETTI_COLORS[index % CONFETTI_COLORS.length]}`,
     `--l:${(0.8 + Math.random() * 0.6).toFixed(2)}s`,
   ];
-  return h('i', 'cf', { style: style.join(';') });
+  return createElement('i', 'cf', { style: style.join(';') });
 }
 
-function createBanner(fest: Fest): HTMLElement {
+function createBanner(fest: Announcement): HTMLElement {
   const isDone = fest.kind === 'done';
-  const outline = `<path class="g" d="${HEX}"/><path class="f" d="${HEX}"/>${isDone ? CHECK_MARK : ''}`;
-  const banner = h('div', `fest f-${fest.kind}`);
+  const outline = `<path class="g" d="${HEXAGON_PATH}"/><path class="f" d="${HEXAGON_PATH}"/>${isDone ? CHECK_MARK : ''}`;
+  const banner = createElement('div', `fest f-${fest.kind}`);
   banner.innerHTML = `<div class="fh">${hexSvg(outline)}${isDone ? '' : svg(fest.icon)}</div><div class="ft"><small></small><h2></h2><p>${fest.sub}</p></div>`;
   banner.querySelector('small')!.textContent = fest.small;
   banner.querySelector('h2')!.textContent = fest.title;
@@ -76,10 +76,10 @@ function flyInto(banner: HTMLElement, target: DOMRect) {
     .finished.then(remove, remove);
 }
 
-export class FestStage {
-  root = h('div', 'fests', { role: 'status', 'aria-live': 'polite' });
-  private waiting: Fest[] = [];
-  private current: Fest | null = null;
+export class AnnouncementStage {
+  root = createElement('div', 'fests', { role: 'status', 'aria-live': 'polite' });
+  private waiting: Announcement[] = [];
+  private current: Announcement | null = null;
   private banner: HTMLElement | null = null;
   private secondsLeft = 0;
   /** A moment of danger: only urgent tasks and enemies are shown, the rest waits. */
@@ -87,13 +87,13 @@ export class FestStage {
   /** Whether an announcement is on the stage. */
   onBusy: (on: boolean) => void = () => {};
   /** An announcement appears. */
-  onShow: (f: Fest) => void = () => {};
+  onShow: (f: Announcement) => void = () => {};
 
   get busy() {
     return this.current !== null;
   }
 
-  push(fest: Fest) {
+  push(fest: Announcement) {
     // A new announcement replaces a waiting one of its kind, and an urgent task replaces a waiting new task.
     this.waiting = this.waiting.filter(
       (other) => other.kind !== fest.kind && !(fest.kind === 'urgent' && other.kind === 'duty'),
@@ -135,14 +135,14 @@ export class FestStage {
     return this.waiting.findIndex((fest) => !this.hold || isPressing(fest));
   }
 
-  private open(fest: Fest) {
+  private open(fest: Announcement) {
     const banner = createBanner(fest);
     if (isCelebration(fest) && !calm())
       for (let i = 0; i < CONFETTI_PIECES; i++) banner.firstElementChild!.append(confettiPiece(i));
     this.root.replaceChildren(banner);
     this.banner = banner;
     this.current = fest;
-    this.secondsLeft = fest.sec;
+    this.secondsLeft = fest.seconds;
     this.onBusy(true);
     this.onShow(fest);
   }

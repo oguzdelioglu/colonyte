@@ -1,10 +1,10 @@
 // Meshes of the single bodies in the world data: stones, fallen logs, garden, mushrooms, pond, hornet comb.
-import { lerp, rand, smooth, TAU, vnoise } from '../../../../shared/rng.ts';
-import type { Prim, Shape3, World } from '../../../../shared/world.ts';
+import { lerp, rand, smoothStep, TAU, valueNoise } from '../../../../shared/rng.ts';
+import type { DrawMeasures, Prim, World } from '../../../../shared/world.ts';
 import { addBracketFungus } from './bracket-fungus.ts';
 import type { MeshDetail } from './detail.ts';
 import type { BuilderAt } from './forest.ts';
-import { Mat } from './material.ts';
+import { Material } from './material.ts';
 import type { SolidBuilder, Vec3 } from './mesh-builder.ts';
 import { addEllipsoid, addRoundedBox, addTurnedBody, Grain, type Profile, UP } from './shapes.ts';
 import { addLilyBlossom, addLilyLeaf, type WaterLily } from './water-lily.ts';
@@ -14,7 +14,7 @@ interface Job {
   builder: SolidBuilder;
   prim: Prim;
   /** measures; the names depend on the type */
-  shape: Shape3;
+  shape: DrawMeasures;
   /** 0..1, the same in every game */
   seed: number;
   world: World;
@@ -22,7 +22,7 @@ interface Job {
 }
 
 /** Shape with a centre. */
-interface Centered extends Shape3 {
+interface Centered extends DrawMeasures {
   cx: number;
   cy: number;
   cz: number;
@@ -40,7 +40,7 @@ interface Block extends Centered {
   yaw: number;
 }
 /** Log from a to b with the radius at both ends. */
-interface Capsule extends Shape3 {
+interface Capsule extends DrawMeasures {
   ax: number;
   ay: number;
   az: number;
@@ -68,14 +68,14 @@ interface MushroomCap extends Centered {
   r: number;
   seed: number;
 }
-interface Pedicel extends Shape3 {
+interface Pedicel extends DrawMeasures {
   cx: number;
   cz: number;
   y0: number;
   y1: number;
   r: number;
 }
-interface Fungus extends Shape3 {
+interface Fungus extends DrawMeasures {
   n: Vec3;
 }
 
@@ -99,7 +99,7 @@ function addStone({ builder, shape, seed, world, detail }: Job) {
     yaw: stone.yaw,
     columns: detail.sides(isLarge ? 34 : 22),
     rows: detail.sides(isLarge ? 20 : 13),
-    material: Mat.stone,
+    material: Material.stone,
     seed,
     roughness: 0.05,
     patternY: world.height(stone.cx, stone.cz),
@@ -126,11 +126,11 @@ function addFallenLog({ builder, prim, shape, seed, detail }: Job) {
     axis: [(bx - ax) / length, (by - ay) / length, (bz - az) / length],
     profile,
     sides: detail.sides(26),
-    material: Mat.log,
+    material: Material.log,
     seed,
     // thin branches are smooth
     relief: (angle, position, radius) =>
-      0.4 * smooth(0.5, 0.9, vnoise(((angle / TAU) * 14) % 14, position / 9, prim.id)) * (radius > 3 ? 1 : 0),
+      0.4 * smoothStep(0.5, 0.9, valueNoise(((angle / TAU) * 14) % 14, position / 9, prim.id)) * (radius > 3 ? 1 : 0),
   });
 }
 
@@ -148,7 +148,7 @@ function addPlank({ builder, shape, seed, world }: Job) {
     halfSize: [plank.hx, plank.hy, plank.hz],
     round: Math.min(0.8, plank.hy * 0.4, plank.hx * 0.4, plank.hz * 0.4),
     yaw: plank.yaw,
-    material: Mat.plank,
+    material: Material.plank,
     seed,
     tint: isPainted ? 0.55 : 0,
     segments: 2,
@@ -162,7 +162,7 @@ function addSoil({ builder, shape, seed }: Job) {
     center: centerOf(soil),
     halfSize: [soil.hx, soil.hy, soil.hz],
     round: 1,
-    material: Mat.soil,
+    material: Material.soil,
     seed,
     segments: 12,
     openness: 0.9,
@@ -190,7 +190,7 @@ function addPot({ builder, shape, detail }: Job) {
       [halfHeight - 0.5, radius - 2.4],
     ],
     sides: detail.sides(48),
-    material: Mat.clay,
+    material: Material.clay,
     seed,
   });
   addTurnedBody(builder, {
@@ -202,7 +202,7 @@ function addPot({ builder, shape, detail }: Job) {
       [halfHeight - 0.2, 0.05],
     ],
     sides: detail.sides(24),
-    material: Mat.soil,
+    material: Material.soil,
     seed,
     hasFlatPattern: true,
   });
@@ -222,7 +222,7 @@ function addBathStem({ builder, shape, detail }: Job) {
       [halfHeight, radius],
     ],
     sides: detail.sides(32),
-    material: Mat.stone,
+    material: Material.stone,
     seed: 0.4,
   });
 }
@@ -251,7 +251,7 @@ function addBathBasin({ builder, shape, detail }: Job) {
     axis: UP,
     profile,
     sides: detail.sides(48),
-    material: Mat.stone,
+    material: Material.stone,
     seed: 0.7,
   });
 }
@@ -270,7 +270,7 @@ function addMushroomStem({ builder, shape, seed, detail }: Job) {
       [height, capRadius * 0.18],
     ],
     sides: detail.sides(16),
-    material: Mat.stem,
+    material: Material.stem,
     seed,
   });
 }
@@ -284,7 +284,7 @@ function addMushroomCap({ builder, shape, detail }: Job) {
     lowerRadius: radius * 0.17,
     columns: detail.sides(34),
     rows: detail.sides(18),
-    material: Mat.cap,
+    material: Material.cap,
     seed,
     tint: cap.cx > RED_MUSHROOMS_X ? 1 : 0,
   });
@@ -308,7 +308,7 @@ function addPaperComb({ builder, prim, seed, detail }: Job) {
       [0.8, 0.05],
     ],
     sides: detail.sides(44),
-    material: Mat.paper,
+    material: Material.paper,
     seed,
     hasFlatPattern: true,
     extra: (x1 - x0) / 60,
@@ -333,9 +333,9 @@ function addPedicel({ builder, prim, shape, seed, detail }: Job) {
       [length, radius * 2.6],
     ],
     sides: detail.sides(16),
-    material: Mat.paper,
+    material: Material.paper,
     seed,
-    relief: (angle, position) => 0.18 * vnoise(Math.abs(((angle / TAU) * 8) % 8), position * 1.3, prim.id),
+    relief: (angle, position) => 0.18 * valueNoise(Math.abs(((angle / TAU) * 8) % 8), position * 1.3, prim.id),
   });
 }
 
@@ -350,8 +350,8 @@ const SHAPE_BUILDERS: Partial<Record<string, (job: Job) => void>> = {
   bath: addBathBasin,
   shroomstem: addMushroomStem,
   shroomcap: addMushroomCap,
-  lily: ({ builder, shape, detail }) => addLilyLeaf(builder, shape as Shape3 & WaterLily, detail),
-  lotus: ({ builder, shape, detail }) => addLilyBlossom(builder, shape as Shape3 & WaterLily, detail),
+  lily: ({ builder, shape, detail }) => addLilyLeaf(builder, shape as DrawMeasures & WaterLily, detail),
+  lotus: ({ builder, shape, detail }) => addLilyBlossom(builder, shape as DrawMeasures & WaterLily, detail),
   paper: addPaperComb,
   pedicel: addPedicel,
   fungus: ({ builder, prim, shape, seed, world, detail }) =>

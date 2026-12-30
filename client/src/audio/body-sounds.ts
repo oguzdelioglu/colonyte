@@ -4,7 +4,7 @@ import { Act, Mode } from '../../../shared/actions.ts';
 import { Kind } from '../../../shared/constants.ts';
 import type { Body } from '../../../shared/move.ts';
 import type { SelfState } from '../../../shared/protocol.ts';
-import { Surf } from '../../../shared/world.ts';
+import { Surface } from '../../../shared/world.ts';
 import { randomBetween } from './noise.ts';
 import type { Voices } from './voices.ts';
 
@@ -95,7 +95,7 @@ export class BodySounds {
     this.wayToNextStep -= dt * speed;
     if (this.wayToNextStep >= 0) return;
     this.wayToNextStep = isHornet ? HORNET_STEP : BEE_STEP;
-    const isOnWax = body.tag === Surf.comb || body.tag === Surf.hive;
+    const isOnWax = body.tag === Surface.comb || body.tag === Surface.hive;
     this.voices.hiss(0.014, isOnWax ? 1900 : 3300, 1.6, 0.016, { pan: randomBetween(-0.25, 0.25) });
   }
 }

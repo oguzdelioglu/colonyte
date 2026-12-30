@@ -120,7 +120,7 @@ function lookForNextFlower(wild: Wild, beast: Beast) {
   const { world } = game;
   const { x, y, z } = beast.animal.body;
   beast.stateTimeLeft = FLOWER_CHECK_SECONDS;
-  const isFlowerOpen = world.open[world.flowers[beast.seat]?.sp ?? 0];
+  const isFlowerOpen = world.open[world.flowers[beast.seat]?.species ?? 0];
   if (!isFlowerOpen) {
     if (!isPlayerNear(game, x, y, z, 60)) wild.remove(beast);
     return;

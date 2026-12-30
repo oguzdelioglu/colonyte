@@ -11,14 +11,14 @@ export const BONE = {
   body: 0,
   head: 1,
   /** 2..7: the six rings of the abdomen, from front to back */
-  abd: 2,
+  abdomen: 2,
   /** antennae with 3 bones each */
   antL: 8,
   antR: 11,
   mandL: 14,
   mandR: 15,
   /** 16..18: the proboscis */
-  prob: 16,
+  proboscis: 16,
   /** six legs with 5 bones each */
   leg: 19,
   sting: 49,
@@ -41,7 +41,7 @@ const TIBIA = 2;
 function parentBones(): number[] {
   const parents: number[] = new Array(BONES).fill(BONE.body);
   parents[BONE.body] = -1;
-  for (let ring = 1; ring < ABDOMEN_RINGS; ring++) parents[BONE.abd + ring] = BONE.abd + ring - 1;
+  for (let ring = 1; ring < ABDOMEN_RINGS; ring++) parents[BONE.abdomen + ring] = BONE.abdomen + ring - 1;
   for (const antenna of [BONE.antL, BONE.antR]) {
     parents[antenna] = BONE.head;
     parents[antenna + 1] = antenna;
@@ -49,12 +49,12 @@ function parentBones(): number[] {
   }
   parents[BONE.mandL] = BONE.head;
   parents[BONE.mandR] = BONE.head;
-  parents[BONE.prob] = BONE.head;
-  parents[BONE.prob + 1] = BONE.prob;
-  parents[BONE.prob + 2] = BONE.prob + 1;
+  parents[BONE.proboscis] = BONE.head;
+  parents[BONE.proboscis + 1] = BONE.proboscis;
+  parents[BONE.proboscis + 2] = BONE.proboscis + 1;
   for (let leg = 0; leg < LEGS; leg++)
     for (let joint = 1; joint < LEG_JOINTS; joint++) parents[legBone(leg, joint)] = legBone(leg, joint - 1);
-  parents[BONE.sting] = BONE.abd + ABDOMEN_RINGS - 1;
+  parents[BONE.sting] = BONE.abdomen + ABDOMEN_RINGS - 1;
   parents[BONE.pollenL] = legBone(HIND_L, TIBIA);
   parents[BONE.pollenR] = legBone(HIND_R, TIBIA);
   return parents;

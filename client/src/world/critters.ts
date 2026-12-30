@@ -1,6 +1,6 @@
 // Draws the wild animals (spider, frog, bird and so on), the spider webs and the cloud of pesticide in the garden.
 import { Kind } from '../../../shared/constants.ts';
-import { lerp, smooth } from '../../../shared/rng.ts';
+import { lerp, smoothStep } from '../../../shared/rng.ts';
 import { FLOWERS, GARDEN, type World } from '../../../shared/world.ts';
 import { canvas, drawMesh, drawVerts, gl, type Mesh, mesh, Program, type UniVal } from '../engine/gl.ts';
 import type { Camera } from '../engine/pipeline.ts';
@@ -62,8 +62,8 @@ const skinToMesh = (skin: Skin): Mesh =>
 /** Colour of the flower on which an animal sits, for the kinds that adapt to it. */
 function updateTint(beast: Beast, state: CritterIn) {
   const isCrab = state.kind === Kind.crab;
-  if (state.sp === undefined || !(isCrab || state.kind === Kind.grub)) return;
-  const flower = FLOWERS[state.sp];
+  if (state.speed === undefined || !(isCrab || state.kind === Kind.grub)) return;
+  const flower = FLOWERS[state.speed];
   if (!flower) return;
   const [red, green, blue] = flower.color;
   beast.tint = [lerp(0.2, 1, red), lerp(0.2, 1, green), lerp(0.2, 1, blue), isCrab ? 1 : 0.35];
@@ -88,14 +88,14 @@ export class Critters {
   private readonly poser = new Poser();
   private frameNumber = 0;
   /** which webs are intact, 0 or 1 */
-  webOn: number[];
+  activeWebs: number[];
   /** progress of the spinning of every web, 0..1 */
   private readonly webGrowth = new Float32Array(MAX_WEBS).fill(FULL_GROWTH);
   /** place where a prisoner pulls at a web, and strength */
   pull = [0, -9999, 0, 0];
   /** density of the cloud of pesticide, 0..1 */
   spray = 0;
-  sprayOn = false;
+  isSpraying = false;
   private readonly world: World;
   /** share of the particles that is drawn at this quality */
   private readonly particleDensity: number;
@@ -108,7 +108,7 @@ export class Critters {
       const { skin, rig, wing } = build(detail);
       return { rig, surface, body: skinToMesh(skin), wings: wing ? skinToMesh(wing) : null };
     });
-    this.webOn = world.webs.map(() => 1);
+    this.activeWebs = world.webs.map(() => 1);
     this.webs = webMesh(world);
   }
 
@@ -117,11 +117,11 @@ export class Critters {
     this.frameNumber++;
     this.poser.time += dt;
     this.visible.length = 0;
-    this.webOn.forEach((isOn, web) => {
+    this.activeWebs.forEach((isOn, web) => {
       const growth = this.webGrowth[web]!;
       this.webGrowth[web] = isOn ? Math.min(FULL_GROWTH, growth + dt / SPIN_TIME) : Math.max(0.1, growth - dt * 6);
     });
-    this.spray += ((this.sprayOn ? 1 : 0) - this.spray) * (1 - Math.exp(-dt * 0.35));
+    this.spray += ((this.isSpraying ? 1 : 0) - this.spray) * (1 - Math.exp(-dt * 0.35));
     this.pull[3]! *= Math.exp(-dt * 3);
   }
 
@@ -224,7 +224,7 @@ export class Critters {
   }
 
   private drawWebs(cam: Camera, u: Record<string, UniVal>, day: number) {
-    const dew = smooth(0.2, 0.27, day) * smooth(0.46, 0.34, day);
+    const dew = smoothStep(0.2, 0.27, day) * smoothStep(0.46, 0.34, day);
     this.webProgram.set({
       ...u,
       uGrow: this.webGrowth,

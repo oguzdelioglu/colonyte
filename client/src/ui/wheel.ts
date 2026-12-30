@@ -1,7 +1,7 @@
 // The pheromone wheel with six ready messages. On a computer its key is held, the mouse selects, and letting go sends.
 import { t } from '../i18n/index.ts';
-import { h, icon } from './dom.ts';
-import { SIG } from './hud/symbols.ts';
+import { createElement, icon } from './dom.ts';
+import { SIGNAL_LOOKS } from './hud/symbols.ts';
 
 /** The virtual pointer stays within this distance of the middle, in pixels. */
 const POINTER_RANGE = 70;
@@ -36,8 +36,8 @@ export class Wheel {
     this.pointerY = 0;
     this.selected = NOTHING;
     const radius = Math.min(150, innerHeight * 0.29, innerWidth * 0.33);
-    this.items = SIG.map((_, index) => this.createItem(index, radius, touch));
-    this.root = h(
+    this.items = SIGNAL_LOOKS.map((_, index) => this.createItem(index, radius, touch));
+    this.root = createElement(
       'div',
       'wheel',
       {
@@ -53,7 +53,7 @@ export class Wheel {
   }
 
   private createItem(index: number, radius: number, touch: boolean): HTMLButtonElement {
-    const signal = SIG[index]!;
+    const signal = SIGNAL_LOOKS[index]!;
     const angle = (index / 6) * Math.PI * 2 + UP;
     const x = (Math.cos(angle) * radius).toFixed(1);
     const y = (Math.sin(angle) * radius).toFixed(1);
@@ -61,13 +61,13 @@ export class Wheel {
       this.fire(index);
       this.hide();
     };
-    return h(
+    return createElement(
       'button',
       '',
       { type: 'button', tabindex: -1, style: `transform:translate(${x}px,${y}px)`, onclick: send },
       icon(signal.icon),
-      h('span', '', {}, t(signal.name)),
-      touch ? null : h('small', '', {}, String(index + 1)),
+      createElement('span', '', {}, t(signal.name)),
+      touch ? null : createElement('small', '', {}, String(index + 1)),
     );
   }
 

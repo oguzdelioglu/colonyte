@@ -8,7 +8,7 @@ import type { Entity } from '../../server/entity.ts';
 import { Game, type GameOptions } from '../../server/game.ts';
 import { Mode } from '../../shared/actions.ts';
 import { Cell, neighbors } from '../../shared/comb.ts';
-import { AUTUMN_S, Btn, DAY_S, DT, SPRING_S, SUMMER_S, WINTER_S, YEAR_S } from '../../shared/constants.ts';
+import { AUTUMN_S, Button, DAY_S, DT, SPRING_S, SUMMER_S, WINTER_S, YEAR_S } from '../../shared/constants.ts';
 import type { NetInput } from '../../shared/protocol.ts';
 import { CELLS_PER_SIDE, COMB } from '../../shared/world.ts';
 
@@ -142,7 +142,7 @@ export class Player {
     this.sequence = (this.sequence + 1) & 65535;
     entity.queue.push({
       ...this.input,
-      btn: releases ? this.input.btn & ~Btn.use : this.input.btn,
+      btn: releases ? this.input.btn & ~Button.use : this.input.btn,
       seq: this.sequence,
     });
   }
@@ -182,7 +182,7 @@ export function workOn(
     entity.hint = hint;
     entity.hintTarget = target;
     const releases = entity.mustRelease || (entity.zoneStart > 0 && entity.work >= entity.zoneStart + 0.03);
-    entity.input.btn = releases ? 0 : Btn.use;
+    entity.input.btn = releases ? 0 : Button.use;
     game.acts.run(entity, 1 / TICKS_PER_SECOND);
   }
   entity.input.btn = 0;
@@ -208,7 +208,7 @@ export function faceTowards(entity: Entity, other: Entity) {
 
 /** The cell a standing bee works on: a little ahead of its body. */
 export const cellInFront = ({ world }: Game, { body }: Entity) =>
-  world.cellAt(body.ref, body.nx, body.y + body.hy * 0.55, body.z + body.hz * 0.55);
+  world.nearestCell(body.ref, body.nx, body.y + body.hy * 0.55, body.z + body.hz * 0.55);
 
 /** Makes the cell in front of a bee and its neighbours dirty. */
 export function soilCellsAround(game: Game, entity: Entity) {

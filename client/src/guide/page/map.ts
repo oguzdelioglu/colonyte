@@ -2,7 +2,7 @@
 import { WORLD_HALF } from '../../../../shared/constants.ts';
 import { AREAS, dewSpots, GROUNDS } from '../../../../shared/wild.ts';
 import { FLOWERS, HIVE, NEST, POND, World } from '../../../../shared/world.ts';
-import { ICON, type IconName } from '../../ui/dom.ts';
+import { ICON_PATHS, type IconName } from '../../ui/dom.ts';
 import type { Text } from './text.ts';
 
 /** Zones with an article of their own: every area but the hive tree and the open meadow. */
@@ -30,7 +30,7 @@ const circle = (x: number, z: number, radius: number, className = '') =>
 const flowerDots = () =>
   FLOWERS.map((species, index) => {
     const dots = world()
-      .flowers.filter((flower) => flower.sp === index && (flower.id % 2 === 0 || LARGE_FLOWERS.has(species.key)))
+      .flowers.filter((flower) => flower.species === index && (flower.id % 2 === 0 || LARGE_FLOWERS.has(species.key)))
       .map((flower) => `M${toMap(flower.x)} ${toMap(flower.z)}h0`)
       .join('');
     return `<path class="f-${species.key}" d="${dots}"/>`;
@@ -47,7 +47,7 @@ const zoneLinks = (text: Text) =>
 
 function pin(x: number, z: number, icon: IconName, label: string): string {
   const hexagon = '<path class="hx" d="M0-15 13-7.500v15L0 15-13 7.500v-15z"/>';
-  const symbol = `<g transform="translate(-9 -9) scale(.75)"><path fill-rule="evenodd" d="${ICON[icon]}"/></g>`;
+  const symbol = `<g transform="translate(-9 -9) scale(.75)"><path fill-rule="evenodd" d="${ICON_PATHS[icon]}"/></g>`;
   return `<g class="pin" transform="translate(${toMap(x)} ${toMap(z)})">${hexagon}${symbol}<text y="26">${label}</text></g>`;
 }
 

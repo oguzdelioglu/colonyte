@@ -1,6 +1,6 @@
 // The weather: soft transitions between regimes chosen by season. It drives both the rules of the game (wetness, heat,
 // flight) and the picture.
-import { clamp, type Rng, smooth } from '../shared/rng.ts';
+import { clamp, type Rng, smoothStep } from '../shared/rng.ts';
 import { airTemp, type Calendar, calendar } from '../shared/seasons.ts';
 
 interface Regime {
@@ -105,7 +105,7 @@ export class Sky {
     this.temp = airTemp(day, season, this.cloud, this.rain);
     this.updateSnow(dt, season);
     const sunHeight = Math.sin((day - 0.25) * Math.PI * 2);
-    this.night = 1 - smooth(-0.2, 0.06, sunHeight);
+    this.night = 1 - smoothStep(-0.2, 0.06, sunHeight);
     this.windX = roundToQuarter(this.wind * (6 * Math.sin(now / 37) + 3 * Math.sin(now / 11)));
     this.windZ = roundToQuarter(this.wind * (4 * Math.cos(now / 43) + 2 * Math.sin(now / 7)));
   }

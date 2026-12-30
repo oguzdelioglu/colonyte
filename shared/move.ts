@@ -1,7 +1,7 @@
 // The movement of bees, hornets and the queen. The server and the prediction of the client run the same code, so equal
 // input leads to exactly equal results. The ways of moving are in ./move.
 import { Mode } from './actions.ts';
-import { Btn, MOVE } from './constants.ts';
+import { Button, MOVE } from './constants.ts';
 import type { Body, MoveEnv, MoveInput } from './move/body.ts';
 import { stepDance } from './move/dance.ts';
 import { startDash, stepFlight } from './move/flight.ts';
@@ -9,8 +9,18 @@ import { stepLimp } from './move/limp.ts';
 import { stepWalk } from './move/walk.ts';
 import { readWish, type Wish } from './move/wish.ts';
 
-export { type Body, copyBody, lookDir, type MoveEnv, type MoveInput, newBody, takeoff } from './move/body.ts';
+export {
+  type Body,
+  CLIMB_FACTOR,
+  copyBody,
+  lookDir,
+  type MoveEnv,
+  type MoveInput,
+  newBody,
+  takeoff,
+} from './move/body.ts';
 export { DANCE, danceDir, danceRun } from './move/dance.ts';
+export { readWind } from './move/flight.ts';
 export { wishFrom } from './move/wish.ts';
 
 /** Largest value of the time in the air (s). */
@@ -36,7 +46,7 @@ export function stepMove(body: Body, input: MoveInput, env: MoveEnv, dt: number)
     return;
   }
   const inside = Math.max(env.world.inHive(body.x, body.y, body.z), env.world.inNest(body.x, body.y, body.z));
-  if (input.btn & Btn.dash && canDash(body, env, inside)) startDash(body, spec, input, wish, env);
+  if (input.btn & Button.dash && canDash(body, env, inside)) startDash(body, spec, input, wish, env);
   // A dash makes a walking body take off, so the mode is read again.
   if (body.mode === Mode.fly) stepFlight(body, spec, input, wish, env, inside, dt);
   else stepWalk(body, spec, input, wish, env, inside, dt);

@@ -7,10 +7,10 @@
 //    A press that has done its work neither walks nor lands again: the key must be released first.
 
 import { Hint, Mode } from '../../../shared/actions.ts';
-import { Btn, Kind, MOVE } from '../../../shared/constants.ts';
-import type { Body } from '../../../shared/move.ts';
+import { Button, Kind, MOVE } from '../../../shared/constants.ts';
+import { type Body, CLIMB_FACTOR, readWind } from '../../../shared/move.ts';
 import { Flag, type SelfState } from '../../../shared/protocol.ts';
-import { Hit, Surf } from '../../../shared/world.ts';
+import { Hit, Surface } from '../../../shared/world.ts';
 import { clamp, damp, wrapPi } from '../engine/math.ts';
 import { settings } from '../ui/store.ts';
 import type { GameClient } from './game.ts';
@@ -28,12 +28,11 @@ const SEARCH_INTERVAL_SECONDS = 0.09;
 const LANDING_BREAK_SECONDS = 0.8;
 /** A target that moves is aimed at where it will be. */
 const LEAD_SECONDS = 0.16;
-/** The movement rules allow only this share of the speed when flying up or down. */
-const VERTICAL_SPEED_SHARE = 0.8;
 /** Work that may wait while the bee walks to the place of its task. */
 const MINOR_HINTS = new Set<number>([Hint.none, Hint.eat, Hint.eatPollen, Hint.ripen, Hint.rest]);
 
 const hit = new Hit();
+const wind = { x: 0, z: 0 };
 /** Way to a point along the surface on which the bee stands, and the height of the point above it. */
 const surfaceWay = { x: 0, y: 0, z: 0, length: 1, height: 0 };
 
@@ -63,10 +62,10 @@ function attackDistance(isHornet: boolean, foe: Threat): number {
 
 /** The guard key attacks as well: a hornet grabs with it, a bee clings to a hornet that is near. */
 function isAttacking(buttons: number, self: SelfState, foe: Threat): boolean {
-  if (buttons & Btn.attack) return true;
-  if (!(buttons & Btn.guard)) return false;
+  if (buttons & Button.attack) return true;
+  if (!(buttons & Button.guard)) return false;
   if (self.kind === Kind.hornet) return !(self.flags & (Flag.holding | Flag.prey));
-  return foe.kind === 'hornet' && foe.d < 18;
+  return foe.kind === 'hornet' && foe.distance < 18;
 }
 
 export class Assist {
@@ -101,7 +100,7 @@ export class Assist {
       this.spot = null;
       return;
     }
-    if (this.busy === 'land' && input.btn & Btn.use && this.keepsSpot(body)) return;
+    if (this.busy === 'land' && input.buttons & Button.use && this.keepsSpot(body)) return;
     this.searchIn -= dt;
     if (this.searchIn > 0) return;
     this.searchIn = SEARCH_INTERVAL_SECONDS;
@@ -112,8 +111,8 @@ export class Assist {
   private keepsSpot(body: Body): boolean {
     const { spot } = this;
     if (!spot) return false;
-    spot.d = Math.hypot(spot.x - body.x, spot.y - body.y, spot.z - body.z);
-    return spot.d < 70;
+    spot.distance = Math.hypot(spot.x - body.x, spot.y - body.y, spot.z - body.z);
+    return spot.distance < 70;
   }
 
   private findFoe(body: Body): Threat | null {
@@ -123,19 +122,19 @@ export class Assist {
     let best: Threat | null = null;
     let lowestCost = 1e9;
     for (const threat of threats.list) {
-      if (!threat.prey || threat.d > LOCK) continue;
+      if (!threat.prey || threat.distance > LOCK) continue;
       const along = (threat.x - body.x) * fx + (threat.y - body.y) * fy + (threat.z - body.z) * fz;
-      const alignment = along / (threat.d || 1);
-      if (alignment < 0 && threat.d > 9) continue;
+      const alignment = along / (threat.distance || 1);
+      if (alignment < 0 && threat.distance > 9) continue;
       const isQuarry = quarry.includes(threat.kind);
       const cost =
-        (threat.d + 4) *
+        (threat.distance + 4) *
         (1 + 1.2 * (1 - alignment)) *
         (threat.id === this.foe?.id ? 0.55 : 1) *
-        (threat.id === guide.step?.who ? 0.6 : 1) *
-        (threat.hot ? 0.7 : 1) *
+        (threat.id === guide.step?.targetId ? 0.6 : 1) *
+        (threat.isHunting ? 0.7 : 1) *
         (isQuarry ? 0.6 : 1) *
-        (threat.meek && !isQuarry ? 1.8 : 1);
+        (threat.isHarmless && !isQuarry ? 1.8 : 1);
       if (cost < lowestCost) {
         lowestCost = cost;
         best = threat;
@@ -161,15 +160,15 @@ export class Assist {
       if (steered !== null) return steered;
     }
 
-    if (!(buttons & Btn.use)) {
+    if (!(buttons & Button.use)) {
       this.isPressUsed = false;
       return buttons;
     }
-    if (body.mode === Mode.walk && (self.spent || self.prog > 0)) this.isPressUsed = true;
+    if (body.mode === Mode.walk && (self.mustRelease || self.workProgress > 0)) this.isPressUsed = true;
     if (this.isPressUsed) return buttons;
     if (settings.aidLand && body.mode === Mode.fly && this.spot && this.landingBreak <= 0)
       return this.land(wish, wishLength, buttons, body, this.spot);
-    const isFreshPress = (newButtons & Btn.use) !== 0;
+    const isFreshPress = (newButtons & Button.use) !== 0;
     if (body.mode === Mode.walk && wishLength < 0.15 && !isFreshPress)
       return this.walkToTask(wish, buttons, body, self);
     return buttons;
@@ -178,12 +177,12 @@ export class Assist {
   // The steering aids write the corrected direction to `wish` and return the buttons, or null when they do not apply.
 
   private walkToFoe(wish: number[], wishLength: number, buttons: number, body: Body, foe: Threat): number | null {
-    if (body.mode !== Mode.walk || foe.d >= 15 || wishLength >= 0.35) return null;
+    if (body.mode !== Mode.walk || foe.distance >= 15 || wishLength >= 0.35) return null;
     measureSurfaceWay(body, foe.x, foe.y, foe.z);
     if (Math.abs(surfaceWay.height) >= 4.5) return null;
     this.busy = 'foe';
     wishAlongSurface(wish, surfaceWay.length > 0.9 ? 1 : 0);
-    return surfaceWay.length > 2 ? buttons | Btn.sprint : buttons;
+    return surfaceWay.length > 2 ? buttons | Button.sprint : buttons;
   }
 
   private flyToFoe(
@@ -213,9 +212,8 @@ export class Assist {
     const speed = clamp((distance - attackDistance(self.kind === Kind.hornet, foe)) * 5, -10, 95);
     const isSprinting = speed > cruise * 0.9 && self.energy > 12;
     const topSpeed = isSprinting ? sprint : cruise;
-    wish[0] = clamp((x / distance) * speed + vx, -99, 99) / topSpeed;
-    wish[1] = clamp((y / distance) * speed + vy, -99, 99) / (topSpeed * VERTICAL_SPEED_SHARE);
-    wish[2] = clamp((z / distance) * speed + vz, -99, 99) / topSpeed;
+    const share = speed / distance;
+    this.wishVelocity(wish, x * share + vx, y * share + vy, z * share + vz, topSpeed, body);
     const length = Math.hypot(wish[0], wish[1], wish[2]);
     if (length > 1) {
       wish[0] /= length;
@@ -223,7 +221,21 @@ export class Assist {
       wish[2] /= length;
     }
     this.turnViewTo(x, y, z, distance, dt);
-    return isSprinting ? buttons | Btn.sprint : buttons & ~Btn.sprint;
+    return isSprinting ? buttons | Button.sprint : buttons & ~Button.sprint;
+  }
+
+  /**
+   * Writes the wish that leads to a velocity. The wind and the load act on the bee as well: without them the bee
+   * would hover at a distance from its target, where wish and wind cancel each other out.
+   */
+  private wishVelocity(wish: number[], vx: number, vy: number, vz: number, topSpeed: number, body: Body) {
+    const { world, predictor } = this.game;
+    const { env } = predictor;
+    readWind(body, env, Math.max(world.inHive(body.x, body.y, body.z), world.inNest(body.x, body.y, body.z)), wind);
+    const speed = topSpeed * env.speed;
+    wish[0] = clamp(vx - wind.x, -99, 99) / speed;
+    wish[1] = clamp(vy, -99, 99) / (speed * CLIMB_FACTOR);
+    wish[2] = clamp(vz - wind.z, -99, 99) / speed;
   }
 
   private turnViewTo(x: number, y: number, z: number, distance: number, dt: number) {
@@ -254,12 +266,10 @@ export class Assist {
       return buttons;
     }
     this.busy = 'land';
-    const speed = clamp(distance * 2.6 + 3, 6, cruise * 0.95);
-    wish[0] = ((x / distance) * speed) / cruise;
-    wish[1] = ((y / distance) * speed) / (cruise * VERTICAL_SPEED_SHARE);
-    wish[2] = ((z / distance) * speed) / cruise;
-    const landingButtons = buttons & ~(Btn.sprint | Btn.up | Btn.down);
-    return this.isAboveSpot(body, spot) ? landingButtons : landingButtons & ~Btn.use;
+    const share = clamp(distance * 2.6 + 3, 6, cruise * 0.95) / distance;
+    this.wishVelocity(wish, x * share, y * share, z * share, cruise, body);
+    const landingButtons = buttons & ~(Button.sprint | Button.up | Button.down);
+    return this.isAboveSpot(body, spot) ? landingButtons : landingButtons & ~Button.use;
   }
 
   /**
@@ -268,7 +278,7 @@ export class Assist {
    */
   private isAboveSpot(body: Body, spot: Spot): boolean {
     this.game.world.nearest(body.x, body.y, body.z, hit);
-    const isChosen = spot.id >= 0 ? hit.tag === Surf.flower && hit.ref === spot.id : spot.d < 9;
+    const isChosen = spot.id >= 0 ? hit.tag === Surface.flower && hit.ref === spot.id : spot.distance < 9;
     return isChosen && hit.d <= 9;
   }
 
@@ -276,18 +286,18 @@ export class Assist {
   private walkToTask(wish: number[], buttons: number, body: Body, self: SelfState): number {
     const { guide } = this.game;
     const { step } = guide;
-    if (!step?.p || (step.cell === undefined && step.who === undefined)) return buttons;
-    const isToBee = step.who !== undefined;
+    if (!step?.target || (step.cell === undefined && step.targetId === undefined)) return buttons;
+    const isToBee = step.targetId !== undefined;
     const isNear = guide.far < (isToBee ? WALK_REACH.bee : WALK_REACH.cell) && guide.far > 0.5;
     if (!isNear || self.energy <= 6 || !this.canWorkWait(self.hint)) return buttons;
-    measureSurfaceWay(body, step.p[0], step.p[1], step.p[2]);
+    measureSurfaceWay(body, step.target[0], step.target[1], step.target[2]);
     if (Math.abs(surfaceWay.height) >= 2.4) return buttons;
     const { length } = surfaceWay;
     if (length <= (isToBee ? 1.15 : 0.25)) return buttons;
     this.busy = 'walk';
     wishAlongSurface(wish, clamp(length * 1.2, 0.25, 1));
-    const walkButtons = buttons & ~Btn.use;
-    return length > 5 ? walkButtons | Btn.sprint : walkButtons;
+    const walkButtons = buttons & ~Button.use;
+    return length > 5 ? walkButtons | Button.sprint : walkButtons;
   }
 
   private canWorkWait(hint: number): boolean {

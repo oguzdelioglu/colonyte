@@ -84,10 +84,10 @@ export class Builder {
     const vertex = new V3();
     const color = new Color();
     for (let i = 0; i < geo.count; i++) {
-      paint(vertex.from(geo.p, i), color, i);
-      geo.c[i * 3] = color.r;
-      geo.c[i * 3 + 1] = color.g;
-      geo.c[i * 3 + 2] = color.b;
+      paint(vertex.from(geo.positions, i), color, i);
+      geo.colors[i * 3] = color.r;
+      geo.colors[i * 3 + 1] = color.g;
+      geo.colors[i * 3 + 2] = color.b;
     }
     return geo;
   }
@@ -113,7 +113,7 @@ export class Builder {
     let indexCount = 0;
     for (const { geo } of parts) {
       vertexCount += geo.count;
-      indexCount += geo.ix.length;
+      indexCount += geo.indices.length;
     }
     const mesh: MeshData = {
       pos: new Float32Array(vertexCount * 3),
@@ -129,9 +129,9 @@ export class Builder {
     for (const part of parts) {
       const { geo, doubleSided } = part;
       this.writeVertices(mesh, part, firstVertex);
-      for (let i = 0; i < geo.ix.length; i++) mesh.index[firstIndex + i] = geo.ix[i]! + firstVertex;
+      for (let i = 0; i < geo.indices.length; i++) mesh.index[firstIndex + i] = geo.indices[i]! + firstVertex;
       firstVertex += geo.count;
-      firstIndex += geo.ix.length;
+      firstIndex += geo.indices.length;
       if (!doubleSided) mesh.solid = firstIndex;
     }
     return mesh;
@@ -142,13 +142,14 @@ export class Builder {
     const vertex = new V3();
     for (let i = 0; i < geo.count; i++) {
       const target = firstVertex + i;
-      const [boneA, boneB, weight] = typeof skin === 'number' ? [skin, skin, 0] : skin(vertex.from(geo.p, i), i);
-      mesh.pos[target * 3] = geo.p[i * 3]! + offset.x;
-      mesh.pos[target * 3 + 1] = geo.p[i * 3 + 1]! + offset.y;
-      mesh.pos[target * 3 + 2] = geo.p[i * 3 + 2]! + offset.z;
+      const [boneA, boneB, weight] =
+        typeof skin === 'number' ? [skin, skin, 0] : skin(vertex.from(geo.positions, i), i);
+      mesh.pos[target * 3] = geo.positions[i * 3]! + offset.x;
+      mesh.pos[target * 3 + 1] = geo.positions[i * 3 + 1]! + offset.y;
+      mesh.pos[target * 3 + 2] = geo.positions[i * 3 + 2]! + offset.z;
       for (let k = 0; k < 3; k++) {
-        mesh.nrm[target * 4 + k] = Math.round(geo.n[i * 3 + k]! * 32767);
-        mesh.col[target * 4 + k] = Math.round(Math.min(1, geo.c[i * 3 + k]!) * 65535);
+        mesh.nrm[target * 4 + k] = Math.round(geo.normalData[i * 3 + k]! * 32767);
+        mesh.col[target * 4 + k] = Math.round(Math.min(1, geo.colors[i * 3 + k]!) * 65535);
       }
       mesh.uv[target * 2] = geo.uv[i * 2]! * repeatU;
       mesh.uv[target * 2 + 1] = geo.uv[i * 2 + 1]! * repeatV;

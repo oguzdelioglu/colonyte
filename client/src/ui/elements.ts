@@ -1,13 +1,13 @@
 // Small helpers for creating and updating elements. The setters write only on a change, so they can run every frame.
 
 /** Attributes of a new element. A function is a listener, for example `onclick`. */
-export type Attrs = Record<string, string | number | boolean | ((event: Event) => void) | undefined>;
+export type Attributes = Record<string, string | number | boolean | ((event: Event) => void) | undefined>;
 
 /** Creates an element: h('p', 'note', { id: 'x' }, 'text', child). */
-export function h<K extends keyof HTMLElementTagNameMap>(
+export function createElement<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className = '',
-  attributes: Attrs = {},
+  attributes: Attributes = {},
   ...children: (Node | string | null)[]
 ): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
@@ -23,19 +23,19 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 }
 
 /** Sets the text of an element. */
-export const text = (element: HTMLElement, value: string) => {
+export const setText = (element: HTMLElement, value: string) => {
   if (element.textContent !== value) element.textContent = value;
 };
 
 /** Shows or hides an element. */
-export const show = (element: HTMLElement, visible: boolean) => {
+export const setVisible = (element: HTMLElement, visible: boolean) => {
   if (element.hidden === visible) element.hidden = !visible;
 };
 
 const lastMarkup = new WeakMap<HTMLElement, string>();
 
 /** Sets the markup of an element. Only for trusted markup: texts go through `rich` first. */
-export function html(element: HTMLElement, markup: string) {
+export function setMarkup(element: HTMLElement, markup: string) {
   if (lastMarkup.get(element) === markup) return;
   lastMarkup.set(element, markup);
   element.innerHTML = markup;
@@ -50,4 +50,4 @@ export function flash(element: HTMLElement) {
 }
 
 /** Whether the player uses touch controls. */
-export const touch = () => document.documentElement.classList.contains('touch');
+export const usesTouch = () => document.documentElement.classList.contains('touch');

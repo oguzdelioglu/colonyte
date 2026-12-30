@@ -1,5 +1,5 @@
 // Bee-eater (Merops apiaster), wingspan about 38 cm.
-import { lerp, smooth, vnoise } from '../../../../shared/rng.ts';
+import { lerp, smoothStep, valueNoise } from '../../../../shared/rng.ts';
 import { mirrored, mix3, SIDES, shaded } from './helpers.ts';
 import { merge, sheet } from './parts.ts';
 import { skinMesh } from './skin-mesh.ts';
@@ -41,26 +41,26 @@ function bodyBlobs(): Blob[] {
 
 /** Chestnut crown, yellow throat, black band through the eye and a pale forehead. */
 function headColor(x: number, y: number): RGB {
-  const crown = smooth(1.6, 2.2, y);
-  const throat = smooth(1.5, 0.9, y);
-  const eyeBand = smooth(0.34, 0.16, Math.abs(y - 1.62 + 0.09 * (x - 5.6))) * smooth(4, 4.7, x);
-  const collar = smooth(0.3, 0.12, Math.abs(x - 3.7 - 0.25 * y)) * throat;
+  const crown = smoothStep(1.6, 2.2, y);
+  const throat = smoothStep(1.5, 0.9, y);
+  const eyeBand = smoothStep(0.34, 0.16, Math.abs(y - 1.62 + 0.09 * (x - 5.6))) * smoothStep(4, 4.7, x);
+  const collar = smoothStep(0.3, 0.12, Math.abs(x - 3.7 - 0.25 * y)) * throat;
   let color = mix3(CHESTNUT, YELLOW, throat);
   color = mix3(color, CHESTNUT, crown);
   color = mix3(color, BLACK, eyeBand);
   color = mix3(color, BLACK, collar);
-  return mix3(color, FOREHEAD, smooth(6.7, 7.1, x) * (1 - eyeBand));
+  return mix3(color, FOREHEAD, smoothStep(6.7, 7.1, x) * (1 - eyeBand));
 }
 
 function paintBody([x, y, z]: Point, n: Point, bone: number): Paint {
   if (bone >= BirdBone.upperBeak) return [0.02, 0.018, 0.016, 0.3];
-  const noise = 0.82 + 0.36 * vnoise(x * 1.9 + 50, z * 2.6 + y * 2 + 50, 4);
+  const noise = 0.82 + 0.36 * valueNoise(x * 1.9 + 50, z * 2.6 + y * 2 + 50, 4);
   if (x > 3.2) {
     const isEye = Math.hypot(x - 6, y - 1.72, Math.abs(z) - 1.3) < 0.3;
     return isEye ? [0.3, 0.015, 0.01, 0.05] : shaded(headColor(x, y), noise, PLUMAGE_ROUGHNESS);
   }
-  const back = mix3(CHESTNUT, GOLD, smooth(1, -3, x));
-  let color = mix3(BLUE, back, smooth(-0.25, 0.35, n[1]));
+  const back = mix3(CHESTNUT, GOLD, smoothStep(1, -3, x));
+  let color = mix3(BLUE, back, smoothStep(-0.25, 0.35, n[1]));
   if (x < -4.4) color = mix3(color, GREEN, 0.6);
   return shaded(color, noise, PLUMAGE_ROUGHNESS);
 }
@@ -91,10 +91,10 @@ function wingRows(side: number): Point[][] {
 /** u: along the wing, v: from the front edge to the back. */
 function paintWing(u: number, v: number, isTop: boolean): Paint {
   const feathers = 0.86 + 0.14 * Math.sin((u * 34 + v * 2) * Math.PI);
-  const darkEdge = smooth(0.72, 0.98, v) * smooth(0.1, 0.3, u);
-  const inner = mix3(CHESTNUT, GOLD, smooth(0.35, 0.75, v) * (1 - u));
+  const darkEdge = smoothStep(0.72, 0.98, v) * smoothStep(0.1, 0.3, u);
+  const inner = mix3(CHESTNUT, GOLD, smoothStep(0.35, 0.75, v) * (1 - u));
   const color = isTop
-    ? mix3(inner, [0.08, 0.36, 0.36], smooth(0.28, 0.55, u))
+    ? mix3(inner, [0.08, 0.36, 0.36], smoothStep(0.28, 0.55, u))
     : mix3([0.55, 0.34, 0.18], [0.3, 0.3, 0.27], u);
   return shaded(mix3(color, BLACK, darkEdge * 0.9), feathers, FEATHER_ROUGHNESS);
 }
@@ -107,8 +107,8 @@ function wing(side: number, index: number): Skin {
     0.12,
     (u) =>
       u < 0.42
-        ? [innerWing, BirdBone.body, smooth(0, 0.1, u) * 0.6 + 0.4]
-        : [outerWing, innerWing, smooth(0.36, 0.52, u)],
+        ? [innerWing, BirdBone.body, smoothStep(0, 0.1, u) * 0.6 + 0.4]
+        : [outerWing, innerWing, smoothStep(0.36, 0.52, u)],
     paintWing,
   );
 }
@@ -124,7 +124,7 @@ function tail(): Skin {
     const points: Point[] = [];
     for (let column = 0; column <= TAIL_COLUMNS; column++) {
       const across = (column / TAIL_COLUMNS) * 2 - 1;
-      const length = 8.2 + 3.2 * smooth(0.35, 0, Math.abs(across));
+      const length = 8.2 + 3.2 * smoothStep(0.35, 0, Math.abs(across));
       points.push([-5.4 - t * length, 0.62 + 0.12 * t, across * lerp(0.75, 1.75, t)]);
     }
     rows.push(points);
@@ -132,7 +132,7 @@ function tail(): Skin {
   return sheet(
     rows,
     0.1,
-    (u) => [BirdBone.tail, BirdBone.body, smooth(0, 0.25, u)],
+    (u) => [BirdBone.tail, BirdBone.body, smoothStep(0, 0.25, u)],
     (u, v, isTop) => {
       const feathers = 0.86 + 0.14 * Math.sin(v * 5 * Math.PI);
       const color = isTop ? mix3(GREEN, [0.06, 0.2, 0.18], u) : mix3([0.3, 0.26, 0.2], [0.16, 0.16, 0.15], u);

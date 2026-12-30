@@ -1,6 +1,6 @@
 // The cells of the comb with their bookkeeping: contents, ages, and for every type a list of its cells, so that random
 // cells of a type can be picked quickly. The stores (honey, nectar, pollen) are counted in cell levels.
-import { CELLS, Cell, cPack, cRow, neighbors, nestZone } from '../../shared/comb.ts';
+import { CELLS, Cell, cellRow, neighbors, nestZone, packCell } from '../../shared/comb.ts';
 import type { Rng } from '../../shared/rng.ts';
 
 /** Level of a completely filled cell. */
@@ -54,7 +54,7 @@ export class CombCells {
   set(i: number, t: number, l = 0, fresh = true) {
     const before = this.cells[i]!;
     const typeBefore = before & 15;
-    const after = cPack(t, l);
+    const after = packCell(t, l);
     if (before === after && !fresh) return;
     this.levelSum[typeBefore]! -= before >> 4;
     this.levelSum[t]! += after >> 4;
@@ -110,7 +110,7 @@ export class CombCells {
   frontier(i: number) {
     if (this.type(i) !== Cell.none) return false;
     for (const neighbor of neighbors(i, this.neighborCells)) if (this.type(neighbor) !== Cell.none) return true;
-    return cRow(i) === TOP_ROW;
+    return cellRow(i) === TOP_ROW;
   }
 
   // ---- all cells at once ----

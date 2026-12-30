@@ -1,11 +1,11 @@
 // Places the leaf cards: crowns of the oaks, pines, and ivy on the trunks.
 import { clamp, hash, lerp, Rng, TAU } from '../../../../shared/rng.ts';
 import {
-  F,
   type Flower,
   HIVE,
   type Limb,
   oakRadius,
+  Species,
   type Tree,
   treeRadius,
   type World,
@@ -182,7 +182,7 @@ export class LeafCards {
       // without a tree near by the cluster grows on the hive tree
       const tree = this.world.trees
         .filter((candidate) => !candidate.pine)
-        .find((candidate) => Math.hypot(candidate.x - first.bx, candidate.z - first.bz) < candidate.r * 2);
+        .find((candidate) => Math.hypot(candidate.x - first.rootX, candidate.z - first.rootZ) < candidate.r * 2);
       const x = flowers.reduce((sum, flower) => sum + flower.x, 0) / flowers.length;
       const y = flowers.reduce((sum, flower) => sum + flower.y, 0) / flowers.length;
       const z = flowers.reduce((sum, flower) => sum + flower.z, 0) / flowers.length;
@@ -210,7 +210,7 @@ export class LeafCards {
     const trunkX = tree ? tree.x : HIVE.x;
     const trunkZ = tree ? tree.z : HIVE.z;
     const groundY = world.height(trunkX, trunkZ);
-    const flowerAngle = Math.atan2(flower.bz - trunkZ, flower.bx - trunkX);
+    const flowerAngle = Math.atan2(flower.rootZ - trunkZ, flower.rootX - trunkX);
     const angle = flowerAngle + random.range(-0.24, 0.24) * (tree ? 1.6 : 1);
     const height = flower.y - groundY + random.range(-15, 11);
     if (height < 0.5) return;
@@ -247,8 +247,8 @@ export class LeafCards {
 function ivyClusters(world: World): Flower[][] {
   const clusters = new Map<string, Flower[]>();
   for (const flower of world.flowers) {
-    if (flower.sp !== F.ivy) continue;
-    const key = `${Math.round(flower.bx / 150)},${Math.round(flower.bz / 150)}`;
+    if (flower.species !== Species.ivy) continue;
+    const key = `${Math.round(flower.rootX / 150)},${Math.round(flower.rootZ / 150)}`;
     const cluster = clusters.get(key);
     if (cluster) cluster.push(flower);
     else clusters.set(key, [flower]);

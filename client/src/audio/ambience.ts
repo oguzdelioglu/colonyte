@@ -114,18 +114,18 @@ export class Ambience {
   }
 
   update(dt: number, time: number, game: GameClient) {
-    const player = game.pred.view;
-    const { inside, at, cal, wx } = game.scene;
+    const player = game.predictor.view;
+    const { inside, atmosphere, calendar, weather } = game.scene;
     const outside = 1 - inside;
     const speed = Math.hypot(player.vx, player.vy, player.vz);
     this.mixHive(player, game, inside, outside);
     this.mixWind(player, game, outside, speed, time);
-    this.glide(this.rain.gain.gain, wx.snow > 0.3 ? 0 : wx.rain * (0.028 + 0.075 * outside));
+    this.glide(this.rain.gain.gain, weather.snow > 0.3 ? 0 : weather.rain * (0.028 + 0.075 * outside));
     this.glide(this.rain.filter.frequency, inside > 0.5 ? 700 : 3600);
-    const { season } = cal;
+    const { season } = calendar;
     const warmth = clamp((season - 0.6) * 3) * clamp((2.4 - season) * 3);
-    this.glide(this.crickets.gain, at.night * warmth * outside * 0.11 * (1 - wx.rain), 0.8);
-    if (outside > 0.4 && wx.rain < 0.3) this.callAnimals(dt, player, game.input.yaw, at.night, season);
+    this.glide(this.crickets.gain, atmosphere.night * warmth * outside * 0.11 * (1 - weather.rain), 0.8);
+    if (outside > 0.4 && weather.rain < 0.3) this.callAnimals(dt, player, game.input.yaw, atmosphere.night, season);
   }
 
   private mixHive(player: Body, game: GameClient, inside: number, outside: number) {

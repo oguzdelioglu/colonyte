@@ -103,7 +103,7 @@ export interface Settings {
 }
 
 /** Values of a new player. */
-export const BASE: Settings = {
+export const DEFAULT_SETTINGS: Settings = {
   quality: '',
   res: 1,
   auto: true,
@@ -238,9 +238,9 @@ function cleanKeys(value: object): Record<string, string> {
 export function clean(input: unknown): Partial<Settings> {
   const stored = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
   const result: Record<string, unknown> = {};
-  for (const key of Object.keys(BASE) as (keyof Settings)[]) {
+  for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
     const value = stored[key];
-    if (typeof value !== typeof BASE[key] || value === null) continue;
+    if (typeof value !== typeof DEFAULT_SETTINGS[key] || value === null) continue;
     if (typeof value === 'number') {
       if (Number.isFinite(value)) result[key] = cleanNumber(key, value);
     } else if (key === 'keys') {
@@ -269,7 +269,7 @@ function loadSettings(): Partial<Settings> {
 }
 
 /** The current settings. Change them with `change`. */
-export const settings: Settings = { ...BASE, ...loadSettings() };
+export const settings: Settings = { ...DEFAULT_SETTINGS, ...loadSettings() };
 
 const DEV_SERVER_PORT = '5173';
 /** During development the sound starts muted. Turning it on is remembered separately. */
@@ -297,7 +297,7 @@ function defaultOf(key: keyof Settings): Settings[keyof Settings] {
   // A new object, so that the defaults are never changed.
   if (key === 'keys') return {};
   if (key === 'vol' && IS_DEVELOPMENT) return 0;
-  return BASE[key];
+  return DEFAULT_SETTINGS[key];
 }
 
 /** Restores the defaults of one tab. */

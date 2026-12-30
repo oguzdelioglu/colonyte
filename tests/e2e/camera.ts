@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import type { Page } from 'playwright-core';
 import { Mode } from '../../shared/actions.ts';
-import { Btn } from '../../shared/constants.ts';
+import { Button } from '../../shared/constants.ts';
+import { wrapPi } from '../../shared/rng.ts';
 import { inMode } from './lib/conditions.ts';
 import { connectFingers } from './lib/fingers.ts';
 import { evaluate, sendDev, waitUntil } from './lib/page.ts';
@@ -33,7 +34,7 @@ const readYaw = (page: Page) => evaluate<number>(page, 'game.input.yaw');
 const measureCameraDistance = () =>
   desktop.evaluate(() => {
     const camera = game.cam.cam.pos;
-    const bee = game.pred.view;
+    const bee = game.predictor.view;
     return Math.hypot(camera.x - bee.x, camera.y - bee.y, camera.z - bee.z);
   });
 const refusePointerLock = () =>
@@ -99,7 +100,7 @@ await report.step(
     await desktop.mouse.move(480, 300);
     await desktop.mouse.down();
     await desktop.waitForTimeout(80);
-    assert.ok((await evaluate<number>(desktop, 'game.input.btn')) & Btn.attack, 'the click did not attack');
+    assert.ok((await evaluate<number>(desktop, 'game.input.buttons')) & Button.attack, 'the click did not attack');
     await desktop.mouse.up();
     await evaluate(desktop, 'delete game.canvas.requestPointerLock;game.input.free=false');
   },
@@ -109,9 +110,9 @@ await report.step('a finger that slips on the wheel while looking does not chang
   const start = await readReach(desktop);
   /** Small wheel events; `lookT` is the time since the last look movement. */
   const scrollGently = `game.canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:-6,cancelable:true}))`;
-  for (let i = 0; i < 12; i++) await evaluate(desktop, `(()=>{game.input.lookT=0;${scrollGently}})()`);
+  for (let i = 0; i < 12; i++) await evaluate(desktop, `(()=>{game.input.secondsSinceLook=0;${scrollGently}})()`);
   assert.equal(await readReach(desktop), start);
-  await evaluate(desktop, 'game.input.lookT=9');
+  await evaluate(desktop, 'game.input.secondsSinceLook=9');
   for (let i = 0; i < 12; i++) await evaluate(desktop, scrollGently);
   assert.ok((await readReach(desktop)) < start, 'scrolling on purpose did not move closer');
 });
@@ -131,8 +132,9 @@ await report.step('a false big jump under pointer lock does not throw the view a
     for (let i = 0; i < 4; i++) moveMouse(40 + i * 40, 0);
     return { jump: beforeJump - afterJump, fastTurn: afterJump - input.yaw };
   });
-  assert.ok(Math.abs(jump) < 1e-9, `jumped by ${jump}`);
-  assert.ok(fastTurn > 0.8, `fast movement was filtered too: ${fastTurn}`);
+  // The yaw itself wraps around, so its differences have to wrap too.
+  assert.ok(Math.abs(wrapPi(jump)) < 1e-9, `jumped by ${jump}`);
+  assert.ok(wrapPi(fastTurn) > 0.8, `fast movement was filtered too: ${fastTurn}`);
 });
 
 await report.step('settings: distance and field of view are applied at once', async () => {
@@ -165,7 +167,7 @@ await report.step('walking around: the bee stays in the picture wherever the vie
   await desktop.waitForTimeout(500);
   await desktop.evaluate(() => {
     const NOT_VISIBLE = 9;
-    const { input, pred, cam } = game;
+    const { input, predictor, cam } = game;
     /** Per frame: distance of the bee from the middle of the picture, 1 is the edge. */
     const beeOffsets: number[] = [];
     (window as any).beeOffsets = beeOffsets;
@@ -175,7 +177,7 @@ await report.step('walking around: the bee stays in the picture wherever the vie
       time += dt;
       input.yaw += 1.6 * dt;
       input.pitch += 1.5 * Math.cos(time * 1.3) * dt;
-      const place = cam.cam.project(pred.view.x, pred.view.y, pred.view.z, 2, 2);
+      const place = cam.cam.project(predictor.view.x, predictor.view.y, predictor.view.z, 2, 2);
       const offset = place ? Math.max(Math.abs(place[0] - 1), Math.abs(place[1] - 1)) : NOT_VISIBLE;
       beeOffsets.push(cam.hide ? 0 : offset);
     };

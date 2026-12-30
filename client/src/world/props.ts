@@ -12,7 +12,7 @@ import { SolidBuilder } from './props/mesh-builder.ts';
 import { addObjects } from './props/objects.ts';
 import { PROPS_FRAGMENT, PROPS_VERTEX } from './props/shader.ts';
 
-export { Mat } from './props/material.ts';
+export { Material } from './props/material.ts';
 
 /** Meshes that are drawn together, with the sphere around them. */
 interface Chunk {

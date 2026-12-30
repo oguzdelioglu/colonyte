@@ -1,9 +1,9 @@
 // Puts a being at a place in the world: on the comb, in a cell or in the nest of the hornets.
 import { Mode } from '../../shared/actions.ts';
-import { cSide } from '../../shared/comb.ts';
+import { cellSide } from '../../shared/comb.ts';
 import { Kind, MOVE } from '../../shared/constants.ts';
 import { clamp } from '../../shared/rng.ts';
-import { CELLS_PER_SIDE, COMB, HIVE, Hit, NEST, Surf } from '../../shared/world.ts';
+import { CELLS_PER_SIDE, COMB, HIVE, Hit, NEST, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 
@@ -33,7 +33,7 @@ export function standOnCell(entity: Entity, cell: number[]) {
     hx: 0,
     hy: 1,
     hz: 0,
-    tag: Surf.comb,
+    tag: Surface.comb,
     ref: Math.round((x - outward * COMB.halfT - HIVE.x) / COMB.gap) + 1,
     air: 0,
     swim: 0,
@@ -66,8 +66,8 @@ export function placeInCell({ world }: Game, bee: Entity, cell: number) {
     hx: outward,
     hy: 0,
     hz: 0,
-    tag: Surf.comb,
-    ref: cSide(cell) >> 1,
+    tag: Surface.comb,
+    ref: cellSide(cell) >> 1,
   });
   bee.inside = 1;
 }

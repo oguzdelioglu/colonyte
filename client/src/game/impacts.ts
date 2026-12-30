@@ -79,7 +79,7 @@ export class Impacts {
   /** The player was hurt: blood, the body and the camera are thrown, and the view breaks from that side. */
   receive({ d: damage, c: cause, x: fromX, y: fromY, z: fromZ, id }: HurtReport) {
     const { game } = this;
-    const body = game.pred.view;
+    const body = game.predictor.view;
     game.hurt = Math.min(1, game.hurt + 0.22 + damage / 55);
     this.flash = Math.max(this.flash, clamp(0.55 + damage / 40));
     if (CAUSES_WITHOUT_BLOW.has(cause)) {
@@ -128,7 +128,7 @@ export class Impacts {
   deal({ id, d: damage, end: isLast, crit: isCritical }: HitReport) {
     const { game } = this;
     const { effects } = game;
-    const body = game.pred.view;
+    const body = game.predictor.view;
     const force = clamp(damage / 30, 0.2, 1.3) * (isCritical ? 1.35 : 1);
     this.stopSeconds = STOP_SECONDS + 0.035 * force;
     this.stoppedId = id;

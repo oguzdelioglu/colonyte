@@ -7,7 +7,7 @@ import { force, nextDuty, possible } from '../../server/duty.ts';
 import type { Entity } from '../../server/entity.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
-import { Btn, DAY_S, Kind } from '../../shared/constants.ts';
+import { Button, DAY_S, Kind } from '../../shared/constants.ts';
 import { HIVE } from '../../shared/world.ts';
 import { advance, createGame, faceTowards, MIDDLE_CELL, Player } from './helpers.ts';
 
@@ -235,7 +235,7 @@ test('feeding the queen: the use key always goes to her, even facing away betwee
   const hints = new Set<number>();
   const queenStart = { x: queen.body.x, y: queen.body.y, z: queen.body.z };
   advance(game, 0.3, [player]);
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   const seconds = advance(game, 10, [player], () => {
     const isFeeding = bee.duty?.k === 'queen';
     if (isFeeding) hints.add(bee.hint);

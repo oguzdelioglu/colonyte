@@ -10,7 +10,7 @@ import { t } from '../i18n/index.ts';
 import type { Net } from '../net/net.ts';
 import type { Backdrop } from '../ui/backdrop.ts';
 import type { EndScreen } from '../ui/card.ts';
-import { h, show, text } from '../ui/dom.ts';
+import { createElement, setText, setVisible } from '../ui/dom.ts';
 import type { Hud } from '../ui/hud.ts';
 import type { Menu } from '../ui/menu.ts';
 import { closeSheet, pauseSheet, sheetOpen } from '../ui/panels.ts';
@@ -65,7 +65,7 @@ export class App {
   private readonly options: AppOptions;
   private readonly meter: FrameMeter;
   /** Asks for a click when the mouse is not captured. */
-  private readonly lockTip = h('div', 'tip sh', { style: 'bottom:auto;top:58%' });
+  private readonly lockTip = createElement('div', 'tip sh', { style: 'bottom:auto;top:58%' });
   private state: State = 'menu';
   private coverSeconds = 0;
 
@@ -74,7 +74,7 @@ export class App {
     this.options = options;
     this.meter = new FrameMeter(meterElement, parts.game);
     parts.hud.root.append(this.lockTip);
-    show(this.lockTip, false);
+    setVisible(this.lockTip, false);
     this.connectSounds();
     this.connectMenu();
     this.connectSession();
@@ -219,7 +219,7 @@ export class App {
 
   private connectSession() {
     const { hud, session, menu, wheel } = this.parts;
-    hud.onHere = () => {
+    hud.onContinueHere = () => {
       hud.status('');
       session.resume();
     };
@@ -342,8 +342,13 @@ export class App {
 
   /** Lowers the resolution when the device is too slow. When that is not enough, the next start uses a lower quality. */
   private adaptQuality(frameMs: number) {
-    const { gov } = this.parts.game;
-    if (settings.auto && gov.tick(frameMs) === false && gov.strain === MAX_STRAIN && !settings.quality)
+    const { resolutionGovernor } = this.parts.game;
+    if (
+      settings.auto &&
+      resolutionGovernor.tick(frameMs) === false &&
+      resolutionGovernor.strain === MAX_STRAIN &&
+      !settings.quality
+    )
       save('strain', '1');
   }
 
@@ -358,8 +363,8 @@ export class App {
   private updateLockTip() {
     const { lockTip, options } = this;
     const { input } = this.parts.game;
-    show(lockTip, this.isSteering() && !input.touch && !input.locked && !input.free && !options.isAutomatic);
-    if (!lockTip.hidden) text(lockTip, t('app.clickToLook'));
+    setVisible(lockTip, this.isSteering() && !input.touch && !input.locked && !input.free && !options.isAutomatic);
+    if (!lockTip.hidden) setText(lockTip, t('app.clickToLook'));
   }
 
   private updateTouchPad(self: SelfState) {
@@ -370,10 +375,10 @@ export class App {
       this.isWoundedBeeNear(self),
       hud.canLand,
       game.visionOn,
-      hud.lift,
+      hud.shouldTakeOff,
       game.guide.duty?.k === 'warm',
       game.threats.aim !== null,
-      game.pred.body.dash,
+      game.predictor.body.dash,
     );
   }
 

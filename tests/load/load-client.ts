@@ -1,6 +1,6 @@
 // A fake player for the load test: a real socket that sends wandering input and measures what comes back.
 import { WebSocket } from 'ws';
-import { Btn } from '../../shared/constants.ts';
+import { Button } from '../../shared/constants.ts';
 import {
   Msg,
   type NetInput,
@@ -77,7 +77,7 @@ export class LoadClient {
       wz: -Math.cos(direction) * 0.8,
       yaw: ((direction + Math.PI) % (2 * Math.PI)) - Math.PI,
       pitch: 0,
-      btn: (isSprinting ? Btn.sprint : 0) | (isUsing ? Btn.use : 0),
+      btn: (isSprinting ? Button.sprint : 0) | (isUsing ? Button.use : 0),
     };
     writer.reset();
     writeInput(writer, input);

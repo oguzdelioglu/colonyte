@@ -20,14 +20,14 @@ export const rand = (x: number, y = 0, z = 0, seed = 0) => hash(x, y, z, seed) /
 /** Repeatable sequence of random numbers (mulberry32). */
 export class Rng {
   /** State of the generator. */
-  s: number;
+  state: number;
   constructor(seed: number) {
-    this.s = seed >>> 0;
+    this.state = seed >>> 0;
   }
   /** Next number in 0..1, without 1. */
   next(): number {
-    this.s = (this.s + 0x6d2b79f5) >>> 0;
-    let t = this.s;
+    this.state = (this.state + 0x6d2b79f5) >>> 0;
+    let t = this.state;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / UINT32_RANGE;
@@ -51,7 +51,7 @@ export class Rng {
 const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
 /** Value noise, 0..1. */
-export function vnoise(x: number, z: number, seed = 0): number {
+export function valueNoise(x: number, z: number, seed = 0): number {
   const column = Math.floor(x);
   const row = Math.floor(z);
   const u = fade(x - column);
@@ -70,7 +70,7 @@ export const clamp = (x: number, min = 0, max = 1) => {
   return x;
 };
 /** Smooth step from 0 at `from` to 1 at `to`. */
-export const smooth = (from: number, to: number, x: number) => {
+export const smoothStep = (from: number, to: number, x: number) => {
   const t = clamp((x - from) / (to - from));
   return t * t * (3 - 2 * t);
 };

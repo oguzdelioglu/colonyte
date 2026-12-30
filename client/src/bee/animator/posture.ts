@@ -66,7 +66,7 @@ export function applyMode(p: Posture, m: Moment) {
 function fly(p: Posture, { input, motion, plan }: Moment) {
   const t = p.target;
   const { run, pace, thrust, sideThrust, yawRate, up, left } = motion;
-  const landing = smooth(0.42, 0.06, input.ttc);
+  const landing = smooth(0.42, 0.06, input.secondsToLanding);
   t[Ch.pitch] =
     plan.hoverPitch +
     0.31 * smooth(0, 1, run) +

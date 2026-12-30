@@ -3,18 +3,18 @@
 import { Mode } from '../../../shared/actions.ts';
 import { DT } from '../../../shared/constants.ts';
 import {
-  angD,
+  decodeRuns,
   Msg,
-  type NetEnt,
+  type NetEntity,
   type NetInput,
-  octDec,
-  posD,
   Reader,
-  readEnt,
+  readEntity,
   readSelf,
   type SelfState,
-  surfBasis,
-  unrle,
+  surfaceBasis,
+  unpackAngle,
+  unpackDirection,
+  unpackPosition,
   Writer,
   writeInput,
 } from '../../../shared/protocol.ts';
@@ -26,12 +26,12 @@ export { type MovingSample, type Sample, sampleAt } from './samples.ts';
 
 /** Another bee or animal: its last known state and where it was during the last moments. */
 export interface Remote {
-  net: NetEnt;
-  buf: Sample[];
+  net: NetEntity;
+  samples: Sample[];
   /** Usual time between two samples in seconds. */
   gap: number;
   /** Server time at which the current action began. */
-  actT: number;
+  actStartedAt: number;
   act: number;
   bornAt: number;
 }
@@ -54,7 +54,7 @@ type Handler = (message: never) => void;
 export class Net {
   ws!: WebSocket;
   self: SelfState | null = null;
-  known = new Map<number, NetEnt>();
+  known = new Map<number, NetEntity>();
   remotes = new Map<number, Remote>();
   tick = 0;
   /** Smoothed round trip time in ms. */
@@ -161,7 +161,7 @@ export class Net {
   }
 
   /** Runs in every frame: pings from time to time and measures the received data. */
-  stats(now: number) {
+  measure(now: number) {
     if (now - this.lastPingAt > PING_INTERVAL_MS && this.open) {
       this.lastPingAt = now;
       this.send({ t: 'ping', c: performance.now(), rtt: Math.round(this.rtt) });
@@ -181,7 +181,7 @@ export class Net {
   }
 
   /** Estimated tick time of the server in seconds: follows the packets with the least delay and corrects itself slowly. */
-  serverT() {
+  serverTickTime() {
     return performance.now() / 1000 + this.tickOffset;
   }
 
@@ -233,7 +233,7 @@ export class Net {
         break;
       case Msg.flowers: {
         const count = reader.u16();
-        this.flowers = unrle(reader.bytes(reader.left), count);
+        this.flowers = decodeRuns(reader.bytes(reader.left), count);
         this.onFlower(-1);
         break;
       }
@@ -246,7 +246,7 @@ export class Net {
         }
         break;
       case Msg.comb:
-        this.comb = unrle(reader.bytes(reader.left), CELLS);
+        this.comb = decodeRuns(reader.bytes(reader.left), CELLS);
         this.combReady = true;
         this.onComb(-1);
         break;
@@ -270,7 +270,7 @@ export class Net {
     const changedCount = reader.u8();
     const goneCount = reader.u8();
     for (let i = 0; i < changedCount; i++) {
-      const entity = readEnt(reader, this.known);
+      const entity = readEntity(reader, this.known);
       if (entity) this.addSample(entity, time);
     }
     for (let i = 0; i < goneCount; i++) {
@@ -281,14 +281,14 @@ export class Net {
     this.onSelf(self);
   }
 
-  private addSample(entity: NetEnt, time: number) {
+  private addSample(entity: NetEntity, time: number) {
     const remote = this.remoteOf(entity, time);
     const actionAge = entity.actAge / ACTION_AGE_STEPS;
     if (remote.act !== entity.act || actionAge < 0.2) {
       remote.act = entity.act;
-      remote.actT = time - actionAge;
+      remote.actStartedAt = time - actionAge;
     }
-    const buffer = remote.buf;
+    const buffer = remote.samples;
     const last = buffer[buffer.length - 1];
     if (last) {
       const gap = time - last.t;
@@ -299,10 +299,17 @@ export class Net {
     if (buffer.length > MAX_SAMPLES) buffer.shift();
   }
 
-  private remoteOf(entity: NetEnt, time: number): Remote {
+  private remoteOf(entity: NetEntity, time: number): Remote {
     const existing = this.remotes.get(entity.id);
     if (existing && existing.net === entity) return existing;
-    const remote = { net: entity, buf: [], gap: SNAPSHOT_SECONDS, actT: time, act: entity.act, bornAt: time };
+    const remote: Remote = {
+      net: entity,
+      samples: [],
+      gap: SNAPSHOT_SECONDS,
+      actStartedAt: time,
+      act: entity.act,
+      bornAt: time,
+    };
     this.remotes.set(entity.id, remote);
     return remote;
   }
@@ -311,12 +318,12 @@ export class Net {
 const signedByte = (value: number) => (value > 127 ? value - 256 : value);
 
 /** Unpacks position and direction. In flight there is only a heading, on a surface also its normal. */
-function sampleOf(entity: NetEnt, time: number): Sample {
+function sampleOf(entity: NetEntity, time: number): Sample {
   const sample: Sample = {
     t: time,
-    x: posD(entity.px),
-    y: posD(entity.py),
-    z: posD(entity.pz),
+    x: unpackPosition(entity.px),
+    y: unpackPosition(entity.py),
+    z: unpackPosition(entity.pz),
     nx: 0,
     ny: 1,
     nz: 0,
@@ -325,14 +332,14 @@ function sampleOf(entity: NetEnt, time: number): Sample {
     hz: 0,
     mode: entity.mode,
   };
-  const angle = angD(entity.o0);
+  const angle = unpackAngle(entity.o0);
   if (entity.mode === Mode.fly) {
     sample.hx = -Math.sin(angle);
     sample.hz = -Math.cos(angle);
     return sample;
   }
-  const [nx, ny, nz] = octDec(signedByte(entity.o1), signedByte(entity.o2));
-  const [ux, uy, uz, vx, vy, vz] = surfBasis(nx, ny, nz);
+  const [nx, ny, nz] = unpackDirection(signedByte(entity.o1), signedByte(entity.o2));
+  const [ux, uy, uz, vx, vy, vz] = surfaceBasis(nx, ny, nz);
   const c = Math.cos(angle);
   const s = Math.sin(angle);
   sample.nx = nx;

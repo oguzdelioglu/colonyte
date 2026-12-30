@@ -1,7 +1,7 @@
 // The ball: bees hold on to a hornet and shiver until the heat kills it. With too few bees it never gets hot enough;
 // players who shiver actively (R) only make it heat up faster.
 import { Act, Mode } from '../../shared/actions.ts';
-import { BALL, Btn } from '../../shared/constants.ts';
+import { BALL, Button } from '../../shared/constants.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 
@@ -48,8 +48,8 @@ interface Direction {
 }
 
 function isPlaceTaken(hornet: Entity, place: Direction): boolean {
-  for (const { clingOffset: off } of hornet.clingers) {
-    const closeness = off[0]! * place.x + off[1]! * place.y + off[2]! * place.z;
+  for (const { clingOffset } of hornet.clingers) {
+    const closeness = clingOffset[0]! * place.x + clingOffset[1]! * place.y + clingOffset[2]! * place.z;
     if (closeness > 0.55 * CLING_RADIUS) return true;
   }
   return false;
@@ -65,7 +65,7 @@ function freePlace(index: number): Direction {
 }
 
 export function letGo(bee: Entity) {
-  const { cling: hornet, body, clingOffset: off } = bee;
+  const { cling: hornet, body, clingOffset } = bee;
   if (!hornet) return;
   hornet.clingers.delete(bee);
   bee.cling = null;
@@ -73,9 +73,9 @@ export function letGo(bee: Entity) {
   body.nx = 0;
   body.ny = 1;
   body.nz = 0;
-  body.vx = off[0]! * 25;
+  body.vx = clingOffset[0]! * 25;
   body.vy = 12;
-  body.vz = off[2]! * 25;
+  body.vz = clingOffset[2]! * 25;
   body.mode = Mode.fly;
   body.air = 0;
   if (bee.act === Act.shiver) bee.setAct(Act.none);
@@ -85,13 +85,13 @@ export function letGo(bee: Entity) {
 export function stayInBall(game: Game, bee: Entity, dt: number) {
   const { cling: hornet } = bee;
   bee.clingSeconds += dt;
-  const wantsToLeave = bee.pressed(Btn.up) && bee.clingSeconds > 0.5;
+  const wantsToLeave = bee.pressed(Button.up) && bee.clingSeconds > 0.5;
   if (!hornet || hornet.gone || !hornet.alive || bee.energy <= 1 || wantsToLeave) {
     letGo(bee);
     return;
   }
   attachToHornet(bee, hornet);
-  const isShiveringHard = bee.client !== null && bee.held(Btn.warm);
+  const isShiveringHard = bee.client !== null && bee.held(Button.warm);
   bee.energy = Math.max(0, bee.energy - dt * (isShiveringHard ? 1.5 : 0.55));
   bee.heat += (Math.min(hornet.ballTemperature, MAX_BEE_HEAT) - bee.heat) * dt * 0.1;
   bee.meter = heatGauge(hornet.ballTemperature);
@@ -99,8 +99,8 @@ export function stayInBall(game: Game, bee: Entity, dt: number) {
   if (bee.client) game.count(bee, 'cling', dt * 0.4);
 }
 
-function attachToHornet({ body, clingOffset: off }: Entity, { body: hornet }: Entity) {
-  const [offX, offY, offZ] = off as [number, number, number];
+function attachToHornet({ body, clingOffset }: Entity, { body: hornet }: Entity) {
+  const [offX, offY, offZ] = clingOffset as [number, number, number];
   body.x = hornet.x + offX;
   body.y = hornet.y + offY;
   body.z = hornet.z + offZ;
@@ -130,7 +130,7 @@ export function heatUp(game: Game, hornet: Entity, dt: number) {
       continue;
     }
     warmth += bee.act === Act.shiver ? 1 : 0.5;
-    if (bee.client && bee.held(Btn.warm)) hardShiverers++;
+    if (bee.client && bee.held(Button.warm)) hardShiverers++;
   }
   const balance = BALL.base + BALL.per * warmth;
   const timeConstant = warmth ? BALL.tau / (1 + 0.35 * Math.min(4, hardShiverers)) : COOLING_SECONDS;

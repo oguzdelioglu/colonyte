@@ -1,5 +1,5 @@
 // The comb of a new colony: the middle comb half built, a small brood nest, a ring of pollen, some honey above it.
-import { BROOD, CELLS, Cell, cRow, cSide } from '../../shared/comb.ts';
+import { BROOD, CELLS, Cell, cellRow, cellSide } from '../../shared/comb.ts';
 import type { Rng } from '../../shared/rng.ts';
 import { type CombCells, FULL_LEVEL } from './cells.ts';
 
@@ -20,9 +20,9 @@ const contents = (type: number, level = 0, age = 0): Contents => ({ type, level,
 /** Fills the empty comb. */
 export function furnishComb(comb: CombCells, rng: Rng, withoutBrood: boolean) {
   for (let cell = 0; cell < CELLS; cell++) {
-    const lowestRow = lowestBuiltRow(cSide(cell)) + waviness(cell) + rng.range(-1, 1);
+    const lowestRow = lowestBuiltRow(cellSide(cell)) + waviness(cell) + rng.range(-1, 1);
     comb.dirtySet.add(cell);
-    if (cRow(cell) < lowestRow) continue;
+    if (cellRow(cell) < lowestRow) continue;
     const { type, level, age } = chooseContents(comb.zone[cell]!, rng, withoutBrood);
     comb.set(cell, type, level);
     comb.since[cell] = comb.time - age;
@@ -35,7 +35,7 @@ function lowestBuiltRow(side: number): number {
   return side === 1 || side === 4 ? 55 : 64;
 }
 
-const waviness = (cell: number) => Math.sin((cell % 60) * 0.21 + cSide(cell)) * 3;
+const waviness = (cell: number) => Math.sin((cell % 60) * 0.21 + cellSide(cell)) * 3;
 
 function chooseContents(zone: number, rng: Rng, withoutBrood: boolean): Contents {
   const chance = rng.next();

@@ -3,7 +3,7 @@ import { Curve } from './curve.ts';
 import { lerp, smooth, TAU, V3 } from './math.ts';
 
 export { Curve } from './curve.ts';
-export { fbm, h3, noise } from './noise.ts';
+export { fbm, latticeNoise, noise } from './noise.ts';
 
 /** Multiplies a vector by a 3x3 matrix (column by column), in place. */
 const transformBy = (v: V3, m: number[]) =>
@@ -16,46 +16,46 @@ const transformBy = (v: V3, m: number[]) =>
 /** Triangle mesh that is built and shaped on the processor. */
 export class Geo {
   /** positions, xyz per vertex */
-  p: Float32Array;
+  positions: Float32Array;
   uv: Float32Array;
   /** vertex indexes, three per triangle */
-  ix: number[];
+  indices: number[];
   /** normals, xyz per vertex */
-  n: Float32Array;
+  normalData: Float32Array;
   /** linear colours, rgb per vertex */
-  c: Float32Array;
+  colors: Float32Array;
 
   /** Without `n` the normals are calculated from the triangles. */
   constructor(p: ArrayLike<number>, uv: ArrayLike<number> | null, ix: number[], n?: ArrayLike<number>) {
-    this.p = new Float32Array(p);
+    this.positions = new Float32Array(p);
     this.uv = uv ? new Float32Array(uv) : new Float32Array((p.length / 3) * 2);
-    this.ix = ix;
-    this.c = new Float32Array(p.length).fill(1);
-    this.n = n ? new Float32Array(n) : new Float32Array(p.length);
+    this.indices = ix;
+    this.colors = new Float32Array(p.length).fill(1);
+    this.normalData = n ? new Float32Array(n) : new Float32Array(p.length);
     if (!n) this.normals();
   }
 
   /** Number of vertices. */
   get count() {
-    return this.p.length / 3;
+    return this.positions.length / 3;
   }
 
   /** Calculates smooth normals: every triangle counts by its area. */
   normals() {
-    const { p, ix } = this;
-    const n = new Float32Array(p.length);
-    this.n = n;
+    const { positions, indices } = this;
+    const n = new Float32Array(positions.length);
+    this.normalData = n;
     const a = new V3();
     const b = new V3();
     const c = new V3();
     const v = new V3();
-    for (let i = 0; i < ix.length; i += 3) {
-      const ia = ix[i]!;
-      const ib = ix[i + 1]!;
-      const ic = ix[i + 2]!;
-      a.from(p, ia);
-      b.from(p, ib);
-      c.from(p, ic).sub(b);
+    for (let i = 0; i < indices.length; i += 3) {
+      const ia = indices[i]!;
+      const ib = indices[i + 1]!;
+      const ic = indices[i + 2]!;
+      a.from(positions, ia);
+      b.from(positions, ib);
+      c.from(positions, ic).sub(b);
       a.sub(b);
       c.cross(a);
       v.from(n, ia).add(c).to(n, ia);
@@ -82,8 +82,8 @@ export class Geo {
     ];
     const v = new V3();
     for (let i = 0; i < this.count; i++) {
-      transformBy(v.from(this.p, i), m).to(this.p, i);
-      transformBy(v.from(this.n, i), cofactors).normalize().to(this.n, i);
+      transformBy(v.from(this.positions, i), m).to(this.positions, i);
+      transformBy(v.from(this.normalData, i), cofactors).normalize().to(this.normalData, i);
     }
     return this;
   }
@@ -111,7 +111,7 @@ export class Geo {
   }
 
   translate(x: number, y: number, z: number) {
-    const p = this.p;
+    const p = this.positions;
     for (let i = 0; i < p.length; i += 3) {
       p[i]! += x;
       p[i + 1]! += y;
@@ -147,15 +147,15 @@ export class Geo {
   displace(move: (v: V3, i: number) => void) {
     const v = new V3();
     for (let i = 0; i < this.count; i++) {
-      move(v.from(this.p, i), i);
-      v.to(this.p, i);
+      move(v.from(this.positions, i), i);
+      v.to(this.positions, i);
     }
     return this.normals();
   }
 
   /** Turns the triangles inside out. */
   flip() {
-    const ix = this.ix;
+    const ix = this.indices;
     for (let i = 0; i < ix.length; i += 3) {
       const first = ix[i]!;
       ix[i] = ix[i + 1]!;
@@ -249,8 +249,8 @@ export function limb(points: V3[], radius: (t: number) => number, seg = 60, side
   // A vertex in the middle shows whether the triangles face outwards.
   const middleRing = Math.round(seg / 2);
   const probe = middleRing * (sides + 1);
-  const normal = new V3().from(tube.n, probe);
-  const outwards = new V3().from(tube.p, probe).sub(curve.pointAt(middleRing / seg));
+  const normal = new V3().from(tube.normalData, probe);
+  const outwards = new V3().from(tube.positions, probe).sub(curve.pointAt(middleRing / seg));
   if (normal.dot(outwards) < 0) tube.flip().normals();
   return tube;
 }

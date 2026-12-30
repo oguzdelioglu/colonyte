@@ -111,8 +111,8 @@ await report.step('camera: every slider is applied at once', async () => {
   /** Place of the bee on the screen, 0..1 from the left and from the top. */
   const findBee = () =>
     desktop.evaluate(() => {
-      const { view, pred } = game;
-      const [x, y] = game.project(pred.view.x, pred.view.y, pred.view.z);
+      const { view, predictor } = game;
+      const [x, y] = game.project(predictor.view.x, predictor.view.y, predictor.view.z);
       return { x: x / view.w, y: y / view.h } as { x: number; y: number };
     });
   await evaluate(desktop, 'game.input.pitch=-.12');
@@ -139,7 +139,7 @@ await report.step('graphics: resolution, shadows and depth of field change while
   await waitUntil(desktop, `game.canvas.width<${fullWidth * 0.6}`);
   await toggle(desktop, settings.depthOfField);
   await toggle(desktop, settings.shadows);
-  await waitUntil(desktop, 'game.q.dof===0&&game.q.cascades===1');
+  await waitUntil(desktop, 'game.quality.dof===0&&game.quality.cascades===1');
   await desktop.waitForTimeout(400);
   await setSlider(desktop, settings.bloom, 0);
   await setSlider(desktop, settings.brightness, 1.3);
@@ -159,7 +159,7 @@ await report.step('graphics: resolution, shadows and depth of field change while
   assert.equal(await reloadNote.isVisible(), true);
   await takePicture(desktop, 'graphics');
   await resetTab();
-  await waitUntil(desktop, `game.canvas.width===${fullWidth}&&game.q.dof>0&&game.q.cascades>1`);
+  await waitUntil(desktop, `game.canvas.width===${fullWidth}&&game.quality.dof>0&&game.quality.cascades>1`);
   assert.equal(await reloadNote.isVisible(), false);
 });
 
@@ -183,14 +183,14 @@ await report.step('keys: a new key works, key labels and conflicts are updated',
   await desktop.keyboard.press('Escape');
   await waitUntil(desktop, 'game.input.enabled', 4000);
   await desktop.keyboard.down('KeyI');
-  await waitUntil(desktop, 'game.input.fwd===1');
+  await waitUntil(desktop, 'game.input.forward===1');
   await desktop.keyboard.up('KeyI');
   await desktop.keyboard.down('KeyW');
   await desktop.waitForTimeout(120);
-  assert.equal(await evaluate(desktop, 'game.input.fwd'), 0);
+  assert.equal(await evaluate(desktop, 'game.input.forward'), 0);
   await desktop.keyboard.up('KeyW');
   await desktop.keyboard.press('KeyE');
-  await waitUntil(desktop, 'game.pred.body.dash>0', 3000);
+  await waitUntil(desktop, 'game.predictor.body.dash>0', 3000);
 
   await openSettings(desktop);
   await openTab(desktop, settings.tabControls);
@@ -239,7 +239,7 @@ await report.step('touch: the left-handed layout has the buttons on the left and
   const fingers = await connectFingers(portrait);
   await fingers.press({ id: 1, x: 320, y: 600 });
   await fingers.move({ id: 1, x: 320, y: 550 });
-  await waitUntil(portrait, 'game.input.fwd>.5', 3000);
+  await waitUntil(portrait, 'game.input.forward>.5', 3000);
   await takePicture(portrait, 'left-handed');
   await fingers.lift();
 });

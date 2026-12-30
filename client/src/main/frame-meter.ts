@@ -2,7 +2,7 @@
 
 import type { GameClient } from '../game/game.ts';
 import { t } from '../i18n/index.ts';
-import { text } from '../ui/dom.ts';
+import { setText } from '../ui/dom.ts';
 import { settings } from '../ui/store.ts';
 
 const REFRESH_INTERVAL_MS = 500;
@@ -31,7 +31,7 @@ export class FrameMeter {
       `${Math.round(net.rtt)} ms ${t('settings.latency')}`,
       `${canvas.width}×${canvas.height}`,
     ];
-    text(this.element, parts.join(' · '));
+    setText(this.element, parts.join(' · '));
     this.frameCount = 0;
     this.totalMs = 0;
   }

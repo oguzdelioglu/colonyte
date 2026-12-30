@@ -1,7 +1,7 @@
 // Work on the cells of the comb: find a suitable cell, walk there, hold the use key.
-import { cSide } from '../../shared/comb.ts';
-import { Btn } from '../../shared/constants.ts';
-import { CELLS_PER_SIDE, Surf } from '../../shared/world.ts';
+import { cellSide } from '../../shared/comb.ts';
+import { Button } from '../../shared/constants.ts';
+import { CELLS_PER_SIDE, Surface } from '../../shared/world.ts';
 import { UNSUITABLE } from '../colony/cells.ts';
 import type { Brain } from './brain.ts';
 
@@ -10,10 +10,11 @@ type CellScore = (cell: number) => number;
 const cellPosition: number[] = [];
 const allEqual: CellScore = () => 0;
 
-/** Whether a player is working on the cell right now. Bots leave it alone then. */
-function isUsedByPlayer({ game }: Brain, cell: number): boolean {
+/** Whether a player works on the cell or stands ready to. Bots leave it alone then. */
+function isUsedByPlayer({ game, entity }: Brain, cell: number): boolean {
   for (const { entity: player } of game.clients) {
-    if (player?.currentPress && player.body.tag === Surf.comb && player.hintTarget === cell) return true;
+    if (!player?.hint || player === entity) continue;
+    if (player.body.tag === Surface.comb && player.hintTarget === cell) return true;
   }
   return false;
 }
@@ -41,7 +42,7 @@ export function workOnCells(brain: Brain, hint: number, cellType: number, score?
   const hasTarget =
     brain.target >= 0 &&
     colony.type(brain.target) === cellType &&
-    cSide(brain.target) === brain.side &&
+    cellSide(brain.target) === brain.side &&
     !isUsedByPlayer(brain, brain.target);
   if (!hasTarget) {
     brain.target = findCell(brain, cellType, score);
@@ -52,7 +53,7 @@ export function workOnCells(brain: Brain, hint: number, cellType: number, score?
   const distance = brain.walkToCell(brain.target);
   if (bee.hint === hint && distance < 1.5) {
     brain.stop();
-    bee.input.btn = Btn.use;
+    bee.input.btn = Button.use;
   } else if (distance < 0.5) {
     brain.arrivalTries++;
     if (brain.arrivalTries > 6) {

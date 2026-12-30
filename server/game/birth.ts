@@ -1,6 +1,6 @@
 // The birth of a player: from a closed cell of the brood, fed by those who cared for it.
 import { Act } from '../../shared/actions.ts';
-import { Cell, CORE_ROW, cCol, cRow, cSide } from '../../shared/comb.ts';
+import { Cell, CORE_ROW, cellColumn, cellRow, cellSide } from '../../shared/comb.ts';
 import { JOBS } from '../../shared/constants.ts';
 import { clamp } from '../../shared/rng.ts';
 import { CELLS_PER_SIDE, COMB } from '../../shared/world.ts';
@@ -74,7 +74,7 @@ function closenessTo({ world }: Game, friend: Entity): (cell: number) => number 
   const hasCell = friend.cell >= 0;
   const [, homeY, homeZ] = world.cell(hasCell ? friend.cell : FRIEND_FALLBACK_CELL);
   return (cell) => {
-    if (hasCell && cSide(cell) !== cSide(friend.cell)) return UNSUITABLE;
+    if (hasCell && cellSide(cell) !== cellSide(friend.cell)) return UNSUITABLE;
     const [, y, z] = world.cell(cell);
     return -Math.hypot(y! - homeY!, z! - homeZ!);
   };
@@ -82,7 +82,7 @@ function closenessTo({ world }: Game, friend: Entity): (cell: number) => number 
 
 /** Prefers larvae that a player has fed, then well cared ones in the middle of the brood. */
 function comfortOf({ colony, bonds, rng }: Game, cell: number): number {
-  if (!INNER_SIDES.includes(cSide(cell))) return UNSUITABLE;
+  if (!INNER_SIDES.includes(cellSide(cell))) return UNSUITABLE;
   return (bonds.has(cell) ? 6 : 0) + colony.care[cell]! * 0.4 - colony.zone[cell]! * 2 + rng.next();
 }
 
@@ -108,9 +108,9 @@ function sendNurse(game: Game, bee: Entity, cell: number) {
     (entity) => entity.bot && entity.isBee && entity.isOnFeet && entity.bot.role === 'nurse' && !entity.bot.newborn,
   );
   if (!nurse?.bot) return;
-  const side = cSide(cell);
-  const row = cRow(cell);
-  const column = cCol(cell);
+  const side = cellSide(cell);
+  const row = cellRow(cell);
+  const column = cellColumn(cell);
   const nearbyRow = clamp(row + (row > 45 ? -9 : 9), 4, 76);
   const nearbyColumn = clamp(column + (column > 30 ? -8 : 8), 4, 55);
   standOnCell(nurse, game.world.cell(side * CELLS_PER_SIDE + nearbyRow * COMB.cols + nearbyColumn));

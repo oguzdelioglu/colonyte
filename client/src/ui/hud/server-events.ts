@@ -4,7 +4,7 @@ import { KIND_OF } from '../../game/threat.ts';
 import { distance, eventText, flowerName, jobName, type MessageKey, t } from '../../i18n/index.ts';
 import type { Choice } from '../choice.ts';
 import { type IconName, rich } from '../dom.ts';
-import { FOE, type FoeMarks } from '../foes.ts';
+import { FOE_LOOKS, type FoeMarks } from '../foes.ts';
 import type { ColonyInfo } from './colony-info.ts';
 import type { HudContext } from './context.ts';
 import type { DamageFeedback } from './damage.ts';
@@ -13,7 +13,7 @@ import type { EventStrip } from './event-strip.ts';
 import type { Gauges } from './gauges.ts';
 import type { ServerMessages } from './server-messages.ts';
 import type { SprayWarning } from './spray-warning.ts';
-import { DANGER_SIGNAL, eventIcon, SIG } from './symbols.ts';
+import { DANGER_SIGNAL, eventIcon, SIGNAL_LOOKS } from './symbols.ts';
 import type { TaskCard } from './task-card.ts';
 import type { ToastTone } from './toasts.ts';
 import type { WorkPrompt } from './work-prompt.ts';
@@ -82,7 +82,7 @@ function listenToMastery(listen: Listen, context: HudContext, { choice, gauges }
       title: t('play.levelUp', { job, level: message.lv }),
       sub: `<span>${t('play.levelUpNote')}</span>`,
       icon: 'star',
-      sec: 2.4,
+      seconds: 2.4,
     });
     context.cue('level');
   });
@@ -98,8 +98,8 @@ function listenToFight(listen: Listen, context: HudContext, parts: HudParts) {
   const { damage, evadeWarning, foeMarks, gauges } = parts;
   listen('hurt', (message) => {
     damage.showDamage(message.x, message.z, message.c);
-    const bee = context.game.pred.view;
-    if (message.d >= 1) foeMarks.num(`−${message.d}`, bee.x, bee.y + 0.5, bee.z, 'me');
+    const bee = context.game.predictor.view;
+    if (message.d >= 1) foeMarks.showNumber(`−${message.d}`, bee.x, bee.y + 0.5, bee.z, 'me');
     gauges.flashHealth();
     context.cue('hurt', message.d);
   });
@@ -114,10 +114,10 @@ function listenToFight(listen: Listen, context: HudContext, parts: HudParts) {
   listen('slain', (message) => {
     const kind = KIND_OF[message.k];
     if (!kind) return;
-    const animal = t(FOE[kind].name);
+    const animal = t(FOE_LOOKS[kind].name);
     const notice = t(message.own ? 'notices.defeated' : 'notices.defeatedTogether', { animal });
     const reward = message.xp ? `  +${message.xp}` : '';
-    context.toasts.show(notice + reward, FOE[kind].icon, { tone: 'good', key: 'slain' });
+    context.toasts.show(notice + reward, FOE_LOOKS[kind].icon, { tone: 'good', key: 'slain' });
   });
   listen('aim', () => {
     evadeWarning.endPraise();
@@ -205,7 +205,7 @@ function listenToColonyEvents(listen: Listen, context: HudContext, { eventStrip 
       title: event.title,
       sub: rich(event.text),
       icon: eventIcon(message.k),
-      sec: 4,
+      seconds: 4,
     });
     context.cue('event');
   });
@@ -223,7 +223,7 @@ function listenToColonyEvents(listen: Listen, context: HudContext, { eventStrip 
       title: t('play.eventWon'),
       sub: rich(t(message.mine ? 'play.eventWonReward' : 'play.eventWonOthers')),
       icon: 'star',
-      sec: 3.4,
+      seconds: 3.4,
     });
     context.cue('level');
   });
@@ -278,7 +278,7 @@ function listenToOtherBees(listen: Listen, { game, toasts, cue }: HudContext) {
     cue('level');
   });
   listen('sig', (message) => {
-    const signal = SIG[message.k];
+    const signal = SIGNAL_LOOKS[message.k];
     if (!signal) return;
     if (message.id !== game.net.self?.id) {
       const sender = game.net.remotes.get(message.id)?.net.name ?? '';

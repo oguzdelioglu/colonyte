@@ -89,8 +89,11 @@ function findIntruder(game: Game, entity: Entity): Entity | undefined {
   const front = { x: HIVE.x, y: game.world.hiveY, z: HIVE.z + HIVE_FRONT };
   if (entity.distanceSquaredTo(front) > DEFENDER_DISTANCE * DEFENDER_DISTANCE) return undefined;
   return game.entities.find(
-    ({ isHornet, isOnFeet: up, inside, body }) =>
-      isHornet && up && inside < 0.5 && Math.hypot(body.x - HIVE.x, body.z - HIVE.z - HIVE_FRONT) < INTRUDER_DISTANCE,
+    ({ isHornet, isOnFeet, inside, body }) =>
+      isHornet &&
+      isOnFeet &&
+      inside < 0.5 &&
+      Math.hypot(body.x - HIVE.x, body.z - HIVE.z - HIVE_FRONT) < INTRUDER_DISTANCE,
   );
 }
 

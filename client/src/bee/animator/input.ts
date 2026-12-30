@@ -46,6 +46,6 @@ export class AnimInput {
   sy = 0;
   sz = 0;
   /** estimated seconds until landing; large if it is far away */
-  ttc = 9;
+  secondsToLanding = 9;
   id = 0;
 }

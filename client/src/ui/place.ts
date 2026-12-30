@@ -11,23 +11,23 @@ export interface Area {
   w: number;
   h: number;
   /** Margin on the left and on the right. */
-  L: number;
+  marginX: number;
   /** Margin at the top. */
-  T: number;
+  marginTop: number;
   /** Margin at the bottom. */
-  B: number;
+  marginBottom: number;
   phone: boolean;
   /** Markers already placed at the edge in this frame, so that the next ones keep their distance. */
-  put: Point[];
+  placed: Point[];
   /** Places that the interface covers. */
-  no: Box[];
+  covered: Box[];
 }
 
-export interface Spot2 {
+export interface ScreenSpot {
   x: number;
   y: number;
   /** Direction of the arrow, or null when the point itself is visible. */
-  ang: number | null;
+  arrowAngle: number | null;
 }
 
 const PHONE_WIDTH = 600;
@@ -44,8 +44,8 @@ function marginsFor(isPhone: boolean, height: number) {
 export function area(game: GameClient, covered: Box[] = []): Area {
   const { w, h } = game.view;
   const phone = w < PHONE_WIDTH;
-  const { L, T, B } = marginsFor(phone, h);
-  return { w, h, L, T, B, phone, put: [], no: covered };
+  const { L: marginX, T: marginTop, B: marginBottom } = marginsFor(phone, h);
+  return { w, h, marginX, marginTop, marginBottom, phone, placed: [], covered };
 }
 
 /** Half the width of a marker, in pixels. */
@@ -77,7 +77,7 @@ function exitFrom(box: Box, area: Area, x: number, y: number): Point | null {
   let bestCost = 1e9;
   for (const exit of exits) {
     if (!isOnScreen(area, exit)) continue;
-    const isBlocked = area.no.some((other) => other !== box && isUnder(other, exit[0], exit[1]));
+    const isBlocked = area.covered.some((other) => other !== box && isUnder(other, exit[0], exit[1]));
     const cost = Math.hypot(exit[0] - x, exit[1] - y) + (isBlocked ? BLOCKED_EXIT_PENALTY : 0);
     if (cost < bestCost) {
       bestCost = cost;
@@ -93,7 +93,7 @@ function findFreePoint(area: Area, startX: number, startY: number): Point {
   let y = startY;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     let moved = false;
-    for (const box of area.no) {
+    for (const box of area.covered) {
       if (!isUnder(box, x, y)) continue;
       const exit = exitFrom(box, area, x, y);
       if (exit) {
@@ -101,7 +101,7 @@ function findFreePoint(area: Area, startX: number, startY: number): Point {
         moved = true;
       }
     }
-    for (const other of area.put) {
+    for (const other of area.placed) {
       if (Math.abs(other[0] - x) < SPACING_X && Math.abs(other[1] - y) < SPACING_Y) {
         y = other[1] + (other[1] > area.h / 2 ? -(SPACING_Y + 1) : SPACING_Y + 1);
         moved = true;
@@ -128,29 +128,33 @@ function aimAt(game: GameClient, x: number, y: number, z: number) {
 }
 
 /** `keep`: the marker moves to the edge instead of disappearing. */
-export function place(game: GameClient, area: Area, x: number, y: number, z: number, keep: boolean): Spot2 | null {
+export function place(game: GameClient, area: Area, x: number, y: number, z: number, keep: boolean): ScreenSpot | null {
   const seen = game.project(x, y, z);
   const isOutside =
-    !seen || seen[0] < area.L || seen[0] > area.w - area.L || seen[1] < area.T || seen[1] > area.h - area.B;
-  const isCovered = !isOutside && area.no.some((box) => isUnder(box, seen[0], seen[1]));
-  if (!isOutside && !isCovered) return { x: seen[0], y: seen[1], ang: null };
+    !seen ||
+    seen[0] < area.marginX ||
+    seen[0] > area.w - area.marginX ||
+    seen[1] < area.marginTop ||
+    seen[1] > area.h - area.marginBottom;
+  const isCovered = !isOutside && area.covered.some((box) => isUnder(box, seen[0], seen[1]));
+  if (!isOutside && !isCovered) return { x: seen[0], y: seen[1], arrowAngle: null };
   if (!keep) return null;
 
   if (isCovered) {
     const free = findFreePoint(area, seen[0], seen[1]);
-    area.put.push(free);
-    return { x: free[0], y: free[1], ang: Math.atan2(seen[1] - free[1], seen[0] - free[0]) };
+    area.placed.push(free);
+    return { x: free[0], y: free[1], arrowAngle: Math.atan2(seen[1] - free[1], seen[0] - free[0]) };
   }
 
   aimAt(game, x, y, z);
-  const halfWidth = area.w / 2 - area.L;
-  const halfHeight = (area.h - area.B - area.T) / 2;
+  const halfWidth = area.w / 2 - area.marginX;
+  const halfHeight = (area.h - area.marginBottom - area.marginTop) / 2;
   const reach = 1 / Math.max(Math.abs(direction.x) / halfWidth, Math.abs(direction.y) / Math.max(40, halfHeight));
   const free = findFreePoint(
     area,
     area.w / 2 + direction.x * reach,
-    (area.T + area.h - area.B) / 2 + direction.y * reach + 16,
+    (area.marginTop + area.h - area.marginBottom) / 2 + direction.y * reach + 16,
   );
-  area.put.push(free);
-  return { x: free[0], y: free[1], ang: Math.atan2(direction.y, direction.x) };
+  area.placed.push(free);
+  return { x: free[0], y: free[1], arrowAngle: Math.atan2(direction.y, direction.x) };
 }

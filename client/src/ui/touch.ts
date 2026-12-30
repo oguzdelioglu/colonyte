@@ -1,11 +1,11 @@
 // The touch buttons, laid out like a comb at the lower right. Buttons without a use at the moment are hidden, so that a
 // small screen does not get crowded.
 import { Hint, Mode } from '../../../shared/actions.ts';
-import { Btn, Kind } from '../../../shared/constants.ts';
+import { Button, Kind } from '../../../shared/constants.ts';
 import { Flag, type SelfState } from '../../../shared/protocol.ts';
 import type { Input } from '../game/input.ts';
 import { type MessageKey, t } from '../i18n/index.ts';
-import { CELL, h, type IconName, show, svg } from './dom.ts';
+import { CELL, createElement, type IconName, setVisible, svg } from './dom.ts';
 import { hasFlag } from './player-state.ts';
 import { onSettings, settings } from './store.ts';
 
@@ -16,7 +16,7 @@ type ButtonName = HeldButton | MenuButton;
 interface HeldButtonDefinition {
   name: HeldButton;
   icon: IconName;
-  /** Button of the network message, see Btn. */
+  /** Button of the network message, see Button. */
   bit: number;
   /** Column in the comb, counted from the right. */
   x: number;
@@ -25,15 +25,15 @@ interface HeldButtonDefinition {
   label: MessageKey;
 }
 const HELD_BUTTONS: HeldButtonDefinition[] = [
-  { name: 'down', icon: 'down', bit: Btn.down, x: 0, y: 0, label: 'controls.down' },
-  { name: 'use', icon: 'use', bit: Btn.use, x: 1, y: 0, label: 'controls.use' },
-  { name: 'up', icon: 'up', bit: Btn.up, x: 0.5, y: 1, label: 'controls.up' },
-  { name: 'sprint', icon: 'sprint', bit: Btn.sprint, x: 0, y: 2, label: 'controls.sprint' },
-  { name: 'attack', icon: 'sting', bit: Btn.attack, x: 1.5, y: 1, label: 'controls.attack' },
-  { name: 'guard', icon: 'guard', bit: Btn.guard, x: 2, y: 0, label: 'controls.guard' },
-  { name: 'dash', icon: 'dash', bit: Btn.dash, x: 1, y: 2, label: 'controls.dash' },
-  { name: 'dance', icon: 'dance', bit: Btn.dance, x: 2, y: 2, label: 'controls.dance' },
-  { name: 'warm', icon: 'warm', bit: Btn.warm, x: 2, y: 2, label: 'controls.warm' },
+  { name: 'down', icon: 'down', bit: Button.down, x: 0, y: 0, label: 'controls.down' },
+  { name: 'use', icon: 'use', bit: Button.use, x: 1, y: 0, label: 'controls.use' },
+  { name: 'up', icon: 'up', bit: Button.up, x: 0.5, y: 1, label: 'controls.up' },
+  { name: 'sprint', icon: 'sprint', bit: Button.sprint, x: 0, y: 2, label: 'controls.sprint' },
+  { name: 'attack', icon: 'sting', bit: Button.attack, x: 1.5, y: 1, label: 'controls.attack' },
+  { name: 'guard', icon: 'guard', bit: Button.guard, x: 2, y: 0, label: 'controls.guard' },
+  { name: 'dash', icon: 'dash', bit: Button.dash, x: 1, y: 2, label: 'controls.dash' },
+  { name: 'dance', icon: 'dance', bit: Button.dance, x: 2, y: 2, label: 'controls.dance' },
+  { name: 'warm', icon: 'warm', bit: Button.warm, x: 2, y: 2, label: 'controls.warm' },
 ];
 /** Shown whenever the player can act. */
 const ALWAYS_USEFUL: ButtonName[] = ['use', 'up', 'sprint', 'wheel', 'vision'];
@@ -49,12 +49,12 @@ const KNOB_TRAVEL = 34;
 const CHILLY = 33.5;
 
 export class TouchPad {
-  root = h('div', '', { id: 'touch' });
+  root = createElement('div', '', { id: 'touch' });
   private readonly buttons = new Map<ButtonName, HTMLButtonElement>();
-  private readonly stick = h('div', 'stick');
-  private readonly knob = h('i');
+  private readonly stick = createElement('div', 'stick');
+  private readonly knob = createElement('i');
   /** Shows a new player where the stick is. */
-  private readonly ghost = h('div', 'ghost');
+  private readonly ghost = createElement('div', 'ghost');
   private readonly input: Input;
   private stickWasUsed = false;
   onVision: () => void = () => {};
@@ -83,7 +83,7 @@ export class TouchPad {
     );
     this.createSmallButton('pause', 0, 'controls.pause', () => this.onPause());
     document.body.append(this.root);
-    show(this.root, false);
+    setVisible(this.root, false);
     onSettings(() => {
       this.root.style.setProperty('--pk', String(settings.pad));
       this.root.style.setProperty('--pa', String(settings.padA));
@@ -95,7 +95,7 @@ export class TouchPad {
   private moveStick(x: number, y: number, originX: number, originY: number, isHeld: boolean) {
     if (isHeld && !this.stickWasUsed) {
       this.stickWasUsed = true;
-      show(this.ghost, false);
+      setVisible(this.ghost, false);
     }
     this.stick.classList.toggle('on', isHeld);
     if (!isHeld) return;
@@ -105,7 +105,7 @@ export class TouchPad {
   }
 
   private createButton(className: string, icon: IconName, style: string, label: MessageKey) {
-    const button = h('button', className, { type: 'button', tabindex: -1, 'aria-label': t(label), style });
+    const button = createElement('button', className, { type: 'button', tabindex: -1, 'aria-label': t(label), style });
     button.innerHTML = CELL + svg(icon);
     this.root.append(button);
     button.addEventListener('contextmenu', (event) => event.preventDefault());
@@ -119,17 +119,17 @@ export class TouchPad {
     const button = this.createButton('tb big', icon, style, label);
     const press = () => {
       if (name === 'sprint') {
-        input.touchBtn ^= bit;
-        button.classList.toggle('on', !!(input.touchBtn & bit));
+        input.touchButtons ^= bit;
+        button.classList.toggle('on', !!(input.touchButtons & bit));
         return;
       }
       if (name === 'dash') input.dash();
-      else input.touchBtn |= bit;
+      else input.touchButtons |= bit;
       button.classList.add('on');
     };
     const release = () => {
       if (name === 'sprint') return;
-      input.touchBtn &= ~bit;
+      input.touchButtons &= ~bit;
       button.classList.remove('on');
     };
     button.addEventListener('pointerdown', (event) => {
@@ -158,12 +158,12 @@ export class TouchPad {
   }
 
   show(on: boolean) {
-    show(this.root, on);
+    setVisible(this.root, on);
     if (!on) for (const button of this.buttons.values()) button.classList.remove('on');
   }
 
   private setVisible(name: ButtonName, visible: boolean) {
-    show(this.buttons.get(name)!, visible);
+    setVisible(this.buttons.get(name)!, visible);
   }
 
   private setClass(name: ButtonName, className: 'lit' | 'dim', on: boolean) {
@@ -213,6 +213,6 @@ export class TouchPad {
     this.setClass('warm', 'lit', warm);
     this.setClass('vision', 'lit', vision);
     // Sprint can also end elsewhere, for example with the menu.
-    if (!(this.input.touchBtn & Btn.sprint)) this.buttons.get('sprint')!.classList.remove('on');
+    if (!(this.input.touchButtons & Button.sprint)) this.buttons.get('sprint')!.classList.remove('on');
   }
 }

@@ -38,7 +38,7 @@ export class Animator {
   plan: BodyPlan;
   legs: LegRest[];
   /** values of the channels */
-  c: Float32Array;
+  channelValues: Float32Array;
   /** matrix of the body relative to the camera, column by column */
   root: Float32Array;
   /** measured slip of the feet, in world units */
@@ -59,12 +59,12 @@ export class Animator {
     this.sk = sk;
     this.plan = plan;
     this.legs = legRest(sk);
-    this.c = this.channels.value;
+    this.channelValues = this.channels.value;
     this.root = this.rootPose.matrix;
     this.moment = new Moment(plan, seed * 12.9898);
     this.limbs = new Legs(plan, sk, this.legs);
     this.wingPhase = (seed * 2.399) % TAU;
-    this.c[Ch.amp] = 1;
+    this.channelValues[Ch.amp] = 1;
   }
 
   reset() {
@@ -87,7 +87,7 @@ export class Animator {
     off: number,
     ground: Ground | null,
   ) {
-    const { moment, posture, rootPose, pose, c, limbs } = this;
+    const { moment, posture, rootPose, pose, channelValues: c, limbs } = this;
     moment.update(input, Math.min(dt, MAX_DT), time, this.first);
     this.choosePosture();
     if (this.first) this.channels.snap();

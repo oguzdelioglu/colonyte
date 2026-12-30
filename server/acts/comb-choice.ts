@@ -17,7 +17,7 @@ const neighbourCells: number[] = [];
 
 /** The cell below the head, or -1. */
 const cellBelowHead = ({ world }: Game, { body }: Entity) =>
-  world.cellAt(body.ref, body.nx, body.y + body.hy * HEAD_DISTANCE, body.z + body.hz * HEAD_DISTANCE);
+  world.nearestCell(body.ref, body.nx, body.y + body.hy * HEAD_DISTANCE, body.z + body.hz * HEAD_DISTANCE);
 
 /** Whether the cell is the one below the head or next to it. */
 export function isCellInReach(game: Game, entity: Entity, cell: number): boolean {

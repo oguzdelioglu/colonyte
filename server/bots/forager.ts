@@ -1,8 +1,8 @@
 // The forager: flies from flower to flower, stores nectar and pollen in the comb and dances when a place was good.
 import { Act, Hint, Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
-import { Btn } from '../../shared/constants.ts';
-import { type Flower, HIVE, Surf } from '../../shared/world.ts';
+import { Button } from '../../shared/constants.ts';
+import { type Flower, HIVE, Surface } from '../../shared/world.ts';
 import { FULL_LEVEL, POLLEN_ZONE, UNSUITABLE } from '../colony/cells.ts';
 import type { Brain } from './brain.ts';
 import { workOnCells } from './cell-work.ts';
@@ -74,7 +74,7 @@ function seekFlower(brain: Brain, isBadWeather: boolean) {
   let bestCost = 1e9;
   for (let k = 0; k < FLOWER_CANDIDATES; k++) {
     const flower = world.flowers[rng.int(world.flowers.length)]!;
-    if (!world.open[flower.sp]) continue;
+    if (!world.open[flower.species]) continue;
     if (flora.nectar[flower.id]! + flora.pollen[flower.id]! * pollenValue < 0.5) continue;
     const cost = flowerCost(brain, flower);
     if (cost < bestCost) {
@@ -97,7 +97,7 @@ function flowerCost(brain: Brain, flower: Flower): number {
     Math.hypot(flower.x - body.x, flower.z - body.z) * rng.range(0.6, 1.4) +
     Math.hypot(flower.x - HIVE.x, flower.z - HIVE.z) * 0.3;
   if (!tip) return cost;
-  return Math.hypot(flower.x - tip.x, flower.z - tip.z) * rng.range(0.7, 1.3) + (flower.sp === tip.sp ? 0 : 200);
+  return Math.hypot(flower.x - tip.x, flower.z - tip.z) * rng.range(0.7, 1.3) + (flower.species === tip.sp ? 0 : 200);
 }
 
 function flyToFlower(brain: Brain) {
@@ -113,7 +113,7 @@ function flyToFlower(brain: Brain) {
     return;
   }
   if (body.mode === Mode.walk) {
-    if (body.tag !== Surf.flower) {
+    if (body.tag !== Surface.flower) {
       brain.rise();
       return;
     }
@@ -123,7 +123,7 @@ function flyToFlower(brain: Brain) {
     return;
   }
   const distance = brain.fly(flower.x + flower.nx * 3, flower.y + flower.ny * 3 + 1, flower.z + flower.nz * 3);
-  if (distance < 6) input.btn = Btn.use;
+  if (distance < 6) input.btn = Button.use;
   if (brain.timer < 0) brain.state = 'seek';
 }
 
@@ -132,7 +132,7 @@ function drinkFromFlower(brain: Brain, dt: number, isBadWeather: boolean) {
   const { rng } = brain.game;
   const { input } = bee;
   brain.stop();
-  input.btn = Btn.use;
+  input.btn = Button.use;
   if (bee.hint === 0) brain.timer -= dt * 4;
   if (rng.chance(0.08)) {
     const angle = rng.range(0, 6.28);
@@ -143,14 +143,14 @@ function drinkFromFlower(brain: Brain, dt: number, isBadWeather: boolean) {
   brain.visits++;
   const isLoaded = bee.nectar > 0.85 && bee.pollen > 0.3;
   brain.state = isLoaded || brain.visits % 14 === 0 || isBadWeather ? 'home' : 'seek';
-  input.btn = Btn.up;
+  input.btn = Button.up;
   input.wy = 1;
 }
 
 // ---- in the hive ----
 function storeHarvest(brain: Brain, isBadWeather: boolean) {
   const { entity: bee } = brain;
-  if (bee.body.tag !== Surf.comb) {
+  if (bee.body.tag !== Surface.comb) {
     brain.state = brain.home ? 'home' : 'start';
     return;
   }
@@ -191,10 +191,10 @@ function dance(brain: Brain) {
   const { body, input, id } = bee;
   if (body.mode === Mode.dance) {
     brain.stop();
-    if (brain.timer < 0) input.btn = Btn.dance;
+    if (brain.timer < 0) input.btn = Button.dance;
     return;
   }
-  if (brain.timer < 0 || body.tag !== Surf.comb) {
+  if (brain.timer < 0 || body.tag !== Surface.comb) {
     brain.state = 'leave';
     bee.site = null;
     return;
@@ -211,14 +211,14 @@ function dance(brain: Brain) {
     return;
   }
   brain.stop();
-  if (brain.thoughts % 2) input.btn = Btn.dance;
+  if (brain.thoughts % 2) input.btn = Button.dance;
   brain.timer = Math.min(brain.timer, 16);
 }
 
 function rest(brain: Brain, isBadWeather: boolean) {
   const { game, entity: bee } = brain;
   const { body } = bee;
-  if (body.tag !== Surf.comb || body.mode !== Mode.walk) {
+  if (body.tag !== Surface.comb || body.mode !== Mode.walk) {
     brain.landOnComb(brain.side, game.world.hiveY + 8, HIVE.z + (bee.id % 9) - 4);
     return;
   }

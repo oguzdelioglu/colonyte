@@ -102,7 +102,7 @@ export class Program {
   /** the WebGL program */
   p: WebGLProgram;
   /** the active uniforms by name */
-  u: Record<string, Uniform> = {};
+  uniforms: Record<string, Uniform> = {};
   name: string;
   private isReady = false;
 
@@ -145,7 +145,7 @@ export class Program {
       const loc = gl.getUniformLocation(this.p, name);
       if (!loc) continue; // members of the frame block have no location
       const uniform: Uniform = { loc, type, size, unit: 0 };
-      this.u[name.replace('[0]', '')] = uniform;
+      this.uniforms[name.replace('[0]', '')] = uniform;
       if (isSampler(type)) {
         uniform.unit = nextUnit++;
         gl.uniform1i(loc, uniform.unit);
@@ -166,7 +166,7 @@ export class Program {
   set(values: Record<string, UniVal>) {
     this.use();
     for (const name in values) {
-      const uniform = this.u[name];
+      const uniform = this.uniforms[name];
       if (!uniform) continue;
       const value = values[name];
       setUniform(uniform, value instanceof V3 ? value.arr() : value);

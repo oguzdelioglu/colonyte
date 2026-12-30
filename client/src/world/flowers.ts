@@ -2,7 +2,7 @@
 // season).
 import { clamp } from '../../../shared/rng.ts';
 import { bloomAt } from '../../../shared/seasons.ts';
-import { F, FLOWERS, type World } from '../../../shared/world.ts';
+import { FLOWERS, Species, type World } from '../../../shared/world.ts';
 import { drawMesh, gl, type Mesh, mesh, Program, texture, type UniVal, updateTexture } from '../engine/gl.ts';
 import type { Camera } from '../engine/pipeline.ts';
 import type { Quality } from '../engine/quality.ts';
@@ -44,20 +44,20 @@ function createDetailLevel(species: number, level: number, flowerCount: number):
     mesh: mesh(
       {
         0: { data: shape.pos, size: 3 },
-        1: { data: shape.nrm, size: 4, norm: true },
-        2: { data: shape.col, size: 4, norm: true },
-        3: { data: shape.par, size: 4 },
+        1: { data: shape.normals, size: 4, norm: true },
+        2: { data: shape.colors, size: 4, norm: true },
+        3: { data: shape.parameters, size: 4 },
         7: { data: buffer, size: 1, type: gl.INT, int: true, div: 1 },
       },
-      shape.ix,
+      shape.indices,
     ),
   };
 }
 
 /** Radius in the mesh where the petals are attached, as a share of the radius of the flower. */
 function petalRoot(species: number): number {
-  if (species === F.sunflower) return 0.56;
-  return species === F.daisy ? FLOWERS[species]!.dome * 0.8 : 0;
+  if (species === Species.sunflower) return 0.56;
+  return species === Species.daisy ? FLOWERS[species]!.domeRadius * 0.8 : 0;
 }
 
 export class Flowers {
@@ -76,20 +76,20 @@ export class Flowers {
   /** true when the flower bytes have changed */
   dirty = true;
   private season = -9;
-  q: Quality;
+  quality: Quality;
 
   constructor(world: World, q: Quality) {
     this.world = world;
-    this.q = q;
+    this.quality = q;
     const flowerCount = world.flowers.length;
     const places = new Float32Array(flowerCount * 12);
     const speciesCounts: number[] = [];
     this.state = new Uint8Array(flowerCount * 4);
     world.flowers.forEach((f, i) => {
-      places.set([f.bx, f.by, f.bz, f.sp, f.x, f.y, f.z, f.r, f.nx, f.ny, f.nz, f.seed], i * 12);
+      places.set([f.rootX, f.rootY, f.rootZ, f.species, f.x, f.y, f.z, f.radius, f.nx, f.ny, f.nz, f.seed], i * 12);
       this.state[i * 4] = 255;
       this.state[i * 4 + 1] = 255;
-      speciesCounts[f.sp] = (speciesCounts[f.sp] ?? 0) + 1;
+      speciesCounts[f.species] = (speciesCounts[f.species] ?? 0) + 1;
     });
     this.placeTexture = texture(3, flowerCount, places, { fmt: gl.RGBA32F, filter: 'nearest' });
     this.stateTexture = texture(1, flowerCount, this.state, { filter: 'nearest' });
@@ -114,7 +114,7 @@ export class Flowers {
       const ownSeason = clamp(season + (flower.seed - 0.5) * 0.14, 0, 3.999);
       state[offset] = (byte & 15) * 17;
       state[offset + 1] = (byte >> 4) * 17;
-      state[offset + 2] = Math.round(255 * bloomAt(FLOWERS[flower.sp]!.bloom, ownSeason));
+      state[offset + 2] = Math.round(255 * bloomAt(FLOWERS[flower.species]!.bloom, ownSeason));
     }
     updateTexture(this.stateTexture, 0, 0, 1, this.world.flowers.length, state, gl.RGBA8);
   }
@@ -127,8 +127,8 @@ export class Flowers {
       out[1] = 0;
       return;
     }
-    const strength = FLOWERS[flower.sp]!.sway * (flower.y - flower.by) * HEAD_SWAY;
-    swayAt(flower.bx, flower.bz, time % CLOCK_PERIOD, wind[0]!, wind[2]!, out);
+    const strength = FLOWERS[flower.species]!.sway * (flower.y - flower.rootY) * HEAD_SWAY;
+    swayAt(flower.rootX, flower.rootZ, time % CLOCK_PERIOD, wind[0]!, wind[2]!, out);
     out[0]! *= strength;
     out[1]! *= strength;
   }
@@ -137,7 +137,7 @@ export class Flowers {
   select(cam: Camera, screenHeight: number) {
     const pixelsPerUnit = screenHeight / (2 * Math.tan(cam.fov / 2));
     // on weak devices only the flower under the bee gets the detailed mesh
-    const detailFactor = this.q.heroLod > 1 ? 1.7 : 1;
+    const detailFactor = this.quality.heroLod > 1 ? 1.7 : 1;
     this.pixelSize = 1 / pixelsPerUnit;
     for (const levels of this.levels) for (const level of levels) level.count = 0;
     const eye = cam.pos;
@@ -146,18 +146,18 @@ export class Flowers {
       const y = flower.y - eye.y;
       const z = flower.z - eye.z;
       const distance = Math.sqrt(x * x + y * y + z * z);
-      const isSunflower = flower.sp === F.sunflower;
+      const isSunflower = flower.species === Species.sunflower;
       if (distance > VIEW_DISTANCE && !isSunflower) continue;
-      if ((flower.r * pixelsPerUnit) / distance < SMALLEST_RADIUS) continue;
-      const height = flower.y - flower.by;
-      const radius = height * 0.62 + flower.r * (flower.sp === F.lavender ? 6 : 1.2);
+      if ((flower.radius * pixelsPerUnit) / distance < SMALLEST_RADIUS) continue;
+      const height = flower.y - flower.rootY;
+      const radius = height * 0.62 + flower.radius * (flower.species === Species.lavender ? 6 : 1.2);
       if (!cam.sees(x, y - height * 0.5, z, radius) && distance > 40) continue;
-      const pixels = (flower.r * pixelsPerUnit) / Math.max(distance, 0.5);
+      const pixels = (flower.radius * pixelsPerUnit) / Math.max(distance, 0.5);
       const fullDetailFrom = (isSunflower ? FULL_DETAIL_RADIUS_SUNFLOWER : FULL_DETAIL_RADIUS) * detailFactor;
       let detail = 2;
       if (pixels > fullDetailFrom) detail = 0;
       else if (pixels > MIDDLE_DETAIL_RADIUS) detail = 1;
-      const level = this.levels[flower.sp]![detail]!;
+      const level = this.levels[flower.species]![detail]!;
       level.ids[level.count] = flower.id;
       level.count++;
     }
@@ -177,8 +177,8 @@ export class Flowers {
   private drawLevels(program: Program, lastLevel: number, onlySpecies = -1) {
     this.levels.forEach((levels, species) => {
       if (onlySpecies >= 0 && species !== onlySpecies) return;
-      const isSunflower = species === F.sunflower ? 1 : 0;
-      const isLavender = species === F.lavender ? 1 : 0;
+      const isSunflower = species === Species.sunflower ? 1 : 0;
+      const isLavender = species === Species.lavender ? 1 : 0;
       levels.forEach((level, detail) => {
         if (!level.count || detail > lastLevel) return;
         program.set({ uSp: [FLOWERS[species]!.sway, isSunflower, isLavender, petalRoot(species)] });
@@ -207,7 +207,7 @@ export class Flowers {
       uHeight: u.uHeight,
       uBiome: u.uBiome,
     });
-    if (cascade === 2) this.drawLevels(this.depthProgram, 2, F.sunflower);
+    if (cascade === 2) this.drawLevels(this.depthProgram, 2, Species.sunflower);
     else this.drawLevels(this.depthProgram, cascade === 0 ? 0 : 1);
   }
 }

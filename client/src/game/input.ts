@@ -1,9 +1,9 @@
 // Keyboard and mouse (with a locked pointer), touch and gamepad. All of them lead to the same state.
-import { Btn } from '../../../shared/constants.ts';
+import { Button } from '../../../shared/constants.ts';
 import { clamp, wrapPi } from '../engine/math.ts';
 import { settings } from '../ui/store.ts';
 import { GamepadReader } from './gamepad.ts';
-import { type Action, actionOf, BITS } from './keys.ts';
+import { ACTION_BUTTONS, type Action, actionOf } from './keys.ts';
 
 const START_PITCH = -0.12;
 const MIN_PITCH = -1.5;
@@ -58,19 +58,19 @@ const NO_FINGER = -1;
 const releasedStick = () => ({ x: 0, y: 0, id: NO_FINGER, ox: 0, oy: 0 });
 
 export class Input {
-  fwd = 0;
+  forward = 0;
   right = 0;
   yaw = 0;
   pitch = START_PITCH;
-  btn = 0;
+  buttons = 0;
   touch = matchMedia('(pointer:coarse)').matches;
   /** Buttons that are held on the touch screen. */
-  touchBtn = 0;
+  touchButtons = 0;
   enabled = false;
   /** Seconds since the last input of any kind. */
   idle = 0;
   /** Seconds since the player last turned the view. */
-  lookT = 9;
+  secondsSinceLook = 9;
   /** Speed at which the touch stick turns the view while the other finger rests (rad/s). */
   lean = 0;
   /**
@@ -285,7 +285,7 @@ export class Input {
     const now = performance.now() / 1000;
     if (now - wheel.at > WHEEL_PAUSE_SECONDS || wheel.sum * step < 0) wheel.sum = 0;
     wheel.at = now;
-    if (Math.abs(step) < SMALL_WHEEL_STEP && this.lookT < 0.15) {
+    if (Math.abs(step) < SMALL_WHEEL_STEP && this.secondsSinceLook < 0.15) {
       wheel.sum = 0;
       return false;
     }
@@ -387,7 +387,7 @@ export class Input {
     this.heldKeys.clear();
     this.isRunning = false;
     this.dashPulse = 0;
-    this.touchBtn = 0;
+    this.touchButtons = 0;
     this.capture = null;
     this.lookFinger.id = NO_FINGER;
     this.pinchFinger.id = NO_FINGER;
@@ -403,55 +403,55 @@ export class Input {
     this.yaw = wrapPi(this.yaw - x * scale * (invertX ? -1 : 1));
     this.pitch = clamp(this.pitch - y * scale * sensY * (invert ? -1 : 1), MIN_PITCH, MAX_PITCH);
     this.idle = 0;
-    this.lookT = 0;
+    this.secondsSinceLook = 0;
   }
 
   /** Runs once per frame, before the state is used. */
   poll(dt: number) {
     this.idle += dt;
-    this.lookT += dt;
+    this.secondsSinceLook += dt;
     this.lean = 0;
     if (!this.enabled) {
-      this.fwd = 0;
+      this.forward = 0;
       this.right = 0;
-      this.btn = 0;
+      this.buttons = 0;
       return;
     }
     this.readKeys();
-    if (this.isRunning && settings.runLock) this.btn |= Btn.sprint;
+    if (this.isRunning && settings.runLock) this.buttons |= Button.sprint;
     this.dashPulse -= dt;
-    if (this.dashPulse > 0) this.btn |= Btn.dash;
+    if (this.dashPulse > 0) this.buttons |= Button.dash;
     this.readTouchStick(dt);
     if (this.free && !this.locked && !this.capture && (this.edgeX || this.edgeY))
       this.turn(this.edgeX * dt * EDGE_TURN.yaw, this.edgeY * dt * EDGE_TURN.pitch);
-    const buttons = this.btn;
+    const buttons = this.buttons;
     this.readGamepad(dt);
-    if (this.fwd || this.right || buttons) this.idle = 0;
-    this.fwd = clamp(this.fwd, -1, 1);
+    if (this.forward || this.right || buttons) this.idle = 0;
+    this.forward = clamp(this.forward, -1, 1);
     this.right = clamp(this.right, -1, 1);
   }
 
   private readKeys() {
-    this.fwd = 0;
+    this.forward = 0;
     this.right = 0;
-    this.btn = this.touchBtn;
+    this.buttons = this.touchButtons;
     for (const code of this.heldKeys) {
       const action = actionOf(code);
       if (!action) continue;
-      if (action === 'fwd') this.fwd = Math.min(1, this.fwd + 1);
-      else if (action === 'back') this.fwd = Math.max(-1, this.fwd - 1);
+      if (action === 'fwd') this.forward = Math.min(1, this.forward + 1);
+      else if (action === 'back') this.forward = Math.max(-1, this.forward - 1);
       else if (action === 'right') this.right = Math.min(1, this.right + 1);
       else if (action === 'left') this.right = Math.max(-1, this.right - 1);
-      else if (action !== 'sprint' || !settings.runLock) this.btn |= BITS[action] ?? 0;
+      else if (action !== 'sprint' || !settings.runLock) this.buttons |= ACTION_BUTTONS[action] ?? 0;
     }
   }
 
   private readTouchStick(dt: number) {
     this.lookRest = this.lookFinger.id >= 0 ? 0 : this.lookRest + dt;
     if (this.stick.id < 0) return;
-    this.fwd = -this.stick.y;
+    this.forward = -this.stick.y;
     this.right = this.stick.x;
-    if (this.lookRest > LEAN_DELAY_SECONDS && this.fwd > -0.35)
+    if (this.lookRest > LEAN_DELAY_SECONDS && this.forward > -0.35)
       this.lean = this.right * Math.abs(this.right) * 1.1 * Math.min(1, (this.lookRest - LEAN_DELAY_SECONDS) * 2);
   }
 
@@ -463,10 +463,10 @@ export class Input {
     if (lookX || lookY) this.turn(lookX * dt * PAD_TURN.yaw, lookY * dt * PAD_TURN.pitch, settings.sensP);
     if (gamepad.zoomPressed && !this.wasZoomPressed) this.onZoom(0);
     this.wasZoomPressed = gamepad.zoomPressed;
-    this.btn |= gamepad.buttons;
+    this.buttons |= gamepad.buttons;
     if (gamepad.right || gamepad.forward) {
       this.right = gamepad.right;
-      this.fwd = gamepad.forward;
+      this.forward = gamepad.forward;
     }
   }
 }

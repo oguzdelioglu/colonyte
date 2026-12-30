@@ -3,8 +3,8 @@ import { hash, lerp, Rng, TAU } from '../rng.ts';
 import type { World } from '../world.ts';
 import { distanceTo, HIVE, NEST } from './landmarks.ts';
 import { capsule } from './sdf.ts';
-import { Surf } from './surfaces.ts';
-import { HIVE_TREE, type Limb, limbR, oakTaper, type Tree, treeRadius } from './trees.ts';
+import { Surface } from './surfaces.ts';
+import { HIVE_TREE, type Limb, limbRadius, oakTaper, type Tree, treeRadius } from './trees.ts';
 
 /** `ref` of a trunk is this plus the index of the tree. */
 const TRUNK_REF = 100;
@@ -59,7 +59,7 @@ function addTree(world: World, x: number, z: number, r: number, h: number, pine:
   world.trees.push(tree);
   const extent = r * 1.7;
   world.add({
-    tag: Surf.wood,
+    tag: Surface.wood,
     ref: TRUNK_REF + index,
     x0: x - extent,
     x1: x + extent,
@@ -68,7 +68,7 @@ function addTree(world: World, x: number, z: number, r: number, h: number, pine:
     z0: z - extent,
     z1: z + extent,
     draw: { type: 'tree' },
-    sd(px, py, pz, out) {
+    distance(px, py, pz, out) {
       const dx = px - x;
       const dz = pz - z;
       const fromAxis = Math.sqrt(dx * dx + dz * dz) || 1e-9;
@@ -143,7 +143,7 @@ function addLimbs(world: World, trunk: Trunk) {
     const height = trunk.height * share;
     const trunkRadius = trunk.radiusAt(height) * 0.8;
     const pts = growLimb(trunk, trunkRadius, height, share, direction, len, random);
-    const seed = (random.s % 97) / 97;
+    const seed = (random.state % 97) / 97;
     const limb: Limb = { tree: trunk.tree, pts, r: trunkRadius * lerp(0.42, 0.5, share), len, seed };
     world.limbs.push(limb);
     addLimbBodies(world, limb);
@@ -182,7 +182,7 @@ function addLimbBodies(world: World, limb: Limb) {
   for (let i = 0; i < PIECES; i++) {
     const [ax, ay, az] = limb.pts[i]!;
     const [bx, by, bz] = limb.pts[i + 1]!;
-    const measures = { ax, ay, az, bx, by, bz, ra: limbR(limb, i), rb: limbR(limb, i + 1) };
-    world.add(capsule(Surf.wood, LIMB_REF, measures, { type: 'limb' }));
+    const measures = { ax, ay, az, bx, by, bz, ra: limbRadius(limb, i), rb: limbRadius(limb, i + 1) };
+    world.add(capsule(Surface.wood, LIMB_REF, measures, { type: 'limb' }));
   }
 }

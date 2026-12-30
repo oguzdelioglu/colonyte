@@ -2,7 +2,7 @@
 import { lerp } from './math.ts';
 
 /** Pseudo-random value 0..1 of a lattice point. */
-export const h3 = (x: number, y: number, z: number) => {
+export const latticeNoise = (x: number, y: number, z: number) => {
   const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
   return s - Math.floor(s);
 };
@@ -18,10 +18,14 @@ export const noise = (x: number, y: number, z: number) => {
   f = f * f * (3 - 2 * f);
   g = g * g * (3 - 2 * g);
   h = h * h * (3 - 2 * h);
-  const front = lerp(lerp(h3(i, j, k), h3(i + 1, j, k), f), lerp(h3(i, j + 1, k), h3(i + 1, j + 1, k), f), g);
+  const front = lerp(
+    lerp(latticeNoise(i, j, k), latticeNoise(i + 1, j, k), f),
+    lerp(latticeNoise(i, j + 1, k), latticeNoise(i + 1, j + 1, k), f),
+    g,
+  );
   const back = lerp(
-    lerp(h3(i, j, k + 1), h3(i + 1, j, k + 1), f),
-    lerp(h3(i, j + 1, k + 1), h3(i + 1, j + 1, k + 1), f),
+    lerp(latticeNoise(i, j, k + 1), latticeNoise(i + 1, j, k + 1), f),
+    lerp(latticeNoise(i, j + 1, k + 1), latticeNoise(i + 1, j + 1, k + 1), f),
     g,
   );
   return lerp(front, back, h);

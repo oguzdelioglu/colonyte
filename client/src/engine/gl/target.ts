@@ -2,7 +2,7 @@
 import { canvas, caps, gl } from './context.ts';
 import { drawFullscreenTriangle } from './mesh.ts';
 import type { Program } from './program.ts';
-import { editTex, forgetBoundTextures, setTextureParameters, texture } from './texture.ts';
+import { bindForEditing, forgetBoundTextures, setTextureParameters, texture } from './texture.ts';
 
 export interface Target {
   w: number;
@@ -30,7 +30,7 @@ export function target(w: number, h: number, options: TargetOptions = {}): Targe
 
   const createDepthTexture = () => {
     const created = gl.createTexture()!;
-    editTex(gl.TEXTURE_2D, created);
+    bindForEditing(gl.TEXTURE_2D, created);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, w, h);
     setTextureParameters(gl.TEXTURE_2D, { filter: 'nearest' });
     cleanup.push(() => gl.deleteTexture(created));
@@ -101,7 +101,7 @@ export function resolveTarget(t: Target) {
  * Vertex shader of one triangle that covers the screen. The sky replaces the text `0.,1.)` to draw at the far plane,
  * so its spelling must stay as it is.
  */
-export const FULL = `
+export const FULLSCREEN_VERTEX = `
 out vec2 u;
 
 void main() {

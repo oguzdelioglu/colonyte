@@ -1,6 +1,6 @@
 // Signed distance functions of the basic bodies. Each function returns a body with its bounding box and its distance.
 import { clamp } from '../rng.ts';
-import type { Hit, NewPrim, Shape3 } from './surfaces.ts';
+import type { DrawMeasures, Hit, NewPrim } from './surfaces.ts';
 
 /** Stands in for a length of zero before a division. */
 const TINY = 1e-9;
@@ -98,7 +98,7 @@ export interface BoxMeasures {
   round: number;
 }
 
-export function box(tag: number, ref: number, measures: BoxMeasures, draw?: Shape3): NewPrim {
+export function box(tag: number, ref: number, measures: BoxMeasures, draw?: DrawMeasures): NewPrim {
   const { cx, cy, cz, hx, hy, hz, yaw, round } = measures;
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
@@ -117,7 +117,7 @@ export function box(tag: number, ref: number, measures: BoxMeasures, draw?: Shap
     z0: cz - extentZ,
     z1: cz + extentZ,
     draw: draw ?? { type: 'box', ...measures },
-    sd(x, y, z, out) {
+    distance(x, y, z, out) {
       const dx = x - cx;
       const dy = y - cy;
       const dz = z - cz;
@@ -152,7 +152,7 @@ export function ellipsoid(
   tag: number,
   ref: number,
   measures: EllipsoidMeasures,
-  draw?: Shape3,
+  draw?: DrawMeasures,
   lowerRy = measures.ry,
 ): NewPrim {
   const { cx, cy, cz, rx, ry: upperRy, rz, yaw } = measures;
@@ -169,7 +169,7 @@ export function ellipsoid(
     z0: cz - extent,
     z1: cz + extent,
     draw: draw ?? { type: 'stone', ...measures },
-    sd(x, y, z, out) {
+    distance(x, y, z, out) {
       const dx = x - cx;
       const dy = y - cy;
       const dz = z - cz;
@@ -217,7 +217,7 @@ export interface CapsuleMeasures {
   rb: number;
 }
 
-export function capsule(tag: number, ref: number, measures: CapsuleMeasures, draw?: Shape3): NewPrim {
+export function capsule(tag: number, ref: number, measures: CapsuleMeasures, draw?: DrawMeasures): NewPrim {
   const { ax, ay, az, bx, by, bz, ra, rb } = measures;
   const ux = bx - ax;
   const uy = by - ay;
@@ -234,7 +234,7 @@ export function capsule(tag: number, ref: number, measures: CapsuleMeasures, dra
     z0: Math.min(az, bz) - extent,
     z1: Math.max(az, bz) + extent,
     draw: draw ?? { type: 'capsule', ...measures },
-    sd(x, y, z, out) {
+    distance(x, y, z, out) {
       const along = clamp(((x - ax) * ux + (y - ay) * uy + (z - az) * uz) / lengthSquared);
       const dx = x - ax - ux * along;
       const dy = y - ay - uy * along;
@@ -266,7 +266,7 @@ export interface DishMeasures {
 }
 
 /** A round dish: the surface rises with the square of the distance from the middle. */
-export function dish(tag: number, ref: number, measures: DishMeasures, draw?: Shape3): NewPrim {
+export function dish(tag: number, ref: number, measures: DishMeasures, draw?: DrawMeasures): NewPrim {
   const { cx, cy, cz, nx, ny, nz, radius, curve, halfThickness } = measures;
   const k = curve / radius;
   const rimHeight = curve * radius;
@@ -280,7 +280,7 @@ export function dish(tag: number, ref: number, measures: DishMeasures, draw?: Sh
     z0: cz - radius - 1,
     z1: cz + radius + 1,
     ...(draw && { draw }),
-    sd(x, y, z, out) {
+    distance(x, y, z, out) {
       const dx = x - cx;
       const dy = y - cy;
       const dz = z - cz;
@@ -334,7 +334,13 @@ export interface CylinderMeasures {
 }
 
 /** An upright cylinder, `round` is the radius of its edges. */
-export function cylinder(tag: number, ref: number, measures: CylinderMeasures, round: number, draw?: Shape3): NewPrim {
+export function cylinder(
+  tag: number,
+  ref: number,
+  measures: CylinderMeasures,
+  round: number,
+  draw?: DrawMeasures,
+): NewPrim {
   const { cx, cy, cz, R, hh } = measures;
   return {
     tag,
@@ -346,7 +352,7 @@ export function cylinder(tag: number, ref: number, measures: CylinderMeasures, r
     z0: cz - R,
     z1: cz + R,
     draw: draw ?? { type: 'cylinder', ...measures, round },
-    sd(x, y, z, out) {
+    distance(x, y, z, out) {
       const dx = x - cx;
       const dy = y - cy;
       const dz = z - cz;

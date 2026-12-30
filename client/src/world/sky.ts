@@ -1,5 +1,5 @@
 // The visible sky. The light it gives is calculated in sky/atmosphere.ts.
-import { drawVerts, FULL, gl, Program } from '../engine/gl.ts';
+import { drawVerts, FULLSCREEN_VERTEX, gl, Program } from '../engine/gl.ts';
 import type { Atmosphere } from './sky/atmosphere.ts';
 import { BACKGROUND_FRAGMENT, ENVIRONMENT_SKY } from './sky/shader.ts';
 
@@ -10,7 +10,7 @@ export { SKY_GLSL } from './sky/shader.ts';
 export const envSky = ENVIRONMENT_SKY;
 
 /** Full-screen triangle at the farthest depth. */
-const FARTHEST_TRIANGLE = FULL.replace('0.,1.)', '1.,1.)');
+const FARTHEST_TRIANGLE = FULLSCREEN_VERTEX.replace('0.,1.)', '1.,1.)');
 
 export class Sky {
   private readonly program = new Program('sky', FARTHEST_TRIANGLE, BACKGROUND_FRAGMENT);

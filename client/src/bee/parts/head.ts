@@ -44,7 +44,7 @@ export function addProboscis(B: Builder, head: V3, plan: ProboscisPlan): { geo: 
   const mouth = plan.points[0]!;
   const tip = plan.points.at(-1)!;
   [mouth, ...PROBOSCIS_JOINTS.map((t) => curve.pointAt(t))].forEach((joint, i) => {
-    B.pivot(BONE.prob + i, head.x + joint.x, head.y + joint.y, 0);
+    B.pivot(BONE.proboscis + i, head.x + joint.x, head.y + joint.y, 0);
   });
   B.sk.probTip = [head.x + tip.x, head.y + tip.y, 0];
   const skin = (_: V3, i: number): Skin => plan.skin(Math.floor(i / (around + 1)) / along);

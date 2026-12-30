@@ -1,4 +1,4 @@
-import { clamp, smooth, TAU } from '../../../../shared/rng.ts';
+import { clamp, smoothStep, TAU } from '../../../../shared/rng.ts';
 import { Part } from './builder.ts';
 import { GREEN, mixColors, scaleColor } from './colors.ts';
 import { type Plant, spiralAngle } from './plant.ts';
@@ -19,7 +19,7 @@ export function buildDaisy(plant: Plant) {
 
 function addPetals(plant: Plant) {
   const { random, isNear } = plant;
-  const { dome, k: curvature, color: petalColor } = plant.spec;
+  const { domeRadius, curvature, color: petalColor } = plant.spec;
   const petalCount = plant.byDetail(30, 22, 9);
   const width = plant.byDetail(0.098, 0.13, 0.3);
   for (let i = 0; i < petalCount; i++) {
@@ -31,7 +31,7 @@ function addPetals(plant: Plant) {
     const groove = (u: number) => Math.cos((u - 0.5) * TAU * 2);
     plant.addPetal({
       angle,
-      start: dome * 0.7,
+      start: domeRadius * 0.7,
       end,
       halfWidth: (v) => width * Math.sin(Math.PI * clamp(v * 0.86 + 0.1)) ** 0.45,
       height: (radius, u, v) =>
@@ -39,15 +39,15 @@ function addPetals(plant: Plant) {
         0.02 +
         layerHeight +
         droop * v * v -
-        0.02 * groove(u) * (isNear ? smooth(0, 0.25, v) : 0),
+        0.02 * groove(u) * (isNear ? smoothStep(0, 0.25, v) : 0),
       color: (u, v) => {
         const shade = isNear ? 0.84 + 0.16 * groove(u) : 0.9;
-        return scaleColor(mixColors([0.6, 0.62, 0.36], petalColor, smooth(0, 0.28, v)), shade * (0.9 + 0.1 * v));
+        return scaleColor(mixColors([0.6, 0.62, 0.36], petalColor, smoothStep(0, 0.28, v)), shade * (0.9 + 0.1 * v));
       },
       columns: plant.byDetail(6, 2, 1),
       rows: plant.byDetail(9, 2, 1),
       translucency: 0.62,
-      ultraviolet: (v) => smooth(0.05, 0.3, v),
+      ultraviolet: (v) => smoothStep(0.05, 0.3, v),
       twist: random.range(-0.02, 0.02),
     });
   }
@@ -55,10 +55,10 @@ function addPetals(plant: Plant) {
 
 function addCentre(plant: Plant) {
   const { builder, isNear } = plant;
-  const { dome } = plant.spec;
+  const { domeRadius } = plant.spec;
   builder.addBall({
     center: [0, 0.02, 0],
-    radii: [dome, dome * 0.62, dome],
+    radii: [domeRadius, domeRadius * 0.62, domeRadius],
     columns: isNear ? 14 : 7,
     rows: isNear ? 5 : 3,
     color: (_u, v) => mixColors([0.8, 0.62, 0.04], [0.78, 0.42, 0.015], v),
@@ -69,7 +69,7 @@ function addCentre(plant: Plant) {
   if (isNear) for (let i = 0; i < CENTRE_FLORETS; i++) addCentreFloret(plant, i);
   builder.addBall({
     center: [0, 0.0, 0],
-    radii: [dome * 0.9, 0.16, dome * 0.9],
+    radii: [domeRadius * 0.9, 0.16, domeRadius * 0.9],
     columns: 8,
     rows: 3,
     color: () => GREEN,
@@ -79,11 +79,11 @@ function addCentre(plant: Plant) {
 }
 
 function addCentreFloret(plant: Plant, index: number) {
-  const { dome } = plant.spec;
+  const { domeRadius } = plant.spec;
   const share = Math.sqrt((index + 0.5) / CENTRE_FLORETS);
   const angle = spiralAngle(index);
-  const radius = share * dome * 0.97;
-  const y = 0.02 + dome * 0.62 * Math.sqrt(1 - share * share * 0.94);
+  const radius = share * domeRadius * 0.97;
+  const y = 0.02 + domeRadius * 0.62 * Math.sqrt(1 - share * share * 0.94);
   // the outer ones are open and yellow, the inner ones still buds
   const isOpen = share > 0.45;
   plant.builder.addSpike({

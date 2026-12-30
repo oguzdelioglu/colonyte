@@ -92,7 +92,7 @@ interface Cut {
 
 /** Runs in the page: beside and in front of the flying bee, while the camera falls back. */
 function flightView(game: any, seconds: number, ahead: [number, number], beside: [number, number]) {
-  const { x, y, z } = game.pred.view;
+  const { x, y, z } = game.predictor.view;
   const forward = 3.1 - seconds * 0.5;
   const sideways = 2.5 + seconds * 0.25;
   const cameraX = x + ahead[0] * forward + beside[0] * sideways;

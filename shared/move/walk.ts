@@ -1,8 +1,8 @@
 // Walking. The body follows the level at which it stands above the surface, so it rounds edges and corners by itself.
 import { Mode } from '../actions.ts';
-import { Btn, type MoveSpec } from '../constants.ts';
+import { Button, type MoveSpec } from '../constants.ts';
 import { clamp } from '../rng.ts';
-import { Hit, Surf } from '../world/surfaces.ts';
+import { Hit, Surface } from '../world/surfaces.ts';
 import {
   advance,
   alignHeading,
@@ -33,7 +33,7 @@ export function stepWalk(
   inside: number,
   dt: number,
 ) {
-  if (input.btn & Btn.up && env.canFly && body.air > 0.12) {
+  if (input.btn & Button.up && env.canFly && body.air > 0.12) {
     takeoff(body, inside > 0.5 ? 0.45 : 1);
     return;
   }
@@ -42,7 +42,7 @@ export function stepWalk(
   const dx = wish.x - body.nx * intoSurface;
   const dy = wish.y - body.ny * intoSurface;
   const dz = wish.z - body.nz * intoSurface;
-  const speed = (input.btn & Btn.sprint ? spec.run : spec.walk) * env.speed;
+  const speed = (input.btn & Button.sprint ? spec.run : spec.walk) * env.speed;
   accelerate(body, dx * speed, dy * speed, dz * speed, dt);
   advance(body, dt);
 
@@ -124,7 +124,7 @@ function turn(body: Body, dx: number, dy: number, dz: number, dt: number) {
 /** Walking into the pond makes the body float. */
 function enterWater(body: Body, env: MoveEnv) {
   const waterY = env.world.water(body.x, body.z);
-  if (body.y >= waterY + 0.05 || body.tag !== Surf.ground) return;
+  if (body.y >= waterY + 0.05 || body.tag !== Surface.ground) return;
   body.mode = Mode.fly;
   body.y = waterY + FLOAT_HEIGHT;
   body.swim = SWIM_S;

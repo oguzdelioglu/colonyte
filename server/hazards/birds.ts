@@ -100,8 +100,8 @@ export function updateBirds(game: Game, birds: Bird[], dt: number) {
 }
 
 /** The prey is safe near the ground, in the hive and in the nest. */
-function canChase(game: Game, { hit, age: t, target: prey }: Bird): boolean {
-  if (hit || t >= CHASE_SECONDS || !prey.isOnFeet || prey.gone || prey.inside >= 0.3) return false;
+function canChase(game: Game, { hit, age, target: prey }: Bird): boolean {
+  if (hit || age >= CHASE_SECONDS || !prey.isOnFeet || prey.gone || prey.inside >= 0.3) return false;
   return prey.body.y > game.world.height(prey.body.x, prey.body.z) + 25;
 }
 

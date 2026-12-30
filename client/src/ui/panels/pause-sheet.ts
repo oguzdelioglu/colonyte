@@ -1,7 +1,7 @@
 // The pause menu. The game goes on meanwhile, the bee waits where it is.
 import type { Session } from '../../game/session.ts';
 import { languageInfo, t } from '../../i18n/index.ts';
-import { h, icon } from '../dom.ts';
+import { createElement, icon } from '../dom.ts';
 import { controlsSheet } from './controls-sheet.ts';
 import { inviteSheet } from './invite-sheet.ts';
 import { codeSheet } from './recovery-sheets.ts';
@@ -26,7 +26,7 @@ export function pauseSheet(session: Session, resume: () => void, quit: () => voi
     const guideLink = { href: languageInfo().guidePath, target: '_blank', rel: 'noopener' };
     return [
       heading('pause.title'),
-      h(
+      createElement(
         'div',
         'list',
         {},
@@ -35,7 +35,7 @@ export function pauseSheet(session: Session, resume: () => void, quit: () => voi
         actionButton('gear', 'pause.settings', () => settingsSheet(reopen, true)),
         actionButton('hex', 'pause.controls', () => controlsSheet(reopen)),
         actionButton('key', 'pause.recoveryCode', () => codeSheet(session, reopen)),
-        h('a', 'btn', guideLink, icon('book'), t('menu.guide')),
+        createElement('a', 'btn', guideLink, icon('book'), t('menu.guide')),
         canEnterFullScreen ? actionButton('exit', 'pause.fullScreen', enterFullScreen) : null,
         actionButton('home', 'pause.leave', leave),
       ),

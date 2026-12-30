@@ -78,7 +78,7 @@ export interface ServerMessages {
   bornfrom: FromBee;
   raised: FromBee;
   friend: FromBee;
-  /** k: position of the signal in SIG. */
+  /** k: position of the signal in SIGNAL_LOOKS. */
   sig: { id: number; k: number };
 
   /** A new life begins. */

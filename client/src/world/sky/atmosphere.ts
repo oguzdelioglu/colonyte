@@ -24,10 +24,10 @@ export interface Atmosphere {
   /** direction to the light that casts shadows: sun or moon */
   light: V3;
   /** colour of the light that casts shadows */
-  sunCol: RGB;
-  rimCol: RGB;
+  sunColor: RGB;
+  rimColor: RGB;
   /** ambient light */
-  amb: RGB;
+  ambient: RGB;
   fog: RGB;
   fogDensity: number;
   /** the uniform uSky, 8 × 4 numbers */
@@ -35,7 +35,7 @@ export interface Atmosphere {
   /** 0 day … 1 night */
   night: number;
   /** strength of the light from the surroundings */
-  envK: number;
+  reflectionStrength: number;
   exposure: number;
 }
 
@@ -96,8 +96,8 @@ export function atmosphere(day: number, cloud: number, wet: number, season: numb
   const ground = scale3(leaf, leafLight * 0.95);
 
   const moon = new V3(-sun.x * 0.8, Math.max(0.42, -sun.y * 0.9), -sun.z).normalize();
-  const sunCol = lightColor(sunlight, night, overcast);
-  const amb: RGB = [
+  const sunColor = lightColor(sunlight, night, overcast);
+  const ambient: RGB = [
     (zenith[0] * 0.55 + horizon[0] * 0.38 + ground[0] * 0.3) * AMBIENT_STRENGTH,
     (zenith[1] * 0.55 + horizon[1] * 0.38 + ground[1] * 0.3) * AMBIENT_STRENGTH,
     (zenith[2] * 0.55 + horizon[2] * 0.34 + ground[2] * 0.2) * AMBIENT_STRENGTH,
@@ -111,7 +111,7 @@ export function atmosphere(day: number, cloud: number, wet: number, season: numb
   sky.set([...horizon, wet], 4);
   sky.set([...ground, 0], 8);
   sky.set([sun.x, sun.y, sun.z, night], 12);
-  sky.set([...scale3(sunCol, night > MOONLIGHT_FROM ? 0 : 0.62), 0], 16);
+  sky.set([...scale3(sunColor, night > MOONLIGHT_FROM ? 0 : 0.62), 0], 16);
   sky.set([...farTrees, time % CLOCK_PERIOD], 20);
   sky.set([...nearTrees, 0], 24);
   sky.set([moon.x, moon.y, moon.z, 0], 28);
@@ -120,14 +120,14 @@ export function atmosphere(day: number, cloud: number, wet: number, season: numb
   return {
     sun,
     light: lightDirection(sun, moon, night),
-    sunCol,
-    rimCol: mix3(dayRim, [0.16, 0.23, 0.4], night),
-    amb,
+    sunColor,
+    rimColor: mix3(dayRim, [0.16, 0.23, 0.4], night),
+    ambient,
     fog,
     fogDensity: lerp(0.00032, 0.0024, clamp(wet * 0.8 + morningFog * 0.7)),
     sky,
     night,
-    envK: AMBIENT_STRENGTH,
+    reflectionStrength: AMBIENT_STRENGTH,
     exposure: lerp(0.86, 1.9, smooth(0.4, 1, night)),
   };
 }

@@ -2,7 +2,7 @@
 // client for prediction and drawing. Every body is described by a signed distance, so that bees can walk on all of
 // them. The parts are built in ./world.
 import { WORLD_SEED } from './constants.ts';
-import { clamp, Rng, smooth } from './rng.ts';
+import { clamp, Rng, smoothStep } from './rng.ts';
 import { bloomAt } from './seasons.ts';
 import { cellPosition, nearestCell } from './world/cells.ts';
 import { FLOWERS, type Flower } from './world/flowers.ts';
@@ -14,14 +14,14 @@ import { addHornetNest } from './world/hornet-nest.ts';
 import { HIVE, NEST, POND } from './world/landmarks.ts';
 import { plantFlowers } from './world/planting.ts';
 import { addWaterLilies } from './world/pond.ts';
-import { Hit, type NewPrim, type Prim, Surf } from './world/surfaces.ts';
-import { bakeHeights, HM_HALF, sampleHeight } from './world/terrain.ts';
+import { Hit, type NewPrim, type Prim, Surface } from './world/surfaces.ts';
+import { bakeHeights, HEIGHTMAP_HALF, sampleHeight } from './world/terrain.ts';
 import { type Limb, oakRadius, type Resin, type Tree } from './world/trees.ts';
 import { addWebs, type Web } from './world/webs.ts';
 import { zoneAt } from './world/zones.ts';
 
 export { hash } from './rng.ts';
-export { F, FLOWERS, type Flower, type FlowerSpec, type Shape } from './world/flowers.ts';
+export { FLOWERS, type Flower, type FlowerSpec, type Shape, Species } from './world/flowers.ts';
 export {
   CELLS,
   CELLS_PER_SIDE,
@@ -33,15 +33,15 @@ export {
   NEST,
   POND,
 } from './world/landmarks.ts';
-export { Hit, type Prim, type Shape3, Surf } from './world/surfaces.ts';
-export { HM_HALF, HM_N, HM_STEP } from './world/terrain.ts';
-export { type Limb, limbR, oakRadius, type Resin, type Tree, treeRadius } from './world/trees.ts';
+export { type DrawMeasures, Hit, type Prim, Surface } from './world/surfaces.ts';
+export { HEIGHTMAP_HALF, HEIGHTMAP_SIZE, HEIGHTMAP_STEP } from './world/terrain.ts';
+export { type Limb, limbRadius, oakRadius, type Resin, type Tree, treeRadius } from './world/trees.ts';
 export type { Web } from './world/webs.ts';
 export { ZONE_KEYS } from './world/zones.ts';
 
 /** The bodies are sorted into square cells of this size, so that a query only looks at those nearby. */
 const GRID_CELL = 24;
-const GRID_SIZE = Math.ceil((HM_HALF * 2) / GRID_CELL);
+const GRID_SIZE = Math.ceil((HEIGHTMAP_HALF * 2) / GRID_CELL);
 /** Bodies count as nearby within this distance of their box. */
 const GRID_MARGIN = 11;
 
@@ -51,7 +51,8 @@ const OPEN_BLOOM = 0.3;
 const WATER_RADIUS = 420;
 const NO_WATER = -1e9;
 
-const gridIndex = (coordinate: number) => clamp(Math.floor((coordinate + HM_HALF) / GRID_CELL), 0, GRID_SIZE - 1);
+const gridIndex = (coordinate: number) =>
+  clamp(Math.floor((coordinate + HEIGHTMAP_HALF) / GRID_CELL), 0, GRID_SIZE - 1);
 
 const candidate = new Hit();
 const marchHit = new Hit();
@@ -66,20 +67,20 @@ function digestOf(world: World): number {
     mix(flower.x);
     mix(flower.y);
     mix(flower.z);
-    mix(flower.r);
+    mix(flower.radius);
   }
   for (const prim of world.prims) {
     mix(prim.x0);
     mix(prim.y0);
     mix(prim.z1);
   }
-  for (let i = 0; i < world.hm.length; i += 97) mix(world.hm[i]!);
+  for (let i = 0; i < world.heights.length; i += 97) mix(world.heights[i]!);
   return digest;
 }
 
 export class World {
   /** Heights of the terrain grid. */
-  hm: Float32Array<ArrayBuffer>;
+  heights: Float32Array<ArrayBuffer>;
   prims: Prim[] = [];
   flowers: Flower[] = [];
   trees: Tree[] = [];
@@ -95,12 +96,12 @@ export class World {
   /** Whether each species is in bloom. Bees cannot land on closed flowers. */
   open: boolean[] = FLOWERS.map(() => true);
   /** Share of the landing board in the surface: 0 is the trunk, 1 the board, between them is the transition. */
-  shelfShare: (x: number, y: number, z: number) => number = () => 0;
+  landingBoardShare: (x: number, y: number, z: number) => number = () => 0;
   /** Height and normal of the ground of the current query. */
   private ground = [0, 0, 1, 0];
 
   constructor(seed = WORLD_SEED) {
-    this.hm = bakeHeights(seed);
+    this.heights = bakeHeights(seed);
     this.hiveY = this.height(HIVE.x, HIVE.z) + HIVE.chamberY;
     this.nestY = this.height(NEST.x, NEST.z) + NEST.lift;
     // All parts draw from one sequence of random numbers: another order would give another world.
@@ -119,7 +120,7 @@ export class World {
 
   /** Height of the ground. `out`, if given, receives [height, normal x, normal y, normal z]. */
   height(x: number, z: number, out?: number[]): number {
-    return sampleHeight(this.hm, x, z, out);
+    return sampleHeight(this.heights, x, z, out);
   }
 
   /** Adds a body and enters it into the grid. */
@@ -149,7 +150,8 @@ export class World {
       changed = true;
     });
     if (!changed) return false;
-    for (const prim of this.prims) if (prim.tag === Surf.flower) prim.off = !this.open[this.flowers[prim.ref]!.sp];
+    for (const prim of this.prims)
+      if (prim.tag === Surface.flower) prim.off = !this.open[this.flowers[prim.ref]!.species];
     return true;
   }
 
@@ -164,7 +166,7 @@ export class World {
     out.ny = ground[2]!;
     out.nz = ground[3]!;
     out.prim = -1;
-    out.tag = Surf.ground;
+    out.tag = Surface.ground;
     out.ref = -1;
     const nearby = this.grid[gridIndex(z) * GRID_SIZE + gridIndex(x)];
     if (!nearby) return out;
@@ -173,7 +175,7 @@ export class World {
       if (y < prim.y0 - GRID_MARGIN || y > prim.y1 + GRID_MARGIN || prim.tag === skip || prim.off) continue;
       candidate.tag = prim.tag;
       candidate.ref = prim.ref;
-      prim.sd(x, y, z, candidate);
+      prim.distance(x, y, z, candidate);
       if (candidate.d < out.d) {
         out.copy(candidate);
         out.prim = id;
@@ -217,7 +219,7 @@ export class World {
     const distanceSquared = dx * dx + dz * dz;
     if (distanceSquared > 70 * 70 || y > this.hiveY + 60 || y < this.hiveY - 60) return 0;
     const trunkRadius = oakRadius(y - this.hiveY + HIVE.chamberY);
-    return smooth(trunkRadius - 1, trunkRadius - 13, Math.sqrt(distanceSquared));
+    return smoothStep(trunkRadius - 1, trunkRadius - 13, Math.sqrt(distanceSquared));
   }
 
   /** The same for the nest of the hornets. */
@@ -228,7 +230,7 @@ export class World {
     const along = dx * NEST.ax + dy * NEST.ay + dz * NEST.az;
     if (Math.abs(along) > NEST.half + 4) return 0;
     const fromAxis = Math.hypot(dx - NEST.ax * along, dy - NEST.ay * along, dz - NEST.az * along);
-    return fromAxis > NEST.R ? 0 : smooth(NEST.half + 2, NEST.half - 14, along);
+    return fromAxis > NEST.R ? 0 : smoothStep(NEST.half + 2, NEST.half - 14, along);
   }
 
   /** Height of the water at a point, far below the ground where there is none. */
@@ -261,7 +263,7 @@ export class World {
   }
 
   /** The cell nearest to a point on the surface of a comb, or -1. nx: normal of the surface at that point. */
-  cellAt(comb: number, nx: number, y: number, z: number): number {
+  nearestCell(comb: number, nx: number, y: number, z: number): number {
     return nearestCell(this.hiveY, comb, nx, y, z);
   }
 }

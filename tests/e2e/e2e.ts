@@ -7,7 +7,7 @@ import type { Page } from 'playwright-core';
 import { collectErrors } from '../../scripts/browser.ts';
 import { addresses } from '../../server/net.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
-import { Btn, Kind } from '../../shared/constants.ts';
+import { Button, Kind } from '../../shared/constants.ts';
 import { inMode, PAGE_IS_READY, shows, showsToast, VEIL_IS_GONE } from './lib/conditions.ts';
 import * as pageTools from './lib/page.ts';
 import { evaluate, releaseInBrightZone, sendDev } from './lib/page.ts';
@@ -110,7 +110,7 @@ await step('flight and flower: lands and drinks nectar', async () => {
     const NECTAR_BITS = 15;
     const flower = world.flowers.find(
       (candidate: any) =>
-        world.open[candidate.sp] && (net.flowers[candidate.id] & NECTAR_BITS) >= 11 && candidate.y < 60,
+        world.open[candidate.species] && (net.flowers[candidate.id] & NECTAR_BITS) >= 11 && candidate.y < 60,
     );
     if (!flower) return false;
     input.yaw = 0;
@@ -167,9 +167,9 @@ await step('hornet: the sting hits', async () => {
   await waitUntil(ada, `[...game.net.remotes.values()].some(remote=>remote.net.kind===${Kind.hornet})`);
   await ada.waitForTimeout(300);
   for (let attempt = 0; attempt < 6 && !(await evaluate<number>(ada, 'window.hits')); attempt++) {
-    await evaluate(ada, `game.input.touchBtn|=${Btn.attack}`);
+    await evaluate(ada, `game.input.touchButtons|=${Button.attack}`);
     await ada.waitForTimeout(110);
-    await evaluate(ada, `game.input.touchBtn&=~${Btn.attack}`);
+    await evaluate(ada, `game.input.touchButtons&=~${Button.attack}`);
     await ada.waitForTimeout(700);
   }
   assert.ok(await evaluate<number>(ada, 'window.hits'), 'no hit');
@@ -192,7 +192,7 @@ await step('lost connection: reconnects by itself, the same life goes on', async
   await ada.waitForTimeout(300);
   await evaluate(ada, 'game.net.ws.close()');
   await waitUntil(ada, `session.status==='offline'`);
-  await waitUntil(ada, `session.status==='online'&&game.self&&game.self.age>7.4&&game.pred.ready`, 9000);
+  await waitUntil(ada, `session.status==='online'&&game.self&&game.self.age>7.4&&game.predictor.ready`, 9000);
   assert.ok((await evaluate<number>(ada, 'game.self.nectar')) > 0.3);
 });
 
@@ -260,7 +260,8 @@ if (isBuilt)
     const page = await testGame.browser.newPage({ viewport: { width: 640, height: 360 } });
     const errors = collectErrors(page);
     await page.goto(`${gameServerUrl}/?q=low&auto=Csp`);
-    const isPlaying = () => evaluate<boolean>(page, `${PAGE_IS_READY}&&!!window.game&&game.joined&&game.pred.ready`);
+    const isPlaying = () =>
+      evaluate<boolean>(page, `${PAGE_IS_READY}&&!!window.game&&game.joined&&game.predictor.ready`);
     for (let attempt = 0; attempt < 100 && !(await isPlaying()); attempt++) await page.waitForTimeout(100);
     await page.waitForTimeout(1200);
     assert.ok(await evaluate<boolean>(page, '!!window.game&&game.joined'), 'could not join');

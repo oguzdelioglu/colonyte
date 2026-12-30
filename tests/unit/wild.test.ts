@@ -8,7 +8,7 @@ import type { Entity } from '../../server/entity.ts';
 import type { Beast } from '../../server/wild.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
-import { Btn, DASH, Kind } from '../../shared/constants.ts';
+import { Button, DASH, Kind } from '../../shared/constants.ts';
 import { ringAt } from '../../shared/rings.ts';
 import { AREAS, blooms, dewSpots, GROUNDS, WILD } from '../../shared/wild.ts';
 import { World, ZONE_KEYS } from '../../shared/world.ts';
@@ -85,7 +85,7 @@ function faceAttack(kind: number, zone: number, offset: readonly [number, number
     const isAboutToStrike = warnedAt >= 0 && elapsed > warnedAt + WILD[kind]!.aim - 0.12;
     if (dodges && isAboutToStrike && !hasDashed) {
       hasDashed = true;
-      Object.assign(player.input, { btn: Btn.dash, wx: 1, wy: 0.4, wz: 0 });
+      Object.assign(player.input, { btn: Button.dash, wx: 1, wy: 0.4, wz: 0 });
     } else if (hasDashed) player.input.btn = 0;
 
     if (!player.lastMessage(outcome)) return false;
@@ -123,7 +123,7 @@ test('dash: speeds up, costs energy, does not repeat before it has recharged, ne
   advance(game, 0.2, [player]);
   const startX = entity.body.x;
   const startEnergy = entity.energy;
-  Object.assign(player.input, { wx: 1, btn: Btn.dash });
+  Object.assign(player.input, { wx: 1, btn: Button.dash });
   advance(game, DASH.time, [player]);
   const flown = entity.body.x - startX;
   assert.ok(flown > 26, `${flown.toFixed(1)} cm`);
@@ -163,7 +163,7 @@ test('hunting: a strike back is strong, the killer and everyone who hit it get t
   killerBee.riposte = game.time + 9;
   const helperSkill = helperBee.xp.guard;
   const crabHealth = crab.animal.hp;
-  Object.assign(killer.input, { btn: Btn.attack, yaw: Math.PI / 4, pitch: -0.6 });
+  Object.assign(killer.input, { btn: Button.attack, yaw: Math.PI / 4, pitch: -0.6 });
   advance(game, 0.1, [killer]);
   const damage = crabHealth - crab.animal.hp;
   assert.ok(damage > 28, `${damage.toFixed(0)} damage`);
@@ -198,7 +198,7 @@ test('pine honeydew guarded by an ant: the crop fills quickly, the ant bites', (
   });
   advance(game, 0.3, [player]);
   assert.equal(entity.hint, Hint.dew);
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   const seconds = advance(game, 8, [player], () => entity.duty!.k !== 'dew');
   assert.ok(seconds < 6, `${seconds}`);
   assert.ok(entity.nectar > 0.45);
@@ -278,7 +278,7 @@ test('the tasks waste, ring race, field round and expedition can be done from st
       entity.hintTarget = flower.id;
       entity.body.mode = Mode.walk;
       game.flora.pollen[flower.id] = 1;
-      for (const button of [0, Btn.use]) {
+      for (const button of [0, Button.use]) {
         entity.input.btn = button;
         game.acts.run(entity, 0.1);
       }

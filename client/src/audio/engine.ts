@@ -135,7 +135,7 @@ export class Sound {
     this.wings.update(this.time, game);
     this.echo.gain.setTargetAtTime(0.1 + game.scene.inside * 0.5, ctx.currentTime, 0.25);
     this.ambience.update(dt, this.time, game);
-    this.bodySounds.update(dt, self, game.pred.view);
+    this.bodySounds.update(dt, self, game.predictor.view);
   }
 
   /**

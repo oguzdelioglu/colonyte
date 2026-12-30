@@ -1,10 +1,10 @@
 // Textures that all surfaces of the world share (noise, height, ground cover), and the wind.
-import { HM_N, type World } from '../../../shared/world.ts';
+import { HEIGHTMAP_SIZE, type World } from '../../../shared/world.ts';
 import {
+  bindForEditing,
   bindTarget,
   caps,
-  editTex,
-  FULL,
+  FULLSCREEN_VERTEX,
   fullscreen,
   gl,
   Program,
@@ -12,10 +12,10 @@ import {
   texture,
   type UniVal,
 } from '../engine/gl.ts';
-import { BIO, biomeMap } from './common/biome.ts';
+import { BIOME_MAP_SIZE, biomeMap } from './common/biome.ts';
 import { HEIGHT_FRAGMENT, NOISE_FRAGMENT } from './common/texture-shaders.ts';
 
-export { BIO } from './common/biome.ts';
+export { BIOME_MAP_SIZE } from './common/biome.ts';
 export { CLEAR, WIND, WORLD } from './common/glsl.ts';
 
 /** Side of the height texture in texels. */
@@ -51,7 +51,7 @@ function drawFullTriangle() {
 /** Tileable noise. It has mip levels, so that it does not flicker in the distance. */
 function createNoiseTexture(): WebGLTexture {
   const noise = gl.createTexture()!;
-  editTex(gl.TEXTURE_2D, noise);
+  bindForEditing(gl.TEXTURE_2D, noise);
   gl.texStorage2D(gl.TEXTURE_2D, NOISE_LEVELS, gl.RGBA8, NOISE_SIZE, NOISE_SIZE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -59,14 +59,14 @@ function createNoiseTexture(): WebGLTexture {
   const framebuffer = gl.createFramebuffer()!;
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, noise, 0);
-  const program = new Program('noise', FULL, NOISE_FRAGMENT);
+  const program = new Program('noise', FULLSCREEN_VERTEX, NOISE_FRAGMENT);
   program.use();
   gl.viewport(0, 0, NOISE_SIZE, NOISE_SIZE);
   gl.disable(gl.DEPTH_TEST);
   gl.disable(gl.CULL_FACE);
   drawFullTriangle();
   gl.deleteFramebuffer(framebuffer);
-  editTex(gl.TEXTURE_2D, noise);
+  bindForEditing(gl.TEXTURE_2D, noise);
   gl.generateMipmap(gl.TEXTURE_2D);
   return noise;
 }
@@ -74,7 +74,7 @@ function createNoiseTexture(): WebGLTexture {
 /** Creates the shared textures and holds the uniforms of `WORLD`. */
 export class Shared {
   /** uniforms for all programs of the world */
-  u: Record<string, UniVal> = {};
+  uniforms: Record<string, UniVal> = {};
   world: World;
   private readonly heightTarget = target(HEIGHT_SIZE, HEIGHT_SIZE, { fmt: gl.RGBA16F });
 
@@ -82,21 +82,21 @@ export class Shared {
     this.world = world;
     gl.disable(gl.BLEND);
     this.renderHeight();
-    this.u.uNoise = createNoiseTexture();
-    this.u.uHeight = this.heightTarget.tex;
-    this.u.uBiome = texture(BIO, BIO, biomeMap(world), { filter: 'linear' });
-    this.u.uSea = [1, 0, 0, 0];
+    this.uniforms.uNoise = createNoiseTexture();
+    this.uniforms.uHeight = this.heightTarget.tex;
+    this.uniforms.uBiome = texture(BIOME_MAP_SIZE, BIOME_MAP_SIZE, biomeMap(world), { filter: 'linear' });
+    this.uniforms.uSea = [1, 0, 0, 0];
     bindTarget(null);
   }
 
   /** Smooths the coarse height map into the height texture. */
   private renderHeight() {
-    const heightMap = texture(HM_N, HM_N, this.world.hm, { fmt: gl.R32F, filter: 'nearest' });
-    const program = new Program('height', FULL, HEIGHT_FRAGMENT);
+    const heightMap = texture(HEIGHTMAP_SIZE, HEIGHTMAP_SIZE, this.world.heights, { fmt: gl.R32F, filter: 'nearest' });
+    const program = new Program('height', FULLSCREEN_VERTEX, HEIGHT_FRAGMENT);
     program.set({ uHm: heightMap });
     fullscreen(program, this.heightTarget);
     gl.deleteTexture(heightMap);
-    editTex(gl.TEXTURE_2D, this.heightTarget.tex);
+    bindForEditing(gl.TEXTURE_2D, this.heightTarget.tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   }

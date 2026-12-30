@@ -31,13 +31,13 @@ async function lookFrom([from, to]: [string, string]) {
     lens.focus = distance;
   };
   // The details of the world follow the player, so the player is at the camera while a frame is drawn.
-  const player = game.pred.view;
+  const player = game.predictor.view;
   for (let frame = 0; frame < 14; frame++) {
     const real = [player.x, player.y, player.z];
     player.x = x;
     player.y = y;
     player.z = z;
-    game.pred.ready = false;
+    game.predictor.ready = false;
     game.frame(0.033);
     player.x = real[0];
     player.y = real[1];

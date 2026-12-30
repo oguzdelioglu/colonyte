@@ -90,7 +90,7 @@ export function addMandibles({ B, materials }: BeeBody) {
 
 /** Smooth passages around the two joints of the proboscis. */
 function proboscisSkin(t: number): Skin {
-  const root = BONE.prob;
+  const root = BONE.proboscis;
   if (t < 0.36) return [root, root + 1, 0.5 * smooth(0.22, 0.36, t)];
   if (t < 0.53) return [root + 1, root, 0.5 * smooth(0.5, 0.36, t)];
   if (t < 0.7) return [root + 1, root + 2, 0.5 * smooth(0.56, 0.7, t)];

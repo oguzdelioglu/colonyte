@@ -21,7 +21,7 @@ const browser = await launch();
 async function openPlayer(name: string, latency: number) {
   const { page, errors } = await openPage(browser, { width: 640, height: 360 });
   await page.goto(`${gameStage.url}/?auto=${name}&q=low&lag=${latency}`);
-  await waitUntil(page, `${PAGE_IS_READY}&&game.joined&&game.pred.ready`, 30_000, 'raf');
+  await waitUntil(page, `${PAGE_IS_READY}&&game.joined&&game.predictor.ready`, 30_000, 'raf');
   return { page, errors };
 }
 
@@ -47,22 +47,22 @@ async function flyAndLand(page: Page) {
   await evaluate(page, 'game.input.pitch=-1.2');
   await keyboard.down('w');
   // the check "landed and walks" reports a missed landing
-  await waitUntil(page, `game.pred.body.mode===${Mode.walk}`, 9000, 'raf').catch(() => {});
+  await waitUntil(page, `game.predictor.body.mode===${Mode.walk}`, 9000, 'raf').catch(() => {});
   await keyboard.up('w');
   await page.waitForTimeout(900);
 }
 
 const readPrediction = (page: Page) =>
   page.evaluate(() => {
-    const { pred, net, jumps } = game;
+    const { predictor, net, jumps } = game;
     return {
-      worst: pred.worst as number,
+      worst: predictor.worst as number,
       jumps: jumps as number,
-      corrections: pred.corrections as number,
-      mode: pred.body.mode as number,
+      corrections: predictor.corrections as number,
+      mode: predictor.body.mode as number,
       roundTrip: net.rtt as number,
-      pending: pred.pending.length as number,
-      position: [pred.body.x, pred.body.y, pred.body.z] as [number, number, number],
+      pending: predictor.pending.length as number,
+      position: [predictor.body.x, predictor.body.y, predictor.body.z] as [number, number, number],
       kilobytesPerSecond: (net.rate / 1024) as number,
     };
   });
@@ -104,7 +104,7 @@ try {
 
   await evaluate(
     delayed.page,
-    'game.input.yaw=Math.PI;game.input.pitch=0;game.pred.worst=0;game.jumps=0;game.pred.corrections=0',
+    'game.input.yaw=Math.PI;game.input.pitch=0;game.predictor.worst=0;game.jumps=0;game.predictor.corrections=0',
   );
   await flyAndLand(delayed.page);
   const prediction = await readPrediction(delayed.page);
@@ -124,9 +124,9 @@ try {
     seen?.map((value) => value.toFixed(1)),
   );
 
-  await evaluate(delayed.page, 'game.pred.worst=0;game.input.pitch=-0.4');
+  await evaluate(delayed.page, 'game.predictor.worst=0;game.input.pitch=-0.4');
   await pressFor(delayed.page, 'w', 1500);
-  const worstWhileWalking = await evaluate<number>(delayed.page, 'game.pred.worst');
+  const worstWhileWalking = await evaluate<number>(delayed.page, 'game.predictor.worst');
   report.check(
     'the prediction stays right while walking',
     worstWhileWalking < MAX_CORRECTION,

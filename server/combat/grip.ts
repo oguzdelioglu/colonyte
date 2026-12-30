@@ -1,6 +1,6 @@
 // Catching, carrying and breaking free: hornets seize bees, bees carry the wounded home, spider webs hold their prey.
 import { Act, Mode } from '../../shared/actions.ts';
-import { Btn } from '../../shared/constants.ts';
+import { Button } from '../../shared/constants.ts';
 import { type Body, takeoff } from '../../shared/move.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
@@ -99,7 +99,7 @@ export function carryWounded(game: Game, bee: Entity) {
   if (bee.inside > 0.6 && bee.body.mode === Mode.walk) {
     dropCarried(bee, true);
     game.revive(patient, bee);
-  } else if (bee.pressed(Btn.guard)) dropCarried(bee, true);
+  } else if (bee.pressed(Button.guard)) dropCarried(bee, true);
 }
 
 export function dropCarried(carrier: Entity, free: boolean) {
@@ -167,7 +167,7 @@ function attachToHolder(body: Body, holder: Body) {
 }
 
 function effortOfKeys(bee: Entity): number {
-  const hasPressed = bee.pressed(Btn.up) || bee.pressed(Btn.attack) || bee.pressed(Btn.use);
+  const hasPressed = bee.pressed(Button.up) || bee.pressed(Button.attack) || bee.pressed(Button.use);
   if (!hasPressed) return 0;
   return bee.holder ? PRESS_AGAINST_JAWS : PRESS_AGAINST_WEB;
 }

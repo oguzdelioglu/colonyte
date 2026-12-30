@@ -7,8 +7,8 @@ import { force } from '../../server/duty.ts';
 import type { Entity } from '../../server/entity.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
-import { Btn, Kind } from '../../shared/constants.ts';
-import { GRADE, WORK, ZONE } from '../../shared/rules.ts';
+import { Button, Kind } from '../../shared/constants.ts';
+import { BRIGHT_ZONE, GRADE, WORK } from '../../shared/rules.ts';
 import type { Flower } from '../../shared/world.ts';
 import { advance, createGame, MIDDLE_CELL, Player, soilCellsAround } from './helpers.ts';
 
@@ -37,7 +37,7 @@ function startCleaner(skilled = true) {
 
 test('holding the key finishes one unit only, slowly and for less', () => {
   const { game, player, bee, cellsCleaned } = startCleaner(false);
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   const seconds = advance(game, 12, [player], () => cellsCleaned() > 0);
   const skill = bee.xp.cleaner;
   assert.ok(seconds > WORK.clean / bee.skill('cleaner'), `${seconds}`);
@@ -48,7 +48,7 @@ test('holding the key finishes one unit only, slowly and for less', () => {
   player.input.btn = 0;
   advance(game, 0.2, [player]);
   assert.ok(!bee.mustRelease);
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   advance(game, 12, [player]);
   assert.equal(cellsCleaned(), 2);
   assert.deepEqual(
@@ -59,7 +59,7 @@ test('holding the key finishes one unit only, slowly and for less', () => {
 
 test('releasing in the bright zone finishes at once with a bonus and builds a run', () => {
   const { game, player, bee, cellsCleaned } = startCleaner();
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   const energyBefore = bee.energy;
   const seconds = advance(game, 6, [player], () => cellsCleaned() > 0);
   assert.ok(seconds < WORK.clean / bee.skill('cleaner'), `${seconds}`);
@@ -80,13 +80,13 @@ test('releasing in the bright zone finishes at once with a bonus and builds a ru
 test('tapping and early releases never finish anything', () => {
   const { game, player, bee, cellsCleaned } = startCleaner(false);
   for (let tap = 0; tap < 40; tap++) {
-    player.input.btn = Btn.use;
+    player.input.btn = Button.use;
     advance(game, 0.2, [player]);
     player.input.btn = 0;
     advance(game, 0.07, [player]);
   }
   assert.equal(cellsCleaned(), 0);
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   advance(game, 1, [player]);
   player.input.btn = 0;
   advance(game, 0.2, [player]);
@@ -97,13 +97,18 @@ test('tapping and early releases never finish anything', () => {
 
 test('a late release keeps the progress, the next press finishes it as plain work', () => {
   const { game, player, bee, cellsCleaned } = startCleaner(false);
-  player.input.btn = Btn.use;
-  advance(game, 8, [player], () => bee.zoneStart > 0 && bee.work > bee.zoneStart + bee.zoneWidth + ZONE.grace * 2);
+  player.input.btn = Button.use;
+  advance(
+    game,
+    8,
+    [player],
+    () => bee.zoneStart > 0 && bee.work > bee.zoneStart + bee.zoneWidth + BRIGHT_ZONE.grace * 2,
+  );
   player.input.btn = 0;
   advance(game, 0.5, [player]);
   assert.equal(cellsCleaned(), 0);
   assert.ok(bee.work > bee.zoneStart);
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   advance(game, 6, [player], () => cellsCleaned() > 0);
   advance(game, 0.1, [player]);
   assert.equal(cellsCleaned(), 1);
@@ -113,11 +118,11 @@ test('a late release keeps the progress, the next press finishes it as plain wor
 test('the bright zone moves from press to press and always fits on the ring', () => {
   const { game, player, bee } = startCleaner();
   const positions = new Set<string>();
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   advance(game, 14, [player], () => {
     if (!bee.zoneStart) return;
     positions.add(bee.zoneStart.toFixed(3));
-    assert.ok(bee.zoneStart >= ZONE.from && bee.zoneStart + bee.zoneWidth <= ZONE.to + ZONE.max);
+    assert.ok(bee.zoneStart >= BRIGHT_ZONE.from && bee.zoneStart + bee.zoneWidth <= BRIGHT_ZONE.to + BRIGHT_ZONE.max);
   });
   assert.ok(positions.size > 3, [...positions].join());
 });
@@ -125,7 +130,9 @@ test('the bright zone moves from press to press and always fits on the ring', ()
 test('a press used on one flower does not drink from the next', () => {
   const { game, bee } = startCleaner(false);
   const { world, flora } = game;
-  const [first, second] = world.flowers.filter((flower) => world.open[flower.sp] && flora.nectar[flower.id]! > 0.3);
+  const [first, second] = world.flowers.filter(
+    (flower) => world.open[flower.species] && flora.nectar[flower.id]! > 0.3,
+  );
   assert.ok(first && second);
   /** Stands on a flower and holds the given buttons. */
   const standOn = (flower: Flower, button: number, seconds: number) => {
@@ -149,13 +156,13 @@ test('a press used on one flower does not drink from the next', () => {
     }
   };
   bee.nectar = 0;
-  standOn(first, Btn.use, 0.3);
+  standOn(first, Button.use, 0.3);
   const fromFirst = bee.nectar;
   assert.ok(fromFirst > 0);
-  standOn(second, Btn.use, 0.5);
+  standOn(second, Button.use, 0.5);
   assert.equal(bee.nectar, fromFirst);
   standOn(second, 0, 0.1);
-  standOn(second, Btn.use, 0.3);
+  standOn(second, Button.use, 0.3);
   assert.ok(bee.nectar > fromFirst);
 });
 
@@ -168,11 +175,22 @@ test('a cell on which a player works stays with the player: bots leave it, bees 
   Object.assign(cleaner.bot!, { state: 'work', side: 2, target: cell, timer: 99, focus: { hint: Hint.clean, cell } });
   neighbour.energy = 20;
   bee.nectar = 0.5;
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   advance(game, 12, [player], () => {
     game.stand(neighbour, game.world.cell(cell));
     return cellsCleaned() > 0;
   });
   assert.equal(cellsCleaned(), 1);
   assert.equal(game.colony.type(cell), Cell.clean);
+});
+
+test('a cell in front of a player is not taken by a bot before the player presses the key', () => {
+  const { game, player, cellsCleaned, bee } = startCleaner(false);
+  const cell = bee.hintTarget;
+  const cleaner = game.spawnBot(Kind.bee, 'cleaner');
+  game.stand(cleaner, game.world.cell(cell));
+  Object.assign(cleaner.bot!, { state: 'work', side: 2, target: cell, timer: 99, focus: { hint: Hint.clean, cell } });
+  advance(game, 12, [player]);
+  assert.equal(game.colony.type(cell), Cell.dirty);
+  assert.equal(cellsCleaned(), 0);
 });

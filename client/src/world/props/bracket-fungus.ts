@@ -2,7 +2,7 @@ import { lerp } from '../../../../shared/rng.ts';
 import { Hit, type Prim, type World } from '../../../../shared/world.ts';
 import type { MeshDetail } from './detail.ts';
 import { oakDistance } from './hive-tree.ts';
-import { Mat } from './material.ts';
+import { Material } from './material.ts';
 import type { SolidBuilder, Vec3 } from './mesh-builder.ts';
 import { addTurnedBody, type Profile } from './shapes.ts';
 
@@ -43,7 +43,7 @@ export function addBracketFungus(
     axis: up,
     profile: isLandingBoard ? subdivide(profile, detail.density) : profile,
     sides: detail.sides(isLandingBoard ? 112 : 44),
-    material: Mat.fungus,
+    material: Material.fungus,
     seed,
     hasFlatPattern: true,
     extra: radius / 30,
@@ -86,6 +86,6 @@ function joinWithTrunk(builder: SolidBuilder, firstVertex: number, world: World)
       distanceTo(x, y, z, hit);
     }
     builder.moveVertex(i, [x, y, z], [hit.nx, hit.ny, hit.nz]);
-    builder.setPatternY(i, world.shelfShare(x, y, z));
+    builder.setPatternY(i, world.landingBoardShare(x, y, z));
   }
 }

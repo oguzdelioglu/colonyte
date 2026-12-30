@@ -28,7 +28,7 @@ export class Session {
   kind = 0;
   lives = 0;
   peek: Peek | null = null;
-  col: Colony | null = null;
+  colony: Colony | null = null;
   status: Status = 'connecting';
   /** In the game, or trying to get back into it. */
   playing = false;
@@ -80,11 +80,11 @@ export class Session {
     const { net } = this;
     net.listen('peek', (peek) => {
       this.peek = peek;
-      this.col = peek.col;
+      this.colony = peek.col;
       this.onPeek(peek);
     });
     net.listen('col', (colony) => {
-      this.col = colony;
+      this.colony = colony;
       this.onColony(colony);
     });
     net.listen('full', () => {
@@ -177,7 +177,7 @@ export class Session {
   }
 
   /** Right after a reload for a new version the game continues without the menu: the kind of the bee, or null. */
-  again(): number | null {
+  kindToResume(): number | null {
     const [reloadedAt, kind] = load('again').split(':').map(Number);
     save('again', '');
     const isRecent = reloadedAt && Date.now() - reloadedAt < RESUME_WINDOW_MS;

@@ -9,8 +9,8 @@ export { canvas, caps, gl } from './gl/context.ts';
 export { FRAME, frame } from './gl/frame.ts';
 export { type Attr, buffer, drawMesh, drawVerts, type Mesh, mesh, stats } from './gl/mesh.ts';
 export { checkPrograms, HEAD, Program, programs, type UniVal } from './gl/program.ts';
-export { bindTarget, FULL, fullscreen, resolveTarget, type Target, target } from './gl/target.ts';
-export { editTex, type TexOpt, texture, textureArray, updateTexture } from './gl/texture.ts';
+export { bindTarget, FULLSCREEN_VERTEX, fullscreen, resolveTarget, type Target, target } from './gl/target.ts';
+export { bindForEditing, type TexOpt, texture, textureArray, updateTexture } from './gl/texture.ts';
 
 /** Prepares WebGL on a canvas. Returns false if the browser cannot run the game. */
 export function initGL(element: HTMLCanvasElement, options: WebGLContextAttributes = {}): boolean {

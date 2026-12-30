@@ -1,5 +1,5 @@
 // The relief texture of the bodies: chitin with pits, and the facets of the eyes.
-import { h3 } from '../../engine/geo.ts';
+import { latticeNoise } from '../../engine/geo.ts';
 import { clamp, smooth } from '../../engine/math.ts';
 
 /** Height 0..1 at a position of the texture. The pattern repeats after 1. */
@@ -17,8 +17,8 @@ const pits: Relief = (u, v) => {
     for (let b = -1; b < 2; b++) {
       const i = (column + a + PIT_CELLS) % PIT_CELLS;
       const j = (row + b + PIT_CELLS) % PIT_CELLS;
-      const x = column + a + h3(i, j, 1);
-      const y = row + b + h3(i, j, 2);
+      const x = column + a + latticeNoise(i, j, 1);
+      const y = row + b + latticeNoise(i, j, 2);
       nearest = Math.min(nearest, Math.hypot(u * PIT_CELLS - x, v * PIT_CELLS - y));
     }
   return smooth(0.05, 0.5, nearest);

@@ -48,7 +48,7 @@ interface SignalLook {
   icon: IconName;
 }
 /** The signals of the wheel, in the order in which they are sent. */
-export const SIG: SignalLook[] = [
+export const SIGNAL_LOOKS: SignalLook[] = [
   { name: 'signals.come', icon: 'come' },
   { name: 'signals.food', icon: 'flower' },
   { name: 'signals.danger', icon: 'alarm' },
@@ -56,7 +56,7 @@ export const SIG: SignalLook[] = [
   { name: 'signals.thanks', icon: 'thanks' },
   { name: 'signals.follow', icon: 'follow' },
 ];
-/** Position of the danger signal in SIG. */
+/** Position of the danger signal in SIGNAL_LOOKS. */
 export const DANGER_SIGNAL = 2;
 
 export const DUTY_ICON: Record<string, IconName> = {
@@ -113,7 +113,7 @@ export const isPlaced = (mark: Mark) => mark.y >= NO_PLACE_BELOW;
 /** Symbol of a marker. The goal gets the symbol of its task. */
 export function markIcon(mark: Mark, dutyIcon: IconName): IconName {
   if (mark.kind === 'goal') return dutyIcon;
-  if (mark.kind === 'signal') return SIG[Number(mark.icon)]?.icon ?? 'come';
+  if (mark.kind === 'signal') return SIGNAL_LOOKS[Number(mark.icon)]?.icon ?? 'come';
   if (mark.kind === 'event') return eventIcon(mark.icon ?? '');
   return MARK_ICON[mark.kind];
 }

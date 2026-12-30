@@ -3,7 +3,16 @@
 import { Mode } from '../shared/actions.ts';
 import { DASH, JOB_AGE, type Job, Kind, LIFE_DAYS } from '../shared/constants.ts';
 import { type Body, newBody } from '../shared/move.ts';
-import { angQ, EntFlag, type NetEnt, type NetInput, octEnc, packLook, posQ, surfBasis } from '../shared/protocol.ts';
+import {
+  EntFlag,
+  type NetEntity,
+  type NetInput,
+  packAngle,
+  packDirection,
+  packLook,
+  packPosition,
+  surfaceBasis,
+} from '../shared/protocol.ts';
 import { clamp } from '../shared/rng.ts';
 import { WILD } from '../shared/wild.ts';
 import type { Brain } from './bots.ts';
@@ -242,7 +251,7 @@ export class Entity {
   xp: Record<Job, number> = { cleaner: 0, nurse: 0, builder: 0, guard: 0, forager: 0 };
   /** positions of the last ticks: x, y, z */
   positionHistory = new Float32Array(HISTORY_TICKS * 3);
-  net: NetEnt;
+  net: NetEntity;
   born = Date.now();
 
   constructor(id: number, kind: number) {
@@ -254,7 +263,7 @@ export class Entity {
       id,
       kind,
       name: '',
-      look2: this.looksSeed,
+      looksSeed: this.looksSeed,
       px: 0,
       py: 0,
       pz: 0,
@@ -413,10 +422,10 @@ export class Entity {
   refresh() {
     const { net, body } = this;
     net.name = this.name;
-    net.look2 = this.looksSeed;
-    net.px = posQ(body.x);
-    net.py = posQ(body.y);
-    net.pz = posQ(body.z);
+    net.looksSeed = this.looksSeed;
+    net.px = packPosition(body.x);
+    net.py = packPosition(body.y);
+    net.pz = packPosition(body.z);
     net.mode = body.mode;
     net.act = this.act;
     net.actAge = Math.min(255, Math.round(this.actSeconds * 15));
@@ -443,16 +452,16 @@ export class Entity {
   private refreshOrientation() {
     const { net, body } = this;
     if (body.mode === Mode.fly) {
-      net.o0 = angQ(Math.atan2(-body.hx, -body.hz));
+      net.o0 = packAngle(Math.atan2(-body.hx, -body.hz));
       net.o1 = 0;
       net.o2 = 0;
       return;
     }
-    const [normalU, normalV] = octEnc(body.nx, body.ny, body.nz);
-    const [ux, uy, uz, vx, vy, vz] = surfBasis(body.nx, body.ny, body.nz);
+    const [normalU, normalV] = packDirection(body.nx, body.ny, body.nz);
+    const [ux, uy, uz, vx, vy, vz] = surfaceBasis(body.nx, body.ny, body.nz);
     const alongU = body.hx * ux + body.hy * uy + body.hz * uz;
     const alongV = body.hx * vx + body.hy * vy + body.hz * vz;
-    net.o0 = angQ(Math.atan2(alongV, alongU));
+    net.o0 = packAngle(Math.atan2(alongV, alongU));
     net.o1 = normalU & 255;
     net.o2 = normalV & 255;
   }

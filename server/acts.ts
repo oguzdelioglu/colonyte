@@ -2,9 +2,9 @@
 // while the key is held. Work in the hive is done on real cells.
 
 import { Act, Hint, Mode } from '../shared/actions.ts';
-import { Btn } from '../shared/constants.ts';
-import { REST, ZONE } from '../shared/rules.ts';
-import { Surf } from '../shared/world.ts';
+import { Button } from '../shared/constants.ts';
+import { BRIGHT_ZONE, REST } from '../shared/rules.ts';
+import { Surface } from '../shared/world.ts';
 import { askForFood, feedQueen, giveFood, groomBee, rescueBee } from './acts/bee-work.ts';
 import { evaluateCell } from './acts/cell-value.ts';
 import { isAtWater, offerWork } from './acts/choice.ts';
@@ -109,7 +109,7 @@ export class Acts {
    */
   run(entity: Entity, dt: number) {
     const { mode } = entity.body;
-    const isHeld = entity.held(Btn.use);
+    const isHeld = entity.held(Button.use);
     const canWork = entity.hint > Hint.land && (mode === Mode.walk || mode === Mode.cell);
     const isWellTimed = !isHeld && canWork && isInBrightZone(entity);
     entity.pace = 0;
@@ -138,7 +138,7 @@ function canGoOn(game: Game, entity: Entity): boolean {
   if (!currentPress || entity.bot || entity.mustRelease || body.mode !== Mode.walk) return false;
   if (currentPress[0] !== hint || currentPress[1] !== hintTarget) return false;
   if (hint === Hint.rest) return entity.energy < REST - 0.5;
-  return body.tag === Surf.comb && isCellInReach(game, entity, hintTarget) && isWorkOfCell(game, entity, hint);
+  return body.tag === Surface.comb && isCellInReach(game, entity, hintTarget) && isWorkOfCell(game, entity, hint);
 }
 
 const isWorkOfCell = (game: Game, entity: Entity, hint: number) =>
@@ -148,12 +148,15 @@ const isWorkOfCell = (game: Game, entity: Entity, hint: number) =>
 function isInBrightZone(entity: Entity): boolean {
   return (
     entity.zoneStart > 0 &&
-    entity.work >= entity.zoneStart - ZONE.grace &&
-    entity.work <= entity.zoneStart + entity.zoneWidth + ZONE.grace
+    entity.work >= entity.zoneStart - BRIGHT_ZONE.grace &&
+    entity.work <= entity.zoneStart + entity.zoneWidth + BRIGHT_ZONE.grace
   );
 }
 
-/** One press belongs to one piece of work. When the work changes, the key has to be released first. */
+/**
+ * One press belongs to one piece of work. When the work changes, the key has to be released first. Only an exhausted bee
+ * goes on to rest with the same press: it may already be holding the key when a neighbour walks away.
+ */
 function followPress(entity: Entity, dt: number) {
   const { currentPress } = entity;
   if (!currentPress) {
@@ -161,6 +164,11 @@ function followPress(entity: Entity, dt: number) {
     return;
   }
   const [hint, target, seconds] = currentPress;
+  if (entity.weak && entity.hint === Hint.rest && hint !== Hint.rest) {
+    entity.mustRelease = false;
+    entity.currentPress = [Hint.rest, entity.hintTarget, 0];
+    return;
+  }
   const hasChanged = isFlowerWork(hint)
     ? entity.hintTarget !== target || !isFlowerWork(entity.hint)
     : hint !== entity.hint;

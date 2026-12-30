@@ -173,7 +173,7 @@ export class BeeRenderer {
         gl.cullFace(gl.FRONT);
         drawMesh(m, count, 0, solid);
         gl.disable(gl.CULL_FACE);
-        drawMesh(m, count, solid, m.n - solid);
+        drawMesh(m, count, solid, m.indexCount - solid);
       });
     });
   }
@@ -203,7 +203,7 @@ export class BeeRenderer {
     drawMesh(m, count, 0, solid);
     this.body.set({ uDouble: 1 });
     gl.disable(gl.CULL_FACE);
-    drawMesh(m, count, solid, m.n - solid);
+    drawMesh(m, count, solid, m.indexCount - solid);
   }
 
   drawHairs(u: Record<string, UniVal>) {

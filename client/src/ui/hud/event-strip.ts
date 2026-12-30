@@ -1,7 +1,7 @@
 // The strip of a colony event: its name, the common progress and the time left.
 import { clamp } from '../../engine/math.ts';
 import { eventText } from '../../i18n/index.ts';
-import { h, icon, show, text } from '../dom.ts';
+import { createElement, icon, setText, setVisible } from '../dom.ts';
 import type { HudContext } from './context.ts';
 import { eventIcon } from './symbols.ts';
 
@@ -19,10 +19,10 @@ const RUSH_SECONDS = 20;
 const formatClock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 export class EventStrip {
-  readonly root = h('div', 'evt');
+  readonly root = createElement('div', 'evt');
   private readonly context: HudContext;
-  private readonly count = h('b', 'n');
-  private readonly clock = h('span', 's');
+  private readonly count = createElement('b', 'n');
+  private readonly clock = createElement('span', 's');
   private event: ColonyEvent | null = null;
 
   constructor(context: HudContext) {
@@ -47,7 +47,7 @@ export class EventStrip {
 
   update() {
     const { event, root } = this;
-    show(root, !!event);
+    setVisible(root, !!event);
     this.context.root.classList.toggle('has-ev', !!event);
     if (!event) {
       root.replaceChildren();
@@ -55,8 +55,8 @@ export class EventStrip {
     }
     if (root.dataset.k !== event.name || !root.childElementCount) this.fill(event);
     const secondsLeft = Math.max(0, Math.ceil(event.endsAt - this.context.time));
-    text(this.count, `${Math.floor(event.progress)}/${event.goal}`);
-    text(this.clock, formatClock(secondsLeft));
+    setText(this.count, `${Math.floor(event.progress)}/${event.goal}`);
+    setText(this.clock, formatClock(secondsLeft));
     root.style.setProperty('--v', clamp(event.progress / event.goal).toFixed(3));
     root.classList.toggle('rush', secondsLeft < RUSH_SECONDS);
   }
@@ -65,10 +65,10 @@ export class EventStrip {
     this.root.dataset.k = event.name;
     this.root.replaceChildren(
       icon(eventIcon(event.name)),
-      h('span', 'a', {}, eventText(event.name).title),
+      createElement('span', 'a', {}, eventText(event.name).title),
       this.count,
       this.clock,
-      h('div', 'bar', {}, h('i')),
+      createElement('div', 'bar', {}, createElement('i')),
     );
   }
 }

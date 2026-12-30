@@ -1,4 +1,4 @@
-import { lerp, smooth, TAU } from '../../../../shared/rng.ts';
+import { lerp, smoothStep, TAU } from '../../../../shared/rng.ts';
 import { Part, type Point } from './builder.ts';
 import { GREEN, mixColors, type RGB, scaleColor } from './colors.ts';
 import { type Plant, spiralAngle } from './plant.ts';
@@ -30,7 +30,7 @@ export function buildPoppy(plant: Plant) {
 }
 
 function addPetal(plant: Plant, index: number) {
-  const { k: curvature, color: petalColor } = plant.spec;
+  const { curvature, color: petalColor } = plant.spec;
   const middleAngle = (index / PETAL_COUNT) * TAU;
   const isInner = index % 2;
   const seed = index * 1.7;
@@ -48,23 +48,23 @@ function addPetal(plant: Plant, index: number) {
     },
     color: (u, v): RGB => {
       const isSpot = v < 0.3 && Math.abs(u - 0.5) < 0.36;
-      if (isSpot) return mixColors([0.018, 0.008, 0.02], petalColor, smooth(0.16, 0.3, v));
+      if (isSpot) return mixColors([0.018, 0.008, 0.02], petalColor, smoothStep(0.16, 0.3, v));
       const wrinkles = 0.85 + 0.2 * Math.sin(u * 61 + seed) * Math.sin(v * 9);
       return scaleColor(mixColors(petalColor, [0.78, 0.05, 0.012], v * 0.6), wrinkles);
     },
     part: Part.petal,
     translucency: 0.85,
     fold: (_u, v) => v,
-    ultraviolet: (_u, v) => smooth(0.28, 0.45, v),
+    ultraviolet: (_u, v) => smoothStep(0.28, 0.45, v),
   });
 }
 
 /** Seed capsule with dark rays on its lid. */
 function addCapsule(plant: Plant) {
-  const { dome } = plant.spec;
+  const { domeRadius } = plant.spec;
   plant.builder.addBall({
-    center: [0, 0.02 + dome * 0.35, 0],
-    radii: [dome * 0.62, dome * 0.95, dome * 0.62],
+    center: [0, 0.02 + domeRadius * 0.35, 0],
+    radii: [domeRadius * 0.62, domeRadius * 0.95, domeRadius * 0.62],
     columns: plant.isNear ? 12 : 6,
     rows: plant.isNear ? 7 : 3,
     color: (u, v) => {

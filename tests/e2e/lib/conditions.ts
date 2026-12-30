@@ -3,7 +3,7 @@
 export const inMode = (mode: number) => `game.self.mode===${mode}`;
 export const hasTask = (task: string) => `game.guide.duty.k===${JSON.stringify(task)}`;
 /** The task is running and has a place to go to. */
-export const hasTaskWithPlace = (task: string) => `${hasTask(task)}&&game.guide.step&&game.guide.step.p`;
+export const hasTaskWithPlace = (task: string) => `${hasTask(task)}&&game.guide.step&&game.guide.step.target`;
 
 const matches = (textContent: string, text: string | RegExp) =>
   typeof text === 'string' ? `${textContent}.includes(${JSON.stringify(text)})` : `${text}.test(${textContent})`;

@@ -3,10 +3,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Mode } from '../../shared/actions.ts';
-import { Btn, DT, Kind, MOVE } from '../../shared/constants.ts';
+import { Button, DT, Kind, MOVE } from '../../shared/constants.ts';
 import { type Body, type MoveInput, newBody, stepMove, takeoff, wishFrom } from '../../shared/move.ts';
 import { Rng } from '../../shared/rng.ts';
-import { F as FlowerSpecies, HIVE, Hit, Surf, World } from '../../shared/world.ts';
+import { Species as FlowerSpecies, HIVE, Hit, Surface, World } from '../../shared/world.ts';
 
 const world = new World();
 const environment = { world, speed: 1, windX: 0, windZ: 0, canFly: true, dash: 0 };
@@ -20,7 +20,7 @@ function step(body: Body, input: MoveInput, steps = 1) {
 }
 /** Holds the landing key until the body has landed. Returns the number of steps. */
 function land(body: Body, maxSteps: number) {
-  const input = { ...noInput(), btn: Btn.use };
+  const input = { ...noInput(), btn: Button.use };
   let steps = 0;
   for (; steps < maxSteps && body.mode === Mode.fly; steps++) step(body, input);
   return steps;
@@ -62,7 +62,7 @@ test('cruising and sprinting reach their design speeds', () => {
     const input = { ...noInput(), wx: 1 };
     step(body, input, 90);
     assert.ok(Math.abs(body.vx - speeds.cruise) < 1, `cruising ${body.vx}`);
-    input.btn = Btn.sprint;
+    input.btn = Button.sprint;
     step(body, input, 90);
     assert.ok(Math.abs(body.vx - speeds.sprint) < 1.5, `sprinting ${body.vx}`);
   }
@@ -70,7 +70,7 @@ test('cruising and sprinting reach their design speeds', () => {
 
 test('the landing key brings a bee down on every kind of flower', () => {
   for (const species of Object.values(FlowerSpecies)) {
-    const flower = world.flowers.find((candidate) => candidate.sp === species)!;
+    const flower = world.flowers.find((candidate) => candidate.species === species)!;
     const body = bodyAt(
       Kind.bee,
       flower.x + flower.nx * 6 + 1.5,
@@ -79,7 +79,7 @@ test('the landing key brings a bee down on every kind of flower', () => {
     );
     const seconds = land(body, 150) * DT;
     assert.equal(body.mode, Mode.walk, `could not land on species ${species}`);
-    assert.equal(body.tag, Surf.flower);
+    assert.equal(body.tag, Surface.flower);
     assert.equal(body.ref, flower.id);
     assert.ok(seconds < 2.2, `species ${species} took ${seconds.toFixed(1)} s`);
   }
@@ -148,7 +148,7 @@ test('a bee that falls into the water gets out by struggling', () => {
   const body = bodyAt(Kind.bee, 950, 30, 800);
   step(body, { ...noInput(), wy: -1 }, 40);
   assert.ok(body.swim > 0);
-  step(body, { ...noInput(), btn: Btn.up, wy: 1 }, 60);
+  step(body, { ...noInput(), btn: Button.up, wy: 1 }, 60);
   assert.ok(body.swim === 0 && body.y > 30);
   takeoff(body);
 });

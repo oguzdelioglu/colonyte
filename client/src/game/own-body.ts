@@ -4,7 +4,7 @@ import { Mode } from '../../../shared/actions.ts';
 import { MOVE } from '../../../shared/constants.ts';
 import type { Body } from '../../../shared/move.ts';
 import type { SelfState } from '../../../shared/protocol.ts';
-import { Surf } from '../../../shared/world.ts';
+import { Surface } from '../../../shared/world.ts';
 import type { AnimInput } from '../bee/animator.ts';
 import type { Actor } from '../bee/crew.ts';
 import { clamp, damp, type V3, wrapPi } from '../engine/math.ts';
@@ -67,7 +67,7 @@ export class OwnBody {
     input.inside = inside > 0.5 ? 1 : 0;
     setTimeToLanding(input, game.world, (MOVE[body.kind] ?? MOVE[0]!).stand);
     this.setGaze(input);
-    const flower = body.mode === Mode.walk && body.tag === Surf.flower ? body.ref : -1;
+    const flower = body.mode === Mode.walk && body.tag === Surface.flower ? body.ref : -1;
     this.sway.apply(input, game.scene, game.time, flower, dt);
     this.showWounds(input, self.hp, dt);
     this.showChanges(body, self.hp, inside);

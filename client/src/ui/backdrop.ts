@@ -5,7 +5,17 @@ import { hoverBones, hoverMatrix } from '../bee/hover.ts';
 import { drawMeadow, HERO_SHOT, Portrait, type Shot } from '../bee/portrait.ts';
 import { BeeRenderer } from '../bee/renderer.ts';
 import { FINAL_F, MEADOW_F } from '../bee/shaders.ts';
-import { bindTarget, canvas, FULL, fullscreen, gl, Program, type Target, target, texture } from '../engine/gl.ts';
+import {
+  bindTarget,
+  canvas,
+  FULLSCREEN_VERTEX,
+  fullscreen,
+  gl,
+  Program,
+  type Target,
+  target,
+  texture,
+} from '../engine/gl.ts';
 import { V3 } from '../engine/math.ts';
 import type { Quality } from '../engine/quality.ts';
 
@@ -43,8 +53,8 @@ export function meadowOnly() {
   canvas.height = Math.max(2, Math.round(innerHeight * scale));
   const meadow = target(canvas.width, canvas.height);
   const empty = texture(1, 1, new Uint8Array(4));
-  const meadowProgram = new Program('meadow', FULL, MEADOW_F);
-  const finalProgram = new Program('final', FULL, FINAL_F);
+  const meadowProgram = new Program('meadow', FULLSCREEN_VERTEX, MEADOW_F);
+  const finalProgram = new Program('final', FULLSCREEN_VERTEX, FINAL_F);
   gl.disable(gl.BLEND);
   drawMeadow(meadowProgram, meadow);
   finalProgram.set({ a: empty, b: meadow.tex });
@@ -169,13 +179,13 @@ export class Backdrop {
   private createPortrait(width: number, height: number): Portrait {
     if (!this.renderer) {
       this.renderer = new BeeRenderer(4, this.crew.bump, true);
-      this.renderer.species = this.crew.r.species;
+      this.renderer.species = this.crew.renderer.species;
     }
     return new Portrait(this.renderer, width, height, Math.max(2, this.quality.msaa));
   }
 
   private prepare(portrait: Portrait) {
-    const hairCount = this.crew.r.species[this.species]!.hair?.count ?? 0;
+    const hairCount = this.crew.renderer.species[this.species]!.hair?.count ?? 0;
     portrait.species = this.species;
     portrait.lod = 0;
     portrait.hairs = Math.min(hairCount, this.quality.heroHair);

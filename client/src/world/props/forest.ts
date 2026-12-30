@@ -1,9 +1,9 @@
 // Trunks, branches and the dry stalks that hold the spider webs.
 import { lerp, Rng, TAU } from '../../../../shared/rng.ts';
-import { type Limb, limbR, treeRadius, type Web, type World } from '../../../../shared/world.ts';
+import { type Limb, limbRadius, treeRadius, type Web, type World } from '../../../../shared/world.ts';
 import { BARK_DEPTH, barkRelief } from './bark.ts';
 import type { MeshDetail } from './detail.ts';
-import { Mat } from './material.ts';
+import { Material } from './material.ts';
 import { SolidBuilder, type Vec3 } from './mesh-builder.ts';
 import { addTurnedBody, type Profile, UP } from './shapes.ts';
 
@@ -23,7 +23,7 @@ export function addTrees(world: World, detail: MeshDetail, builderAt: BuilderAt)
       axis: UP,
       profile,
       sides: detail.sides(34),
-      material: tree.pine ? Mat.pine : Mat.oak,
+      material: tree.pine ? Material.pine : Material.oak,
       seed: tree.seed,
       relief: barkRelief(100 + index, 0.8, Math.min(BARK_DEPTH, tree.r * 0.026)),
     });
@@ -61,7 +61,7 @@ function addBranch(builder: SolidBuilder, limb: Limb, sides: number) {
     const angle = (column / sides) * TAU;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    const radius = limbR(limb, row);
+    const radius = limbRadius(limb, row);
     const nx = (sideX / sideLength) * cos + upX * sin;
     const ny = upY * sin;
     const nz = (sideZ / sideLength) * cos + upZ * sin;
@@ -70,7 +70,7 @@ function addBranch(builder: SolidBuilder, limb: Limb, sides: number) {
       normal: [nx, ny, nz],
       openness: 1,
       pattern: [angle * radius, (row / lastPoint) * limbLength, 0],
-      material: Mat.limb,
+      material: Material.limb,
       seed,
     });
   };
@@ -102,7 +102,7 @@ function addWebStalk(world: World, web: Web, side: number, builderAt: BuilderAt,
     axis: [web.nz * lean, 1, -web.nx * lean],
     profile,
     sides: 7,
-    material: Mat.limb,
+    material: Material.limb,
     seed: random.next(),
   });
 
@@ -132,7 +132,7 @@ function addTwig(builder: SolidBuilder, root: Vec3, share: number, random: Rng) 
       [length, 0.02],
     ],
     sides: 6,
-    material: Mat.limb,
+    material: Material.limb,
     seed: random.next(),
   });
 }

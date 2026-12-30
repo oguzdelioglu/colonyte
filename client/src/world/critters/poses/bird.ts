@@ -1,5 +1,5 @@
 import { Act } from '../../../../../shared/actions.ts';
-import { clamp, lerp, smooth, TAU } from '../../../../../shared/rng.ts';
+import { clamp, lerp, smoothStep, TAU } from '../../../../../shared/rng.ts';
 import { BirdBone } from '../../critter-mesh/bird.ts';
 import { IDENTITY } from '../matrix.ts';
 import { angleBetween, combine, type Poser, pitchBy, rollBy, yawBy } from '../poser.ts';
@@ -24,12 +24,12 @@ export function poseBird(p: Poser) {
   const root = p.placeBody(state.x, state.y, state.z, forward, up, 1);
 
   // from time to time it glides instead of beating its wings
-  const glide = smooth(0.1, 0.6, p.swing(0.9)) * smooth(0.35, 0, forward[1]);
+  const glide = smoothStep(0.1, 0.6, p.swing(0.9)) * smoothStep(0.35, 0, forward[1]);
   beast.wingPhase += dt * TAU * lerp(6.4, 2, glide);
   const beatStrength = 1 - 0.93 * glide;
   const innerBeat = Math.sin(beast.wingPhase);
   const outerBeat = Math.sin(beast.wingPhase - 1);
-  const bite = state.act === Act.bite ? smooth(0.45, 0.1, state.actT) : 0;
+  const bite = state.act === Act.bite ? smoothStep(0.45, 0.1, state.actionTime) : 0;
 
   const body = p.bone(BirdBone.body, root, IDENTITY, 1, [0, -0.5 * innerBeat * beatStrength, 0]);
   const head = p.bone(BirdBone.head, body, combine(pitchBy(-0.08 - 0.3 * bite), rollBy(-beast.bank * 0.6)));

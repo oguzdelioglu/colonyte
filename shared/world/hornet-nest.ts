@@ -2,7 +2,7 @@
 import type { World } from '../world.ts';
 import { NEST } from './landmarks.ts';
 import { capsule, dish, invert } from './sdf.ts';
-import { Hit, Surf } from './surfaces.ts';
+import { Hit, Surface } from './surfaces.ts';
 
 /** Half sizes of the box around the log. */
 const LOG_EXTENT = { x: 82, y: 34, z: 60 } as const;
@@ -85,7 +85,7 @@ function cylinderDistance(radius: number, from: number, to: number, round: numbe
 export function addHornetNest(world: World) {
   const axisY = world.nestY;
   world.add({
-    tag: Surf.wood,
+    tag: Surface.wood,
     ref: 0,
     x0: NEST.x - LOG_EXTENT.x,
     x1: NEST.x + LOG_EXTENT.x,
@@ -94,10 +94,10 @@ export function addHornetNest(world: World) {
     z0: NEST.z - LOG_EXTENT.z,
     z1: NEST.z + LOG_EXTENT.z,
     draw: { type: 'nest' },
-    sd(x, y, z, out) {
+    distance(x, y, z, out) {
       toLocal(x - NEST.x, y - axisY, z - NEST.z);
       cylinderDistance(NEST.R, -NEST.half, NEST.half, 2, out);
-      out.tag = Surf.wood;
+      out.tag = Surface.wood;
       if (out.d > 1) return;
       cylinderDistance(NEST.r, -NEST.half + END_THICKNESS, NEST.half + OPENING, 3, cavity);
       if (-cavity.d <= out.d) return;
@@ -106,7 +106,7 @@ export function addHornetNest(world: World) {
       out.nx = cavity.nx;
       out.ny = cavity.ny;
       out.nz = cavity.nz;
-      out.tag = Surf.nest;
+      out.tag = Surface.nest;
     },
   });
   addPaperCombs(world);
@@ -126,7 +126,7 @@ function addPaperCombs(world: World) {
       curve: 0,
       halfThickness: 0.8,
     };
-    world.add(dish(Surf.paper, COMB_REF, measures, { type: 'paper' }));
+    world.add(dish(Surface.paper, COMB_REF, measures, { type: 'paper' }));
   }
 }
 
@@ -138,6 +138,6 @@ function addPedicels(world: World) {
     const y0 = world.nestY + lower;
     const y1 = world.nestY + upper;
     const measures = { ax: cx, ay: y0, az: cz, bx: cx, by: y1, bz: cz, ra: PEDICEL_RADIUS, rb: PEDICEL_RADIUS };
-    world.add(capsule(Surf.paper, PEDICEL_REF, measures, { type: 'pedicel', cx, cz, y0, y1, r: PEDICEL_RADIUS }));
+    world.add(capsule(Surface.paper, PEDICEL_REF, measures, { type: 'pedicel', cx, cz, y0, y1, r: PEDICEL_RADIUS }));
   }
 }

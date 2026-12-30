@@ -40,14 +40,14 @@ export class Signs {
 
   draw(isOutside: boolean) {
     const { game } = this;
-    const { self, pred, guide, assist, threats } = game;
-    game.fx.goalC = undefined;
-    if (!self || !pred.ready || self.hp <= 0 || self.mode === Mode.dead) return;
+    const { self, predictor, guide, assist, threats } = game;
+    game.fx.goalColor = undefined;
+    if (!self || !predictor.ready || self.hp <= 0 || self.mode === Mode.dead) return;
     this.blink = 0.5 + 0.5 * Math.sin(game.time * 4.2);
-    const player = pred.view;
+    const player = predictor.view;
     const isCaught = self.mode === Mode.held || self.mode === Mode.cling;
     const { step } = guide;
-    if (step?.p && !isCaught) this.drawStep(step, step.p, player, isOutside);
+    if (step?.target && !isCaught) this.drawStep(step, step.target, player, isOutside);
     if (assist.spot && player.mode === Mode.fly && !isCaught) this.drawLandingAim(assist.spot, step, player);
     for (const threat of threats.list) this.drawThreatHalo(threat);
     if (assist.foe && !isCaught) this.drawAttackAim(assist.foe);
@@ -61,10 +61,10 @@ export class Signs {
     const { far } = guide;
     const color = colorOf(step);
     const hasRings = (guide.duty?.k ?? '') in RINGS && isOutside;
-    if (isOutside && step.r > 0 && !hasRings) this.lightArea(step, target, color);
+    if (isOutside && step.radius > 0 && !hasRings) this.lightArea(step, target, color);
     if (hasRings) this.drawRings();
     else if (isOutside && far > BEAM_RANGE) this.drawBeam(step, target, color);
-    if (step.who !== undefined) {
+    if (step.targetId !== undefined) {
       const radius = step.tone === Tone.urgent ? 3.4 : 1.9;
       effects.halo(x, y, z, radius, color, (0.5 + 0.5 * this.blink) * smooth(140, 60, far));
     }
@@ -84,9 +84,9 @@ export class Signs {
   private lightArea(step: Step, [x, y, z]: Point, color: Color) {
     const { fx, guide } = this.game;
     const strength =
-      (step.tone === Tone.urgent ? 1.2 : 1) * (0.42 + 0.58 * smooth(step.r * 0.7, step.r * 1.7, guide.far));
-    fx.goal = [x, y, z, step.r];
-    fx.goalC = [color[0], color[1], color[2], strength];
+      (step.tone === Tone.urgent ? 1.2 : 1) * (0.42 + 0.58 * smooth(step.radius * 0.7, step.radius * 1.7, guide.far));
+    fx.goal = [x, y, z, step.radius];
+    fx.goalColor = [color[0], color[1], color[2], strength];
   }
 
   private drawRings() {
@@ -107,7 +107,7 @@ export class Signs {
     const { effects, guide, world } = this.game;
     const { far } = guide;
     const ground = Math.max(world.height(x, z), world.water(x, z));
-    const foot = step.flower !== undefined || step.who !== undefined ? y : ground;
+    const foot = step.flower !== undefined || step.targetId !== undefined ? y : ground;
     const width = clamp(far * 0.04, 1.6, 44);
     const opacity = smooth(BEAM_RANGE, 48, far) * (0.62 + 0.38 * this.blink);
     effects.beam(x, foot, z, 46 + far * 0.4, width, color, opacity);
@@ -119,7 +119,7 @@ export class Signs {
     if (!flower) return;
     const { x, y, z, nx, ny, nz } = flower;
     const opacity = (0.55 + 0.6 * this.blink) * smooth(FLOWER_RANGE, 80, guide.far);
-    effects.aim(x, y, z, nx, ny, nz, Math.max(1.6, flower.r * 1.15), GOLD, opacity);
+    effects.aim(x, y, z, nx, ny, nz, Math.max(1.6, flower.radius * 1.15), GOLD, opacity);
   }
 
   // ---- landing and enemies ----
@@ -127,27 +127,27 @@ export class Signs {
   private drawLandingAim(spot: Spot, step: Step | null, player: Body) {
     const { effects, assist } = this.game;
     const isLanding = assist.busy === 'land';
-    const radius = spot.r * (isLanding ? 1.05 : 1) * relativeSize(player.kind);
+    const radius = spot.markerRadius * (isLanding ? 1.05 : 1) * relativeSize(player.kind);
     const color = isLanding || spot.id === step?.flower ? GOLD : FREE_LANDING_COLOR;
-    const opacity = (isLanding ? 1.5 : 0.7) * smooth(52, 30, spot.d);
+    const opacity = (isLanding ? 1.5 : 0.7) * smooth(52, 30, spot.distance);
     effects.aim(spot.x, spot.y, spot.z, spot.nx, spot.ny, spot.nz, radius, color, opacity);
   }
 
   /** An enemy nearby is easy to see: the halo must not cover it. */
   private drawThreatHalo(threat: Threat) {
-    const { kind, x, y, z, d: distance } = threat;
+    const { kind, x, y, z, distance } = threat;
     const strength = this.haloStrength(threat);
     if (!(strength > 0.01)) return;
     const visibility = smooth(kind === 'hornet' ? 300 : 110, 40, distance);
     const radius = HALO_RADIUS[kind] ?? 2.6 + distance * 0.012;
-    const color = kind === 'bee' || threat.meek ? GOLD : RED;
+    const color = kind === 'bee' || threat.isHarmless ? GOLD : RED;
     const opacity = strength * visibility * (0.2 + 0.8 * smooth(5, 26, distance));
     this.game.effects.halo(x, y, z, radius, color, opacity);
   }
 
-  private haloStrength({ kind, hot, id }: Threat) {
+  private haloStrength({ kind, isHunting, id }: Threat) {
     if (kind === 'web') return 0.5;
-    if (hot) return 0.95 + 0.4 * Math.sin(this.game.time * 9);
+    if (isHunting) return 0.95 + 0.4 * Math.sin(this.game.time * 9);
     if (kind !== 'bee') return 0.6;
     return id === this.game.assist.foe?.id ? 0.8 : 0;
   }

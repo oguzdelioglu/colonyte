@@ -7,7 +7,7 @@ export interface PerkLook {
   note: MessageKey;
   icon: IconName;
 }
-export const PERK: Record<string, PerkLook> = {
+export const PERK_LOOKS: Record<string, PerkLook> = {
   wings: { name: 'abilities.wings', note: 'abilities.wingsNote', icon: 'wing' },
   sting: { name: 'abilities.sting', note: 'abilities.stingNote', icon: 'sting' },
   crop: { name: 'abilities.crop', note: 'abilities.cropNote', icon: 'drop' },
@@ -24,7 +24,7 @@ export const PERK: Record<string, PerkLook> = {
 /** The abilities a bee has, as a row of small symbols. */
 export const perkRow = (keys: string[]) =>
   keys
-    .map((key) => PERK[key])
+    .map((key) => PERK_LOOKS[key])
     .filter((perk) => perk !== undefined)
     .map((perk) => {
       const symbol = icon(perk.icon);

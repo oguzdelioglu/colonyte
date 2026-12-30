@@ -33,8 +33,8 @@ async function flyAboveMeadow(page: Page, x: number, z: number) {
 /** Turns the view to the place of the current task. */
 const lookAtTaskPlace = (page: Page) =>
   page.evaluate(() => {
-    const place = game.guide.step?.p;
-    const bee = game.pred.view;
+    const place = game.guide.step?.target;
+    const bee = game.predictor.view;
     if (!place) return;
     const x = place[0] - bee.x;
     const y = place[1] - bee.y;
@@ -47,9 +47,9 @@ const lookAtTaskPlace = (page: Page) =>
 const lookAtPrey = (page: Page) =>
   page.evaluate(() => {
     const { step: taskStep, duty } = game.guide;
-    const bee = game.pred.view;
-    const animal = taskStep?.who !== undefined && game.seen(taskStep.who);
-    const target: number[] = animal ? [animal.x, animal.y, animal.z] : taskStep?.p || [0, 0, 0];
+    const bee = game.predictor.view;
+    const animal = taskStep?.targetId !== undefined && game.seen(taskStep.targetId);
+    const target: number[] = animal ? [animal.x, animal.y, animal.z] : taskStep?.target || [0, 0, 0];
     const x = target[0]! - bee.x;
     const y = target[1]! - bee.y;
     const z = target[2]! - bee.z;
@@ -179,9 +179,9 @@ async function huntSmallAnimals(page: Page) {
 async function moveInFrontOfHunter(page: Page) {
   const place = await page.evaluate((): number[] | null => {
     const taskStep = game.guide.step;
-    const hunter = taskStep?.who !== undefined && game.seen(taskStep.who);
+    const hunter = taskStep?.targetId !== undefined && game.seen(taskStep.targetId);
     if (hunter) return [hunter.x + hunter.hx * 2.4, hunter.y + 1.8, hunter.z + hunter.hz * 2.4];
-    return taskStep?.p ? [taskStep.p[0], taskStep.p[1] + 3, taskStep.p[2] + 4] : null;
+    return taskStep?.target ? [taskStep.target[0], taskStep.target[1] + 3, taskStep.target[2] + 4] : null;
   });
   if (place) await sendDev(page, { tp: place, set: UNHURT });
 }
@@ -208,8 +208,8 @@ async function fightMantis(page: Page) {
         await moveInFrontOfHunter(page);
         await page.waitForTimeout(220);
       }
-      const isAboutToStrike = 'game.threats.aim&&game.threats.aim.s-game.threats.aim.t<0.24';
-      await waitUntil(page, `${isAboutToStrike}&&game.pred.body.dash<=0`, 9000);
+      const isAboutToStrike = 'game.threats.aim&&game.threats.aim.seconds-game.threats.aim.elapsed<0.24';
+      await waitUntil(page, `${isAboutToStrike}&&game.predictor.body.dash<=0`, 9000);
       await page.keyboard.press('KeyV');
       await page.waitForTimeout(500);
       hasDodged = await wasSeen('dodge');

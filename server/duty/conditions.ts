@@ -3,7 +3,7 @@ import { Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
 import { Kind } from '../../shared/constants.ts';
 import { blooms } from '../../shared/wild.ts';
-import { Surf } from '../../shared/world.ts';
+import { Surface } from '../../shared/world.ts';
 import { type Entity, MIN_SITE_YIELD } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { FLOWER_FIELDS } from '../zones.ts';
@@ -24,7 +24,8 @@ export function outdoors(game: Game): boolean {
 export const openFields = (game: Game) =>
   FLOWER_FIELDS.filter((zone) => blooms(game.world, zone).length > MIN_FIELD_BLOOMS);
 
-const isOnComb = ({ body }: Entity) => body.tag === Surf.comb && (body.mode === Mode.walk || body.mode === Mode.dance);
+const isOnComb = ({ body }: Entity) =>
+  body.tag === Surface.comb && (body.mode === Mode.walk || body.mode === Mode.dance);
 
 /** Bees on the comb that dance, and forager bots, which could. */
 export const dancers = (game: Game, entity: Entity) =>

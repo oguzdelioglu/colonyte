@@ -1,9 +1,9 @@
 // The tree of the hive: trunk, the room inside, and the entrance.
-import { lerp, smooth, TAU, vnoise } from '../../../../shared/rng.ts';
+import { lerp, smoothStep, TAU, valueNoise } from '../../../../shared/rng.ts';
 import { HIVE, Hit, oakRadius, type World } from '../../../../shared/world.ts';
 import { BARK_DEPTH, barkRelief } from './bark.ts';
 import type { MeshDetail } from './detail.ts';
-import { Mat } from './material.ts';
+import { Material } from './material.ts';
 import { SolidBuilder } from './mesh-builder.ts';
 import { addRoundedBox, addTurnedBody, GROOVE_SHADE, UP } from './shapes.ts';
 
@@ -12,7 +12,7 @@ const oakBark = barkRelief(11, 1, BARK_DEPTH);
 const groundHeight = (world: World) => world.hiveY - HIVE.chamberY;
 
 /** Distance function of the trunk, together with everything that is grown onto it. */
-export const oakDistance = (world: World) => world.prims.find((prim) => prim.draw?.type === 'oak')!.sd;
+export const oakDistance = (world: World) => world.prims.find((prim) => prim.draw?.type === 'oak')!.distance;
 
 /** Up to this height the trunk has relief as geometry. */
 const DETAILED_TRUNK_HEIGHT = 150;
@@ -25,7 +25,7 @@ export function buildTrunk(world: World, detail: MeshDetail): SolidBuilder {
       axis: UP,
       profile: heights.map((height) => [height, oakRadius(height)]),
       sides,
-      material: Mat.oak,
+      material: Material.oak,
       seed: 0.3,
       relief: oakBark,
     });
@@ -46,13 +46,13 @@ export function buildRoom(world: World, detail: MeshDetail): SolidBuilder {
     center: [HIVE.x, world.hiveY, HIVE.z],
     halfSize: [HIVE.hx, HIVE.hy, HIVE.hz],
     round: HIVE.round,
-    material: Mat.hive,
+    material: Material.hive,
     seed: 0.2,
     segments: detail.sides(16),
     isInward: true,
     openness: 0.8,
     relief: (x, y, z) =>
-      0.45 * vnoise(x / 7 + 40, y / 9 + z / 8 + 40, 5) + 0.25 * vnoise(x / 2.6 + z / 3 + 40, y / 3 + 40, 6),
+      0.45 * valueNoise(x / 7 + 40, y / 9 + z / 8 + 40, 5) + 0.25 * valueNoise(x / 2.6 + z / 3 + 40, y / 3 + 40, 6),
   });
   return builder;
 }
@@ -129,14 +129,14 @@ export function buildEntrance(world: World, detail: MeshDetail): SolidBuilder {
     const trunkRadius = oakRadius(height);
     // outside: bark, but not on the landing board; inside: a smooth wall
     const isOutside = z > 50;
-    const boardShare = isOutside ? world.shelfShare(HIVE.x + x, y, HIVE.z + z) : 0;
-    const barkShare = isOutside ? smooth(9, 11.4, tunnelRadius) * (1 - smooth(0, 0.3, boardShare)) : 0;
+    const boardShare = isOutside ? world.landingBoardShare(HIVE.x + x, y, HIVE.z + z) : 0;
+    const barkShare = isOutside ? smoothStep(9, 11.4, tunnelRadius) * (1 - smoothStep(0, 0.3, boardShare)) : 0;
     const barkDepth = oakBark(trunkAngle, height, trunkRadius) * barkShare;
     const wallDepth =
       (1 - barkShare) *
-      (1 - smooth(0, 0.4, boardShare)) *
+      (1 - smoothStep(0, 0.4, boardShare)) *
       0.16 *
-      vnoise(Math.cos(angle) * 3 + 9, Math.sin(angle) * 3 + z * 0.4 + 9, 8);
+      valueNoise(Math.cos(angle) * 3 + 9, Math.sin(angle) * 3 + z * 0.4 + 9, 8);
     const sinkDepth = ring.isSunk ? SINK_DEPTH : 0;
     const depth = barkDepth + wallDepth + sinkDepth;
     return builder.addVertex({
@@ -144,7 +144,7 @@ export function buildEntrance(world: World, detail: MeshDetail): SolidBuilder {
       normal: [hit.nx, hit.ny, hit.nz],
       openness: 1 - (depth - sinkDepth) * GROOVE_SHADE,
       pattern: [trunkAngle * trunkRadius, height, boardShare],
-      material: Mat.gate,
+      material: Material.gate,
       seed: 0.4,
     });
   };

@@ -3,7 +3,7 @@ import { calendar, sunDir } from '../../../../shared/seasons.ts';
 import { clamp } from '../../engine/math.ts';
 import type { Colony } from '../../game/session.ts';
 import { amount, HONEY_GRAMS, kilograms, type MessageKey, POLLEN_GRAMS, percent, t } from '../../i18n/index.ts';
-import { h, type IconName, icon } from '../dom.ts';
+import { createElement, type IconName, icon } from '../dom.ts';
 import { SEASONS } from '../seasons.ts';
 import type { HudContext } from './context.ts';
 
@@ -28,7 +28,7 @@ const CELL_LEVELS = 15;
 type Row = [label: MessageKey, value: string, level: number, color?: string];
 
 function createBar(level: number, color?: string): HTMLElement {
-  const bar = h('div', 'mb', {}, h('i'));
+  const bar = createElement('div', 'mb', {}, createElement('i'));
   bar.style.setProperty('--v', String(clamp(level)));
   if (color) bar.style.setProperty('--k', color);
   return bar;
@@ -36,7 +36,14 @@ function createBar(level: number, color?: string): HTMLElement {
 
 /** A line of the panel with a bar that is filled to `level`, 0..1. A negative level has no bar. */
 const createRow = ([label, value, level, color]: Row): HTMLElement =>
-  h('li', '', {}, h('span', '', {}, t(label)), h('b', '', {}, value), level >= 0 ? createBar(level, color) : null);
+  createElement(
+    'li',
+    '',
+    {},
+    createElement('span', '', {}, t(label)),
+    createElement('b', '', {}, value),
+    level >= 0 ? createBar(level, color) : null,
+  );
 
 function colonyRows(colony: Colony): Row[] {
   const temperature = `${amount(colony.temp, 1)} °C`;
@@ -54,18 +61,29 @@ function colonyRows(colony: Colony): Row[] {
 function winterNote(colony: Colony): HTMLElement {
   const missing = colony.pop * WINTER_HONEY_PER_BEE - colony.honey - colony.nectar * NECTAR_TO_HONEY;
   if (missing > 0) {
-    return h('p', 'warn', {}, t('status.winterShort', { grams: amount((missing / CELL_LEVELS) * HONEY_GRAMS) }));
+    return createElement(
+      'p',
+      'warn',
+      {},
+      t('status.winterShort', { grams: amount((missing / CELL_LEVELS) * HONEY_GRAMS) }),
+    );
   }
-  return h('p', '', {}, t('status.winterReady'));
+  return createElement('p', '', {}, t('status.winterReady'));
 }
 
 function hardestWorkers(colony: Colony, ownId: number | undefined): HTMLElement[] {
   if (!colony.top.length) return [];
   const own = { style: 'color:var(--pollen);font-weight:600' };
   const rows = colony.top.map((worker) =>
-    h('li', '', {}, h('span', '', worker.id === ownId ? own : {}, worker.n), h('b', '', {}, amount(worker.s))),
+    createElement(
+      'li',
+      '',
+      {},
+      createElement('span', '', worker.id === ownId ? own : {}, worker.n),
+      createElement('b', '', {}, amount(worker.s)),
+    ),
   );
-  return [h('h3', '', {}, t('status.hardestWorkers')), h('ul', 'rows', {}, ...rows)];
+  return [createElement('h3', '', {}, t('status.hardestWorkers')), createElement('ul', 'rows', {}, ...rows)];
 }
 
 const twoDigits = (value: number) => String(value).padStart(2, '0');
@@ -81,7 +99,7 @@ export class ColonyInfo {
   }
 
   build() {
-    this.corner = h('div', 'colony sh');
+    this.corner = createElement('div', 'colony sh');
   }
 
   closePanel() {
@@ -97,14 +115,16 @@ export class ColonyInfo {
     // Shown in steps of ten minutes.
     const minutes = Math.floor((now.day * 24 - hours) * 6) * 10;
     const stores = `${t('status.bees', { n: colony.pop })} · ${t('status.honeyKg', { n: kilograms(colony.honey) })}`;
-    const hornets = colony.hornets ? h('small', 'hn', {}, t('status.hornets', { n: colony.hornets })) : null;
+    const hornets = colony.hornets
+      ? createElement('small', 'hn', {}, t('status.hornets', { n: colony.hornets }))
+      : null;
     this.corner.replaceChildren(
-      h(
+      createElement(
         'div',
         '',
         {},
         `${t(SEASONS[season]!)} · ${twoDigits(hours)}:${twoDigits(minutes)}`,
-        h('small', '', {}, stores),
+        createElement('small', '', {}, stores),
         hornets,
       ),
       icon(this.weatherIcon(season, now.day)),
@@ -113,7 +133,7 @@ export class ColonyInfo {
   }
 
   private weatherIcon(season: number, day: number): IconName {
-    const { wx: weather } = this.context.game.scene;
+    const { weather } = this.context.game.scene;
     if (weather.snow > 0.3 || season === WINTER) return 'snow';
     if (weather.rain > 0.15) return 'rain';
     // Taken from the calendar, because the clock of the scene is one frame behind.
@@ -127,7 +147,10 @@ export class ColonyInfo {
       this.panel = null;
       return;
     }
-    this.panel = h('aside', 'panel', { 'aria-label': t('pause.colony'), onclick: () => this.togglePanel() });
+    this.panel = createElement('aside', 'panel', {
+      'aria-label': t('pause.colony'),
+      onclick: () => this.togglePanel(),
+    });
     this.fillPanel();
     this.context.root.append(this.panel);
   }
@@ -141,19 +164,25 @@ export class ColonyInfo {
 
   private fillPanel() {
     const { game, session } = this.context;
-    const colony = session.col;
+    const colony = session.colony;
     if (!colony || !this.panel) return;
     const now = calendar(game.net.now());
     const nextSeason = SEASONS[(Math.floor(now.season) + 1) % SEASONS.length]!;
     const minutesLeft = Math.max(1, Math.round(now.left / 60));
     const seasonNote = t('status.season', { minutes: minutesLeft, season: t(nextSeason) });
     this.panel.replaceChildren(
-      h('h2', '', {}, t('pause.colony'), h('small', '', {}, t('status.generation', { n: colony.gen }))),
-      h('ul', 'rows', {}, ...colonyRows(colony).map(createRow)),
-      h('p', colony.queen ? '' : 'warn', {}, t(colony.queen ? 'status.queenAlive' : 'status.queenDead')),
+      createElement(
+        'h2',
+        '',
+        {},
+        t('pause.colony'),
+        createElement('small', '', {}, t('status.generation', { n: colony.gen })),
+      ),
+      createElement('ul', 'rows', {}, ...colonyRows(colony).map(createRow)),
+      createElement('p', colony.queen ? '' : 'warn', {}, t(colony.queen ? 'status.queenAlive' : 'status.queenDead')),
       winterNote(colony),
       ...hardestWorkers(colony, game.net.self?.id),
-      h(
+      createElement(
         'p',
         '',
         { style: 'color:var(--soft);font-size:13.5px' },

@@ -39,17 +39,17 @@ const FLATTEST = 0.12;
 
 /** Sums of the triangle areas, so that a random number can pick a triangle by its area. */
 function cumulativeAreas(geo: Geo): { sums: Float32Array; total: number } {
-  const { p, ix } = geo;
-  const triangles = ix.length / 3;
+  const { positions, indices } = geo;
+  const triangles = indices.length / 3;
   const sums = new Float32Array(triangles);
   let total = 0;
   const a = new V3();
   const b = new V3();
   const c = new V3();
   for (let i = 0; i < triangles; i++) {
-    a.from(p, ix[i * 3]!);
-    b.from(p, ix[i * 3 + 1]!).sub(a);
-    c.from(p, ix[i * 3 + 2]!).sub(a);
+    a.from(positions, indices[i * 3]!);
+    b.from(positions, indices[i * 3 + 1]!).sub(a);
+    c.from(positions, indices[i * 3 + 2]!).sub(a);
     total += b.cross(c).length();
     sums[i] = total;
   }
@@ -98,7 +98,7 @@ export class HairList {
    * The order of the random numbers is the same as in the original scene.
    */
   grow(geo: Geo, count: number, offset: V3, skin: SkinFn, specify: (p: V3, n: V3) => HairSpec | null) {
-    const { p, n, ix } = geo;
+    const { positions, normalData, indices } = geo;
     const rnd = this.rnd;
     const { sums, total } = cumulativeAreas(geo);
     const corner = new V3();
@@ -119,9 +119,9 @@ export class HairList {
       position.set(0, 0, 0);
       normal.set(0, 0, 0);
       for (let i = 0; i < 3; i++) {
-        const vertex = ix[firstCorner + i]!;
-        position.addScaled(corner.from(p, vertex), weights[i]!);
-        normal.addScaled(corner.from(n, vertex), weights[i]!);
+        const vertex = indices[firstCorner + i]!;
+        position.addScaled(corner.from(positions, vertex), weights[i]!);
+        normal.addScaled(corner.from(normalData, vertex), weights[i]!);
       }
       normal.normalize();
 
@@ -139,7 +139,7 @@ export class HairList {
       bend.set(rnd() - 0.5, rnd() - 0.62, rnd() - 0.5);
       if (spec.comb) bend.addScaled(spec.comb, 0.6);
 
-      const [boneA, boneB, weight] = typeof skin === 'number' ? [skin, skin, 0] : skin(position, ix[firstCorner]!);
+      const [boneA, boneB, weight] = typeof skin === 'number' ? [skin, skin, 0] : skin(position, indices[firstCorner]!);
       this.values.push(
         position.x + offset.x,
         position.y + offset.y,

@@ -1,4 +1,4 @@
-import { lerp, smooth, TAU, vnoise } from '../../../../shared/rng.ts';
+import { lerp, smoothStep, TAU, valueNoise } from '../../../../shared/rng.ts';
 
 /**
  * Depth of the cracks in the bark. The feet of the bee stand on the collision surface, over deeper cracks they would
@@ -22,10 +22,14 @@ export const barkRelief =
       const fraction = x - ridge;
       const blend = fraction * fraction * (3 - 2 * fraction);
       const wrap = (value: number) => ((value % ridgeCount) + ridgeCount) % ridgeCount;
-      return lerp(vnoise(wrap(ridge), noiseHeight, noiseSeed), vnoise(wrap(ridge + 1), noiseHeight, noiseSeed), blend);
+      return lerp(
+        valueNoise(wrap(ridge), noiseHeight, noiseSeed),
+        valueNoise(wrap(ridge + 1), noiseHeight, noiseSeed),
+        blend,
+      );
     };
     const coarse = noiseAround(seed, height / (30 * scale));
     const fine = noiseAround(seed + 5, height / (11 * scale));
     const crack = 1 - Math.abs(coarse * 1.4 + fine * 0.6 - 1);
-    return depth * smooth(0.55, 0.98, crack);
+    return depth * smoothStep(0.55, 0.98, crack);
   };

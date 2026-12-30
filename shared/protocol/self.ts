@@ -54,16 +54,16 @@ export interface SelfState {
   age: number;
   /** What the use key does, see `Hint`, and what it would act on. */
   hint: number;
-  hintRef: number;
+  hintTarget: number;
   /** Progress of the work, 0..1. */
-  prog: number;
+  workProgress: number;
   /** Bright zone of timed work: start and width (0: none). */
-  sweet: number;
-  wide: number;
+  zoneStart: number;
+  zoneWidth: number;
   /** Speed of the ring of timed work (1/s). */
   pace: number;
   /** 1 when the use key must be released before the next work. */
-  spent: number;
+  mustRelease: number;
   /** Second display next to the work, 0..1, for example the heat in a heat ball. */
   meter: number;
   /** Bees that cling to a hornet. */
@@ -133,12 +133,12 @@ const SELF_FIELDS: readonly (readonly [keyof SelfState, FieldType, number])[] = 
   ['wet', 'u8', 250],
   ['age', 'u16', 1000],
   ['hint', 'u8', 1],
-  ['hintRef', 'u16', 1],
-  ['prog', 'u8', 250],
-  ['sweet', 'u8', 250],
-  ['wide', 'u8', 250],
+  ['hintTarget', 'u16', 1],
+  ['workProgress', 'u8', 250],
+  ['zoneStart', 'u8', 250],
+  ['zoneWidth', 'u8', 250],
   ['pace', 'u8', 200],
-  ['spent', 'u8', 1],
+  ['mustRelease', 'u8', 1],
   ['meter', 'u8', 250],
   ['clingers', 'u8', 1],
 ];

@@ -5,8 +5,8 @@ import { clamp, wrapPi } from '../../engine/math.ts';
 import type { Mark, MarkKind } from '../../game/guide.ts';
 import type { Threat } from '../../game/threat.ts';
 import { compassDirections } from '../../i18n/index.ts';
-import { h, ICON, type IconName } from '../dom.ts';
-import { FOE } from '../foes.ts';
+import { createElement, ICON_PATHS, type IconName } from '../dom.ts';
+import { FOE_LOOKS } from '../foes.ts';
 import type { HudContext } from './context.ts';
 import { DUTY_ICON, isPlaced, MARK_COLOR, markIcon } from './symbols.ts';
 
@@ -36,7 +36,7 @@ const symbolPaths = new Map<IconName, Path2D>();
 function symbolPath(name: IconName): Path2D {
   let path = symbolPaths.get(name);
   if (!path) {
-    path = new Path2D(ICON[name]);
+    path = new Path2D(ICON_PATHS[name]);
     symbolPaths.set(name, path);
   }
   return path;
@@ -44,10 +44,10 @@ function symbolPath(name: IconName): Path2D {
 
 const isWorthShowing = (threat: Threat) =>
   !HIDDEN_ENEMIES.has(threat.kind) &&
-  (threat.hot || threat.d < (threat.kind === 'hornet' ? HORNET_DISTANCE : ENEMY_DISTANCE));
+  (threat.isHunting || threat.distance < (threat.kind === 'hornet' ? HORNET_DISTANCE : ENEMY_DISTANCE));
 
 export class Compass {
-  readonly canvas = h('canvas');
+  readonly canvas = createElement('canvas');
   private readonly context: HudContext;
   private readonly painter = this.canvas.getContext('2d')!;
   /** Size in CSS pixels. */
@@ -65,7 +65,7 @@ export class Compass {
     const { game } = this.context;
     this.heading = -game.input.yaw;
     this.drawTicks();
-    const { light, night } = game.scene.at;
+    const { light, night } = game.scene.atmosphere;
     if (!isInside && light && night < 0.5) this.drawSymbol(bearing(light.x, light.z), 'sun', '#ffe9a8', 15);
     const goal = this.drawMarks(self);
     this.drawEnemies(self);
@@ -174,8 +174,8 @@ export class Compass {
     for (const threat of this.context.game.threats.list) {
       if (!isWorthShowing(threat)) continue;
       const angle = bearing(threat.x - self.x, threat.z - self.z);
-      const color = threat.hot ? '#ff5a3c' : '#ef8a6d';
-      this.drawSymbol(angle, FOE[threat.kind].icon, color, threat.hot ? 20 : 16, threat.hot);
+      const color = threat.isHunting ? '#ff5a3c' : '#ef8a6d';
+      this.drawSymbol(angle, FOE_LOOKS[threat.kind].icon, color, threat.isHunting ? 20 : 16, threat.isHunting);
     }
   }
 

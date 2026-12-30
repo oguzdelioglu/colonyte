@@ -1,6 +1,6 @@
 // One step of a single being: input, movement, fight, body and work.
 import { Act, Mode } from '../../shared/actions.ts';
-import { Btn, DASH, DT, Kind, MOVE } from '../../shared/constants.ts';
+import { Button, DASH, DT, Kind, MOVE } from '../../shared/constants.ts';
 import { type MoveEnv, stepMove } from '../../shared/move.ts';
 import type { NetInput } from '../../shared/protocol.ts';
 import { Hit } from '../../shared/world.ts';
@@ -132,7 +132,7 @@ export class EntityStep {
   private useButtons(entity: Entity) {
     const { mode } = entity.body;
     if (mode === Mode.dance) continueDance(this.game, entity);
-    else if (entity.isBee && mode === Mode.walk && entity.pressed(Btn.dance)) startDance(this.game, entity);
+    else if (entity.isBee && mode === Mode.walk && entity.pressed(Button.dance)) startDance(this.game, entity);
     this.game.combat.step(entity, DT);
   }
 

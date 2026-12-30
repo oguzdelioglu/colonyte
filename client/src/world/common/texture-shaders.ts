@@ -1,5 +1,5 @@
 // Shaders that fill the shared textures once, when the world is loaded.
-import { HM_N } from '../../../../shared/world.ts';
+import { HEIGHTMAP_SIZE } from '../../../../shared/world.ts';
 
 /** Tileable noise: two smooth layers, cell borders and fine grain in rgba. */
 export const NOISE_FRAGMENT = `
@@ -97,7 +97,7 @@ vec4 d3(float f) {
 }
 
 void main() {
-  vec2 g = clamp(u * 4096. / 8., vec2(1.), vec2(${HM_N - 3}.));
+  vec2 g = clamp(u * 4096. / 8., vec2(1.), vec2(${HEIGHTMAP_SIZE - 3}.));
   ivec2 i = ivec2(floor(g));
   vec2 f = g - vec2(i);
   vec4 X = w3(f.x),

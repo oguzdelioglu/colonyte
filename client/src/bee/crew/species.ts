@@ -4,7 +4,7 @@ import { BEE_PLAN, type BodyPlan, HORNET_PLAN } from '../animator.ts';
 import { buildBump, buildModel, buildWing } from '../assets.ts';
 import { BeeRenderer } from '../renderer.ts';
 
-export const SP = { bee: 0, hornet: 1, queen: 2 } as const;
+export const SPECIES = { bee: 0, hornet: 1, queen: 2 } as const;
 export const QUEEN_PLAN: BodyPlan = { ...BEE_PLAN, scale: 0.47, stride: 0.3 };
 /** Animation plans by species. */
 export const PLANS = [BEE_PLAN, HORNET_PLAN, QUEEN_PLAN];

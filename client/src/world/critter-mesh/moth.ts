@@ -1,5 +1,5 @@
 // Wax moth (Galleria), 1.5 cm.
-import { lerp, smooth, vnoise } from '../../../../shared/rng.ts';
+import { lerp, smoothStep, valueNoise } from '../../../../shared/rng.ts';
 import { mirrored, SIDES } from './helpers.ts';
 import { merge, sheet, wire } from './parts.ts';
 import { skinMesh } from './skin-mesh.ts';
@@ -17,7 +17,7 @@ const BODY: Blob[] = [
 function paintBody(p: Point): Paint {
   const isEye = Math.hypot(p[0] - 0.5, p[1] - 0.06, Math.abs(p[2]) - 0.1) < 0.05;
   if (isEye) return [0.02, 0.015, 0.01, 0.1];
-  const noise = 0.8 + 0.4 * vnoise(p[0] * 12 + 30, p[2] * 12 + 30);
+  const noise = 0.8 + 0.4 * valueNoise(p[0] * 12 + 30, p[2] * 12 + 30);
   return [0.24 * noise, 0.17 * noise, 0.1 * noise, 0.8];
 }
 
@@ -28,13 +28,13 @@ function wingRows(side: number): Point[][] {
   const rows: Point[][] = [];
   for (let row = 0; row <= WING_ROWS; row++) {
     const t = row / WING_ROWS;
-    const width = lerp(0.14, 0.5, smooth(0, 0.75, t)) * (t > 0.9 ? 1 - (t - 0.9) * 2 : 1);
+    const width = lerp(0.14, 0.5, smoothStep(0, 0.75, t)) * (t > 0.9 ? 1 - (t - 0.9) * 2 : 1);
     const points: Point[] = [];
     for (let column = 0; column <= WING_COLUMNS; column++) {
       const across = column / WING_COLUMNS;
       points.push([
         0.38 - t * 1.5 - 0.08 * across * t,
-        0.22 - 0.02 * t - 0.36 * across * smooth(0, 0.3, t + 0.15),
+        0.22 - 0.02 * t - 0.36 * across * smoothStep(0, 0.3, t + 0.15),
         side * (0.01 + across * width),
       ]);
     }
@@ -45,9 +45,9 @@ function wingRows(side: number): Point[][] {
 
 /** u: along the wing, v: from the back of the moth to the outer edge. */
 function paintWing(u: number, v: number): Paint {
-  const patches = vnoise(u * 14 + 20, v * 9 + 20, 7);
-  const dark = smooth(0.55, 0.75, patches) * 0.6 + smooth(0.8, 0.95, u) * 0.5;
-  const inner = smooth(0.35, 0.1, v) * smooth(0.3, 0.6, u);
+  const patches = valueNoise(u * 14 + 20, v * 9 + 20, 7);
+  const dark = smoothStep(0.55, 0.75, patches) * 0.6 + smoothStep(0.8, 0.95, u) * 0.5;
+  const inner = smoothStep(0.35, 0.1, v) * smoothStep(0.3, 0.6, u);
   return [
     lerp(lerp(0.2, 0.27, inner), 0.06, dark),
     lerp(lerp(0.155, 0.19, inner), 0.045, dark),

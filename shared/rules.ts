@@ -42,6 +42,6 @@ export const WORK = {
 } as const;
 /** The bright zone: where it may start (fraction of the ring), how long it stays open (s) and its size limits.
  *  Past the zone the work slows down to `drag`. `grace` forgives a release that is this close to either edge. */
-export const ZONE = { from: 0.5, to: 0.68, open: 0.44, min: 0.14, max: 0.26, drag: 0.35, grace: 0.025 } as const;
+export const BRIGHT_ZONE = { from: 0.5, to: 0.68, open: 0.44, min: 0.14, max: 0.26, drag: 0.35, grace: 0.025 } as const;
 /** Experience for a well-timed release and for work that was merely held to the end; energy for good timing. */
 export const GRADE = { fine: 1.4, plain: 0.7, energy: 1.5 } as const;

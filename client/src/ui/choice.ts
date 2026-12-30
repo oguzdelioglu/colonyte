@@ -1,12 +1,12 @@
 // Cards to choose from: the next task after one is done, a new ability after a new level. The game goes on meanwhile.
 // Keys 1 to 3 or a touch choose. An offer of tasks closes when its time is up, a choice of abilities waits.
 import { jobName, NO_LESSON, onLanguageChange, t, taskText } from '../i18n/index.ts';
-import { CELL, h, type IconName, show, svg, text, touch } from './dom.ts';
+import { CELL, createElement, type IconName, setText, setVisible, svg, usesTouch } from './dom.ts';
 import { DUTY_ICON } from './hud/symbols.ts';
-import { PERK } from './perks.ts';
+import { PERK_LOOKS } from './perks.ts';
 import { pips } from './risk.ts';
 
-export { PERK, perkRow } from './perks.ts';
+export { PERK_LOOKS, perkRow } from './perks.ts';
 export { pips } from './risk.ts';
 
 /** A task on offer, as the server sends it. */
@@ -35,12 +35,12 @@ interface CardContent {
 const DEFAULT_OFFER_SECONDS = 16;
 
 export class Choice {
-  root = h('section', 'choice', { 'aria-live': 'polite' });
-  private readonly heading = h('h3');
-  private readonly note = h('small');
+  root = createElement('section', 'choice', { 'aria-live': 'polite' });
+  private readonly heading = createElement('h3');
+  private readonly note = createElement('small');
   /** Time left for an offer. */
-  private readonly timeBar = h('div', 'bar', {}, h('i'));
-  private readonly cards = h('div', 'cl');
+  private readonly timeBar = createElement('div', 'bar', {}, createElement('i'));
+  private readonly cards = createElement('div', 'cl');
   private offers: Offer[] = [];
   /** Index of the task the player already has, or -1. */
   private currentOffer = -1;
@@ -57,8 +57,8 @@ export class Choice {
   onOpen: (kind: 'offer' | 'perk') => void = () => {};
 
   constructor() {
-    this.root.append(h('div', 'ch', {}, this.heading, this.note), this.timeBar, this.cards);
-    show(this.root, false);
+    this.root.append(createElement('div', 'ch', {}, this.heading, this.note), this.timeBar, this.cards);
+    setVisible(this.root, false);
     onLanguageChange(() => this.draw());
   }
 
@@ -93,7 +93,7 @@ export class Choice {
     this.perks = [];
     this.secondsLeft = 0;
     this.mode = '';
-    show(this.root, false);
+    setVisible(this.root, false);
   }
 
   /** The task changed or ended by itself: the old offer goes away. */
@@ -156,17 +156,17 @@ export class Choice {
   }
 
   private draw() {
-    show(this.root, !!this.mode);
+    setVisible(this.root, !!this.mode);
     this.root.className = `choice ${this.mode}`;
-    show(this.timeBar, this.mode === 'offer');
+    setVisible(this.timeBar, this.mode === 'offer');
     if (this.mode === 'offer') this.drawOffers();
     else if (this.mode === 'perk') this.drawPerks();
     else this.cards.replaceChildren();
   }
 
   private drawOffers() {
-    text(this.heading, t('play.chooseTask'));
-    text(this.note, '');
+    setText(this.heading, t('play.chooseTask'));
+    setText(this.note, '');
     this.cards.replaceChildren(
       ...this.offers.map((offer, index) => {
         const isCurrent = index === this.currentOffer;
@@ -187,11 +187,11 @@ export class Choice {
   }
 
   private drawPerks() {
-    text(this.heading, t('play.chooseAbility'));
-    text(this.note, this.perksToChoose > 1 ? t('play.choicesLeft', { n: this.perksToChoose }) : '');
+    setText(this.heading, t('play.chooseAbility'));
+    setText(this.note, this.perksToChoose > 1 ? t('play.choicesLeft', { n: this.perksToChoose }) : '');
     this.cards.replaceChildren(
       ...this.perks.map((key, index) => {
-        const perk = PERK[key] ?? PERK.wings!;
+        const perk = PERK_LOOKS[key] ?? PERK_LOOKS.wings!;
         return this.createCard(index, {
           icon: perk.icon,
           title: t(perk.name),
@@ -204,18 +204,24 @@ export class Choice {
   }
 
   private createCard(index: number, content: CardContent) {
-    const symbol = h('div', 'di');
+    const symbol = createElement('div', 'di');
     symbol.innerHTML = `${CELL}${svg(content.icon)}`;
-    const tail = h('div', 'ce');
+    const tail = createElement('div', 'ce');
     tail.innerHTML = content.tail;
-    return h(
+    return createElement(
       'button',
       `cc${content.isCurrent ? ' on' : ''}`,
       { type: 'button', tabindex: -1, onclick: () => this.take(index) },
       symbol,
-      h('div', 'cb', {}, h('b', '', {}, content.title), h('span', '', {}, content.note)),
+      createElement(
+        'div',
+        'cb',
+        {},
+        createElement('b', '', {}, content.title),
+        createElement('span', '', {}, content.note),
+      ),
       tail,
-      touch() ? null : h('kbd', '', {}, String(index + 1)),
+      usesTouch() ? null : createElement('kbd', '', {}, String(index + 1)),
     );
   }
 }

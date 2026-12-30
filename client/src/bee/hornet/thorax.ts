@@ -50,7 +50,7 @@ export function addWaist({ B, materials }: HornetBody) {
   B.color(geo, (_, color) => color.copy(darkRust));
   const skin = (_: V3, i: number): Skin => {
     const t = Math.floor(i / (around + 1)) / along;
-    return [BONE.body, BONE.abd, smooth(0.3, 1, t)];
+    return [BONE.body, BONE.abdomen, smooth(0.3, 1, t)];
   };
   B.add(geo, materials.waist, skin, new V3(), true);
 }

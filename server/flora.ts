@@ -1,5 +1,5 @@
 // Nectar and pollen of the flowers: visits empty them, time refills them. The clients only get noticeable changes.
-import { Msg, rle, Writer } from '../shared/protocol.ts';
+import { encodeRuns, Msg, Writer } from '../shared/protocol.ts';
 import { bloomAt } from '../shared/seasons.ts';
 import { FLOWERS, type World } from '../shared/world.ts';
 
@@ -72,26 +72,26 @@ export class Flora {
   }
 
   private refill(id: number, rate: number) {
-    const { sp, zone } = this.world.flowers[id]!;
-    const bloom = this.bloom[sp]!;
+    const { species, zone } = this.world.flowers[id]!;
+    const bloom = this.bloom[species]!;
     if (bloom < MIN_BLOOM) {
       this.nectar[id] = 0;
       this.pollen[id] = 0;
       return;
     }
-    const amount = (rate * bloom * (zone === this.boost ? FLOW_FACTOR : 1)) / FLOWERS[sp]!.refill;
+    const amount = (rate * bloom * (zone === this.boost ? FLOW_FACTOR : 1)) / FLOWERS[species]!.refill;
     this.nectar[id] = Math.min(bloom, this.nectar[id]! + amount);
     this.pollen[id] = Math.min(bloom, this.pollen[id]! + amount * 0.8);
   }
 
   /** Takes at most `want` units of nectar; returns the amount (a full flower holds the value of its species). */
   sip(id: number, want: number) {
-    return this.harvest(this.nectar, FLOWERS[this.world.flowers[id]!.sp]!.nectar, id, want);
+    return this.harvest(this.nectar, FLOWERS[this.world.flowers[id]!.species]!.nectar, id, want);
   }
 
   /** The same for pollen. */
   gather(id: number, want: number) {
-    return this.harvest(this.pollen, FLOWERS[this.world.flowers[id]!.sp]!.pollen, id, want);
+    return this.harvest(this.pollen, FLOWERS[this.world.flowers[id]!.species]!.pollen, id, want);
   }
 
   private harvest(store: Float32Array, capacity: number, id: number, want: number) {
@@ -107,7 +107,7 @@ export class Flora {
     const count = this.sent.length;
     const flowers = new Uint8Array(count);
     for (let id = 0; id < count; id++) flowers[id] = this.packed(id);
-    return this.writer.reset().u8(Msg.flowers).u16(count).bytes(rle(flowers)).done();
+    return this.writer.reset().u8(Msg.flowers).u16(count).bytes(encodeRuns(flowers)).done();
   }
 
   /** The changes since the last call, as many as fit into one message; null if there are none. */

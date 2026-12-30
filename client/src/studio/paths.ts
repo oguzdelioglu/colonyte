@@ -63,7 +63,7 @@ function figureOfEight(cell: Cell, view: View, t: number): Place {
 function dive(cell: Cell, input: AnimInput, t: number): Place {
   const progress = (t % DIVE_SECONDS) / DIVE_SECONDS;
   if (progress > TOUCHDOWN) input.mode = Mode.walk;
-  input.ttc = progress < TOUCHDOWN ? (TOUCHDOWN - progress) * DIVE_SECONDS : 0;
+  input.secondsToLanding = progress < TOUCHDOWN ? (TOUCHDOWN - progress) * DIVE_SECONDS : 0;
   return {
     x: cell.x + 10 * (1 - clamp(progress * 1.6)) ** 1.5,
     y: 7 * (1 - clamp(progress * 1.6)) ** 2,
@@ -166,7 +166,7 @@ export function moveCell(cell: Cell, settings: Settings, t: number, dt: number) 
   input.heat = settings.heat;
   input.wear = settings.wear;
   input.pollenColor = [0.72, 0.36, 0.03];
-  input.ttc = FAR_FROM_LANDING;
+  input.secondsToLanding = FAR_FROM_LANDING;
   if (dt <= 0) return;
 
   const { x: oldX, y: oldY, z: oldZ } = input;

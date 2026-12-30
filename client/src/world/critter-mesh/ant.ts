@@ -1,5 +1,5 @@
 // Wood ant (Formica), 8 mm.
-import { vnoise } from '../../../../shared/rng.ts';
+import { valueNoise } from '../../../../shared/rng.ts';
 import { completeRig, legPairs, mirrored, SIDES, shaded } from './helpers.ts';
 import { limbs, merge, wire } from './parts.ts';
 import { skinMesh } from './skin-mesh.ts';
@@ -52,7 +52,7 @@ function bodyBlobs(): Blob[] {
 }
 
 function paintBody(p: Point, _n: Point, bone: number): Paint {
-  const noise = 0.85 + 0.3 * vnoise(p[0] * 22 + 30, p[2] * 22 + 30);
+  const noise = 0.85 + 0.3 * valueNoise(p[0] * 22 + 30, p[2] * 22 + 30);
   if (bone === AntBone.abdomen) return shaded([0.035, 0.025, 0.022], noise, 0.3);
   if (bone !== AntBone.head) return shaded([0.3, 0.075, 0.025], noise, 0.32);
   const isEye = Math.hypot(p[0] - 0.4, p[1] - 0.09, Math.abs(p[2]) - 0.11) < 0.03;

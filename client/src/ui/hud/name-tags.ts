@@ -3,7 +3,7 @@ import { Kind, MOVE } from '../../../../shared/constants.ts';
 import { EntFlag, type SelfState } from '../../../../shared/protocol.ts';
 import { clamp } from '../../engine/math.ts';
 import type { Remote } from '../../net/net.ts';
-import { h } from '../dom.ts';
+import { createElement } from '../dom.ts';
 import { settings } from '../store.ts';
 import type { HudContext } from './context.ts';
 
@@ -19,7 +19,7 @@ function hasTag({ net: { flags, kind } }: Remote, self: SelfState): boolean {
 const tagHeight = (kind: number) => (kind === Kind.hornet ? 1.7 : 1) * (MOVE[kind]?.scale ?? 0.4) * 2.2 + 0.2;
 
 export class NameTags {
-  readonly root = h('div');
+  readonly root = createElement('div');
   private readonly context: HudContext;
   private readonly tags = new Map<number, HTMLElement>();
 
@@ -58,7 +58,7 @@ export class NameTags {
     if (!tag) {
       const friendClass = net.flags & EntFlag.friend ? ' fr' : '';
       const hornetClass = net.kind === Kind.hornet ? ' hr' : '';
-      tag = h('div', `nm${friendClass}${hornetClass}`, {}, h('span', 'sh', {}, net.name));
+      tag = createElement('div', `nm${friendClass}${hornetClass}`, {}, createElement('span', 'sh', {}, net.name));
       this.tags.set(id, tag);
       this.root.append(tag);
     }

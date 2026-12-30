@@ -18,9 +18,9 @@ export interface Threat {
   y: number;
   z: number;
   /** Distance. */
-  d: number;
+  distance: number;
   /** It is after the player. */
-  hot: boolean;
+  isHunting: boolean;
   /** Health 0..1, or -1 when it is unknown. */
   hp: number;
   name: string;
@@ -28,14 +28,14 @@ export interface Threat {
   /** Can be caught or stung. */
   prey: boolean;
   /** Harmless prey. */
-  meek: boolean;
+  isHarmless: boolean;
 }
 /** Warning before a blow: it lands when `t` reaches `s` seconds. */
 export interface Aim {
   id: number;
   kind: ThreatKind;
-  t: number;
-  s: number;
+  elapsed: number;
+  seconds: number;
 }
 
 /** Largest distance at which something is shown. Hidden animals (crab spider, grub, ant) are seen only from near. */
@@ -148,7 +148,7 @@ export class Threats {
 
   private startAim({ id, k, s }: ServerMessages['aim']) {
     const travelSeconds = Math.min(0.12, this.game.net.rtt / 2000);
-    this.aim = { id, kind: KIND_OF[k] ?? 'hornet', t: 0, s: Math.max(0.2, s - travelSeconds) };
+    this.aim = { id, kind: KIND_OF[k] ?? 'hornet', elapsed: 0, seconds: Math.max(0.2, s - travelSeconds) };
   }
 
   update(dt: number) {
@@ -162,7 +162,7 @@ export class Threats {
       this.aim = null;
       return;
     }
-    const { x, y, z } = game.pred.view;
+    const { x, y, z } = game.predictor.view;
     const { senses } = this;
     senses.isBee = self.kind !== Kind.hornet;
     senses.isInside = game.world.inHive(x, y, z) > 0.5;
@@ -170,7 +170,7 @@ export class Threats {
     senses.quarry = QUARRY[game.guide.duty?.k ?? ''] ?? [];
     for (const [id, remote] of game.net.remotes) this.addAnimal(id, remote);
     if (!senses.isInside && senses.isBee) this.addWebs();
-    this.list.sort((a, b) => a.d - b.d);
+    this.list.sort((a, b) => a.distance - b.distance);
     if (!senses.isBee) this.keepNearestBees();
     this.findWorst();
   }
@@ -178,8 +178,8 @@ export class Threats {
   private stepAim(dt: number) {
     const { aim } = this;
     if (!aim) return;
-    aim.t += dt;
-    if (aim.t > aim.s + AIM_GRACE_SECONDS) this.aim = null;
+    aim.elapsed += dt;
+    if (aim.elapsed > aim.seconds + AIM_GRACE_SECONDS) this.aim = null;
   }
 
   private addAnimal(id: number, { net }: Remote) {
@@ -193,7 +193,7 @@ export class Threats {
     const x = place.x + place.nx * headHeight;
     const y = place.y + place.ny * headHeight;
     const z = place.z + place.nz * headHeight;
-    const { view } = this.game.pred;
+    const { view } = this.game.predictor;
     const distance = Math.hypot(x - view.x, y - view.y, z - view.z);
     const isHot = (this.hotUntil.get(id) ?? 0) > this.time;
     if (distance > sightOf(kind, net.kind, senses) && !isHot) return;
@@ -207,13 +207,13 @@ export class Threats {
       x,
       y,
       z,
-      d: distance,
-      hot: isHot,
+      distance,
+      isHunting: isHot,
       hp: hasHealth ? net.hp / MAX_HEALTH_LEVEL : -1,
       name: net.name,
       bot: !!(net.flags & EntFlag.bot),
       prey: net.kind !== Kind.frog && net.kind !== Kind.bird,
-      meek: MEEK_KINDS.has(kind),
+      isHarmless: MEEK_KINDS.has(kind),
     });
   }
 
@@ -231,8 +231,8 @@ export class Threats {
   /** A web is shown on its own only when its spider is not in sight. */
   private addWeb(web: Web, index: number) {
     const { game, list } = this;
-    if (!game.scene.critters.webOn[index]) return;
-    const { view } = game.pred;
+    if (!game.scene.critters.activeWebs[index]) return;
+    const { view } = game.predictor;
     const distance = Math.hypot(web.x - view.x, web.y - view.y, web.z - view.z);
     if (!(distance < SIGHT.web)) return;
     const hasSpider = list.some((q) => q.kind === 'spider' && Math.hypot(q.x - web.x, q.z - web.z) < web.r + 3);
@@ -243,13 +243,13 @@ export class Threats {
       x: web.x,
       y: web.y,
       z: web.z,
-      d: distance,
-      hot: false,
+      distance,
+      isHunting: false,
       hp: -1,
       name: '',
       bot: true,
       prey: false,
-      meek: false,
+      isHarmless: false,
     });
   }
 
@@ -261,9 +261,9 @@ export class Threats {
   private findWorst() {
     let highest = 0;
     for (const threat of this.list) {
-      if (threat.kind === 'bee' || threat.kind === 'web' || threat.meek) continue;
-      const nearness = 1 - threat.d / alarmDistance(threat);
-      const danger = Math.max(0, nearness) * (threat.hot ? 1 : 0.55);
+      if (threat.kind === 'bee' || threat.kind === 'web' || threat.isHarmless) continue;
+      const nearness = 1 - threat.distance / alarmDistance(threat);
+      const danger = Math.max(0, nearness) * (threat.isHunting ? 1 : 0.55);
       if (danger > highest) {
         highest = danger;
         this.worst = threat;
@@ -273,7 +273,7 @@ export class Threats {
 
   /** The nearest enemy that is after the player. */
   get hunter() {
-    return this.list.find((threat) => threat.hot && threat.kind !== 'web' && !threat.meek) ?? null;
+    return this.list.find((threat) => threat.isHunting && threat.kind !== 'web' && !threat.isHarmless) ?? null;
   }
 }
 
@@ -296,7 +296,7 @@ function sightOf(kind: ThreatKind, entityKind: number, senses: Senses): number {
 
 /** From this distance on a threat begins to show at the edge of the screen. */
 function alarmDistance(threat: Threat): number {
-  if (threat.hot) return 420;
+  if (threat.isHunting) return 420;
   if (threat.kind === 'hornet') return 130;
   return threat.kind === 'ant' || threat.kind === 'crab' ? 24 : 80;
 }

@@ -8,7 +8,7 @@ import type { Entity } from '../../server/entity.ts';
 import type { Game } from '../../server/game.ts';
 import { HUNGER_FLOOR } from '../../server/life.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
-import { Btn, Kind } from '../../shared/constants.ts';
+import { Button, Kind } from '../../shared/constants.ts';
 import { ringAt } from '../../shared/rings.ts';
 import { REST } from '../../shared/rules.ts';
 import { HIVE, Hit, POND, type World } from '../../shared/world.ts';
@@ -152,7 +152,7 @@ test('urgent task: a hurt bee interrupts, after the rescue the old work goes on'
   faceTowards(bee, hurtBee);
   game.acts.resolve(bee);
   assert.equal(bee.hint, Hint.rescue);
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   advance(game, 6, [player], () => hurtBee.hp > 0);
   assert.ok(hurtBee.hp > 0);
   advance(game, 0.2, [player]);
@@ -203,7 +203,7 @@ test('a bee without energy lands, rests and can fly again after half a minute', 
   Object.assign(bee, { energy: 0, hp: 60, heat: 34 });
   advance(game, 0.4, [player]);
   assert.equal(bee.hint, Hint.rest);
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   const seconds = advance(game, 60, [player], () => bee.energy >= REST - 0.6);
   assert.ok(seconds > 18 && seconds < 34, `${seconds.toFixed(0)} s`);
   assert.ok(bee.hp >= 50);
@@ -232,7 +232,7 @@ test('drinking water gives strength too', () => {
   Object.assign(bee, { energy: 10, water: 0, heat: 35 });
   advance(game, 0.3, [player]);
   assert.equal(bee.hint, Hint.water, `height above the water ${(bee.body.y - POND.level).toFixed(2)}`);
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   advance(game, 8, [player]);
   assert.ok(bee.energy > 26, `${bee.energy.toFixed(0)}`);
   assert.ok(bee.water > 0.9);
@@ -256,7 +256,7 @@ test('holding the attack key stings a hornet in reach again and again', () => {
   hornet.bot = new Brain(game, hornet, 'idle');
   const { x, z } = MEADOW;
   const flightHeight = game.world.height(x, z) + 60;
-  player.input.btn = Btn.attack;
+  player.input.btn = Button.attack;
   advance(game, 5, [player], () => {
     placeInAir(bee, x, flightHeight, z);
     placeInAir(hornet, x, bee.body.y, z - 3.4);
@@ -290,7 +290,7 @@ test('an exhausted bee at a dirty cell rests instead of cleaning and returns to 
   bee.energy = 8;
   game.acts.resolve(bee);
   assert.equal(bee.hint, Hint.rest);
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   const seconds = advance(game, 40, [player], () => bee.hint === Hint.clean);
   assert.ok(bee.energy >= 29 && bee.energy < 46, `stopped resting at energy ${bee.energy.toFixed(0)}`);
   assert.ok(seconds < 34);
@@ -310,7 +310,7 @@ test('grooming, sharing food and tasting flowers: every bee and every species co
   sister.hp = 50;
   game.acts.resolve(bee);
   assert.equal(bee.hint, Hint.groom);
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   advance(game, 3.4, [player], () => {
     faceTowards(bee, sister);
   });
@@ -333,16 +333,16 @@ test('grooming, sharing food and tasting flowers: every bee and every species co
   player.input.btn = 0;
 
   force(game, bee, 'taste');
-  const inBloom = world.flowers.filter((flower) => world.open[flower.sp] && flora.pollen[flower.id]! > 0.3);
-  const [firstSpecies, secondSpecies] = [...new Set(inBloom.map((flower) => flower.sp))] as [number, number];
+  const inBloom = world.flowers.filter((flower) => world.open[flower.species] && flora.pollen[flower.id]! > 0.3);
+  const [firstSpecies, secondSpecies] = [...new Set(inBloom.map((flower) => flower.species))] as [number, number];
   for (const species of [firstSpecies, firstSpecies, secondSpecies]) {
     bee.pollen = 0;
     bee.nectar = 0;
     bee.hint = Hint.pollen;
-    bee.hintTarget = world.flowers.findIndex((flower) => flower.sp === species);
+    bee.hintTarget = world.flowers.findIndex((flower) => flower.species === species);
     bee.lastFlower = -1;
     bee.body.mode = Mode.walk;
-    for (const button of [0, Btn.use]) {
+    for (const button of [0, Button.use]) {
       bee.input.btn = button;
       game.acts.run(bee, 0.1);
     }
@@ -392,13 +392,34 @@ test('resting goes on while another bee walks by', () => {
   game.stand(sister, game.world.cell(MIDDLE_CELL + 400));
   Object.assign(bee, { energy: 9, hp: 100, heat: 36 });
   player.skilled = false;
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   advance(game, 1, [player]);
   assert.equal(bee.hint, Hint.rest);
   game.stand(sister, game.world.cell(MIDDLE_CELL + 2));
   faceTowards(bee, sister);
   sister.energy = 90;
   advance(game, 3, [player]);
+  assert.equal(bee.hint, Hint.rest);
+  assert.ok(bee.energy > 12, `${bee.energy}`);
+});
+
+test('an exhausted bee that already holds the key starts to rest when a neighbour walks away', () => {
+  const { game, player, bee } = start({ bees: 4 });
+  const [sister] = game.entities.filter((other) => other.bot && other.isBee) as [Entity];
+  sister.bot = new Brain(game, sister, 'idle');
+  game.stand(bee, game.world.cell(MIDDLE_CELL));
+  game.stand(sister, game.world.cell(MIDDLE_CELL + 2));
+  faceTowards(bee, sister);
+  Object.assign(sister, { energy: 90, nectar: 0.6 });
+  Object.assign(bee, { energy: 9, hp: 100, heat: 36 });
+  player.skilled = false;
+  player.input.btn = Button.use;
+  advance(game, 0.6, [player]);
+  assert.notEqual(bee.hint, Hint.rest);
+  assert.ok(bee.hint !== Hint.none);
+  bee.energy = 9;
+  game.stand(sister, game.world.cell(MIDDLE_CELL + 400));
+  advance(game, 4, [player]);
   assert.equal(bee.hint, Hint.rest);
   assert.ok(bee.energy > 12, `${bee.energy}`);
 });

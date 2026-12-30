@@ -1,6 +1,6 @@
 // State of a moving body and what every way of moving needs.
 import { Mode } from '../actions.ts';
-import { type Hit, Surf } from '../world/surfaces.ts';
+import { type Hit, Surface } from '../world/surfaces.ts';
 import type { World } from '../world.ts';
 
 export interface Body {
@@ -44,7 +44,7 @@ export interface MoveInput {
   /** View angles (radians). */
   yaw: number;
   pitch: number;
-  /** Pressed buttons, see `Btn`. */
+  /** Pressed buttons, see `Button`. */
   btn: number;
 }
 
@@ -85,7 +85,7 @@ export const newBody = (kind = 0): Body => ({
   swim: 0,
   dash: 0,
   prim: -1,
-  tag: Surf.ground,
+  tag: Surface.ground,
   ref: -1,
 });
 export const copyBody = (target: Body, source: Body) => Object.assign(target, source);

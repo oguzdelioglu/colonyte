@@ -1,5 +1,5 @@
 // Dragonfly (Anax), 7 cm.
-import { smooth, vnoise } from '../../../../shared/rng.ts';
+import { smoothStep, valueNoise } from '../../../../shared/rng.ts';
 import { mirrored, mix3, SIDES, shaded } from './helpers.ts';
 import { merge, sheet, wire } from './parts.ts';
 import { skinMesh } from './skin-mesh.ts';
@@ -35,22 +35,22 @@ function bodyBlobs(): Blob[] {
 }
 
 function paintBody(p: Point, n: Point, bone: number): Paint {
-  const noise = 0.85 + 0.3 * vnoise(p[0] * 5 + 40, p[2] * 6 + p[1] * 5 + 40, 4);
+  const noise = 0.85 + 0.3 * valueNoise(p[0] * 5 + 40, p[2] * 6 + p[1] * 5 + 40, 4);
   const z = Math.abs(p[2]);
   if (bone === DragonflyBone.head) {
     const isEye = z > 0.1 && p[1] > -0.12;
-    return isEye ? [0.03 + 0.05 * smooth(0.1, 0.4, p[1]), 0.2, 0.3, 0.06] : [0.42, 0.46, 0.1, 0.3];
+    return isEye ? [0.03 + 0.05 * smoothStep(0.1, 0.4, p[1]), 0.2, 0.3, 0.06] : [0.42, 0.46, 0.1, 0.3];
   }
   if (bone === DragonflyBone.chest) {
     // two slanting dark stripes on the green chest
     const slant = p[0] * 0.8 + p[1] * 0.4;
-    const stripes = smooth(0.09, 0.03, Math.abs(slant - 0.15)) + smooth(0.09, 0.03, Math.abs(slant + 0.4));
+    const stripes = smoothStep(0.09, 0.03, Math.abs(slant - 0.15)) + smoothStep(0.09, 0.03, Math.abs(slant + 0.4));
     return shaded(mix3([0.2, 0.42, 0.1], [0.03, 0.05, 0.04], stripes), noise, 0.32);
   }
   // blue abdomen with dark joints and a dark line on the back
   const segment = ((((p[0] + 0.7) / 0.52) % 1) + 1) % 1;
-  const joint = smooth(0.12, 0.04, Math.min(segment, 1 - segment));
-  const backLine = smooth(0.12, 0.02, z) * smooth(0, 0.4, n[1]);
+  const joint = smoothStep(0.12, 0.04, Math.min(segment, 1 - segment));
+  const backLine = smoothStep(0.12, 0.02, z) * smoothStep(0, 0.4, n[1]);
   return shaded(mix3([0.04, 0.26, 0.52], [0.012, 0.02, 0.03], Math.max(joint, backLine)), noise, 0.24);
 }
 

@@ -2,13 +2,13 @@
 // calls for help.
 
 import { Mode } from '../../../shared/actions.ts';
-import { Cell, cType } from '../../../shared/comb.ts';
+import { Cell, cellType } from '../../../shared/comb.ts';
 import { Kind } from '../../../shared/constants.ts';
 import type { Body } from '../../../shared/move.ts';
 
 import { Flag, type SelfState } from '../../../shared/protocol.ts';
 import { RINGS, ringAt } from '../../../shared/rings.ts';
-import { Surf, type World } from '../../../shared/world.ts';
+import { Surface, type World } from '../../../shared/world.ts';
 import { t } from '../i18n/index.ts';
 import type { Duty, MeadowEvent } from '../net/messages.ts';
 import type { Net } from '../net/net.ts';
@@ -174,7 +174,7 @@ export class Guide {
     this.updateMarks(body);
     this.rememberFlower(body, self);
     this.followTarget();
-    const target = this.step?.p;
+    const target = this.step?.target;
     this.far = target ? Math.hypot(target[0] - body.x, target[1] - body.y, target[2] - body.z) : 0;
 
     this.planIn -= dt;
@@ -184,11 +184,11 @@ export class Guide {
     if (isHornet) this.markHornetHomes(body, inside);
     else this.markBeeHome(body, inside);
     this.step = this.plan(body, inside, self);
-    this.setMark('goal', this.step?.p ?? null, t('markers.task'));
+    this.setMark('goal', this.step?.target ?? null, t('markers.task'));
     // marks at the same place as the goal are left out
     this.mergeWithGoal('hive', 24);
     this.mergeWithGoal('nest', 6);
-    if (this.step?.who !== undefined) this.marks.delete(`sos${this.step.who}`);
+    if (this.step?.targetId !== undefined) this.marks.delete(`sos${this.step.targetId}`);
     this.isHungry = self.energy < (this.isHungry ? FED_ENERGY : HUNGRY_ENERGY);
     this.setMark('food', this.isHungry ? this.nearestFood(body, inside, isHornet) : null, t('markers.food'));
     this.mergeWithGoal('food', 6);
@@ -222,7 +222,7 @@ export class Guide {
   }
 
   private rememberFlower(body: Body, self: SelfState) {
-    const isOnFlower = body.mode === Mode.walk && body.tag === Surf.flower && body.ref >= 0;
+    const isOnFlower = body.mode === Mode.walk && body.tag === Surface.flower && body.ref >= 0;
     if (!isOnFlower || this.visited.includes(body.ref)) return;
     if (!(self.pollen > 0.02 || self.nectar > 0.02)) return;
     this.visited.push(body.ref);
@@ -232,13 +232,13 @@ export class Guide {
   /** A moving target is followed in every frame. */
   private followTarget() {
     const { step } = this;
-    if (step?.who === undefined) return;
-    const place = latestSample(this.net.remotes.get(step.who));
+    if (step?.targetId === undefined) return;
+    const place = latestSample(this.net.remotes.get(step.targetId));
     if (!place) return;
-    step.p = aboveBack(place);
+    step.target = aboveBack(place);
     const goal = this.marks.get('goal');
     if (!goal) return;
-    [goal.x, goal.y, goal.z] = step.p;
+    [goal.x, goal.y, goal.z] = step.target;
   }
 
   // ---- marks ----
@@ -286,11 +286,12 @@ export class Guide {
 
   private plan(body: Body, isInside: boolean, self: SelfState): Step | null {
     const { duty, world, net, finder, visited } = this;
-    finder.currentBee = this.step?.who;
+    finder.currentBee = this.step?.targetId;
     const hasPatch = this.site !== null;
     const step = duty && planStep({ duty, body, self, isInside, world, net, finder, visited, hasPatch });
     const isExhausted = !(self.flags & Flag.canFly) && self.energy < EXHAUSTED_ENERGY && self.mode === Mode.walk;
-    if (step && isExhausted && body.mode !== Mode.fly && !isInside) return { say: 'steps.rest', p: null, r: 0 };
+    if (step && isExhausted && body.mode !== Mode.fly && !isInside)
+      return { messageKey: 'steps.rest', target: null, radius: 0 };
     return step;
   }
 
@@ -322,11 +323,11 @@ export class Guide {
     const { finder, world } = this;
     if (inside) {
       if (isHornet) return null;
-      const isFood = (cell: number) => cType(cell) === Cell.honey || cType(cell) === Cell.nectar;
+      const isFood = (cell: number) => cellType(cell) === Cell.honey || cellType(cell) === Cell.nectar;
       return finder.cellPoint(finder.cell(body, (cell) => (isFood(cell) ? 1 : 0)));
     }
     const flower = world.flowers[finder.flower(body, 'nectar')];
-    const flowerPoint: Vec3 | null = flower ? [flower.x, flower.y + flower.r * 0.3 + 1.5, flower.z] : null;
+    const flowerPoint: Vec3 | null = flower ? [flower.x, flower.y + flower.radius * 0.3 + 1.5, flower.z] : null;
     if (!isHornet) return flowerPoint ?? world.gate(10);
 
     const distanceTo = ([x, y, z]: Vec3) => Math.hypot(x - body.x, y - body.y, z - body.z);

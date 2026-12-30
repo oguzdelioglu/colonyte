@@ -1,7 +1,7 @@
 // The list of keys in the settings: a press on a button, then on the new key or mouse button. Esc cancels.
 import { ACTIONS, type Action, bind, keyName, primary } from '../../game/keys.ts';
 import { t } from '../../i18n/index.ts';
-import { h, text } from '../dom.ts';
+import { createElement, setText } from '../dom.ts';
 import { settings } from '../store.ts';
 import { ACTION_NAMES } from './action-names.ts';
 
@@ -20,7 +20,7 @@ export function cancelKeyBinding(): boolean {
 }
 
 export function keyBinder(): HTMLElement {
-  const list = h('div', 'binds');
+  const list = createElement('div', 'binds');
 
   const buttonOf = (action: Action) =>
     list.children[ACTIONS.indexOf(action)]?.lastElementChild as HTMLElement | null | undefined;
@@ -28,13 +28,13 @@ export function keyBinder(): HTMLElement {
   const createRow = (action: Action) => {
     const name = t(ACTION_NAMES[action]);
     const key = keyName(primary(action));
-    const button: HTMLButtonElement = h(
+    const button: HTMLButtonElement = createElement(
       'button',
       `bind${settings.keys[action] ? ' own' : ''}`,
       { type: 'button', 'aria-label': `${name}: ${key}`, onclick: () => waitForKey(action, button) },
       key,
     );
-    return h('div', '', {}, h('span', '', {}, name), button);
+    return createElement('div', '', {}, createElement('span', '', {}, name), button);
   };
 
   const draw = () => list.replaceChildren(...ACTIONS.map(createRow));
@@ -42,7 +42,7 @@ export function keyBinder(): HTMLElement {
   const waitForKey = (action: Action, button: HTMLButtonElement) => {
     cancelKeyBinding();
     button.classList.add('wait');
-    text(button, t('settings.keyWaiting'));
+    setText(button, t('settings.keyWaiting'));
 
     const finish = () => {
       removeEventListener('keydown', onKeyDown, true);

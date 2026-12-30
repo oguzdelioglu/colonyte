@@ -46,7 +46,7 @@ interface Shot {
 // ---- views (they run in the page, see film.ts) ----
 
 function playerView(game: any, _seconds: number, dx: number, dy: number, dz: number, fov: number) {
-  const { x, y, z } = game.pred.view;
+  const { x, y, z } = game.predictor.view;
   return [x + dx, y + dy, z + dz, x, y, z, fov];
 }
 

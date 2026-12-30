@@ -1,8 +1,8 @@
 // The mind of a bot: decides what matters most right now (danger, an injured player, hunger) and otherwise hands over
 // to the behaviour of its role. Roles: forager, nurse, cleaner, builder, guard, queen and hornet.
 import { Act, Mode } from '../../shared/actions.ts';
-import { Btn } from '../../shared/constants.ts';
-import { FLOWERS, HIVE, Surf } from '../../shared/world.ts';
+import { Button } from '../../shared/constants.ts';
+import { FLOWERS, HIVE, Surface } from '../../shared/world.ts';
 import type { Entity, Site } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { giveFirstAid, visitNewborn } from './care.ts';
@@ -93,11 +93,11 @@ export class Brain extends Pilot {
     if (!bee.site) {
       const { world, flora, rng } = game;
       const goodFlowers = world.flowers.filter(
-        (flower) => world.open[flower.sp] && FLOWERS[flower.sp]!.nectar > 0 && flora.nectar[flower.id]! > 0.5,
+        (flower) => world.open[flower.species] && FLOWERS[flower.species]!.nectar > 0 && flora.nectar[flower.id]! > 0.5,
       );
       if (!goodFlowers.length) return;
       const flower = rng.pick(goodFlowers);
-      bee.site = { x: flower.x, z: flower.z, sp: flower.sp, q: 5 };
+      bee.site = { x: flower.x, z: flower.z, sp: flower.species, q: 5 };
     }
     this.state = 'dance';
     this.timer = DANCE_SECONDS;
@@ -165,14 +165,14 @@ export class Brain extends Pilot {
     const { entity: bee } = this;
     const { body, input, cling: hornet } = bee;
     this.stop();
-    if (body.mode === Mode.cell) input.btn = Btn.use;
+    if (body.mode === Mode.cell) input.btn = Button.use;
     if (body.mode !== Mode.cling || !hornet) return;
     const shouldLetGo =
       !hornet.isOnFeet ||
       hornet.gone ||
       bee.energy < 14 ||
       hornet.distanceSquaredTo({ x: HIVE.x, y: body.y, z: HIVE.z }) > 640 * 640;
-    if (shouldLetGo) input.btn = Btn.up;
+    if (shouldLetGo) input.btn = Button.up;
   }
 
   private keepPausing(dt: number) {
@@ -293,7 +293,7 @@ export class Brain extends Pilot {
   private satisfyHunger(): boolean {
     const { entity: bee } = this;
     const { body } = bee;
-    const isOnComb = body.tag === Surf.comb;
+    const isOnComb = body.tag === Surface.comb;
     if (bee.energy < 34 && this.state !== 'eat' && this.home && body.mode === Mode.walk && isOnComb) {
       this.state = 'eat';
       this.timer = 25;

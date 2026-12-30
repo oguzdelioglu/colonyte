@@ -4,16 +4,16 @@
 /** Positions have 24 bits: steps of 1/256 cm from -2048 cm. */
 const POSITION_OFFSET = 2048;
 const POSITION_STEPS = 256;
-export const posQ = (position: number) =>
+export const packPosition = (position: number) =>
   Math.max(0, Math.min(0xffffff, Math.round((position + POSITION_OFFSET) * POSITION_STEPS)));
-export const posD = (packed: number) => packed / POSITION_STEPS - POSITION_OFFSET;
+export const unpackPosition = (packed: number) => packed / POSITION_STEPS - POSITION_OFFSET;
 
 // ---- directions ----
 /** Mirrors one axis of the lower half of the octahedron outwards. */
 const foldAxis = (value: number, other: number) => (1 - Math.abs(other)) * (value < 0 ? -1 : 1);
 
 /** Direction as two numbers in -127..127 (octahedral mapping). */
-export const octEnc = (x: number, y: number, z: number): [number, number] => {
+export const packDirection = (x: number, y: number, z: number): [number, number] => {
   const sum = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1;
   const a = x / sum;
   const b = z / sum;
@@ -22,7 +22,7 @@ export const octEnc = (x: number, y: number, z: number): [number, number] => {
   const q = isLower ? foldAxis(b, a) : b;
   return [Math.round(p * 127), Math.round(q * 127)];
 };
-export const octDec = (p: number, q: number): [number, number, number] => {
+export const unpackDirection = (p: number, q: number): [number, number, number] => {
   const a = p / 127;
   const b = q / 127;
   const y = 1 - Math.abs(a) - Math.abs(b);
@@ -37,7 +37,7 @@ export const octDec = (p: number, q: number): [number, number, number] => {
  * Two axes in a surface, always the same for the same normal, so that a direction on the surface is a single angle.
  * The first one points up the surface. On level surfaces, where there is no up, it points north.
  */
-export function surfBasis(nx: number, ny: number, nz: number): [number, number, number, number, number, number] {
+export function surfaceBasis(nx: number, ny: number, nz: number): [number, number, number, number, number, number] {
   const isLevel = Math.abs(ny) > 0.9;
   let ux = 0;
   let uy = isLevel ? 0 : 1;
@@ -55,8 +55,8 @@ export function surfBasis(nx: number, ny: number, nz: number): [number, number, 
 
 // ---- angles ----
 /** An angle as one byte. */
-export const angQ = (angle: number) => Math.round((angle / (Math.PI * 2)) * 256) & 255;
-export const angD = (packed: number) => (packed / 256) * Math.PI * 2;
+export const packAngle = (angle: number) => Math.round((angle / (Math.PI * 2)) * 256) & 255;
+export const unpackAngle = (packed: number) => (packed / 256) * Math.PI * 2;
 
 // ---- look ----
 /** A share (0..1) in 4 bits. */

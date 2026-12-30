@@ -1,5 +1,5 @@
 // The scene of the studio: bees, ground, sky and camera.
-import { type Crew, SP } from '../bee/crew.ts';
+import { type Crew, SPECIES } from '../bee/crew.ts';
 import { canvas, stats } from '../engine/gl.ts';
 import { V3 } from '../engine/math.ts';
 import { Camera, Pipeline } from '../engine/pipeline.ts';
@@ -126,7 +126,7 @@ export class Scene {
     const { view, sp, dist, yaw, pitch } = this.settings;
     if (view === View.gallery) return { yaw: 0, pitch: 0.86, distance: 15 };
     if (view === View.crowd) return { yaw, pitch, distance: 24 };
-    return { yaw, pitch, distance: dist * (sp === SP.hornet ? HORNET_DISTANCE : 1) };
+    return { yaw, pitch, distance: dist * (sp === SPECIES.hornet ? HORNET_DISTANCE : 1) };
   }
 
   private draw() {

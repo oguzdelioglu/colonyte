@@ -20,7 +20,7 @@ export class Camera {
   aperture = 1;
   view: Mat4 = [];
   proj: Mat4 = [];
-  vp: Mat4 = [];
+  viewProjection: Mat4 = [];
   /** a, b, c, d of the six planes that bound the view */
   private planes = new Float32Array(FRUSTUM_PLANES * 4);
 
@@ -28,12 +28,12 @@ export class Camera {
   update() {
     this.view = lookMat(new V3(), this.fwd, this.up);
     this.proj = perspective(this.fov, this.aspect, this.near, this.far);
-    this.vp = mul(this.proj, this.view);
+    this.viewProjection = mul(this.proj, this.view);
     this.updatePlanes();
   }
 
   private updatePlanes() {
-    const m = this.vp;
+    const m = this.viewProjection;
     const planes = this.planes;
     for (let i = 0; i < FRUSTUM_PLANES; i++) {
       // two opposite planes for each of x, y and z
@@ -83,7 +83,7 @@ export class Camera {
 
   /** Projects a point of the world to [pixel x, pixel y, depth]; null if it is behind the camera. */
   project(x: number, y: number, z: number, width: number, height: number): [number, number, number] | null {
-    const m = this.vp;
+    const m = this.viewProjection;
     const dx = x - this.pos.x;
     const dy = y - this.pos.y;
     const dz = z - this.pos.z;

@@ -1,9 +1,9 @@
 // The steps of a frame: shadow cascades, HDR scene (MSAA), depth of field, bloom, light shafts, final colours.
 import type { Atmosphere } from '../world/sky.ts';
 import {
+  bindForEditing,
   bindTarget,
-  editTex,
-  FULL,
+  FULLSCREEN_VERTEX,
   frame,
   fullscreen,
   gl,
@@ -82,7 +82,7 @@ export interface PostFx {
   /** area of the task: position in the world and radius */
   goal?: [number, number, number, number];
   /** colour and strength of its highlight */
-  goalC?: [number, number, number, number];
+  goalColor?: [number, number, number, number];
 }
 
 const half = (pixels: number) => Math.max(1, pixels >> 1);
@@ -109,13 +109,13 @@ export class Pipeline {
   private bloomLevels: Target[] = [];
   private shafts: Target | null = null;
 
-  private downsampleProgram = new Program('dof-down', FULL, shaders.DOF_DOWNSAMPLE);
-  private bokehProgram = new Program('bokeh', FULL, shaders.DOF_BOKEH);
-  private compositeProgram = new Program('dof-comp', FULL, shaders.DOF_COMPOSITE);
-  private bloomDownProgram = new Program('bloom-d', FULL, shaders.BLOOM_DOWN);
-  private bloomUpProgram = new Program('bloom-u', FULL, shaders.BLOOM_UP);
-  private shaftProgram = new Program('shaft', FULL, shaders.LIGHT_SHAFTS);
-  private finalProgram = new Program('final', FULL, shaders.FINAL);
+  private downsampleProgram = new Program('dof-down', FULLSCREEN_VERTEX, shaders.DOF_DOWNSAMPLE);
+  private bokehProgram = new Program('bokeh', FULLSCREEN_VERTEX, shaders.DOF_BOKEH);
+  private compositeProgram = new Program('dof-comp', FULLSCREEN_VERTEX, shaders.DOF_COMPOSITE);
+  private bloomDownProgram = new Program('bloom-d', FULLSCREEN_VERTEX, shaders.BLOOM_DOWN);
+  private bloomUpProgram = new Program('bloom-u', FULLSCREEN_VERTEX, shaders.BLOOM_UP);
+  private shaftProgram = new Program('shaft', FULLSCREEN_VERTEX, shaders.LIGHT_SHAFTS);
+  private finalProgram = new Program('final', FULLSCREEN_VERTEX, shaders.FINAL);
   private black = texture(1, 1, new Uint8Array([0, 0, 0, 255]));
 
   constructor(q: Quality) {
@@ -130,7 +130,7 @@ export class Pipeline {
       gl.deleteFramebuffer(this.shadowFramebuffer);
     }
     this.shadowTex = gl.createTexture()!;
-    editTex(gl.TEXTURE_2D, this.shadowTex);
+    bindForEditing(gl.TEXTURE_2D, this.shadowTex);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size * cascades, size);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -227,7 +227,7 @@ export class Pipeline {
       uBloom: this.q.bloom ? this.bloomLevels[0]!.tex : this.black,
       uShaft: shaftStrength ? this.shafts!.tex : this.black,
       uK: [0, BLOOM_STRENGTH * fx.bloom, shaftStrength * SHAFT_STRENGTH, exposure],
-      uShaftCol: atmosphere.sunCol,
+      uShaftCol: atmosphere.sunColor,
       uTint: fx.tint,
       uFx: [fx.vision, fx.hurt, fx.sat, time],
       uHit: fx.hit ?? NONE,
@@ -297,21 +297,21 @@ export class Pipeline {
     const hiveLight = HIVE_LIGHT_FROM_OUTSIDE + 0.74 * fx.interior;
     frame.set('uView', cam.view);
     frame.set('uProj', cam.proj);
-    frame.set('uVP', cam.vp);
+    frame.set('uVP', cam.viewProjection);
     frame.set('uCam', [cam.pos.x, cam.pos.y, cam.pos.z, time % SHADER_CLOCK_PERIOD_SECONDS]);
     frame.set('uSunDir', [light.x, light.y, light.z, atmosphere.night]);
-    frame.set('uSunCol', [...atmosphere.sunCol, atmosphere.sky[3]!]);
+    frame.set('uSunCol', [...atmosphere.sunColor, atmosphere.sky[3]!]);
     frame.set('uRimDir', [rim.x, rim.y, rim.z, 0]);
-    frame.set('uRimCol', [...atmosphere.rimCol, 0]);
+    frame.set('uRimCol', [...atmosphere.rimColor, 0]);
     frame.set('uFogCol', [...atmosphere.fog, 0]);
     frame.set('uFogP', [atmosphere.fogDensity, FOG_HEIGHT_FALLOFF, FOG_BASE_HEIGHT, FOG_MAX]);
     frame.set('uWind', wind);
     frame.set('uMisc', [fx.vision, wetness, HIVE_RIM_LIGHT, 1 / this.q.shadow]);
     frame.set('uSplit', texelSizes);
-    frame.set('uAmb', [...atmosphere.amb, 0]);
-    frame.set('uEnvK', [atmosphere.envK, hiveLight, exposure, 0]);
+    frame.set('uAmb', [...atmosphere.ambient, 0]);
+    frame.set('uEnvK', [atmosphere.reflectionStrength, hiveLight, exposure, 0]);
     frame.set('uGoal', fx.goal ?? NONE);
-    frame.set('uGoalC', fx.goalC ?? NONE);
+    frame.set('uGoalC', fx.goalColor ?? NONE);
     frame.upload();
   }
 

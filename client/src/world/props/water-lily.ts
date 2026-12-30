@@ -1,6 +1,6 @@
 import { clamp, Rng, TAU } from '../../../../shared/rng.ts';
 import type { MeshDetail } from './detail.ts';
-import { Mat } from './material.ts';
+import { Material } from './material.ts';
 import type { SolidBuilder, Vec3 } from './mesh-builder.ts';
 import { addTurnedBody, type Profile } from './shapes.ts';
 
@@ -47,7 +47,7 @@ export function addLilyLeaf(builder: SolidBuilder, leaf: WaterLily, detail: Mesh
       normal: [isRim ? cos : 0, isUpperSide ? 1 : -1, isRim ? sin : 0],
       openness: 1,
       pattern: [cos * radius, y, sin * radius],
-      material: Mat.lily,
+      material: Material.lily,
       seed,
       extra: leafRadius / 60,
     });
@@ -159,7 +159,7 @@ function addPetal(builder: SolidBuilder, blossom: WaterLily, petal: Petal) {
         normal: normalAt(across, row, isBack ? 1 : -1),
         openness: 0.55 + 0.45 * (row / rows),
         pattern: [across, row / rows, layerIndex],
-        material: Mat.petal,
+        material: Material.petal,
         seed: blossom.seed,
       });
     };
@@ -188,7 +188,7 @@ function addStamen(builder: SolidBuilder, blossom: WaterLily, index: number, ran
       [height + 0.05, 0.005],
     ],
     sides: 5,
-    material: Mat.petal,
+    material: Material.petal,
     seed: blossom.seed,
     tint: 1,
   });

@@ -3,7 +3,7 @@ import { Mode } from '../../../../shared/actions.ts';
 import { Kind } from '../../../../shared/constants.ts';
 import { Flag, type SelfState } from '../../../../shared/protocol.ts';
 import { type MessageKey, NO_LESSON, t } from '../../i18n/index.ts';
-import { h, html, rich, touch } from '../dom.ts';
+import { createElement, rich, setMarkup, usesTouch } from '../dom.ts';
 import { hasFlag } from '../player-state.ts';
 import { load, save, settings } from '../store.ts';
 import type { HudContext } from './context.ts';
@@ -30,7 +30,7 @@ const STUCK_SECONDS = 95;
 const OLD_AGE_DAYS = 38;
 
 export class Tips {
-  readonly root = h('div', 'tip sh');
+  readonly root = createElement('div', 'tip sh');
   private readonly context: HudContext;
   /** Names of tips and enemies that the player has seen already. */
   private readonly seen = new Set(load(SAVED_AS).split(',').filter(Boolean));
@@ -76,7 +76,7 @@ export class Tips {
     this.shownAt.set(key, time);
     this.secondsLeft = seconds;
     this.nextAt = time + seconds + PAUSE_SECONDS;
-    html(this.root, rich(t(key)));
+    setMarkup(this.root, rich(t(key)));
     this.root.classList.remove('bye');
     return true;
   }
@@ -107,18 +107,18 @@ export class Tips {
     const isBee = self.kind === Kind.bee;
     const isWalking = self.mode === Mode.walk;
     if (self.heat < COLD && isWalking) {
-      const isWinter = this.context.game.scene.cal.season >= WINTER;
+      const isWinter = this.context.game.scene.calendar.season >= WINTER;
       this.show(isBee && isWinter && isInside ? 'tips.winter' : 'tips.cold');
     }
     if (self.heat > HOT && !self.clingers && self.mode !== Mode.cling) this.show('tips.hot');
     if (self.energy < LOW_ENERGY) this.show(isBee ? 'tips.tired' : 'tips.tiredHornet');
-    if (this.lesson >= 1 && isWalking) this.showOnce(touch() ? 'controls.touchMove' : 'tips.move');
+    if (this.lesson >= 1 && isWalking) this.showOnce(usesTouch() ? 'controls.touchMove' : 'tips.move');
     if (self.mode === Mode.fly) this.showOnce('tips.air', 8);
   }
 
   private updateForHornet(self: SelfState, isInside: boolean) {
     if (hasFlag(self, Flag.holding)) this.showOnce('tips.carry', 8);
-    if (!isInside && this.context.game.scene.at.night > NIGHT) this.show('tips.nightHornet');
+    if (!isInside && this.context.game.scene.atmosphere.night > NIGHT) this.show('tips.nightHornet');
   }
 
   private updateForBee(self: SelfState, isInside: boolean) {
@@ -126,20 +126,20 @@ export class Tips {
     const { fest, game, session } = this.context;
     const isFlying = self.mode === Mode.fly;
     if (!isInside && isFlying && lesson === LANDING_LESSON) this.showOnce('tips.land');
-    if (game.assist.foe && game.assist.foe.d < 30 && isFlying && !fest.busy) this.showOnce('tips.attack', 7);
+    if (game.assist.foe && game.assist.foe.distance < 30 && isFlying && !fest.busy) this.showOnce('tips.attack', 7);
     if (isInside && self.mode === Mode.walk && lesson >= FIRST_WALKING_LESSON && game.guide.step?.cell !== undefined)
       this.showOnce('tips.walk', 7);
     if (game.guide.idle > STUCK_SECONDS && self.mode !== Mode.cling)
-      this.show(touch() ? 'tips.skipTouch' : 'tips.skip');
+      this.show(usesTouch() ? 'tips.skipTouch' : 'tips.skip');
     if (!isInside) this.updateForForager(self);
     if (self.age > OLD_AGE_DAYS) this.show('tips.old');
-    if ((session.col?.players ?? 0) > 1 && lesson > LAST_LESSON) this.showOnce('tips.wheel', 8);
+    if ((session.colony?.players ?? 0) > 1 && lesson > LAST_LESSON) this.showOnce('tips.wheel', 8);
   }
 
   private updateForForager(self: SelfState) {
     const { scene } = this.context.game;
-    if (scene.wx.rain > 0.3 && !hasFlag(self, Flag.sheltered)) this.show('tips.rain');
-    if (scene.at.night > NIGHT) this.show('tips.night');
+    if (scene.weather.rain > 0.3 && !hasFlag(self, Flag.sheltered)) this.show('tips.rain');
+    if (scene.atmosphere.night > NIGHT) this.show('tips.night');
     if (self.nectar > 0.95 || self.pollen > 0.97) this.show('tips.full');
     if (self.mode === Mode.fly && this.lesson > LAST_LESSON) this.showOnce('tips.vision', 8);
   }

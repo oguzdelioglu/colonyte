@@ -3,7 +3,7 @@ import { DASH, jobForAge, Kind, LIFE_DAYS } from '../../../../shared/constants.t
 import { Flag, type SelfState } from '../../../../shared/protocol.ts';
 import { clamp } from '../../engine/math.ts';
 import { jobName, type MessageKey, t } from '../../i18n/index.ts';
-import { flash, HEX, h, hexSvg, type IconName, svg, text } from '../dom.ts';
+import { createElement, flash, HEXAGON_PATH, hexSvg, type IconName, setText, svg } from '../dom.ts';
 import { perkRow } from '../perks.ts';
 import { hasFlag } from '../player-state.ts';
 import type { HudContext } from './context.ts';
@@ -13,7 +13,7 @@ const VISIBLE_CHANGE = 0.004;
 /** A larger change makes the surface slosh. */
 const SLOSH_CHANGE = 0.03;
 const WAVE = '<path class="w" d="M-30 1.500q6.500-4 13 0t13 0 13 0 13 0 13 0 13 0V64H-30z"/>';
-const CELL = `<path class="b" d="${HEX}"/><g clip-path="url(#hx)"><g class="q">${WAVE}</g></g><path class="r" d="${HEX}"/>`;
+const CELL = `<path class="b" d="${HEXAGON_PATH}"/><g clip-path="url(#hx)"><g class="q">${WAVE}</g></g><path class="r" d="${HEXAGON_PATH}"/>`;
 
 /** One comb cell. The variable --v of its style is the level, 0..1. */
 class Gauge {
@@ -24,7 +24,11 @@ class Gauge {
   private className = '';
 
   constructor(symbol: IconName, color: string, x: number, y: number, name: string) {
-    this.root = h('div', 'gz', { role: 'img', 'aria-label': name, style: `left:${x}px;top:${y}px;--k:${color}` });
+    this.root = createElement('div', 'gz', {
+      role: 'img',
+      'aria-label': name,
+      style: `left:${x}px;top:${y}px;--k:${color}`,
+    });
     this.root.innerHTML = `${hexSvg(CELL)}<div class="i">${svg(symbol)}<span></span></div>`;
     this.label = this.root.querySelector('span')!;
   }
@@ -101,8 +105,8 @@ export class Gauges {
   private readonly context: HudContext;
   private gauges!: ReturnType<typeof createGauges>;
   private lifeText!: HTMLElement;
-  private readonly lifeBar = h('i');
-  private readonly perks = h('span', 'pk');
+  private readonly lifeBar = createElement('i');
+  private readonly perks = createElement('span', 'pk');
 
   constructor(context: HudContext) {
     this.context = context;
@@ -110,9 +114,9 @@ export class Gauges {
 
   build() {
     this.gauges = createGauges();
-    this.cells = h('div', 'cells', {}, ...Object.values(this.gauges).map((gauge) => gauge.root));
-    this.lifeText = h('span');
-    this.life = h('div', 'life sh', {}, this.lifeText, this.lifeBar, this.perks);
+    this.cells = createElement('div', 'cells', {}, ...Object.values(this.gauges).map((gauge) => gauge.root));
+    this.lifeText = createElement('span');
+    this.life = createElement('div', 'life sh', {}, this.lifeText, this.lifeBar, this.perks);
     this.showPerks(this.context.game.perks);
   }
 
@@ -146,7 +150,7 @@ export class Gauges {
   }
 
   private updateDash(self: SelfState) {
-    const secondsLeft = this.context.game.pred.body.dash;
+    const secondsLeft = this.context.game.predictor.body.dash;
     const pause = hasFlag(self, Flag.quick) ? DASH.quick : DASH.cool;
     let state = '';
     if (secondsLeft > 0) state = 'wait';
@@ -155,7 +159,7 @@ export class Gauges {
   }
 
   private updateLife(self: SelfState, isBee: boolean) {
-    text(this.lifeText, isBee ? this.ageText(self) : this.nestText());
+    setText(this.lifeText, isBee ? this.ageText(self) : this.nestText());
     this.lifeBar.style.setProperty('--v', clamp(self.age / LIFE_DAYS).toFixed(3));
   }
 
@@ -164,6 +168,6 @@ export class Gauges {
   }
 
   private nestText(): string {
-    return `${t('menu.hornet')} · ${t('status.nestSecretion')} ${this.context.session.col?.nest ?? 0}`;
+    return `${t('menu.hornet')} · ${t('status.nestSecretion')} ${this.context.session.colony?.nest ?? 0}`;
   }
 }

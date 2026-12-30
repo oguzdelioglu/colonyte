@@ -27,7 +27,7 @@ export function hoverRoot(t: number): [number, number, number, number, number, n
 /** Movement of abdomen, head, antennae and legs. */
 export function hoverBones(t: number, pose: Pose) {
   const a = loopAngle(t);
-  pose.rot(BONE.abd, qEuler(0, 0, -0.05 + 0.03 * sin(a + 0.2) + 0.012 * sin(2 * a)));
+  pose.rot(BONE.abdomen, qEuler(0, 0, -0.05 + 0.03 * sin(a + 0.2) + 0.012 * sin(2 * a)));
   pose.rot(BONE.head, qEuler(0.02 * sin(a + 3), 0.05 * sin(a + 1), 0.22 + 0.03 * sin(a + 4)));
   [BONE.antL, BONE.antR].forEach((antenna, i) => {
     pose.rot(antenna, qEuler(0.05 * sin(2 * a + i), 0.06 * sin(a + i * 2), 0.07 * sin(2 * a + i * 1.7)));

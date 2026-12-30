@@ -1,6 +1,6 @@
 // The window that all panels use. The <dialog> element manages the focus and the Esc key.
 import { type MessageKey, onLanguageChange, t } from '../../i18n/index.ts';
-import { h, type IconName, icon } from '../dom.ts';
+import { createElement, type IconName, icon } from '../dom.ts';
 import { cancelKeyBinding } from './key-binder.ts';
 
 interface OpenSheet {
@@ -21,8 +21,8 @@ export const sheetElement = (): HTMLElement | null => current?.dialog ?? null;
 /** Opens a window and closes the one before it. `build` runs again when the language changes, `done` when it closes. */
 export function sheet(build: () => HTMLElement[], done: () => void = () => {}, className = ''): OpenSheet {
   closeSheet(true);
-  const dialog = h('dialog', `modal ${className}`.trim());
-  const box = h('div', 'sheet');
+  const dialog = createElement('dialog', `modal ${className}`.trim());
+  const box = createElement('div', 'sheet');
   box.append(...build());
   dialog.append(box);
   document.body.append(dialog);
@@ -63,14 +63,15 @@ onLanguageChange(() => {
 
 // ---- common parts ----
 
-export const heading = (title: MessageKey) => h('h2', '', {}, t(title));
+export const heading = (title: MessageKey) => createElement('h2', '', {}, t(title));
 
-export const paragraph = (key: MessageKey) => h('p', '', {}, t(key));
+export const paragraph = (key: MessageKey) => createElement('p', '', {}, t(key));
 
-export const divider = () => h('div', 'hr');
+export const divider = () => createElement('div', 'hr');
 
 export const actionButton = (symbol: IconName, label: MessageKey, action: () => void, className = 'btn') =>
   // The event is not passed on: closeSheet would take it for `silent`.
-  h('button', className, { type: 'button', onclick: () => action() }, icon(symbol), t(label));
+  createElement('button', className, { type: 'button', onclick: () => action() }, icon(symbol), t(label));
 
-export const backButton = () => h('button', 'btn', { type: 'button', onclick: () => closeSheet() }, t('pause.back'));
+export const backButton = () =>
+  createElement('button', 'btn', { type: 'button', onclick: () => closeSheet() }, t('pause.back'));

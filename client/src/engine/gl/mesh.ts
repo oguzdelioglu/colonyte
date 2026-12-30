@@ -21,11 +21,11 @@ export interface Attr {
 export interface Mesh {
   vao: WebGLVertexArrayObject;
   /** number of indexes */
-  n: number;
+  indexCount: number;
   /** type of the indexes */
   type: number;
   /** buffers by attribute location; the created index buffer is -1 */
-  bufs: Record<number, WebGLBuffer>;
+  buffers: Record<number, WebGLBuffer>;
 }
 
 const INDEX_BUFFER = -1;
@@ -90,32 +90,32 @@ export function mesh(
   index?: ArrayLike<number> | WebGLBuffer,
   indexInfo?: { n: number; type: number },
 ): Mesh {
-  const bufs: Record<number, WebGLBuffer> = {};
+  const buffers: Record<number, WebGLBuffer> = {};
   for (const location in attrs) {
     const { data } = attrs[location]!;
-    bufs[location] = ArrayBuffer.isView(data) ? buffer(data) : data;
+    buffers[location] = ArrayBuffer.isView(data) ? buffer(data) : data;
   }
   const vao = gl.createVertexArray()!;
   gl.bindVertexArray(vao);
-  for (const location in attrs) defineAttribute(Number(location), attrs[location]!, bufs[location]!);
-  let n = 0;
+  for (const location in attrs) defineAttribute(Number(location), attrs[location]!, buffers[location]!);
+  let indexCount = 0;
   let type: number = gl.UNSIGNED_SHORT;
   if (index && 'length' in index) {
     const created = createIndexBuffer(index);
-    bufs[INDEX_BUFFER] = created.indexBuffer;
-    n = index.length;
+    buffers[INDEX_BUFFER] = created.indexBuffer;
+    indexCount = index.length;
     type = created.type;
   } else if (index && indexInfo) {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index as WebGLBuffer);
-    n = indexInfo.n;
+    indexCount = indexInfo.n;
     type = indexInfo.type;
   }
   gl.bindVertexArray(null);
-  return { vao, n, type, bufs };
+  return { vao, indexCount, type, buffers };
 }
 
 /** Draws the triangles of a mesh; `start` and `count` select a range of its indexes. */
-export function drawMesh(m: Mesh, instances = 0, start = 0, count = m.n) {
+export function drawMesh(m: Mesh, instances = 0, start = 0, count = m.indexCount) {
   if (!count) return;
   gl.bindVertexArray(m.vao);
   const byteOffset = start * (m.type === gl.UNSIGNED_INT ? 4 : 2);

@@ -89,7 +89,7 @@ interface CreatureShot {
 /** The nearest creature of a kind, by default diagonally from the front. */
 export function creatureView(game: any, seconds: number, shot: CreatureShot): View | null {
   const { kind, distance, height, targetHeight = 0, fov = 0.62, angle = 0.75, turnRate = 0 } = shot;
-  const player = game.pred.view;
+  const player = game.predictor.view;
   let nearest: any = null;
   let nearestDistance = 1e9;
   for (const [id, remote] of game.net.remotes) {

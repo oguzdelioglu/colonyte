@@ -3,7 +3,7 @@ import { clamp } from '../rng.ts';
 import type { World } from '../world.ts';
 import { COMB, COMB_BOTTOM, HIVE, LANDING_BOARD, LIP } from './landmarks.ts';
 import { box, boxDistance, carve, dish, smoothUnion } from './sdf.ts';
-import { FAR, Hit, Surf } from './surfaces.ts';
+import { FAR, Hit, Surface } from './surfaces.ts';
 import { oakRadius } from './trees.ts';
 
 /** Half size of the box around the tree. */
@@ -83,7 +83,7 @@ export function addHiveTree(world: World) {
   const groundY = hollowY - HIVE.chamberY;
   const boardNormal = { nx: 0, ny: 0.995, nz: 0.1 };
   const board = dish(
-    Surf.fungus,
+    Surface.fungus,
     LANDING_BOARD_REF,
     {
       cx: HIVE.x,
@@ -97,18 +97,18 @@ export function addHiveTree(world: World) {
     { type: 'fungus', n: [boardNormal.nx, boardNormal.ny, boardNormal.nz] },
   );
 
-  world.shelfShare = (x, y, z) => {
+  world.landingBoardShare = (x, y, z) => {
     const dx = x - HIVE.x;
     const dy = y - hollowY;
     const dz = z - HIVE.z;
     if (!isNearMouth(dx, dy, dz)) return 0;
     barkDistance(dx, dy, dz, true, trunk);
-    board.sd(x, y, z, part);
+    board.distance(x, y, z, part);
     return clamp(0.5 + (0.5 * (trunk.d - part.d)) / LANDING_BOARD.join);
   };
 
   world.add({
-    tag: Surf.oak,
+    tag: Surface.oak,
     ref: 0,
     x0: HIVE.x - TREE_EXTENT,
     x1: HIVE.x + TREE_EXTENT,
@@ -117,21 +117,21 @@ export function addHiveTree(world: World) {
     z0: HIVE.z - TREE_EXTENT,
     z1: HIVE.z + TREE_EXTENT,
     draw: { type: 'oak' },
-    sd(x, y, z, out) {
+    distance(x, y, z, out) {
       const dx = x - HIVE.x;
       const dy = y - hollowY;
       const dz = z - HIVE.z;
       const nearMouth = isNearMouth(dx, dy, dz);
       barkDistance(dx, dy, dz, nearMouth, out);
-      out.tag = Surf.oak;
+      out.tag = Surface.oak;
       if ((out.d > 1 && !nearMouth) || Math.abs(dy) > HOLLOW_EXTENT) return;
       if (nearMouth) {
-        board.sd(x, y, z, part);
-        if (part.d < out.d) out.tag = Surf.fungus;
+        board.distance(x, y, z, part);
+        if (part.d < out.d) out.tag = Surface.fungus;
         smoothUnion(out, part, LANDING_BOARD.join);
       }
       cavityDistance(dx, dy, dz, cavity);
-      if (-cavity.d > out.d) out.tag = Surf.hive;
+      if (-cavity.d > out.d) out.tag = Surface.hive;
       carve(out, cavity, HOLLOW_EDGE);
     },
   });
@@ -139,7 +139,7 @@ export function addHiveTree(world: World) {
   // Only for drawing: the collision with the board is part of the trunk.
   world.add({
     ...board,
-    sd(_x, _y, _z, out) {
+    distance(_x, _y, _z, out) {
       out.d = FAR;
     },
   });
@@ -158,7 +158,7 @@ function addCombs(world: World) {
       yaw: 0,
       round: 0.35,
     };
-    world.add(box(Surf.comb, comb, measures, { type: 'comb' }));
+    world.add(box(Surface.comb, comb, measures, { type: 'comb' }));
   }
 }
 
@@ -181,6 +181,6 @@ function addFungi(world: World, groundY: number) {
       curve: -0.05,
       halfThickness: 0.8,
     };
-    world.add(dish(Surf.fungus, FUNGUS_REF, measures, { type: 'fungus', n: [nx, ny, nz] }));
+    world.add(dish(Surface.fungus, FUNGUS_REF, measures, { type: 'fungus', n: [nx, ny, nz] }));
   }
 }

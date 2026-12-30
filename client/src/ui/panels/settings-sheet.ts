@@ -1,6 +1,6 @@
 // The settings window: a bar with tabs, the rows of the open tab, and a button that restores its defaults.
 import { t } from '../../i18n/index.ts';
-import { h, icon, show } from '../dom.ts';
+import { createElement, icon, setVisible } from '../dom.ts';
 import { reset, settings } from '../store.ts';
 import { cancelKeyBinding } from './key-binder.ts';
 import { createSettingsPage, TABS, type Tab } from './settings-pages.ts';
@@ -32,11 +32,11 @@ function tabForKey(key: string): Tab | null {
 
 function createReloadBox(): HTMLElement {
   const reload = () => location.reload();
-  return h(
+  return createElement(
     'div',
     'reload',
     {},
-    h('p', '', {}, t('settings.qualityNote')),
+    createElement('p', '', {}, t('settings.qualityNote')),
     actionButton('reset', 'settings.reload', reload),
   );
 }
@@ -48,13 +48,13 @@ function createReloadBox(): HTMLElement {
 export function settingsSheet(onClose: () => void = () => {}, live = false) {
   const page = document.documentElement;
   let reloadBox = createReloadBox();
-  const updateReloadBox = () => show(reloadBox, needsReload());
+  const updateReloadBox = () => setVisible(reloadBox, needsReload());
 
   const build = () => {
     cancelKeyBinding();
     reloadBox = createReloadBox();
-    const rows = h('div', 'sbody', { role: 'tabpanel' });
-    const tabBar = h('div', 'tabs', { role: 'tablist' });
+    const rows = createElement('div', 'sbody', { role: 'tabpanel' });
+    const tabBar = createElement('div', 'tabs', { role: 'tablist' });
 
     const markTab = (button: HTMLElement, isOpen: boolean, focus: boolean) => {
       button.setAttribute('aria-selected', String(isOpen));
@@ -87,7 +87,7 @@ export function settingsSheet(onClose: () => void = () => {}, live = false) {
 
     for (const { name, icon: symbol, label } of TABS) {
       const attributes = { type: 'button', role: 'tab', 'data-k': name, onclick: () => open(name), onkeydown };
-      tabBar.append(h('button', 'tab', attributes, icon(symbol), h('span', '', {}, t(label))));
+      tabBar.append(createElement('button', 'tab', attributes, icon(symbol), createElement('span', '', {}, t(label))));
     }
     open(openTab);
     updateReloadBox();
@@ -96,7 +96,7 @@ export function settingsSheet(onClose: () => void = () => {}, live = false) {
       tabBar,
       rows,
       reloadBox,
-      h('div', 'sfoot', {}, actionButton('reset', 'settings.reset', restoreDefaults), backButton()),
+      createElement('div', 'sfoot', {}, actionButton('reset', 'settings.reset', restoreDefaults), backButton()),
     ];
   };
 

@@ -1,9 +1,9 @@
 // The waggle dance tells the others where food is: the direction relative to the sun, and the distance by its duration.
 import { Act, Mode } from '../../shared/actions.ts';
-import { Btn } from '../../shared/constants.ts';
+import { Button } from '../../shared/constants.ts';
 import { DANCE } from '../../shared/move.ts';
 import { bearing, sunDir } from '../../shared/seasons.ts';
-import { COMB, COMB_BOTTOM, HIVE, Surf } from '../../shared/world.ts';
+import { COMB, COMB_BOTTOM, HIVE, Surface } from '../../shared/world.ts';
 import type { Entity, Site } from '../entity.ts';
 import type { Game } from '../game.ts';
 
@@ -21,7 +21,7 @@ const MIN_DANCE_SECONDS = 0.6;
 /** During a dance the velocity of the body holds other values: vx the angle to the sun, vy the time, vz the length of a run. */
 export function startDance(game: Game, entity: Entity) {
   const { body, site } = entity;
-  if (!site || body.tag !== Surf.comb || body.mode !== Mode.walk || Math.abs(body.nx) < 0.8) {
+  if (!site || body.tag !== Surface.comb || body.mode !== Mode.walk || Math.abs(body.nx) < 0.8) {
     entity.client?.notify('nodance', entity);
     return;
   }
@@ -73,7 +73,7 @@ export function continueDance(game: Game, entity: Entity) {
 }
 
 function wantsToStop(entity: Entity): boolean {
-  if (entity.hp <= 0 || entity.pressed(Btn.dance) || entity.pressed(Btn.up)) return true;
+  if (entity.hp <= 0 || entity.pressed(Button.dance) || entity.pressed(Button.up)) return true;
   if (!entity.client) return false;
   const { wx, wy, wz } = entity.input;
   return Math.hypot(wx, wy, wz) > 0.6 && entity.body.vy > MIN_DANCE_SECONDS;
@@ -112,5 +112,5 @@ const canWatch = (dancer: Entity, other: Entity) =>
   other !== dancer &&
   other.isBee &&
   other.isOnFeet &&
-  other.body.tag === Surf.comb &&
+  other.body.tag === Surface.comb &&
   other.body.nx * dancer.body.nx >= 0.5;

@@ -1,9 +1,9 @@
-import { h } from '../dom.ts';
+import { createElement } from '../dom.ts';
 import { sheetElement } from './sheet.ts';
 
 /** Copies by selecting a hidden field. Works without the clipboard interface. */
 function copyFromField(value: string): boolean {
-  const field = h('input', '', { value, readonly: true });
+  const field = createElement('input', '', { value, readonly: true });
   const focused = document.activeElement as HTMLElement | null;
   field.style.cssText = 'position:fixed;top:0;opacity:0';
   // Outside an open dialog the field could not be selected.

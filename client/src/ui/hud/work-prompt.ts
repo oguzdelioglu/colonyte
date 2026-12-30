@@ -1,12 +1,12 @@
 // What the work key does right now: the label, the ring that fills while the key is held, and for timed work the bright
 // zone in which to let go.
 import { Hint, Mode } from '../../../../shared/actions.ts';
-import { Btn, DT } from '../../../../shared/constants.ts';
+import { Button, DT } from '../../../../shared/constants.ts';
 import type { SelfState } from '../../../../shared/protocol.ts';
 import { FLOWERS } from '../../../../shared/world.ts';
 import { clamp } from '../../engine/math.ts';
 import { flowerName, t, workLabel } from '../../i18n/index.ts';
-import { HEX, h, hexSvg, html, keycap, show, text } from '../dom.ts';
+import { createElement, HEXAGON_PATH, hexSvg, keycap, setMarkup, setText, setVisible } from '../dom.ts';
 import type { HudContext } from './context.ts';
 import type { Tips } from './tips.ts';
 
@@ -17,7 +17,7 @@ const SLOW_PRESSES_BEFORE_TIP = 3;
 /** Closer than this a landing place is offered. */
 const LANDING_DISTANCE = 34;
 
-const RING = `<path class="a" d="${HEX}"/><path class="z" pathLength="1" d="${HEX}"/><path class="p" pathLength="1" d="${HEX}"/>`;
+const RING = `<path class="a" d="${HEXAGON_PATH}"/><path class="z" pathLength="1" d="${HEXAGON_PATH}"/><path class="p" pathLength="1" d="${HEXAGON_PATH}"/>`;
 
 function gradeText(grade: number, series: number): string {
   if (grade === GRADE.fine) return `${t('actions.gradeFine')}${series > 1 ? ` ×${series}` : ''}`;
@@ -52,13 +52,13 @@ export class WorkPrompt {
   }
 
   build() {
-    this.key = h('b');
-    this.label = h('span', 'sh');
-    this.ring = h('span', 'ring');
+    this.key = createElement('b');
+    this.label = createElement('span', 'sh');
+    this.ring = createElement('span', 'ring');
     this.ring.innerHTML = hexSvg(RING);
     this.ring.append(this.key);
-    this.grade = h('b', 'grade sh', { role: 'status' });
-    this.root = h('div', 'prompt', {}, this.ring, this.label);
+    this.grade = createElement('b', 'grade sh', { role: 'status' });
+    this.root = createElement('div', 'prompt', {}, this.ring, this.label);
   }
 
   /** The server graded a timed press. `series`: well timed presses in a row. */
@@ -66,7 +66,7 @@ export class WorkPrompt {
     if (grade === GRADE.slow) this.slowPresses++;
     else if (grade === GRADE.fine) this.slowPresses = 0;
     if (grade === GRADE.fine) this.context.cue('fine');
-    text(this.grade, gradeText(grade, series));
+    setText(this.grade, gradeText(grade, series));
     this.grade.className = 'grade sh';
     // Reading the layout restarts the animation.
     void this.grade.offsetWidth;
@@ -87,10 +87,10 @@ export class WorkPrompt {
     else if (this.canLand) label = this.landingLabel();
     const progress = hasWork ? this.progressOf(self) : 0;
 
-    const isHeld = !!(this.context.game.input.btn & Btn.use);
-    const isTimed = !!label && self.sweet > 0;
-    const isInZone = isTimed && isHeld && progress >= self.sweet && progress <= self.sweet + self.wide;
-    const isSpent = !!label && !!self.spent;
+    const isHeld = !!(this.context.game.input.buttons & Button.use);
+    const isTimed = !!label && self.zoneStart > 0;
+    const isInZone = isTimed && isHeld && progress >= self.zoneStart && progress <= self.zoneStart + self.zoneWidth;
+    const isSpent = !!label && !!self.mustRelease;
     if (isInZone && !this.isInZone) this.context.cue('zone');
     this.isInZone = isInZone;
     if (isInZone) label = t('actions.releaseNow');
@@ -101,13 +101,13 @@ export class WorkPrompt {
     this.root.classList.toggle('now', isInZone);
     this.root.classList.toggle('spent', isSpent);
     if (isTimed) {
-      this.ring.style.setProperty('--z', self.sweet.toFixed(3));
-      this.ring.style.setProperty('--w', self.wide.toFixed(3));
+      this.ring.style.setProperty('--z', self.zoneStart.toFixed(3));
+      this.ring.style.setProperty('--w', self.zoneWidth.toFixed(3));
     }
-    show(this.root, !!label);
+    setVisible(this.root, !!label);
     if (label) {
-      html(this.key, keycap('use'));
-      text(this.label, label);
+      setMarkup(this.key, keycap('use'));
+      setText(this.label, label);
       this.ring.style.setProperty('--v', clamp(progress).toFixed(3));
       this.root.classList.toggle('on', isHeld);
     }
@@ -116,27 +116,27 @@ export class WorkPrompt {
 
   private isLandingNear(): boolean {
     const { spot, busy } = this.context.game.assist;
-    return !!spot && (spot.d < LANDING_DISTANCE || busy === 'land');
+    return !!spot && (spot.distance < LANDING_DISTANCE || busy === 'land');
   }
 
   private landingLabel(): string {
     const { assist, world } = this.context.game;
     const flowerId = assist.spot!.id;
     if (flowerId < 0) return t('actions.land');
-    const species = FLOWERS[world.flowers[flowerId]!.sp];
+    const species = FLOWERS[world.flowers[flowerId]!.species];
     return species ? t('actions.landOn', { flower: flowerName(species.key) }) : t('actions.land');
   }
 
   /** Name of the bee that the work is about. */
   private nameOfOther(self: SelfState): string {
-    return this.context.game.net.remotes.get(self.hintRef)?.net.name ?? '';
+    return this.context.game.net.remotes.get(self.hintTarget)?.net.name ?? '';
   }
 
   /** The last progress from the server plus what the inputs still on their way will add. */
   private progressOf(self: SelfState): number {
-    if (!self.pace) return self.prog;
+    if (!self.pace) return self.workProgress;
     let heldTicks = 0;
-    for (const input of this.context.game.pred.pending) if (input.btn & Btn.use) heldTicks++;
-    return Math.min(1, self.prog + self.pace * heldTicks * DT);
+    for (const input of this.context.game.predictor.pending) if (input.btn & Button.use) heldTicks++;
+    return Math.min(1, self.workProgress + self.pace * heldTicks * DT);
   }
 }

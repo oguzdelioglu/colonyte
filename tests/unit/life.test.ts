@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Role } from '../../server/bots.ts';
 import { Mode } from '../../shared/actions.ts';
-import { BEE_DAY_S, Btn, JOBS, LIFE_DAYS } from '../../shared/constants.ts';
+import { BEE_DAY_S, Button, JOBS, LIFE_DAYS } from '../../shared/constants.ts';
 import { advance, createGame, Player } from './helpers.ts';
 
 /** The work a real worker bee does at this age, in days. */
@@ -21,7 +21,7 @@ test('a full life from cocoon to old age', () => {
   game.sky.force = null;
   const player = new Player(game).join({ name: 'Methuselah' });
   const bee = player.entity;
-  player.input.btn = Btn.use;
+  player.input.btn = Button.use;
   advance(game, 9, [player], () => bee.body.mode === Mode.walk);
 
   let role: Role | '' = '';

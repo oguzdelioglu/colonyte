@@ -6,7 +6,7 @@ import { Flag, type SelfState } from '../../../../shared/protocol.ts';
 import { clamp } from '../../engine/math.ts';
 import type { Aim } from '../../game/threat.ts';
 import { t } from '../../i18n/index.ts';
-import { HEX, h, hexSvg, html, keycap, show } from '../dom.ts';
+import { createElement, HEXAGON_PATH, hexSvg, keycap, setMarkup, setVisible } from '../dom.ts';
 import { hasFlag } from '../player-state.ts';
 import type { HudContext } from './context.ts';
 
@@ -29,10 +29,10 @@ export class EvadeWarning {
   }
 
   build() {
-    this.label = h('b', 'sh');
-    this.ring = h('span', 'er');
-    this.ring.innerHTML = hexSvg(`<path class="o" d="${HEX}"/><path class="c" d="${HEX}"/>`);
-    this.root = h('div', 'evade', {}, this.ring, this.label);
+    this.label = createElement('b', 'sh');
+    this.ring = createElement('span', 'er');
+    this.ring.innerHTML = hexSvg(`<path class="o" d="${HEXAGON_PATH}"/><path class="c" d="${HEXAGON_PATH}"/>`);
+    this.root = createElement('div', 'evade', {}, this.ring, this.label);
   }
 
   praiseDodge() {
@@ -48,7 +48,7 @@ export class EvadeWarning {
     const canAct = self.hp > 0 && self.mode !== Mode.held;
     if (this.dodgedFor > 0) this.dodgedFor -= dt;
     const isVisible = canAct && (!!aim || this.dodgedFor > 0);
-    show(this.root, isVisible);
+    setVisible(this.root, isVisible);
     this.context.root.classList.toggle('aiming', !!aim && isVisible);
     if (!isVisible) return;
     this.moveToBee();
@@ -58,12 +58,12 @@ export class EvadeWarning {
 
   private showPraise() {
     this.root.className = 'evade slip';
-    html(this.label, t('play.dodged'));
+    setMarkup(this.label, t('play.dodged'));
   }
 
   private moveToBee() {
     const { game } = this.context;
-    const bee = game.pred.view;
+    const bee = game.predictor.view;
     const point = game.project(bee.x, bee.y, bee.z);
     const x = point ? point[0] : game.view.w / 2;
     const y = point ? point[1] : game.view.h * 0.55;
@@ -71,11 +71,11 @@ export class EvadeWarning {
   }
 
   private showAttack(aim: Aim, self: SelfState) {
-    const progress = clamp(aim.t / aim.s);
-    const secondsLeft = aim.s - aim.t;
-    const canDash = hasFlag(self, Flag.dash) && this.context.game.pred.body.dash <= 0;
+    const progress = clamp(aim.elapsed / aim.seconds);
+    const secondsLeft = aim.seconds - aim.elapsed;
+    const canDash = hasFlag(self, Flag.dash) && this.context.game.predictor.body.dash <= 0;
     this.root.className = `evade${secondsLeft < DASH.safe ? ' now' : ''}${canDash ? '' : ' no'}`;
     this.ring.style.setProperty('--z', (START_SCALE - SCALE_RANGE * progress).toFixed(3));
-    html(this.label, canDash ? `${keycap('dash')} ${t('actions.evade')}` : t('actions.getAway'));
+    setMarkup(this.label, canDash ? `${keycap('dash')} ${t('actions.evade')}` : t('actions.getAway'));
   }
 }

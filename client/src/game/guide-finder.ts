@@ -2,7 +2,7 @@
 
 import { Mode } from '../../../shared/actions.ts';
 import type { Body } from '../../../shared/move.ts';
-import { CELLS_PER_SIDE, FLOWERS, NEST, type Resin, Surf, type World } from '../../../shared/world.ts';
+import { CELLS_PER_SIDE, FLOWERS, NEST, type Resin, Surface, type World } from '../../../shared/world.ts';
 import type { Net, Remote, Sample } from '../net/net.ts';
 
 export type Vec3 = [number, number, number];
@@ -20,7 +20,8 @@ const KEEP_TARGET_FACTOR = 0.6;
 const MARKER_HEIGHT = 0.6;
 const FAR_AWAY = 1e9;
 
-export const latestSample = (remote: Remote | undefined): Sample | undefined => remote?.buf[remote.buf.length - 1];
+export const latestSample = (remote: Remote | undefined): Sample | undefined =>
+  remote?.samples[remote.samples.length - 1];
 
 /** Point just above the back of a bee or an animal. */
 export const aboveBack = (place: Sample): Vec3 => [
@@ -47,7 +48,7 @@ export class Finder {
   /** The nearest cell with a value above 0; a higher value is worth a longer way. Returns -1 when there is none. */
   cell(body: Body, rate: (cell: number, id: number) => number): number {
     const { comb } = this.net;
-    const isOnComb = body.tag === Surf.comb && body.mode !== Mode.fly;
+    const isOnComb = body.tag === Surface.comb && body.mode !== Mode.fly;
     const currentSide = isOnComb ? body.ref * 2 + (body.nx > 0 ? 1 : 0) : -1;
     let best = -1;
     let lowestCost = FAR_AWAY;
@@ -78,10 +79,10 @@ export class Finder {
     let best = -1;
     let lowestCost = FAR_AWAY;
     for (const flower of this.world.flowers) {
-      const level = this.flowerLevel(flower.id, flower.sp, food);
-      const isInReach = this.world.open[flower.sp] && !(flower.y > MAX_FLOWER_HEIGHT);
-      if (level < MIN_FLOWER_LEVEL || !isInReach || skip(flower.id, flower.sp)) continue;
-      const richness = food === 'any' ? 1 : 1.25 - 0.25 * Math.min(1.5, FLOWERS[flower.sp]![food]);
+      const level = this.flowerLevel(flower.id, flower.species, food);
+      const isInReach = this.world.open[flower.species] && !(flower.y > MAX_FLOWER_HEIGHT);
+      if (level < MIN_FLOWER_LEVEL || !isInReach || skip(flower.id, flower.species)) continue;
+      const richness = food === 'any' ? 1 : 1.25 - 0.25 * Math.min(1.5, FLOWERS[flower.species]![food]);
       const cost =
         Math.hypot(flower.x - body.x, flower.y - body.y, flower.z - body.z) *
         richness *

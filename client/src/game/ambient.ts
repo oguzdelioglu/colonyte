@@ -4,7 +4,7 @@
 import { Act, Mode } from '../../../shared/actions.ts';
 import { MOVE } from '../../../shared/constants.ts';
 import { COMB, COMB_BOTTOM, HIVE, type World } from '../../../shared/world.ts';
-import { type Actor, type Crew, SP } from '../bee/crew.ts';
+import { type Actor, type Crew, SPECIES } from '../bee/crew.ts';
 import { clamp, damp, smooth, TAU } from '../engine/math.ts';
 
 interface Point {
@@ -89,12 +89,12 @@ export class Ambient {
     this.crew = crew;
     this.world = world;
     for (let i = 0; i < walkers; i++) {
-      const actor = crew.actor(SP.bee, 900 + i * 1.37);
+      const actor = crew.actor(SPECIES.bee, 900 + i * 1.37);
       actor.input.age = random() ** 2 * 0.7;
       this.walkers.push(newWalker(actor));
     }
     for (let i = 0; i < flyers; i++) {
-      const actor = crew.actor(SP.bee, 700 + i * 2.11);
+      const actor = crew.actor(SPECIES.bee, 700 + i * 2.11);
       actor.input.age = 0.4 + random() * 0.5;
       this.flyers.push({
         actor,
@@ -136,7 +136,7 @@ export class Ambient {
   }
 
   private isBuilt(comb: Uint8Array, side: number, y: number, z: number) {
-    const cell = this.world.cellAt(side >> 1, facing(side), y, z);
+    const cell = this.world.nearestCell(side >> 1, facing(side), y, z);
     return cell >= 0 && (comb[cell]! & 15) !== 0;
   }
 
@@ -212,7 +212,7 @@ export class Ambient {
     input.act = Math.hypot(walker.velocityY, walker.velocityZ) > 0.5 ? 0 : walker.act;
     input.actT = walker.actTime;
     input.inside = 1;
-    input.ttc = 0;
+    input.secondsToLanding = 0;
     const surfaceX = x - normalX * stand;
     this.crew.add(walker.actor, dt, time, (_x, y, z, out) => {
       out[0] = surfaceX;
@@ -295,7 +295,7 @@ export class Ambient {
     input.fx = vx / horizontalSpeed;
     input.fy = 0;
     input.fz = vz / horizontalSpeed;
-    input.ttc = 9;
+    input.secondsToLanding = 9;
     input.inside = 0;
     this.crew.add(flyer.actor, dt, time, null);
   }

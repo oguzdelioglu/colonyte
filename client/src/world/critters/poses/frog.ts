@@ -60,7 +60,7 @@ function direction(p: Poser, jumpDistance: number): Point {
 
 /** How far the tongue is out: 0 … 1 … 0. */
 function tongueStroke(p: Poser): number {
-  const t = p.state.act === Act.bite ? clamp(p.state.actT / TONGUE_TIME) : 1;
+  const t = p.state.act === Act.bite ? clamp(p.state.actionTime / TONGUE_TIME) : 1;
   return t < 1 ? Math.sin(Math.PI * t ** 0.7) : 0;
 }
 

@@ -1,7 +1,7 @@
 // Work with another bee: rescuing, feeding, grooming, asking for food and looking after the queen.
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Kind } from '../../shared/constants.ts';
-import { Surf } from '../../shared/world.ts';
+import { Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { offerCombWork } from './comb-choice.ts';
@@ -101,7 +101,7 @@ export function offerSocialWork(game: Game, entity: Entity): boolean {
   }
   if (!best) return false;
   const canWait = bestHint === Hint.ask && bestScore < URGENT_SCORE && entity.duty?.k !== 'ask';
-  if (canWait && body.tag === Surf.comb) {
+  if (canWait && body.tag === Surface.comb) {
     offerCombWork(game, entity);
     if (isRealWork(entity.hint)) return true;
   }

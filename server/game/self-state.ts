@@ -2,7 +2,7 @@ import { Mode } from '../../shared/actions.ts';
 import { DOWN_S } from '../../shared/constants.ts';
 import { Flag, type SelfState } from '../../shared/protocol.ts';
 import { clamp } from '../../shared/rng.ts';
-import { Surf } from '../../shared/world.ts';
+import { Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 
@@ -13,7 +13,7 @@ const MAX_ACTION_AGE = 16;
 
 function flagsOf(game: Game, entity: Entity): number {
   const { body } = entity;
-  const isDanceReady = entity.site && body.tag === Surf.comb && body.mode === Mode.walk;
+  const isDanceReady = entity.site && body.tag === Surface.comb && body.mode === Mode.walk;
   const hasAlarm = game.combat.alarms.some((alarm) => game.time - alarm.t < ALARM_SECONDS);
   return (
     (entity.canFly ? Flag.canFly : 0) |
@@ -57,13 +57,13 @@ export function describeSelf(game: Game, entity: Entity): SelfState {
     wet: entity.wet,
     age: entity.age,
     hint: entity.hint,
-    hintRef: entity.hintTarget,
+    hintTarget: entity.hintTarget,
     // wounded, the ring shows the time that is left
-    prog: entity.hp <= 0 ? clamp(entity.downSeconds / DOWN_S) : entity.workProgress,
-    sweet: entity.zoneStart,
-    wide: entity.zoneWidth,
+    workProgress: entity.hp <= 0 ? clamp(entity.downSeconds / DOWN_S) : entity.workProgress,
+    zoneStart: entity.zoneStart,
+    zoneWidth: entity.zoneWidth,
     pace: entity.pace,
-    spent: entity.mustRelease ? 1 : 0,
+    mustRelease: entity.mustRelease ? 1 : 0,
     meter: entity.meter,
     clingers: entity.clingers.size,
   };

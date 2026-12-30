@@ -3,7 +3,7 @@ import { type Rng, TAU } from '../rng.ts';
 import type { World } from '../world.ts';
 import { distanceTo, GARDEN, HIVE, NEST, POND } from './landmarks.ts';
 import { capsule, ellipsoid } from './sdf.ts';
-import { Surf } from './surfaces.ts';
+import { Surface } from './surfaces.ts';
 
 /** Meaning of `ref` on a stone. */
 const DRY_STONE_REF = 0;
@@ -23,7 +23,7 @@ function addStone(world: World, x: number, z: number, radius: number, random: Rn
   const cy = world.height(x, z) + ry * random.range(0.05, 0.4);
   const rz = radius * random.range(0.7, 1);
   const yaw = random.range(0, TAU);
-  world.add(ellipsoid(Surf.stone, ref, { cx: x, cy, cz: z, rx: radius, ry, rz, yaw }));
+  world.add(ellipsoid(Surface.stone, ref, { cx: x, cy, cz: z, rx: radius, ry, rz, yaw }));
 }
 
 function addStoneGroups(world: World, random: Rng) {
@@ -70,7 +70,7 @@ function addFallenLogs(world: World, random: Rng) {
     const bz = az + Math.sin(direction) * length;
     const ay = world.height(ax, az) + radius * 0.6;
     const by = world.height(bx, bz) + radius * 0.6;
-    world.add(capsule(Surf.wood, LOG_REF, { ax, ay, az, bx, by, bz, ra: radius, rb: radius * 0.8 }));
+    world.add(capsule(Surface.wood, LOG_REF, { ax, ay, az, bx, by, bz, ra: radius, rb: radius * 0.8 }));
   }
 }
 
@@ -94,7 +94,7 @@ function addMushroom(world: World, x: number, z: number, height: number, radius:
   const capY = ground + height;
   world.add(
     capsule(
-      Surf.shroom,
+      Surface.shroom,
       ref,
       { ax: x, ay: ground - 1, az: z, bx: x, by: capY, bz: z, ra: radius * 0.24, rb: radius * 0.18 },
       { type: 'shroomstem', cx: x, cy: ground, cz: z, h: height, r: radius },
@@ -102,7 +102,7 @@ function addMushroom(world: World, x: number, z: number, height: number, radius:
   );
   world.add(
     ellipsoid(
-      Surf.shroom,
+      Surface.shroom,
       ref,
       { cx: x, cy: capY, cz: z, rx: radius, ry: radius * 0.55, rz: radius, yaw: 0 },
       { type: 'shroomcap', cx: x, cy: capY, cz: z, r: radius, seed },

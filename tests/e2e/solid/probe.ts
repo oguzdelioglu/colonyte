@@ -43,7 +43,7 @@ export async function installProbe({ width, height }: PictureSize) {
   const MAX_CHANGED_PIXELS = 60;
   const MAX_EXAMPLES = 5;
 
-  const { world, scene, crew, pred, pipe } = game;
+  const { world, scene, crew, predictor, pipeline } = game;
   const camera = game.cam.cam;
   // The renderer of the page itself: the variable keeps bundlers and type checkers from resolving the address.
   const load = (address: string) => import(/* @vite-ignore */ address);
@@ -102,10 +102,10 @@ void main() {
 
   /** Draws one frame as if the player were at the camera, because the light and the culling depend on that place. */
   const drawFrame = () => {
-    const player = pred.view;
+    const player = predictor.view;
     const { x, y, z } = player;
     [player.x, player.y, player.z] = eye;
-    pred.ready = false;
+    predictor.ready = false;
     game.frame(0.0001);
     player.x = x;
     player.y = y;
@@ -113,7 +113,7 @@ void main() {
   };
 
   const readDepthPicture = () => {
-    depthProgram.set({ uDepth: pipe.hdr.depth, uPlanes: [camera.near, camera.far] });
+    depthProgram.set({ uDepth: pipeline.hdr.depth, uPlanes: [camera.near, camera.far] });
     fullscreen(depthProgram, depthPicture);
     gl.bindFramebuffer(gl.FRAMEBUFFER, depthPicture.fbo);
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);

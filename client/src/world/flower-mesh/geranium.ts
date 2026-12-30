@@ -1,4 +1,4 @@
-import { clamp, smooth, TAU } from '../../../../shared/rng.ts';
+import { clamp, smoothStep, TAU } from '../../../../shared/rng.ts';
 import { Part, type Point } from './builder.ts';
 import { GREEN, mixColors, scaleColor } from './colors.ts';
 import { type HeadFrame, headFrame, type Plant, spiralAngle } from './plant.ts';
@@ -65,7 +65,7 @@ function addBlossom(plant: Plant, frame: HeadFrame, distance: number) {
     part: Part.green,
   });
   // blossoms deeper in the head are darker
-  const brightness = 0.5 + 0.55 * smooth(0.7, 0.9, distance);
+  const brightness = 0.5 + 0.55 * smoothStep(0.7, 0.9, distance);
   for (let petal = 0; petal < PETALS_PER_BLOSSOM; petal++)
     addPetal(plant, frame, center, (petal / PETALS_PER_BLOSSOM) * TAU + turn, brightness);
   if (!plant.isNear) return;
@@ -106,7 +106,7 @@ function addPetal(plant: Plant, { out, side, up }: HeadFrame, center: Point, ang
     },
     color: (u, v) =>
       scaleColor(
-        mixColors([0.5, 0.12, 0.15], plant.spec.color, smooth(0, 0.3, v)),
+        mixColors([0.5, 0.12, 0.15], plant.spec.color, smoothStep(0, 0.3, v)),
         brightness * (0.86 + 0.2 * Math.cos((u - 0.5) * 9)),
       ),
     part: Part.petal,

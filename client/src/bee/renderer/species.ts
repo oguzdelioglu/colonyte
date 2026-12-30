@@ -62,7 +62,7 @@ const HAIR_BYTES = HAIR_STRIDE * 4;
 export const dynamicBuffer = (bytes: number) => buffer(bytes, gl.DYNAMIC_DRAW);
 
 /** Uploads data of instances and returns the buffer, which several meshes share. */
-const instanceBuffer = (attribute: Attr) => mesh({ 1: attribute }).bufs[1]!;
+const instanceBuffer = (attribute: Attr) => mesh({ 1: attribute }).buffers[1]!;
 
 function bodyLod(data: MeshData, maxInstances: number): BodyLod {
   const rows = dynamicBuffer(maxInstances * 4);

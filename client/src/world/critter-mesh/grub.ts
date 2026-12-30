@@ -1,5 +1,5 @@
 // Caterpillar, 2.5 cm.
-import { lerp, smooth, vnoise } from '../../../../shared/rng.ts';
+import { lerp, smoothStep, valueNoise } from '../../../../shared/rng.ts';
 import { SIDES } from './helpers.ts';
 import { skinMesh } from './skin-mesh.ts';
 import type { Blob, Model, Paint, Point } from './types.ts';
@@ -46,9 +46,9 @@ function paintBody(p: Point, n: Point, bone: number): Paint {
     return isEye ? [0.01, 0.01, 0.01, 0.1] : [0.32, 0.16, 0.05, 0.25];
   }
   // green, with a light stripe on each side and a dark line on the back
-  const noise = 0.86 + 0.28 * vnoise(p[0] * 9 + 30, p[2] * 9 + 30);
-  const stripe = smooth(0.05, 0.02, Math.abs(z - 0.14)) * smooth(0, 0.4, n[1]);
-  const backLine = smooth(0.04, 0.015, z) * smooth(0.4, 0.8, n[1]);
+  const noise = 0.86 + 0.28 * valueNoise(p[0] * 9 + 30, p[2] * 9 + 30);
+  const stripe = smoothStep(0.05, 0.02, Math.abs(z - 0.14)) * smoothStep(0, 0.4, n[1]);
+  const backLine = smoothStep(0.04, 0.015, z) * smoothStep(0.4, 0.8, n[1]);
   return [
     lerp(0.34, 0.84, stripe) * noise * (1 - 0.6 * backLine),
     lerp(0.58, 0.86, stripe) * noise * (1 - 0.35 * backLine),

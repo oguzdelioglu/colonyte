@@ -1,8 +1,8 @@
 // Flying: steering, dashing, guided landing, swimming on the pond and collisions.
 import { Mode } from '../actions.ts';
-import { Btn, DASH, type MoveSpec, WORLD_HALF } from '../constants.ts';
-import { clamp, lerp, smooth } from '../rng.ts';
-import { Hit, Surf } from '../world/surfaces.ts';
+import { Button, DASH, type MoveSpec, WORLD_HALF } from '../constants.ts';
+import { clamp, lerp, smoothStep } from '../rng.ts';
+import { Hit, Surface } from '../world/surfaces.ts';
 import {
   advance,
   alignHeading,
@@ -31,6 +31,7 @@ const GUIDED_LANDING_REACH = 10;
 
 /** Velocity the flight tends to, and how quickly (1/s). It is reused in every step. */
 const target = { x: 0, y: 0, z: 0, response: 0 };
+const wind = { x: 0, z: 0 };
 const surface = new Hit();
 const landingPlace = new Hit();
 
@@ -69,7 +70,7 @@ export function stepFlight(
   steer(body, spec, input, wish, env, inside);
   if (dashing) keepDashing(body, spec, env);
   keepInsideWorld(body);
-  if (input.btn & Btn.use && body.air > 0.35 && !dashing) guideLanding(body, spec, env);
+  if (input.btn & Button.use && body.air > 0.35 && !dashing) guideLanding(body, spec, env);
 
   const share = 1 - Math.exp(-target.response * dt);
   body.vx += (target.x - body.vx) * share;
@@ -89,17 +90,26 @@ export function stepFlight(
 
 // ---- target velocity ----
 
+/**
+ * Speed at which the wind carries a flying body. It is stronger higher up and does not blow inside the nests.
+ * @param inside how far the body is inside a nest, 0..1
+ */
+export function readWind(body: Body, env: MoveEnv, inside: number, out: { x: number; z: number }) {
+  const share = smoothStep(2, 40, body.y - env.world.height(body.x, body.z)) * (1 - inside);
+  out.x = env.windX * share;
+  out.z = env.windZ * share;
+}
+
 function steer(body: Body, spec: MoveSpec, input: MoveInput, wish: Wish, env: MoveEnv, inside: number) {
-  const outsideSpeed = input.btn & Btn.sprint ? spec.sprint : spec.cruise;
+  const outsideSpeed = input.btn & Button.sprint ? spec.sprint : spec.cruise;
   const speed = lerp(outsideSpeed, spec.hop, inside) * env.speed;
   target.x = wish.x * speed;
   target.y = wish.y * speed * CLIMB_FACTOR;
   target.z = wish.z * speed;
   target.response = spec.accel * (wish.strength > 0.05 ? 1 : 0.85) + inside * 4;
-  // The wind is stronger higher up and does not blow inside the nests.
-  const wind = smooth(2, 40, body.y - env.world.height(body.x, body.z)) * (1 - inside);
-  target.x += env.windX * wind;
-  target.z += env.windZ * wind;
+  readWind(body, env, inside, wind);
+  target.x += wind.x;
+  target.z += wind.z;
   if (!env.canFly) {
     target.y = -SINK_SPEED;
     target.x *= 0.5;
@@ -134,7 +144,7 @@ function guideLanding(body: Body, spec: MoveSpec, env: MoveEnv) {
   let y = -landingPlace.ny;
   let z = -landingPlace.nz;
   let distance = landingPlace.d;
-  if (landingPlace.tag === Surf.flower) {
+  if (landingPlace.tag === Surface.flower) {
     const flower = env.world.flowers[landingPlace.ref]!;
     const { nx, ny, nz } = flower;
     const toX = flower.x + nx * spec.stand - body.x;
@@ -181,7 +191,7 @@ function swim(body: Body, waterY: number, input: MoveInput, wish: Wish, dt: numb
     return;
   }
   body.y = waterY + FLOAT_HEIGHT;
-  const wantsOut = input.btn & Btn.up || wish.y > 0.5;
+  const wantsOut = input.btn & Button.up || wish.y > 0.5;
   if (!wantsOut) {
     body.swim = Math.min(SWIM_S, body.swim + dt * 0.5);
     return;
@@ -217,10 +227,10 @@ function collide(body: Body, spec: MoveSpec, input: MoveInput, wish: Wish, env: 
 }
 
 function wantsToLand(body: Body, input: MoveInput, wish: Wish, env: MoveEnv, speedAway: number): boolean {
-  if (body.air <= 0.3 || input.btn & Btn.up) return false;
-  if (input.btn & Btn.sprint && speedAway < -MAX_LANDING_SPEED) return false;
+  if (body.air <= 0.3 || input.btn & Button.up) return false;
+  if (input.btn & Button.sprint && speedAway < -MAX_LANDING_SPEED) return false;
   if (!env.canFly || wish.strength < 0.1) return true;
-  if (input.btn & (Btn.use | Btn.down | Btn.attack)) return true;
+  if (input.btn & (Button.use | Button.down | Button.attack)) return true;
   const towardSurface = -(wish.x * surface.nx + wish.y * surface.ny + wish.z * surface.nz);
   return towardSurface > 0.12;
 }

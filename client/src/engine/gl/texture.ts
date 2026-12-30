@@ -45,7 +45,7 @@ export function bindTexture(unit: number, target: number, texture: WebGLTexture 
 }
 
 /** Binds a texture for creating or updating it, on a unit of its own: the state for drawing stays as it is. */
-export function editTex(target: number, texture: WebGLTexture) {
+export function bindForEditing(target: number, texture: WebGLTexture) {
   activate(EDIT_UNIT);
   gl.bindTexture(target, texture);
   boundTextures[EDIT_UNIT] = texture;
@@ -97,7 +97,7 @@ const levelCount = (w: number, h: number, options: TexOpt) =>
 export function texture(w: number, h: number, data: ArrayBufferView | null, options: TexOpt = {}): WebGLTexture {
   const internalFormat = options.fmt ?? gl.RGBA8;
   const created = gl.createTexture()!;
-  editTex(gl.TEXTURE_2D, created);
+  bindForEditing(gl.TEXTURE_2D, created);
   gl.texStorage2D(gl.TEXTURE_2D, levelCount(w, h, options), internalFormat, w, h);
   if (data) {
     const [format, type] = pixelFormat(internalFormat);
@@ -122,7 +122,7 @@ export function updateTexture(
   data: ArrayBufferView,
   internalFormat: number,
 ) {
-  editTex(gl.TEXTURE_2D, t);
+  bindForEditing(gl.TEXTURE_2D, t);
   const [format, type] = pixelFormat(internalFormat);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, format, type, data);
@@ -132,7 +132,7 @@ export function updateTexture(
 export function textureArray(w: number, h: number, layers: ArrayBufferView[], options: TexOpt = {}): WebGLTexture {
   const internalFormat = options.fmt ?? gl.RGBA8;
   const created = gl.createTexture()!;
-  editTex(gl.TEXTURE_2D_ARRAY, created);
+  bindForEditing(gl.TEXTURE_2D_ARRAY, created);
   gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levelCount(w, h, options), internalFormat, w, h, layers.length);
   const [format, type] = pixelFormat(internalFormat);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);

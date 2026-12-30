@@ -3,7 +3,7 @@
 /** A count has one byte. */
 const MAX_RUN = 255;
 
-export function rle(data: Uint8Array): Uint8Array {
+export function encodeRuns(data: Uint8Array): Uint8Array {
   const pairs: number[] = [];
   let start = 0;
   while (start < data.length) {
@@ -17,7 +17,7 @@ export function rle(data: Uint8Array): Uint8Array {
 }
 
 /** @param length length of the original data */
-export function unrle(pairs: Uint8Array, length: number): Uint8Array {
+export function decodeRuns(pairs: Uint8Array, length: number): Uint8Array {
   const data = new Uint8Array(length);
   let end = 0;
   for (let i = 0; i + 1 < pairs.length; i += 2) {

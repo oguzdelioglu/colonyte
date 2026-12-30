@@ -7,7 +7,7 @@ import { wrapPi } from '../../client/src/engine/math.ts';
 import { ChaseCam } from '../../client/src/game/camera.ts';
 import { Predictor } from '../../client/src/game/predict.ts';
 import { Mode } from '../../shared/actions.ts';
-import { Btn } from '../../shared/constants.ts';
+import { Button } from '../../shared/constants.ts';
 import type { SelfState } from '../../shared/protocol.ts';
 import { CameraRig, type RigSetup, rootMeanSquare, world } from './camera-rig.ts';
 import { inAir, ON_GROUND, onComb, onHiveTree, SCENES, TIGHT_SCENES } from './camera-scenes.ts';
@@ -58,7 +58,7 @@ test('camera: in straight flight the bee does not tremble on the screen, even wi
   const rig = new CameraRig({})
     .put(...inAir(300, 1200, 120))
     .look(0, 0)
-    .move(1, 0, Btn.sprint)
+    .move(1, 0, Button.sprint)
     .run(3);
   rig.screenPath.length = 0;
   rig.run(4);

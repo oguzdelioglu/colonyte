@@ -1,7 +1,7 @@
 // Fighting: the sting of the bee, the jaws of the hornet, damage and the alarm pheromone.
 // Catching and breaking free is in ./combat/grip.ts, the ball of bees around a hornet in ./combat/ball.ts.
 import { Act, Mode } from '../shared/actions.ts';
-import { BALL, Btn, Kind } from '../shared/constants.ts';
+import { BALL, Button, Kind } from '../shared/constants.ts';
 import { WILD } from '../shared/wild.ts';
 import { clingTo, heatUp, letGo, stayInBall } from './combat/ball.ts';
 import { carryPrey, carryWounded, catchBee, dropCarried, liftWounded, struggle } from './combat/grip.ts';
@@ -76,18 +76,18 @@ export class Combat {
 
   /** For players the attack repeats on its own while the key is held and an opponent is in reach. */
   private wantsToAttack(entity: Entity): boolean {
-    if (entity.pressed(Btn.attack)) return entity.attackCooldown <= 0;
+    if (entity.pressed(Button.attack)) return entity.attackCooldown <= 0;
     return (
       entity.client !== null &&
       entity.attackCooldown <= 0 &&
-      entity.held(Btn.attack) &&
+      entity.held(Button.attack) &&
       findOpponent(this.game, entity) !== null
     );
   }
 
   private fightAsHornet(hornet: Entity, dt: number) {
     if (this.wantsToAttack(hornet)) this.bite(hornet);
-    if (hornet.pressed(Btn.guard)) {
+    if (hornet.pressed(Button.guard)) {
       if (hornet.holding) this.drop(hornet, true);
       else if (hornet.prey <= 0) catchBee(this.game, hornet);
     }
@@ -100,8 +100,8 @@ export class Combat {
       carryWounded(this.game, bee);
       return;
     }
-    if (bee.pressed(Btn.guard) && !bee.bot && liftWounded(this.game, bee)) return;
-    if (bee.held(Btn.guard)) this.guard(bee, dt);
+    if (bee.pressed(Button.guard) && !bee.bot && liftWounded(this.game, bee)) return;
+    if (bee.held(Button.guard)) this.guard(bee, dt);
     else if (bee.act === Act.guard && !bee.bot) bee.setAct(Act.none);
   }
 

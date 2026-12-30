@@ -3,23 +3,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  type NetEnt,
-  octDec,
-  octEnc,
+  decodeRuns,
+  encodeRuns,
+  type NetEntity,
+  packDirection,
   packLook,
-  posD,
-  posQ,
+  packPosition,
   quantInput,
   Reader,
-  readEnt,
+  readEntity,
   readInput,
   readSelf,
-  rle,
   type SelfState,
+  unpackDirection,
   unpackLook,
-  unrle,
+  unpackPosition,
   Writer,
-  writeEnt,
+  writeEntity,
   writeInput,
   writeSelf,
 } from '../../shared/protocol.ts';
@@ -53,17 +53,17 @@ test('delta coding of entities does not add up errors', () => {
   /** Largest allowed error of a coordinate, in quantisation steps. */
   const TOLERANCE = 4;
   const rng = new Rng(4);
-  const known = new Map<number, NetEnt>();
-  let base: NetEnt | undefined;
-  const entity: NetEnt = {
+  const known = new Map<number, NetEntity>();
+  let base: NetEntity | undefined;
+  const entity: NetEntity = {
     id: 7,
     kind: 0,
     // letters outside ASCII take more than one byte
     name: 'Bal Köpüğü',
-    look2: 3,
-    px: posQ(10),
-    py: posQ(50),
-    pz: posQ(-300),
+    looksSeed: 3,
+    px: packPosition(10),
+    py: packPosition(50),
+    pz: packPosition(-300),
     mode: 0,
     act: 0,
     actAge: 0,
@@ -82,9 +82,9 @@ test('delta coding of entities does not add up errors', () => {
   let bytes = 0;
   for (let update = 0; update < UPDATES; update++) {
     const size = moveSize(update);
-    entity.px = posQ(posD(entity.px) + rng.range(-size, size) / 256);
-    entity.py = posQ(posD(entity.py) + rng.range(-size, size) / 256);
-    entity.pz = posQ(posD(entity.pz) + rng.range(-size, size) / 256);
+    entity.px = packPosition(unpackPosition(entity.px) + rng.range(-size, size) / 256);
+    entity.py = packPosition(unpackPosition(entity.py) + rng.range(-size, size) / 256);
+    entity.pz = packPosition(unpackPosition(entity.pz) + rng.range(-size, size) / 256);
     if (update % 9 === 0) {
       entity.mode = rng.int(3);
       entity.act = rng.int(5);
@@ -98,11 +98,11 @@ test('delta coding of entities does not add up errors', () => {
     entity.look = packLook(rng.next(), rng.int(9), rng.next(), 0.5, 0, 0, 0, 0);
 
     const writer = new Writer();
-    const wasWritten = writeEnt(writer, entity, base);
+    const wasWritten = writeEntity(writer, entity, base);
     bytes += writer.n;
     if (!base) base = { ...entity };
     if (!wasWritten) continue;
-    const received = readEnt(new Reader(writer.done()), known)!;
+    const received = readEntity(new Reader(writer.done()), known)!;
     assert.equal(received.name, 'Bal Köpüğü');
     assert.ok(
       Math.abs(received.px - entity.px) <= TOLERANCE &&
@@ -118,11 +118,11 @@ test('delta coding of entities does not add up errors', () => {
 });
 
 test('a packet about an unknown entity does not break the stream', () => {
-  const entity: NetEnt = {
+  const entity: NetEntity = {
     id: 9,
     kind: 0,
     name: 'x',
-    look2: 0,
+    looksSeed: 0,
     px: 5,
     py: 5,
     pz: 5,
@@ -138,10 +138,10 @@ test('a packet about an unknown entity does not break the stream', () => {
   };
   const base = { ...entity, px: 1, look: 0 };
   const writer = new Writer();
-  writeEnt(writer, entity, base);
+  writeEntity(writer, entity, base);
   writer.u8(42);
   const reader = new Reader(writer.done());
-  assert.equal(readEnt(reader, new Map()), null);
+  assert.equal(readEntity(reader, new Map()), null);
   assert.equal(reader.u8(), 42);
 });
 
@@ -185,8 +185,8 @@ test('round trip of the own state', () => {
     wet: 0,
     age: 12.345,
     hint: 3,
-    hintRef: 700,
-    prog: 0.5,
+    hintTarget: 700,
+    workProgress: 0.5,
     meter: 0,
   } as SelfState;
   const writer = new Writer();
@@ -209,7 +209,7 @@ test('appearance, normals and run-length coding', () => {
     [0.6, -0.8, 0],
     [-0.3, 0.2, 0.93],
   ] as const) {
-    const decoded = octDec(...octEnc(x, y, z));
+    const decoded = unpackDirection(...packDirection(x, y, z));
     const length = Math.hypot(x, y, z);
     assert.ok(decoded[0] * x + decoded[1] * y + decoded[2] * z > length * 0.999);
   }
@@ -217,8 +217,8 @@ test('appearance, normals and run-length coding', () => {
   const cells = new Uint8Array(28800);
   cells.fill(3, 100, 9000);
   cells[20000] = 7;
-  const packed = rle(cells);
-  assert.deepEqual(unrle(packed, cells.length), cells);
+  const packed = encodeRuns(cells);
+  assert.deepEqual(decodeRuns(packed, cells.length), cells);
   assert.ok(packed.length < 300);
 });
 

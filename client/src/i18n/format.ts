@@ -7,8 +7,10 @@ const numberFormats = new Map<string, Intl.NumberFormat>();
 const pluralRules = new Map<string, Intl.PluralRules>();
 
 function cached<T>(cache: Map<string, T>, key: string, create: () => T): T {
-  let value = cache.get(key);
-  if (!value) cache.set(key, (value = create()));
+  const known = cache.get(key);
+  if (known) return known;
+  const value = create();
+  cache.set(key, value);
   return value;
 }
 

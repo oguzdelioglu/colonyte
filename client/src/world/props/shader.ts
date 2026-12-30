@@ -1,7 +1,7 @@
 // Shaders of the solid things: one program for all materials, selected per vertex.
 import { ENV, FOG, NOISE, PBR, SHADOW } from '../../engine/light.ts';
 import { WORLD } from '../common/glsl.ts';
-import { Mat } from './material.ts';
+import { Material } from './material.ts';
 import { INTERIOR_LIGHT, PAPER_BROOD } from './shader-interior.ts';
 
 export const PROPS_VERTEX = `
@@ -101,7 +101,7 @@ void main() {
   R = .85;
   // inn: inside the hive, moss: cover, trans: light through thin parts, seam: where two meshes meet
   float inn = 0., moss = 0., trans = 0., seam = 0.;
-  if (vM == ${Mat.oak}) {
+  if (vM == ${Material.oak}) {
     vec3 g = W - uGate;
     // the area around the entrance is a mesh of its own
     if (g.z > -30. && g.z < 14. && length(g.xy) < 14.6 && g.y > -6.2) discard;
@@ -112,7 +112,7 @@ void main() {
       nz(vQ.xy * .012 + .2).g + .45 * smoothstep(70., 0., vQ.y) + .28 * (-N0.z) - .12
     );
     K = 1.15;
-  } else if (vM == ${Mat.gate}) {
+  } else if (vM == ${Material.gate}) {
     // lip and tunnel: bark of the trunk outside, smooth healed bark on the lip, propolis varnish inside
     if (vQ.z > .64) discard;
     seam = smoothstep(.02, .5, vQ.z);
@@ -151,7 +151,7 @@ void main() {
       R = mix(r1, R, q);
     }
     K = 1.;
-  } else if (vM == ${Mat.pine}) {
+  } else if (vM == ${Material.pine}) {
     vec4 a = nz(vQ.xy * vec2(.045, .016)),
       c = nz(vQ.xy * .27);
     float cr = smoothstep(.0, .22, nz(vQ.xy * vec2(.062, .024) + a.rg * .08).b);
@@ -160,11 +160,11 @@ void main() {
       * (.75 + .5 * c.a);
     moss = smoothstep(.62, .8, a.g + .35 * smoothstep(50., 0., vQ.y)) * .7;
     K = 1.2;
-  } else if (vM == ${Mat.limb}) {
+  } else if (vM == ${Material.limb}) {
     vec4 c = nz(vQ.xy * vec2(.12, .03));
     A = mix(vec3(.05, .036, .024), vec3(.15, .112, .078), c.r);
     H = c.r;
-  } else if (vM == ${Mat.plank}) {
+  } else if (vM == ${Material.plank}) {
     vec4 a = nz(vec2(vQ.x * .0065 + vS.x * 7., vQ.y * .16 + vS.x * 3.)),
       b = nz(vec2(vQ.x * .03, vQ.y * .62 + vS.x));
     float gr = a.r * .6 + b.r * .5;
@@ -175,7 +175,7 @@ void main() {
       A = mix(A, pt * (.85 + .2 * b.r), smoothstep(.36, .46, nz(vQ.xy * vec2(.012, .03) + vS.x).g + .12));
     }
     moss = smoothstep(.7, .85, nz(W.xz * .02).g + .2 * N0.y) * .5;
-  } else if (vM == ${Mat.stone}) {
+  } else if (vM == ${Material.stone}) {
     vec4 a = tri(W * .021 + vS.x, N0),
       b = tri(W * .12, N0),
       c = tri(W * .62, N0);
@@ -187,33 +187,33 @@ void main() {
     H = a.r * 1.4 + b.r * .6 + c.r * .18;
     R = .82;
     moss = smoothstep(.52, .78, a.g + N0.y * .22 - .02 * (W.y - vQ.y)) * .9;
-  } else if (vM == ${Mat.clay}) {
+  } else if (vM == ${Material.clay}) {
     vec4 a = tri(W * .03 + vS.x, N0),
       b = tri(W * .25, N0);
     A = mix(vec3(.30, .115, .050), vec3(.46, .205, .105), a.r) * (.85 + .3 * b.r);
     A = mix(A, vec3(.55, .50, .42), smoothstep(.62, .85, a.g) * .35);
     H = b.r * .25 + .25 * sin(vQ.y * 2.6);
     R = .8;
-  } else if (vM == ${Mat.soil}) {
+  } else if (vM == ${Material.soil}) {
     vec4 a = tri(W * .05, N0),
       b = tri(W * .31, N0);
     A = mix(vec3(.030, .019, .010), vec3(.095, .062, .034), a.r * .4 + b.r * .6);
     H = b.r * 1.2 + a.r;
     R = .95;
-  } else if (vM == ${Mat.paper}) {
+  } else if (vM == ${Material.paper}) {
     vec4 a = nz(vQ.xz * .05);
     float r = length(vQ.xz),
       band = .5 + .5 * sin(r * 3.4 + a.r * 7. + nz(vQ.xz * .21).r * 2.);
     A = mix(vec3(.150, .104, .062), vec3(.335, .262, .176), band * .55 + a.r * .45);
     H = band * .25 + nz(vQ.xz * .6).r * .2;
     R = .92;
-  } else if (vM == ${Mat.stem}) {
+  } else if (vM == ${Material.stem}) {
     vec4 a = nz(vQ.xy * vec2(.2, .05));
     A = mix(vec3(.46, .40, .31), vec3(.66, .61, .50), a.r);
     H = a.r * .3;
     R = .7;
     trans = .25;
-  } else if (vM == ${Mat.cap}) {
+  } else if (vM == ${Material.cap}) {
     float u = N0.y,
       rr = length(vQ.xz),
       an = atan(vQ.z, vQ.x);
@@ -257,7 +257,7 @@ void main() {
       R = .8;
     }
     trans = .2;
-  } else if (vM == ${Mat.lily}) {
+  } else if (vM == ${Material.lily}) {
     float an = atan(vQ.z, vQ.x),
       r = length(vQ.xz);
     float v = abs(sin(an * 9. + vS.x * 6.));
@@ -272,7 +272,7 @@ void main() {
     H = -smoothstep(.1, .0, v) * .15;
     trans = .3;
     if (N0.y < 0.) A *= .5;
-  } else if (vM == ${Mat.fungus}) {
+  } else if (vM == ${Material.fungus}) {
     // vQ.y: share of the fungus on the surface; where it grows into the trunk both meshes fade to the same dark
     // bark
     if (vQ.y < (N0.y < -.35 || length(W.xy - uGate.xy) > 13.6 ? .04 : .48)) discard;
@@ -284,7 +284,7 @@ void main() {
     H = b * .4;
     R = .6;
     seam = smoothstep(1.02, .66, vQ.y);
-  } else if (vM == ${Mat.hive}) {
+  } else if (vM == ${Material.hive}) {
     {
       vec3 g = W - uGate;
       // hole of the exit in the wall of the chamber
@@ -292,7 +292,7 @@ void main() {
     }
     inn = smoothstep(27., 3., W.z - uGate.z + 26.0 + 0.);
     chamber(W, N0);
-  } else if (vM == ${Mat.rot}) {
+  } else if (vM == ${Material.rot}) {
     vec4 a = nz(vQ.xy * vec2(.018, .005)),
       b = nz(vQ.xy * vec2(.095, .016) + a.rg * .1),
       c = tri(W * .17, N0);
@@ -302,7 +302,7 @@ void main() {
     H = cr * .9 + c.r * .4;
     R = .9;
     K = .85;
-  } else if (vM == ${Mat.log}) {
+  } else if (vM == ${Material.log}) {
     bark(vQ.xy, 1.5, vec3(.036, .026, .018), vec3(.17, .135, .100));
     {
       vec4 mg = nz(vQ.xy * .017 + vS.x),
@@ -344,35 +344,35 @@ void main() {
   }
   // snow, but not inside
   float snow = uSea.z * smoothstep(.42, .70, N0.y + mz.r * .35 - .1)
-    * (1. - step(.5, float(vM == ${Mat.hive} || vM == ${Mat.rot} || vM == ${Mat.paper})));
-  if (vM == ${Mat.gate}) snow *= smoothstep(5.6, 8., length(W.xy - uGate.xy));
+    * (1. - step(.5, float(vM == ${Material.hive} || vM == ${Material.rot} || vM == ${Material.paper})));
+  if (vM == ${Material.gate}) snow *= smoothstep(5.6, 8., length(W.xy - uGate.xy));
   A = mix(A, vec3(.72, .77, .84), snow);
   H *= 1. - snow * .8;
   N = bumped(N, vP, H, K * mix(.10, .5, fine));
   // light
-  bool nest = vM == ${Mat.rot} || vM == ${Mat.paper},
-    hole = vM == ${Mat.hive} || vM == ${Mat.gate};
+  bool nest = vM == ${Material.rot} || vM == ${Material.paper},
+    hole = vM == ${Material.hive} || vM == ${Material.gate};
   float wet = nest ? 0. : uSea.w * (1. - snow) * (1. - inn),
     occ = vAo * (1. - .45 * max(0., -H) * .6) * (1. - .42 * seam);
-  if (vM == ${Mat.paper} && abs(N0.y) > .9)
+  if (vM == ${Material.paper} && abs(N0.y) > .9)
     brood(vQ, vP / dist, vS.z * 30., sign(N0.y), A, R, N, occ, trans);
   vec3 V = -vP / dist,
     rf = reflect(-V, N);
   vec4 nL = nest ? nestLight(W, N) : hole ? gateLight(W, N, rf) : vec4(0., 0., 0., 1.);
-  if (vM == ${Mat.gate})
+  if (vM == ${Material.gate})
     inn = smoothstep(4., 24., uGate.z - W.z) * smoothstep(9., 6., length(W.xy - uGate.xy));
   A *= 1. - .35 * wet;
   R = mix(R, .3, wet * .7);
   vec3 L = uSunDir.xyz;
   float sh = inn > .98 ? 0. : sunShadow(vP, N0) * (1. - inn),
     nl = dot(N, L);
-  if (hole || (vM == ${Mat.fungus} && seam > 0.))
+  if (hole || (vM == ${Material.fungus} && seam > 0.))
     sh *= length(W.xy - uGate.xy) > 7.2 && W.z > uGate.z - 20.
       ? 1.
       : mouthSun(W - uGate, vec3(0., 0., 1.), -1.6, 4.7, L);
   if (nest) {
     sh *= mouthSun(W - uNest.xyz, uNestAx, uNest.w, 21.5, L);
-    if (vM == ${Mat.paper})
+    if (vM == ${Material.paper})
       // contact shadows of the insects on the comb
       for (int i = 0; i < 8; i++) {
         vec4 B = uBlob[i];
@@ -391,7 +391,7 @@ void main() {
     uSunCol.rgb * sh * max(nl, 0.) * ggx(L, V, N, R)
       + mix(envAt(rf, R, 0.), envAt(rf, R, 1.), inn) * (.04 * d.x + d.y) * occ * nL.a
         * (
-          vM == ${Mat.gate}
+          vM == ${Material.gate}
             ? mix(
               1.,
               .35,

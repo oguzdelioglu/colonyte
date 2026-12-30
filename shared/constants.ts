@@ -11,7 +11,7 @@ export const WORLD_HALF = 2000;
 export const WORLD_SEED = 20260;
 
 /** Input buttons (bits). */
-export const Btn = {
+export const Button = {
   up: 1,
   down: 2,
   sprint: 4,

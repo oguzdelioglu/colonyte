@@ -1,7 +1,7 @@
 // The next step of every task: what to do, and where.
 
 import { Mode } from '../../../shared/actions.ts';
-import { Cell, cLevel, cType, neighbors } from '../../../shared/comb.ts';
+import { Cell, cellLevel, cellType, neighbors } from '../../../shared/comb.ts';
 import { Kind } from '../../../shared/constants.ts';
 import type { Body } from '../../../shared/move.ts';
 import { EntFlag, Flag, type SelfState } from '../../../shared/protocol.ts';
@@ -17,15 +17,15 @@ export const Tone = { honey: 0, urgent: 1, water: 2 } as const;
 
 /** The current step of a task. */
 export interface Step {
-  say: MessageKey;
+  messageKey: MessageKey;
   /** Where to go. */
-  p: Vec3 | null;
+  target: Vec3 | null;
   /** Radius of the area around it, 0 for a single point. */
-  r: number;
+  radius: number;
   /** Id of the bee or animal. */
-  who?: number;
+  targetId?: number;
   /** Cells that glow: type, lowest and highest level, number of the best one. */
-  want?: [number, number, number, number];
+  wantedCells?: [number, number, number, number];
   flower?: number;
   cell?: number;
   tone?: number;
@@ -62,7 +62,7 @@ const PREY_RANGE = 170;
 
 /** Finds the next step, or null when there is nothing to show. */
 export function planStep(context: StepContext): Step | null {
-  if (context.self.mode === Mode.cell) return { say: 'steps.emerge', p: null, r: 0 };
+  if (context.self.mode === Mode.cell) return { messageKey: 'steps.emerge', target: null, radius: 0 };
   const plan = Object.hasOwn(PLANS, context.duty.k) ? PLANS[context.duty.k] : undefined;
   return plan ? plan(context) : null;
 }
@@ -71,68 +71,92 @@ export function planStep(context: StepContext): Step | null {
 
 const isHornet = ({ self }: StepContext) => self.kind === Kind.hornet;
 
-const leaveHive = ({ world }: StepContext): Step => ({ say: 'steps.leaveHive', p: world.gate(-8), r: 0 });
-const leaveNest = ({ finder }: StepContext): Step => ({ say: 'steps.leaveNest', p: finder.nest(), r: 0 });
+const leaveHive = ({ world }: StepContext): Step => ({
+  messageKey: 'steps.leaveHive',
+  target: world.gate(-8),
+  radius: 0,
+});
+const leaveNest = ({ finder }: StepContext): Step => ({
+  messageKey: 'steps.leaveNest',
+  target: finder.nest(),
+  radius: 0,
+});
 const leaveHome = (context: StepContext) => (isHornet(context) ? leaveNest(context) : leaveHive(context));
 const goHome = (context: StepContext): Step => ({
-  say: isHornet(context) ? 'steps.goToHive' : 'steps.goHome',
-  p: context.world.gate(10),
-  r: 15,
+  messageKey: isHornet(context) ? 'steps.goToHive' : 'steps.goHome',
+  target: context.world.gate(10),
+  radius: 15,
 });
 
 /** To the place that the server has given for the task. */
-const goToSite = ({ duty }: StepContext, say: MessageKey, tone: number = Tone.honey): Step => ({
-  say,
-  p: duty.at ? [duty.at[0], duty.at[1], duty.at[2]] : null,
-  r: duty.at?.[3] ?? 0,
+const goToSite = ({ duty }: StepContext, messageKey: MessageKey, tone: number = Tone.honey): Step => ({
+  messageKey,
+  target: duty.at ? [duty.at[0], duty.at[1], duty.at[2]] : null,
+  radius: duty.at?.[3] ?? 0,
   tone,
 });
 
 /** A task outside the hive that takes place at its site. */
-const atSite = (say: MessageKey) => (context: StepContext) =>
-  context.isInside ? leaveHive(context) : goToSite(context, say);
+const atSite = (messageKey: MessageKey) => (context: StepContext) =>
+  context.isInside ? leaveHive(context) : goToSite(context, messageKey);
 
 const cellStep = (
   { finder }: StepContext,
-  say: MessageKey,
+  messageKey: MessageKey,
   cell: number,
   type: number,
   lowest = 0,
   highest = MAX_LEVEL,
-): Step => ({ say, p: finder.cellPoint(cell), r: 0, want: [type, lowest, highest, cell], cell });
+): Step => ({
+  messageKey,
+  target: finder.cellPoint(cell),
+  radius: 0,
+  wantedCells: [type, lowest, highest, cell],
+  cell,
+});
 
 /** The nearest cell of a type with at least `lowest` levels. */
 const nearestCell = ({ finder, body }: StepContext, type: number, lowest = 0) =>
-  finder.cell(body, (cell) => (cType(cell) === type && cLevel(cell) >= lowest ? 1 : 0));
+  finder.cell(body, (cell) => (cellType(cell) === type && cellLevel(cell) >= lowest ? 1 : 0));
 
-function flowerStep(context: StepContext, food: Food, say: MessageKey = 'steps.flower', skip?: SkipFlower): Step {
+function flowerStep(
+  context: StepContext,
+  food: Food,
+  messageKey: MessageKey = 'steps.flower',
+  skip?: SkipFlower,
+): Step {
   const { finder, body, world } = context;
   finder.currentFlower = finder.flower(body, food, skip);
   const flower = world.flowers[finder.currentFlower];
-  if (!flower) return { say, p: null, r: 0, flower: undefined };
-  return { say, p: [flower.x, flower.y + flower.r * 0.3 + 1.2, flower.z], r: 20, flower: flower.id };
+  if (!flower) return { messageKey, target: null, radius: 0, flower: undefined };
+  return {
+    messageKey,
+    target: [flower.x, flower.y + flower.radius * 0.3 + 1.2, flower.z],
+    radius: 20,
+    flower: flower.id,
+  };
 }
 
-const visitFlower = (context: StepContext, food: Food, say?: MessageKey, skip?: SkipFlower) =>
-  context.isInside ? leaveHive(context) : flowerStep(context, food, say, skip);
+const visitFlower = (context: StepContext, food: Food, messageKey?: MessageKey, skip?: SkipFlower) =>
+  context.isInside ? leaveHive(context) : flowerStep(context, food, messageKey, skip);
 
-const beeStep = (say: MessageKey, found: { id: number; point: Vec3 } | null): Step => ({
-  say,
-  p: found?.point ?? null,
-  r: 0,
-  who: found?.id,
+const beeStep = (messageKey: MessageKey, found: { id: number; point: Vec3 } | null): Step => ({
+  messageKey,
+  target: found?.point ?? null,
+  radius: 0,
+  targetId: found?.id,
 });
 
 /** To a cell with room for nectar or pollen. Nectar may also go on top of honey. */
 function store(context: StepContext, type: number): Step {
   const { finder, body, net } = context;
   const cell = finder.cell(body, (candidate) => {
-    const hasRoom = cLevel(candidate) < MAX_LEVEL;
-    if (cType(candidate) === type && hasRoom) return 3;
-    if (type === Cell.nectar && cType(candidate) === Cell.honey && hasRoom) return 2.5;
-    return cType(candidate) === Cell.clean ? 1 : 0;
+    const hasRoom = cellLevel(candidate) < MAX_LEVEL;
+    if (cellType(candidate) === type && hasRoom) return 3;
+    if (type === Cell.nectar && cellType(candidate) === Cell.honey && hasRoom) return 2.5;
+    return cellType(candidate) === Cell.clean ? 1 : 0;
   });
-  const foundType = cell < 0 ? type : cType(net.comb[cell]!);
+  const foundType = cell < 0 ? type : cellType(net.comb[cell]!);
   return cellStep(context, 'steps.store', cell, foundType, 0, foundType === Cell.clean ? MAX_LEVEL : MAX_LEVEL - 1);
 }
 
@@ -155,8 +179,8 @@ function feedLarva(context: StepContext): Step {
   if (jellyStep) return jellyStep;
   // the younger the larva, the more urgent
   const larva = context.finder.cell(context.body, (cell) => {
-    const level = cLevel(cell);
-    return cType(cell) === Cell.larva && level <= MAX_LARVA_LEVEL ? 1 + (MAX_LARVA_LEVEL - level) * 0.4 : 0;
+    const level = cellLevel(cell);
+    return cellType(cell) === Cell.larva && level <= MAX_LARVA_LEVEL ? 1 + (MAX_LARVA_LEVEL - level) * 0.4 : 0;
   });
   return cellStep(context, 'steps.larva', larva, Cell.larva, 0, MAX_LARVA_LEVEL);
 }
@@ -174,9 +198,9 @@ function build(context: StepContext): Step {
   const { comb } = context.net;
   // only next to a finished cell; begun ones first
   const cell = context.finder.cell(context.body, (candidate, id) => {
-    if (cType(candidate) !== Cell.none) return 0;
-    const hasNeighbor = neighbors(id, neighborCells).some((neighbor) => cType(comb[neighbor]!) !== Cell.none);
-    return hasNeighbor ? 1 + cLevel(candidate) * 0.6 : 0;
+    if (cellType(candidate) !== Cell.none) return 0;
+    const hasNeighbor = neighbors(id, neighborCells).some((neighbor) => cellType(comb[neighbor]!) !== Cell.none);
+    return hasNeighbor ? 1 + cellLevel(candidate) * 0.6 : 0;
   });
   return cellStep(context, 'steps.build', cell, Cell.none);
 }
@@ -202,7 +226,7 @@ function askForFood(context: StepContext): Step {
   return beeStep('steps.nurse', nurse);
 }
 
-function helpBee(context: StepContext, say: MessageKey, onlyBots: boolean): Step {
+function helpBee(context: StepContext, messageKey: MessageKey, onlyBots: boolean): Step {
   if (!context.isInside) return goHome(context);
   const { finder, body, duty } = context;
   const bee = finder.entity(
@@ -213,7 +237,7 @@ function helpBee(context: StepContext, say: MessageKey, onlyBots: boolean): Step
       !duty.seen?.includes(id) &&
       (!onlyBots || !!(remote.net.flags & EntFlag.bot)),
   );
-  return beeStep(say, bee);
+  return beeStep(messageKey, bee);
 }
 
 function giveNectar(context: StepContext): Step {
@@ -222,10 +246,10 @@ function giveNectar(context: StepContext): Step {
 }
 
 /** To the middle of the comb on the bee's own side. When it is there already there is nothing to point at. */
-function atCombCentre({ body, world }: StepContext, say: MessageKey, height: number, radius: number): Step {
+function atCombCentre({ body, world }: StepContext, messageKey: MessageKey, height: number, radius: number): Step {
   const y = world.hiveY + height;
   const isThere = Math.hypot(body.y - world.hiveY - height, body.z - HIVE.z) <= radius;
-  return { say, p: isThere ? null : [body.x, y, HIVE.z], r: 0 };
+  return { messageKey, target: isThere ? null : [body.x, y, HIVE.z], radius: 0 };
 }
 
 function dance(context: StepContext): Step {
@@ -245,7 +269,7 @@ function followDance(context: StepContext): Step {
 function carryWaste(context: StepContext): Step {
   const { isInside, self } = context;
   if (self.flags & Flag.cargo)
-    return isInside ? { ...leaveHive(context), say: 'steps.carryWaste' } : goToSite(context, 'steps.dropWaste');
+    return isInside ? { ...leaveHive(context), messageKey: 'steps.carryWaste' } : goToSite(context, 'steps.dropWaste');
   if (!isInside) return goHome(context);
   return cellStep(context, 'steps.takeWaste', nearestCell(context, Cell.dirty), Cell.dirty);
 }
@@ -253,7 +277,7 @@ function carryWaste(context: StepContext): Step {
 function guardEntrance(context: StepContext): Step {
   const { isInside, body, world } = context;
   if (isInside && isDeepInside(body.z)) return leaveHive(context);
-  return { say: 'steps.guard', p: world.gate(4), r: 14 };
+  return { messageKey: 'steps.guard', target: world.gate(4), radius: 14 };
 }
 
 // ---- in the meadow ----
@@ -281,7 +305,7 @@ function collectWater(context: StepContext): Step {
 
 function spreadWater(context: StepContext): Step {
   const cell = context.finder.cell(context.body, (candidate) => {
-    const type = cType(candidate);
+    const type = cellType(candidate);
     return type === Cell.larva || type === Cell.brood ? 1 : 0;
   });
   return cellStep(context, 'steps.spreadWater', cell, Cell.brood);
@@ -292,13 +316,14 @@ function nearestWater({ body, world }: StepContext): Step {
   const [bathX, bathY, bathZ, bathRadius] = world.birdbath;
   const toPond = Math.hypot(body.x - POND.x, body.z - POND.z) - POND.r;
   const toBath = Math.hypot(body.x - bathX, body.z - bathZ);
-  if (toBath < toPond) return { say: 'steps.water', p: [bathX, bathY + 1, bathZ], r: bathRadius + 5, tone: Tone.water };
+  if (toBath < toPond)
+    return { messageKey: 'steps.water', target: [bathX, bathY + 1, bathZ], radius: bathRadius + 5, tone: Tone.water };
   const angle = Math.atan2(body.z - POND.z, body.x - POND.x);
   const edge = POND.r * 0.92;
   return {
-    say: 'steps.water',
-    p: [POND.x + Math.cos(angle) * edge, POND.level + 1, POND.z + Math.sin(angle) * edge],
-    r: 26,
+    messageKey: 'steps.water',
+    target: [POND.x + Math.cos(angle) * edge, POND.level + 1, POND.z + Math.sin(angle) * edge],
+    radius: 26,
     tone: Tone.water,
   };
 }
@@ -306,8 +331,8 @@ function nearestWater({ body, world }: StepContext): Step {
 function collectResin(context: StepContext): Step {
   const { self, isInside, finder, body, world } = context;
   if (isInside) return leaveHive(context);
-  if (self.resin > 0.9) return { say: 'steps.seal', p: world.gate(6), r: 13 };
-  return { say: 'steps.resin', p: finder.resin(body), r: 9 };
+  if (self.resin > 0.9) return { messageKey: 'steps.seal', target: world.gate(6), radius: 13 };
+  return { messageKey: 'steps.resin', target: finder.resin(body), radius: 9 };
 }
 
 function workInZone(context: StepContext): Step {
@@ -334,7 +359,7 @@ function makeTrip(context: StepContext): Step | null {
 // ---- hunting and fighting ----
 
 /** The hornet looks for bees outside the hive. */
-const huntBees = (say: MessageKey) => (context: StepContext) => {
+const huntBees = (messageKey: MessageKey) => (context: StepContext) => {
   const { finder, body, world, isInside } = context;
   const bee = finder.entity(
     body,
@@ -345,8 +370,8 @@ const huntBees = (say: MessageKey) => (context: StepContext) => {
       world.inHive(place.x, place.y, place.z) < 0.5 &&
       Math.hypot(place.x - body.x, place.z - body.z) < PREY_RANGE,
   );
-  if (bee) return { ...beeStep(say, bee), tone: Tone.urgent };
-  return isInside ? leaveNest(context) : { ...goHome(context), p: world.gate(24), r: 30 };
+  if (bee) return { ...beeStep(messageKey, bee), tone: Tone.urgent };
+  return isInside ? leaveNest(context) : { ...goHome(context), target: world.gate(24), radius: 30 };
 };
 
 const huntAnimal = (context: StepContext): Step => {
@@ -363,12 +388,12 @@ const huntAnimal = (context: StepContext): Step => {
 };
 
 /** To a bee that needs help. When it is out of sight, to the place where it was last. */
-const helpFriend = (say: MessageKey, radius: number) => (context: StepContext) => {
+const helpFriend = (messageKey: MessageKey, radius: number) => (context: StepContext) => {
   const { duty, net } = context;
   const place = duty.who === undefined ? undefined : latestSample(net.remotes.get(duty.who));
-  if (!place) return goToSite(context, say, Tone.urgent);
+  if (!place) return goToSite(context, messageKey, Tone.urgent);
   const point: Vec3 = [place.x, place.y + 0.6, place.z];
-  return { say, p: point, r: radius, who: duty.who, tone: Tone.urgent };
+  return { messageKey, target: point, radius, targetId: duty.who, tone: Tone.urgent };
 };
 
 function robHoney(context: StepContext): Step {
@@ -380,7 +405,11 @@ function robHoney(context: StepContext): Step {
   return isInside ? leaveNest(context) : goHome(context);
 }
 
-const goToNest = ({ finder }: StepContext): Step => ({ say: 'steps.goToNest', p: finder.nest(), r: 24 });
+const goToNest = ({ finder }: StepContext): Step => ({
+  messageKey: 'steps.goToNest',
+  target: finder.nest(),
+  radius: 24,
+});
 
 /** By the name of the task. */
 const PLANS: Record<string, (context: StepContext) => Step | null> = {
@@ -410,8 +439,8 @@ const PLANS: Record<string, (context: StepContext) => Step | null> = {
   prey: huntBees('steps.prey'),
   bite: huntBees('steps.bite'),
   nestfood: (context) =>
-    context.isInside ? { say: 'steps.feedNest', p: context.finder.nest(), r: 0 } : goToNest(context),
-  sap: (context) => (context.isInside ? { say: 'steps.secretion', p: null, r: 0 } : goToNest(context)),
+    context.isInside ? { messageKey: 'steps.feedNest', target: context.finder.nest(), radius: 0 } : goToNest(context),
+  sap: (context) => (context.isInside ? { messageKey: 'steps.secretion', target: null, radius: 0 } : goToNest(context)),
   trash: carryWaste,
   crab: huntAnimal,
   mantis: huntAnimal,

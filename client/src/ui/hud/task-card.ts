@@ -16,8 +16,8 @@ import {
   zoneName,
 } from '../../i18n/index.ts';
 import type { Choice } from '../choice.ts';
-import { CELL, flash, h, html, keycap, rich, show, svg, text } from '../dom.ts';
-import { FOE } from '../foes.ts';
+import { CELL, createElement, flash, keycap, rich, setMarkup, setText, setVisible, svg } from '../dom.ts';
+import { FOE_LOOKS } from '../foes.ts';
 import { pips } from '../risk.ts';
 import type { HudContext } from './context.ts';
 import { DUTY_ICON } from './symbols.ts';
@@ -55,28 +55,28 @@ const canSkip = ({ k, step }: Duty) => k !== 'emerge' && !(step >= FIRST_HORNET_
 const hasNoCount = ({ goal }: Duty) => goal <= 1 || !Number.isFinite(goal);
 
 function createElements(onSkip: () => void) {
-  const symbol = h('div', 'di');
-  const lesson = h('small', 'les');
-  const title = h('h2');
-  const count = h('b', 'n');
-  const step = h('span');
-  const stepDistance = h('span', 'far');
-  const bar = h('div', 'bar', {}, h('i'));
-  const skip = h('button', 'skip', {
+  const symbol = createElement('div', 'di');
+  const lesson = createElement('small', 'les');
+  const title = createElement('h2');
+  const count = createElement('b', 'n');
+  const step = createElement('span');
+  const stepDistance = createElement('span', 'far');
+  const bar = createElement('div', 'bar', {}, createElement('i'));
+  const skip = createElement('button', 'skip', {
     type: 'button',
     tabindex: -1,
     'aria-label': t('controls.skip'),
     onclick: onSkip,
   });
   skip.innerHTML = `<span class="kb">${keycap('skip')} ${t('play.anotherTask')}</span><span class="ti">${svg('skip')}</span>`;
-  const card = h(
+  const card = createElement(
     'section',
     'duty',
     { 'aria-live': 'polite' },
     symbol,
-    h('div', 'dh', {}, lesson, title),
+    createElement('div', 'dh', {}, lesson, title),
     count,
-    h('p', '', {}, step, stepDistance),
+    createElement('p', '', {}, step, stepDistance),
     bar,
     skip,
   );
@@ -150,9 +150,9 @@ export class TaskCard {
     if (!context.isShown) return;
     this.doneUntil = context.time + DONE_SECONDS;
     elements.card.classList.add('ok');
-    text(elements.step, t('notices.done'));
-    text(elements.stepDistance, '');
-    text(elements.count, '');
+    setText(elements.step, t('notices.done'));
+    setText(elements.stepDistance, '');
+    setText(elements.count, '');
     elements.bar.style.setProperty('--v', '1');
     context.cue('done');
     const rewards = [
@@ -169,7 +169,7 @@ export class TaskCard {
         .map((reward) => `<span>${reward}</span>`)
         .join(''),
       icon: 'check',
-      sec: 2,
+      seconds: 2,
     });
   }
 
@@ -193,12 +193,12 @@ export class TaskCard {
   /** Draws the current task. `announce`: a task that is new for the player also appears on the stage. */
   refresh(announce: boolean) {
     const { duty } = this;
-    show(this.root, !!duty);
+    setVisible(this.root, !!duty);
     if (!duty) return;
     const task = taskText(duty.k, duty.step, duty.zone);
-    text(this.elements.title, task.title);
+    setText(this.elements.title, task.title);
     this.description = task.text;
-    html(this.elements.symbol, `${CELL}${svg(DUTY_ICON[duty.k] ?? 'come')}`);
+    setMarkup(this.elements.symbol, `${CELL}${svg(DUTY_ICON[duty.k] ?? 'come')}`);
     this.drawHeading(duty);
     this.root.classList.remove('ok');
     this.root.classList.toggle('hot', isUrgent(duty));
@@ -213,15 +213,15 @@ export class TaskCard {
     const { lesson: heading } = this.elements;
     const lesson = lessonProgress(duty.step);
     if (lesson || isUrgent(duty)) {
-      html(heading, lesson ? t('play.lesson', lesson) : t('play.urgentTask'));
-      show(heading, true);
+      setMarkup(heading, lesson ? t('play.lesson', lesson) : t('play.urgentTask'));
+      setVisible(heading, true);
       return;
     }
     const risk = duty.risk ?? 1;
     const { streak } = this.context.game;
     const series = streak > 1 ? `<span>${t('play.streak', { n: streak })}</span>` : '';
-    html(heading, `${risk > 1 ? pips(risk) : ''}${series}`);
-    show(heading, risk > 1 || streak > 1);
+    setMarkup(heading, `${risk > 1 ? pips(risk) : ''}${series}`);
+    setVisible(heading, risk > 1 || streak > 1);
   }
 
   private announce(duty: Duty, task: TitledText) {
@@ -244,7 +244,7 @@ export class TaskCard {
       title: task.title,
       sub: rich(task.text),
       icon: DUTY_ICON[duty.k] ?? 'come',
-      sec: urgent ? 3.4 : 3,
+      seconds: urgent ? 3.4 : 3,
       to: () => (this.root.hidden ? null : this.root.getBoundingClientRect()),
     });
   }
@@ -259,10 +259,10 @@ export class TaskCard {
     const { duty } = this;
     if (!duty) return;
     const { count, bar } = this.elements;
-    text(count, this.countText(duty));
+    setText(count, this.countText(duty));
     count.classList.toggle('rush', this.isTimedRace(duty) && this.secondsLeft < RUSH_SECONDS);
     bar.style.setProperty('--v', clamp(duty.n / Math.max(1e-6, duty.goal)).toFixed(3));
-    show(bar, !(hasNoCount(duty) && duty.n <= 0));
+    setVisible(bar, !(hasNoCount(duty) && duty.n <= 0));
   }
 
   private isTimedRace(duty: Duty): boolean {
@@ -283,13 +283,13 @@ export class TaskCard {
     const { duty } = this;
     if (!duty || this.doneUntil) return;
     const { step, far } = this.context.game.guide;
-    html(this.elements.step, rich(step ? this.stepText(step, duty) : this.description));
-    text(this.elements.stepDistance, step?.p && far > MIN_SHOWN_DISTANCE ? distance(far) : '');
-    this.root.classList.toggle('rest', step?.say === 'steps.rest');
+    setMarkup(this.elements.step, rich(step ? this.stepText(step, duty) : this.description));
+    setText(this.elements.stepDistance, step?.target && far > MIN_SHOWN_DISTANCE ? distance(far) : '');
+    this.root.classList.toggle('rest', step?.messageKey === 'steps.rest');
   }
 
   private stepText(step: Step, duty: Duty): string {
-    const animal = step.foe ? lowerCase(t(FOE[step.foe].name)) : '';
-    return t(step.say, { place: zoneName(duty.zone ?? ANYWHERE), animal });
+    const animal = step.foe ? lowerCase(t(FOE_LOOKS[step.foe].name)) : '';
+    return t(step.messageKey, { place: zoneName(duty.zone ?? ANYWHERE), animal });
   }
 }

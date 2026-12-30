@@ -1,6 +1,6 @@
 // The panel at the side of the studio and the control of the camera with the mouse.
 import { ACT_NAMES, Act, Mode } from '../../../shared/actions.ts';
-import { SP } from '../bee/crew.ts';
+import { SPECIES } from '../bee/crew.ts';
 import { clamp } from '../engine/math.ts';
 import { ACTION_TITLES, type ActName } from './cast.ts';
 import { canvas, element } from './page.ts';
@@ -21,10 +21,10 @@ const VIEWS: Choice[] = [
   { name: '40 bees', values: { view: View.crowd } },
 ];
 
-const SPECIES: Choice[] = [
-  { name: 'Honey bee', values: { sp: SP.bee } },
-  { name: 'Hornet', values: { sp: SP.hornet } },
-  { name: 'Queen', values: { sp: SP.queen } },
+const SPECIES_CHOICES: Choice[] = [
+  { name: 'Honey bee', values: { sp: SPECIES.bee } },
+  { name: 'Hornet', values: { sp: SPECIES.hornet } },
+  { name: 'Queen', values: { sp: SPECIES.queen } },
 ];
 
 const movement = (name: string, mode: number, act: number, path: Path): Choice => ({
@@ -101,7 +101,7 @@ export function createPanel(scene: Scene): () => void {
   heading.textContent = 'Bee studio';
   panel.append(heading);
   addGroup('View', VIEWS);
-  addGroup('Species', SPECIES);
+  addGroup('Species', SPECIES_CHOICES);
   addGroup('Movement', MOVEMENTS);
   addGroup('Action', ACTIONS);
   for (const { name, key, min = 0, max = 1 } of SLIDERS) panel.append(createSlider(scene, name, key, min, max));

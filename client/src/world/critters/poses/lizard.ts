@@ -1,5 +1,5 @@
 import { Act } from '../../../../../shared/actions.ts';
-import { clamp, smooth } from '../../../../../shared/rng.ts';
+import { clamp, smoothStep } from '../../../../../shared/rng.ts';
 import { SIDES } from '../../critter-mesh/helpers.ts';
 import { LizardBone } from '../../critter-mesh/lizard.ts';
 import type { BoneMatrices } from '../matrix.ts';
@@ -39,7 +39,7 @@ export function poseLizard(p: Poser) {
   const hip = p.bone(LizardBone.hip, chest, hipTurn);
 
   // at rest it looks around now and then
-  const lookTime = smooth(0.3, 0.8, Math.sin(p.time * 0.27 + beast.seed * 2));
+  const lookTime = smoothStep(0.3, 0.8, Math.sin(p.time * 0.27 + beast.seed * 2));
   const look = 0.4 * p.swing(0.45) * lookTime * (1 - guard) * (1 - walking);
   const headPitch = 0.16 + 0.12 * guard - 0.16 * strike;
   const head = p.bone(LizardBone.head, chest, combine(yawBy(-bend * Math.sin(gait) + look), pitchBy(headPitch)));

@@ -41,7 +41,7 @@ export class Motes {
   /** distance that each kind has travelled */
   private readonly flows = KINDS.map(() => [0, 0, 0]);
   private readonly density: number;
-  amt: MoteAmounts = { pollen: 0.6, seeds: 0, rain: 0, snow: 0, leaves: 0, flies: 0 };
+  amounts: MoteAmounts = { pollen: 0.6, seeds: 0, rain: 0, snow: 0, leaves: 0, flies: 0 };
 
   constructor(q: Quality) {
     this.density = q.particles;
@@ -65,7 +65,7 @@ export class Motes {
     this.program.set({ ...u, uLeaf: leaf });
     for (let number = 0; number < KINDS.length; number++) {
       const kind = KINDS[number]!;
-      const amount = this.amt[kind.amount];
+      const amount = this.amounts[kind.amount];
       if (amount < 0.01) continue;
       this.program.set({
         uKind: number,

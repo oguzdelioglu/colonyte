@@ -2,7 +2,7 @@
 import { Hint, Mode } from '../../shared/actions.ts';
 import { REST } from '../../shared/rules.ts';
 import { nearDew } from '../../shared/wild.ts';
-import { FLOWERS, HIVE, POND, Surf } from '../../shared/world.ts';
+import { FLOWERS, HIVE, POND, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { offerCombWork, offerHoneyToRob } from './comb-choice.ts';
@@ -37,12 +37,12 @@ export function offerWork(game: Game, entity: Entity) {
 
 function offerBeeWork(game: Game, bee: Entity, previous: Choice) {
   const { tag } = bee.body;
-  if (tag === Surf.flower) {
+  if (tag === Surface.flower) {
     offerFlower(game, bee);
     if (bee.hint) return;
   }
   if (offerPartnerWork(game, bee, previous) || offerSocialWork(game, bee)) return;
-  if (tag === Surf.comb) {
+  if (tag === Surface.comb) {
     offerCombWork(game, bee);
     return;
   }
@@ -55,12 +55,12 @@ function offerBeeWork(game: Game, bee: Entity, previous: Choice) {
     setHint(bee, Hint.water, 0);
     return;
   }
-  if (tag === Surf.wood) offerTree(game, bee);
+  if (tag === Surface.wood) offerTree(game, bee);
 }
 
 function offerFlower({ world, flora }: Game, bee: Entity) {
   const flower = bee.body.ref;
-  const species = FLOWERS[world.flowers[flower]!.sp]!;
+  const species = FLOWERS[world.flowers[flower]!.species]!;
   const hasNectar = species.nectar && flora.nectar[flower]! > MIN_FLOWER_CONTENT;
   const hasPollen = species.pollen && flora.pollen[flower]! > MIN_FLOWER_CONTENT;
   if (hasNectar && bee.nectar + bee.water < 1) setHint(bee, Hint.nectar, flower);
@@ -112,17 +112,17 @@ const findResin = ({ world }: Game, { body }: Entity) =>
 
 function offerHornetWork(game: Game, hornet: Entity) {
   const { tag, ref } = hornet.body;
-  if (tag === Surf.comb) {
+  if (tag === Surface.comb) {
     offerHoneyToRob(game, hornet);
     return;
   }
   const isHungry = hornet.energy < HORNET_FULL_ENERGY;
-  if (tag === Surf.paper || tag === Surf.nest) {
+  if (tag === Surface.paper || tag === Surface.nest) {
     if (hornet.prey > 0) setHint(hornet, Hint.feedNest, 0);
     else if (isHungry && game.nest.sugar > 2) setHint(hornet, Hint.secretion, 0);
     return;
   }
   if (!isHungry) return;
-  if (tag === Surf.flower && game.flora.nectar[ref]! > MIN_FLOWER_CONTENT) setHint(hornet, Hint.drinkSap, ref);
-  else if (tag === Surf.wood && findResin(game, hornet) >= 0) setHint(hornet, Hint.drinkSap, TREE_SAP);
+  if (tag === Surface.flower && game.flora.nectar[ref]! > MIN_FLOWER_CONTENT) setHint(hornet, Hint.drinkSap, ref);
+  else if (tag === Surface.wood && findResin(game, hornet) >= 0) setHint(hornet, Hint.drinkSap, TREE_SAP);
 }

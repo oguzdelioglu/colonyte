@@ -1,9 +1,9 @@
 // The colony: the 28,800 cells of the comb are its real state. Virtual workers (the population) keep the basic order
 // going, players and bots work on the same cells by hand. The economy follows the seasons and balances itself.
-import { BROOD, CELLS, Cell, cPack, cRow, cSide } from '../shared/comb.ts';
+import { BROOD, CELLS, Cell, cellRow, cellSide, packCell } from '../shared/comb.ts';
 import { YEAR_S } from '../shared/constants.ts';
-import { Msg, rle, unrle, Writer } from '../shared/protocol.ts';
-import { clamp, type Rng, smooth } from '../shared/rng.ts';
+import { decodeRuns, encodeRuns, Msg, Writer } from '../shared/protocol.ts';
+import { clamp, type Rng, smoothStep } from '../shared/rng.ts';
 import { CombCells, FULL_LEVEL, UNSUITABLE } from './colony/cells.ts';
 import { furnishComb } from './colony/founding.ts';
 import { BLOOM, EGG_LAYING, MORTALITY, valueInSeason } from './colony/seasons.ts';
@@ -172,7 +172,7 @@ export class Colony extends CombCells {
   /** Changes the level without restarting the age; the players only get to know noticeable changes. */
   private setSatiety(cell: number, satiety: number, isNoticeable: boolean) {
     const before = this.cells[cell]!;
-    const after = cPack(Cell.larva, satiety);
+    const after = packCell(Cell.larva, satiety);
     if (before === after) return;
     this.levelSum[Cell.larva]! += satiety - (before >> 4);
     this.cells[cell] = after;
@@ -210,7 +210,7 @@ export class Colony extends CombCells {
     const { pending } = this;
     const daylight = 1 - v.night;
     const foraging =
-      this.pop * 0.38 * daylight * (1 - 0.9 * v.rain) * smooth(8, 14, v.air) * valueInSeason(BLOOM, v.season);
+      this.pop * 0.38 * daylight * (1 - 0.9 * v.rain) * smoothStep(8, 14, v.air) * valueInSeason(BLOOM, v.season);
     const cold = clamp((14 - v.air) / 16);
     pending.nectar += foraging * 0.031 * clamp((FOOD_GOAL - food) / 24000, 0.12, 1.25) * dt;
     pending.pollen += foraging * 0.0072 * dt * this.pollenDemand();
@@ -282,8 +282,8 @@ export class Colony extends CombCells {
 
   /** The middle comb and the upper rows come first. */
   private buildingScore(cell: number): number {
-    const isMiddleComb = cSide(cell) === 2 || cSide(cell) === 3;
-    return cRow(cell) * 0.02 + (isMiddleComb ? 1 : 0) + this.rng.next();
+    const isMiddleComb = cellSide(cell) === 2 || cellSide(cell) === 3;
+    return cellRow(cell) * 0.02 + (isMiddleComb ? 1 : 0) + this.rng.next();
   }
 
   /** In summer water and fanning cool the hive, in winter the cluster keeps it warm. */
@@ -391,7 +391,7 @@ export class Colony extends CombCells {
 
   // ---- network and storage ----
   all(): Uint8Array {
-    return this.writer.reset().u8(Msg.comb).bytes(rle(this.cells)).done();
+    return this.writer.reset().u8(Msg.comb).bytes(encodeRuns(this.cells)).done();
   }
 
   /** The changed cells since the last call, as many as fit into one message; null if there are none. */
@@ -429,7 +429,7 @@ export class Colony extends CombCells {
 
   save() {
     return {
-      cells: Buffer.from(rle(this.cells)).toString('base64'),
+      cells: Buffer.from(encodeRuns(this.cells)).toString('base64'),
       ages: Buffer.from(new Uint8Array(this.agesInTenths().buffer)).toString('base64'),
       T: this.time,
       pop: this.pop,
@@ -443,7 +443,7 @@ export class Colony extends CombCells {
   }
 
   load(o: SavedColony) {
-    const cells = unrle(new Uint8Array(Buffer.from(o.cells, 'base64')), CELLS);
+    const cells = decodeRuns(new Uint8Array(Buffer.from(o.cells, 'base64')), CELLS);
     const ageBytes = Buffer.from(o.ages, 'base64');
     const ages = new Uint16Array(ageBytes.buffer.slice(ageBytes.byteOffset, ageBytes.byteOffset + ageBytes.length));
     this.restore(cells, ages, o.T);

@@ -5,8 +5,8 @@ import { DWELLERS, GROUNDS } from '../../../../shared/wild.ts';
 import { KIND_OF, type ThreatKind } from '../../game/threat.ts';
 import { NO_LESSON, t, zoneName } from '../../i18n/index.ts';
 import { RISK_KEYS } from '../../i18n/keys.ts';
-import { h, show, svg } from '../dom.ts';
-import { FOE } from '../foes.ts';
+import { createElement, setVisible, svg } from '../dom.ts';
+import { FOE_LOOKS } from '../foes.ts';
 import { pips } from '../risk.ts';
 import type { HudContext } from './context.ts';
 
@@ -22,7 +22,7 @@ const FADE_MS = 400;
 const FIRST_LESSON_WITH_TITLES = 7;
 
 export class ZoneTitle {
-  readonly root = h('div', 'ground');
+  readonly root = createElement('div', 'ground');
   private readonly context: HudContext;
   /** The zone the player is in, and for how long. */
   private current = NOWHERE;
@@ -42,7 +42,7 @@ export class ZoneTitle {
     this.lastTitled = NOWHERE;
     this.titledAt = -99;
     this.secondsLeft = 0;
-    show(this.root, false);
+    setVisible(this.root, false);
   }
 
   update(self: SelfState, isInside: boolean, dt: number) {
@@ -63,7 +63,7 @@ export class ZoneTitle {
     if (this.secondsLeft > 0) return;
     this.root.classList.add('bye');
     setTimeout(() => {
-      if (this.secondsLeft <= 0) show(this.root, false);
+      if (this.secondsLeft <= 0) setVisible(this.root, false);
     }, FADE_MS);
   }
 
@@ -88,10 +88,10 @@ export class ZoneTitle {
     const enemies = [...new Set(DWELLERS[zone] ?? [])]
       .map((kind): ThreatKind | undefined => KIND_OF[kind])
       .filter((kind) => kind !== undefined && !(isHornet && kind === 'hornet'));
-    const symbols = enemies.map((kind) => svg(FOE[kind!].icon)).join('');
+    const symbols = enemies.map((kind) => svg(FOE_LOOKS[kind!].icon)).join('');
     this.root.innerHTML = `<h3 class="sh"></h3><p class="sh">${pips(risk)}<span>${t(RISK_KEYS[risk])}</span>${symbols}</p>`;
     this.root.firstElementChild!.textContent = zoneName(zone);
     this.root.classList.remove('bye');
-    show(this.root, true);
+    setVisible(this.root, true);
   }
 }

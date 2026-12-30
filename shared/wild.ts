@@ -266,4 +266,6 @@ export const nearDew = (world: World, x: number, y: number, z: number, reach = 6
 };
 /** The open flowers of a zone, without ivy, which grows too high up the trunks. */
 export const blooms = (world: World, zone: number) =>
-  world.flowers.filter((flower) => flower.zone === zone && world.open[flower.sp] && FLOWERS[flower.sp]!.key !== 'ivy');
+  world.flowers.filter(
+    (flower) => flower.zone === zone && world.open[flower.species] && FLOWERS[flower.species]!.key !== 'ivy',
+  );

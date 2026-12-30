@@ -35,7 +35,7 @@ function chooseCell(wild: Wild, beast: Beast) {
   const { world, rng } = wild.game;
   const { body } = beast.animal;
   const comb = body.ref >= 0 ? body.ref : Math.round((body.x - HIVE.x) / COMB.gap) + 1;
-  const cell = world.cellAt(comb, body.nx, body.y + rng.range(-11, 11), body.z + rng.range(-11, 11));
+  const cell = world.nearestCell(comb, body.nx, body.y + rng.range(-11, 11), body.z + rng.range(-11, 11));
   if (cell < 0) return;
   beast.seat = cell;
   beast.state = 'go';

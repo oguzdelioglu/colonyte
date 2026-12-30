@@ -1,5 +1,5 @@
 // Praying mantis, 6 cm.
-import { lerp, smooth, vnoise } from '../../../../shared/rng.ts';
+import { lerp, smoothStep, valueNoise } from '../../../../shared/rng.ts';
 import { completeRig, legPairs, mirrored, mix3, SIDES } from './helpers.ts';
 import { limbs, merge, sheet, wire } from './parts.ts';
 import { skinMesh } from './skin-mesh.ts';
@@ -63,11 +63,11 @@ function paintBody(p: Point, n: Point, bone: number): Paint {
     const pupilDistance = Math.hypot(p[1] - 0.14, p[0] - 2.03);
     return pupilDistance < 0.045 ? [0.01, 0.01, 0.01, 0.08] : [0.5, 0.56, 0.2, 0.1];
   }
-  const noise = 0.8 + 0.4 * vnoise(p[0] * 5 + 30, p[2] * 7 + p[1] * 5 + 30, 4);
-  const color = mix3(BACK_COLOR, BELLY_COLOR, smooth(0.1, -0.5, n[1]));
+  const noise = 0.8 + 0.4 * valueNoise(p[0] * 5 + 30, p[2] * 7 + p[1] * 5 + 30, 4);
+  const color = mix3(BACK_COLOR, BELLY_COLOR, smoothStep(0.1, -0.5, n[1]));
   // rings of the abdomen
   const ringPosition = (((p[0] * 3.4) % 1) + 1) % 1;
-  const ring = bone === MantisBone.abdomen ? smooth(0.05, 0, Math.abs(ringPosition - 0.5) - 0.4) * 0.25 : 0;
+  const ring = bone === MantisBone.abdomen ? smoothStep(0.05, 0, Math.abs(ringPosition - 0.5) - 0.4) * 0.25 : 0;
   return [color[0] * noise * (1 - ring), color[1] * noise * (1 - ring), color[2] * noise, 0.4];
 }
 
@@ -77,7 +77,7 @@ function paintLeg(t: number, segment: number): Paint {
 
 /** Arm with rows of teeth and a dark spot on the forearm. */
 function paintArm(t: number, segment: number): Paint {
-  const spot = segment === 1 ? smooth(0.12, 0.05, Math.abs(t - 0.32)) : 0;
+  const spot = segment === 1 ? smoothStep(0.12, 0.05, Math.abs(t - 0.32)) : 0;
   const teeth = segment > 0 ? 0.12 * Math.max(0, Math.sin(t * 60)) : 0;
   return [lerp(0.2 + teeth, 0.03, spot), lerp(0.36, 0.03, spot), lerp(0.06, 0.04, spot), 0.4];
 }

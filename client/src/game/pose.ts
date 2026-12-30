@@ -5,7 +5,7 @@ import { Kind, MOVE } from '../../../shared/constants.ts';
 import { unpackLook } from '../../../shared/protocol.ts';
 import { FLOWERS, Hit, type World } from '../../../shared/world.ts';
 import type { AnimInput } from '../bee/animator.ts';
-import { SP } from '../bee/crew.ts';
+import { SPECIES } from '../bee/crew.ts';
 import { damp, type V3 } from '../engine/math.ts';
 import type { Scene } from '../world/scene.ts';
 
@@ -26,11 +26,11 @@ export const isAnimal = (kind: number) => kind >= Kind.spider;
 export const relativeSize = (kind: number, unknownScale = BEE_SCALE) => (MOVE[kind]?.scale ?? unknownScale) / BEE_SCALE;
 
 export function modelOf(kind: number) {
-  if (kind === Kind.hornet) return SP.hornet;
-  return kind === Kind.queen ? SP.queen : SP.bee;
+  if (kind === Kind.hornet) return SPECIES.hornet;
+  return kind === Kind.queen ? SPECIES.queen : SPECIES.bee;
 }
 
-export const pollenColorOf = (species: number) => FLOWERS[species]?.pc ?? DEFAULT_POLLEN_COLOR;
+export const pollenColorOf = (species: number) => FLOWERS[species]?.pollenColor ?? DEFAULT_POLLEN_COLOR;
 
 /** Position, speed, surface normal (nx, ny, nz) and heading (hx, hy, hz) of a body. */
 interface Posture {
@@ -88,12 +88,12 @@ export function setLook(input: AnimInput, packedLook: number) {
 /** Estimates when a flying body touches the nearest surface: the legs reach out in time. */
 export function setTimeToLanding(input: AnimInput, world: World, standHeight: number) {
   if (input.mode !== Mode.fly) {
-    input.ttc = 0;
+    input.secondsToLanding = 0;
     return;
   }
   world.nearest(input.x, input.y, input.z, hit);
   const speed = -(input.vx * hit.nx + input.vy * hit.ny + input.vz * hit.nz);
-  input.ttc = speed > MIN_LANDING_SPEED ? Math.max(0, hit.d - standHeight) / speed : NOT_LANDING;
+  input.secondsToLanding = speed > MIN_LANDING_SPEED ? Math.max(0, hit.d - standHeight) / speed : NOT_LANDING;
 }
 
 /** A bee on a flower swings with it; the change is soft when it lands and takes off. */

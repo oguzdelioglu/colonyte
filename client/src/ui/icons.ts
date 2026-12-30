@@ -1,6 +1,6 @@
 // All symbols of the interface as 24×24 path data, and the hexagon that frames most of them.
 
-export const ICON = {
+export const ICON_PATHS = {
   bolt: 'M13.500 2 5 13.500h5.500L9 22l9.500-12.500H13z',
   hornet:
     'M7.200 2.200 9.600 4.400A8.500 8.500 0 0 1 12 4c.8 0 1.700.1 2.400.4l2.400-2.200 1.200 1.300-1.900 1.900C18.500 6.900 20 9.300 20 12c0 3.700-2.600 6.300-4.700 8.200L13.600 18l-1.600 3.500L10.400 18l-1.700 2.200C6.600 18.300 4 15.700 4 12c0-2.700 1.500-5.100 3.900-6.600L6 3.500zM7.300 8.900c-1.200 2-.9 4.500 1.100 6 1.700-1.600 1.500-4.700-1.100-6zM16.700 8.900c-2.600 1.300-2.800 4.400-1.100 6 2-1.500 2.300-4 1.100-6z',
@@ -85,14 +85,14 @@ export const ICON = {
   bird: 'M2 10c4-1 7 0 9 2 1.500-4 5-6.500 9-7-1 2-1 3 1 4.500-2 0-3 .5-3.500 2C16.500 16 13 18 8 18l-4 3 .5-4C3 15 2 12.500 2 10z',
   web: 'M12 2v20M2 12h20M5 5l14 14M19 5 5 19M12 7l3.500 1.500L17 12l-1.500 3.500L12 17l-3.500-1.500L7 12l1.500-3.500zM12 3.500l6 2.500 2.500 6-2.500 6-6 2.500-6-2.500L3.500 12 6 6z',
 } as const;
-export type IconName = keyof typeof ICON;
+export type IconName = keyof typeof ICON_PATHS;
 
 /** Symbols that are drawn as strokes. All others are filled shapes. */
 const STROKED_ICONS = new Set<IconName>(['web', 'wing', 'crab', 'mantis', 'lizard', 'ant', 'grub']);
 
 /** Markup of a symbol. */
 export const svg = (name: IconName, className = 'ic') =>
-  `<svg class="${className}${STROKED_ICONS.has(name) ? ' ln' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${ICON[name]}"/></svg>`;
+  `<svg class="${className}${STROKED_ICONS.has(name) ? ' ln' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${ICON_PATHS[name]}"/></svg>`;
 
 /** Element with a symbol inside. */
 export const icon = (name: IconName, className = 'ic') => {
@@ -103,10 +103,10 @@ export const icon = (name: IconName, className = 'ic') => {
 };
 
 /** Outline of a comb cell in a 52×60 view box. */
-export const HEX = 'M26 1 51.100 15.500v29L26 59 .9 44.500v-29z';
+export const HEXAGON_PATH = 'M26 1 51.100 15.500v29L26 59 .9 44.500v-29z';
 
 /** Markup of a comb cell; `content` are the shapes inside it. */
 export const hexSvg = (content: string) => `<svg class="h" viewBox="0 0 52 60" aria-hidden="true">${content}</svg>`;
 
 /** A filled comb cell, the background of most symbols. */
-export const CELL = hexSvg(`<path class="f" d="${HEX}"/>`);
+export const CELL = hexSvg(`<path class="f" d="${HEXAGON_PATH}"/>`);

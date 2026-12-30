@@ -1,4 +1,4 @@
-import { clamp, lerp, smooth } from '../../../../shared/rng.ts';
+import { clamp, lerp, smoothStep } from '../../../../shared/rng.ts';
 import { Part, type Point } from './builder.ts';
 import { GREEN, mixColors, scaleColor } from './colors.ts';
 import { type HeadFrame, headFrame, type Plant, spiralAngle } from './plant.ts';
@@ -24,7 +24,7 @@ export function buildClover(plant: Plant) {
     const y = 1 - (2 * (i + 0.5)) / floretCount;
     const ringRadius = Math.sqrt(1 - y * y);
     const angle = spiralAngle(i) + random.range(-0.1, 0.1);
-    const withered = smooth(-0.1, -0.8, y);
+    const withered = smoothStep(-0.1, -0.8, y);
     const x = Math.cos(angle) * ringRadius;
     const height = y * 0.9 - withered * 0.12;
     const z = Math.sin(angle) * ringRadius;
@@ -41,7 +41,7 @@ function addFarHead(plant: Plant) {
     rows: 5,
     color: (u, v) => {
       const pattern = 0.75 + 0.35 * ((u * 7 + v * 5) % 1);
-      return scaleColor(mixColors([0.8, 0.74, 0.74], [0.5, 0.36, 0.3], smooth(0.45, 1, v)), pattern);
+      return scaleColor(mixColors([0.8, 0.74, 0.74], [0.5, 0.36, 0.3], smoothStep(0.45, 1, v)), pattern);
     },
     part: Part.petal,
     ultraviolet: 0.8,
@@ -68,7 +68,7 @@ function addFloret(plant: Plant, { out, side, up }: HeadFrame, withered: number)
         out[2] * radius + side[2] * sideways + up[2] * lift,
       ];
     },
-    color: (_u, v) => mixColors(rootColor, tipColor, smooth(0.05, 0.7, v)),
+    color: (_u, v) => mixColors(rootColor, tipColor, smoothStep(0.05, 0.7, v)),
     part: Part.petal,
     translucency: 0.6,
     fold: () => 0,

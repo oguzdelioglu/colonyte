@@ -16,7 +16,7 @@ export function ringAt(u: number, edges: readonly number[]): [ring: number, with
 /** Bone weights with a smooth passage between neighbouring rings. */
 export function ringSkin(u: number, edges: readonly number[]): Skin {
   const [ring, within] = ringAt(u, edges);
-  const bone = BONE.abd + ring;
+  const bone = BONE.abdomen + ring;
   if (within > 0.7 && ring < LAST_RING) return [bone, bone + 1, 0.5 * smooth(0.7, 1, within)];
   if (within < 0.3 && ring > 0) return [bone, bone - 1, 0.5 * smooth(0.3, 0, within)];
   return [bone, bone, 0];
@@ -56,7 +56,7 @@ export function addAbdomen(B: Builder, plan: AbdomenPlan): { geo: Geo; skin: Ski
   const { center, edges, origin } = plan;
   for (let ring = 0; ring < ABDOMEN_RINGS; ring++) {
     const start = center(edges[ring]!);
-    B.pivot(BONE.abd + ring, origin.x + start.x, origin.y + start.y, 0);
+    B.pivot(BONE.abdomen + ring, origin.x + start.x, origin.y + start.y, 0);
   }
   const [along, around] = plan.segments;
   const positions: number[] = [];
@@ -85,7 +85,7 @@ export function addAbdomen(B: Builder, plan: AbdomenPlan): { geo: Geo; skin: Ski
     }
   }
   const geo = new Geo(positions, uv, tubeIndex(along, around));
-  geo.c = new Float32Array(colors);
+  geo.colors = new Float32Array(colors);
   const skin = (_: V3, i: number): Skin => ringSkin(Math.floor(i / (around + 1)) / along, edges);
   B.add(geo, plan.material, skin, origin, true);
   return { geo, skin };

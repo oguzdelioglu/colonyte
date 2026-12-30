@@ -1,4 +1,4 @@
-import { clamp, lerp, smooth, TAU } from '../../../../shared/rng.ts';
+import { clamp, lerp, smoothStep, TAU } from '../../../../shared/rng.ts';
 import { Part, type Point } from './builder.ts';
 import { mixColors, type RGB, scaleColor } from './colors.ts';
 import { leafColor, type Plant, spiralAngle } from './plant.ts';
@@ -37,7 +37,7 @@ const seedRing = (distance: number) => {
 };
 
 /** Height of the slightly curved head at a distance from its centre. */
-const headHeight = (plant: Plant, radius: number) => plant.spec.k * radius * radius;
+const headHeight = (plant: Plant, radius: number) => plant.spec.curvature * radius * radius;
 
 export function buildSunflower(plant: Plant) {
   plant.addStem(1.5, 1.05, scaleColor(STEM_GREEN, 0.8), STEM_GREEN);
@@ -68,13 +68,13 @@ function addPetals(plant: Plant) {
           headHeight(plant, radius) - layer * 0.022 + curl * v * v + 0.02 * Math.abs(u * 2 - 1) - 0.004,
         color: (u, v) =>
           scaleColor(
-            mixColors([0.8, 0.27, 0.005], plant.spec.color, smooth(0, 0.35, v)),
+            mixColors([0.8, 0.27, 0.005], plant.spec.color, smoothStep(0, 0.35, v)),
             0.9 + 0.12 * Math.cos((u - 0.5) * 20),
           ),
         columns: plant.byDetail(4, 2, 1),
         rows: plant.byDetail(7, 3, 1),
         translucency: 0.75,
-        ultraviolet: (v) => smooth(0.3, 0.6, v),
+        ultraviolet: (v) => smoothStep(0.3, 0.6, v),
         twist: random.range(-0.03, 0.03),
       });
     }
@@ -94,7 +94,7 @@ function addDisc(plant: Plant) {
     point: (u, v): Point => {
       const angle = u * TAU;
       const radius = v * DISC_RADIUS;
-      const y = headHeight(plant, radius) + 0.032 - 0.02 * smooth(0.3, 0, v);
+      const y = headHeight(plant, radius) + 0.032 - 0.02 * smoothStep(0.3, 0, v);
       return [Math.cos(angle) * radius, y, Math.sin(angle) * radius];
     },
     color: (_u, v) => discColor(plant, v),
@@ -113,7 +113,7 @@ function addSeed(plant: Plant, index: number) {
   const z = Math.sin(angle) * radius;
   const ringNumber = seedRing(distance);
   const ring = SEED_RINGS[ringNumber]!;
-  const y = headHeight(plant, radius) + 0.026 - 0.014 * smooth(0.3, 0, distance);
+  const y = headHeight(plant, radius) + 0.026 - 0.014 * smoothStep(0.3, 0, distance);
   const variation = plant.random.range(0.8, 1.2);
   const lean = 1 + 0.01 * ringNumber;
   plant.builder.addSpike({

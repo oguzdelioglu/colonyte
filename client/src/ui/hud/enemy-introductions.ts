@@ -32,7 +32,7 @@ export function introduceEnemies({ game, fest }: HudContext, tips: Tips) {
   for (const threat of game.threats.list) {
     const introduction = INTRODUCTIONS[threat.kind];
     if (!introduction || tips.hasSeen(introduction.name)) continue;
-    if (threat.d > introduction.distance && !threat.hot) continue;
+    if (threat.distance > introduction.distance && !threat.isHunting) continue;
     tips.remember(introduction.name);
     fest.push({
       kind: 'enemy',
@@ -40,7 +40,7 @@ export function introduceEnemies({ game, fest }: HudContext, tips: Tips) {
       title: t(introduction.name),
       sub: rich(t(introduction.note)),
       icon: introduction.icon,
-      sec: VISIBLE_SECONDS,
+      seconds: VISIBLE_SECONDS,
     });
     return;
   }

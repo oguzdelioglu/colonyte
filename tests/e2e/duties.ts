@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import { Hint, Mode } from '../../shared/actions.ts';
-import { Btn } from '../../shared/constants.ts';
-import { F as FlowerSpecies } from '../../shared/world.ts';
+import { Button } from '../../shared/constants.ts';
+import { Species as FlowerSpecies } from '../../shared/world.ts';
 import { hasTask, inMode, shows } from './lib/conditions.ts';
 import { evaluate, holdKey, releaseInBrightZone, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
@@ -32,7 +32,8 @@ async function workWithTheUseKey(page: Page) {
     const lavender = await page.evaluate((species) => {
       const { net, world } = game;
       const flower = world.flowers.find(
-        ({ id, sp, y }: any) => world.open[sp] && sp === species && y < 60 && net.flowers[id] >> 4 > 8,
+        ({ id, species: ownSpecies, y }: any) =>
+          world.open[ownSpecies] && ownSpecies === species && y < 60 && net.flowers[id] >> 4 > 8,
       );
       return flower && ({ x: flower.x, y: flower.y, z: flower.z } as { x: number; y: number; z: number });
     }, FlowerSpecies.lavender);
@@ -140,11 +141,11 @@ async function meetHornets(page: Page) {
     await page.waitForTimeout(250);
     await sendDev(page, { hornet: [5, 3, -24], still: 1 });
     await waitUntil(page, 'game.assist.foe', 5000);
-    const startDistance = await evaluate<number>(page, 'game.assist.foe.d');
-    await evaluate(page, `game.input.touchBtn|=${Btn.attack}`);
+    const startDistance = await evaluate<number>(page, 'game.assist.foe.distance');
+    await evaluate(page, `game.input.touchButtons|=${Button.attack}`);
     await waitUntil(page, `game.assist.busy==='foe'`, 3000);
     await waitUntil(page, 'window.hits>1', 9000);
-    await evaluate(page, `game.input.touchBtn&=~${Btn.attack}`);
+    await evaluate(page, `game.input.touchButtons&=~${Button.attack}`);
     assert.ok(startDistance > 14, `distance at the start ${startDistance}`);
   });
 }
@@ -152,7 +153,7 @@ async function meetHornets(page: Page) {
 async function followTasks(page: Page) {
   await step('task: the area is marked on the ground and with a beam of light', page, async () => {
     await sendDev(page, { tp: [230, 110, 330], duty: 'visit', set: FIT });
-    await waitUntil(page, `${hasTask('visit')}&&game.fx.goalC&&game.fx.goalC[3]>0`);
+    await waitUntil(page, `${hasTask('visit')}&&game.fx.goalColor&&game.fx.goalColor[3]>0`);
     const [x, , z, radius] = await evaluate<[number, number, number, number]>(page, 'game.guide.duty.at');
     assert.ok(radius > 5);
     await waitUntil(page, `game.effects.marks.some(mark=>mark[7]===${TASK_AREA_MARK})`, 3000);

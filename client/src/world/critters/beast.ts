@@ -13,7 +13,7 @@ export interface CritterIn {
   id: number;
   kind: number;
   /** species of the flower on which it sits; some animals take its colour */
-  sp?: number;
+  speed?: number;
   /** rim light: r, g, b, strength */
   glow?: number[];
   /** 0..1, flashes when the animal was hit */
@@ -38,7 +38,7 @@ export interface CritterIn {
   mode: number;
   act: number;
   /** seconds since the action began */
-  actT: number;
+  actionTime: number;
 }
 
 /** An animal as it is drawn. */

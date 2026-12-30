@@ -11,7 +11,7 @@
 
 import { Mode } from '../../../shared/actions.ts';
 import type { Body } from '../../../shared/move.ts';
-import { Hit, Surf, type World } from '../../../shared/world.ts';
+import { Hit, Surface, type World } from '../../../shared/world.ts';
 import { clamp, damp, lerp, smooth, V3, wrapPi } from '../engine/math.ts';
 import { Camera } from '../engine/pipeline.ts';
 import { CameraBoom, freeDistance } from './camera-boom.ts';
@@ -132,7 +132,7 @@ export class ChaseCam {
     shot.isFlying = mode === Mode.fly || mode === Mode.held || mode === Mode.cling;
     shot.isInCell = mode === Mode.cell;
     shot.isLying = mode === Mode.dead || mode === Mode.down;
-    shot.isOnFlower = !shot.isFlying && !shot.isInCell && body.tag === Surf.flower;
+    shot.isOnFlower = !shot.isFlying && !shot.isInCell && body.tag === Surface.flower;
     // in a cell the camera follows the opening
     shot.position.set(body.x + cellFacing(body) * 0.9, body.y, body.z);
     const jump = this.scratch.copy(shot.position).sub(this.lastPosition).length();
@@ -232,7 +232,7 @@ export class ChaseCam {
   private limitView(body: Body, look: Look) {
     const { shot, normal } = this;
     const { fwd } = this.cam;
-    const isOnGround = body.mode === Mode.walk && body.tag === Surf.ground;
+    const isOnGround = body.mode === Mode.walk && body.tag === Surface.ground;
     const grassTilt = isOnGround ? 0.6 * smooth(0.6, 0.9, body.ny) : 0;
     this.grassTilt += (grassTilt - this.grassTilt) * damp(3.5, shot.dt);
     this.setAxes(look);
@@ -399,7 +399,7 @@ export class ChaseCam {
       pos.lerp(eyes, smooth(0, 1, this.eyeView));
     }
     pos.y = Math.max(pos.y, world.height(pos.x, pos.z) + MIN_CLEARANCE, world.water(pos.x, pos.z) + MIN_CLEARANCE);
-    world.nearest(pos.x, pos.y, pos.z, hit, Surf.flower);
+    world.nearest(pos.x, pos.y, pos.z, hit, Surface.flower);
     if (hit.d < MIN_CLEARANCE) {
       const push = MIN_CLEARANCE - hit.d;
       pos.x += hit.nx * push;

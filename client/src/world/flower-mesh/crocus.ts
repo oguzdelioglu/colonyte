@@ -1,4 +1,4 @@
-import { clamp, smooth, TAU } from '../../../../shared/rng.ts';
+import { clamp, smoothStep, TAU } from '../../../../shared/rng.ts';
 import { Part } from './builder.ts';
 import { mixColors, scaleColor } from './colors.ts';
 import type { Plant } from './plant.ts';
@@ -26,7 +26,7 @@ export function buildCrocus(plant: Plant) {
 }
 
 function addPetal(plant: Plant, index: number) {
-  const { k: curvature, color: petalColor } = plant.spec;
+  const { curvature, color: petalColor } = plant.spec;
   const isInner = index % 2;
   plant.addPetal({
     angle: (index / PETAL_COUNT) * TAU,
@@ -35,14 +35,14 @@ function addPetal(plant: Plant, index: number) {
     halfWidth: (v) => 0.4 * Math.sin(Math.PI * clamp(v ** 0.8 * 0.86 + 0.08)) ** 0.75,
     height: (radius, u, v) => curvature * radius * radius + isInner * 0.05 + 0.1 * (u - 0.5) ** 2 * v,
     color: (u, v) => {
-      const veins = 0.75 + 0.25 * Math.cos((u - 0.5) * 34) * smooth(0, 0.4, v);
-      const color = mixColors([0.62, 0.58, 0.66], petalColor, smooth(0.02, 0.35, v));
+      const veins = 0.75 + 0.25 * Math.cos((u - 0.5) * 34) * smoothStep(0, 0.4, v);
+      const color = mixColors([0.62, 0.58, 0.66], petalColor, smoothStep(0.02, 0.35, v));
       return scaleColor(color, veins + 0.15 * (1 - v));
     },
     columns: plant.byDetail(6, 3, 1),
     rows: plant.byDetail(7, 3, 1),
     translucency: 0.75,
-    ultraviolet: (v) => smooth(0.15, 0.5, v),
+    ultraviolet: (v) => smoothStep(0.15, 0.5, v),
   });
 }
 

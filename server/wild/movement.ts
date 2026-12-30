@@ -1,7 +1,7 @@
 // Movement shared by the animals of the wild.
 import { Kind, MOVE } from '../../shared/constants.ts';
 import type { Body } from '../../shared/move.ts';
-import { Hit, Surf, type World } from '../../shared/world.ts';
+import { Hit, Surface, type World } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import { dropToGround } from './placement.ts';
 
@@ -72,7 +72,7 @@ function stayOnSurface(world: World, animal: Entity, dt: number) {
   const { body, kind } = animal;
   const { stand } = MOVE[kind]!;
   // large animals walk between the flowers instead of climbing them
-  const ignoredSurface = kind === Kind.lizard || kind === Kind.mantis ? Surf.flower : -1;
+  const ignoredSurface = kind === Kind.lizard || kind === Kind.mantis ? Surface.flower : -1;
   world.nearest(body.x, body.y, body.z, surface, ignoredSurface);
   if (surface.d > stand + 3) {
     const [groundX, groundY] = dropToGround(world, body.x, body.z, stand, 6);

@@ -3,7 +3,7 @@ import { Mode } from '../../shared/actions.ts';
 import { JOBS, Kind, MAX_PLAYERS } from '../../shared/constants.ts';
 import { PROTOCOL } from '../../shared/protocol.ts';
 import { clamp } from '../../shared/rng.ts';
-import { Surf } from '../../shared/world.ts';
+import { Surface } from '../../shared/world.ts';
 import type { Client } from '../client.ts';
 import { firstDuty, nextDuty, send } from '../duty.ts';
 import type { Entity } from '../entity.ts';
@@ -201,6 +201,6 @@ function sendWelcome(game: Game, client: Client, entity: Entity, token: string, 
 /** Direction of the camera at the start: towards the opening of the cell or the comb, otherwise ahead. */
 function viewYaw({ body }: Entity): number {
   if (body.mode === Mode.cell) return Math.asin(clamp(body.hx, -1, 1));
-  if (body.tag === Surf.comb) return Math.asin(clamp(body.nx, -1, 1));
+  if (body.tag === Surface.comb) return Math.asin(clamp(body.nx, -1, 1));
   return Math.atan2(-body.hx, -body.hz);
 }

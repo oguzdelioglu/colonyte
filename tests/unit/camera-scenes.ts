@@ -2,8 +2,8 @@
 
 import { wrapPi } from '../../client/src/engine/math.ts';
 import { Mode } from '../../shared/actions.ts';
-import { Btn } from '../../shared/constants.ts';
-import { HIVE, NEST, oakRadius, Surf, treeRadius } from '../../shared/world.ts';
+import { Button } from '../../shared/constants.ts';
+import { HIVE, NEST, oakRadius, Surface, treeRadius } from '../../shared/world.ts';
 import { type CameraRig, type Point, world } from './camera-rig.ts';
 
 type Scene = (rig: CameraRig) => void;
@@ -42,7 +42,7 @@ const EDGE_OF_COMB = 30;
 
 /** Flies back up whenever the body has landed. */
 const stayInAir = (rig: CameraRig) => {
-  rig.input.btn = rig.body.mode === Mode.fly ? 0 : Btn.up;
+  rig.input.buttons = rig.body.mode === Mode.fly ? 0 : Button.up;
 };
 /** Walks up to an object from the east and looks around there. */
 const walkUpTo =
@@ -64,18 +64,19 @@ const walkUpTo =
 const landOnFlower: Scene = (rig) => {
   const flower = world.flowers.find(
     (candidate) =>
-      candidate.sp === 3 && !world.prims.find((prim) => prim.tag === Surf.flower && prim.ref === candidate.id)?.off,
+      candidate.species === 3 &&
+      !world.prims.find((prim) => prim.tag === Surface.flower && prim.ref === candidate.id)?.off,
   )!;
   rig
     .put(flower.x + 14, flower.y + 7, flower.z + 14)
     .look(Math.PI / 4, -0.4)
     .move(1)
     .run(0.5)
-    .move(1, 0, Btn.use)
+    .move(1, 0, Button.use)
     .run(2.2)
     .move(0)
     .lookAround(5, 1)
-    .move(0, 0, Btn.up)
+    .move(0, 0, Button.up)
     .run(0.4)
     .move(0)
     .run(1.2);
@@ -98,7 +99,7 @@ const enterHive: Scene = (rig) => {
     .run(0.6)
     .run(4, (elapsed, dt) => {
       input.yaw = wrapPi(input.yaw + (elapsed < 1.6 ? 2 : 0) * dt);
-      input.fwd = elapsed > 1.7 ? 0.8 : 0;
+      input.forward = elapsed > 1.7 ? 0.8 : 0;
     });
 };
 
@@ -125,7 +126,7 @@ const leaveCell: Scene = (rig) => {
 
 const landAndTakeOff: Scene = (rig) => {
   rig.put(...inAir(210, 120, 12)).look(0.4, -0.5);
-  for (let round = 0; round < 3; round++) rig.move(1).run(1.4).move(1, 0, Btn.up).run(0.35);
+  for (let round = 0; round < 3; round++) rig.move(1).run(1.4).move(1, 0, Button.up).run(0.35);
 };
 
 export const SCENES: Record<string, Scene> = {
@@ -145,7 +146,7 @@ export const SCENES: Record<string, Scene> = {
     rig
       .put(...besideTrunk(60, 0.2, 0.5), Mode.walk)
       .look()
-      .move(0, 1, Btn.sprint)
+      .move(0, 1, Button.sprint)
       .run(8),
   'looking around on the comb': (rig) =>
     rig
@@ -157,7 +158,7 @@ export const SCENES: Record<string, Scene> = {
     rig
       .put(...onComb(EDGE_OF_COMB), Mode.walk)
       .look()
-      .move(-1, 0, Btn.sprint)
+      .move(-1, 0, Button.sprint)
       .run(5),
   'ceiling of the hive': (rig) =>
     rig
@@ -172,7 +173,7 @@ export const SCENES: Record<string, Scene> = {
       .put(...besideTrunk(50, 1.1, 6))
       .look(Math.atan2(-Math.cos(1.1), -Math.sin(1.1)), -0.1)
       .run(0.8)
-      .move(0, 0, Btn.use)
+      .move(0, 0, Button.use)
       .run(2)
       .move(0)
       .run(1.2),
@@ -202,7 +203,7 @@ export const SCENES: Record<string, Scene> = {
     rig
       .put(...inAir(300, 100, 90))
       .look(0, 0)
-      .move(1, 0, Btn.sprint)
+      .move(1, 0, Button.sprint)
       .run(6, (elapsed, dt) => {
         const isTurning = elapsed % 3 > 1.6 && elapsed % 3 < 2;
         if (isTurning) rig.input.yaw = wrapPi(rig.input.yaw + 4 * dt);
@@ -212,7 +213,7 @@ export const SCENES: Record<string, Scene> = {
       .put(...inAir(300, 100, 90))
       .look(0, 0)
       .run(4, (elapsed) => {
-        rig.move(0, elapsed % 2 < 1 ? 1 : -1, Btn.sprint);
+        rig.move(0, elapsed % 2 < 1 ? 1 : -1, Button.sprint);
       }),
   'above the pond': (rig) =>
     rig
@@ -233,9 +234,9 @@ export const SCENES: Record<string, Scene> = {
         stayInAir(rig);
       }),
   'leaving the cell': leaveCell,
-  'under a mushroom': walkUpTo(Surf.shroom),
-  'beside a pot': walkUpTo(Surf.pot),
-  'beside a stone': walkUpTo(Surf.stone, 3),
+  'under a mushroom': walkUpTo(Surface.shroom),
+  'beside a pot': walkUpTo(Surface.pot),
+  'beside a stone': walkUpTo(Surface.stone, 3),
   'inside the nest': (rig) =>
     rig
       .put(NEST.x, world.nestY - 12, NEST.z, Mode.walk)

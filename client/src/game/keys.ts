@@ -1,6 +1,6 @@
 // The keys: every action has one main key, which the player can change, and maybe some spare ones.
 // The key names in the texts and on the screen come from here as well.
-import { Btn } from '../../../shared/constants.ts';
+import { Button } from '../../../shared/constants.ts';
 import { t } from '../i18n/index.ts';
 import { change, settings } from '../ui/store.ts';
 
@@ -50,16 +50,16 @@ export const DEFAULTS: Record<Action, readonly string[]> = {
 export const ACTIONS = Object.keys(DEFAULTS) as Action[];
 
 /** Button bits, sent to the server, of the actions that last as long as the key is held. */
-export const BITS: Partial<Record<Action, number>> = {
-  up: Btn.up,
-  down: Btn.down,
-  sprint: Btn.sprint,
-  dash: Btn.dash,
-  use: Btn.use,
-  attack: Btn.attack,
-  guard: Btn.guard,
-  warm: Btn.warm,
-  dance: Btn.dance,
+export const ACTION_BUTTONS: Partial<Record<Action, number>> = {
+  up: Button.up,
+  down: Button.down,
+  sprint: Button.sprint,
+  dash: Button.dash,
+  use: Button.use,
+  attack: Button.attack,
+  guard: Button.guard,
+  warm: Button.warm,
+  dance: Button.dance,
 };
 
 /** Keys that cannot be given to an action: pause, and the digits for signals and choices. */

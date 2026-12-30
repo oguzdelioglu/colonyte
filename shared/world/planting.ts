@@ -2,10 +2,10 @@
 import { WORLD_HALF } from '../constants.ts';
 import { type Rng, rand, TAU } from '../rng.ts';
 import type { World } from '../world.ts';
-import { F, FLOWERS, type Flower } from './flowers.ts';
+import { FLOWERS, type Flower, Species } from './flowers.ts';
 import { distanceTo, GARDEN, HIVE, POND } from './landmarks.ts';
 import { capsule, dish, ellipsoid } from './sdf.ts';
-import { Hit, Surf } from './surfaces.ts';
+import { Hit, Surface } from './surfaces.ts';
 import { oakRadius, treeRadius } from './trees.ts';
 
 /** Third number of the hash that gives every flower its seed. */
@@ -38,24 +38,24 @@ const patch = (
 ): Patch => ({ species, x, z, radius, count, gap, clump });
 
 const MEADOWS: Patch[] = [
-  patch(F.clover, 0, -230, 390, 900, 4.6, 7),
-  patch(F.clover, -520, 760, 280, 260, 5, 6),
-  patch(F.clover, 480, 1300, 240, 160, 5, 6),
-  patch(F.dandelion, 60, -330, 480, 260, 7, 3),
-  patch(F.dandelion, 330, 420, 560, 170, 7, 3),
-  patch(F.dandelion, -900, -700, 420, 120, 7, 3),
-  patch(F.crocus, 30, -480, 320, 260, 5, 6),
-  patch(F.crocus, -420, -150, 360, 130, 5, 5),
-  patch(F.daisy, 330, 560, 310, 420, 9, 5),
-  patch(F.daisy, -330, -80, 350, 150, 9, 4),
-  patch(F.daisy, 180, -420, 300, 60, 10, 3),
-  patch(F.poppy, 720, -160, 350, 420, 10, 5),
-  patch(F.poppy, 250, 80, 280, 80, 11, 3),
-  patch(F.poppy, -1150, 500, 260, 90, 11, 4),
+  patch(Species.clover, 0, -230, 390, 900, 4.6, 7),
+  patch(Species.clover, -520, 760, 280, 260, 5, 6),
+  patch(Species.clover, 480, 1300, 240, 160, 5, 6),
+  patch(Species.dandelion, 60, -330, 480, 260, 7, 3),
+  patch(Species.dandelion, 330, 420, 560, 170, 7, 3),
+  patch(Species.dandelion, -900, -700, 420, 120, 7, 3),
+  patch(Species.crocus, 30, -480, 320, 260, 5, 6),
+  patch(Species.crocus, -420, -150, 360, 130, 5, 5),
+  patch(Species.daisy, 330, 560, 310, 420, 9, 5),
+  patch(Species.daisy, -330, -80, 350, 150, 9, 4),
+  patch(Species.daisy, 180, -420, 300, 60, 10, 3),
+  patch(Species.poppy, 720, -160, 350, 420, 10, 5),
+  patch(Species.poppy, 250, 80, 280, 80, 11, 3),
+  patch(Species.poppy, -1150, 500, 260, 90, 11, 4),
 ];
 const SUNFLOWERS: Patch[] = [
-  patch(F.sunflower, -240, 1250, 300, 56, 34),
-  patch(F.sunflower, GARDEN.x + 90, GARDEN.z + 190, 90, 6, 34),
+  patch(Species.sunflower, -240, 1250, 300, 56, 34),
+  patch(Species.sunflower, GARDEN.x + 90, GARDEN.z + 190, 90, 6, 34),
 ];
 
 /** Every step uses the same sequence of random numbers, so the order matters. */
@@ -76,8 +76,8 @@ function isFree(world: World, x: number, z: number, gap: number): boolean {
   world.nearest(x, world.height(x, z) + 2, z, scratch);
   if (scratch.prim >= 0 && scratch.d < gap) return false;
   for (const other of world.flowers) {
-    const isNear = Math.abs(other.bx - x) < gap * 4;
-    if (isNear && Math.hypot(other.bx - x, other.bz - z) < gap + other.r * 0.8) return false;
+    const isNear = Math.abs(other.rootX - x) < gap * 4;
+    if (isNear && Math.hypot(other.rootX - x, other.rootZ - z) < gap + other.radius * 0.8) return false;
   }
   return world.height(x, z) > POND.level + 2 || distanceTo(POND, x, z) > 420;
 }
@@ -110,7 +110,7 @@ function plantLavender(world: World, random: Rng) {
       const x = -780 + along * 0.94 - across * 0.34;
       const z = 280 + along * 0.34 + across * 0.94;
       if (Math.hypot(along, across) > 350 || random.chance(0.08) || !isFree(world, x, z, 5)) continue;
-      addFlower(world, F.lavender, x, z, random);
+      addFlower(world, Species.lavender, x, z, random);
     }
   }
 }
@@ -118,14 +118,14 @@ function plantLavender(world: World, random: Rng) {
 /** Geraniums in the pots of the garden. */
 function plantPots(world: World, random: Rng) {
   const perPot = 5;
-  for (const pot of world.prims.filter((prim) => prim.tag === Surf.pot)) {
+  for (const pot of world.prims.filter((prim) => prim.tag === Surface.pot)) {
     const { cx, cy, cz, R, hh } = pot.draw!;
     for (let i = 0; i < perPot; i++) {
       const angle = (i / perPot) * TAU + random.range(-0.3, 0.3);
       const distance = R * random.range(0.25, 0.72);
       const x = cx + Math.cos(angle) * distance;
       const z = cz + Math.sin(angle) * distance;
-      addFlower(world, F.geranium, x, z, random, cy + hh - 0.5);
+      addFlower(world, Species.geranium, x, z, random, cy + hh - 0.5);
     }
   }
 }
@@ -135,9 +135,9 @@ function plantPots(world: World, random: Rng) {
 /** @param rootY height of the root, by default the ground */
 function addFlower(world: World, species: number, x: number, z: number, random: Rng, rootY = world.height(x, z)) {
   const spec = FLOWERS[species]!;
-  const isSunflower = species === F.sunflower;
-  const height = random.range(spec.h[0], spec.h[1]);
-  const radius = random.range(spec.r[0], spec.r[1]);
+  const isSunflower = species === Species.sunflower;
+  const height = random.range(spec.heightRange[0], spec.heightRange[1]);
+  const radius = random.range(spec.radiusRange[0], spec.radiusRange[1]);
   // Sunflowers all face roughly the same way.
   const direction = isSunflower ? random.range(-0.5, 0.5) : random.range(0, TAU);
   const tilt = spec.tilt * (isSunflower ? random.range(0.8, 1.15) : random.range(0.2, 1));
@@ -148,17 +148,17 @@ function addFlower(world: World, species: number, x: number, z: number, random: 
   const id = world.flowers.length;
   const flower: Flower = {
     id,
-    sp: species,
-    bx: x,
-    by: rootY,
-    bz: z,
+    species,
+    rootX: x,
+    rootY,
+    rootZ: z,
     x: x + nx * lean,
     y: rootY + height,
     z: z + nz * lean,
     nx,
     ny,
     nz,
-    r: radius,
+    radius,
     seed: rand(id, species, FLOWER_SEED),
     zone: world.zone(x, z),
   };
@@ -170,13 +170,13 @@ function addFlower(world: World, species: number, x: number, z: number, random: 
 }
 
 /** @param flattening vertical radius as a fraction of the horizontal one */
-function addBallHead(world: World, { id, x, y, z, r }: Flower, flattening: number) {
-  const measures = { cx: x, cy: y, cz: z, rx: r, ry: r * flattening, rz: r, yaw: 0 };
-  world.add(ellipsoid(Surf.flower, id, measures, { type: 'flower' }));
+function addBallHead(world: World, { id, x, y, z, radius }: Flower, flattening: number) {
+  const measures = { cx: x, cy: y, cz: z, rx: radius, ry: radius * flattening, rz: radius, yaw: 0 };
+  world.add(ellipsoid(Surface.flower, id, measures, { type: 'flower' }));
 }
 
-function addSpikeHead(world: World, { id, sp, x, y, z, nx, ny, nz, r }: Flower) {
-  const half = FLOWERS[sp]!.len / 2 + r * 0.6;
+function addSpikeHead(world: World, { id, species, x, y, z, nx, ny, nz, radius }: Flower) {
+  const half = FLOWERS[species]!.spikeLength / 2 + radius * 0.6;
   const measures = {
     ax: x - nx * half,
     ay: y - ny * half,
@@ -184,49 +184,49 @@ function addSpikeHead(world: World, { id, sp, x, y, z, nx, ny, nz, r }: Flower) 
     bx: x + nx * half,
     by: y + ny * half,
     bz: z + nz * half,
-    ra: r,
-    rb: r * 0.72,
+    ra: radius,
+    rb: radius * 0.72,
   };
-  world.add(capsule(Surf.flower, id, measures, { type: 'flower' }));
+  world.add(capsule(Surface.flower, id, measures, { type: 'flower' }));
 }
 
 /** Height of the dome in the middle, as a fraction of its radius. */
 function domeHeight(species: number): number {
-  if (species === F.poppy) return 1.1;
-  return species === F.crocus ? 2 : 0.62;
+  if (species === Species.poppy) return 1.1;
+  return species === Species.crocus ? 2 : 0.62;
 }
 
-function addDishHead(world: World, { id, sp, x, y, z, nx, ny, nz, r }: Flower) {
-  const spec = FLOWERS[sp]!;
-  const halfThickness = sp === F.sunflower ? 0.7 : 0.16;
-  const petals = { cx: x, cy: y, cz: z, nx, ny, nz, radius: r, curve: spec.k, halfThickness };
-  world.add(dish(Surf.flower, id, petals, { type: 'flower' }));
-  if (!spec.dome) return;
-  const radius = r * spec.dome;
+function addDishHead(world: World, { id, species, x, y, z, nx, ny, nz, radius }: Flower) {
+  const spec = FLOWERS[species]!;
+  const halfThickness = species === Species.sunflower ? 0.7 : 0.16;
+  const petals = { cx: x, cy: y, cz: z, nx, ny, nz, radius, curve: spec.curvature, halfThickness };
+  world.add(dish(Surface.flower, id, petals, { type: 'flower' }));
+  if (!spec.domeRadius) return;
+  const domeRadius = radius * spec.domeRadius;
   const dome = {
     cx: x + nx * 0.1,
     cy: y + ny * 0.1,
     cz: z + nz * 0.1,
-    rx: radius,
-    ry: radius * domeHeight(sp),
-    rz: radius,
+    rx: domeRadius,
+    ry: domeRadius * domeHeight(species),
+    rz: domeRadius,
     yaw: 0,
   };
-  world.add(ellipsoid(Surf.flower, id, dome, { type: 'flower' }));
+  world.add(ellipsoid(Surface.flower, id, dome, { type: 'flower' }));
 }
 
-function addStem(world: World, { bx, by, bz, x, y, z, nx, ny, nz }: Flower) {
+function addStem(world: World, { rootX, rootY, rootZ, x, y, z, nx, ny, nz }: Flower) {
   const measures = {
-    ax: bx,
-    ay: by,
-    az: bz,
+    ax: rootX,
+    ay: rootY,
+    az: rootZ,
     bx: x - nx * 2.5,
     by: y - ny * 2.5 - 1.5,
     bz: z - nz * 2.5,
     ra: 1.5,
     rb: 1.05,
   };
-  world.add(capsule(Surf.wood, STEM_REF, measures, { type: 'flower' }));
+  world.add(capsule(Surface.wood, STEM_REF, measures, { type: 'flower' }));
 }
 
 // ---- ivy ----
@@ -272,23 +272,23 @@ function addIvyFlower(world: World, trunk: IvyTrunk, random: Rng) {
   const sin = Math.sin(angle);
   const x = trunk.x + cos * trunkRadius;
   const z = trunk.z + sin * trunkRadius;
-  const r = random.range(1.6, 2.1);
-  const fromTrunk = r + random.range(1, 2.4);
+  const radius = random.range(1.6, 2.1);
+  const fromTrunk = radius + random.range(1, 2.4);
   const id = world.flowers.length;
   const flower: Flower = {
     id,
-    sp: F.ivy,
-    bx: x,
-    by: ground + height - 1,
-    bz: z,
+    species: Species.ivy,
+    rootX: x,
+    rootY: ground + height - 1,
+    rootZ: z,
     x: x + cos * fromTrunk,
     y: ground + height + 1.4,
     z: z + sin * fromTrunk,
     nx: cos * 0.7,
     ny: 0.71,
     nz: sin * 0.7,
-    r,
-    seed: rand(id, F.ivy, FLOWER_SEED),
+    radius,
+    seed: rand(id, Species.ivy, FLOWER_SEED),
     zone: world.zone(x, z),
   };
   world.flowers.push(flower);

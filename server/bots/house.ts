@@ -1,8 +1,8 @@
 // Life on the comb: eating, sleeping, and the work of nurses, builders and cleaners.
 import { Act, Hint, Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
-import { Btn } from '../../shared/constants.ts';
-import { HIVE, Surf } from '../../shared/world.ts';
+import { Button } from '../../shared/constants.ts';
+import { HIVE, Surface } from '../../shared/world.ts';
 import { UNSUITABLE } from '../colony/cells.ts';
 import type { Brain } from './brain.ts';
 import { workOnCells } from './cell-work.ts';
@@ -42,13 +42,13 @@ function joinWinterCluster(brain: Brain) {
     return;
   }
   brain.stop();
-  if (bee.heat < 35) input.btn = Btn.warm;
+  if (bee.heat < 35) input.btn = Button.warm;
 }
 
 export function workIndoors(brain: Brain, isWinter: boolean) {
   const { game, entity: bee } = brain;
   const { body } = bee;
-  if (body.mode !== Mode.walk || body.tag !== Surf.comb) {
+  if (body.mode !== Mode.walk || body.tag !== Surface.comb) {
     brain.landOnComb(brain.side, game.world.hiveY + 10, HIVE.z);
     return;
   }

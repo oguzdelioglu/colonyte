@@ -101,7 +101,7 @@ export class Poser {
   /** Forwards and back again during a bite: 0 … 1 … 0. */
   strike(seconds: number): number {
     if (this.state.act !== Act.bite) return 0;
-    return Math.sin(Math.PI * clamp(this.state.actT / seconds) ** 0.6);
+    return Math.sin(Math.PI * clamp(this.state.actionTime / seconds) ** 0.6);
   }
 
   setPlace(x: number, y: number, z: number, radius: number) {

@@ -1,7 +1,7 @@
 // A short overview of the controls, with the keys the player has chosen.
 import { ACTIONS, type Action, actionOf, DEFAULTS, keyName, primary } from '../../game/keys.ts';
 import { type MessageKey, t } from '../../i18n/index.ts';
-import { h, type IconName, icon, moveKeys, touch } from '../dom.ts';
+import { createElement, type IconName, icon, moveKeys, usesTouch } from '../dom.ts';
 import { ACTION_NAMES } from './action-names.ts';
 import { selectSettingsTab, settingsSheet } from './settings-sheet.ts';
 import { actionButton, backButton, divider, heading, paragraph, sheet } from './sheet.ts';
@@ -35,8 +35,8 @@ function keysOf(action: Action): string[] {
 }
 
 const keyRow = (keys: string[], name: MessageKey) => [
-  h('dt', '', {}, ...keys.map((key) => h('kbd', '', {}, key))),
-  h('dd', '', {}, t(name)),
+  createElement('dt', '', {}, ...keys.map((key) => createElement('kbd', '', {}, key))),
+  createElement('dd', '', {}, t(name)),
 ];
 
 const keyboardRows = () => [
@@ -47,7 +47,10 @@ const keyboardRows = () => [
 ];
 
 const touchRows = () =>
-  TOUCH_BUTTONS.flatMap(([symbol, name]) => [h('dt', 'tk', {}, icon(symbol)), h('dd', '', {}, t(name))]);
+  TOUCH_BUTTONS.flatMap(([symbol, name]) => [
+    createElement('dt', 'tk', {}, icon(symbol)),
+    createElement('dd', '', {}, t(name)),
+  ]);
 
 export function controlsSheet(onClose: () => void = () => {}) {
   const changeKeys = () => {
@@ -57,8 +60,8 @@ export function controlsSheet(onClose: () => void = () => {}) {
   sheet(
     () => [
       heading('pause.controls'),
-      ...(touch() ? [paragraph('controls.touchMove'), paragraph('controls.touchZoom')] : []),
-      h('dl', 'keys', {}, ...(touch() ? touchRows() : keyboardRows())),
+      ...(usesTouch() ? [paragraph('controls.touchMove'), paragraph('controls.touchZoom')] : []),
+      createElement('dl', 'keys', {}, ...(usesTouch() ? touchRows() : keyboardRows())),
       divider(),
       actionButton('gear', 'settings.changeKeys', changeKeys),
       backButton(),

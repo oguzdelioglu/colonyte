@@ -77,7 +77,7 @@ function addStamen(plant: Plant, out: Point, angle: number) {
     endRadius: 0.018,
     sides: 3,
     startColor: [0.4, 0.42, 0.14],
-    endColor: plant.spec.pc,
+    endColor: plant.spec.pollenColor,
     part: Part.core,
     ultraviolet: 0.5,
   });

@@ -1,6 +1,6 @@
 // The bot hornet: hunts bees at the hive and in the meadow, feeds the larvae in its nest and rests there.
 import { Act, Hint, Mode } from '../../shared/actions.ts';
-import { Btn } from '../../shared/constants.ts';
+import { Button } from '../../shared/constants.ts';
 import { HIVE, NEST } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Brain } from './brain.ts';
@@ -85,7 +85,7 @@ function shakeOffBees(brain: Brain) {
   input.wx = Math.cos(angle);
   input.wz = Math.sin(angle);
   input.wy = 0.6;
-  input.btn = Btn.sprint | (brain.thoughts % 2 ? Btn.attack : 0);
+  input.btn = Button.sprint | (brain.thoughts % 2 ? Button.attack : 0);
   if (!hornet.clingers.size || brain.timer < 0) brain.state = 'home';
 }
 
@@ -101,7 +101,7 @@ function restInNest(brain: Brain, isInNest: boolean) {
   }
   brain.stop();
   if (hornet.hint === Hint.feedNest || hornet.hint === Hint.secretion) {
-    input.btn = Btn.use;
+    input.btn = Button.use;
     return;
   }
   const isRested = hornet.energy > 85 && hornet.hp > 70 && !staysInNest(brain) && brain.timer < 0;
@@ -119,7 +119,7 @@ function landInNest(brain: Brain) {
   input.wy = -1;
   input.wx = 0;
   input.wz = 0;
-  input.btn = Btn.use;
+  input.btn = Button.use;
 }
 
 function flyHome(brain: Brain, alongNest: number, isInNest: boolean) {
@@ -141,7 +141,7 @@ function flyHome(brain: Brain, alongNest: number, isInNest: boolean) {
   const distance = Math.hypot(body.x - x, body.z - z);
   if (distance > 26) brain.fly(x, y, z);
   else flyAlongNest(brain, 60, 2, 0.8);
-  if (distance > 80 && !hornet.holding) input.btn |= Btn.sprint;
+  if (distance > 80 && !hornet.holding) input.btn |= Button.sprint;
 }
 
 function isOnEntranceAxis(brain: Brain, alongNest: number): boolean {
@@ -260,8 +260,8 @@ function chase(brain: Brain, dt: number) {
     bee.distanceSquaredTo(body) > 500,
   );
   if (distance < 6) aimAt(brain, bee);
-  input.btn = distance > 16 && hornet.energy > 50 ? Btn.sprint : 0;
-  if (distance < 2.9 && brain.thoughts % 2) input.btn = bee.hp < 60 || !bee.isOnFeet ? Btn.guard : Btn.attack;
+  input.btn = distance > 16 && hornet.energy > 50 ? Button.sprint : 0;
+  if (distance < 2.9 && brain.thoughts % 2) input.btn = bee.hp < 60 || !bee.isOnFeet ? Button.guard : Button.attack;
 }
 
 function hasLostPrey(brain: Brain, bee: Entity): boolean {

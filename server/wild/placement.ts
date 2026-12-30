@@ -2,7 +2,7 @@
 import { Cell } from '../../shared/comb.ts';
 import { Kind, MOVE } from '../../shared/constants.ts';
 import { AREAS, blooms, dewSpots } from '../../shared/wild.ts';
-import { type Flower, GARDEN, HIVE, Hit, POND, Surf, type World } from '../../shared/world.ts';
+import { type Flower, GARDEN, HIVE, Hit, POND, Surface, type World } from '../../shared/world.ts';
 import type { Game } from '../game.ts';
 import type { Wild } from '../wild.ts';
 import { Zone } from '../zones.ts';
@@ -72,7 +72,7 @@ export function takeFlowerColor(world: World, beast: Beast) {
   const flower = world.flowers[beast.seat];
   if (!flower) return;
   beast.animal.pollen = 1;
-  beast.animal.pollenSp = flower.sp;
+  beast.animal.pollenSp = flower.species;
 }
 
 function placeAtPond(game: Game): Place {
@@ -90,7 +90,7 @@ function placeOnStone(game: Game, zone: number, stand: number): Place | null {
   const isInZone = (x: number, z: number) =>
     zone === Zone.garden ? Math.hypot(x - GARDEN.x, z - GARDEN.z) < 420 : world.zone(x, z) === zone;
   const stones = world.prims.filter(
-    ({ tag, draw }) => tag === Surf.stone && draw?.type === 'stone' && draw.rx > 7 && isInZone(draw.cx, draw.cz),
+    ({ tag, draw }) => tag === Surface.stone && draw?.type === 'stone' && draw.rx > 7 && isInZone(draw.cx, draw.cz),
   );
   const area = AREAS[zone]!;
   for (let k = 0; k < PLACE_TRIES; k++) {
@@ -147,7 +147,7 @@ function placeOnGround(game: Game, zone: number, stand: number): Place | null {
 export function dropToGround(world: World, x: number, z: number, stand: number, lift: number): Vector {
   let y = world.height(x, z) + lift + stand;
   for (let i = 0; i < 24; i++) {
-    world.nearest(x, y, z, surface, Surf.flower);
+    world.nearest(x, y, z, surface, Surface.flower);
     if (surface.d < stand + 0.05 || surface.ny < 0.2) break;
     y -= Math.max(0.05, (surface.d - stand) * 0.9);
   }
@@ -158,7 +158,7 @@ export function dropToGround(world: World, x: number, z: number, stand: number, 
 function pullToSurface(world: World, x: number, y: number, z: number, stand: number): Place {
   const position: Vector = [x, y, z];
   for (let i = 0; i < 12; i++) {
-    world.nearest(position[0], position[1], position[2], surface, Surf.flower);
+    world.nearest(position[0], position[1], position[2], surface, Surface.flower);
     const gap = surface.d - stand;
     position[0] -= surface.nx * gap;
     position[1] -= surface.ny * gap;

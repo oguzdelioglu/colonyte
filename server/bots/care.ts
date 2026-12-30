@@ -1,7 +1,7 @@
 // Bots that look after players: feeding the newborn and rescuing the injured.
 import { Hint, Mode } from '../../shared/actions.ts';
-import { Btn } from '../../shared/constants.ts';
-import { Surf } from '../../shared/world.ts';
+import { Button } from '../../shared/constants.ts';
+import { Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Brain } from './brain.ts';
 
@@ -27,9 +27,9 @@ export function visitNewborn(brain: Brain, newborn: Entity): boolean {
 function canVisit(bee: Entity, newborn: Entity): boolean {
   const { body } = bee;
   if (newborn.gone || !newborn.client || !newborn.isOnFeet || newborn.energy > 88) return false;
-  if (body.tag !== Surf.comb || body.mode !== Mode.walk || newborn.inside < 0.5) return false;
+  if (body.tag !== Surface.comb || body.mode !== Mode.walk || newborn.inside < 0.5) return false;
   if (newborn.body.mode === Mode.cell) return true;
-  return newborn.body.tag === Surf.comb && newborn.body.nx * body.nx >= 0.5;
+  return newborn.body.tag === Surface.comb && newborn.body.nx * body.nx >= 0.5;
 }
 
 /** Waits next to the cell until the young bee hatches, without covering its face; (y, z) points to the cell. */
@@ -68,11 +68,11 @@ export function giveFirstAid(brain: Brain, patient: Entity): boolean {
   }
   brain.stop();
   if (bee.hint === Hint.rescue && bee.hintTarget === patient.id) {
-    input.btn = Btn.use;
+    input.btn = Button.use;
     return true;
   }
   const isOnSameFace =
-    body.tag === Surf.comb && place.tag === Surf.comb && body.ref === place.ref && body.nx * place.nx > 0.5;
+    body.tag === Surface.comb && place.tag === Surface.comb && body.ref === place.ref && body.nx * place.nx > 0.5;
   if (isOnSameFace || (patient.inside < 0.5 && distance < 7 && brain.stuckTime < 1.2)) {
     input.wx = x / distance;
     input.wy = y / distance;
@@ -88,6 +88,6 @@ function flyToPatient(brain: Brain, patient: Entity, distance: number) {
   const { entity: bee } = brain;
   const { x, y, z } = patient.body;
   const remaining = brain.fly(x, y + (distance > 9 ? 5 : 1), z, 1, distance > 40, 9);
-  if (remaining > 45 && bee.energy > 30) bee.input.btn = Btn.sprint;
-  else bee.input.btn = distance < 4.5 ? Btn.use : 0;
+  if (remaining > 45 && bee.energy > 30) bee.input.btn = Button.sprint;
+  else bee.input.btn = distance < 4.5 ? Button.use : 0;
 }

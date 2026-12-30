@@ -4,7 +4,7 @@ import { Act, Mode } from '../../../shared/actions.ts';
 import { Kind, MOVE } from '../../../shared/constants.ts';
 import type { Body } from '../../../shared/move.ts';
 import { EntFlag, unpackLook } from '../../../shared/protocol.ts';
-import { Hit, Surf } from '../../../shared/world.ts';
+import { Hit, Surface } from '../../../shared/world.ts';
 import type { AnimInput } from '../bee/animator.ts';
 import type { Actor } from '../bee/crew.ts';
 import { clamp, damp, smooth } from '../engine/math.ts';
@@ -105,7 +105,7 @@ export class Others {
   /** Moves everybody to the state of this frame. Bees are handed to the crew, animals wait for `addAnimals`. */
   update(dt: number) {
     const { net } = this.game;
-    const time = net.serverT();
+    const time = net.serverTickTime();
     this.animals.length = 0;
     for (const [id, remote] of net.remotes) {
       if (isAnimal(remote.net.kind)) this.updateAnimal(id, remote, time, dt);
@@ -138,25 +138,25 @@ export class Others {
   // ---- bees, hornets and queens ----
 
   private updateBee(id: number, remote: Remote, time: number, dt: number) {
-    const { crew, world, pred, impacts, time: gameTime, ground } = this.game;
+    const { crew, world, predictor, impacts, time: gameTime, ground } = this.game;
     const { kind, act, look, hp } = remote.net;
     let body = this.bodies.get(id);
     if (!body || body.kind !== kind) body = this.newBody(id, kind, crew.actor(modelOf(kind), id));
     // the more irregular the snapshots, the longer the delay
     body.delay += (clamp(remote.gap * 1.3 + 0.04, 0.1, 0.4) - body.delay) * damp(1.5, dt);
-    if (!sampleAt(remote.buf, time - body.delay, body.state)) return;
+    if (!sampleAt(remote.samples, time - body.delay, body.state)) return;
     const { state } = body;
     const actor = body.actor!;
     const { input } = actor;
     setPose(input, state);
     input.act = act;
-    input.actT = Math.max(0, time - body.delay - remote.actT);
+    input.actT = Math.max(0, time - body.delay - remote.actStartedAt);
     setLook(input, look);
     const inside = Math.max(world.inHive(state.x, state.y, state.z), world.inNest(state.x, state.y, state.z));
     input.inside = inside > 0.5 ? 1 : 0;
-    const isNear = axisDistance(state, pred.view) < DETAIL_RANGE;
+    const isNear = axisDistance(state, predictor.view) < DETAIL_RANGE;
     if (isNear) setTimeToLanding(input, world, (MOVE[kind] ?? MOVE[0]!).stand);
-    else input.ttc = NOT_LANDING;
+    else input.secondsToLanding = NOT_LANDING;
     const flower = isNear && state.mode === Mode.walk ? this.flowerBelow(state) : -1;
     body.sway.apply(input, this.game.scene, gameTime, flower, dt);
     this.showBlow(body, hp, isNear, dt);
@@ -167,7 +167,7 @@ export class Others {
 
   private flowerBelow(state: MovingSample) {
     this.game.world.nearest(state.x, state.y, state.z, hit);
-    return hit.tag === Surf.flower && hit.d < LANDED_DISTANCE ? hit.ref : -1;
+    return hit.tag === Surface.flower && hit.d < LANDED_DISTANCE ? hit.ref : -1;
   }
 
   /** A sudden loss of health: the body lights up and is thrown in a random direction. */
@@ -206,15 +206,15 @@ export class Others {
     const { guide, threats, time } = this.game;
     const { step } = guide;
     input.rim = 0;
-    if (step?.who === id) {
+    if (step?.targetId === id) {
       input.rim = 0.75 + 0.35 * Math.sin(time * 4.2);
       input.rimK = step.tone === Tone.urgent && kind === Kind.hornet ? 0 : 1;
       return;
     }
     const enemy = threats.list.find((threat) => threat.id === id && threat.kind === 'hornet');
     if (!enemy) return;
-    const strength = enemy.hot ? 0.8 + 0.4 * Math.sin(time * 9) : 0.5;
-    input.rim = strength * smooth(200, 60, enemy.d) * (0.3 + 0.7 * smooth(3, 30, enemy.d));
+    const strength = enemy.isHunting ? 0.8 + 0.4 * Math.sin(time * 9) : 0.5;
+    input.rim = strength * smooth(200, 60, enemy.distance) * (0.3 + 0.7 * smooth(3, 30, enemy.distance));
     input.rimK = 0;
   }
 
@@ -224,7 +224,7 @@ export class Others {
     const { kind, hp, act } = remote.net;
     let body = this.bodies.get(id);
     if (!body || body.kind !== kind) body = this.newBody(id, kind, null);
-    if (!sampleAt(remote.buf, time - body.delay, body.state)) return;
+    if (!sampleAt(remote.samples, time - body.delay, body.state)) return;
     this.animals.push(body);
     body.flash *= Math.exp(-8 * dt);
     if (hp < (body.hp ?? 0) - VISIBLE_DAMAGE && !this.wasJustHit(body) && body.kind >= Kind.crab)
@@ -232,7 +232,7 @@ export class Others {
     body.hp = hp;
     if (body.kick) this.throwAnimal(body, body.kick, dt);
     body.act = act;
-    body.actSeconds = Math.max(0, time - body.delay - remote.actT);
+    body.actSeconds = Math.max(0, time - body.delay - remote.actStartedAt);
   }
 
   private showAnimalBlow(body: OtherBody, hp: number) {
@@ -280,9 +280,9 @@ export class Others {
           hz: state.hz,
           mode: state.mode,
           act,
-          actT: actSeconds,
+          actionTime: actSeconds,
           hurt: flash,
-          sp: unpackLook(game.net.remotes.get(id)!.net.look).pollenSp,
+          speed: unpackLook(game.net.remotes.get(id)!.net.look).pollenSp,
           glow: game.rim(body),
         },
         cam,
@@ -294,7 +294,7 @@ export class Others {
 
   /** The tongue of a frog aims at the nearest bee in front of it. */
   private findFrogPrey(frog: MovingSample) {
-    this.considerFrogPrey(frog, this.game.pred.view);
+    this.considerFrogPrey(frog, this.game.predictor.view);
     for (const { kind, state } of this.bodies.values()) if (!isAnimal(kind)) this.considerFrogPrey(frog, state);
   }
 
@@ -343,7 +343,7 @@ export class Others {
         hz,
         mode: Mode.walk,
         act: Act.none,
-        actT: 0,
+        actionTime: 0,
       },
       this.game.cam.cam,
       dt,
@@ -359,14 +359,14 @@ export class Others {
 export function animalGlow(game: GameClient, { id, kind, state }: OtherBody): number[] | undefined {
   const { threats, time, vision } = game;
   const { aim } = threats;
-  const player = game.pred.view;
+  const player = game.predictor.view;
   const distance = Math.hypot(state.x - player.x, state.y - player.y, state.z - player.z);
   if (aim && aim.id === id) {
-    const progress = clamp(aim.t / aim.s);
-    const flicker = 0.5 + 0.5 * Math.sin(aim.t * (14 + 30 * progress));
+    const progress = clamp(aim.elapsed / aim.seconds);
+    const flicker = 0.5 + 0.5 * Math.sin(aim.elapsed * (14 + 30 * progress));
     return [2.2, 0.35 + 0.5 * progress, 0.12, 0.22 + 0.5 * flicker];
   }
-  if (game.guide.step?.who === id)
+  if (game.guide.step?.targetId === id)
     return [1.5, 0.85, 0.2, (0.55 + 0.35 * Math.sin(time * 4.2)) * smooth(4, 14, distance) + 0.12];
   const threat = threats.list.find((candidate) => candidate.id === id);
   if (!threat) {
@@ -374,7 +374,7 @@ export function animalGlow(game: GameClient, { id, kind, state }: OtherBody): nu
     return isRevealed ? [0.9, 0.5, 2.2, 0.7 * vision * smooth(160, 60, distance)] : undefined;
   }
   if (threat.id === game.assist.foe?.id) return [2, 0.6, 0.2, 0.42];
-  if (threat.meek) return [1.4, 0.9, 0.3, 0.2];
-  if (threat.hot) return [2, 0.3, 0.1, 0.35 + 0.25 * Math.sin(time * 9)];
+  if (threat.isHarmless) return [1.4, 0.9, 0.3, 0.2];
+  if (threat.isHunting) return [2, 0.3, 0.1, 0.35 + 0.25 * Math.sin(time * 9)];
   return [1.6, 0.4, 0.16, 0.22 * smooth(3, 16, distance) + vision * 0.4];
 }

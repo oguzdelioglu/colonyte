@@ -3,7 +3,7 @@ import { type Rng, TAU } from '../rng.ts';
 import type { World } from '../world.ts';
 import { POND } from './landmarks.ts';
 import { dish } from './sdf.ts';
-import { Surf } from './surfaces.ts';
+import { Surface } from './surfaces.ts';
 
 const LILY_ATTEMPTS = 26;
 /** Lilies need at least this much water below them. */
@@ -28,7 +28,7 @@ export function addWaterLilies(world: World, random: Rng) {
     const hasBlossom = random.chance(0.4);
     world.add(
       dish(
-        Surf.lily,
+        Surface.lily,
         i,
         { cx, cy, cz, nx, ny: 1, nz, radius, curve: 0.02, halfThickness: 0.12 },
         { type: 'lily', cx, cy, cz, r: radius, seed, bloom: hasBlossom ? 1 : 0 },
@@ -43,7 +43,7 @@ function addBlossom(world: World, ref: number, cx: number, cz: number, seed: num
   const cy = POND.level + 0.5;
   world.add(
     dish(
-      Surf.lily,
+      Surface.lily,
       ref,
       { cx, cy, cz, nx: 0, ny: 1, nz: 0, radius: BLOSSOM_RADIUS, curve: 0.86, halfThickness: 0.14 },
       { type: 'lotus', cx, cy, cz, r: BLOSSOM_RADIUS, seed },

@@ -1,7 +1,7 @@
 // The body of a bee: heat, energy, wetness, worn wings, health and age. They decide whether it can fly and how fast it is.
 
 import { Act, Mode } from '../shared/actions.ts';
-import { BEE_DAY_S, Btn, HEAT, Kind, LIFE_DAYS } from '../shared/constants.ts';
+import { BEE_DAY_S, Button, HEAT, Kind, LIFE_DAYS } from '../shared/constants.ts';
 import { clamp } from '../shared/rng.ts';
 import { HIVE } from '../shared/world.ts';
 import type { Entity } from './entity.ts';
@@ -103,7 +103,7 @@ function readActivity(entity: Entity) {
   const speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
   activity.speed = speed;
   activity.isFlying = mode === Mode.fly;
-  activity.isSprinting = activity.isFlying && entity.held(Btn.sprint) && speed > 30;
+  activity.isSprinting = activity.isFlying && entity.held(Button.sprint) && speed > 30;
   activity.isDancing = mode === Mode.dance;
   activity.isInside = entity.inside > 0.5;
 }
@@ -130,7 +130,7 @@ function isShivering(entity: Entity): boolean {
   const { mode } = entity.body;
   if (mode === Mode.cling) return true;
   if (mode !== Mode.walk || entity.energy <= 1) return false;
-  return entity.held(Btn.warm) || (entity.heat < HEAT.takeoff && entity.held(Btn.up));
+  return entity.held(Button.warm) || (entity.heat < HEAT.takeoff && entity.held(Button.up));
 }
 
 function showShivering(entity: Entity) {

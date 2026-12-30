@@ -1,5 +1,5 @@
 // Meadow lizard (Lacerta), 15 cm.
-import { lerp, smooth, vnoise } from '../../../../shared/rng.ts';
+import { lerp, smoothStep, valueNoise } from '../../../../shared/rng.ts';
 import { mirrored, mix3, SIDES, shaded } from './helpers.ts';
 import { skinMesh } from './skin-mesh.ts';
 import type { Blob, Model, Paint, Point, RGB } from './types.ts';
@@ -80,11 +80,12 @@ function bodyBlobs(): Blob[] {
 
 /** Brown back with dark spots and light stripes, green sides, yellowish belly. */
 function skinColor([x, y, z]: Point, n: Point): RGB {
-  const back = smooth(-0.1, 0.45, n[1]);
-  const belly = smooth(-0.35, -0.75, n[1]);
-  const patches = vnoise(x * 3.2 + 40, z * 4 + y * 3 + 40, 5);
-  const spot = smooth(0.52, 0.66, patches) * smooth(4, 2.6, x) * back;
-  const stripe = smooth(0.1, 0.03, Math.abs(Math.abs(z) - 0.42)) * back * smooth(3, 2, x) * smooth(-7, -4, x);
+  const back = smoothStep(-0.1, 0.45, n[1]);
+  const belly = smoothStep(-0.35, -0.75, n[1]);
+  const patches = valueNoise(x * 3.2 + 40, z * 4 + y * 3 + 40, 5);
+  const spot = smoothStep(0.52, 0.66, patches) * smoothStep(4, 2.6, x) * back;
+  const stripe =
+    smoothStep(0.1, 0.03, Math.abs(Math.abs(z) - 0.42)) * back * smoothStep(3, 2, x) * smoothStep(-7, -4, x);
   let color: RGB = [lerp(0.14, 0.27, back), lerp(0.36, 0.2, back), lerp(0.06, 0.09, back)];
   color = mix3(color, SPOT_COLOR, spot * 0.85);
   color = mix3(color, STRIPE_COLOR, stripe * 0.6);
@@ -100,7 +101,7 @@ function paintBody(p: Point, n: Point, bone: number): Paint {
   }
   const isInsideOfMouth = bone === LizardBone.jaw && n[1] > 0.6;
   if (isInsideOfMouth) return [0.6, 0.2, 0.18, 0.3];
-  const scales = 0.82 + 0.3 * vnoise(x * 11 + 60, z * 11 + y * 9 + 60, 6);
+  const scales = 0.82 + 0.3 * valueNoise(x * 11 + 60, z * 11 + y * 9 + 60, 6);
   return shaded(skinColor(p, n), scales, 0.42);
 }
 
