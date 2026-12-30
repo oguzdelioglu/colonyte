@@ -222,7 +222,8 @@ export class Others {
 
   private updateAnimal(id: number, remote: Remote, time: number, dt: number) {
     const { kind, hp, act } = remote.net;
-    const body = this.bodies.get(id) ?? this.newBody(id, kind, null);
+    let body = this.bodies.get(id);
+    if (!body || body.kind !== kind) body = this.newBody(id, kind, null);
     if (!sampleAt(remote.buf, time - body.delay, body.state)) return;
     this.animals.push(body);
     body.flash *= Math.exp(-8 * dt);

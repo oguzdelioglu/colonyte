@@ -180,12 +180,14 @@ export class GameClient {
       if (isPlayerCaught) impacts.shake(0.6);
       else critters.webOn[index] = on;
     });
+    let sprayTimer = 0;
     net.listen('spray', ({ on, s: seconds }) => {
+      clearTimeout(sprayTimer);
       if (!on) {
         critters.sprayOn = false;
         return;
       }
-      setTimeout(
+      sprayTimer = window.setTimeout(
         () => {
           critters.sprayOn = true;
         },

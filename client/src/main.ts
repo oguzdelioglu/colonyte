@@ -127,7 +127,7 @@ async function boot() {
   backdrop.draw(0.016);
   menu.setReady();
   const lastKind = session.again();
-  if (isAutomatic) session.play(automaticName || 'Misafir', Number(parameters.get('kind') ?? 0));
+  if (isAutomatic) session.play(automaticName || 'Guest', Number(parameters.get('kind') ?? 0));
   else if (lastKind !== null) app.startJoining(session.name, lastKind);
 
   // for tests, the scripts that take pictures, and the console
