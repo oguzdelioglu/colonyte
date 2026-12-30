@@ -2,7 +2,7 @@
 
 ## Before the first outside contribution
 
-1. Fill in the placeholders. `config.json` lists them, and `grep -rn "\[OWNER LEGAL NAME\]\|\[CONTACT EMAIL\]\|\[GOVERNING LAW\]\|\[VENUE\]\|\[OFFICIAL REPOSITORY URL\]" --include="*.md" . LICENSE` finds them. The record tool refuses to work while `LICENSE` or `CLA.md` still contain them.
+1. Fill in the placeholders. `config.json` lists them, and `grep -rn "\[OWNER LEGAL NAME\]\|\[CONTACT EMAIL\]\|\[GOVERNING LAW\]\|\[VENUE\]" --include="*.md" . LICENSE` finds them. The record tool refuses to work while `LICENSE` or `CLA.md` still contain them.
 2. Have a lawyer check the points in [LEGAL_REVIEW.md](LEGAL_REVIEW.md).
 3. Decide where signed originals are kept (safe place, backup, limited access). Never in this repository.
 4. Set up the repository (next section).

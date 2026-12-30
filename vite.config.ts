@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 import { licenses } from './scripts/licenses.ts';
+import { guide } from './scripts/guide.ts';
 
 const root = resolve(import.meta.dirname, 'client');
 const serverPort = Number(process.env.PORT ?? 8787);
@@ -8,7 +9,7 @@ const serverPort = Number(process.env.PORT ?? 8787);
 export default defineConfig({
   root,
   publicDir: resolve(root, 'public'),
-  plugins: [licenses()],
+  plugins: [licenses(), guide()],
   server: {
     port: 5173,
     host: true,
@@ -22,6 +23,6 @@ export default defineConfig({
     outDir: resolve(import.meta.dirname, 'dist'),
     emptyOutDir: true,
     target: 'es2022',
-    rollupOptions: { input: { main: resolve(root, 'index.html'), studio: resolve(root, 'studio.html') } },
+    rollupOptions: { input: { main: resolve(root, 'index.html'), studio: resolve(root, 'studio.html'), rehber: resolve(root, 'rehber/index.html'), guide: resolve(root, 'guide/index.html') } },
   },
 });

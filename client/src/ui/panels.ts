@@ -1,6 +1,7 @@
 // Pencereler: mola, ayarlar, kontroller, davet, kurtarma kodu. <dialog> odağı ve Esc'yi kendisi yönetir.
 import { h, icon, moveKeys, show, text, touch, type IconName } from './dom.ts';
 import { lang, num, onLang, setLang, t, type Key } from './i18n.ts';
+import { PATHS } from '../links.ts';
 import { BASE, GROUPS, RANGE, change, reset, settings, type Settings } from './store.ts';
 import { ACTIONS, DEFAULTS, actionOf, bind, keyName, primary, type Action } from '../game/keys.ts';
 import { qrSvg } from './qr.ts';
@@ -84,5 +85,5 @@ export function recoverSheet(s: Session) {
 }
 /** Mola: oyun sürer, arın yerinde bekler. */
 export function pauseSheet(s: Session, resume: () => void, quit: () => void) {
-  const again = () => pauseSheet(s, resume, quit); sheet(() => { const full = document.fullscreenEnabled && !document.fullscreenElement ? [item('exit', 'fuller', () => { void document.documentElement.requestFullscreen().catch(() => {}); closeSheet(); })] : []; return [h('h2', '', {}, t('paused')), h('div', 'list', {}, item('play', 'cont', () => closeSheet(), 'btn go'), item('friend', 'invite', () => inviteSheet(s, again)), item('gear', 'settings', () => settingsSheet(again, true)), item('hex', 'controls', () => controlsSheet(again)), item('key', 'code', () => codeSheet(s, again)), ...full, item('home', 'quit', () => { closeSheet(true); quit(); })), h('p', '', {}, t('quitD'))]; }, resume);
+  const again = () => pauseSheet(s, resume, quit); sheet(() => { const full = document.fullscreenEnabled && !document.fullscreenElement ? [item('exit', 'fuller', () => { void document.documentElement.requestFullscreen().catch(() => {}); closeSheet(); })] : []; return [h('h2', '', {}, t('paused')), h('div', 'list', {}, item('play', 'cont', () => closeSheet(), 'btn go'), item('friend', 'invite', () => inviteSheet(s, again)), item('gear', 'settings', () => settingsSheet(again, true)), item('hex', 'controls', () => controlsSheet(again)), item('key', 'code', () => codeSheet(s, again)), h('a', 'btn', { href: PATHS[lang], target: '_blank', rel: 'noopener' }, icon('book'), t('guideAll')), ...full, item('home', 'quit', () => { closeSheet(true); quit(); })), h('p', '', {}, t('quitD'))]; }, resume);
 }

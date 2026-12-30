@@ -6,6 +6,7 @@ import { FLOWERS, HIVE, POND, Surf } from '../shared/world.ts';
 import { Cell, neighbors } from '../shared/comb.ts';
 import { send, unique } from './duty.ts';
 import { nearDew } from '../shared/wild.ts';
+import { REST, SIP } from '../shared/rules.ts';
 import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
 
@@ -18,8 +19,6 @@ export const HINT_ACT: Record<number, number> = {
 };
 /** Etkin görevin işi öne çıkar: aynı yerde birkaç iş varsa oyuncu görevdekini görür. */
 const DUTY_HINT: Record<string, number> = { ask: Hint.ask, clean: Hint.clean, feed: Hint.feedLarva, queen: Hint.feedQueen, build: Hint.build, honey: Hint.ripen, nectar: Hint.storeNectar, pollen: Hint.storePollen, water: Hint.cool, give: Hint.give, groom: Hint.groom };
-/** Dinlenerek ve su içerek varılabilen enerji. Tok karnına değil, eve ya da çiçeğe yetecek kadar. */
-export const REST = 45, SIP = 60;
 /** Görevdeki arıya E ile erişilen uzaklık; işin sürdüğü uzaklığın karesi. */
 const PARTNER = 4.2, KEEP2 = 36;
 export class Acts {

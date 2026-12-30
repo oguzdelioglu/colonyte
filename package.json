@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
+  "homepage": "https://colonyte.com",
+  "repository": { "type": "git", "url": "git+https://github.com/oguzdelioglu/colonyte.git" },
   "type": "module",
   "description": "Tarayıcıda çok oyunculu arı yaşamı oyunu",
   "engines": {
@@ -26,6 +28,7 @@
     "e2e:audio": "node tests/e2e/audio.ts",
     "e2e:duties": "node tests/e2e/duties.ts",
     "e2e:loop": "node tests/e2e/loop.ts",
+    "e2e:guide": "node tests/e2e/guide.ts",
     "e2e:settings": "node tests/e2e/settings.ts",
     "e2e:solid": "Q=high node tests/e2e/solid.ts && Q=mid node tests/e2e/solid.ts && Q=low node tests/e2e/solid.ts",
     "e2e:update": "node tests/e2e/update.ts",

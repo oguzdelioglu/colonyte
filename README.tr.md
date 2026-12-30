@@ -1,0 +1,103 @@
+<p align="center"><a href="https://colonyte.com"><img src=".github/media/banner.webp" alt="COLONYTE: bir arının ömrünü yaşa" width="100%"></a></p>
+
+<p align="center">
+  <a href="https://colonyte.com"><b>Hemen oyna</b></a> &nbsp;·&nbsp;
+  <a href="https://colonyte.com/rehber/">Oyun rehberi</a> &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md">Katkı ver</a> &nbsp;·&nbsp;
+  <a href="README.md">English</a>
+</p>
+
+COLONYTE tarayıcıda çalışan, çok oyunculu bir hayatta kalma oyunudur. Bir petek gözünde uyanır ve işçi arının ömrünü yaşarsın: hücre temizler, larva besler, petek örer, girişte nöbet tutar, çiçeklere uçarsın. Kovandaki öteki arılar gerçek oyuncular olabilir, kapıdaki eşek arısı da.
+
+Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
+
+<p align="center"><img src=".github/media/play.webp" alt="Çayırda uçan arı, petekte kraliçe, lavantaların arasında bir arı, eşek arısı" width="720"></p>
+
+## Oyunda ne yaparsın
+
+- **Bütün bir ömür yaşarsın.** Bir arı günü 4 dakika, bir ömür 168 dakika oyundur. Temizlikçi başlar; bakıcı, mumcu, bekçi ve tarlacı olursun. Sen yokken arın hücresinde uyur.
+- **Tek bir koloni için çalışırsın.** Nektar, polen, kuluçka, petek ve ısı herkesin ortak işidir. Kış dört saatte bir gelir, koloninin onu nasıl atlatacağını depodaki bal belirler.
+- **Arı gibi anlaşırsın.** Metin sohbeti yok. Petekte dans edersin, arkandaki arılar çiçeklerinin yönünü ve uzaklığını öğrenir.
+- **Avlanır ve avlanırsın.** Lavantada peygamberdevesi, gölette kurbağa, gelincikli yamaçta kertenkele bekler. Doğru anda sıyrıl, sonra karşılık ver.
+- **Eşek arısını birlikte yenersiniz.** Tek arı yetmez. Sekiz arı ona sarılıp titrerse topun içi 44 °C'yi aşar ve eşek arısı ölür.
+- **Ya da eşek arısı sen olursun.** Her yedi arıya bir yer vardır.
+
+<table>
+  <tr>
+    <td><img src="client/src/guide/img/cells.webp" alt="Kuluçka gözleri"></td>
+    <td><img src="client/src/guide/img/zone2.webp" alt="Gelincikli yamaç"></td>
+    <td><img src="client/src/guide/img/mantis.webp" alt="Peygamberdevesi"></td>
+  </tr>
+  <tr>
+    <td><img src="client/src/guide/img/frog.webp" alt="Nilüferde kurbağa"></td>
+    <td><img src="client/src/guide/img/zone1.webp" alt="Lavanta tarlası"></td>
+    <td><img src="client/src/guide/img/spider.webp" alt="Örümcek ağı"></td>
+  </tr>
+</table>
+
+Bütün görevler, hayvanlar, bölgeler ve mevsimler [oyun rehberinde](https://colonyte.com/rehber/).
+
+## Kendi bilgisayarında çalıştır
+
+Node.js 24 ya da daha yenisi (burada 26 kullanılıyor) ve WebGL 2 destekleyen bir tarayıcı gerekir.
+
+```sh
+git clone https://github.com/oguzdelioglu/colonyte.git
+cd colonyte
+npm ci
+npm run dev
+```
+
+<http://localhost:5173> adresini aç. Oyun sunucusu yanında, 8787 kapısında çalışır. Kendi ağındakiler de katılsın istersen `npm run play` ile başlat; adresleri ekrana yazar.
+
+## Nasıl yapıldı
+
+Oyun kendi WebGL 2 motorunu kullanır ve **tek çalışma zamanı bağımlılığı** vardır: [`ws`](https://github.com/websockets/ws). Model, doku ya da ses dosyası yoktur. Arılar, çiçekler, petek, ağaç kabuğu, kanatlar ve vızıltı oyun açılırken kodla üretilir.
+
+| Parça | Nasıl çalışır |
+|---|---|
+| Arılar | Tür başına tek iskeletli gövde: eklemli bacaklar, her yüzeye basan ters kinematik, tek tek kıllar, ayrıntı düzeyleri. Aynı düzeydeki bütün arılar tek çağrıda çizilir. |
+| Petek | Gözler parça gölgelendiricisinde ışınla bulunur; maliyet göz sayısına bağlı değildir. |
+| Dünya | 40 × 40 metrelik çayır, 1 birim = 1 cm. İstemci ve sunucu aynı koddan kurar, bağlanırken özetler karşılaştırılır. |
+| Sunucu | Saniyede 30 adımlı, son sözü söyleyen Node.js simülasyonu. İstemci yalnız girdi yollar. Durum saniyede 15 kez, yalnız yakındakileri içeren ikili iletilerle gider. |
+| Kendi arın | Sunucunun hareket koduyla yerelde öngörülür ve uzlaştırılır; yavaş bağlantıda bile hemen tepki verir. |
+| Botlar | Oyuncularla aynı girdi arayüzünü kullanır. Kovanı doldurur, insanlar geldikçe çekilir. |
+| Kayıt | `node:sqlite` ile SQLite. Arının anahtarı senin tarayıcında durur. |
+
+Apple M3 Max üzerinde 80 sahte oyuncuyla bir sunucu adımı ortalama 2,4 ms sürdü, adımların %99'u 9,7 ms'nin altında kaldı. İstemci başına saniyede yaklaşık 5 KB gitti.
+
+Klasör düzeni [İngilizce README](README.md#how-it-is-built) içinde.
+
+## Testler
+
+```sh
+npm run typecheck
+npm test            # birim testleri
+npm run e2e         # gerçek tarayıcıda oyunun tamamı
+npm run load        # 80 sahte oyuncu
+```
+
+Öteki testler [CONTRIBUTING.md](CONTRIBUTING.md) içinde. Tarayıcı testleri Google Chrome ister; pencere açmaz, ses çıkarmaz.
+
+## Katkı
+
+Hata bildirimi, fikir, kod ve çeviri beklenir.
+
+1. Sorunları ve önerileri [issue](https://github.com/oguzdelioglu/colonyte/issues) olarak yaz. Büyük değişiklikleri başlamadan önce orada konuşalım.
+2. Depoyu fork'la, değişikliği yap ve pull request aç.
+3. Birleştirmeden önce katkının sahibi, o katkının mali haklarını proje sahibine devreden bir belge imzalar. Karşılığında ödeme yapılmaz. Yalnız pull request açmak hiçbir hak devretmez.
+
+Kod göndermeden önce [CONTRIBUTING.md](CONTRIBUTING.md) ve [CLA.md](CLA.md) dosyalarını oku (İngilizce). Güvenlik sorunlarını [SECURITY.md](SECURITY.md) içindeki yolla, gizli bildir.
+
+## Lisans
+
+COLONYTE'nin **kaynak kodu açıktır, kullanımı ticari olmayan amaçlarla sınırlıdır**. OSI tanımıyla "open source" değildir, çünkü [LICENSE](LICENSE) kodla yapılabilecekleri kısıtlar.
+
+| Yapabilirsin | Yazılı izin olmadan yapamazsın |
+|---|---|
+| kodu okumak ve incelemek | oyunu ya da parçalarını satmak, kiralamak, gelir için kullanmak |
+| kendin için, kendi ağındaki arkadaşlarınla çalıştırmak | kopyasını, adı değiştirilmiş hâlini ya da türevini yayımlamak |
+| kendin için ve denemek için değiştirmek | herkese açık sunucu kurmak, değiştirilmiş sürüm dağıtmak |
+| iyileştirmeleri pull request olarak göndermek | görselleri, sesleri, adı ya da logoyu başka yerde kullanmak |
+
+Bu tablo özettir, geçerli olan LICENSE metnidir. Korunan malzeme [ASSETS.md](ASSETS.md) içinde. Üçüncü taraf bileşenler kendi lisanslarıyla kalır: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

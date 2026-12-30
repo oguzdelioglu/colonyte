@@ -24,7 +24,7 @@ Between **[OWNER LEGAL NAME]** (the "**Owner**"), contact: [CONTACT EMAIL], and 
 
 ## 1. Definitions
 
-- **Project**: the game COLONYTE, its source code, assets and documentation, the official repository at [OFFICIAL REPOSITORY URL] and every version, port, sequel or edition of the game, commercial or not.
+- **Project**: the game COLONYTE, its source code, assets and documentation, the official repository at https://github.com/oguzdelioglu/colonyte and every version, port, sequel or edition of the game, commercial or not.
 - **Contribution**: the work that you submit to the official repository through a pull request: code, shaders, data, texts, translations, images, sounds, documentation or anything else.
 - **Accepted Contribution**: a Contribution in the exact state that the Owner has declared ready to merge, identified by pull request number, head commit SHA, file list and patch hash.
 - **Schedule**: a completed and signed Contribution Assignment Schedule in the form of Annex A.

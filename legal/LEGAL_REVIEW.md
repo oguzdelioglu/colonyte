@@ -10,7 +10,6 @@
 | `[CONTACT EMAIL]` | public contact address |
 | `[GOVERNING LAW]` | law that governs the license and the CLA |
 | `[VENUE]` | competent court or arbitration |
-| `[OFFICIAL REPOSITORY URL]` | address of the official repository |
 
 The Owner's address is entered only in the signed documents. The data-protection notice in CLA.md, section 13, must be completed as well.
 

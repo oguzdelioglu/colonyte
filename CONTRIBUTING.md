@@ -71,6 +71,7 @@ If you changed something that players see or feel, also run the matching browser
 | `npm run e2e:camera` | camera |
 | `npm run e2e:duties` | duties and their markers |
 | `npm run e2e:loop` | hunting, evading, traits, events and long trips, played with real keys |
+| `npm run e2e:guide` | game guide and menu links (run `npm run build` first) |
 | `npm run e2e:settings` | every settings tab, live effect and key rebinding |
 | `npm run e2e:solid` | collisions match the visible surfaces |
 | `npm run e2e:audio` | sound (measured, not audible) |

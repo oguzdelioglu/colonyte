@@ -9,7 +9,7 @@ import { Brain } from '../../server/bots.ts';
 import { adopt, force, nextDuty, skip, type Duty } from '../../server/duty.ts';
 import { Cell, neighbors } from '../../shared/comb.ts';
 import { ringAt } from '../../shared/rings.ts';
-import { REST } from '../../server/acts.ts';
+import { REST } from '../../shared/rules.ts';
 import { HUNGER_FLOOR } from '../../server/life.ts';
 import type { Ent } from '../../server/ent.ts';
 import type { Game } from '../../server/game.ts';

@@ -8,6 +8,7 @@ import { ringAt } from '../shared/rings.ts';
 import { HIVE, POND, Surf } from '../shared/world.ts';
 import { Kind, type Job } from '../shared/constants.ts';
 import { AREAS, GROUNDS, blooms, dewSpots } from '../shared/wild.ts';
+import { DUTY_RISK, REWARD, REWARDS } from '../shared/rules.ts';
 import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
 
@@ -34,12 +35,7 @@ const DEADLY: [string, number, Job][] = [['mantis', 4, 'guard'], ['lizard', 3, '
 const BIG = new Set(['mantis', 'lizard', 'dragonfly']);
 const BEAST: Record<string, number> = { crab: Kind.crab, mantis: Kind.mantis, lizard: Kind.lizard, dragonfly: Kind.dragonfly, ant: Kind.ant, moth: Kind.moth, grub: Kind.grub };
 const HUNTS: [string, number][] = [['prey', 1], ['prey', 1], ['bite', 3], ['visit', 1], ['grub', 1], ['loot', 3], ['dragonfly', 3]], JOBS = Object.keys(POOL) as Job[];
-/** Biten görevin ödülü: enerji ve can. Aç kalan oyuncu iş yaparak da toparlanır. */
-export const REWARD = { energy: 10, hp: 6, xp: 4 } as const;
-/** Tehlikeye göre ödül: riskli iş daha çok kazandırır. */
-export const REWARDS = { 1: REWARD, 2: { energy: 15, hp: 10, xp: 9 }, 3: { energy: 25, hp: 16, xp: 18 } } as const;
-const RISK: Record<string, 1 | 2 | 3> = { mantis: 3, lizard: 3, dragonfly: 3, crab: 2, ant: 2, dodge: 2, dew: 2, defend: 2, prey: 2, bite: 2, loot: 3, water: 2 };
-export const riskOf = (k: string, zone?: number): 1 | 2 | 3 => (zone !== undefined && (k === 'field' || k === 'trip' || k === 'visit') ? (k === 'trip' ? (Math.max(2, GROUNDS[zone]!.risk) as 2 | 3) : GROUNDS[zone]!.risk) : RISK[k] ?? 1);
+export const riskOf = (k: string, zone?: number): 1 | 2 | 3 => (zone !== undefined && (k === 'field' || k === 'trip' || k === 'visit') ? (k === 'trip' ? (Math.max(2, GROUNDS[zone]!.risk) as 2 | 3) : GROUNDS[zone]!.risk) : DUTY_RISK[k] ?? 1);
 /** Seçeneklerin açık kaldığı süre ve serinin üst sınırı. */
 export const OFFER_S = 16, STREAK = 5;
 /** Aynı oyuncuya iki acil görev arasındaki en az süre, sn. */

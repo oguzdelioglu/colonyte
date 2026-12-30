@@ -2,6 +2,7 @@
 import { h, icon, logo, text, show } from './dom.ts';
 import { job, lang, num, setLang, stage, t, type Key } from './i18n.ts';
 import { calendar } from '../../../shared/seasons.ts';
+import { PATHS, REPO } from '../links.ts';
 import { recoverSheet, settingsSheet } from './panels.ts';
 import type { Session } from '../game/session.ts';
 
@@ -16,8 +17,8 @@ export class Menu {
     const pick = (k: number, a: Key, d: Key, extra: Node | null) => { const b = h('button', 'side', { type: 'button', role: 'radio', 'data-k': k, onclick: () => this.choose(k) }, h('b', '', {}, t(a)), h('span', '', {}, t(d)), extra); this.sides[k] = b; return b; };
     this.name.placeholder = t('namePh'); this.mark = h('h1', '', {}); this.mark.innerHTML = logo();
     const form = h('form', 'm-form', { onsubmit: (e: Event) => { e.preventDefault(); this.submit(); } }, h('label', 'field', {}, h('span', '', {}, t('name')), this.name), h('div', 'pick', { role: 'radiogroup', 'aria-label': t('sides') }, pick(0, 'bee', 'beeD', null), pick(1, 'hornet', 'hornetD', this.quota)), this.note, h('div', 'm-go', {}, this.go, this.saved));
-    this.root.replaceChildren(h('div', 'm-top', {}, h('button', 'btn quiet', { type: 'button', 'aria-label': t('lang'), onclick: () => { this.onTap(); setLang(lang === 'tr' ? 'en' : 'tr'); } }, lang === 'tr' ? 'English' : 'Türkçe'), h('button', 'btn quiet', { type: 'button', 'aria-label': t('settings'), onclick: () => { this.onTap(); settingsSheet(); } }, icon('gear'))),
-      h('main', 'm-main', {}, this.mark, h('p', 'm-tag', {}, t('tagline')), h('p', 'm-intro', {}, t('intro')), form), h('footer', 'm-foot', {}, this.now, h('button', 'link', { type: 'button', onclick: () => { this.onTap(); recoverSheet(this.s); } }, t('recoverT'))));
+    this.root.replaceChildren(h('div', 'm-top', {}, h('a', 'btn quiet', { href: PATHS[lang] }, icon('book'), t('guideL')), h('button', 'btn quiet', { type: 'button', 'aria-label': t('lang'), onclick: () => { this.onTap(); setLang(lang === 'tr' ? 'en' : 'tr'); } }, lang === 'tr' ? 'English' : 'Türkçe'), h('button', 'btn quiet', { type: 'button', 'aria-label': t('settings'), onclick: () => { this.onTap(); settingsSheet(); } }, icon('gear'))),
+      h('main', 'm-main', {}, this.mark, h('p', 'm-tag', {}, t('tagline')), h('p', 'm-intro', {}, t('intro')), form), h('footer', 'm-foot', {}, this.now, h('a', 'link src', { href: REPO, target: '_blank', rel: 'noopener' }, icon('github'), t('srcL')), h('button', 'link', { type: 'button', onclick: () => { this.onTap(); recoverSheet(this.s); } }, t('recoverT'))));
     this.choose(this.side, true); this.progress(this.p); this.refresh();
   }
   choose(k: number, quiet = false) { if (!quiet) this.onTap(); this.side = k; this.sides.forEach((b, i) => { b.setAttribute('aria-checked', String(i === k)); b.tabIndex = i === k ? 0 : -1; }); this.say(''); this.refresh(); this.onSide(k); }

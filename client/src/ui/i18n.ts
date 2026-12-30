@@ -5,7 +5,7 @@ import { load, save } from './store.ts';
 
 export type Lang = 'tr' | 'en';
 const S = {
-  tagline: ['Bir arının ömrünü yaşa', 'Live the life of a bee'],
+  tagline: ['Bir arının ömrünü yaşa', 'Live the life of a bee'], guideL: ['Rehber', 'Guide'], guideAll: ['Oyun rehberi', 'Game guide'], srcL: ['Kaynak kodu açık · GitHub', 'Source available · GitHub'],
   intro: ['Hücrende uyan, larvaları besle, çiçeklere uç, dansla yol göster. Kovanda herkes gerçek bir oyuncu olabilir.', 'Wake in your cell, feed the larvae, fly to the flowers, dance the way home. Anyone in the hive may be a real player.'],
   loading: ['Kovan uyanıyor', 'The hive is waking'], loadingP: ['Kovan uyanıyor %{p}', 'The hive is waking {p}%'], needName: ['Önce arına bir ad ver', 'Give your bee a name first'], hold: ['basılı tut', 'hold'], shareText: ['{n} {d} gün yaşadı. Sen de bir arı ol:', '{n} lived {d} days. Be a bee too:'], shareTitle: ['Yaşam Kartı', 'Life Card'], sides: ['Hangi tarafta doğacaksın?', 'Which side are you on?'], noWebgl: ['Bu tarayıcı WebGL 2 desteklemiyor. Güncel bir Chrome, Safari ya da Firefox ile dene.', 'This browser does not support WebGL 2. Try a current Chrome, Safari or Firefox.'],
   name: ['Arının adı', 'Name your bee'], namePh: ['Bir ad yaz', 'Type a name'], play: ['Doğ', 'Be born'], resume: ['Uyan', 'Wake up'], playHornet: ['Avlan', 'Hunt'], connecting: ['Bağlanıyor…', 'Connecting…'],
@@ -114,3 +114,5 @@ export const num = (n: number, d = 0) => n.toLocaleString(lang === 'tr' ? 'tr-TR
 export const kg = (levels: number, gram = 0.35) => num(((levels / 15) * gram) / 1000, 2);
 /** 1 birim = 1 cm. */
 export const dist = (cm: number) => (cm < 95 ? `${Math.max(1, Math.round(cm / 5) * 5)} cm` : `${num(cm / 100, cm < 950 ? 1 : 0)} m`);
+/** Metin tabloları: rehber sayfası derlenirken aynı adları ve açıklamaları kullanır. Sıra: Türkçe, İngilizce. */
+export const TABLES = { text: S, first: FIRST, duty: DUTY, job: JOB, event: EVENT } as const;
