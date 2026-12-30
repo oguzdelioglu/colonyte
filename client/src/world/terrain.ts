@@ -1,12 +1,12 @@
 // Arazi: kamera çevresinde iç içe halkalar (clipmap). Halka geçişleri köşe kaydırmayla sürekli kalır.
-import { Program, drawMesh, gl, mesh, type Mesh, type UniVal } from '../engine/gl.ts';
+import { drawMesh, gl, type Mesh, mesh, Program, type UniVal } from '../engine/gl.ts';
 import { ENV, FOG, PBR, SHADOW } from '../engine/light.ts';
-import { WORLD } from './common.ts';
 import type { Camera } from '../engine/pipeline.ts';
+import { WORLD } from './common.ts';
 
-const N = 64,
-  STEP = 1.5,
-  LEVELS = 7;
+const N = 64;
+const STEP = 1.5;
+const LEVELS = 7;
 const VS = `layout(location=0)in vec2 aG;uniform vec4 uLv;/* köken xz, adım, - */uniform vec4 uHole;/* iç halka merkezi, yarı boyu, var mı */${WORLD}
 out vec3 vP;out vec2 vW;void main(){float s=uLv.z;vec2 p=uLv.xy+aG*s,d=abs(p-uCam.xz)/(s*${N / 2}.);float a=smoothstep(.70,.93,max(d.x,d.y));vec2 odd=mod(round(p/s),2.);p-=odd*s*a;
  float h=groundAt(p).x;if(uHole.w>0.&&max(abs(p.x-uHole.x),abs(p.y-uHole.y))<uHole.z-s*1.02)h-=6.+s*2.;vW=p;vP=vec3(p.x-uCam.x,h-uCam.y,p.y-uCam.z);gl_Position=uVP*vec4(vP,1.);}`;
@@ -30,15 +30,15 @@ export class Terrain {
   private p = new Program('terrain', VS, FS);
   private m: Mesh;
   constructor() {
-    const v: number[] = [],
-      ix: number[] = [];
+    const v: number[] = [];
+    const ix: number[] = [];
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) v.push(i - N / 2, j - N / 2);
     for (let j = 0; j < N; j++)
       for (let i = 0; i < N; i++) {
-        const a = j * (N + 1) + i,
-          b = a + 1,
-          c = a + N + 1,
-          d = c + 1;
+        const a = j * (N + 1) + i;
+        const b = a + 1;
+        const c = a + N + 1;
+        const d = c + 1;
         if ((i + j) & 1) ix.push(a, c, b, b, c, d);
         else ix.push(a, c, d, a, d, b);
       }
@@ -48,15 +48,15 @@ export class Terrain {
     this.p.set(u);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
-    let hx = 0,
-      hz = 0,
-      hs = 0;
-    const alt = Math.max(0, cam.pos.y - 160),
-      first = alt > 220 ? 2 : alt > 60 ? 1 : 0;
+    let hx = 0;
+    let hz = 0;
+    let hs = 0;
+    const alt = Math.max(0, cam.pos.y - 160);
+    const first = alt > 220 ? 2 : alt > 60 ? 1 : 0;
     for (let l = first; l < LEVELS; l++) {
-      const s = STEP * 2 ** l,
-        ox = Math.round(cam.pos.x / (2 * s)) * 2 * s,
-        oz = Math.round(cam.pos.z / (2 * s)) * 2 * s;
+      const s = STEP * 2 ** l;
+      const ox = Math.round(cam.pos.x / (2 * s)) * 2 * s;
+      const oz = Math.round(cam.pos.z / (2 * s)) * 2 * s;
       this.p.set({ uLv: [ox, oz, s, 0], uHole: [hx, hz, hs, l > first ? 1 : 0] });
       drawMesh(this.m);
       hx = ox;

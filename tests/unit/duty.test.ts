@@ -1,32 +1,33 @@
 // Dersler ve görevler: hiçbir oyuncu yapamayacağı bir işte takılı kalmaz. Yeni oyuncunun korunması ve kurtarılması.
-import test from 'node:test';
+
 import assert from 'node:assert/strict';
-import { Player, run, world } from './helpers.ts';
-import { Btn, Kind } from '../../shared/constants.ts';
-import { Hint, Mode } from '../../shared/actions.ts';
-import { Cell } from '../../shared/comb.ts';
-import { HIVE } from '../../shared/world.ts';
+import test from 'node:test';
 import { Brain } from '../../server/bots.ts';
 import { force, nextDuty, possible } from '../../server/duty.ts';
 import type { Ent } from '../../server/ent.ts';
+import { Hint, Mode } from '../../shared/actions.ts';
+import { Cell } from '../../shared/comb.ts';
+import { Btn, Kind } from '../../shared/constants.ts';
+import { HIVE } from '../../shared/world.ts';
+import { Player, run, world } from './helpers.ts';
 
-const C = 2 * 4800 + 40 * 60 + 30,
-  face = (e: Ent, o: Ent) => {
-    const b = e.body,
-      x = o.body.x - b.x,
-      y = o.body.y - b.y,
-      z = o.body.z - b.z,
-      d = Math.hypot(x, y, z);
-    b.hx = 0;
-    b.hy = y / d;
-    b.hz = z / d;
-  };
+const C = 2 * 4800 + 40 * 60 + 30;
+const face = (e: Ent, o: Ent) => {
+  const b = e.body;
+  const x = o.body.x - b.x;
+  const y = o.body.y - b.y;
+  const z = o.body.z - b.z;
+  const d = Math.hypot(x, y, z);
+  b.hx = 0;
+  b.hy = y / d;
+  b.hz = z / d;
+};
 
 test('ders tıkanmaz: tok oyuncu da besin isteyebilir, bal yemek de sayılır', () => {
-  const g = world({ bees: 2 }),
-    p = new Player(g).join(),
-    e = p.ent,
-    n = g.ents.find((x) => x.bot && x.isBee)!;
+  const g = world({ bees: 2 });
+  const p = new Player(g).join();
+  const e = p.ent;
+  const n = g.ents.find((x) => x.bot && x.isBee)!;
   n.bot = new Brain(g, n, 'idle');
   g.emerge(e);
   assert.equal(e.duty!.k, 'ask');
@@ -43,9 +44,9 @@ test('ders tıkanmaz: tok oyuncu da besin isteyebilir, bal yemek de sayılır', 
   assert.notEqual(e.hint, Hint.ask, 'ders bitince tok arı besin istemez');
 });
 test('ders beklemez: ileriki işi yapan oraya geçer, geri dönmez', () => {
-  const g = world({ bees: 2 }),
-    e = new Player(g).join().ent,
-    at = () => [e.duty!.k, e.duty!.step, e.duty!.n];
+  const g = world({ bees: 2 });
+  const e = new Player(g).join().ent;
+  const at = () => [e.duty!.k, e.duty!.step, e.duty!.n];
   g.emerge(e);
   g.count(e, 'feed', 1);
   assert.deepEqual(at(), ['feed', 4, 1]);
@@ -63,8 +64,8 @@ test('her mevsim, saat ve yaşta verilen görev o an yapılabilir', () => {
   const seen = new Set<string>();
   for (const season of [0.1, 0.6, 1.5, 2.5, 2.85, 3.05, 3.5, 3.9])
     for (const day of [0.02, 0.3, 0.5, 0.75, 0.9]) {
-      const g = world({ bees: 1, season, day, seed: 3 }),
-        e = new Player(g).join().ent;
+      const g = world({ bees: 1, season, day, seed: 3 });
+      const e = new Player(g).join().ent;
       g.step();
       g.emerge(e);
       seen.add(e.duty!.k);
@@ -84,9 +85,9 @@ test('her mevsim, saat ve yaşta verilen görev o an yapılabilir', () => {
     assert.ok(seen.has(k), `${k} hiç verilmedi`);
 });
 test('gece olunca çiçek görevi içerideki bir işe döner, ders sabah kaldığı yerden sürer', () => {
-  const g = world({ bees: 2, season: 1.3, day: 0.95 }),
-    p = new Player(g).join(),
-    e = p.ent;
+  const g = world({ bees: 2, season: 1.3, day: 0.95 });
+  const p = new Player(g).join();
+  const e = p.ent;
   g.emerge(e);
   e.duty = { k: 'sip', goal: 2, n: 0, job: 'forager', step: 7 };
   const t = run(g, 30, [p], () => e.duty!.k !== 'sip');
@@ -105,9 +106,9 @@ test('gece olunca çiçek görevi içerideki bir işe döner, ders sabah kaldı�
   assert.equal(e.duty!.k, 'nectar', 'yükü olan bölünmez');
 });
 test('eşek arısının dersleri: kanatlan, avlan, yuvayı doyur, salgıyı iç', () => {
-  const g = world({ bees: 16, seed: 7 }),
-    p = new Player(g).join({ kind: 1 }),
-    e = p.ent;
+  const g = world({ bees: 16, seed: 7 });
+  const p = new Player(g).join({ kind: 1 });
+  const e = p.ent;
   assert.deepEqual([e.duty!.k, e.duty!.step], ['exit', 20]);
   p.auto('hornet');
   const t = run(g, 560, [p], () => {
@@ -126,8 +127,8 @@ test('eşek arısının dersleri: kanatlan, avlan, yuvayı doyur, salgıyı iç'
   assert.ok(['prey', 'bite', 'visit', 'nestfood'].includes(e.duty!.k), e.duty!.k);
 });
 test('yuvadan hiç çıkmamış ve aç kalmış eşek arısı dönünce uçuş dersini ve enerji alır', () => {
-  const g = world({ bees: 7 }),
-    p = new Player(g).join({ kind: 1 });
+  const g = world({ bees: 7 });
+  const p = new Player(g).join({ kind: 1 });
   p.ent.duty = { k: 'prey', goal: 1, n: 0, job: '', step: 99 };
   p.ent.energy = 0;
   p.ent.age = 5;
@@ -143,9 +144,9 @@ for (const [rookie, want] of [
   [false, true],
 ] as const)
   test(`bot eşek arısı ${rookie ? 'yeni oyuncuya dokunmaz' : 'deneyimli oyuncuyu avlar'}`, () => {
-    const g = world({ bees: 0 }),
-      p = new Player(g).join(),
-      e = p.ent;
+    const g = world({ bees: 0 });
+    const p = new Player(g).join();
+    const e = p.ent;
     for (const x of [...g.ents]) if (x.bot && x.isBee) g.remove(x);
     g.emerge(e);
     if (!rookie) e.owner!.profile.meta.lives = 1;
@@ -167,9 +168,9 @@ for (const [rookie, want] of [
     if (rookie) assert.equal(p.all('hurt').length, 0);
   });
 test('yardım çağıran yaralı oyuncuya yakındaki bot arı gelir', () => {
-  const g = world({ bees: 10, seed: 5 }),
-    p = new Player(g).join({ name: 'Yaralı' }),
-    e = p.ent;
+  const g = world({ bees: 10, seed: 5 });
+  const p = new Player(g).join({ name: 'Yaralı' });
+  const e = p.ent;
   g.emerge(e);
   Object.assign(e.body, { x: 160, z: -330, y: g.world.height(160, -330) + 12, mode: Mode.fly, air: 1 });
   run(g, 0.2, [p]);
@@ -188,11 +189,11 @@ test('yardım çağıran yaralı oyuncuya yakındaki bot arı gelir', () => {
 });
 
 test('kraliçeyi besleme: sırtı dönükken ve hücreler arasındayken de E hep kraliçeye gider, kraliçe bekler', () => {
-  const g = world({ bees: 10 }),
-    p = new Player(g).join();
+  const g = world({ bees: 10 });
+  const p = new Player(g).join();
   run(g, 0.2, [p]);
-  const e = p.ent,
-    q = g.ents.find((x) => x.kind === Kind.queen)!;
+  const e = p.ent;
+  const q = g.ents.find((x) => x.kind === Kind.queen)!;
   g.emerge(e);
   e.age = 6;
   e.jelly = 0.6;
@@ -213,8 +214,8 @@ test('kraliçeyi besleme: sırtı dönükken ve hücreler arasındayken de E hep
   });
   force(g, e, 'queen');
   q.energy = 97;
-  const other = new Set<number>(),
-    at = { x: q.body.x, y: q.body.y, z: q.body.z };
+  const other = new Set<number>();
+  const at = { x: q.body.x, y: q.body.y, z: q.body.z };
   run(g, 0.3, [p]);
   p.input.btn = Btn.use;
   const T = run(g, 10, [p], () => {
@@ -226,11 +227,11 @@ test('kraliçeyi besleme: sırtı dönükken ve hücreler arasındayken de E hep
   assert.ok(q.dist2(at) < 9, 'kraliçe beklemedi');
 });
 test('kraliçe yürürken yanındaki bakıcıyı bekler: arı ona yetişir', () => {
-  const g = world({ bees: 10 }),
-    p = new Player(g).join();
+  const g = world({ bees: 10 });
+  const p = new Player(g).join();
   run(g, 0.2, [p]);
-  const e = p.ent,
-    q = g.ents.find((x) => x.kind === Kind.queen)!;
+  const e = p.ent;
+  const q = g.ents.find((x) => x.kind === Kind.queen)!;
   g.emerge(e);
   e.age = 6;
   e.jelly = 0.6;
@@ -251,10 +252,10 @@ test('kraliçe yürürken yanındaki bakıcıyı bekler: arı ona yetişir', () 
   });
   run(g, 0.2, [p]);
   const T = run(g, 6, [p], () => {
-    const x = q.body.x - e.body.x,
-      y = q.body.y - e.body.y,
-      z = q.body.z - e.body.z,
-      l = Math.hypot(x, y, z) || 1;
+    const x = q.body.x - e.body.x;
+    const y = q.body.y - e.body.y;
+    const z = q.body.z - e.body.z;
+    const l = Math.hypot(x, y, z) || 1;
     Object.assign(p.input, { wx: x / l, wy: y / l, wz: z / l });
     assert.ok(e.hint === 0 || e.hint === Hint.feedQueen, `hücre işi önerildi: ${e.hint}`);
     return e.hint === Hint.feedQueen;

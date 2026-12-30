@@ -1,7 +1,7 @@
-import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
-import { licenses } from './scripts/licenses.ts';
+import { defineConfig } from 'vite';
 import { guide } from './scripts/guide.ts';
+import { licenses } from './scripts/licenses.ts';
 
 const root = resolve(import.meta.dirname, 'client');
 const serverPort = Number(process.env.PORT ?? 8787);

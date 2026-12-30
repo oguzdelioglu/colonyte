@@ -1,7 +1,8 @@
 // Worker havuzu üzerinden arı modellerini ve dokularını üretir.
-import type { Job } from './worker.ts';
-import type { BeeModel } from './builder.ts';
+
 import type { BuildOpt } from './anatomy.ts';
+import type { BeeModel } from './builder.ts';
+import type { Job } from './worker.ts';
 
 type Reply = { id: number; data?: unknown; error?: string };
 const pool: { w: Worker; busy: number }[] = [];
@@ -24,8 +25,8 @@ function run<T>(job: DistributiveOmit<Job, 'id'>): Promise<T> {
       pool.push(p);
     }
   }
-  const id = nextId++,
-    p = pool.reduce((a, b) => (b.busy < a.busy ? b : a));
+  const id = nextId++;
+  const p = pool.reduce((a, b) => (b.busy < a.busy ? b : a));
   p.busy++;
   return new Promise<T>((ok, no) => {
     waiting.set(id, { ok, no });

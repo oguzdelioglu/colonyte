@@ -133,7 +133,7 @@ export class Program {
         const l = gl.getShaderInfoLog(s) ?? '';
         const m = /ERROR: \d+:(\d+)/.exec(l);
         const src = (gl.getShaderSource(s) ?? '').split('\n');
-        return l + (m ? '\n>> ' + src.slice(Math.max(0, +m[1]! - 3), +m[1]! + 2).join('\n>> ') : '');
+        return l + (m ? `\n>> ${src.slice(Math.max(0, +m[1]! - 3), +m[1]! + 2).join('\n>> ')}` : '');
       });
       throw new Error(`[${this.name}] ${gl.getProgramInfoLog(p)}\n${logs.join('\n')}`);
     }
@@ -141,8 +141,8 @@ export class Program {
     active = this;
     let unit = 0;
     for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
-      const a = gl.getActiveUniform(p, i)!,
-        loc = gl.getUniformLocation(p, a.name);
+      const a = gl.getActiveUniform(p, i)!;
+      const loc = gl.getUniformLocation(p, a.name);
       if (!loc) continue;
       const sampler =
         a.type === gl.SAMPLER_2D ||
@@ -284,9 +284,9 @@ export function mesh(
   const vao = gl.createVertexArray()!;
   gl.bindVertexArray(vao);
   for (const k in attrs) {
-    const a = attrs[k]!,
-      l = +k,
-      d = a.data;
+    const a = attrs[k]!;
+    const l = +k;
+    const d = a.data;
     const ty =
       a.type ??
       (d instanceof Uint8Array || d instanceof Uint8ClampedArray
@@ -304,8 +304,8 @@ export function mesh(
     else gl.vertexAttribPointer(l, a.size, ty, a.norm ?? false, a.stride ?? 0, a.offset ?? 0);
     if (a.div) gl.vertexAttribDivisor(l, a.div);
   }
-  let n = 0,
-    type: number = gl.UNSIGNED_SHORT;
+  let n = 0;
+  let type: number = gl.UNSIGNED_SHORT;
   if (index && 'length' in index) {
     let max = 0;
     for (let i = 0; i < index.length; i++) if (index[i]! > max) max = index[i]!;
@@ -366,8 +366,8 @@ const FORMATS = () =>
     [gl.R11F_G11F_B10F]: [gl.RGB, gl.UNSIGNED_INT_10F_11F_11F_REV],
   }) as Record<number, [number, number]>;
 function params(target: number, o: TexOpt) {
-  const f = o.filter ?? 'linear',
-    w = o.wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+  const f = o.filter ?? 'linear';
+  const w = o.wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE;
   gl.texParameteri(
     target,
     gl.TEXTURE_MIN_FILTER,
@@ -380,8 +380,8 @@ function params(target: number, o: TexOpt) {
 }
 const mips = (w: number, h: number) => 1 + Math.floor(Math.log2(Math.max(w, h)));
 export function texture(w: number, h: number, data: ArrayBufferView | null, o: TexOpt = {}): WebGLTexture {
-  const fmt = o.fmt ?? gl.RGBA8,
-    t = gl.createTexture()!;
+  const fmt = o.fmt ?? gl.RGBA8;
+  const t = gl.createTexture()!;
   editTex(gl.TEXTURE_2D, t);
   gl.texStorage2D(gl.TEXTURE_2D, o.filter === 'mip' ? mips(w, h) : 1, fmt, w, h);
   if (data) {
@@ -412,8 +412,8 @@ export function updateTexture(
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
 }
 export function textureArray(w: number, h: number, layers: ArrayBufferView[], o: TexOpt = {}): WebGLTexture {
-  const fmt = o.fmt ?? gl.RGBA8,
-    t = gl.createTexture()!;
+  const fmt = o.fmt ?? gl.RGBA8;
+  const t = gl.createTexture()!;
   editTex(gl.TEXTURE_2D_ARRAY, t);
   gl.texStorage3D(gl.TEXTURE_2D_ARRAY, o.filter === 'mip' ? mips(w, h) : 1, fmt, w, h, layers.length);
   const [f, ty] = FORMATS()[fmt]!;
@@ -440,8 +440,8 @@ export function target(
   h: number,
   o: { fmt?: number; depth?: 'none' | 'buffer' | 'texture'; samples?: number; filter?: 'nearest' | 'linear' } = {},
 ): Target {
-  const fmt = o.fmt ?? gl.RGBA16F,
-    trash: (() => void)[] = [];
+  const fmt = o.fmt ?? gl.RGBA16F;
+  const trash: (() => void)[] = [];
   const tex = texture(w, h, null, { fmt, filter: o.filter ?? 'nearest' });
   trash.push(() => gl.deleteTexture(tex));
   let depth: WebGLTexture | undefined;
@@ -466,8 +466,8 @@ export function target(
     gl.renderbufferStorageMultisample(gl.RENDERBUFFER, s, ic, w, h);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, r);
   };
-  let fbo = fb(),
-    resolve: WebGLFramebuffer | undefined;
+  let fbo = fb();
+  let resolve: WebGLFramebuffer | undefined;
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
   if (depth) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
   const s = Math.min(o.samples ?? 0, caps.maxSamples);

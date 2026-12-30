@@ -34,16 +34,16 @@ const SET: Record<string, (v: number) => Beat> = {
   offer: () => [[8], 0, 0.2, 40],
   event: () => [[20, 50, 20, 50, 40], 0.4, 0.5, 320],
 };
-let last = 0,
-  rank = 0;
+let last = 0;
+let rank = 0;
 /** Ağır bir titreşim sürerken hafif olan araya girmez. */
 export function buzz(name: string, v = 0) {
   if (!settings.buzz) return;
   const f = SET[name];
   if (!f) return;
-  const [ms, low, high, dur] = f(v),
-    now = performance.now(),
-    w = low + high;
+  const [ms, low, high, dur] = f(v);
+  const now = performance.now();
+  const w = low + high;
   if (now < last && w < rank) return;
   last = now + dur;
   rank = w;
@@ -52,7 +52,7 @@ export function buzz(name: string, v = 0) {
   } catch {
     /* titreşim yok */
   }
-  const pad = navigator.getGamepads?.().find((g) => g && g.connected && g.mapping === 'standard') as
+  const pad = navigator.getGamepads?.().find((g) => g?.connected && g.mapping === 'standard') as
     | (Gamepad & { vibrationActuator?: { playEffect?: (t: string, o: object) => Promise<unknown> } })
     | null
     | undefined;

@@ -11,8 +11,8 @@ const ORIENT: Ring[] = [
   [-70, 12, 86, 17],
 ];
 /** patrol: ağacın çevresinde bir tur; halkaların ağız hizasından yüksekliği. */
-const LIFT = [6, 16, 22, 14, 4],
-  AROUND = 104;
+const LIFT = [6, 16, 22, 14, 4];
+const AROUND = 104;
 /** race: ağızdan yonca düzlüğüne uzanan slalom. */
 const RACE: Ring[] = [
   [-60, -14, 130, 20],
@@ -26,10 +26,10 @@ export const RINGS: Record<string, number> = { orient: ORIENT.length, patrol: LI
 export function ringAt(world: World, k: string, n: number): Ring {
   const g = world.gate(0);
   if (k === 'orient' || k === 'race') {
-    const L = k === 'race' ? RACE : ORIENT,
-      o = L[Math.min(n, L.length - 1)]!,
-      x = g[0] + o[0],
-      z = g[2] + o[2];
+    const L = k === 'race' ? RACE : ORIENT;
+    const o = L[Math.min(n, L.length - 1)]!;
+    const x = g[0] + o[0];
+    const z = g[2] + o[2];
     return [x, Math.max(g[1] + o[1], world.height(x, z) + 18), z, o[3]];
   }
   const a = Math.PI / 2 + ((n + 1) / LIFT.length) * Math.PI * 2;

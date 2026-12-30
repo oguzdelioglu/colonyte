@@ -1,11 +1,12 @@
 // Kalıcı kayıt: anonim anahtarla oyuncular, tek satırda koloni. node:sqlite, tek dosya.
-import { DatabaseSync } from 'node:sqlite';
+
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
-const sha = (s: string) => createHash('sha256').update(s).digest('hex'),
-  ALPHA = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+const ALPHA = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
 export interface Profile {
   name: string;
   bee: any;

@@ -1,9 +1,10 @@
 // Kendi arın için öngörü ve uzlaştırma: girdi anında uygulanır, sunucu düzeltmesi görünmez biçimde eritilir.
-import { DASH, DT, SNAP_EVERY } from '../../../shared/constants.ts';
-import { copyBody, newBody, stepMove, type Body, type MoveEnv } from '../../../shared/move.ts';
-import { Flag, quantInput, type NetInput, type SelfState } from '../../../shared/protocol.ts';
-import type { World } from '../../../shared/world.ts';
+
 import { Mode } from '../../../shared/actions.ts';
+import { DASH, DT, SNAP_EVERY } from '../../../shared/constants.ts';
+import { type Body, copyBody, type MoveEnv, newBody, stepMove } from '../../../shared/move.ts';
+import { Flag, type NetInput, quantInput, type SelfState } from '../../../shared/protocol.ts';
+import type { World } from '../../../shared/world.ts';
 
 export class Predictor {
   body: Body = newBody();
@@ -66,11 +67,11 @@ export class Predictor {
     this.env.windX = s.windX;
     this.env.windZ = s.windZ;
     this.env.canFly = (s.flags & Flag.canFly) !== 0;
-    const b = this.body,
-      ox = b.x,
-      oy = b.y,
-      oz = b.z,
-      was = this.ready;
+    const b = this.body;
+    const ox = b.x;
+    const oy = b.y;
+    const oz = b.z;
+    const was = this.ready;
     if (!this.ready) {
       this.seq = s.ack;
       this.pending = [];
@@ -96,10 +97,10 @@ export class Predictor {
     b.dash = s.dash;
     this.env.dash = s.flags & Flag.dash ? (s.flags & Flag.quick ? DASH.quick : DASH.cool) : 0;
     if (s.mode === Mode.held || s.mode === Mode.cling) {
-      const D = this.drift,
-        far = D ? Math.hypot(s.x - D.x, s.y - D.y, s.z - D.z) : 99,
-        q = far < 12 ? 0.6 : 1,
-        r = 1 / (SNAP_EVERY * DT);
+      const D = this.drift;
+      const far = D ? Math.hypot(s.x - D.x, s.y - D.y, s.z - D.z) : 99;
+      const q = far < 12 ? 0.6 : 1;
+      const r = 1 / (SNAP_EVERY * DT);
       this.drift = {
         x: s.x,
         y: s.y,
@@ -115,10 +116,10 @@ export class Predictor {
       copyBody(this.view, b);
       return;
     }
-    const dx = ox - b.x,
-      dy = oy - b.y,
-      dz = oz - b.z,
-      e = Math.hypot(dx, dy, dz);
+    const dx = ox - b.x;
+    const dy = oy - b.y;
+    const dz = oz - b.z;
+    const e = Math.hypot(dx, dy, dz);
     if (e > 1e-4) this.corrections++;
     this.worst = Math.max(this.worst, e);
     if (e > 14) {

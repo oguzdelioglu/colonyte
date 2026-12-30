@@ -1,18 +1,18 @@
 // Herkesin oynadığı sabit sürüm. Kodun o anki hâli .play/ altına kopyalanır ve oradan çalışır; depoda dosya değişince oynayanlar etkilenmez.
 //   npm run play          sürüm yoksa hazırlar, sunucuyu yerel ağa ve Tailscale'e açar, çökerse yeniden başlatır
 //   npm run play:update   yeni sürüm hazırlar ve dener; açık sunucu birkaç saniye içinde ona geçer, arılar kaldığı yerden sürer
-import { spawn, type ChildProcess } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { type ChildProcess, spawn } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { build } from 'vite';
 import { addresses } from '../server/net.ts';
 
-const ROOT = resolve(import.meta.dirname, '..'),
-  PLAY = resolve(ROOT, process.env.PLAY_DIR ?? '.play'),
-  CUR = resolve(PLAY, 'current'),
-  PORT = process.env.PORT ?? '8787,5173',
-  sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const ROOT = resolve(import.meta.dirname, '..');
+const PLAY = resolve(ROOT, process.env.PLAY_DIR ?? '.play');
+const CUR = resolve(PLAY, 'current');
+const PORT = process.env.PORT ?? '8787,5173';
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const current = () => (existsSync(CUR) ? readFileSync(CUR, 'utf8').trim() : '');
 const env = (o: Record<string, string>) => {
   const e: NodeJS.ProcessEnv = { ...process.env, ...o };
@@ -23,8 +23,8 @@ const env = (o: Record<string, string>) => {
 
 /** Derler, kopyalar, bellekte açıp yoklar. Sorunluysa oynanan sürüme dokunulmaz. */
 async function release(): Promise<string> {
-  const name = `r-${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}`,
-    dir = resolve(PLAY, name);
+  const name = `r-${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}`;
+  const dir = resolve(PLAY, name);
   mkdirSync(dir, { recursive: true });
   await build({
     configFile: resolve(ROOT, 'vite.config.ts'),
@@ -32,12 +32,12 @@ async function release(): Promise<string> {
     build: { outDir: resolve(dir, 'dist'), emptyOutDir: true },
   });
   for (const d of ['server', 'shared', 'package.json']) cpSync(resolve(ROOT, d), resolve(dir, d), { recursive: true });
-  const port = String(30000 + (process.pid % 20000)),
-    kid = spawn(process.execPath, ['server/main.ts'], {
-      cwd: dir,
-      env: env({ PORT: port, HOST: '127.0.0.1', DB: ':memory:' }),
-      stdio: ['ignore', 'ignore', 'inherit'],
-    });
+  const port = String(30000 + (process.pid % 20000));
+  const kid = spawn(process.execPath, ['server/main.ts'], {
+    cwd: dir,
+    env: env({ PORT: port, HOST: '127.0.0.1', DB: ':memory:' }),
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
   let ok = false;
   for (let i = 0; i < 60 && !ok && kid.exitCode === null; i++) {
     await sleep(150);
@@ -85,10 +85,10 @@ else if (cmd === 'use') {
   console.log('oynanan sürüm:', current());
 } else {
   if (!current()) activate(await release());
-  let kid: ChildProcess | null = null,
-    run = '',
-    stop = false,
-    tries = 0;
+  let kid: ChildProcess | null = null;
+  let run = '';
+  let stop = false;
+  let tries = 0;
   const start = async () => {
     while (!(await free(Number(PORT.split(',')[0])))) {
       if (!tries++) console.log(`kapı ${PORT.split(',')[0]} dolu, boşalması bekleniyor`);

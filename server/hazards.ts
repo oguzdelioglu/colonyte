@@ -1,11 +1,12 @@
 // Doğanın tehlikeleri: örümcek ağları, kurbağa, arıkuşu ve bahçenin ilaçlanması.
-import { Kind } from '../shared/constants.ts';
+
 import { Act, Mode } from '../shared/actions.ts';
-import { GARDEN, POND } from '../shared/world.ts';
+import { Kind } from '../shared/constants.ts';
 import { clamp } from '../shared/rng.ts';
-import { dodged, evading } from './wild.ts';
+import { GARDEN, POND } from '../shared/world.ts';
 import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
+import { dodged, evading } from './wild.ts';
 
 interface Frog {
   e: Ent;
@@ -65,10 +66,10 @@ export class Hazards {
     }
   }
   private perch(f: Frog) {
-    const W = this.g.world,
-      L = W.prims.filter((p) => p.draw?.type === 'lily' && !p.draw.bloom),
-      p = this.g.rng.pick(L).draw!,
-      a = Math.atan2(POND.z - p.cz, POND.x - p.cx) + this.g.rng.range(-1.2, 1.2);
+    const W = this.g.world;
+    const L = W.prims.filter((p) => p.draw?.type === 'lily' && !p.draw.bloom);
+    const p = this.g.rng.pick(L).draw!;
+    const a = Math.atan2(POND.z - p.cz, POND.x - p.cx) + this.g.rng.range(-1.2, 1.2);
     Object.assign(f.e.body, {
       x: p.cx,
       y: p.cy + 0.2,
@@ -97,9 +98,9 @@ export class Hazards {
   }
   // ---- örümcek ağı ----
   private webs(dt: number) {
-    const g = this.g,
-      W = g.world.webs,
-      winter = g.sky.cal.season > 2.95 || g.sky.cal.season < 0.2;
+    const g = this.g;
+    const W = g.world.webs;
+    const winter = g.sky.cal.season > 2.95 || g.sky.cal.season < 0.2;
     W.forEach((w, i) => {
       const s = this.spiders[i]!;
       if (this.broken[i]! > 0) {
@@ -122,10 +123,10 @@ export class Hazards {
           continue;
         }
         if (e.body.mode !== Mode.fly || e.kind > Kind.hornet || !e.up) continue;
-        const x = e.body.x - w.x,
-          y = e.body.y - w.y,
-          z = e.body.z - w.z,
-          n = x * w.nx + z * w.nz;
+        const x = e.body.x - w.x;
+        const y = e.body.y - w.y;
+        const z = e.body.z - w.z;
+        const n = x * w.nx + z * w.nz;
         if (
           Math.abs(n) > 1.3 + Math.abs(e.body.vx * w.nx + e.body.vz * w.nz) * dt ||
           x * x + y * y + z * z - n * n > w.r * w.r * 0.9
@@ -154,15 +155,15 @@ export class Hazards {
         prey = e;
       }
       if (s.body.mode === Mode.dead) return;
-      const tx = prey ? prey.body.x : w.x,
-        ty = prey ? prey.body.y : w.y,
-        tz = prey ? prey.body.z : w.z;
+      const tx = prey ? prey.body.x : w.x;
+      const ty = prey ? prey.body.y : w.y;
+      const tz = prey ? prey.body.z : w.z;
       if (prey) prey.heldT += dt;
-      const wait = prey ? prey.heldT > 4 : true,
-        dx = tx - s.body.x,
-        dy = ty - s.body.y,
-        dz = tz - s.body.z,
-        d = Math.hypot(dx, dy, dz);
+      const wait = prey ? prey.heldT > 4 : true;
+      const dx = tx - s.body.x;
+      const dy = ty - s.body.y;
+      const dz = tz - s.body.z;
+      const d = Math.hypot(dx, dy, dz);
       s.setAct(prey && d < 2 ? Act.bite : prey ? Act.guard : Act.none);
       if (wait && d > (prey ? 1.4 : 0.1)) {
         const v = Math.min(d, dt * (prey ? 1.7 : 1)) / d;
@@ -178,8 +179,8 @@ export class Hazards {
   }
   // ---- kurbağa ----
   private frog(dt: number) {
-    const g = this.g,
-      sleep = g.sky.cal.season > 2.9 || g.sky.cal.season < 0.15;
+    const g = this.g;
+    const sleep = g.sky.cal.season > 2.9 || g.sky.cal.season < 0.15;
     for (const f of this.frogs) {
       const b = f.e.body;
       f.cool -= dt;
@@ -191,7 +192,7 @@ export class Hazards {
           f.cool = 5;
           f.aim = 0;
           f.target = null;
-          if (t && t.up && !evading(t) && Math.hypot(t.body.x - f.tx, t.body.y - f.ty, t.body.z - f.tz) < 3.4) {
+          if (t?.up && !evading(t) && Math.hypot(t.body.x - f.tx, t.body.y - f.ty, t.body.z - f.tz) < 3.4) {
             g.combat.hurt(t, 72, f.e, 'frog');
             t.wet = Math.min(1, t.wet + 0.4);
           } else if (t) dodged(g, t, f.e);
@@ -199,8 +200,8 @@ export class Hazards {
         continue;
       }
       if (sleep) continue;
-      let best: Ent | null = null,
-        bd = 17 * 17;
+      let best: Ent | null = null;
+      let bd = 17 * 17;
       if (f.cool <= 0)
         for (const e of g.ents) {
           if ((!e.isBee && !e.isHornet) || !e.up || e.inside > 0.3) continue;
@@ -215,10 +216,10 @@ export class Hazards {
           f.target = best;
           f.aim = 0;
         }
-        const x = best.body.x - b.x,
-          z = best.body.z - b.z,
-          l = Math.hypot(x, z) || 1,
-          k = 1 - Math.exp(-3 * dt);
+        const x = best.body.x - b.x;
+        const z = best.body.z - b.z;
+        const l = Math.hypot(x, z) || 1;
+        const k = 1 - Math.exp(-3 * dt);
         b.hx += (x / l - b.hx) * k;
         b.hz += (z / l - b.hz) * k;
         const q = Math.hypot(b.hx, b.hz) || 1;
@@ -256,9 +257,9 @@ export class Hazards {
   }
   // ---- arıkuşu: yüksekten uçanı avlar ----
   private sky(dt: number) {
-    const g = this.g,
-      s = g.sky.cal.season,
-      active = g.sky.night < 0.4 && s > 0.25 && s < 2.75 && g.sky.rain < 0.4;
+    const g = this.g;
+    const s = g.sky.cal.season;
+    const active = g.sky.night < 0.4 && s > 0.25 && s < 2.75 && g.sky.rain < 0.4;
     for (const e of g.ents) {
       if ((!e.isBee && !e.isHornet) || e.body.mode !== Mode.fly) {
         this.high.delete(e);
@@ -270,8 +271,8 @@ export class Hazards {
       if (t > 3 && t - dt * 2 <= 3) e.client?.event({ t: 'bird', w: 1 });
       if (t > 6 && this.birds.length < 3 && !this.birds.some((b) => b.target === e)) {
         t = -25;
-        const a = g.rng.range(0, 6.28),
-          q = g.spawn(Kind.bird);
+        const a = g.rng.range(0, 6.28);
+        const q = g.spawn(Kind.bird);
         Object.assign(q.body, {
           x: clamp(e.body.x + Math.cos(a) * 260, -2040, 2040),
           y: Math.min(e.body.y + 90, 700),
@@ -284,21 +285,21 @@ export class Hazards {
       this.high.set(e, t);
     }
     for (let i = this.birds.length - 1; i >= 0; i--) {
-      const b = this.birds[i]!,
-        p = b.e.body,
-        t = b.target;
+      const b = this.birds[i]!;
+      const p = b.e.body;
+      const t = b.target;
       b.t += dt;
       const chase =
-          !b.hit && b.t < 9 && t.up && !t.gone && t.inside < 0.3 && t.body.y > g.world.height(t.body.x, t.body.z) + 25,
-        tx = chase ? t.body.x + t.body.vx * 0.25 : p.x + b.vx,
-        ty = chase ? t.body.y : p.y + 40,
-        tz = chase ? t.body.z + t.body.vz * 0.25 : p.z + b.vz,
-        dx = tx - p.x,
-        dy = ty - p.y,
-        dz = tz - p.z,
-        d = Math.hypot(dx, dy, dz) || 1,
-        v = 118,
-        k = 1 - Math.exp(-2.4 * dt);
+        !b.hit && b.t < 9 && t.up && !t.gone && t.inside < 0.3 && t.body.y > g.world.height(t.body.x, t.body.z) + 25;
+      const tx = chase ? t.body.x + t.body.vx * 0.25 : p.x + b.vx;
+      const ty = chase ? t.body.y : p.y + 40;
+      const tz = chase ? t.body.z + t.body.vz * 0.25 : p.z + b.vz;
+      const dx = tx - p.x;
+      const dy = ty - p.y;
+      const dz = tz - p.z;
+      const d = Math.hypot(dx, dy, dz) || 1;
+      const v = 118;
+      const k = 1 - Math.exp(-2.4 * dt);
       b.vx += ((dx / d) * v - b.vx) * k;
       b.vy += ((dy / d) * v - b.vy) * k;
       b.vz += ((dz / d) * v - b.vz) * k;
@@ -330,10 +331,10 @@ export class Hazards {
   }
   // ---- ilaçlama ----
   private garden(dt: number) {
-    const g = this.g,
-      S = g.sky,
-      p = this.spray,
-      d = S.cal.dayIndex;
+    const g = this.g;
+    const S = g.sky;
+    const p = this.spray;
+    const d = S.cal.dayIndex;
     if (!p.on && p.day !== d && S.cal.day > 0.36 && S.cal.day < 0.5 && S.cal.season > 0.4 && S.cal.season < 2.2) {
       p.day = d;
       if (S.rain < 0.1 && g.rng.chance(0.4)) {

@@ -1,25 +1,25 @@
 // Bağlı bir oyuncu: ileti çözme, hız sınırı ve kişiye özel anlık görüntü.
 import type { WebSocket } from 'ws';
 import {
+  INPUT_BYTES,
   Msg,
+  type NetEnt,
   Reader,
-  Writer,
   readInput,
+  type SelfState,
+  Writer,
   writeEnt,
   writeSelf,
-  INPUT_BYTES,
-  type NetEnt,
-  type SelfState,
 } from '../shared/protocol.ts';
 import { HIVE } from '../shared/world.ts';
 import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
 
 let joined = 0;
-const NEAR2 = 70 * 70,
-  MID2 = 170 * 170,
-  FAR2 = 430 * 430,
-  MAX_ENTS = 72;
+const NEAR2 = 70 * 70;
+const MID2 = 170 * 170;
+const FAR2 = 430 * 430;
+const MAX_ENTS = 72;
 export class Client {
   ws: WebSocket;
   game: Game;
@@ -84,8 +84,8 @@ export class Client {
     const r = new Reader(d);
     while (r.left) {
       if (r.u8() !== Msg.input) throw new Error('tür');
-      const i = readInput(r),
-        e = this.ent;
+      const i = readInput(r);
+      const e = this.ent;
       if (!e) continue;
       if (e.queue.length < 24) e.queue.push(i);
     }
@@ -132,18 +132,18 @@ export class Client {
     }
     if (!e || this.ws.readyState !== 1) return;
     if (this.ws.bufferedAmount > 200_000) return; // geride kalan istemciye yığma
-    const k = this.snapN++,
-      w = this.w.reset(),
-      g = this.game,
-      b = e.body;
+    const k = this.snapN++;
+    const w = this.w.reset();
+    const g = this.game;
+    const b = e.body;
     w.u8(Msg.snapshot).u32(g.tick);
     writeSelf(w, g.selfState(e) as SelfState);
     const at = w.n;
     w.u8(0).u8(0);
-    let n = 0,
-      gone = 0;
-    const inside = e.inside > 0.5,
-      near: [number, Ent][] = [];
+    let n = 0;
+    let gone = 0;
+    const inside = e.inside > 0.5;
+    const near: [number, Ent][] = [];
     for (const o of ents) {
       if (o === e) continue;
       const d = o.dist2(b);

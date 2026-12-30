@@ -2,26 +2,26 @@
 // Kalabalık en kötü duruma göre dağıtılır: üçte biri petekte, üçte biri girişte, üçte biri çayırda.
 import { WebSocket } from 'ws';
 import { offsetFor, server } from '../../scripts/stage.ts';
+import { Btn } from '../../shared/constants.ts';
 import {
   INPUT_BYTES,
   Msg,
+  type NetInput,
   PROTOCOL,
   Reader,
-  Writer,
   readSelf,
-  writeInput,
-  type NetInput,
   type SelfState,
+  Writer,
+  writeInput,
 } from '../../shared/protocol.ts';
-import { Btn } from '../../shared/constants.ts';
 import { World } from '../../shared/world.ts';
 
-const N = Number(process.env.N ?? 80),
-  WARM = 8,
-  RUN = Number(process.env.SEC ?? 30),
-  S = await server({ MAX_PER_IP: '200', TIME_OFFSET: String(offsetFor(1.35, 0.42)) }),
-  W = new World(),
-  gate = W.gate(24);
+const N = Number(process.env.N ?? 80);
+const WARM = 8;
+const RUN = Number(process.env.SEC ?? 30);
+const S = await server({ MAX_PER_IP: '200', TIME_OFFSET: String(offsetFor(1.35, 0.42)) });
+const W = new World();
+const gate = W.gate(24);
 class Fake {
   ws: WebSocket;
   bytes = 0;
@@ -65,9 +65,9 @@ class Fake {
     });
   }
   place() {
-    const k = this.k % 3,
-      a = Math.random() * 6.28,
-      r = Math.random() * 60;
+    const k = this.k % 3;
+    const a = Math.random() * 6.28;
+    const r = Math.random() * 60;
     this.ws.send(
       JSON.stringify({
         t: 'dev',
@@ -86,17 +86,17 @@ class Fake {
   step(dt: number, w: Writer) {
     if (this.ws.readyState !== 1 || !this.joined) return;
     this.t += dt;
-    const a = Math.sin(this.t * 0.7) * 2 + this.k,
-      up = this.self ? (this.self.y < 45 ? 0.5 : -0.2) : 0,
-      i: NetInput = {
-        seq: (this.seq = (this.seq + 1) & 65535),
-        wx: Math.sin(a) * 0.8,
-        wy: this.k % 3 === 0 ? 0 : up,
-        wz: -Math.cos(a) * 0.8,
-        yaw: ((a + Math.PI) % (2 * Math.PI)) - Math.PI,
-        pitch: 0,
-        btn: (Math.sin(this.t * 1.3) > 0.7 ? Btn.sprint : 0) | (Math.sin(this.t * 0.9) > 0.4 ? Btn.use : 0),
-      };
+    const a = Math.sin(this.t * 0.7) * 2 + this.k;
+    const up = this.self ? (this.self.y < 45 ? 0.5 : -0.2) : 0;
+    const i: NetInput = {
+      seq: (this.seq = (this.seq + 1) & 65535),
+      wx: Math.sin(a) * 0.8,
+      wy: this.k % 3 === 0 ? 0 : up,
+      wz: -Math.cos(a) * 0.8,
+      yaw: ((a + Math.PI) % (2 * Math.PI)) - Math.PI,
+      pitch: 0,
+      btn: (Math.sin(this.t * 1.3) > 0.7 ? Btn.sprint : 0) | (Math.sin(this.t * 0.9) > 0.4 ? Btn.use : 0),
+    };
     w.reset();
     writeInput(w, i);
     this.ws.send(w.done().slice());
@@ -107,8 +107,8 @@ for (let i = 0; i < N; i++) {
   all.push(new Fake(i));
   if (i % 10 === 9) await new Promise((r) => setTimeout(r, 60));
 }
-const w = new Writer(64),
-  t0 = performance.now();
+const w = new Writer(64);
+const t0 = performance.now();
 let n = 0;
 const timer = setInterval(() => {
   const want = Math.floor((performance.now() - t0) / (1000 / 30));
@@ -123,9 +123,9 @@ for (const f of all) {
   f.snaps = 0;
   f.gaps = [];
 }
-const m0 = performance.now(),
-  worst: number[] = [],
-  avg: number[] = [];
+const m0 = performance.now();
+const worst: number[] = [];
+const avg: number[] = [];
 const poll = setInterval(
   () =>
     void fetch(`${S.api}/health`)
@@ -140,12 +140,12 @@ const poll = setInterval(
 await new Promise((r) => setTimeout(r, RUN * 1000));
 clearInterval(poll);
 clearInterval(timer);
-const sec = (performance.now() - m0) / 1000,
-  h = (await (await fetch(`${S.api}/health`)).json()) as any,
-  live = all.filter((f) => f.ws.readyState === 1 && f.joined),
-  kb = live.map((f) => f.bytes / 1024 / sec).sort((a, b) => a - b),
-  gaps = live.flatMap((f) => f.gaps).sort((a, b) => a - b),
-  q = (a: number[], p: number) => a[Math.min(a.length - 1, Math.floor(a.length * p))] ?? NaN;
+const sec = (performance.now() - m0) / 1000;
+const h = (await (await fetch(`${S.api}/health`)).json()) as any;
+const live = all.filter((f) => f.ws.readyState === 1 && f.joined);
+const kb = live.map((f) => f.bytes / 1024 / sec).sort((a, b) => a - b);
+const gaps = live.flatMap((f) => f.gaps).sort((a, b) => a - b);
+const q = (a: number[], p: number) => a[Math.min(a.length - 1, Math.floor(a.length * p))] ?? NaN;
 let bad = 0;
 const check = (name: string, ok: boolean, d: string) => {
   console.log(ok ? '✔' : '✖', name, d);

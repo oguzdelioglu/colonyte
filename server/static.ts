@@ -1,6 +1,7 @@
 // Derlenmiş istemciyi sunar. Metin dosyaları bir kez sıkıştırılıp bellekte tutulur; ilk açılış bu yüzden hızlıdır.
-import type { IncomingMessage, ServerResponse } from 'node:http';
+
 import { readFile, stat } from 'node:fs/promises';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { brotliCompress, constants, gzip } from 'node:zlib';
@@ -18,9 +19,9 @@ const TYPES: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
 };
-const TEXT = new Set(['.html', '.js', '.css', '.svg', '.webmanifest', '.txt']),
-  br = promisify(brotliCompress),
-  gz = promisify(gzip);
+const TEXT = new Set(['.html', '.js', '.css', '.svg', '.webmanifest', '.txt']);
+const br = promisify(brotliCompress);
+const gz = promisify(gzip);
 /** Yalnız kendi kaynağımızdan yükleme; sayfa başka siteye gömülemez. */
 const CSP =
   "default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
@@ -73,9 +74,9 @@ export function serveStatic(root: string) {
       end(404, 'bulunamadı');
       return;
     }
-    const ext = extname(p),
-      page = ext === '.html',
-      tag = `"${s.size.toString(36)}-${Math.floor(s.mtimeMs).toString(36)}"`;
+    const ext = extname(p);
+    const page = ext === '.html';
+    const tag = `"${s.size.toString(36)}-${Math.floor(s.mtimeMs).toString(36)}"`;
     let q = cache.get(p);
     if (!q || (await q).tag !== tag) {
       q = load(p, tag);
@@ -98,10 +99,10 @@ export function serveStatic(root: string) {
     if (page) {
       // paylaşım önizlemesi tam adres ister; no-transform: vekil sayfaya kendi betiğini eklemesin
       res.setHeader('content-security-policy', CSP);
-      const host = req.headers.host ?? '',
-        proto = String(req.headers['x-forwarded-proto'] ?? 'http')
-          .split(',')[0]!
-          .trim();
+      const host = req.headers.host ?? '';
+      const proto = String(req.headers['x-forwarded-proto'] ?? 'http')
+        .split(',')[0]!
+        .trim();
       if (proto === 'https') res.setHeader('strict-transport-security', 'max-age=15552000');
       if (/^[\w.:-]+$/.test(host) && /^https?$/.test(proto))
         body = Buffer.from(

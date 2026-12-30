@@ -1,21 +1,22 @@
 // Yaban: her canlının davranışı, uyarı süresi, atılışla kaçınma ve karşı vuruş, avın payı, yeni görevler, seçenekler, yetenekler, dünya olayları.
-import test from 'node:test';
+
 import assert from 'node:assert/strict';
-import { Player, run, work, world } from './helpers.ts';
-import { Btn, DASH, Kind } from '../../shared/constants.ts';
-import { Hint, Mode } from '../../shared/actions.ts';
-import { Cell } from '../../shared/comb.ts';
-import { AREAS, GROUNDS, WILD, blooms, dewSpots } from '../../shared/wild.ts';
-import { ZONE_KEYS, World } from '../../shared/world.ts';
-import { ringAt } from '../../shared/rings.ts';
-import { force, offer, possible, take } from '../../server/duty.ts';
+import test from 'node:test';
+import { force, possible, take } from '../../server/duty.ts';
 import type { Ent } from '../../server/ent.ts';
 import type { Beast } from '../../server/wild.ts';
+import { Hint, Mode } from '../../shared/actions.ts';
+import { Cell } from '../../shared/comb.ts';
+import { Btn, DASH, Kind } from '../../shared/constants.ts';
+import { ringAt } from '../../shared/rings.ts';
+import { AREAS, blooms, dewSpots, GROUNDS, WILD } from '../../shared/wild.ts';
+import { World, ZONE_KEYS } from '../../shared/world.ts';
+import { Player, run, work, world } from './helpers.ts';
 
 /** Uçabilen, dersleri bitmiş yetişkin arı. */
 function adult(o: Parameters<typeof world>[0] = {}, kind = 0) {
-  const g = world({ bees: 4, ...o }),
-    p = new Player(g).join({ kind });
+  const g = world({ bees: 4, ...o });
+  const p = new Player(g).join({ kind });
   run(g, 0.2, [p]);
   const e = p.ent;
   if (!kind) g.emerge(e);
@@ -54,13 +55,13 @@ for (const [kind, zone, dx, dy, dz] of [
 ] as const) {
   test(`${WILD[kind]!.key}: önce uyarır, sonra vurur; atılan kaçar ve karşı vuruş kazanır`, () => {
     for (const dash of [false, true]) {
-      const { g, p, e } = adult(),
-        b = g.wild.spawn(kind, zone)!;
+      const { g, p, e } = adult();
+      const b = g.wild.spawn(kind, zone)!;
       assert.ok(b, 'yerleşemedi');
       b.cool = 0;
-      let warned = -1,
-        t0 = 0,
-        over = -1;
+      let warned = -1;
+      let t0 = 0;
+      let over = -1;
       g.sky.windX = g.sky.windZ = 0;
       beside(e, b, dx, dy, dz);
       const home = { ...e.body };
@@ -98,8 +99,8 @@ test('atılış: hızlandırır, enerji yakar, bekleme süresi dolmadan yinelenm
   const { g, p, e } = adult();
   put(e, 0, 120, 0);
   run(g, 0.2, [p]);
-  const x0 = e.body.x,
-    en = e.energy;
+  const x0 = e.body.x;
+  const en = e.energy;
   Object.assign(p.input, { wx: 1, btn: Btn.dash });
   run(g, DASH.time, [p]);
   const far = e.body.x - x0;
@@ -117,9 +118,9 @@ test('atılış: hızlandırır, enerji yakar, bekleme süresi dolmadan yinelenm
   assert.equal(e.stat.dash, k, 'enerjisiz atılamaz');
 });
 test('av: karşı vuruş güçlüdür, öldüren ve vuran payını alır, ölen bir süre sonra yerine gelir', () => {
-  const { g, p, e } = adult(),
-    q = new Player(g).join(),
-    f = q.ent;
+  const { g, p, e } = adult();
+  const q = new Player(g).join();
+  const f = q.ent;
   run(g, 0.1, [p, q]);
   g.emerge(f);
   Object.assign(f, { age: 22, hp: 100, heat: 37 });
@@ -149,8 +150,8 @@ test('av: karşı vuruş güçlüdür, öldüren ve vuran payını alır, ölen 
   assert.equal(e.stat.crab, 1);
 });
 test('karınca nöbeti ve çam balı: öz hızla dolar, karınca ısırır', () => {
-  const { g, p, e } = adult(),
-    d = dewSpots(g.world)[0]!;
+  const { g, p, e } = adult();
+  const d = dewSpots(g.world)[0]!;
   const a = g.wild.spawn(Kind.ant, 7)!;
   assert.ok(a);
   force(g, e, 'dew');
@@ -179,8 +180,8 @@ test('karınca nöbeti ve çam balı: öz hızla dolar, karınca ısırır', () 
   assert.equal(p.last('hurt').c, 'ant');
 });
 test('mum güvesi peteği kirletir, iğneyle ölür', () => {
-  const { g, p, e } = adult({ day: 0 }),
-    b = g.wild.spawn(Kind.moth, 8)!;
+  const { g, p, e } = adult({ day: 0 });
+  const b = g.wild.spawn(Kind.moth, 8)!;
   assert.ok(b);
   g.stand(e, g.world.cell(100));
   const n = g.colony.count[Cell.dirty]!;
@@ -266,8 +267,8 @@ test('çöp atma, halka yarışı, tarla ve sefer görevleri baştan sona yapıl
 test('seçenekler: üç farklı iş, tehlike arttıkça ödül artar, seçilen görev olur, seri çarpanı işler', () => {
   const { g, p, e } = adult({ wild: true, seed: 5 });
   run(g, 5, [p]);
-  let three = 0,
-    risky = 0;
+  let three = 0;
+  let risky = 0;
   const kinds = new Set<string>();
   for (let i = 0; i < 40; i++) {
     force(g, e, 'patrol');

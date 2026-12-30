@@ -1,13 +1,14 @@
 // Besin çiçekleri: konumlar dünyadan, görünüm ağlardan, durum (nektar, polen, mevsim) küçük bir dokudan gelir.
-import { Program, drawMesh, gl, mesh, texture, updateTexture, type Mesh, type UniVal } from '../engine/gl.ts';
-import { FOG, PBR, SHADOW, ENV } from '../engine/light.ts';
-import { CLEAR, WIND, WORLD, swayAt } from './common.ts';
-import { flowerMesh } from './flower-mesh.ts';
-import type { Camera } from '../engine/pipeline.ts';
-import type { Quality } from '../engine/quality.ts';
+
+import { clamp } from '../../../shared/rng.ts';
 import { bloomAt } from '../../../shared/seasons.ts';
 import { F, FLOWERS, type World } from '../../../shared/world.ts';
-import { clamp } from '../../../shared/rng.ts';
+import { drawMesh, gl, type Mesh, mesh, Program, texture, type UniVal, updateTexture } from '../engine/gl.ts';
+import { ENV, FOG, PBR, SHADOW } from '../engine/light.ts';
+import type { Camera } from '../engine/pipeline.ts';
+import type { Quality } from '../engine/quality.ts';
+import { CLEAR, swayAt, WIND, WORLD } from './common.ts';
+import { flowerMesh } from './flower-mesh.ts';
 
 /** Baş kısmın yatay salınım genliği: boy × bu katsayı × türün esnekliği. */
 const SWAY = 0.03;
@@ -62,8 +63,8 @@ export class Flowers {
   constructor(world: World, q: Quality) {
     this.world = world;
     this.q = q;
-    const N = world.flowers.length,
-      d = new Float32Array(N * 12);
+    const N = world.flowers.length;
+    const d = new Float32Array(N * 12);
     this.state = new Uint8Array(N * 4);
     world.flowers.forEach((f, i) => {
       d.set([f.bx, f.by, f.bz, f.sp, f.x, f.y, f.z, f.r, f.nx, f.ny, f.nz, f.seed], i * 12);
@@ -77,8 +78,8 @@ export class Flowers {
       const c = this.counts[sp] ?? 0;
       this.lods.push(
         [0, 1, 2].map((l) => {
-          const g = flowerMesh(sp, l),
-            buf = gl.createBuffer()!;
+          const g = flowerMesh(sp, l);
+          const buf = gl.createBuffer()!;
           gl.bindVertexArray(null);
           gl.bindBuffer(gl.ARRAY_BUFFER, buf);
           gl.bufferData(gl.ARRAY_BUFFER, c * 4, gl.DYNAMIC_DRAW);
@@ -110,8 +111,8 @@ export class Flowers {
     this.season = season;
     const s = this.state;
     for (const f of this.world.flowers) {
-      const i = f.id * 4,
-        b = bytes?.[f.id] ?? 255;
+      const i = f.id * 4;
+      const b = bytes?.[f.id] ?? 255;
       s[i] = (b & 15) * 17;
       s[i + 1] = (b >> 4) * 17;
       s[i + 2] = Math.round(255 * bloomAt(FLOWERS[f.sp]!.bloom, clamp(season + (f.seed - 0.5) * 0.14, 0, 3.999)));
@@ -124,29 +125,29 @@ export class Flowers {
       o[0] = o[1] = 0;
       return;
     }
-    const f = this.world.flowers[id]!,
-      k = FLOWERS[f.sp]!.sway * (f.y - f.by) * SWAY;
+    const f = this.world.flowers[id]!;
+    const k = FLOWERS[f.sp]!.sway * (f.y - f.by) * SWAY;
     swayAt(f.bx, f.bz, time % 3600, wind[0]!, wind[2]!, o);
     o[0]! *= k;
     o[1]! *= k;
   }
   select(cam: Camera, h: number) {
-    const k = h / (2 * Math.tan(cam.fov / 2)),
-      near = this.q.heroLod > 1 ? 1.7 : 1; /* zayıf cihazda ayrıntılı ağ yalnız konulan çiçekte */
+    const k = h / (2 * Math.tan(cam.fov / 2));
+    const near = this.q.heroLod > 1 ? 1.7 : 1; /* zayıf cihazda ayrıntılı ağ yalnız konulan çiçekte */
     this.px = 1 / k;
     for (const a of this.lods) for (const l of a) l.n = 0;
     const c = cam.pos;
     for (const f of this.world.flowers) {
-      const x = f.x - c.x,
-        y = f.y - c.y,
-        z = f.z - c.z,
-        d = Math.sqrt(x * x + y * y + z * z);
+      const x = f.x - c.x;
+      const y = f.y - c.y;
+      const z = f.z - c.z;
+      const d = Math.sqrt(x * x + y * y + z * z);
       if (d > 1700 && f.sp !== F.sunflower) continue;
       if ((f.r * k) / d < 0.9) continue;
       const hh = f.y - f.by;
       if (!cam.sees(x, y - hh * 0.5, z, hh * 0.62 + f.r * (f.sp === F.lavender ? 6 : 1.2)) && d > 40) continue;
-      const px = (f.r * k) / Math.max(d, 0.5),
-        l = this.lods[f.sp]![px > (f.sp === F.sunflower ? 90 : 34) * near ? 0 : px > 8 ? 1 : 2]!;
+      const px = (f.r * k) / Math.max(d, 0.5);
+      const l = this.lods[f.sp]![px > (f.sp === F.sunflower ? 90 : 34) * near ? 0 : px > 8 ? 1 : 2]!;
       l.ids[l.n++] = f.id;
     }
     for (const a of this.lods)

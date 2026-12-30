@@ -1,7 +1,7 @@
 // Yaban: çayırın avcıları ve avları. Sayılar sunucunun, göstergelerin ve oyun rehberinin ortak kaynağıdır.
 import { Kind } from './constants.ts';
-import { FLOWERS, Surf, treeRadius, type World } from './world.ts';
 import { Rng } from './rng.ts';
+import { FLOWERS, treeRadius, type World } from './world.ts';
 
 export type WildKey = 'crab' | 'mantis' | 'dragonfly' | 'lizard' | 'moth' | 'ant' | 'grub';
 export interface WildSpec {
@@ -204,21 +204,21 @@ export interface Dew {
   nx: number;
   nz: number;
 }
-let dews: Dew[] | null = null,
-  of: World | null = null;
+let dews: Dew[] | null = null;
+let of: World | null = null;
 /** Çam balı: yaprak bitlerinin çam gövdesine bıraktığı şekerli çiy. Dünya düzenini değiştirmez, ondan türetilir. */
 export function dewSpots(W: World): Dew[] {
   if (dews && of === W) return dews;
-  const R = new Rng(4187),
-    L: Dew[] = [];
+  const R = new Rng(4187);
+  const L: Dew[] = [];
   const T = W.trees
     .filter((t) => t.pine && W.zone(t.x, t.z) === 7)
     .sort((a, b) => Math.hypot(a.x, a.z + 700) - Math.hypot(b.x, b.z + 700))
     .slice(0, 5);
   for (const t of T) {
-    const a = Math.atan2(-620 - t.z, -t.x) + R.range(-0.5, 0.5),
-      h = R.range(34, 58),
-      r = treeRadius(t.r, t.h, h);
+    const a = Math.atan2(-620 - t.z, -t.x) + R.range(-0.5, 0.5);
+    const h = R.range(34, 58);
+    const r = treeRadius(t.r, t.h, h);
     L.push({ x: t.x + Math.cos(a) * r, y: t.y + h, z: t.z + Math.sin(a) * r, nx: Math.cos(a), nz: Math.sin(a) });
   }
   dews = L;

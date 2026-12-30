@@ -7,22 +7,22 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { missing, shipped } from '../../scripts/licenses.ts';
 
-const cla = await import(new URL('../../.github/scripts/cla.mjs', import.meta.url).href),
-  text = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
-const real = JSON.parse(text('legal/config.json')),
-  config = { ...real, allow: [{ login: 'owner', id: 1 }] },
-  claText = text('CLA.md');
-const SHA = 'a'.repeat(40),
-  OLD = 'b'.repeat(40),
-  blob = (c: string) => c.repeat(40),
-  ann = { login: 'Ann', id: 7 },
-  owner = { login: 'owner', id: 1 };
+const cla = await import(new URL('../../.github/scripts/cla.mjs', import.meta.url).href);
+const text = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+const real = JSON.parse(text('legal/config.json'));
+const config = { ...real, allow: [{ login: 'owner', id: 1 }] };
+const claText = text('CLA.md');
+const SHA = 'a'.repeat(40);
+const OLD = 'b'.repeat(40);
+const blob = (c: string) => c.repeat(40);
+const ann = { login: 'Ann', id: 7 };
+const owner = { login: 'owner', id: 1 };
 const files = [
-    { status: 'modified', filename: 'server/sim.ts', sha: blob('1') },
-    { status: 'added', filename: 'shared/new.ts', sha: blob('2') },
-  ],
-  changes = cla.fromApi(files),
-  hash = cla.patchHash(changes);
+  { status: 'modified', filename: 'server/sim.ts', sha: blob('1') },
+  { status: 'added', filename: 'shared/new.ts', sha: blob('2') },
+];
+const changes = cla.fromApi(files);
+const hash = cla.patchHash(changes);
 const pull = (user: any, over = {}) => ({
   number: 12,
   state: 'open',
@@ -35,17 +35,17 @@ const pull = (user: any, over = {}) => ({
   ...over,
 });
 const commit = (author: any, message = 'x') => ({ sha: blob('c'), author, commit: { message } });
-const agreement = { login: 'ann', githubId: 7, claVersion: real.claVersion, method: 'wet-ink' },
-  signed = {
-    schedule: 'PR12-7-aaaaaaaa',
-    pr: 12,
-    login: 'ann',
-    githubId: 7,
-    headSha: SHA,
-    patchHash: hash,
-    rights: cla.RIGHTS,
-    method: 'wet-ink',
-  };
+const agreement = { login: 'ann', githubId: 7, claVersion: real.claVersion, method: 'wet-ink' };
+const signed = {
+  schedule: 'PR12-7-aaaaaaaa',
+  pr: 12,
+  login: 'ann',
+  githubId: 7,
+  headSha: SHA,
+  patchHash: hash,
+  rights: cla.RIGHTS,
+  method: 'wet-ink',
+};
 const run = (o: any = {}) =>
   cla.evaluate({
     pr: pull(ann),
@@ -114,23 +114,23 @@ test('bakımcının PR’ındaki yabancı commit ve kimliği belirsiz yazar göz
   assert.deepEqual(run({ commits: [commit(ann, 'x\n\nCo-authored-by: Bob <b@x.example>')] }).coauthors, ['Bob']);
 });
 test('özet: GitHub listesi ile yerel git aynı sonucu verir', () => {
-  const d = mkdtempSync(join(tmpdir(), 'colonyte-cla-')),
-    git = (...a: string[]) =>
-      execFileSync(
-        'git',
-        [
-          '-c',
-          'user.name=t',
-          '-c',
-          'user.email=t@t.example',
-          '-c',
-          'commit.gpgsign=false',
-          '-c',
-          'core.hooksPath=/dev/null',
-          ...a,
-        ],
-        { cwd: d, encoding: 'utf8' },
-      );
+  const d = mkdtempSync(join(tmpdir(), 'colonyte-cla-'));
+  const git = (...a: string[]) =>
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@t.example',
+        '-c',
+        'commit.gpgsign=false',
+        '-c',
+        'core.hooksPath=/dev/null',
+        ...a,
+      ],
+      { cwd: d, encoding: 'utf8' },
+    );
   try {
     git('init', '-q');
     for (const f of ['a.txt', 'eski ad.txt', 'sil.txt']) writeFileSync(join(d, f), f);
@@ -141,8 +141,8 @@ test('özet: GitHub listesi ile yerel git aynı sonucu verir', () => {
     rmSync(join(d, 'sil.txt'));
     git('add', '-A');
     git('commit', '-qm', '2');
-    const id = (f: string) => git('rev-parse', `HEAD:${f}`).trim(),
-      local = cla.fromGit(git('diff', '--raw', '-z', '--no-renames', '--no-abbrev', 'HEAD~1', 'HEAD'));
+    const id = (f: string) => git('rev-parse', `HEAD:${f}`).trim();
+    const local = cla.fromGit(git('diff', '--raw', '-z', '--no-renames', '--no-abbrev', 'HEAD~1', 'HEAD'));
     const api = cla.fromApi([
       { status: 'renamed', previous_filename: 'eski ad.txt', filename: 'çiçek.txt', sha: id('çiçek.txt') },
       { status: 'removed', filename: 'sil.txt', sha: blob('9') },
@@ -157,15 +157,15 @@ test('özet: GitHub listesi ile yerel git aynı sonucu verir', () => {
   }
 });
 test('taslak belge: beş hak ayrı satırda, alanlar dolu, PR metni zararsız', () => {
-  const pr = pull(ann, { title: '{{LOGIN}} `@everyone` <img src=x> | a\n# b' }),
-    s = cla.renderSchedule(claText, {
-      repo: 'o/r',
-      pr,
-      user: ann,
-      hash,
-      changes: [...changes, { op: 'A', path: 'a```\n@x\u202e', sha: SHA }],
-      claVersion: '1.0',
-    });
+  const pr = pull(ann, { title: '{{LOGIN}} `@everyone` <img src=x> | a\n# b' });
+  const s = cla.renderSchedule(claText, {
+    repo: 'o/r',
+    pr,
+    user: ann,
+    hash,
+    changes: [...changes, { op: 'A', path: 'a```\n@x\u202e', sha: SHA }],
+    claVersion: '1.0',
+  });
   for (const [i, art] of [21, 22, 23, 24, 25].entries())
     assert.match(s, new RegExp(`\\| ${i + 1} \\| .*\\| Art\\. ${art} \\| _+ \\|`));
   assert.ok(s.includes(SHA) && s.includes(hash) && s.includes('PR12-7-aaaaaaaa'));
@@ -175,18 +175,18 @@ test('taslak belge: beş hak ayrı satırda, alanlar dolu, PR metni zararsız', 
 });
 test('yorum: imza olmadığını söyler, uzun listede sınırı aşmaz', () => {
   const body = (r: any, c = changes) =>
-      cla.renderComment(r, { repo: 'o/r', branch: 'main', pr: pull(ann), changes: c, config, claText }),
-    none = { agreements: [], assignments: [] };
+    cla.renderComment(r, { repo: 'o/r', branch: 'main', pr: pull(ann), changes: c, config, claText });
+  const none = { agreements: [], assignments: [] };
   const b = body(run({ registry: none }));
   assert.ok(b.startsWith(cla.MARKER) && b.includes('It is not a signature') && b.includes('Draft Schedule for Ann'));
   assert.ok(!body(run()).includes('Draft Schedule'));
-  const many = Array.from({ length: 2900 }, (_, i) => ({ op: 'A', path: `${'x'.repeat(2000)}${i}`, sha: SHA })),
-    long = body(run({ registry: none, changes: many }), many);
+  const many = Array.from({ length: 2900 }, (_, i) => ({ op: 'A', path: `${'x'.repeat(2000)}${i}`, sha: SHA }));
+  const long = body(run({ registry: none, changes: many }), many);
   assert.ok(long.length < 65000 && long.includes('job summary'));
 });
 test('denetim: durumu tam commit’e yazar, tek yorumu günceller, okurken değişen PR’ı yeniden okur', async () => {
-  const log: any[] = [],
-    comments: any[] = [{ id: 3, user: { login: 'ann' }, body: cla.MARKER }];
+  const log: any[] = [];
+  const comments: any[] = [{ id: 3, user: { login: 'ann' }, body: cla.MARKER }];
   let reads = 0;
   const heads = [OLD, SHA, SHA, SHA];
   const api = {

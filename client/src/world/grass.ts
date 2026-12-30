@@ -1,13 +1,13 @@
 // Çimen ve yonca örtüsü. Yerleşim köşe shader'ında üretilir; CPU yalnızca görünen karoları seçer.
 // Uzaklaştıkça yaprak sayısı sürekli azalır, kalanlar genişler: kademe geçişi görünmez.
-import { Program, drawMesh, gl, mesh, type Mesh, type UniVal } from '../engine/gl.ts';
+import { drawMesh, gl, type Mesh, mesh, Program, type UniVal } from '../engine/gl.ts';
 import { FOG, PBR, SHADOW } from '../engine/light.ts';
-import { WIND, WORLD } from './common.ts';
 import type { Camera } from '../engine/pipeline.ts';
 import type { Quality } from '../engine/quality.ts';
+import { WIND, WORLD } from './common.ts';
 
-const TILE = 16,
-  CAP = 6144;
+const TILE = 16;
+const CAP = 6144;
 const HEAD = `layout(location=0)in vec3 aB;layout(location=1)in vec2 aT;uniform int uK;uniform vec4 uG;/* en çok yaprak, tam yoğunluk uzaklığı, menzil, irtifa² */uniform vec4 uBee;/* kamera göreli arı, itme yarıçapı */uniform vec4 uFocus;/* kameradan arıya açık tutulan hat, yarı genişliği */
 ${WORLD}${WIND}
 uint uh1(uint x){x^=x>>16;x*=0x7feb352dU;x^=x>>15;x*=0x846ca68bU;x^=x>>16;return x;}
@@ -94,8 +94,8 @@ export class Grass {
     this.d0 = 15;
     this.range = 950 * q.grassDist;
     const blade = (seg: number) => {
-      const v: number[] = [],
-        ix: number[] = [];
+      const v: number[] = [];
+      const ix: number[] = [];
       for (let i = 0; i < seg; i++) v.push(-1, i / seg, 0, 1, i / seg, 0);
       v.push(0, 1, 0);
       for (let i = 0; i < seg - 1; i++) {
@@ -129,8 +129,8 @@ export class Grass {
       mk(blade(1), need(185), 420),
       mk(blade(1), need(420), 1e9),
     ];
-    const c: number[] = [],
-      ci: number[] = [];
+    const c: number[] = [];
+    const ci: number[] = [];
     for (let l = 0; l < 3; l++) {
       const o = c.length / 3;
       c.push(-1, 0, l, 1, 0, l, -1, 0.55, l, 1, 0.55, l, -1, 1.05, l, 1, 1.05, l);
@@ -141,36 +141,36 @@ export class Grass {
       c.push(-1, 0, 3, 1, 0, 3, -1, 0.5, 3, 1, 0.5, 3, -1, 1, 3, 1, 1, 3);
       ci.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4, o + 3, o + 5, o + 4);
     }
-    const g = { v: new Float32Array(c), ix: ci },
-      C = Math.round(150 * Math.max(0.35, q.grass));
+    const g = { v: new Float32Array(c), ix: ci };
+    const C = Math.round(150 * Math.max(0.35, q.grass));
     this.cl = [mk(g, C, 30), mk(g, Math.ceil(C * 0.52) + 1, 62), mk(g, Math.ceil(C * 0.26) + 1, 120)];
   }
   /** Görünen karoları kademelere dağıtır. bee: kamera göreli konum. */
   select(cam: Camera, ground: number, bee: [number, number, number], push: number, wide: number) {
-    const alt = Math.max(0, cam.pos.y - ground),
-      R = this.range,
-      a2 = alt * alt;
+    const alt = Math.max(0, cam.pos.y - ground);
+    const R = this.range;
+    const a2 = alt * alt;
     this.g4 = [this.M, this.d0, R, a2];
     this.bee = [...bee, push];
     this.focus = [...bee, wide];
     for (const l of [...this.lods, ...this.cl]) l.n = 0;
     this.on = alt < R;
     if (!this.on) return;
-    const r = Math.sqrt(R * R - a2),
-      B = TILE * 4,
-      u0 = Math.floor((cam.pos.x - r) / B),
-      u1 = Math.floor((cam.pos.x + r) / B),
-      v0 = Math.floor((cam.pos.z - r) / B),
-      v1 = Math.floor((cam.pos.z + r) / B),
-      far = this.lods[this.lods.length - 1]!;
+    const r = Math.sqrt(R * R - a2);
+    const B = TILE * 4;
+    const u0 = Math.floor((cam.pos.x - r) / B);
+    const u1 = Math.floor((cam.pos.x + r) / B);
+    const v0 = Math.floor((cam.pos.z - r) / B);
+    const v1 = Math.floor((cam.pos.z + r) / B);
+    const far = this.lods[this.lods.length - 1]!;
     for (let v = v0; v <= v1; v++)
       for (let q = u0; q <= u1; q++) {
         // önce 64'lük bloklar, sonra karolar
-        const bx = (q + 0.5) * B - cam.pos.x,
-          bz = (v + 0.5) * B - cam.pos.z,
-          ex = Math.max(0, Math.abs(bx) - B / 2),
-          ez = Math.max(0, Math.abs(bz) - B / 2),
-          bd = Math.sqrt(ex * ex + ez * ez + a2);
+        const bx = (q + 0.5) * B - cam.pos.x;
+        const bz = (v + 0.5) * B - cam.pos.z;
+        const ex = Math.max(0, Math.abs(bx) - B / 2);
+        const ez = Math.max(0, Math.abs(bz) - B / 2);
+        const bd = Math.sqrt(ex * ex + ez * ez + a2);
         if (bd > R) continue;
         if (!cam.sees(bx, ground - cam.pos.y + 6, bz, 62 + bd * 0.16)) continue;
         if (bd > 420) {
@@ -183,13 +183,13 @@ export class Grass {
         }
         for (let j = v * 4; j < v * 4 + 4; j++)
           for (let i = q * 4; i < q * 4 + 4; i++) {
-            const x = i * TILE,
-              z = j * TILE,
-              cx = x + TILE / 2 - cam.pos.x,
-              cz = z + TILE / 2 - cam.pos.z,
-              dx = Math.max(0, Math.abs(cx) - TILE / 2),
-              dz = Math.max(0, Math.abs(cz) - TILE / 2),
-              d = Math.sqrt(dx * dx + dz * dz + a2);
+            const x = i * TILE;
+            const z = j * TILE;
+            const cx = x + TILE / 2 - cam.pos.x;
+            const cz = z + TILE / 2 - cam.pos.z;
+            const dx = Math.max(0, Math.abs(cx) - TILE / 2);
+            const dz = Math.max(0, Math.abs(cz) - TILE / 2);
+            const d = Math.sqrt(dx * dx + dz * dz + a2);
             if (d > R) continue;
             const slack = 6 + d * 0.16;
             if (!cam.sees(cx, ground - cam.pos.y + 6, cz, 14 + slack)) continue;

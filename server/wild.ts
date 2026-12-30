@@ -1,12 +1,13 @@
 // Yabanın canlıları: çiçekte pusu kuran yengeç örümceği, peygamberdevesi, yusufçuk, kertenkele, mum güvesi, karınca ve tırtıl.
 // Her saldırı önce belli edilir (uyarı süresi), sonra oyuncunun o anki yerine yapılır: yana atılan kaçar ve kısa bir karşı vuruş fırsatı kazanır.
 // Yakınında oyuncu olmayan canlı uyur; bot arılar oyuncu kadar sert avlanmaz.
-import { Btn, DASH, Kind, MOVE } from '../shared/constants.ts';
+
 import { Act, Mode } from '../shared/actions.ts';
-import { GARDEN, HIVE, Hit, POND, Surf } from '../shared/world.ts';
 import { Cell } from '../shared/comb.ts';
-import { AREAS, GROUNDS, WILD, blooms, dewSpots, type WildSpec } from '../shared/wild.ts';
+import { DASH, Kind, MOVE } from '../shared/constants.ts';
 import { clamp } from '../shared/rng.ts';
+import { AREAS, blooms, dewSpots, GROUNDS, WILD, type WildSpec } from '../shared/wild.ts';
+import { GARDEN, HIVE, Hit, POND, Surf } from '../shared/world.ts';
 import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
 
@@ -31,9 +32,9 @@ export interface Beast {
   a: number;
   hot: number;
 }
-const hit = new Hit(),
-  AWAKE = 340,
-  FRESH = 6;
+const hit = new Hit();
+const AWAKE = 340;
+const FRESH = 6;
 /** Oyuncu yokken bekleyen doğumlar: bölge ve tür başına bir sonraki an. */
 export class Wild {
   g: Game;
@@ -47,11 +48,11 @@ export class Wild {
 
   // ---- nüfus ----
   spawn(kind: number, zone: number, guest = false): Beast | null {
-    const g = this.g,
-      W = g.world,
-      r = g.rng,
-      s = WILD[kind]!,
-      at = this.place(kind, zone);
+    const g = this.g;
+    const W = g.world;
+    const r = g.rng;
+    const s = WILD[kind]!;
+    const at = this.place(kind, zone);
     if (!at) return null;
     const e = g.spawn(kind);
     e.hp = s.hp;
@@ -107,11 +108,11 @@ export class Wild {
   }
   /** [x, y, z, normal, çiçek] */
   private place(kind: number, zone: number): number[] | null {
-    const g = this.g,
-      W = g.world,
-      r = g.rng,
-      s = WILD[kind]!,
-      st = MOVE[kind]!.stand;
+    const g = this.g;
+    const W = g.world;
+    const r = g.rng;
+    const s = WILD[kind]!;
+    const st = MOVE[kind]!.stand;
     if (kind === Kind.crab || kind === Kind.mantis || (kind === Kind.grub && r.chance(0.6))) {
       const L = blooms(W, zone).filter((f) => f.ny > 0.35 && (kind !== Kind.mantis || f.y - W.height(f.x, f.z) > 5));
       if (!L.length) return null;
@@ -127,18 +128,18 @@ export class Wild {
       return [POND.x + Math.cos(a) * 330, POND.level + 40, POND.z + Math.sin(a) * 330, 0, 1, 0];
     }
     if (kind === Kind.lizard) {
-      const q = zone === 5 ? W.birdbath : null,
-        L = W.prims.filter(
-          (p) =>
-            p.tag === Surf.stone &&
-            p.draw?.type === 'stone' &&
-            p.draw.rx > 7 &&
-            (q ? Math.hypot(p.draw.cx - GARDEN.x, p.draw.cz - GARDEN.z) < 420 : W.zone(p.draw.cx, p.draw.cz) === zone),
-        );
+      const q = zone === 5 ? W.birdbath : null;
+      const L = W.prims.filter(
+        (p) =>
+          p.tag === Surf.stone &&
+          p.draw?.type === 'stone' &&
+          p.draw.rx > 7 &&
+          (q ? Math.hypot(p.draw.cx - GARDEN.x, p.draw.cz - GARDEN.z) < 420 : W.zone(p.draw.cx, p.draw.cz) === zone),
+      );
       for (let k = 0; k < 8; k++) {
-        const p = L.length ? r.pick(L).draw : null,
-          x = p ? p.cx + r.range(-2, 2) : AREAS[zone]!.x + r.range(-120, 120),
-          z = p ? p.cz + r.range(-2, 2) : AREAS[zone]!.z + r.range(-120, 120);
+        const p = L.length ? r.pick(L).draw : null;
+        const x = p ? p.cx + r.range(-2, 2) : AREAS[zone]!.x + r.range(-120, 120);
+        const z = p ? p.cz + r.range(-2, 2) : AREAS[zone]!.z + r.range(-120, 120);
         if (this.seen(x, W.height(x, z), z, 90)) continue;
         return this.ground(x, z, st, 14);
       }
@@ -150,8 +151,8 @@ export class Wild {
       return this.stick(d.x + r.range(-5, 5), d.y + r.range(-9, 9), d.z + r.range(-5, 5), st);
     }
     if (kind === Kind.ant) {
-      const q = W.gate(0),
-        a = r.range(-0.42, 0.42);
+      const q = W.gate(0);
+      const a = r.range(-0.42, 0.42);
       return this.stick(q[0] + Math.sin(a) * 66, q[1] - r.range(22, 46), HIVE.z + Math.cos(a) * 66, st);
     }
     if (kind === Kind.moth) {
@@ -160,11 +161,11 @@ export class Wild {
       const c = W.cell(i);
       return [c[0]! + c[3]! * st, c[1]!, c[2]!, c[3]!, 0, 0];
     }
-    const Z = AREAS[zone]!,
-      a = r.range(0, 6.28),
-      d = Math.sqrt(r.next()) * Z.r * 0.7,
-      x = Z.x + Math.cos(a) * d,
-      z = Z.z + Math.sin(a) * d;
+    const Z = AREAS[zone]!;
+    const a = r.range(0, 6.28);
+    const d = Math.sqrt(r.next()) * Z.r * 0.7;
+    const x = Z.x + Math.cos(a) * d;
+    const z = Z.z + Math.sin(a) * d;
     if (this.seen(x, W.height(x, z), z, 60)) return null;
     void s;
     return this.ground(x, z, st, 6);
@@ -209,8 +210,8 @@ export class Wild {
   /** En yakın sağ canlı. */
   nearest(kind: number | number[], e: Ent, max = 1e9): Ent | null {
     const K = Array.isArray(kind) ? kind : [kind];
-    let best: Ent | null = null,
-      bd = max * max;
+    let best: Ent | null = null;
+    let bd = max * max;
     for (const b of this.list)
       if (K.includes(b.e.kind) && b.e.alive) {
         const d = b.e.dist2(e.body);
@@ -226,10 +227,10 @@ export class Wild {
   }
   /** Her 2 saniyede: mevsimi gelen canlılar yerleşir, ölenlerin yeri bir süre sonra dolar, uyuyanlar çekilir. */
   private populate() {
-    const g = this.g,
-      S = g.sky,
-      s = S.cal.season,
-      winter = s > 2.9 || s < 0.1;
+    const g = this.g;
+    const S = g.sky;
+    const s = S.cal.season;
+    const winter = s > 2.9 || s < 0.1;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const b = this.list[i]!;
       if (b.e.gone) {
@@ -273,8 +274,8 @@ export class Wild {
 
   // ---- ortak davranış ----
   private face(e: Ent, x: number, y: number, z: number, k: number) {
-    const b = e.body,
-      d = x * b.nx + y * b.ny + z * b.nz;
+    const b = e.body;
+    const d = x * b.nx + y * b.ny + z * b.nz;
     x -= b.nx * d;
     y -= b.ny * d;
     z -= b.nz * d;
@@ -290,14 +291,14 @@ export class Wild {
   }
   /** Yüzeyde yürür; kalan uzaklığı döndürür. */
   private crawl(e: Ent, tx: number, ty: number, tz: number, v: number, dt: number): number {
-    const b = e.body,
-      W = this.g.world,
-      st = MOVE[e.kind]!.stand;
-    let x = tx - b.x,
-      y = ty - b.y,
-      z = tz - b.z;
-    const D = Math.hypot(x, y, z),
-      n = x * b.nx + y * b.ny + z * b.nz;
+    const b = e.body;
+    const W = this.g.world;
+    const st = MOVE[e.kind]!.stand;
+    let x = tx - b.x;
+    let y = ty - b.y;
+    let z = tz - b.z;
+    const D = Math.hypot(x, y, z);
+    const n = x * b.nx + y * b.ny + z * b.nz;
     x -= b.nx * n;
     y -= b.ny * n;
     z -= b.nz * n;
@@ -353,8 +354,8 @@ export class Wild {
   }
   private look(b: Beast, ok: (o: Ent, d: number) => boolean): Ent | null {
     const p = b.e.body;
-    let best: Ent | null = null,
-      bd = b.s.see * b.s.see;
+    let best: Ent | null = null;
+    let bd = b.s.see * b.s.see;
     for (const o of this.g.ents) {
       if (!this.prey(b, o)) continue;
       let d = o.dist2(p);
@@ -386,9 +387,9 @@ export class Wild {
   }
   /** Vuruşun sonucu: atılışın başında dokunulmaz, değilse vurulan noktaya yakınlığa bakılır. */
   private land(b: Beast, r: number): boolean {
-    const g = this.g,
-      o = b.target;
-    if (!o || !o.up || o.gone) return false;
+    const g = this.g;
+    const o = b.target;
+    if (!o?.up || o.gone) return false;
     const d = Math.hypot(o.body.x - b.px, o.body.y - b.py, o.body.z - b.pz);
     if (o.bot && g.rng.chance(0.5)) return false;
     if (evading(o) || d > r) {
@@ -397,9 +398,9 @@ export class Wild {
     }
     g.combat.hurt(o, b.s.dmg * (o.bot ? 0.6 : o.rookie ? 0.45 : 1) * (0.9 + 0.2 * g.rng.next()), b.e, b.s.key);
     if (o.up) {
-      const x = o.body.x - b.e.body.x,
-        z = o.body.z - b.e.body.z,
-        l = Math.hypot(x, z) || 1;
+      const x = o.body.x - b.e.body.x;
+      const z = o.body.z - b.e.body.z;
+      const l = Math.hypot(x, z) || 1;
       if (o.body.mode === Mode.walk && b.s.dmg > 20 && o.canFly) {
         o.body.mode = Mode.fly;
         o.body.nx = 0;
@@ -428,8 +429,8 @@ export class Wild {
     if (g.tick % 60 === 7) this.populate();
     if (!g.clients.size) return;
     for (const b of [...this.list]) {
-      const e = b.e,
-        p = e.body;
+      const e = b.e;
+      const p = e.body;
       if (e.gone || !e.alive) continue;
       if (!this.seen(p.x, p.y, p.z, AWAKE)) {
         p.vx = p.vy = p.vz = 0;
@@ -474,15 +475,15 @@ export class Wild {
   }
   /** Çiçekte pusu: kıpırtısız bekler, yaklaşana kollarını açar, yakalar. */
   private ambush(b: Beast, dt: number) {
-    const e = b.e,
-      p = e.body,
-      mantis = e.kind === Kind.mantis,
-      o = b.target;
+    const e = b.e;
+    const p = e.body;
+    const mantis = e.kind === Kind.mantis;
+    const o = b.target;
     p.vx = p.vy = p.vz = 0;
     if (b.st === 'go') {
       // başka çiçeğe geçiş: peygamberdevesi kısa bir uçuşla, örümcek görünmeden
-      const k = clamp(1 - b.t / Math.max(0.1, b.hot)),
-        q = k * k * (3 - 2 * k);
+      const k = clamp(1 - b.t / Math.max(0.1, b.hot));
+      const q = k * k * (3 - 2 * k);
       p.vx = (b.px - b.hx) / b.hot;
       p.vz = (b.pz - b.hz) / b.hot;
       p.x = b.hx + (b.px - b.hx) * q;
@@ -567,8 +568,8 @@ export class Wild {
           !this.list.some((q) => q.ref === f.id),
       );
       if (!L.length || (!mantis && this.seen(p.x, p.y, p.z, 26))) return;
-      const f = this.g.rng.pick(L),
-        st = MOVE[e.kind]!.stand;
+      const f = this.g.rng.pick(L);
+      const st = MOVE[e.kind]!.stand;
       b.ref = f.id;
       b.px = f.x + f.nx * st;
       b.py = f.y + f.ny * st;
@@ -594,24 +595,24 @@ export class Wild {
   }
   /** Yusufçuk: gölün kıyısını dolaşır, uçanı kovalar, yandan dalar ve uzaklaşır. */
   private dragonfly(b: Beast, dt: number) {
-    const g = this.g,
-      e = b.e,
-      p = e.body,
-      W = g.world,
-      r = g.rng,
-      over = (o: Ent) =>
-        o.body.mode === Mode.fly && (b.guest || Math.hypot(o.body.x - POND.x, o.body.z - POND.z) < 620),
-      steer = (tx: number, ty: number, tz: number, v: number, k: number) => {
-        const x = tx - p.x,
-          y = ty - p.y,
-          z = tz - p.z,
-          l = Math.hypot(x, y, z) || 1,
-          q = 1 - Math.exp(-k * dt);
-        p.vx += ((x / l) * v - p.vx) * q;
-        p.vy += ((y / l) * v - p.vy) * q;
-        p.vz += ((z / l) * v - p.vz) * q;
-        return l;
-      };
+    const g = this.g;
+    const e = b.e;
+    const p = e.body;
+    const W = g.world;
+    const r = g.rng;
+    const over = (o: Ent) =>
+      o.body.mode === Mode.fly && (b.guest || Math.hypot(o.body.x - POND.x, o.body.z - POND.z) < 620);
+    const steer = (tx: number, ty: number, tz: number, v: number, k: number) => {
+      const x = tx - p.x;
+      const y = ty - p.y;
+      const z = tz - p.z;
+      const l = Math.hypot(x, y, z) || 1;
+      const q = 1 - Math.exp(-k * dt);
+      p.vx += ((x / l) * v - p.vx) * q;
+      p.vy += ((y / l) * v - p.vy) * q;
+      p.vz += ((z / l) * v - p.vz) * q;
+      return l;
+    };
     let D = 0;
     if (b.st === 'strike') {
       if (b.t <= 0 || Math.hypot(b.px - p.x, b.py - p.y, b.pz - p.z) < 3) {
@@ -629,17 +630,17 @@ export class Wild {
         b.a = Math.atan2(p.vz, p.vx) + r.range(-0.5, 0.5);
         e.setAct(Act.none);
       } else {
-        const l = Math.hypot(b.px - p.x, b.py - p.y, b.pz - p.z) || 1,
-          v = 170;
+        const l = Math.hypot(b.px - p.x, b.py - p.y, b.pz - p.z) || 1;
+        const v = 170;
         p.vx = ((b.px - p.x) / l) * v;
         p.vy = ((b.py - p.y) / l) * v;
         p.vz = ((b.pz - p.z) / l) * v;
       }
     } else if ((b.st === 'chase' || b.st === 'aim') && b.target) {
-      const o = b.target.body,
-        x = p.x - o.x,
-        z = p.z - o.z,
-        l = Math.hypot(x, z) || 1;
+      const o = b.target.body;
+      const x = p.x - o.x;
+      const z = p.z - o.z;
+      const l = Math.hypot(x, z) || 1;
       D = steer(
         o.x + (x / l) * 20 + o.vx * 0.2,
         o.y + 7,
@@ -673,12 +674,12 @@ export class Wild {
         if (b.t <= 0) b.st = 'rest';
       } else {
         b.a += dt * 0.16;
-        const R = 300 + 110 * Math.sin(b.a * 2.3 + e.id),
-          cx = b.guest ? b.hx : POND.x,
-          cz = b.guest ? b.hz : POND.z,
-          q = b.guest ? 0.35 : 1,
-          x = cx + Math.cos(b.a * (e.id & 1 ? 1 : -1)) * R * q,
-          z = cz + Math.sin(b.a * (e.id & 1 ? 1 : -1)) * R * q;
+        const R = 300 + 110 * Math.sin(b.a * 2.3 + e.id);
+        const cx = b.guest ? b.hx : POND.x;
+        const cz = b.guest ? b.hz : POND.z;
+        const q = b.guest ? 0.35 : 1;
+        const x = cx + Math.cos(b.a * (e.id & 1 ? 1 : -1)) * R * q;
+        const z = cz + Math.sin(b.a * (e.id & 1 ? 1 : -1)) * R * q;
         steer(x, Math.max(W.height(x, z), POND.level) + 26 + 10 * Math.sin(b.a * 5), z, 46, 1.6);
         if (b.cool <= 0) {
           const t = this.look(b, (o) => over(o));
@@ -708,10 +709,10 @@ export class Wild {
   }
   /** Kertenkele: taşında güneşlenir, alçaktan geçene ya da konana atılır, canı yanınca çekilir. */
   private lizard(b: Beast, dt: number) {
-    const e = b.e,
-      p = e.body,
-      o = b.target,
-      W = this.g.world;
+    const e = b.e;
+    const p = e.body;
+    const o = b.target;
+    const W = this.g.world;
     if (b.st === 'aim' && o) {
       this.face(e, o.body.x - p.x, 0, o.body.z - p.z, 1 - Math.exp(-7 * dt));
       const d = Math.sqrt(o.dist2(p));
@@ -737,11 +738,11 @@ export class Wild {
       return;
     }
     if (b.st === 'strike') {
-      const x = b.px - p.x,
-        y = b.py - p.y,
-        z = b.pz - p.z,
-        l = Math.hypot(x, y, z) || 1,
-        s = Math.min(l, 95 * dt);
+      const x = b.px - p.x;
+      const y = b.py - p.y;
+      const z = b.pz - p.z;
+      const l = Math.hypot(x, y, z) || 1;
+      const s = Math.min(l, 95 * dt);
       p.x += (x / l) * s;
       p.y += (y / l) * s;
       p.z += (z / l) * s;
@@ -790,14 +791,14 @@ export class Wild {
   }
   /** Karınca: çam balının başında nöbet tutar; akında kovan ağzına tırmanıp bal taşır. */
   private ant(b: Beast, dt: number) {
-    const g = this.g,
-      e = b.e,
-      p = e.body,
-      r = g.rng,
-      raid = b.guest;
+    const g = this.g;
+    const e = b.e;
+    const p = e.body;
+    const r = g.rng;
+    const raid = b.guest;
     if (b.st === 'aim' && b.target) {
-      const o = b.target,
-        d = Math.sqrt(o.dist2(p));
+      const o = b.target;
+      const d = Math.sqrt(o.dist2(p));
       this.crawl(e, o.body.x, o.body.y, o.body.z, d > 1.2 ? b.s.speed : 0.01, dt);
       if (d > b.s.see * 1.3) {
         this.lose(b);
@@ -825,8 +826,8 @@ export class Wild {
       }
     }
     if (raid) {
-      const q = g.world.gate(1),
-        d = this.crawl(e, q[0] + Math.sin(e.id * 1.7) * 3.4, q[1] - 3.9, q[2] - 5, b.s.speed * 0.9, dt);
+      const q = g.world.gate(1);
+      const d = this.crawl(e, q[0] + Math.sin(e.id * 1.7) * 3.4, q[1] - 3.9, q[2] - 5, b.s.speed * 0.9, dt);
       if (d < 6) {
         if (b.st !== 'steal') {
           b.st = 'steal';
@@ -843,15 +844,13 @@ export class Wild {
     }
     if (b.t <= 0) {
       b.t = r.range(1.5, 5);
-      const D = dewSpots(g.world),
-        n = D.reduce(
-          (k, q, i) =>
-            Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < Math.hypot(D[k]!.x - p.x, D[k]!.y - p.y, D[k]!.z - p.z)
-              ? i
-              : k,
-          0,
-        ),
-        q = D[n]!;
+      const D = dewSpots(g.world);
+      const n = D.reduce(
+        (k, q, i) =>
+          Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < Math.hypot(D[k]!.x - p.x, D[k]!.y - p.y, D[k]!.z - p.z) ? i : k,
+        0,
+      );
+      const q = D[n]!;
       b.px = q.x + r.range(-5, 5);
       b.py = q.y + r.range(-7, 7);
       b.pz = q.z + r.range(-5, 5);
@@ -860,10 +859,10 @@ export class Wild {
   }
   /** Mum güvesi: petekte dolaşır, dokunduğu hücreyi ağla kirletir. */
   private moth(b: Beast, dt: number) {
-    const g = this.g,
-      e = b.e,
-      p = e.body,
-      C = g.colony;
+    const g = this.g;
+    const e = b.e;
+    const p = e.body;
+    const C = g.colony;
     b.a += dt;
     if (b.a > 130 || g.sky.night < 0.2) {
       if (!this.seen(p.x, p.y, p.z, 12) || b.a > 170) this.remove(b);
@@ -884,8 +883,8 @@ export class Wild {
       }
       return;
     }
-    const c = g.world.cell(i),
-      d = this.crawl(e, c[0]! + c[3]! * MOVE[e.kind]!.stand, c[1]!, c[2]!, b.s.speed * (b.mad > 0 ? 2.2 : 0.8), dt);
+    const c = g.world.cell(i);
+    const d = this.crawl(e, c[0]! + c[3]! * MOVE[e.kind]!.stand, c[1]!, c[2]!, b.s.speed * (b.mad > 0 ? 2.2 : 0.8), dt);
     if (d < 0.7) {
       p.vx = p.vy = p.vz = 0;
       if (e.act !== Act.clean) e.setAct(Act.clean, 3);
@@ -900,9 +899,9 @@ export class Wild {
   }
   /** Tırtıl: ağır ağır gezinir. */
   private grub(b: Beast, dt: number) {
-    const e = b.e,
-      p = e.body,
-      r = this.g.rng;
+    const e = b.e;
+    const p = e.body;
+    const r = this.g.rng;
     if (b.t <= 0) {
       b.t = r.range(4, 14);
       if (r.chance(0.4)) {

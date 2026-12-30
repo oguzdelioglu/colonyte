@@ -1,6 +1,7 @@
 // Parçaları tek iskeletli ağda, kılları tek örnek listesinde birleştiren üretici.
-import { V3, Color } from '../engine/math.ts';
+
 import type { Geo } from '../engine/geo.ts';
+import { Color, V3 } from '../engine/math.ts';
 import { BONES, type Skeleton } from './rig.ts';
 
 /** [kemik A, kemik B, B ağırlığı] */
@@ -66,8 +67,8 @@ export class Builder {
     this.sk.pivot.set([x, y, z], b * 3);
   }
   color(g: Geo, fn: (v: V3, k: Color, i: number) => void) {
-    const v = new V3(),
-      k = new Color();
+    const v = new V3();
+    const k = new Color();
     for (let i = 0; i < g.count; i++) {
       fn(v.from(g.p, i), k, i);
       g.c[i * 3] = k.r;
@@ -85,16 +86,16 @@ export class Builder {
   hairs(geo: Geo, count: number, off: V3, skin: SkinFn, fn: (p: V3, n: V3) => HairSpec | null) {
     if (!this.hairScale) return;
     count = Math.round(count * this.hairScale);
-    const p = geo.p,
-      n = geo.n,
-      ix = geo.ix,
-      T = ix.length / 3,
-      cum = new Float32Array(T),
-      rnd = this.rnd;
+    const p = geo.p;
+    const n = geo.n;
+    const ix = geo.ix;
+    const T = ix.length / 3;
+    const cum = new Float32Array(T);
+    const rnd = this.rnd;
     let s = 0;
-    const a = new V3(),
-      b = new V3(),
-      c = new V3();
+    const a = new V3();
+    const b = new V3();
+    const c = new V3();
     for (let i = 0; i < T; i++) {
       a.from(p, ix[i * 3]!);
       b.from(p, ix[i * 3 + 1]!).sub(a);
@@ -102,28 +103,28 @@ export class Builder {
       s += b.cross(c).length();
       cum[i] = s;
     }
-    const na = new V3(),
-      q = new V3(),
-      nn = new V3(),
-      d = new V3(),
-      be = new V3();
+    const na = new V3();
+    const q = new V3();
+    const nn = new V3();
+    const d = new V3();
+    const be = new V3();
     for (let k = 0; k < count; k++) {
       const r = rnd() * s;
-      let lo = 0,
-        hi = T - 1;
+      let lo = 0;
+      let hi = T - 1;
       while (lo < hi) {
         const m = (lo + hi) >> 1;
         if (cum[m]! < r) lo = m + 1;
         else hi = m;
       }
-      let u = rnd(),
-        v = rnd();
+      let u = rnd();
+      let v = rnd();
       if (u + v > 1) {
         u = 1 - u;
         v = 1 - v;
       }
-      const w = 1 - u - v,
-        i = lo * 3;
+      const w = 1 - u - v;
+      const i = lo * 3;
       q.set(0, 0, 0);
       nn.set(0, 0, 0);
       for (const [j, z] of [
@@ -175,8 +176,8 @@ export class Builder {
 
   build(): BeeModel {
     const parts = this.parts.slice().sort((a, b) => +a.dbl - +b.dbl);
-    let nv = 0,
-      ni = 0;
+    let nv = 0;
+    let ni = 0;
     for (const { g } of parts) {
       nv += g.count;
       ni += g.ix.length;
@@ -190,13 +191,13 @@ export class Builder {
       index: new Uint32Array(ni),
       solid: 0,
     };
-    let v0 = 0,
-      i0 = 0;
+    let v0 = 0;
+    let i0 = 0;
     const v = new V3();
     for (const { g, mat, skin, off, dbl } of parts) {
       for (let i = 0; i < g.count; i++) {
-        const o = v0 + i,
-          sk = typeof skin === 'number' ? null : skin(v.from(g.p, i), i);
+        const o = v0 + i;
+        const sk = typeof skin === 'number' ? null : skin(v.from(g.p, i), i);
         m.pos[o * 3] = g.p[i * 3]! + off.x;
         m.pos[o * 3 + 1] = g.p[i * 3 + 1]! + off.y;
         m.pos[o * 3 + 2] = g.p[i * 3 + 2]! + off.z;
@@ -220,19 +221,19 @@ export class Builder {
     let hair: HairData | null = null;
     if (this.H.length) {
       // LOD için karıştır: ilk K kıl her zaman gövdeye eşit dağılmış bir alt kümedir.
-      const n = this.H.length / HAIR_STRIDE,
-        perm = new Uint32Array(n);
+      const n = this.H.length / HAIR_STRIDE;
+      const perm = new Uint32Array(n);
       for (let i = 0; i < n; i++) perm[i] = i;
       let s = 12345;
       for (let i = n - 1; i > 0; i--) {
         s = (Math.imul(s, 1103515245) + 12345) >>> 0;
-        const j = s % (i + 1),
-          t = perm[i]!;
+        const j = s % (i + 1);
+        const t = perm[i]!;
         perm[i] = perm[j]!;
         perm[j] = t;
       }
-      const a = new Float32Array(n * HAIR_STRIDE),
-        sk = new Uint8Array(n * 4);
+      const a = new Float32Array(n * HAIR_STRIDE);
+      const sk = new Uint8Array(n * 4);
       for (let i = 0; i < n; i++) {
         const o = perm[i]!;
         for (let k = 0; k < HAIR_STRIDE; k++) a[i * HAIR_STRIDE + k] = this.H[o * HAIR_STRIDE + k]!;

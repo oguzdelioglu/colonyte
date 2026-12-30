@@ -1,6 +1,7 @@
 // Hava durumu: mevsime göre seçilen rejimler arasında yumuşak geçiş. Oynanışı (ıslanma, ısı, uçuş) ve görüntüyü birlikte sürer.
-import { airTemp, calendar, type Calendar } from '../shared/seasons.ts';
-import { clamp, smooth, type Rng } from '../shared/rng.ts';
+
+import { clamp, type Rng, smooth } from '../shared/rng.ts';
+import { airTemp, type Calendar, calendar } from '../shared/seasons.ts';
 
 interface Regime {
   cloud: number;
@@ -81,8 +82,8 @@ export class Sky {
     const c = (this.cal = calendar(now));
     if (now > this.until || (this.force && this.force !== this.name)) {
       const list = P[Math.floor(c.season)]!;
-      let w = this.rng.next() * list.reduce((s, x) => s + x[1], 0),
-        pick = list[0]![0];
+      let w = this.rng.next() * list.reduce((s, x) => s + x[1], 0);
+      let pick = list[0]![0];
       for (const [n, q] of list) {
         w -= q;
         if (w <= 0) {
@@ -97,8 +98,8 @@ export class Sky {
       this.until = now + this.rng.range(l[0], l[1]);
       this.changed = true;
     }
-    const r = R[this.name]!,
-      k = 1 - Math.exp(-dt / 14);
+    const r = R[this.name]!;
+    const k = 1 - Math.exp(-dt / 14);
     this.cloud += (r.cloud - this.cloud) * k;
     this.rain += (r.rain - this.rain) * k;
     this.fog += (r.fog - this.fog) * k;
@@ -117,8 +118,8 @@ export class Sky {
     return this.temp < 2 ? this.rain * 0.25 : this.rain;
   }
   message() {
-    const f = (v: number) => +v.toFixed(2),
-      r = R[this.name]!;
+    const f = (v: number) => +v.toFixed(2);
+    const r = R[this.name]!;
     return {
       t: 'wx',
       n: this.name,

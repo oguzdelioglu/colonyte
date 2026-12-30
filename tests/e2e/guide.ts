@@ -9,11 +9,11 @@ setTimeout(() => {
   console.log('SÜRE AŞILDI');
   process.exit(2);
 }, 60000).unref();
-const files = serveStatic(process.env.DIST ?? 'dist'),
-  web = createServer((a, b) => void files(a, b));
+const files = serveStatic(process.env.DIST ?? 'dist');
+const web = createServer((a, b) => void files(a, b));
 await new Promise<void>((r) => web.listen(0, '127.0.0.1', r));
-const url = `http://127.0.0.1:${(web.address() as AddressInfo).port}`,
-  b = await launch(true);
+const url = `http://127.0.0.1:${(web.address() as AddressInfo).port}`;
+const b = await launch(true);
 let bad = 0;
 const ok = (n: string, v: boolean, x: unknown = '') => {
   if (!v) bad++;
@@ -21,9 +21,9 @@ const ok = (n: string, v: boolean, x: unknown = '') => {
 };
 async function open(path: string, w: number, h: number, locale: string, touch = false) {
   const p = await (
-      await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, locale })
-    ).newPage(),
-    errs = collectErrors(p);
+    await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, locale })
+  ).newPage();
+  const errs = collectErrors(p);
   p.setDefaultTimeout(8000);
   await p.goto(url + path);
   return { p, errs };
@@ -31,8 +31,8 @@ async function open(path: string, w: number, h: number, locale: string, touch = 
 /** Taşma, çift kimlik, boşa giden iç bağlantı, dolmamış yer tutucu, açılmayan resim. */
 const audit = (p: Page) =>
   p.evaluate(async () => {
-    const ids = [...document.querySelectorAll('[id]')].map((e) => e.id),
-      pics = [...document.images];
+    const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
+    const pics = [...document.images];
     for (const i of pics) i.loading = 'eager';
     await Promise.all(pics.map((i) => i.decode().catch(() => {})));
     return {
@@ -52,14 +52,14 @@ await Promise.all(
     ['/guide/', 'en', 390, 844, true, 'mantis', 'MANTIS'],
   ].map(async ([path, l, w, h, touch, word, typed]) => {
     const { p, errs } = await open(
-        path as string,
-        w as number,
-        h as number,
-        l === 'tr' ? 'tr-TR' : 'en-US',
-        touch as boolean,
-      ),
-      a = await audit(p),
-      clean = { ...a, wide: a.wide > 0 };
+      path as string,
+      w as number,
+      h as number,
+      l === 'tr' ? 'tr-TR' : 'en-US',
+      touch as boolean,
+    );
+    const a = await audit(p);
+    const clean = { ...a, wide: a.wide > 0 };
     ok(
       `${path} düzen temiz, ${a.n} resim`,
       !clean.wide && !a.twice.length && !a.dead.length && !a.holes.length && !a.pics.length && a.n > 20,
@@ -76,10 +76,10 @@ await Promise.all(
     if (!touch) {
       // every section in the list marks itself, by click and by scrolling
       const wrong = await p.evaluate(async () => {
-        const f = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
-          cur = () => document.querySelector('#toc [aria-current]')?.getAttribute('href'),
-          bad: string[] = [],
-          L = [...document.querySelectorAll<HTMLAnchorElement>('#toc a')];
+        const f = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const cur = () => document.querySelector('#toc [aria-current]')?.getAttribute('href');
+        const bad: string[] = [];
+        const L = [...document.querySelectorAll<HTMLAnchorElement>('#toc a')];
         document.documentElement.style.scrollBehavior = 'auto';
         for (const a of L) {
           a.click();
@@ -130,11 +130,11 @@ for (const [w, h, touch, l] of [
   await p.locator('.m-guide').waitFor();
   const m = await p.evaluate(() => {
     const r = (q: string) => {
-        const e = document.querySelector(q)!.getBoundingClientRect();
-        return [e.left, e.top, e.right, e.bottom];
-      },
-      B = ['.m-top', '.m-main', '.m-foot'].map(r),
-      hit = (a: number[], c: number[]) => a[0]! < c[2]! && c[0]! < a[2]! && a[1]! < c[3]! - 1 && c[1]! < a[3]! - 1;
+      const e = document.querySelector(q)!.getBoundingClientRect();
+      return [e.left, e.top, e.right, e.bottom];
+    };
+    const B = ['.m-top', '.m-main', '.m-foot'].map(r);
+    const hit = (a: number[], c: number[]) => a[0]! < c[2]! && c[0]! < a[2]! && a[1]! < c[3]! - 1 && c[1]! < a[3]! - 1;
     return {
       guide: document.querySelector('.m-guide')!.getAttribute('href'),
       src: document.querySelector('.m-foot a')!.getAttribute('href'),

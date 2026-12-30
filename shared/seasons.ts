@@ -14,11 +14,11 @@ export interface Calendar {
 }
 /** t: saniye (epoch). */
 export function calendar(t: number): Calendar {
-  const y = t - 7200,
-    yearT = ((y % YEAR_S) + YEAR_S) % YEAR_S,
-    year = Math.floor(y / YEAR_S);
-  let season = 0,
-    left = 0;
+  const y = t - 7200;
+  const yearT = ((y % YEAR_S) + YEAR_S) % YEAR_S;
+  const year = Math.floor(y / YEAR_S);
+  let season = 0;
+  let left = 0;
   if (yearT < WINTER_S) {
     season = 3 + yearT / WINTER_S;
     left = WINTER_S - yearT;
@@ -43,20 +43,20 @@ export function calendar(t: number): Calendar {
 /** Çiçeğin açma oranı. bloom: [başlangıç, bitiş] mevsim ekseninde; başlangıç > bitiş ise yılı sarar. */
 export function bloomAt(bloom: readonly [number, number], season: number): number {
   let s = season;
-  const [a, b0] = bloom,
-    b = b0 < a ? b0 + 4 : b0;
+  const [a, b0] = bloom;
+  const b = b0 < a ? b0 + 4 : b0;
   if (s < a - 0.12) s += 4;
   if (s > b + 0.12 && s - 4 >= a - 0.12) s -= 4;
   return smooth(a - 0.1, a + 0.08, s) * smooth(b + 0.1, b - 0.06, s);
 }
 /** Güneşin yönü. day: 0 = gece yarısı, 0.5 = öğle. */
 export function sunDir(day: number): [number, number, number] {
-  const a = (day - 0.25) * Math.PI * 2,
-    el = Math.sin(a) * 1.02,
-    x = Math.cos(a) * 0.86,
-    y = el * 0.9 + 0.05,
-    z = 0.5 - 0.22 * el,
-    l = Math.sqrt(x * x + y * y + z * z);
+  const a = (day - 0.25) * Math.PI * 2;
+  const el = Math.sin(a) * 1.02;
+  const x = Math.cos(a) * 0.86;
+  const y = el * 0.9 + 0.05;
+  const z = 0.5 - 0.22 * el;
+  const l = Math.sqrt(x * x + y * y + z * z);
   return [x / l, y / l, z / l];
 }
 /** Pusula açısı: kuzey (-z) 0, doğu (+x) +90°. */
@@ -76,8 +76,8 @@ export function airTemp(day: number, season: number, cloud: number, rain: number
   ];
   let t = 13;
   for (let i = 0; i < base.length - 1; i++) {
-    const [x0, y0] = base[i]!,
-      [x1, y1] = base[i + 1]!;
+    const [x0, y0] = base[i]!;
+    const [x1, y1] = base[i + 1]!;
     if (season >= x0! && season <= x1!) {
       t = y0! + ((y1! - y0!) * (season - x0!)) / (x1! - x0!);
       break;

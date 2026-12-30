@@ -1,7 +1,7 @@
 // Anlık efektler ve ışıklı işaretler: darbe, kan, tüy, zehir, iyileşme, kutlama; görev halkaları, ışık sütunu, iz ve konma nişanı.
 // Tek programla, örneklenmiş dörtgenler hâlinde çizilir. Renkler ekrandaki parlaklığa göredir; pozlama shader'da geri alınır.
-import { Program, buffer, drawVerts, gl, mesh, type Mesh } from '../engine/gl.ts';
-import { V3, clamp, smooth } from '../engine/math.ts';
+import { buffer, drawVerts, gl, type Mesh, mesh, Program } from '../engine/gl.ts';
+import { clamp, smooth, V3 } from '../engine/math.ts';
 import type { Camera } from '../engine/pipeline.ts';
 
 type RGB = readonly [number, number, number];
@@ -15,8 +15,8 @@ export function palette(cb: boolean) {
   Object.assign(RED, cb ? [0.85, 0.12, 1] : [1, 0.17, 0.05]);
   Object.assign(GREEN, cb ? [0.25, 0.65, 1] : [0.62, 0.9, 0.25]);
 }
-const BLOOD: RGB = [0.62, 0.27, 0.03],
-  FLUFF: RGB = [0.5, 0.32, 0.1];
+const BLOOD: RGB = [0.62, 0.27, 0.03];
+const FLUFF: RGB = [0.5, 0.32, 0.1];
 /** Biçimler. 0-9 kameraya döner, 10-19 yönü boyunca uzar, 20+ yüzeye yatar. */
 const K = {
   fluff: 1,
@@ -135,13 +135,13 @@ export class Effects {
     dx /= l;
     dy /= l;
     dz /= l;
-    const low = this.cap < 200 ? 0.5 : 1,
-      n = (v: number) => Math.round(v * low * clamp(k, 0.4, 2)),
-      cone = (v: number, w: number) => ({
-        vx: dx * v + rnd(-w, w),
-        vy: dy * v + rnd(-w, w) + w * 0.35,
-        vz: dz * v + rnd(-w, w),
-      });
+    const low = this.cap < 200 ? 0.5 : 1;
+    const n = (v: number) => Math.round(v * low * clamp(k, 0.4, 2));
+    const cone = (v: number, w: number) => ({
+      vx: dx * v + rnd(-w, w),
+      vy: dy * v + rnd(-w, w) + w * 0.35,
+      vz: dz * v + rnd(-w, w),
+    });
     if (kind === 'hit' || kind === 'bite') {
       this.put(K.flash, x, y, z, {
         s: (kind === 'bite' ? 0.8 : 1.05) * s * (0.7 + 0.5 * k),
@@ -243,8 +243,8 @@ export class Effects {
           spin: -0.8,
         });
       for (let i = 0; i < n(N); i++) {
-        const a = rnd(0, 6.28),
-          v = rnd(4, 10) * s;
+        const a = rnd(0, 6.28);
+        const v = rnd(4, 10) * s;
         this.put(i % 3 ? K.hex : K.glow, x, y + 0.3 * s, z, {
           vx: Math.cos(a) * v,
           vy: rnd(5, 13) * s,
@@ -303,8 +303,8 @@ export class Effects {
     for (const p of this.pool) {
       p.t += dt;
       if (p.t >= p.life) continue;
-      const q = Math.exp(-p.drag * dt),
-        air = p.k === K.fluff || p.k === K.dust ? 1 - q : 0;
+      const q = Math.exp(-p.drag * dt);
+      const air = p.k === K.fluff || p.k === K.dust ? 1 - q : 0;
       p.vx = p.vx * q + this.wind[0]! * air;
       p.vy = (p.vy - p.g * dt) * q;
       p.vz = p.vz * q + this.wind[2]! * air;
@@ -396,27 +396,27 @@ export class Effects {
   }
   /** Arıdan hedefe akan oklar. unit: aralık. lift: noktanın en az yüksekliği. */
   trail(a: V3, b: V3, unit: number, c: RGB, k: number, lift: (x: number, y: number, z: number) => number) {
-    const d = b.clone().sub(a),
-      L = d.length();
+    const d = b.clone().sub(a);
+    const L = d.length();
     if (L < unit * 2.2) return;
     d.scale(1 / L);
-    const N = Math.min(11, Math.floor(L / unit - 0.6)),
-      f = (this.time * 0.9) % 1;
+    const N = Math.min(11, Math.floor(L / unit - 0.6));
+    const f = (this.time * 0.9) % 1;
     for (let i = 0; i < N; i++) {
       const s = (i + 1.1 + f) * unit;
       if (s > L - unit * 0.6) break;
-      const x = a.x + d.x * s,
-        z = a.z + d.z * s,
-        y = lift(x, a.y + d.y * s, z),
-        e = smooth(0, 1.4, i + f) * smooth(N, N - 3, i + f);
+      const x = a.x + d.x * s;
+      const z = a.z + d.z * s;
+      const y = lift(x, a.y + d.y * s, z);
+      const e = smooth(0, 1.4, i + f) * smooth(N, N - 3, i + f);
       this.mark(K.arrow, x, y, z, unit * 0.2, d.x, d.y, d.z, c, k * e, unit * 0.2);
     }
   }
   /** Saydamlarla birlikte çizilir. */
   draw(cam: Camera) {
-    const D = this.data,
-      C = cam.pos,
-      max = D.length / 16;
+    const D = this.data;
+    const C = cam.pos;
+    const max = D.length / 16;
     let n = 0;
     const put = (m: ArrayLike<number>) => {
       if (n >= max) return;
@@ -430,10 +430,10 @@ export class Effects {
     this.xn = n;
     for (const m of this.marks) put(m);
     for (const p of this.pool) {
-      const u = p.t / p.life,
-        a = p.a * (p.cover ? smooth(1, 0.7, u) : p.k === K.glow ? smooth(0, 0.15, u) * smooth(1, 0.4, u) : 1),
-        v = Math.hypot(p.vx, p.vy, p.vz),
-        long = p.k === K.drop ? p.s * (1.15 + v * 0.055) : p.k === K.streak ? p.len : p.rot;
+      const u = p.t / p.life;
+      const a = p.a * (p.cover ? smooth(1, 0.7, u) : p.k === K.glow ? smooth(0, 0.15, u) * smooth(1, 0.4, u) : 1);
+      const v = Math.hypot(p.vx, p.vy, p.vz);
+      const long = p.k === K.drop ? p.s * (1.15 + v * 0.055) : p.k === K.streak ? p.len : p.rot;
       put([
         p.x,
         p.y,
@@ -500,8 +500,8 @@ export class Kick {
     this.vz += (z / l) * v;
   }
   step(dt: number) {
-    const n = Math.max(1, Math.ceil(dt / 0.012)),
-      h = dt / n;
+    const n = Math.max(1, Math.ceil(dt / 0.012));
+    const h = dt / n;
     for (let i = 0; i < n; i++) {
       this.vx += (-240 * this.x - 21 * this.vx) * h;
       this.vy += (-240 * this.y - 21 * this.vy) * h;

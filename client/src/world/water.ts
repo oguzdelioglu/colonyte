@@ -1,9 +1,10 @@
 // Gölet ve kuş banyosu: dalga, gökyüzü yansıması, derinliğe göre renk, kıyı köpüğü, yağmur halkaları.
-import { Program, drawVerts, gl, type UniVal } from '../engine/gl.ts';
-import { ENV, FOG, NOISE, PBR, SHADOW } from '../engine/light.ts';
-import { WORLD } from './common.ts';
-import type { Camera } from '../engine/pipeline.ts';
+
 import { POND, type World } from '../../../shared/world.ts';
+import { drawVerts, gl, Program, type UniVal } from '../engine/gl.ts';
+import { ENV, FOG, NOISE, PBR, SHADOW } from '../engine/light.ts';
+import type { Camera } from '../engine/pipeline.ts';
+import { WORLD } from './common.ts';
 
 const VS = `uniform vec4 uDisc;/* merkez, yarıçap */out vec3 vP;out vec2 vW;void main(){int s=gl_VertexID/6,k=gl_VertexID%6;float ring=float(s/96),a0=float(s%96),da=float(k==1||k==2||k==4),dr=float(k==2||k==4||k==5);float a=(a0+da)/96.*6.2831853,r=uDisc.w*pow((ring+dr)/6.,.8);vec3 w=uDisc.xyz+vec3(cos(a)*r,0.,sin(a)*r);vW=w.xz;vP=w-uCam.xyz;gl_Position=uVP*vec4(vP,1.);}`;
 const FS = `in vec3 vP;in vec2 vW;out vec4 o;uniform vec4 uRip[8];/* xz, başlangıç, güç */uniform float uDeep,uIce;${NOISE}${WORLD}${SHADOW}${FOG}${PBR}${ENV}
@@ -32,10 +33,10 @@ export class Water {
     this.rip.set([x, z, t % 3600, s], (this.k++ % 8) * 4);
   }
   draw(cam: Camera, u: Record<string, UniVal>) {
-    const a = cam.seesWorld(POND.x, POND.level, POND.z, POND.r * 1.3),
-      b =
-        cam.seesWorld(this.bath[0], this.bath[1], this.bath[2], 30) &&
-        Math.hypot(cam.pos.x - this.bath[0], cam.pos.z - this.bath[2]) < 700;
+    const a = cam.seesWorld(POND.x, POND.level, POND.z, POND.r * 1.3);
+    const b =
+      cam.seesWorld(this.bath[0], this.bath[1], this.bath[2], 30) &&
+      Math.hypot(cam.pos.x - this.bath[0], cam.pos.z - this.bath[2]) < 700;
     if (!a && !b) return;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

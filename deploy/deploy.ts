@@ -8,12 +8,12 @@ import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 
-const ROOT = resolve(import.meta.dirname, '..'),
-  HOST = process.env.DEPLOY_HOST ?? '',
-  DOMAIN = process.env.DOMAIN ?? '',
-  DIR = process.env.DEPLOY_DIR ?? '/opt/colonyte',
-  TRAEFIK = process.env.TRAEFIK ?? 'true',
-  KEEP = 3;
+const ROOT = resolve(import.meta.dirname, '..');
+const HOST = process.env.DEPLOY_HOST ?? '';
+const DOMAIN = process.env.DOMAIN ?? '';
+const DIR = process.env.DEPLOY_DIR ?? '/opt/colonyte';
+const TRAEFIK = process.env.TRAEFIK ?? 'true';
+const KEEP = 3;
 if (!HOST || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(DOMAIN)) {
   console.log('DEPLOY_HOST ve DOMAIN gerekli');
   process.exit(1);

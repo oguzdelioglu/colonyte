@@ -1,30 +1,30 @@
 // Mercek birikimli "fotoğraf" çizimi: orijinal draw(t, N, obturator). Açılış ekranı ve Yaşam Kartı bunu kullanır.
 import {
+  bindTarget,
+  caps,
+  drawVerts,
+  editTex,
+  FULL,
+  frame,
+  fullscreen,
   gl,
   Program,
-  target,
-  bindTarget,
-  drawVerts,
-  fullscreen,
   resolveTarget,
-  frame,
-  caps,
-  FULL,
-  editTex,
   type Target,
+  target,
 } from '../engine/gl.ts';
-import { V3, Color, TAU, mul, lookMat, frustum, ortho } from '../engine/math.ts';
+import { Color, frustum, lookMat, mul, ortho, TAU, V3 } from '../engine/math.ts';
 import { EnvMap } from '../engine/pmrem.ts';
-import { MEADOW_F, FINAL_F, ACCUM_F, STUDIO_SKY } from './shaders.ts';
-import { BeeRenderer } from './renderer.ts';
-import { Pose, ROW, PARAM } from './rig.ts';
 import { hoverBones, hoverMatrix, hoverPhase } from './hover.ts';
+import type { BeeRenderer } from './renderer.ts';
+import { PARAM, Pose, ROW } from './rig.ts';
+import { ACCUM_F, FINAL_F, MEADOW_F, STUDIO_SKY } from './shaders.ts';
 
-const KEY = new V3(-3.2, 6.2, 4.2),
-  RIM = new V3(5, 5.2, -5.5);
+const KEY = new V3(-3.2, 6.2, 4.2);
+const RIM = new V3(5, 5.2, -5.5);
 const halton = (i: number, b: number) => {
-  let f = 1,
-    r = 0;
+  let f = 1;
+  let r = 0;
   while (i > 0) {
     f /= b;
     r += f * (i % b);
@@ -36,14 +36,14 @@ const ORIGIN = new V3();
 
 /** Bulanık çayır 16:9 için çizilmiştir: başka oranlarda esnetilmez, sağ tarafı ağırlıklı kırpılır. */
 export function drawMeadow(p: Program, t: Target) {
-  const a = t.w / t.h,
-    k = 16 / 9;
+  const a = t.w / t.h;
+  const k = 16 / 9;
   if (Math.abs(a - k) < 0.01) {
     fullscreen(p, t);
     return;
   }
-  const w = a < k ? Math.round(t.h * k) : t.w,
-    h = a < k ? t.h : Math.round(t.w / k);
+  const w = a < k ? Math.round(t.h * k) : t.w;
+  const h = a < k ? t.h : Math.round(t.w / k);
   p.use();
   bindTarget(t, -Math.round((w - t.w) * 0.74), -Math.round((h - t.h) * 0.5), w, h);
   gl.disable(gl.DEPTH_TEST);
@@ -119,9 +119,9 @@ export class Portrait {
     drawMeadow(this.meadow, this.back);
   }
   private place(t: number, cam: V3, side = 1) {
-    const r = this.r,
-      sp = r.species[this.species]!,
-      d = r.data;
+    const r = this.r;
+    const sp = r.species[this.species]!;
+    const d = r.data;
     d.fill(0, 0, ROW.width * 4);
     const root = this.poser(t, cam, this.pose, d, 0);
     this.pose.solve(sp.sk, root, 1, d, 0);
@@ -143,9 +143,9 @@ export class Portrait {
     r.upload();
   }
   draw(t: number, N: number, shutter: number, out: Target | null = null) {
-    const { W, H, shot, r } = this,
-      kr = new Color(0xfff0d8).scale(3.3),
-      rr = new Color(0xffd089).scale(4.3);
+    const { W, H, shot, r } = this;
+    const kr = new Color(0xfff0d8).scale(3.3);
+    const rr = new Color(0xffd089).scale(4.3);
     this.place(t, ORIGIN);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadow.fbo);
     gl.viewport(0, 0, 2048, 2048);
@@ -158,24 +158,24 @@ export class Portrait {
     bindTarget(this.sum);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    const D = shot.target.clone().sub(shot.camera).normalize(),
-      R = new V3().crossVectors(D, new V3(0, 1, 0)).normalize(),
-      U = new V3().crossVectors(R, D);
-    const th = Math.tan((shot.fov * Math.PI) / 360),
-      hh = th * shot.focus.clone().sub(shot.camera).dot(D);
+    const D = shot.target.clone().sub(shot.camera).normalize();
+    const R = new V3().crossVectors(D, new V3(0, 1, 0)).normalize();
+    const U = new V3().crossVectors(R, D);
+    const th = Math.tan((shot.fov * Math.PI) / 360);
+    const hh = th * shot.focus.clone().sub(shot.camera).dot(D);
     for (let i = 0; i < N; i++) {
-      const rad = shot.lens * Math.sqrt(halton(i + 1, 2)),
-        an = TAU * halton(i + 1, 3),
-        lx = rad * Math.cos(an),
-        ly = rad * Math.sin(an),
-        eye = shot.camera.clone().addScaled(R, lx).addScaled(U, ly);
-      const ox = ((-lx / hh) * H) / 2 + halton(i + 1, 5) - 0.5,
-        oy = ((ly / hh) * H) / 2 + halton(i + 1, 7) - 0.5,
-        top = th - (oy * 2 * th) / H,
-        left = (-th * W) / H + (ox * 2 * th) / H;
+      const rad = shot.lens * Math.sqrt(halton(i + 1, 2));
+      const an = TAU * halton(i + 1, 3);
+      const lx = rad * Math.cos(an);
+      const ly = rad * Math.sin(an);
+      const eye = shot.camera.clone().addScaled(R, lx).addScaled(U, ly);
+      const ox = ((-lx / hh) * H) / 2 + halton(i + 1, 5) - 0.5;
+      const oy = ((ly / hh) * H) / 2 + halton(i + 1, 7) - 0.5;
+      const top = th - (oy * 2 * th) / H;
+      const left = (-th * W) / H + (ox * 2 * th) / H;
       this.place(t + ((i + 0.5) / N - 0.5) * shutter, eye);
-      const view = lookMat(ORIGIN, D),
-        proj = frustum(left, left + (2 * th * W) / H, top, top - 2 * th, 1, 60);
+      const view = lookMat(ORIGIN, D);
+      const proj = frustum(left, left + (2 * th * W) / H, top, top - 2 * th, 1, 60);
       frame.set('uView', view);
       frame.set('uProj', proj);
       frame.set('uVP', mul(proj, view));

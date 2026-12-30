@@ -1,4 +1,6 @@
 // The chapters of the guide. Numbers come from the rules of the game, words from the locales.
+
+import { BROOD } from '../../../../shared/comb.ts';
 import {
   BALL,
   BEE_DAY_S,
@@ -14,7 +16,6 @@ import {
   WORLD_HALF,
   YEAR_S,
 } from '../../../../shared/constants.ts';
-import { BROOD } from '../../../../shared/comb.ts';
 import { REST } from '../../../../shared/rules.ts';
 import { GROUNDS } from '../../../../shared/wild.ts';
 import { ZONE_KEYS } from '../../../../shared/world.ts';

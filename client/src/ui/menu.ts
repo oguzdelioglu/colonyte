@@ -1,12 +1,13 @@
 // Açılış ekranı: arkada orijinal makro sahne, solda isim, taraf ve başlama düğmesi. Üyelik yok.
-import { h, icon, logo, text, show } from './dom.ts';
-import { amount, jobName, language, languageInfo, setLanguage, t, type MessageKey } from '../i18n/index.ts';
-import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
+
 import { jobForAge } from '../../../shared/constants.ts';
 import { calendar } from '../../../shared/seasons.ts';
-import { REPO } from '../links.ts';
-import { recoverSheet, settingsSheet } from './panels.ts';
 import type { Session } from '../game/session.ts';
+import { jobName, language, languageInfo, type MessageKey, setLanguage, t } from '../i18n/index.ts';
+import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
+import { REPO } from '../links.ts';
+import { h, icon, logo, show, text } from './dom.ts';
+import { recoverSheet, settingsSheet } from './panels.ts';
 
 /** The language button steps through all languages. */
 const nextLanguage = () => LANGUAGE_CODES[(LANGUAGE_CODES.indexOf(language()) + 1) % LANGUAGE_CODES.length]!;
@@ -233,8 +234,8 @@ export class Menu {
   }
   /** Sunucudan gelen son durum: kayıtlı ömür, kota, mevsim ve nüfus. */
   refresh() {
-    const p = this.s.peek,
-      me = p?.me;
+    const p = this.s.peek;
+    const me = p?.me;
     if (me?.name && !this.touched && !this.name.value) this.name.value = me.name;
     this.quota.textContent = p ? t('menu.hornetSpots', { taken: p.quota.have, places: p.quota.cap }) : '';
     this.sides[1]?.setAttribute('aria-disabled', String(this.full()));
@@ -251,8 +252,8 @@ export class Menu {
     this.saved.textContent = s;
     show(this.saved, !!s);
     if (p) {
-      const c = calendar(p.now),
-        k = Math.floor(c.season);
+      const c = calendar(p.now);
+      const k = Math.floor(c.season);
       this.now.replaceChildren(
         icon(SEASON_ICON[k]!),
         h(

@@ -1,19 +1,18 @@
 // Oyun içi gösterge: beden, görev, pusula, dünya işaretleri, bağlam düğmesi, bildirimler ve tehlike anları.
-import { Btn, DASH, DT, jobForAge, Kind, LIFE_DAYS, MOVE } from '../../../shared/constants.ts';
+
 import { Hint, Mode } from '../../../shared/actions.ts';
+import { Btn, DASH, DT, jobForAge, Kind, LIFE_DAYS, MOVE } from '../../../shared/constants.ts';
 import { EntFlag, Flag, type SelfState } from '../../../shared/protocol.ts';
+import { RINGS } from '../../../shared/rings.ts';
 import { bearing, calendar, sunDir } from '../../../shared/seasons.ts';
+import { DWELLERS, GROUNDS } from '../../../shared/wild.ts';
 import { FLOWERS, GARDEN } from '../../../shared/world.ts';
 import { clamp, wrapPi } from '../engine/math.ts';
-import { RISK_KEYS } from '../i18n/keys.ts';
 import type { GameClient } from '../game/game.ts';
 import type { Mark, MarkKind } from '../game/guide.ts';
-import type { ThreatKind } from '../game/threat.ts';
 import type { Colony, Session } from '../game/session.ts';
-import { HEX, ICON, h, html, icon, keycap, rich, show, svg, text, touch, type IconName } from './dom.ts';
-import { RINGS } from '../../../shared/rings.ts';
-import { FestStage } from './fest.ts';
-import { FOE, FoeMarks } from './foes.ts';
+import type { ThreatKind } from '../game/threat.ts';
+import { KIND_OF } from '../game/threat.ts';
 import {
   amount,
   compassDirections,
@@ -24,21 +23,22 @@ import {
   kilograms,
   lessonProgress,
   lowerCase,
+  type MessageKey,
   onLanguageChange,
   POLLEN_GRAMS,
   t,
   taskText,
   workLabel,
   zoneName,
-  type MessageKey,
 } from '../i18n/index.ts';
-import { area, place, type Area, type Box } from './place.ts';
-import { load, onSettings, save, settings } from './store.ts';
+import { RISK_KEYS } from '../i18n/keys.ts';
 import { Choice, perkRow, pips } from './choice.ts';
-import { DWELLERS, GROUNDS } from '../../../shared/wild.ts';
-import { KIND_OF } from '../game/threat.ts';
-import { buzz } from '../game/haptics.ts';
+import { HEX, h, html, ICON, type IconName, icon, keycap, rich, show, svg, text, touch } from './dom.ts';
+import { FestStage } from './fest.ts';
+import { FOE, FoeMarks } from './foes.ts';
 import { SEASONS } from './menu.ts';
+import { type Area, area, type Box, place } from './place.ts';
+import { load, onSettings, save, settings } from './store.ts';
 
 const hexSvg = (inner: string) => `<svg class="h" viewBox="0 0 52 60" aria-hidden="true">${inner}</svg>`;
 /** Petek hücresi biçimli gösterge: sıvı düzeyi --v ile yükselir. */
@@ -167,12 +167,12 @@ const MEET: Partial<Record<ThreatKind, [MessageKey, MessageKey, IconName, number
   lizard: ['creatures.lizard', 'creatures.lizardNote', 'lizard', 75],
   ant: ['creatures.raidingAnt', 'creatures.antNote', 'ant', 24],
 };
-const path = new Map<IconName, Path2D>(),
-  p2 = (n: IconName) => {
-    let p = path.get(n);
-    if (!p) path.set(n, (p = new Path2D(ICON[n])));
-    return p;
-  };
+const path = new Map<IconName, Path2D>();
+const p2 = (n: IconName) => {
+  let p = path.get(n);
+  if (!p) path.set(n, (p = new Path2D(ICON[n])));
+  return p;
+};
 interface Pin {
   el: HTMLElement;
   d: HTMLElement;
@@ -302,9 +302,9 @@ export class Hud {
     });
   }
   private build() {
-    const L = 0,
-      G = (ic: IconName, c: string, i: number, row: number, k: MessageKey) =>
-        new Gauge(ic, c, L + i * 55 + (row ? 0 : 27.5), row ? 50 : 1, t(k));
+    const L = 0;
+    const G = (ic: IconName, c: string, i: number, row: number, k: MessageKey) =>
+      new Gauge(ic, c, L + i * 55 + (row ? 0 : 27.5), row ? 50 : 1, t(k));
     this.gz = {
       energy: G('bolt', '#f5b335', 0, 1, 'status.energy'),
       hp: G('heart', '#e8654a', 1, 1, 'status.health'),
@@ -386,15 +386,15 @@ export class Hud {
     c.append(this.downN);
     let hold = 0;
     const give = h('button', 'btn', {
-        type: 'button',
-        tabindex: -1,
-        onpointerdown: () => {
-          hold = window.setTimeout(() => this.s.giveUp(), 900);
-        },
-        onpointerup: () => clearTimeout(hold),
-        onpointerleave: () => clearTimeout(hold),
-      }),
-      call = h('button', 'btn hot', { type: 'button', tabindex: -1, onclick: () => this.help() });
+      type: 'button',
+      tabindex: -1,
+      onpointerdown: () => {
+        hold = window.setTimeout(() => this.s.giveUp(), 900);
+      },
+      onpointerup: () => clearTimeout(hold),
+      onpointerleave: () => clearTimeout(hold),
+    });
+    const call = h('button', 'btn hot', { type: 'button', tabindex: -1, onclick: () => this.help() });
     html(call, `${touch() ? svg('sos') : keycap('use')} ${t('actions.callHelp')}`);
     html(
       give,
@@ -453,9 +453,9 @@ export class Hud {
     this.duty(false);
   }
   private events() {
-    const N = this.g.net,
-      on = (k: string, f: (m: any) => void) => N.listen(k, f),
-      nm = (m: any) => m.by || t('work.aBee');
+    const N = this.g.net;
+    const on = (k: string, f: (m: any) => void) => N.listen(k, f);
+    const nm = (m: any) => m.by || t('work.aBee');
     on('offer', (m) => {
       if (this.shown) this.choice.offer(m.l, m.cur, m.s);
     });
@@ -541,12 +541,12 @@ export class Hud {
       text(this.cn, '');
       this.cb.style.setProperty('--v', '1');
       this.onCue('done');
-      const { title: a } = taskText(m.k, m.step, m.zone),
-        rw = [
-          m.e > 0 ? t('play.rewardEnergy', { n: m.e }) : '',
-          m.xp > 0 ? t('play.rewardSkill', { n: m.xp, job: jobName(m.job) }) : '',
-          m.total % 5 === 0 ? t('play.taskNumber', { n: m.total }) : '',
-        ].filter(Boolean);
+      const { title: a } = taskText(m.k, m.step, m.zone);
+      const rw = [
+        m.e > 0 ? t('play.rewardEnergy', { n: m.e }) : '',
+        m.xp > 0 ? t('play.rewardSkill', { n: m.xp, job: jobName(m.job) }) : '',
+        m.total % 5 === 0 ? t('play.taskNumber', { n: m.total }) : '',
+      ].filter(Boolean);
       this.fest.push({
         kind: 'done',
         small: t('play.taskDone'),
@@ -660,7 +660,7 @@ export class Hud {
       this.onCue('soft');
     });
     on('ask', (m) => {
-      this.toast(t('notices.asksFood', { name: nm(m) }), 'drop', '', 6, 'ask' + m.id);
+      this.toast(t('notices.asksFood', { name: nm(m) }), 'drop', '', 6, `ask${m.id}`);
       this.onCue('soft');
     });
     on('nodance', () => this.toast(t('notices.danceNeedsPatch'), 'dance', '', 5, 'dance0'));
@@ -687,7 +687,7 @@ export class Hud {
       }
     });
     on('sos', (m) => {
-      this.toast(t('notices.callsHelp', { name: nm(m) }), 'sos', 'bad', 6, 'sos' + m.id);
+      this.toast(t('notices.callsHelp', { name: nm(m) }), 'sos', 'bad', 6, `sos${m.id}`);
       this.onCue('warn');
     });
     on('saved', (m) => {
@@ -716,7 +716,7 @@ export class Hud {
       if (!q) return;
       const o = N.remotes.get(m.id);
       if (m.id !== N.self?.id)
-        this.toast(`${o?.net.name ?? ''}: ${t(q[0])}`, q[1], m.k === 2 ? 'bad' : '', 4, 'sig' + m.id);
+        this.toast(`${o?.net.name ?? ''}: ${t(q[0])}`, q[1], m.k === 2 ? 'bad' : '', 4, `sig${m.id}`);
       this.onCue('sig', m.k);
     });
     on('me', (m) => {
@@ -777,9 +777,9 @@ export class Hud {
     this.onCue('sig', 2);
   }
   private hurtFrom(x: number, z: number, c: string) {
-    const v = this.g.pred.view,
-      dx = x - v.x,
-      dz = z - v.z;
+    const v = this.g.pred.view;
+    const dx = x - v.x;
+    const dz = z - v.z;
     if (Math.hypot(dx, dz) < 0.05 || c === 'cold' || c === 'hunger' || c === 'heat' || c === 'age') return;
     const e = this.dmg.shift()!;
     this.dmg.push(e);
@@ -842,10 +842,10 @@ export class Hud {
     }
   }
   private tips(s: SelfState, inside: boolean) {
-    const G = this.g,
-      bee = s.kind === Kind.bee,
-      fly = s.mode === Mode.fly,
-      step = G.guide.duty?.step ?? 99;
+    const G = this.g;
+    const bee = s.kind === Kind.bee;
+    const fly = s.mode === Mode.fly;
+    const step = G.guide.duty?.step ?? 99;
     if (s.mode === Mode.cell || s.hp <= 0 || s.mode === Mode.held) return;
     if (s.heat < 31 && s.mode === Mode.walk)
       this.tip(bee && G.scene.cal.season >= 3 && inside ? 'tips.winter' : 'tips.cold');
@@ -875,17 +875,17 @@ export class Hud {
     const d = this.g.guide.duty;
     show(this.card, !!d);
     if (!d) return;
-    const { title: a, text: b } = taskText(d.k, d.step, d.zone),
-      hot = d.who !== undefined,
-      ic = DUTY_ICON[d.k] ?? 'come',
-      lesson = lessonProgress(d.step),
-      key = d.k + d.step + (d.zone ?? '') + (d.who ?? '');
+    const { title: a, text: b } = taskText(d.k, d.step, d.zone);
+    const hot = d.who !== undefined;
+    const ic = DUTY_ICON[d.k] ?? 'come';
+    const lesson = lessonProgress(d.step);
+    const key = d.k + d.step + (d.zone ?? '') + (d.who ?? '');
     text(this.ct, a);
     this.why = b;
     html(this.ci, `${hexSvg(`<path class="f" d="${HEX}"/>`)}${svg(ic)}`);
     {
-      const risk = !lesson && !hot ? (d.risk ?? 1) : 1,
-        st = !lesson && !hot && this.g.streak > 1;
+      const risk = !lesson && !hot ? (d.risk ?? 1) : 1;
+      const st = !lesson && !hot && this.g.streak > 1;
       html(
         this.cl,
         lesson
@@ -921,8 +921,8 @@ export class Hud {
   private dutyN() {
     const d = this.g.guide.duty;
     if (!d) return;
-    const one = d.goal <= 1 || !Number.isFinite(d.goal),
-      pct = d.k === 'water' || d.k === 'resin' || d.k === 'dew' || d.k === 'trip' || d.goal <= 1;
+    const one = d.goal <= 1 || !Number.isFinite(d.goal);
+    const pct = d.k === 'water' || d.k === 'resin' || d.k === 'dew' || d.k === 'trip' || d.goal <= 1;
     if (d.k === 'race' && d.ttl !== undefined && this.ttl > 0) {
       text(this.cn, `${Math.floor(d.n)}/${d.goal} · ${t('actions.seconds', { n: Math.ceil(this.ttl) })}`);
       this.cn.classList.toggle('rush', this.ttl < 8);
@@ -942,9 +942,9 @@ export class Hud {
   }
   /** Kartın ikinci satırı: şu an yapılacak iş ve uzaklığı. */
   private now() {
-    const G = this.g.guide,
-      S = G.step,
-      d = G.duty;
+    const G = this.g.guide;
+    const S = G.step;
+    const d = G.duty;
     if (!d || this.doneUntil) return;
     html(
       this.cw,
@@ -964,8 +964,8 @@ export class Hud {
     }
     if (this.ev.dataset.k !== e.k || !this.ev.childElementCount) {
       this.ev.dataset.k = e.k;
-      const n = h('b', 'n'),
-        s = h('span', 's');
+      const n = h('b', 'n');
+      const s = h('span', 's');
       this.ev.replaceChildren(
         icon(EVENT_ICON[e.k] ?? 'star'),
         h('span', 'a', {}, eventText(e.k).title),
@@ -1010,10 +1010,10 @@ export class Hud {
     Z.shown = z;
     Z.last = this.t;
     Z.left = 3.6;
-    const g = GROUNDS[z]!,
-      who = [...new Set(DWELLERS[z] ?? [])]
-        .map((k) => KIND_OF[k])
-        .filter((k) => !!k && !(s.kind === Kind.hornet && k === 'hornet'));
+    const g = GROUNDS[z]!;
+    const who = [...new Set(DWELLERS[z] ?? [])]
+      .map((k) => KIND_OF[k])
+      .filter((k) => !!k && !(s.kind === Kind.hornet && k === 'hornet'));
     this.ground.innerHTML = `<h3 class="sh"></h3><p class="sh">${pips(g.risk)}<span>${t(RISK_KEYS[g.risk])}</span>${who.map((k) => svg(FOE[k!][0])).join('')}</p>`;
     this.ground.firstElementChild!.textContent = zoneName(z);
     this.ground.classList.remove('bye');
@@ -1021,22 +1021,22 @@ export class Hud {
   }
   /** Kaçınma uyarısı: vuruş yaklaştıkça daralan petek. Son anda parlar; o an atılmak hasarı bütünüyle önler. */
   private dodge(s: SelfState, dt: number) {
-    const A = this.g.threats.aim,
-      v = this.g.pred.view,
-      ok = s.hp > 0 && s.mode !== Mode.held;
+    const A = this.g.threats.aim;
+    const v = this.g.pred.view;
+    const ok = s.hp > 0 && s.mode !== Mode.held;
     if (this.slip > 0) this.slip -= dt;
     const on = ok && (!!A || this.slip > 0);
     show(this.evade, on);
     this.root.classList.toggle('aiming', !!A && on);
     if (!on) return;
-    const q = this.g.project(v.x, v.y, v.z),
-      x = q ? q[0] : this.g.view.w / 2,
-      y = q ? q[1] : this.g.view.h * 0.55;
+    const q = this.g.project(v.x, v.y, v.z);
+    const x = q ? q[0] : this.g.view.w / 2;
+    const y = q ? q[1] : this.g.view.h * 0.55;
     this.evade.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
     if (A) {
-      const u = clamp(A.t / A.s),
-        left = A.s - A.t,
-        can = !!(s.flags & Flag.dash) && this.g.pred.body.dash <= 0;
+      const u = clamp(A.t / A.s);
+      const left = A.s - A.t;
+      const can = !!(s.flags & Flag.dash) && this.g.pred.body.dash <= 0;
       this.evade.className = `evade${left < DASH.safe ? ' now' : ''}${can ? '' : ' no'}`;
       this.evR.style.setProperty('--z', (2.7 - 1.7 * u).toFixed(3));
       html(this.evT, can ? `${keycap('dash')} ${t('actions.evade')}` : t('actions.getAway'));
@@ -1068,13 +1068,13 @@ export class Hud {
   // ---- koloni ----
   colony(c: Colony | null) {
     if (!c) return;
-    const cal = calendar(this.g.net.epoch ? this.g.net.now() : Date.now() / 1000),
-      k = Math.floor(cal.season),
-      H = Math.floor(cal.day * 24),
-      M = Math.floor((cal.day * 24 - H) * 6) * 10,
-      wx = this.g.scene.wx,
-      night = sunDir(cal.day)[1]! < -0.07 /* sahnenin saati bir kare geriden gelir */,
-      ic: IconName = wx.snow > 0.3 || k === 3 ? 'snow' : wx.rain > 0.15 ? 'rain' : night ? 'moon' : 'sun';
+    const cal = calendar(this.g.net.epoch ? this.g.net.now() : Date.now() / 1000);
+    const k = Math.floor(cal.season);
+    const H = Math.floor(cal.day * 24);
+    const M = Math.floor((cal.day * 24 - H) * 6) * 10;
+    const wx = this.g.scene.wx;
+    const night = sunDir(cal.day)[1]! < -0.07 /* sahnenin saati bir kare geriden gelir */;
+    const ic: IconName = wx.snow > 0.3 || k === 3 ? 'snow' : wx.rain > 0.15 ? 'rain' : night ? 'moon' : 'sun';
     this.col.replaceChildren(
       h(
         'div',
@@ -1100,23 +1100,23 @@ export class Hud {
     this.root.append(this.panel);
   }
   private fillPanel() {
-    const c = this.s.col,
-      p = this.panel;
+    const c = this.s.col;
+    const p = this.panel;
     if (!c || !p) return;
     const row = (k: MessageKey, v: string, bar = -1, color = '') => {
-        const l = h('li', '', {}, h('span', '', {}, t(k)), h('b', '', {}, v));
-        if (bar >= 0) {
-          const b = h('div', 'mb', {}, h('i'));
-          b.style.setProperty('--v', String(clamp(bar)));
-          if (color) b.style.setProperty('--k', color);
-          l.append(b);
-        }
-        return l;
-      },
-      cal = calendar(this.g.net.now()),
-      k = Math.floor(cal.season),
-      me = this.g.net.self?.id,
-      short = c.pop * 5.8 - c.honey - c.nectar * 0.6; /* ölçülen kış tüketimi: arı başına 5,8 düzey */
+      const l = h('li', '', {}, h('span', '', {}, t(k)), h('b', '', {}, v));
+      if (bar >= 0) {
+        const b = h('div', 'mb', {}, h('i'));
+        b.style.setProperty('--v', String(clamp(bar)));
+        if (color) b.style.setProperty('--k', color);
+        l.append(b);
+      }
+      return l;
+    };
+    const cal = calendar(this.g.net.now());
+    const k = Math.floor(cal.season);
+    const me = this.g.net.self?.id;
+    const short = c.pop * 5.8 - c.honey - c.nectar * 0.6; /* ölçülen kış tüketimi: arı başına 5,8 düzey */
     p.replaceChildren(
       h('h2', '', {}, t('pause.colony'), h('small', '', {}, t('status.generation', { n: c.gen }))),
       h(
@@ -1167,10 +1167,10 @@ export class Hud {
 
   // ---- pusula ----
   private compass(s: SelfState, inside: boolean) {
-    const c = this.comp,
-      w = c.clientWidth,
-      H = c.clientHeight,
-      r = Math.min(2, devicePixelRatio);
+    const c = this.comp;
+    const w = c.clientWidth;
+    const H = c.clientHeight;
+    const r = Math.min(2, devicePixelRatio);
     if (!w) return;
     if (c.width !== Math.round(w * r)) {
       c.width = Math.round(w * r);
@@ -1179,13 +1179,13 @@ export class Hud {
     const x = c.getContext('2d')!;
     x.setTransform(r, 0, 0, r, 0, 0);
     x.clearRect(0, 0, w, H);
-    const head = -this.g.input.yaw,
-      span = 2.5,
-      X = (b: number) => {
-        const d = wrapPi(b - head);
-        return Math.abs(d) > span / 2 ? null : w / 2 + (d / span) * w;
-      },
-      fade = (px: number) => clamp((Math.min(px, w - px) / w) * 7);
+    const head = -this.g.input.yaw;
+    const span = 2.5;
+    const X = (b: number) => {
+      const d = wrapPi(b - head);
+      return Math.abs(d) > span / 2 ? null : w / 2 + (d / span) * w;
+    };
+    const fade = (px: number) => clamp((Math.min(px, w - px) / w) * 7);
     x.textAlign = 'center';
     x.textBaseline = 'middle';
     x.shadowColor = 'rgba(0,0,0,.75)';
@@ -1222,8 +1222,8 @@ export class Hud {
     let goal: Mark | null = null;
     for (const m of this.g.guide.marks.values()) {
       if (m.y < -9000) continue;
-      const dx = m.x - s.x,
-        dz = m.z - s.z;
+      const dx = m.x - s.x;
+      const dz = m.z - s.z;
       if (Math.hypot(dx, dz) < 3) continue;
       if (m.kind === 'goal') {
         goal = m;
@@ -1279,11 +1279,11 @@ export class Hud {
       p.d.querySelector('.iw')!.replaceWith(icon(ic));
     }
     if (!p) {
-      const ar = h('i', 'ar'),
-        d = h('div', 'd');
-      const far = h('span', 'sh'),
-        label = h('span', 'l sh'),
-        el = h('div', '', {}, h('div', '', {}, label, d, far));
+      const ar = h('i', 'ar');
+      const d = h('div', 'd');
+      const far = h('span', 'sh');
+      const label = h('span', 'l sh');
+      const el = h('div', '', {}, h('div', '', {}, label, d, far));
       d.innerHTML = hexSvg(`<path class="f" d="${HEX}"/>`);
       d.append(icon(ic), ar);
       p = { el, d, ar, label, far, ic, cls: '' };
@@ -1293,8 +1293,8 @@ export class Hud {
     return p;
   }
   private pinsUpdate(s: SelfState, hide: boolean, A: Area) {
-    const G = this.g,
-      seen = new Set<string>();
+    const G = this.g;
+    const seen = new Set<string>();
     if (!hide && settings.marks)
       for (const m of [...G.guide.marks.values()].sort(
         (a, b) => Number(b.kind === 'goal') - Number(a.kind === 'goal'),
@@ -1312,8 +1312,8 @@ export class Hud {
         )
           continue; /* avın kendi işareti yeter */
         const keep =
-            m.kind === 'goal' || m.kind === 'sos' || m.kind === 'alarm' || m.kind === 'signal' || m.kind === 'food',
-          q = place(G, A, m.x, m.y, m.z, keep);
+          m.kind === 'goal' || m.kind === 'sos' || m.kind === 'alarm' || m.kind === 'signal' || m.kind === 'food';
+        const q = place(G, A, m.x, m.y, m.z, keep);
         if (!q) continue;
         const p = this.pinFor(m);
         seen.add(m.key);
@@ -1343,8 +1343,8 @@ export class Hud {
   }
   /** Yalnız gerçek oyuncuların adı görünür; botlar kalabalıktır. */
   private tagsUpdate(s: SelfState, hide: boolean) {
-    const G = this.g,
-      seen = new Set<number>();
+    const G = this.g;
+    const seen = new Set<number>();
     if (!hide && settings.names)
       for (const [id, o] of G.net.remotes) {
         const f = o.net.flags;
@@ -1362,8 +1362,8 @@ export class Hud {
         if (!q || q[0] < 0 || q[0] > G.view.w || q[1] < 0 || q[1] > G.view.h) continue;
         let e = this.tags.get(id);
         if (!e) {
-          const n = h('span', 'sh', {}, o.net.name),
-            el = h('div', `nm${f & EntFlag.friend ? ' fr' : ''}${o.net.kind === Kind.hornet ? ' hr' : ''}`, {}, n);
+          const n = h('span', 'sh', {}, o.net.name);
+          const el = h('div', `nm${f & EntFlag.friend ? ' fr' : ''}${o.net.kind === Kind.hornet ? ' hr' : ''}`, {}, n);
           e = { el, s: n };
           this.tags.set(id, e);
           this.names.append(el);
@@ -1404,13 +1404,13 @@ export class Hud {
     return false;
   }
   private context(s: SelfState, inside: boolean) {
-    const G = this.g,
-      bee = s.kind === Kind.bee,
-      fly = s.mode === Mode.fly,
-      free = s.hp > 0 && s.mode !== Mode.held;
-    let label = '',
-      key = keycap('use'),
-      v = 0;
+    const G = this.g;
+    const bee = s.kind === Kind.bee;
+    const fly = s.mode === Mode.fly;
+    const free = s.hp > 0 && s.mode !== Mode.held;
+    let label = '';
+    let key = keycap('use');
+    let v = 0;
     this.canLand = false;
     const who = () => {
       const o = G.net.remotes.get(s.hintRef);
@@ -1440,9 +1440,9 @@ export class Hud {
         }
       }
     }
-    const work = !!label && s.sweet > 0,
-      now = work && !!(G.input.btn & Btn.use) && v >= s.sweet && v <= s.sweet + s.wide,
-      spent = !!label && !!s.spent;
+    const work = !!label && s.sweet > 0;
+    const now = work && !!(G.input.btn & Btn.use) && v >= s.sweet && v <= s.sweet + s.wide;
+    const spent = !!label && !!s.spent;
     if (now && !this.inZone) this.onCue('zone');
     this.inZone = now;
     if (now) label = t('actions.releaseNow');
@@ -1462,14 +1462,14 @@ export class Hud {
       this.ring.style.setProperty('--v', clamp(v).toFixed(3));
       this.prompt.classList.toggle('on', !!(G.input.btn & Btn.use));
     }
-    const step = G.guide.duty?.step ?? 99,
-      up = s.mode === Mode.walk && !!(s.flags & Flag.canFly);
+    const step = G.guide.duty?.step ?? 99;
+    const up = s.mode === Mode.walk && !!(s.flags & Flag.canFly);
     this.lift = free && up && (step === 5 || step === 20);
     if (touch()) return;
-    const foe = G.assist.foe,
-      near = !!foe && foe.d < 26,
-      hurt = this.hurtNear(s),
-      c: [string, string][] = [];
+    const foe = G.assist.foe;
+    const near = !!foe && foe.d < 26;
+    const hurt = this.hurtNear(s);
+    const c: [string, string][] = [];
     if (free && s.mode === Mode.cling) c.push(['warm', t('actions.shiverBall')], ['up', t('actions.letGo')]);
     else if (free) {
       if (s.mode === Mode.dance) c.push(['dance', t('actions.stop')]);
@@ -1503,13 +1503,13 @@ export class Hud {
     }
   }
   private danger(s: SelfState) {
-    const held = s.mode === Mode.held && s.hp > 0,
-      dn = s.hp <= 0 && s.mode !== Mode.dead;
+    const held = s.mode === Mode.held && s.hp > 0;
+    const dn = s.hp <= 0 && s.mode !== Mode.dead;
     show(this.mash, held);
     if (held) {
-      const w = !!(s.flags & Flag.web),
-        b = (this.mash as any)._b as HTMLElement,
-        tch = touch();
+      const w = !!(s.flags & Flag.web);
+      const b = (this.mash as any)._b as HTMLElement;
+      const tch = touch();
       show(b, tch);
       show(this.mash.firstElementChild as HTMLElement, !tch);
       html(
@@ -1524,8 +1524,8 @@ export class Hud {
       text(this.downN, String(Math.max(0, Math.ceil(s.prog * 60))));
       ((this.down as any)._c as HTMLElement).style.setProperty('--v', s.prog.toFixed(3));
     }
-    const cl = s.mode === Mode.cling,
-      bl = cl || (s.kind === Kind.hornet && s.clingers > 0);
+    const cl = s.mode === Mode.cling;
+    const bl = cl || (s.kind === Kind.hornet && s.clingers > 0);
     show(this.ball, bl);
     if (bl) {
       let n = s.clingers;
@@ -1550,11 +1550,11 @@ export class Hud {
     this.t += dt;
     const s = this.g.net.self;
     if (!s || !this.shown) return;
-    const inside = !!(s.flags & Flag.inside),
-      bee = s.kind !== Kind.hornet,
-      g = this.gz,
-      dead = s.mode === Mode.dead,
-      busy = dead || s.hp <= 0 || s.mode === Mode.held;
+    const inside = !!(s.flags & Flag.inside);
+    const bee = s.kind !== Kind.hornet;
+    const g = this.gz;
+    const dead = s.mode === Mode.dead;
+    const busy = dead || s.hp <= 0 || s.mode === Mode.held;
     if (this.tipT > 0 && ((this.tipT -= dt) <= 0 || busy)) {
       this.tipT = 0;
       this.tipEl.classList.add('bye');
@@ -1615,8 +1615,8 @@ export class Hud {
     ld('resin', s.resin);
     ld('jelly', s.jelly, bee && inside && s.jelly > 0.03);
     {
-      const c = this.g.pred.body.dash,
-        all = s.flags & Flag.quick ? DASH.quick : DASH.cool;
+      const c = this.g.pred.body.dash;
+      const all = s.flags & Flag.quick ? DASH.quick : DASH.cool;
       g.dash!.set(1 - c / all, '', !(s.flags & Flag.dash) && c <= 0 ? 'gone' : c > 0 ? 'wait' : '');
     }
     const st = jobForAge(s.age);

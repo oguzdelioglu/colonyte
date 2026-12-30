@@ -1,6 +1,7 @@
 // Kanat ve kabartı dokuları. Damar çizimleri orijinaldeki wingTex ile aynıdır; sol ve sağ kanat aynı dokuyu paylaşır.
-import { clamp, smooth as sst } from '../engine/math.ts';
+
 import { fbm, h3 } from '../engine/geo.ts';
+import { clamp, smooth as sst } from '../engine/math.ts';
 
 type Pt = readonly [number, number];
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -14,8 +15,8 @@ const canvas2d = (w: number, h: number): Ctx => {
 };
 
 export function wingTexture(hind: boolean, w = 2048, h = 1024, exact = false): Uint8Array {
-  const x = canvas2d(w, h),
-    k = w / 2048;
+  const x = canvas2d(w, h);
+  const k = w / 2048;
   x.fillStyle = '#000';
   x.fillRect(0, 0, w, h);
   const S = (p: Pt) => [p[0] * w, p[1] * h] as const;
@@ -23,10 +24,10 @@ export function wingTexture(hind: boolean, w = 2048, h = 1024, exact = false): U
     const q = ps.map(S);
     x.moveTo(q[0]![0], q[0]![1]);
     for (let i = 0; i < q.length - 1; i++) {
-      const p0 = q[Math.max(0, i - 1)]!,
-        p1 = q[i]!,
-        p2 = q[i + 1]!,
-        p3 = q[Math.min(q.length - 1, i + 2)]!;
+      const p0 = q[Math.max(0, i - 1)]!;
+      const p1 = q[i]!;
+      const p2 = q[i + 1]!;
+      const p3 = q[Math.min(q.length - 1, i + 2)]!;
       x.bezierCurveTo(
         p1[0] + (p2[0] - p0[0]) / 6,
         p1[1] + (p2[1] - p0[1]) / 6,
@@ -265,8 +266,8 @@ export function wingTexture(hind: boolean, w = 2048, h = 1024, exact = false): U
     );
   }
   V(4, out);
-  const id = x.getImageData(0, 0, w, h),
-    d = id.data;
+  const id = x.getImageData(0, 0, w, h);
+  const d = id.data;
   if (exact) {
     for (let j = 0; j < h; j++)
       for (let i = 0; i < w; i++) {
@@ -275,21 +276,21 @@ export function wingTexture(hind: boolean, w = 2048, h = 1024, exact = false): U
       }
   } else {
     // Zar gürültüsü alçak frekanslıdır: 1/8 çözünürlükte hesaplanıp ara değerlenir (64 kat az iş).
-    const s = 8,
-      W = Math.ceil(w / s) + 2,
-      H = Math.ceil(h / s) + 2,
-      g = new Float32Array(W * H);
+    const s = 8;
+    const W = Math.ceil(w / s) + 2;
+    const H = Math.ceil(h / s) + 2;
+    const g = new Float32Array(W * H);
     for (let j = 0; j < H; j++)
       for (let i = 0; i < W; i++) g[j * W + i] = fbm((i * s) / k / 170, (j * s) / k / 120, hind ? 3 : 1);
     for (let j = 0; j < h; j++) {
-      const J = Math.floor(j / s),
-        fj = j / s - J;
+      const J = Math.floor(j / s);
+      const fj = j / s - J;
       for (let i = 0; i < w; i++) {
         const o = (j * w + i) * 4;
         if (d[o + 2]! > 0) {
-          const I = Math.floor(i / s),
-            fi = i / s - I,
-            q = J * W + I;
+          const I = Math.floor(i / s);
+          const fi = i / s - I;
+          const q = J * W + I;
           d[o + 1] =
             clamp(
               ((g[q]! * (1 - fi) + g[q + 1]! * fi) * (1 - fj) + (g[q + W]! * (1 - fi) + g[q + W + 1]! * fi) * fj) *
@@ -308,8 +309,8 @@ export function bumpLayers(n = 256): Uint8Array[] {
     const d = new Uint8Array(n * n * 4);
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
-        const v = Math.round(clamp(fn(i / n, j / n)) * 255),
-          o = ((n - 1 - j) * n + i) * 4;
+        const v = Math.round(clamp(fn(i / n, j / n)) * 255);
+        const o = ((n - 1 - j) * n + i) * 4;
         d[o] = d[o + 1] = d[o + 2] = v;
         d[o + 3] = 255;
       }
@@ -317,28 +318,28 @@ export function bumpLayers(n = 256): Uint8Array[] {
   };
   const pit = make((u, v) => {
     let m = 1;
-    const s = 22,
-      i = Math.floor(u * s),
-      j = Math.floor(v * s);
+    const s = 22;
+    const i = Math.floor(u * s);
+    const j = Math.floor(v * s);
     for (let a = -1; a < 2; a++)
       for (let b = -1; b < 2; b++) {
-        const I = (i + a + s) % s,
-          J = (j + b + s) % s,
-          px = i + a + h3(I, J, 1),
-          py = j + b + h3(I, J, 2);
+        const I = (i + a + s) % s;
+        const J = (j + b + s) % s;
+        const px = i + a + h3(I, J, 1);
+        const py = j + b + h3(I, J, 2);
         m = Math.min(m, Math.hypot(u * s - px, v * s - py));
       }
     return sst(0.05, 0.5, m);
   });
   const hex = make((u, v) => {
-    const s = 8,
-      r = Math.sqrt(3);
+    const s = 8;
+    const r = Math.sqrt(3);
     let best = 9;
     for (let k = 0; k < 2; k++) {
-      const X = u * s + (k ? 0.5 : 0),
-        Y = v * s + (k ? 0.5 : 0),
-        a = X - Math.round(X),
-        b = (Y - Math.round(Y)) * r * 0.58;
+      const X = u * s + (k ? 0.5 : 0);
+      const Y = v * s + (k ? 0.5 : 0);
+      const a = X - Math.round(X);
+      const b = (Y - Math.round(Y)) * r * 0.58;
       best = Math.min(best, Math.hypot(a, b));
     }
     return 1 - sst(0.1, 0.52, best);

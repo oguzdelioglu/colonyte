@@ -1,6 +1,7 @@
 // Karekodun kendisi tarayıcıdaki okuyucuyla e2e'de çözülür; burada yapı ve sürüm sınırları denenir.
-import test from 'node:test';
+
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { qr } from '../../client/src/ui/qr.ts';
 
 test('karekod: boyut, köşe desenleri ve sınır', () => {

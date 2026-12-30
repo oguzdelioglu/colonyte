@@ -1,10 +1,11 @@
 // Katmanlı arı animasyonu: uçuş duruşu + kanat + bacak IK + anten/karın yayları + eylemler.
 // Döngü yoktur; her şey hız, ivme, yüzey ve eylemden üretilir ve yaylarla birbirine geçer.
-import { TAU, clamp, lerp, smooth, damp, qEuler, qMul, qSlerp, qBasis, qRot, type Quat } from '../engine/math.ts';
-import { BONE, PARAM, ROW, Pose, legBone, type Skeleton } from './rig.ts';
-import { legRest, solveLeg, type LegRest } from './ik.ts';
-import { hoverRoot } from './hover.ts';
+
 import { Act, Mode } from '../../../shared/actions.ts';
+import { clamp, damp, lerp, type Quat, qBasis, qEuler, qMul, qRot, qSlerp, smooth, TAU } from '../engine/math.ts';
+import { hoverRoot } from './hover.ts';
+import { type LegRest, legRest, solveLeg } from './ik.ts';
+import { BONE, legBone, PARAM, Pose, ROW, type Skeleton } from './rig.ts';
 
 /** Dünya noktasını yürünen yüzeye izdüşürür: out = [px,py,pz,nx,ny,nz]. */
 export type Ground = (x: number, y: number, z: number, out: number[]) => void;
@@ -222,21 +223,21 @@ export class Animator {
     ground: Ground | null,
   ) {
     dt = Math.min(dt, 0.05);
-    const { c, tg, plan } = this,
-      S = plan.scale,
-      T = time + this.seed,
-      A = i.act,
-      at = i.actT,
-      fly = i.mode === Mode.fly,
-      walk = i.mode === Mode.walk || i.mode === Mode.cell || i.mode === Mode.dance;
+    const { c, tg, plan } = this;
+    const S = plan.scale;
+    const T = time + this.seed;
+    const A = i.act;
+    const at = i.actT;
+    const fly = i.mode === Mode.fly;
+    const walk = i.mode === Mode.walk || i.mode === Mode.cell || i.mode === Mode.dance;
     // ---- hız ve ivme, gövde ekseninde ----
-    const lx = i.uy * i.fz - i.uz * i.fy,
-      ly = i.uz * i.fx - i.ux * i.fz,
-      lz = i.ux * i.fy - i.uy * i.fx; // sol = yukarı × ileri
-    const vf = i.vx * i.fx + i.vy * i.fy + i.vz * i.fz,
-      vl = i.vx * lx + i.vy * ly + i.vz * lz,
-      vu = i.vx * i.ux + i.vy * i.uy + i.vz * i.uz,
-      speed = Math.hypot(i.vx, i.vy, i.vz);
+    const lx = i.uy * i.fz - i.uz * i.fy;
+    const ly = i.uz * i.fx - i.ux * i.fz;
+    const lz = i.ux * i.fy - i.uy * i.fx; // sol = yukarı × ileri
+    const vf = i.vx * i.fx + i.vy * i.fy + i.vz * i.fz;
+    const vl = i.vx * lx + i.vy * ly + i.vz * lz;
+    const vu = i.vx * i.ux + i.vy * i.uy + i.vz * i.uz;
+    const speed = Math.hypot(i.vx, i.vy, i.vz);
     if (this.first) {
       this.lv = [vf, vl, vu];
       this.lastYaw = Math.atan2(-i.fx, -i.fz);
@@ -253,25 +254,25 @@ export class Animator {
       this.lastYaw = yaw;
       this.yawRate += (clamp(dy / dt, -9, 9) - this.yawRate) * damp(14, dt);
     }
-    const af = clamp(this.av[0]! / 260, -1, 1),
-      al = clamp(this.av[1]! / 260, -1, 1),
-      run = clamp(vf / plan.cruise, -0.6, 1.7),
-      sp = clamp(speed / plan.cruise, 0, 1.6);
+    const af = clamp(this.av[0]! / 260, -1, 1);
+    const al = clamp(this.av[1]! / 260, -1, 1);
+    const run = clamp(vf / plan.cruise, -0.6, 1.7);
+    const sp = clamp(speed / plan.cruise, 0, 1.6);
 
     // ---- hedef kanallar ----
     tg.fill(0);
-    let shake = 0,
-      pump = 0.35,
-      pumpHz = 1.1,
-      antBusy = 0.5,
-      buzz = 0,
-      waggle = 0,
-      scrab = 0,
-      waveL = 0,
-      rub = 0,
-      curlLegs = 0,
-      raiseFront = 0,
-      flail = 0;
+    let shake = 0;
+    let pump = 0.35;
+    let pumpHz = 1.1;
+    let antBusy = 0.5;
+    let buzz = 0;
+    let waggle = 0;
+    let scrab = 0;
+    let waveL = 0;
+    let rub = 0;
+    let curlLegs = 0;
+    let raiseFront = 0;
+    let flail = 0;
     tg[Ch.antE] = 0;
     tg[Ch.antS] = 0;
     if (fly) {
@@ -399,8 +400,8 @@ export class Animator {
         antBusy = 0.2;
         break;
       case Act.sting: {
-        const w = smooth(0, 0.12, at) * smooth(0.62, 0.36, at),
-          hit = smooth(0.1, 0.2, at) * smooth(0.5, 0.32, at);
+        const w = smooth(0, 0.12, at) * smooth(0.62, 0.36, at);
+        const hit = smooth(0.1, 0.2, at) * smooth(0.5, 0.32, at);
         tg[Ch.abdC] = -0.4 * w;
         tg[Ch.abdP] = -0.42 * w;
         tg[Ch.pitch] = lerp(tg[Ch.pitch]!, -0.62, w);
@@ -556,44 +557,44 @@ export class Animator {
       this.first = false;
     } else
       for (let k = 0; k < Ch.count; k++) {
-        const w = RATE[k]!,
-          e = c[k]! - tg[k]!,
-          d = Math.exp(-w * dt),
-          j = (this.v[k]! + w * e) * dt;
+        const w = RATE[k]!;
+        const e = c[k]! - tg[k]!;
+        const d = Math.exp(-w * dt);
+        const j = (this.v[k]! + w * e) * dt;
         this.v[k] = (this.v[k]! - w * j) * d;
         c[k] = tg[k]! + (e + j) * d;
       }
 
     // ---- kök duruşu ----
-    const hov = fly ? 1 - smooth(0.05, 0.5, sp) : 0,
-      h = hoverRoot(T),
-      wg = waggle * Math.sin(T * TAU * 13),
-      jit = shake ? Math.sin(T * 211) * shake : 0;
-    const rx = c[Ch.roll]! + hov * h[3] + (flail ? flail * 0.5 * vn(T * 5, 2) : 0),
-      ry = c[Ch.yaw]! + hov * h[4] + wg * 0.17 + (flail ? flail * 0.6 * vn(T * 4.3, 5) : 0),
-      rz = c[Ch.pitch]! + hov * (h[5] + 0.27) + (flail ? flail * 0.45 * vn(T * 5.7, 8) : 0) + jit * 0.5;
-    const gs = walk ? smooth(0.2, 1.5, speed) : 0,
-      ph = this.gait * TAU;
-    const ox = hov * h[0],
-      oy =
-        hov * h[1] +
-        c[Ch.lift]! * (walk || i.mode === Mode.cling || i.mode === Mode.down || i.mode === Mode.dead ? 1 : 0) +
-        gs * 0.018 * Math.sin(2 * ph) +
-        jit,
-      oz = hov * h[2] + c[Ch.side]! + wg * 0.07 + gs * 0.03 * Math.sin(ph);
-    const q0 = qBasis(-i.fx, -i.fy, -i.fz, i.ux, i.uy, i.uz, lx, ly, lz),
-      qr = qMul(q0, qEuler(rx, ry + gs * 0.05 * Math.sin(ph + 0.6), rz)),
-      o3 = qRot(q0, ox * S, oy * S, oz * S);
-    const px = i.x + i.sx + o3[0]!,
-      py = i.y + i.sy + o3[1]!,
-      pz = i.z + i.sz + o3[2]!;
+    const hov = fly ? 1 - smooth(0.05, 0.5, sp) : 0;
+    const h = hoverRoot(T);
+    const wg = waggle * Math.sin(T * TAU * 13);
+    const jit = shake ? Math.sin(T * 211) * shake : 0;
+    const rx = c[Ch.roll]! + hov * h[3] + (flail ? flail * 0.5 * vn(T * 5, 2) : 0);
+    const ry = c[Ch.yaw]! + hov * h[4] + wg * 0.17 + (flail ? flail * 0.6 * vn(T * 4.3, 5) : 0);
+    const rz = c[Ch.pitch]! + hov * (h[5] + 0.27) + (flail ? flail * 0.45 * vn(T * 5.7, 8) : 0) + jit * 0.5;
+    const gs = walk ? smooth(0.2, 1.5, speed) : 0;
+    const ph = this.gait * TAU;
+    const ox = hov * h[0];
+    const oy =
+      hov * h[1] +
+      c[Ch.lift]! * (walk || i.mode === Mode.cling || i.mode === Mode.down || i.mode === Mode.dead ? 1 : 0) +
+      gs * 0.018 * Math.sin(2 * ph) +
+      jit;
+    const oz = hov * h[2] + c[Ch.side]! + wg * 0.07 + gs * 0.03 * Math.sin(ph);
+    const q0 = qBasis(-i.fx, -i.fy, -i.fz, i.ux, i.uy, i.uz, lx, ly, lz);
+    const qr = qMul(q0, qEuler(rx, ry + gs * 0.05 * Math.sin(ph + 0.6), rz));
+    const o3 = qRot(q0, ox * S, oy * S, oz * S);
+    const px = i.x + i.sx + o3[0]!;
+    const py = i.y + i.sy + o3[1]!;
+    const pz = i.z + i.sz + o3[2]!;
     this.rootMat(qr, px - cx, py - cy, pz - cz);
 
     // ---- gövde kemikleri ----
     const P = this.pose;
     P.reset();
-    const abd = this.abdLag,
-      k1 = damp(10, dt);
+    const abd = this.abdLag;
+    const k1 = damp(10, dt);
     abd[0]! += (clamp(-this.yawRate * 0.055, -0.3, 0.3) - abd[0]!) * k1;
     abd[1]! += (clamp(this.av[2]! / 1500, -0.16, 0.16) + clamp(af * 0.1, -0.1, 0.1) - abd[1]!) * k1;
     const br = Math.sin(T * TAU * pumpHz) * pump;
@@ -624,8 +625,8 @@ export class Animator {
     );
     P.rot(BONE.mandL, qEuler(-0.42 * c[Ch.mand]!, 0, 0));
     P.rot(BONE.mandR, qEuler(0.42 * c[Ch.mand]!, 0, 0));
-    const pb = c[Ch.prob]!,
-      lick = pb * 0.09 * Math.sin(T * 15);
+    const pb = c[Ch.prob]!;
+    const lick = pb * 0.09 * Math.sin(T * 15);
     P.rot(BONE.prob, qEuler(0, 0, -0.5 * pb));
     P.rot(BONE.prob + 1, qEuler(0, 0, -0.72 * pb + lick));
     P.rot(BONE.prob + 2, qEuler(0, 0, -0.5 * pb - lick));
@@ -652,11 +653,11 @@ export class Animator {
     if (this.planted && walk && ground) this.measureSlip(data, off, cx, cy, cz);
 
     // ---- kanatlar ve parametreler ----
-    const hz = plan.wingHz * (fly ? 0.92 + 0.16 * sp + 0.1 * Math.max(0, af) : A === Act.fan ? 1.15 : 1.4),
-      wingOn = fly || A === Act.fan ? 1 : buzz;
+    const hz = plan.wingHz * (fly ? 0.92 + 0.16 * sp + 0.1 * Math.max(0, af) : A === Act.fan ? 1.15 : 1.4);
+    const wingOn = fly || A === Act.fan ? 1 : buzz;
     this.phase = (this.phase + TAU * hz * dt) % TAU;
-    const asym = clamp(-this.yawRate * 0.05 - c[Ch.roll]! * 0.05, -0.22, 0.22),
-      prm = off + ROW.params * 4;
+    const asym = clamp(-this.yawRate * 0.05 - c[Ch.roll]! * 0.05, -0.22, 0.22);
+    const prm = off + ROW.params * 4;
     const set = (k: number, a: number, b: number, d: number, e: number) => {
       const o = prm + k * 4;
       data[o] = a;
@@ -670,8 +671,8 @@ export class Animator {
     set(PARAM.air, clamp(vf * k2, -0.4, 1.1), clamp(-vu * k2, -0.6, 0.6), clamp(-vl * k2, -0.6, 0.6), i.inside);
     set(PARAM.dust, i.pollenColor[0], i.pollenColor[1], i.pollenColor[2], clamp(i.dust));
     set(PARAM.tint, i.tint[0], i.tint[1], i.tint[2], i.hurt);
-    const fold = clamp(c[Ch.fold]! + (buzz && !fly ? 0.05 * Math.sin(T * 9) * buzz : 0)),
-      amp = fly || A === Act.fan ? c[Ch.amp]! : 0.2 + 0.4 * wingOn;
+    const fold = clamp(c[Ch.fold]! + (buzz && !fly ? 0.05 * Math.sin(T * 9) * buzz : 0));
+    const amp = fly || A === Act.fan ? c[Ch.amp]! : 0.2 + 0.4 * wingOn;
     set(
       PARAM.wing,
       this.phase,
@@ -687,8 +688,8 @@ export class Animator {
   }
 
   private rootMat(q: ArrayLike<number>, x: number, y: number, z: number) {
-    const m = this.root,
-      [a, b, c, d] = [q[0]!, q[1]!, q[2]!, q[3]!];
+    const m = this.root;
+    const [a, b, c, d] = [q[0]!, q[1]!, q[2]!, q[3]!];
     m[0] = 1 - 2 * (b * b + c * c);
     m[1] = 2 * (a * b + c * d);
     m[2] = 2 * (a * c - b * d);
@@ -707,20 +708,20 @@ export class Animator {
 
   /** Yaylı antenler: baş ivmesiyle savrulur, yürürken yeri yoklar. */
   private antennae(P: Pose, T: number, dt: number, busy: number, wave: number, af: number, sp: number) {
-    const a = this.ant,
-      c = this.c;
+    const a = this.ant;
+    const c = this.c;
     for (let k = 0; k < 2; k++) {
-      const s = k ? -1 : 1,
-        o = k * 6,
-        tap = busy * 0.2,
-        grab = wave * smooth(0.1, 0.5, Math.sin(T * 2.6 + k * Math.PI));
-      const e = c[Ch.antE]! + tap * vn(T * (1.3 + busy * 0.9), k * 7 + 1) + 0.7 * grab,
-        w = c[Ch.antS]! + 0.08 + tap * 0.9 * vn(T * (1.1 + busy * 0.7), k * 7 + 3) - 0.15 * grab,
-        u = c[Ch.antC]! + tap * 1.3 * vn(T * (1.9 + busy), k * 7 + 5) + 0.35 * grab + 0.1 * sp;
+      const s = k ? -1 : 1;
+      const o = k * 6;
+      const tap = busy * 0.2;
+      const grab = wave * smooth(0.1, 0.5, Math.sin(T * 2.6 + k * Math.PI));
+      const e = c[Ch.antE]! + tap * vn(T * (1.3 + busy * 0.9), k * 7 + 1) + 0.7 * grab;
+      const w = c[Ch.antS]! + 0.08 + tap * 0.9 * vn(T * (1.1 + busy * 0.7), k * 7 + 3) - 0.15 * grab;
+      const u = c[Ch.antC]! + tap * 1.3 * vn(T * (1.9 + busy), k * 7 + 5) + 0.35 * grab + 0.1 * sp;
       const push = [-af * 0.5, 0, -af * 0.7];
       [e + push[0]!, w, u + push[2]!].forEach((t, j) => {
-        const x = o + j,
-          v = o + j + 3;
+        const x = o + j;
+        const v = o + j + 3;
         if (j < 3) {
           a[v]! += ((t - a[x]!) * 520 - a[v]! * 24) * dt;
           a[x]! += a[v]! * dt;
@@ -756,22 +757,22 @@ export class Animator {
       sp: number;
     },
   ) {
-    const { c, plan, feet } = this,
-      S = plan.scale,
-      inv: Quat = [-qr[0], -qr[1], -qr[2], qr[3]],
-      g = this.g,
-      lag = this.legLag,
-      reach = c[Ch.reach]!,
-      tuck = c[Ch.tuck]!;
+    const { c, plan, feet } = this;
+    const S = plan.scale;
+    const inv: Quat = [-qr[0], -qr[1], -qr[2], qr[3]];
+    const g = this.g;
+    const lag = this.legLag;
+    const reach = c[Ch.reach]!;
+    const tuck = c[Ch.tuck]!;
     // Havada bacaklar hava direnciyle geriye savrulur (az sönümlü yay).
-    const tz = clamp(o.vf / plan.cruise, -0.5, 1.5) * 0.36,
-      tx = clamp(o.vl / plan.cruise, -1, 1) * 0.3;
+    const tz = clamp(o.vf / plan.cruise, -0.5, 1.5) * 0.36;
+    const tx = clamp(o.vl / plan.cruise, -1, 1) * 0.3;
     lag[2]! += ((tz - lag[0]!) * 150 - lag[2]! * 13) * dt;
     lag[0]! += lag[2]! * dt;
     lag[3]! += ((tx - lag[1]!) * 150 - lag[3]! * 13) * dt;
     lag[1]! += lag[3]! * dt;
-    const onGround = o.walk && ground,
-      gw = onGround ? c[Ch.ground]! : c[Ch.ground]! * 0.6;
+    const onGround = o.walk && ground;
+    const gw = onGround ? c[Ch.ground]! : c[Ch.ground]! * 0.6;
     if (!onGround) this.planted = false;
     else if (!this.planted) {
       this.planted = true;
@@ -788,24 +789,24 @@ export class Animator {
       }
     }
     // Üçlü yürüyüş: A = sol ön, sağ orta, sol arka; B = diğerleri.
-    const stance = plan.stride * 2 * S,
-      moving = o.speed > 0.15,
-      dpos = o.speed * dt;
+    const stance = plan.stride * 2 * S;
+    const moving = o.speed > 0.15;
+    const dpos = o.speed * dt;
     if (onGround) this.gait = (this.gait + dpos / (stance * 2)) % 1;
     for (let l = 0; l < 6; l++) {
-      const f = feet[l]!,
-        side = l < 3 ? 1 : -1,
-        pair = l % 3,
-        grpA = l === 0 || l === 4 || l === 2;
+      const f = feet[l]!;
+      const side = l < 3 ? 1 : -1;
+      const pair = l % 3;
+      const grpA = l === 0 || l === 4 || l === 2;
       let w = gw;
       if (onGround) {
-        const u = (this.gait + (grpA ? 0 : 0.5)) % 1,
-          swing = moving && u < 0.5;
+        const u = (this.gait + (grpA ? 0 : 0.5)) % 1;
+        const swing = moving && u < 0.5;
         if (f.t >= 1) {
           // yerde: ne zaman kalkacak?
           this.home(i, l, 0, 0, null);
-          const e = Math.hypot(g[0]! - f.x - i.sx, g[1]! - f.y - i.sy, g[2]! - f.z - i.sz),
-            others = feet.some((q, k) => k !== l && q.t < 1 && (k === 0 || k === 4 || k === 2) !== grpA);
+          const e = Math.hypot(g[0]! - f.x - i.sx, g[1]! - f.y - i.sy, g[2]! - f.z - i.sz);
+          const others = feet.some((q, k) => k !== l && q.t < 1 && (k === 0 || k === 4 || k === 2) !== grpA);
           if (
             this.stretch[l]! > 0.945 ||
             (swing && e > stance * 0.18 && u < 0.3) ||
@@ -828,8 +829,8 @@ export class Animator {
           f.tnx = g[3]!;
           f.tny = g[4]!;
           f.tnz = g[5]!;
-          const e = f.t * f.t * (3 - 2 * f.t),
-            hgt = Math.sin(f.t * Math.PI) * 0.3 * S;
+          const e = f.t * f.t * (3 - 2 * f.t);
+          const hgt = Math.sin(f.t * Math.PI) * 0.3 * S;
           f.x = lerp(f.fx, f.tx, e) + i.ux * hgt;
           f.y = lerp(f.fy, f.ty, e) + i.uy * hgt;
           f.z = lerp(f.fz, f.tz, e) + i.uz * hgt;
@@ -844,18 +845,18 @@ export class Animator {
         }
       }
       // ---- FK duruşu: asılı kalma, seyir, konma, savrulma ----
-      const tr = lag[0]! + 0.04 * vn(T * 1.3, l),
-        sx = -side * (0.05 * vn(T * 1.1, l + 9)) + lag[1]!,
-        F = o.flail,
-        n = (k: number) => F * vn(T * 5.5, l * 3 + k),
-        R = o.rub * Math.sin(T * 16 + (side > 0 ? 0 : Math.PI)),
-        curl = o.curl;
-      let cz = tr * [1.15, 1.0, 0.85][pair]! - reach * [0.95, 0.42, 0.1][pair]! + n(0) * 0.9,
-        cxr = sx - side * (reach * 0.35 + F * 0.3 * n(4)),
-        fz = tuck * [0.3, 0.16, 0.1][pair]! + n(1) * 0.7,
-        bz = tuck * [0.85, 0.42, 0.22][pair]! - reach * [0.7, 0.25, 0.1][pair]! + n(2) * 0.8,
-        sz = tuck * [0.5, 0.3, 0.2][pair]! + reach * -0.25,
-        uz = tuck * 0.2;
+      const tr = lag[0]! + 0.04 * vn(T * 1.3, l);
+      const sx = -side * (0.05 * vn(T * 1.1, l + 9)) + lag[1]!;
+      const F = o.flail;
+      const n = (k: number) => F * vn(T * 5.5, l * 3 + k);
+      const R = o.rub * Math.sin(T * 16 + (side > 0 ? 0 : Math.PI));
+      const curl = o.curl;
+      let cz = tr * [1.15, 1.0, 0.85][pair]! - reach * [0.95, 0.42, 0.1][pair]! + n(0) * 0.9;
+      let cxr = sx - side * (reach * 0.35 + F * 0.3 * n(4));
+      let fz = tuck * [0.3, 0.16, 0.1][pair]! + n(1) * 0.7;
+      let bz = tuck * [0.85, 0.42, 0.22][pair]! - reach * [0.7, 0.25, 0.1][pair]! + n(2) * 0.8;
+      let sz = tuck * [0.5, 0.3, 0.2][pair]! + reach * -0.25;
+      let uz = tuck * 0.2;
       if (o.rub) {
         if (pair === 2) {
           cxr += side * 0.32 * o.rub;
@@ -891,13 +892,13 @@ export class Animator {
       }
       // ---- IK ----
       if (w > 0.001) {
-        let wx = f.x + i.sx,
-          wy = f.y + i.sy,
-          wz = f.z + i.sz,
-          flat = f.t < 1 ? 0.4 : 1;
+        let wx = f.x + i.sx;
+        let wy = f.y + i.sy;
+        let wz = f.z + i.sz;
+        let flat = f.t < 1 ? 0.4 : 1;
         if (o.scrab && pair < 2) {
-          const s1 = Math.sin(T * 19 + l * 2.1) * o.scrab,
-            s2 = Math.max(0, Math.cos(T * 19 + l * 2.1)) * o.scrab;
+          const s1 = Math.sin(T * 19 + l * 2.1) * o.scrab;
+          const s2 = Math.max(0, Math.cos(T * 19 + l * 2.1)) * o.scrab;
           wx += (i.fx * s1 * 0.22 + i.ux * s2 * 0.14) * S;
           wy += (i.fy * s1 * 0.22 + i.uy * s2 * 0.14) * S;
           wz += (i.fz * s1 * 0.22 + i.uz * s2 * 0.14) * S;
@@ -907,9 +908,9 @@ export class Animator {
         const nn = qRot(inv, f.nx, f.ny, f.nz);
         if (o.waveL && pair === 0) {
           // ön bacakla anten temizliği: antenin kökünden ucuna süpürür
-          const cyc = Math.sin(T * 2.6 + (side > 0 ? 0 : Math.PI)),
-            k = o.waveL * smooth(0.05, 0.45, cyc),
-            st = 0.5 + 0.5 * Math.sin(T * 9);
+          const cyc = Math.sin(T * 2.6 + (side > 0 ? 0 : Math.PI));
+          const k = o.waveL * smooth(0.05, 0.45, cyc);
+          const st = 0.5 + 0.5 * Math.sin(T * 9);
           b = [
             lerp(b[0]!, -1.12 - 0.42 * st, k),
             lerp(b[1]!, 0.1 - 0.3 * st, k),
@@ -927,19 +928,19 @@ export class Animator {
   }
   /** Ayağın ev konumunu (isteğe bağlı kaydırmayla) hesaplar; ground verilirse yüzeye izdüşürür. Sonuç g'de. */
   private home(i: AnimInput, l: number, dx: number, dz: number, ground: Ground | null, dy = 0) {
-    const h = this.plan.homes[l % 3]!,
-      S = this.plan.scale,
-      s = l < 3 ? 1 : -1,
-      lx = i.uy * i.fz - i.uz * i.fy,
-      ly = i.uz * i.fx - i.ux * i.fz,
-      lz = i.ux * i.fy - i.uy * i.fx,
-      a = -h[0] * S,
-      b = h[1] * S,
-      c = h[2] * s * S,
-      g = this.g;
-    const x = i.x + i.sx + i.fx * a + i.ux * b + lx * c + dx,
-      y = i.y + i.sy + i.fy * a + i.uy * b + ly * c + dy,
-      z = i.z + i.sz + i.fz * a + i.uz * b + lz * c + dz;
+    const h = this.plan.homes[l % 3]!;
+    const S = this.plan.scale;
+    const s = l < 3 ? 1 : -1;
+    const lx = i.uy * i.fz - i.uz * i.fy;
+    const ly = i.uz * i.fx - i.ux * i.fz;
+    const lz = i.ux * i.fy - i.uy * i.fx;
+    const a = -h[0] * S;
+    const b = h[1] * S;
+    const c = h[2] * s * S;
+    const g = this.g;
+    const x = i.x + i.sx + i.fx * a + i.ux * b + lx * c + dx;
+    const y = i.y + i.sy + i.fy * a + i.uy * b + ly * c + dy;
+    const z = i.z + i.sz + i.fz * a + i.uz * b + lz * c + dz;
     if (ground) ground(x, y, z, g);
     else {
       g[0] = x;
@@ -954,9 +955,9 @@ export class Animator {
     for (let l = 0; l < 6; l++) {
       const f = this.feet[l]!;
       if (f.t < 1) continue;
-      const J = this.sk.legs[l]![5]!,
-        o = off + legBone(l, 4) * 12,
-        p = [0, 0, 0];
+      const J = this.sk.legs[l]![5]!;
+      const o = off + legBone(l, 4) * 12;
+      const p = [0, 0, 0];
       for (let r = 0; r < 3; r++)
         p[r] = d[o + r * 4]! * J[0]! + d[o + r * 4 + 1]! * J[1]! + d[o + r * 4 + 2]! * J[2]! + d[o + r * 4 + 3]!;
       this.slip = Math.max(this.slip, Math.hypot(p[0]! + cx - f.x, p[1]! + cy - f.y, p[2]! + cz - f.z));

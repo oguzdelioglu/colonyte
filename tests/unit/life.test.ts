@@ -1,17 +1,18 @@
 // Tam ömür: bir oyuncu kozadan yaşlılık ölümüne kadar 168+ dakikalık ömrünü hızlandırılmış gerçek döngüde yaşar.
-import test from 'node:test';
+
 import assert from 'node:assert/strict';
-import { Player, run, world } from './helpers.ts';
+import test from 'node:test';
 import type { Role } from '../../server/bots.ts';
-import { BEE_DAY_S, Btn, JOBS, LIFE_DAYS } from '../../shared/constants.ts';
 import { Mode } from '../../shared/actions.ts';
+import { BEE_DAY_S, Btn, JOBS, LIFE_DAYS } from '../../shared/constants.ts';
+import { Player, run, world } from './helpers.ts';
 
 test('kozadan yaşlılığa tam bir ömür', () => {
   const g = world({ season: 0.55, day: 0.3, bees: 8 });
   g.sky.force = null;
-  const p = new Player(g).join({ name: 'Ömür' }),
-    e = p.ent,
-    marks: string[] = [];
+  const p = new Player(g).join({ name: 'Ömür' });
+  const e = p.ent;
+  const marks: string[] = [];
   p.input.btn = Btn.use;
   run(g, 9, [p], () => e.body.mode === Mode.walk);
   let role: Role | '' = '';

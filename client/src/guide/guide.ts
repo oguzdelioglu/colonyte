@@ -1,9 +1,9 @@
 // Rehberin küçük betiği: arama, içindekiler vurgusu ve telefonda bölüm listesi. Betik olmadan da sayfa eksiksiz okunur.
-const $ = <E extends Element>(q: string) => document.querySelector<E>(q)!,
-  toc = $<HTMLElement>('#toc'),
-  tb = $<HTMLButtonElement>('.toc-b'),
-  q = $<HTMLInputElement>('#q'),
-  hits = $<HTMLUListElement>('#hits');
+const $ = <E extends Element>(q: string) => document.querySelector<E>(q)!;
+const toc = $<HTMLElement>('#toc');
+const tb = $<HTMLButtonElement>('.toc-b');
+const q = $<HTMLInputElement>('#q');
+const hits = $<HTMLUListElement>('#hits');
 /** Türkçe harfler ve büyük küçük farkı aramayı bozmaz. */
 const plain = (s: string) =>
   s
@@ -13,10 +13,10 @@ const plain = (s: string) =>
     .replaceAll('\u0131', 'i');
 
 // ---- içindekiler ----
-const links = new Map([...toc.querySelectorAll('a')].map((a) => [a.hash.slice(1), a])),
-  secs = [...document.querySelectorAll<HTMLElement>('main>section')],
-  label = tb.querySelector('span')!,
-  title = label.textContent!;
+const links = new Map([...toc.querySelectorAll('a')].map((a) => [a.hash.slice(1), a]));
+const secs = [...document.querySelectorAll<HTMLElement>('main>section')];
+const label = tb.querySelector('span')!;
+const title = label.textContent!;
 let now = '';
 /** The section a link just led to. It stays marked until the reader scrolls: near the end of the page it may never reach the top. */
 let pin = '';
@@ -58,16 +58,16 @@ addEventListener(
   { passive: true },
 );
 const hold = () => {
-    const id = decodeURIComponent(location.hash.slice(1));
-    pin = links.has(id) ? id : '';
+  const id = decodeURIComponent(location.hash.slice(1));
+  pin = links.has(id) ? id : '';
+  spy();
+};
+const free = () => {
+  if (pin) {
+    pin = '';
     spy();
-  },
-  free = () => {
-    if (pin) {
-      pin = '';
-      spy();
-    }
-  };
+  }
+};
 addEventListener('hashchange', hold);
 toc.addEventListener('click', (e) => {
   const a = (e.target as Element).closest('a');
@@ -113,9 +113,9 @@ interface Entry {
   find: string;
   top: boolean;
 }
-let index: Entry[] | null = null,
-  sel = -1,
-  found: Entry[] = [];
+let index: Entry[] | null = null;
+let sel = -1;
+let found: Entry[] = [];
 const build = (): Entry[] =>
   secs.flatMap((s) => {
     const sec = s.querySelector('h2')!.textContent!;
@@ -124,13 +124,13 @@ const build = (): Entry[] =>
         (e) => !(e.matches('h3,p,li') && e.closest('.beast,.zones article,details') && !e.matches('.beast,article')),
       )
       .map((el) => {
-        const h = el.querySelector('th,summary,h3,b,[role=rowheader]') ?? el,
-          head = (el.matches('h2,h3') ? el : h).textContent!.trim(),
-          text = el.innerText.replace(/\s+/g, ' ').trim();
+        const h = el.querySelector('th,summary,h3,b,[role=rowheader]') ?? el;
+        const head = (el.matches('h2,h3') ? el : h).textContent!.trim();
+        const text = el.innerText.replace(/\s+/g, ' ').trim();
         return {
           el,
           sec,
-          head: head.length > 60 ? head.slice(0, 58) + '…' : head,
+          head: head.length > 60 ? `${head.slice(0, 58)}…` : head,
           text,
           find: plain(text),
           top: el.matches('h2,h3') || h !== el,
@@ -166,14 +166,14 @@ const search = () => {
   hits.replaceChildren(
     ...(found.length
       ? found.map((e, i) => {
-          const li = document.createElement('li'),
-            b = document.createElement('b'),
-            s = document.createElement('span');
+          const li = document.createElement('li');
+          const b = document.createElement('b');
+          const s = document.createElement('span');
           li.role = 'option';
           li.id = `hit${i}`;
           b.textContent = e.head;
           const rest = e.text.startsWith(e.head) ? e.text.slice(e.head.length).trim() : e.text;
-          s.textContent = e.el.matches('h2') ? '' : `${e.sec}${rest ? ' · ' + rest : ''}`;
+          s.textContent = e.el.matches('h2') ? '' : `${e.sec}${rest ? ` · ${rest}` : ''}`;
           li.append(b, s);
           li.addEventListener('mousedown', (ev) => {
             ev.preventDefault();

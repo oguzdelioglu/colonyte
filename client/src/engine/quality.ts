@@ -89,12 +89,12 @@ export function detectQuality(force?: string | null, lower = false): Quality {
   if (force === 'high') return { ...HIGH };
   if (force === 'mid') return { ...MID };
   if (force === 'low') return { ...LOW };
-  const r = caps.renderer.toLowerCase(),
-    touch = matchMedia('(pointer:coarse)').matches,
-    mem = (navigator as any).deviceMemory ?? 8;
+  const r = caps.renderer.toLowerCase();
+  const touch = matchMedia('(pointer:coarse)').matches;
+  const mem = (navigator as any).deviceMemory ?? 8;
   // iOS bütün aygıtlara 'Apple GPU' der; Dynamic Island'lı ekran boyları A16 ve sonrası, 820 ve üstü iPad demektir
-  const side = Math.min(screen.width, screen.height),
-    apple = /^apple gpu/.test(r) && ([393, 402, 420, 430, 440].includes(side) || side >= 820);
+  const side = Math.min(screen.width, screen.height);
+  const apple = /^apple gpu/.test(r) && ([393, 402, 420, 430, 440].includes(side) || side >= 820);
   if (touch)
     return apple || /a1[7-9]|a2\d|m\d|adreno \(tm\) [78]\d\d/.test(r)
       ? { ...MID, msaa: 2, grass: 0.4, heroHair: 14000 }

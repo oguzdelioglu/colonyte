@@ -4,11 +4,11 @@
 // Son verilen işler üst üste gelmez. Yakında yaralı bir arı ya da kovana saldıran bir eşek arısı varsa araya acil görev girer.
 import { Mode } from '../shared/actions.ts';
 import { Cell } from '../shared/comb.ts';
+import { type Job, jobForAge, Kind } from '../shared/constants.ts';
 import { ringAt } from '../shared/rings.ts';
+import { DUTY_RISK, REWARDS } from '../shared/rules.ts';
+import { AREAS, blooms, dewSpots, GROUNDS } from '../shared/wild.ts';
 import { HIVE, POND, Surf } from '../shared/world.ts';
-import { jobForAge, Kind, type Job } from '../shared/constants.ts';
-import { AREAS, GROUNDS, blooms, dewSpots } from '../shared/wild.ts';
-import { DUTY_RISK, REWARD, REWARDS } from '../shared/rules.ts';
 import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
 
@@ -109,15 +109,15 @@ const BEAST: Record<string, number> = {
   grub: Kind.grub,
 };
 const HUNTS: [string, number][] = [
-    ['prey', 1],
-    ['prey', 1],
-    ['bite', 3],
-    ['visit', 1],
-    ['grub', 1],
-    ['loot', 3],
-    ['dragonfly', 3],
-  ],
-  JOBS = Object.keys(POOL) as Job[];
+  ['prey', 1],
+  ['prey', 1],
+  ['bite', 3],
+  ['visit', 1],
+  ['grub', 1],
+  ['loot', 3],
+  ['dragonfly', 3],
+];
+const JOBS = Object.keys(POOL) as Job[];
 export const riskOf = (k: string, zone?: number): 1 | 2 | 3 =>
   zone !== undefined && (k === 'field' || k === 'trip' || k === 'visit')
     ? k === 'trip'
@@ -152,9 +152,9 @@ function place(g: Game, z: number): At {
   return [p[0], z === 6 ? POND.level + 12 : W.height(p[0], p[1]) + p[2], p[1], p[3]];
 }
 
-const lessons = (e: Ent) => (e.isHornet ? HORNET : BEE),
-  base = (e: Ent) => (e.isHornet ? HORNET_STEP : 0),
-  bit = (e: Ent) => (e.isHornet ? 2 : 1);
+const lessons = (e: Ent) => (e.isHornet ? HORNET : BEE);
+const base = (e: Ent) => (e.isHornet ? HORNET_STEP : 0);
+const bit = (e: Ent) => (e.isHornet ? 2 : 1);
 /** Etkin dersin sırası; ders değilse -1. */
 const index = (e: Ent, d: Duty) => {
   const i = d.step - base(e);
@@ -177,8 +177,8 @@ const dancers = (g: Game, e: Ent) =>
 
 /** Görev şu an yapılabilir mi. */
 export function possible(g: Game, e: Ent, k: string): boolean {
-  const C = g.colony,
-    S = g.sky;
+  const C = g.colony;
+  const S = g.sky;
   switch (k) {
     case 'ask':
       return e.energy < 92;
@@ -276,8 +276,8 @@ function aim(g: Game, d: Duty, e: Ent) {
       d.at = d.n >= 2 ? ([...g.world.gate(30), 26] as At) : place(g, d.zone!);
       return;
     case 'dew': {
-      const D = dewSpots(g.world),
-        q = D.reduce((p, c) => (e.dist2(c) < e.dist2(p) ? c : p), D[0]!);
+      const D = dewSpots(g.world);
+      const q = D.reduce((p, c) => (e.dist2(c) < e.dist2(p) ? c : p), D[0]!);
       d.at = [q.x, q.y, q.z, 9];
       return;
     }
@@ -317,8 +317,8 @@ export function firstDuty(g: Game, e: Ent) {
       : { k: 'emerge', goal: 1, n: 0, job: '', step: PLAIN };
 }
 export function nextDuty(g: Game, e: Ent) {
-  const d = e.duty,
-    i = d ? index(e, d) : -1;
+  const d = e.duty;
+  const i = d ? index(e, d) : -1;
   give(g, e, i >= 0 ? i + 1 : (d?.next ?? lessons(e).length), d?.k);
 }
 /** Kaydı onarır: acil görev kaydedilmez, ders sırası değiştiyse aynı ders yeni yerinden sürer. */
@@ -326,8 +326,8 @@ export function adopt(e: Ent) {
   let d = e.duty;
   if (d && d.who !== undefined) d = d.back ?? null;
   if (d) {
-    const i = index(e, d),
-      L = lessons(e);
+    const i = index(e, d);
+    const L = lessons(e);
     if (i >= 0 && L[i]![0] !== d.k) {
       const j = L.findIndex((s) => s[0] === d!.k);
       if (j >= 0) d = { ...lesson(e, j), n: Math.min(d.n, L[j]![1]) };
@@ -354,19 +354,19 @@ function give(g: Game, e: Ent, from: number, prev?: string) {
   send(g, e);
 }
 function make(g: Game, e: Ent, k: string, goal: number, job: Job | '' = ''): Duty {
-  const r = g.rng,
-    d: Duty = { k, goal, n: 0, job, step: PLAIN };
+  const r = g.rng;
+  const d: Duty = { k, goal, n: 0, job, step: PLAIN };
   if (k === 'field' || k === 'trip') {
-    const L = fields(g),
-      q = L.filter((z) => z !== e.lastZone);
+    const L = fields(g);
+    const q = L.filter((z) => z !== e.lastZone);
     d.zone = e.lastZone = r.pick(q.length ? q : L);
   }
   if (k === 'visit') {
-    const q = e.isHornet ? [8, 0, 4, 2, 7] : e.age < 12 ? [0, 4, 1, 2] : [0, 1, 2, 3, 4, 5, 6, 7],
-      far = q.filter((z) => {
-        const a = place(g, z);
-        return z !== e.lastZone && Math.hypot(a[0] - e.body.x, a[2] - e.body.z) > a[3] + 60;
-      });
+    const q = e.isHornet ? [8, 0, 4, 2, 7] : e.age < 12 ? [0, 4, 1, 2] : [0, 1, 2, 3, 4, 5, 6, 7];
+    const far = q.filter((z) => {
+      const a = place(g, z);
+      return z !== e.lastZone && Math.hypot(a[0] - e.body.x, a[2] - e.body.z) > a[3] + 60;
+    });
     d.zone = e.lastZone = r.pick(far.length ? far : q);
   }
   d.risk = riskOf(k, d.zone);
@@ -376,23 +376,23 @@ const remember = (e: Ent, k: string) => {
   e.past = [k, ...e.past.filter((x) => x !== k)].slice(0, 6);
 };
 function plain(g: Game, e: Ent, prev = ''): Duty {
-  const r = g.rng,
-    mk = (k: string, goal: number, job: Job | '' = ''): Duty => {
-      remember(e, k);
-      return make(g, e, k, goal, job);
-    };
+  const r = g.rng;
+  const mk = (k: string, goal: number, job: Job | '' = ''): Duty => {
+    remember(e, k);
+    return make(g, e, k, goal, job);
+  };
   if (e.isHornet) {
     if (e.prey > 0) return mk('nestfood', 1);
-    const q = HUNTS.filter((x) => x[0] !== prev && x[0] !== e.past[0] && possible(g, e, x[0])),
-      x = r.pick(q.length ? q : HUNTS.slice(0, 1));
+    const q = HUNTS.filter((x) => x[0] !== prev && x[0] !== e.past[0] && possible(g, e, x[0]));
+    const x = r.pick(q.length ? q : HUNTS.slice(0, 1));
     return mk(x[0], x[1]);
   }
   // yaşa uygun iş çoğunlukta; koloninin ihtiyacı ve çeşitlilik araya girer
-  const C = g.colony,
-    a = e.age,
-    out = outdoors(g),
-    own: Job = jobForAge(a),
-    u = r.next();
+  const C = g.colony;
+  const a = e.age;
+  const out = outdoors(g);
+  const own: Job = jobForAge(a);
+  const u = r.next();
   let job = own;
   if (u > 0.78) job = r.pick(JOBS);
   else if (u > 0.52)
@@ -422,13 +422,13 @@ function plain(g: Game, e: Ent, prev = ''): Duty {
 export function offer(g: Game, e: Ent) {
   const c = e.duty;
   if (!c || !e.client || c.step !== PLAIN || c.who !== undefined || c.k === 'nestfood' || c.k === 'emerge') return;
-  const r = g.rng,
-    L: Duty[] = [c],
-    bad = (k: string) => L.some((d) => d.k === k) || e.past.slice(0, 2).includes(k) || !possible(g, e, k),
-    all: [string, number, Job | ''][] = e.isHornet
-      ? HUNTS.map((h) => [h[0], h[1], ''])
-      : [...JOBS.flatMap((j) => POOL[j].map((x) => [x[0], x[1], j] as [string, number, Job])), ...DEADLY],
-    zone = e.lastZone;
+  const r = g.rng;
+  const L: Duty[] = [c];
+  const bad = (k: string) => L.some((d) => d.k === k) || e.past.slice(0, 2).includes(k) || !possible(g, e, k);
+  const all: [string, number, Job | ''][] = e.isHornet
+    ? HUNTS.map((h) => [h[0], h[1], ''])
+    : [...JOBS.flatMap((j) => POOL[j].map((x) => [x[0], x[1], j] as [string, number, Job])), ...DEADLY];
+  const zone = e.lastZone;
   for (const tier of [...[1, 2, 3].filter((t) => t !== (c.risk ?? 1)), 0])
     for (let k = 0; k < 14 && L.length < 3; k++) {
       const q = r.pick(all);
@@ -461,8 +461,8 @@ export function offer(g: Game, e: Ent) {
 }
 /** Oyuncunun seçtiği iş. Biraz ilerlemiş görev de değiştirilebilir. */
 export function take(g: Game, e: Ent, i: number) {
-  const d = e.offers[i],
-    c = e.duty;
+  const d = e.offers[i];
+  const c = e.duty;
   if (!d || !c || g.time > e.offerT + 2 || !e.up || c.who !== undefined) return false;
   e.offers = [];
   if (d === c) return true;
@@ -496,12 +496,12 @@ export function send(g: Game, e: Ent) {
 /** Görev biter: ödül, bildirim ve sıradaki iş. */
 function finish(g: Game, e: Ent, d: Duty) {
   e.stat.duty = (e.stat.duty ?? 0) + 1;
-  const w = REWARDS[d.risk ?? 1],
-    serial = d.step === PLAIN && d.k !== 'emerge';
+  const w = REWARDS[d.risk ?? 1];
+  const serial = d.step === PLAIN && d.k !== 'emerge';
   if (serial) e.streak = Math.min(STREAK, e.streak + 1);
-  const m = 1 + 0.1 * Math.max(0, e.streak - 1),
-    xp = d.job ? Math.round(w.xp * m) : 0,
-    en = Math.min(Math.round(w.energy * m), 100 - e.energy);
+  const m = 1 + 0.1 * Math.max(0, e.streak - 1);
+  const xp = d.job ? Math.round(w.xp * m) : 0;
+  const en = Math.min(Math.round(w.energy * m), 100 - e.energy);
   e.energy += en;
   if (e.hp > 0) e.hp = Math.min(100, e.hp + w.hp);
   e.client?.event({
@@ -559,12 +559,12 @@ export function progress(g: Game, e: Ent, k: string, v: number) {
     if (b && b.k === k) b.n = Math.min(b.goal, b.n + v);
     return;
   }
-  const L = lessons(e),
-    at = index(e, d),
-    hit = (s: Lesson) => s[0] === k || s[3] === k;
+  const L = lessons(e);
+  const at = index(e, d);
+  const hit = (s: Lesson) => s[0] === k || s[3] === k;
   if (!(at >= 0 ? hit(L[at]!) : d.k === k)) {
-    const from = at >= 0 ? at + 1 : (d.next ?? L.length),
-      j = k === 'sap' ? -1 : L.findIndex((s, i) => i >= from && hit(s));
+    const from = at >= 0 ? at + 1 : (d.next ?? L.length);
+    const j = k === 'sap' ? -1 : L.findIndex((s, i) => i >= from && hit(s));
     if (j < 0) return;
     d = e.duty = lesson(e, j);
   }
@@ -575,8 +575,8 @@ export function progress(g: Game, e: Ent, k: string, v: number) {
 }
 /** Sefer: bölgeye var, orada yük topla, kovana dön. */
 function trip(g: Game, e: Ent, d: Duty, k: string, v: number) {
-  const s = Math.floor(d.n + 1e-6),
-    was = d.n;
+  const s = Math.floor(d.n + 1e-6);
+  const was = d.n;
   if (s === 0 && k === 'arrive') d.n = 1;
   else if (s === 1 && (k === 'sip' || k === 'gather') && g.world.zone(e.body.x, e.body.z) === d.zone)
     d.n = Math.min(2, d.n + v / 4);
@@ -596,8 +596,8 @@ export function unique(g: Game, e: Ent, k: string, id: number) {
 }
 /** Her tikte: halkadan ya da keşif bölgesinden geçiş. */
 export function reach(g: Game, e: Ent) {
-  const d = e.duty,
-    a = d?.at;
+  const d = e.duty;
+  const a = d?.at;
   if (!d || !a || !e.up) return;
   const k = d.k;
   if (k === 'trip') {
@@ -652,9 +652,9 @@ export function force(g: Game, e: Ent, k: string) {
     send(g, e);
     return;
   }
-  const j = JOBS.find((q) => POOL[q].some((x) => x[0] === k)),
-    l = BEE.findIndex((s) => s[0] === k),
-    x = j ? POOL[j].find((q) => q[0] === k)! : HUNTS.find((q) => q[0] === k);
+  const j = JOBS.find((q) => POOL[q].some((x) => x[0] === k));
+  const l = BEE.findIndex((s) => s[0] === k);
+  const x = j ? POOL[j].find((q) => q[0] === k)! : HUNTS.find((q) => q[0] === k);
   e.duty = x
     ? { ...make(g, e, k, x[1], j ?? ''), ...(k === 'visit' ? { zone: 4 } : {}) }
     : l >= 0 && !e.isHornet
@@ -696,11 +696,11 @@ export function call(g: Game, e: Ent, k: 'defend' | 'rescue', o: Ent, ttl: numbe
 function urgent(g: Game, e: Ent, d: Duty) {
   const o = g.byId.get(d.who!);
   d.ttl = (d.ttl ?? 0) - 1;
-  const gone = !o || o.gone || !o.alive,
-    over =
-      d.k === 'rescue'
-        ? gone || o!.hp > 0
-        : gone || !o!.up || o!.inside > 0.5 || Math.hypot(o!.body.x - HIVE.x, o!.body.z - HIVE.z) > 420;
+  const gone = !o || o.gone || !o.alive;
+  const over =
+    d.k === 'rescue'
+      ? gone || o!.hp > 0
+      : gone || !o!.up || o!.inside > 0.5 || Math.hypot(o!.body.x - HIVE.x, o!.body.z - HIVE.z) > 420;
   if (over || d.ttl <= 0) {
     if (d.n > 0) finish(g, e, d);
     else {
@@ -783,8 +783,8 @@ export function review(g: Game, e: Ent) {
     e.wait = 0;
     return;
   }
-  const S = g.sky,
-    rain = S.rain >= 0.3 && S.night < 0.6 && S.temp > 10 && S.cal.season < 2.9;
+  const S = g.sky;
+  const rain = S.rain >= 0.3 && S.night < 0.6 && S.temp > 10 && S.cal.season < 2.9;
   if (++e.wait < (rain ? 75 : 12)) return;
   e.wait = 0;
   const i = index(e, d);

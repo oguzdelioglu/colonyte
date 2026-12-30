@@ -11,10 +11,10 @@ setTimeout(() => {
   process.exit(2);
 }, 110000).unref();
 mkdirSync('.shots', { recursive: true });
-const [S, b] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor(1.35, 0.4)) }), launch(true)]),
-  all: string[][] = [];
-let failed = 0,
-  last = Date.now();
+const [S, b] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor(1.35, 0.4)) }), launch(true)]);
+const all: string[][] = [];
+let failed = 0;
+let last = Date.now();
 const step = async (name: string, f: () => Promise<void>) => {
   try {
     await f();
@@ -30,9 +30,9 @@ const step = async (name: string, f: () => Promise<void>) => {
   }
   last = Date.now();
 };
-const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>,
-  until = (p: Page, js: string, ms = 9000) => p.waitForFunction(js, undefined, { timeout: ms, polling: 30 }),
-  dev = (p: Page, o: object) => ev(p, `game.net.send(${JSON.stringify({ t: 'dev', ...o })})`);
+const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>;
+const until = (p: Page, js: string, ms = 9000) => p.waitForFunction(js, undefined, { timeout: ms, polling: 30 });
+const dev = (p: Page, o: object) => ev(p, `game.net.send(${JSON.stringify({ t: 'dev', ...o })})`);
 const hover = async (p: Page) => {
   const y = await ev<number>(p, 'game.world.height(300,100)+45');
   await dev(p, { set: { heat: 37, energy: 95, hp: 100 }, tp: [300, y, 100] });
@@ -40,13 +40,13 @@ const hover = async (p: Page) => {
 };
 const open = async (o: { w: number; h: number; touch?: boolean; store?: string }) => {
   const c = await b.newContext({
-      viewport: { width: o.w, height: o.h },
-      locale: 'tr-TR',
-      hasTouch: !!o.touch,
-      isMobile: !!o.touch,
-      deviceScaleFactor: o.touch ? 2 : 1,
-    }),
-    p = await c.newPage();
+    viewport: { width: o.w, height: o.h },
+    locale: 'tr-TR',
+    hasTouch: !!o.touch,
+    isMobile: !!o.touch,
+    deviceScaleFactor: o.touch ? 2 : 1,
+  });
+  const p = await c.newPage();
   all.push(collectErrors(p));
   if (o.store !== undefined)
     await p.addInitScript(
@@ -74,13 +74,13 @@ const settings = async (p: Page) => {
     );
   await hit(p, p.getByText('Ayarlar', { exact: true }).first());
 };
-const tab = (p: Page, n: string) => hit(p, p.getByRole('tab', { name: n })),
-  set = async (p: Page, label: string, v: number) =>
-    p.getByLabel(label, { exact: true }).evaluate((e, v) => {
-      (e as HTMLInputElement).value = String(v);
-      e.dispatchEvent(new Event('input', { bubbles: true }));
-    }, v),
-  flip = (p: Page, label: string) => hit(p, p.getByRole('switch', { name: label, exact: true }));
+const tab = (p: Page, n: string) => hit(p, p.getByRole('tab', { name: n }));
+const set = async (p: Page, label: string, v: number) =>
+  p.getByLabel(label, { exact: true }).evaluate((e, v) => {
+    (e as HTMLInputElement).value = String(v);
+    e.dispatchEvent(new Event('input', { bubbles: true }));
+  }, v);
+const flip = (p: Page, label: string) => hit(p, p.getByRole('switch', { name: label, exact: true }));
 
 await step('bozuk depo: sınır dışı ve yanlış türdeki değerler ayıklanır', async () => {
   assert.deepEqual(await ev(D, '[game.cam.reach,game.cam.wide,game.shakeOn,game.cam.high]'), [1.9, 1, true, 0]);
@@ -196,8 +196,8 @@ await step('tuş ataması: yeni tuş çalışır, göstergeler ve çakışma gü
 await step('arayüz: gizlenen gösterge gider, büyüyen ekrandan taşmaz', async () => {
   await tab(D, 'Arayüz');
   await D.getByRole('button', { name: 'Varsayılana dön' }).click();
-  const w = () => ev<number>(D, `document.querySelector('.duty').getBoundingClientRect().width`),
-    a = await w();
+  const w = () => ev<number>(D, `document.querySelector('.duty').getBoundingClientRect().width`);
+  const a = await w();
   await set(D, 'Gösterge boyu', 1.35);
   assert.ok((await w()) > a * 1.25);
   await flip(D, 'Pusula');

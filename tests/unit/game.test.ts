@@ -1,24 +1,25 @@
 // Oyun kuralları: kota, ısı topu, dans, kayıt, kopma, yaralanma ve ağ. Hepsi hızlandırılmış gerçek döngüde.
-import test from 'node:test';
+
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Player, run, world } from './helpers.ts';
-import { Store } from '../../server/persist.ts';
-import { Btn, Kind, hornetCap } from '../../shared/constants.ts';
-import { Act, Hint, Mode } from '../../shared/actions.ts';
-import { HIVE } from '../../shared/world.ts';
-import { bearing, sunDir } from '../../shared/seasons.ts';
-import { DANCE } from '../../shared/move.ts';
+import test from 'node:test';
 import { Brain } from '../../server/bots.ts';
 import { cleanName } from '../../server/names.ts';
+import { Store } from '../../server/persist.ts';
+import { Act, Hint, Mode } from '../../shared/actions.ts';
+import { Btn, hornetCap, Kind } from '../../shared/constants.ts';
+import { DANCE } from '../../shared/move.ts';
+import { bearing, sunDir } from '../../shared/seasons.ts';
+import { HIVE } from '../../shared/world.ts';
+import { Player, run, world } from './helpers.ts';
 
 test('eşek arısı kotası aşılamaz; dolunca botlar arı sayısını tamamlar', () => {
-  const g = world({ bees: 28, hornets: true }),
-    P = Array.from({ length: 12 }, () => new Player(g).join({ kind: 1 })),
-    ok = P.filter((p) => p.c.ent),
-    no = P.filter((p) => p.last('quota'));
+  const g = world({ bees: 28, hornets: true });
+  const P = Array.from({ length: 12 }, () => new Player(g).join({ kind: 1 }));
+  const ok = P.filter((p) => p.c.ent);
+  const no = P.filter((p) => p.last('quota'));
   assert.equal(ok.length, hornetCap(28));
   assert.equal(ok.length, 4);
   assert.equal(no.length, 8);
@@ -38,8 +39,8 @@ for (const [n, dies] of [
   [8, true],
 ] as const)
   test(`ısı topu: ${n} arı ${dies ? 'öldürür' : 'öldüremez'}`, () => {
-    const g = world({ bees: n }),
-      h = g.spawn(Kind.hornet);
+    const g = world({ bees: n });
+    const h = g.spawn(Kind.hornet);
     h.bot = new Brain(g, h, 'idle');
     Object.assign(h.body, { x: 60, y: g.world.height(60, -400) + 60, z: -400, mode: Mode.fly });
     const bees = g.ents.filter((e) => e.isBee).slice(0, n);
@@ -61,10 +62,10 @@ for (const [n, dies] of [
   });
 
 test('dans yönü ve uzaklığı 10° ve %10 içinde doğru', () => {
-  const g = world(),
-    p = new Player(g).join();
-  let worst = 0,
-    worstD = 0;
+  const g = world();
+  const p = new Player(g).join();
+  let worst = 0;
+  let worstD = 0;
   for (const [x, z] of [
     [-780, 280],
     [720, -160],
@@ -74,8 +75,8 @@ test('dans yönü ve uzaklığı 10° ve %10 içinde doğru', () => {
     [950, 700],
   ] as const)
     for (const side of [2, 3]) {
-      const e = p.ent,
-        b = e.body;
+      const e = p.ent;
+      const b = e.body;
       g.stand(e, g.world.cell(side * 4800 + 40 * 60 + 30));
       e.site = { x, z, sp: 0, q: 9 };
       e.setAct(Act.none);
@@ -85,20 +86,20 @@ test('dans yönü ve uzaklığı 10° ve %10 içinde doğru', () => {
       run(g, 0.1, [p]);
       p.input.btn = 0;
       assert.equal(b.mode, Mode.dance);
-      const T = b.vz,
-        face = b.nx;
+      const T = b.vz;
+      const face = b.nx;
       // düz koşudaki gerçek yer değişiminden okunan açı: yüze dışarıdan bakan için yukarıdan saat yönünde
       run(g, 0.15, [p]);
-      const y0 = b.y,
-        z0 = b.z;
+      const y0 = b.y;
+      const z0 = b.z;
       run(g, T * 0.7, [p]);
-      const right = -(b.z - z0) * face,
-        read = Math.atan2(right, b.y - y0),
-        sun = sunDir(g.sky.cal.day),
-        dir = read + bearing(sun[0], sun[2]),
-        want = bearing(x - HIVE.x, z - HIVE.z),
-        err = Math.abs(Math.atan2(Math.sin(dir - want), Math.cos(dir - want))) * 57.3,
-        dist = Math.hypot(x - HIVE.x, z - HIVE.z);
+      const right = -(b.z - z0) * face;
+      const read = Math.atan2(right, b.y - y0);
+      const sun = sunDir(g.sky.cal.day);
+      const dir = read + bearing(sun[0], sun[2]);
+      const want = bearing(x - HIVE.x, z - HIVE.z);
+      const err = Math.abs(Math.atan2(Math.sin(dir - want), Math.cos(dir - want))) * 57.3;
+      const dist = Math.hypot(x - HIVE.x, z - HIVE.z);
       worst = Math.max(worst, err);
       worstD = Math.max(worstD, Math.abs(DANCE.dist(T) - dist) / dist);
       const wide = b.mode;
@@ -113,10 +114,10 @@ test('dans yönü ve uzaklığı 10° ve %10 içinde doğru', () => {
 });
 
 test('izleyen oyuncu dansın anlattığı yeri öğrenir', () => {
-  const g = world(),
-    a = new Player(g).join({ name: 'Dansçı' }),
-    b = new Player(g).join({ name: 'İzleyen' }),
-    c = 2 * 4800 + 40 * 60 + 30;
+  const g = world();
+  const a = new Player(g).join({ name: 'Dansçı' });
+  const b = new Player(g).join({ name: 'İzleyen' });
+  const c = 2 * 4800 + 40 * 60 + 30;
   g.stand(a.ent, g.world.cell(c));
   g.stand(b.ent, g.world.cell(c + 4));
   a.ent.site = { x: 720, z: -160, sp: 2, q: 9 };
@@ -135,8 +136,8 @@ test('izleyen oyuncu dansın anlattığı yeri öğrenir', () => {
 test('sunucu yeniden başlayınca oyuncu ve koloni kaldığı yerden sürer', () => {
   const file = join(tmpdir(), `colonyte-${process.pid}.db`);
   let s = new Store(file);
-  const g = world({ store: s }),
-    p = new Player(g).join({ name: 'Kalıcı' });
+  const g = world({ store: s });
+  const p = new Player(g).join({ name: 'Kalıcı' });
   const e = p.ent;
   run(g, 1, [p]);
   g.stand(e, g.world.cell(12000));
@@ -145,15 +146,15 @@ test('sunucu yeniden başlayınca oyuncu ve koloni kaldığı yerden sürer', ()
   g.count(e, 'flowers', 41);
   run(g, 20, [p]);
   g.saveAll();
-  const honey = g.colony.honey,
-    pop = g.colony.pop,
-    age = e.age;
+  const honey = g.colony.honey;
+  const pop = g.colony.pop;
+  const age = e.age;
   g.stop();
   s.close();
   s = new Store(file);
-  const g2 = world({ store: s }),
-    q = new Player(g2).join({ token: p.token, name: '' }),
-    f = q.ent;
+  const g2 = world({ store: s });
+  const q = new Player(g2).join({ token: p.token, name: '' });
+  const f = q.ent;
   assert.equal(g2.colony.honey, honey);
   assert.ok(Math.abs(g2.colony.pop - pop) < 1e-6);
   assert.equal(q.token, p.token);
@@ -168,21 +169,21 @@ test('sunucu yeniden başlayınca oyuncu ve koloni kaldığı yerden sürer', ()
 });
 
 test('sunucu güncellenince uçan oyuncu bulunduğu yerden sürer, geç dönen kovanda uyanır', () => {
-  const store = new Store(':memory:'),
-    g = world({ store }),
-    p = new Player(g).join({ name: 'Göçmen' });
+  const store = new Store(':memory:');
+  const g = world({ store });
+  const p = new Player(g).join({ name: 'Göçmen' });
   Object.assign(p.ent.body, { x: 300, y: 80, z: 120, mode: Mode.fly, nx: 0, ny: 1, nz: 0 });
   p.ent.nectar = 0.6;
   p.ent.energy = 70;
   p.ent.heat = 36;
   run(g, 0.2, [p]);
-  const b = { ...p.ent.body },
-    token = p.token;
+  const b = { ...p.ent.body };
+  const token = p.token;
   g.stop();
   g.saveAll(true);
   p.leave();
-  const g2 = world({ store }),
-    q = new Player(g2).join({ name: 'Göçmen', token });
+  const g2 = world({ store });
+  const q = new Player(g2).join({ name: 'Göçmen', token });
   assert.ok(Math.hypot(q.ent.body.x - b.x, q.ent.body.y - b.y, q.ent.body.z - b.z) < 0.01, 'yer korunmadı');
   assert.equal(q.ent.body.mode, Mode.fly);
   assert.ok(Math.abs(q.ent.nectar - 0.6) < 0.01);
@@ -192,22 +193,22 @@ test('sunucu güncellenince uçan oyuncu bulunduğu yerden sürer, geç dönen k
   const pr = store.get(token)!;
   pr.meta.at!.t -= 1e6;
   store.put(token, pr);
-  const g3 = world({ store }),
-    r = new Player(g3).join({ name: 'Göçmen', token });
+  const g3 = world({ store });
+  const r = new Player(g3).join({ name: 'Göçmen', token });
   assert.ok(Math.hypot(r.ent.body.x - b.x, r.ent.body.z - b.z) > 100, 'geç dönen kovanda olmalı');
   assert.equal(r.ent.body.mode, Mode.walk);
   g3.stop();
 });
 test('dışarıda kopan oyuncu 60 sn içinde eve döner; aynı anahtarla bıraktığı arıya kavuşur', () => {
-  const g = world({ bees: 4 }),
-    p = new Player(g).join();
+  const g = world({ bees: 4 });
+  const p = new Player(g).join();
   g.emerge(p.ent);
   Object.assign(p.ent.body, { mode: Mode.fly, x: 120, y: 90, z: -420 });
   p.ent.energy = 90;
   p.ent.heat = 37;
   run(g, 1, [p]);
-  const id = p.ent.id,
-    e = p.ent;
+  const id = p.ent.id;
+  const e = p.ent;
   p.leave();
   run(g, 3);
   assert.ok(g.byId.has(id), 'hâlâ dünyada');
@@ -216,19 +217,19 @@ test('dışarıda kopan oyuncu 60 sn içinde eve döner; aynı anahtarla bırakt
   q.leave();
   const t = run(g, 61, [], () => e.gone);
   assert.ok(e.gone && t < 60.5, `${t.toFixed(0)} sn`);
-  const age = e.age,
-    r = new Player(g).join({ token: p.token });
+  const age = e.age;
+  const r = new Player(g).join({ token: p.token });
   assert.notEqual(r.ent.id, id);
   assert.ok(Math.abs(r.ent.age - age) < 1e-6, 'çevrimdışıyken yaşlanmaz');
   assert.ok(r.ent.inside > 0.5);
 });
 
 test('yaralı arı kurtarılabilir; kurtarılmazsa 60 sn sonra ölür, kart ve kalıtımla yeniden doğar', () => {
-  const g = world(),
-    a = new Player(g).join({ name: 'Yaralı' }),
-    b = new Player(g).join({ name: 'Kurtaran' }),
-    c = 2 * 4800 + 40 * 60 + 30,
-    W = g.world;
+  const g = world();
+  const a = new Player(g).join({ name: 'Yaralı' });
+  const b = new Player(g).join({ name: 'Kurtaran' });
+  const c = 2 * 4800 + 40 * 60 + 30;
+  const W = g.world;
   g.stand(a.ent, W.cell(c));
   g.stand(b.ent, W.cell(c + 2));
   g.combat.hurt(a.ent, 500, null, 'hornet');
@@ -243,8 +244,8 @@ test('yaralı arı kurtarılabilir; kurtarılmazsa 60 sn sonra ölür, kart ve k
   b.input.btn = 0;
   Object.assign(b.ent.body, { mode: Mode.fly, x: 300, z: -300, y: 100 });
   g.combat.hurt(a.ent, 500, null, 'frog');
-  const e = a.ent,
-    t = run(g, 62, [a], () => !e.alive);
+  const e = a.ent;
+  const t = run(g, 62, [a], () => !e.alive);
   assert.ok(!e.alive && Math.abs(t - 60) < 1, `${t.toFixed(1)} sn`);
   run(g, 0.2, [a]);
   const card = a.last('death').card;
@@ -259,8 +260,8 @@ test('yaralı arı kurtarılabilir; kurtarılmazsa 60 sn sonra ölür, kart ve k
 });
 
 test('hücreden çıkış, ilk besin ve ilk temizlik üç dakikadan kısa sürer', () => {
-  const g = world({ bees: 28, seed: 9 }),
-    p = new Player(g).join();
+  const g = world({ bees: 28, seed: 9 });
+  const p = new Player(g).join();
   p.input.btn = Btn.use;
   let t = run(g, 9, [p], () => p.ent.body.mode === Mode.walk);
   assert.ok(t < 8, `çıkış ${t.toFixed(1)} sn`);
@@ -268,13 +269,13 @@ test('hücreden çıkış, ilk besin ve ilk temizlik üç dakikadan kısa sürer
   p.input.btn = 0;
   let asked = 0;
   t = run(g, 40, [p], () => {
-    const e = p.ent,
-      n = g.ents.find((x) => x.bot?.greet === e);
+    const e = p.ent;
+    const n = g.ents.find((x) => x.bot?.greet === e);
     if (n && e.duty!.k === 'ask') {
-      const b = e.body,
-        y = n.body.y - b.y,
-        z = n.body.z - b.z,
-        d = Math.hypot(y, z) || 1;
+      const b = e.body;
+      const y = n.body.y - b.y;
+      const z = n.body.z - b.z;
+      const d = Math.hypot(y, z) || 1;
       p.input.wy = (y / d) * 0.2;
       p.input.wz = (z / d) * 0.2;
       p.input.btn = e.hint === Hint.ask ? Btn.use : 0;
@@ -293,10 +294,10 @@ test('hücreden çıkış, ilk besin ve ilk temizlik üç dakikadan kısa sürer
 });
 
 test('örümcek ağına yakalanan arı çırpınarak kurtulur', () => {
-  const g = world(),
-    p = new Player(g).join(),
-    w = g.world.webs[0]!,
-    e = p.ent;
+  const g = world();
+  const p = new Player(g).join();
+  const w = g.world.webs[0]!;
+  const e = p.ent;
   g.emerge(e);
   e.heat = 38;
   Object.assign(e.body, { mode: Mode.fly, x: w.x + w.nx * 0.4, y: w.y, z: w.z + w.nz * 0.4, air: 1 });
@@ -313,8 +314,8 @@ test('örümcek ağına yakalanan arı çırpınarak kurtulur', () => {
 });
 
 test('kurtarma kodu başka cihazda aynı ömrü açar, eski anahtarı geçersiz kılar', () => {
-  const g = world(),
-    p = new Player(g).join({ name: 'Gezgin' });
+  const g = world();
+  const p = new Player(g).join({ name: 'Gezgin' });
   g.emerge(p.ent);
   p.ent.age = 9;
   run(g, 6, [p]);

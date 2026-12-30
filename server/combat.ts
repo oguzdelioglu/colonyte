@@ -1,19 +1,20 @@
 // Dövüş: arı iğnesi, eşek arısı çenesi, yakalama ve kurtulma, ısı topu, alarm feromonu.
-import { BALL, Btn, Kind, MOVE } from '../shared/constants.ts';
-import { WILD } from '../shared/wild.ts';
-import { dodged, evading } from './wild.ts';
+
 import { Act, Mode } from '../shared/actions.ts';
+import { BALL, Btn, Kind, MOVE } from '../shared/constants.ts';
 import { takeoff } from '../shared/move.ts';
+import { WILD } from '../shared/wild.ts';
 import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
+import { dodged, evading } from './wild.ts';
 
 const dot3 = (e: Ent, x: number, y: number, z: number) => {
   const b = e.body;
   if (b.mode === Mode.fly) {
-    const c = Math.cos(e.input.pitch),
-      fx = -Math.sin(e.input.yaw) * c,
-      fy = Math.sin(e.input.pitch),
-      fz = -Math.cos(e.input.yaw) * c;
+    const c = Math.cos(e.input.pitch);
+    const fx = -Math.sin(e.input.yaw) * c;
+    const fy = Math.sin(e.input.pitch);
+    const fz = -Math.cos(e.input.yaw) * c;
     return x * fx + y * fy + z * fz;
   }
   return x * b.hx + y * b.hy + z * b.hz;
@@ -57,8 +58,8 @@ export class Combat {
     if (e.isHornet) this.ball(e, dt);
     if (!e.up || b.mode === Mode.cell || b.mode === Mode.dance) return;
     const atk =
-        e.pressed(Btn.attack) || (e.client !== null && e.cool <= 0 && e.held(Btn.attack) && this.foe(e) !== null),
-      grab = e.held(Btn.guard); // oyuncu tuşu basılı tutunca hedef menzildeyken vuruş kendiliğinden sürer
+      e.pressed(Btn.attack) || (e.client !== null && e.cool <= 0 && e.held(Btn.attack) && this.foe(e) !== null);
+    const grab = e.held(Btn.guard); // oyuncu tuşu basılı tutunca hedef menzildeyken vuruş kendiliğinden sürer
     if (e.isHornet) {
       if (atk && e.cool <= 0) this.bite(e);
       if (e.pressed(Btn.guard) && !e.holding && e.prey <= 0) this.grab(e);
@@ -104,21 +105,21 @@ export class Combat {
   }
   /** Öndeki en yakın uygun hedef; vuruş anı istemcinin gördüğü ana geri sarılır. Oyuncunun menzili ve açısı bottan geniştir. */
   private target(e: Ent, reach: number, ok: (o: Ent) => boolean): Ent | null {
-    const g = this.g,
-      cone = e.client ? -0.4 : -0.1;
+    const g = this.g;
+    const cone = e.client ? -0.4 : -0.1;
     if (e.client) reach += HAND;
-    const back = e.client ? Math.min(8, Math.round((e.client.rtt / 2 + 105) / 33.3)) : 0,
-      b = e.body;
-    let best: Ent | null = null,
-      bs = 1e9;
+    const back = e.client ? Math.min(8, Math.round((e.client.rtt / 2 + 105) / 33.3)) : 0;
+    const b = e.body;
+    let best: Ent | null = null;
+    let bs = 1e9;
     for (const o of g.ents) {
       if (o === e || !ok(o)) continue;
       const near = o.kind > Kind.bird ? reach + MOVE[o.kind]!.stand * 1.3 : reach;
-      const p = back ? o.at(g.tick - back, g.tick) : ([o.body.x, o.body.y, o.body.z] as const),
-        x = p[0] - b.x,
-        y = p[1] - b.y,
-        z = p[2] - b.z,
-        d = Math.sqrt(x * x + y * y + z * z);
+      const p = back ? o.at(g.tick - back, g.tick) : ([o.body.x, o.body.y, o.body.z] as const);
+      const x = p[0] - b.x;
+      const y = p[1] - b.y;
+      const z = p[2] - b.z;
+      const d = Math.sqrt(x * x + y * y + z * z);
       if (d > near || (d > 1.2 && dot3(e, x, y, z) / d < cone)) continue;
       if (d < bs) {
         bs = d;
@@ -128,8 +129,8 @@ export class Combat {
     return best;
   }
   private sting(e: Ent) {
-    const h = this.target(e, 2.9, (o) => PREY.has(o.kind) && o.up),
-      sharp = e.riposte > this.g.time;
+    const h = this.target(e, 2.9, (o) => PREY.has(o.kind) && o.up);
+    const sharp = e.riposte > this.g.time;
     e.setAct(Act.sting, 0.62);
     e.cool = h ? 1.05 : 0.7;
     e.energy = Math.max(0, e.energy - 0.8);
@@ -193,8 +194,8 @@ export class Combat {
     o.lastHurt = this.g.time;
     o.cause = cause;
     o.lastBy = by;
-    const B = by?.body ?? o.body,
-      r1 = (v: number) => Math.round(v * 10) / 10;
+    const B = by?.body ?? o.body;
+    const r1 = (v: number) => Math.round(v * 10) / 10;
     o.client?.event({ t: 'hurt', d: Math.round(dmg), c: cause, x: r1(B.x), y: r1(B.y), z: r1(B.z), id: by?.id ?? 0 });
     by?.client?.event({
       t: 'hit',
@@ -292,12 +293,12 @@ export class Combat {
   }
   /** Tutulan arı: tuşlara art arda basarak kurtulur (ağ ya da eşek arısı). */
   private held(o: Ent, dt: number) {
-    const h = o.holder,
-      W = this.g.world;
+    const h = o.holder;
+    const W = this.g.world;
     if (h) {
-      const b = h.body,
-        s = 1.15,
-        k = b.mode === Mode.fly ? -0.75 : 0.2;
+      const b = h.body;
+      const s = 1.15;
+      const k = b.mode === Mode.fly ? -0.75 : 0.2;
       o.body.x = b.x + b.hx * s + b.nx * k;
       o.body.y = b.y + b.hy * s + b.ny * k;
       o.body.z = b.z + b.hz * s + b.nz * k;
@@ -349,15 +350,15 @@ export class Combat {
 
   // ---- ısı topu ----
   cling(e: Ent, h: Ent) {
-    const x = e.body.x - h.body.x,
-      y = e.body.y - h.body.y,
-      z = e.body.z - h.body.z,
-      l = Math.sqrt(x * x + y * y + z * z) || 1,
-      k = 1.02,
-      a = h.clingers.size * 2.399;
-    let ox = x / l,
-      oy = y / l,
-      oz = z / l;
+    const x = e.body.x - h.body.x;
+    const y = e.body.y - h.body.y;
+    const z = e.body.z - h.body.z;
+    const l = Math.sqrt(x * x + y * y + z * z) || 1;
+    const k = 1.02;
+    const a = h.clingers.size * 2.399;
+    let ox = x / l;
+    let oy = y / l;
+    let oz = z / l;
     for (const o of h.clingers) {
       const d = o.off[0]! * ox + o.off[1]! * oy + o.off[2]! * oz;
       if (d > 0.55 * k) {
@@ -405,8 +406,8 @@ export class Combat {
       this.release(e);
       return;
     }
-    const b = e.body,
-      t = h.body;
+    const b = e.body;
+    const t = h.body;
     b.x = t.x + e.off[0]!;
     b.y = t.y + e.off[1]!;
     b.z = t.z + e.off[2]!;
@@ -414,9 +415,9 @@ export class Combat {
     b.nx = e.off[0]! / l;
     b.ny = e.off[1]! / l;
     b.nz = e.off[2]! / l;
-    let hx = t.hx,
-      hy = t.hy,
-      hz = t.hz;
+    let hx = t.hx;
+    let hy = t.hy;
+    let hz = t.hz;
     const d = hx * b.nx + hy * b.ny + hz * b.nz;
     hx -= b.nx * d;
     hy -= b.ny * d;
@@ -436,8 +437,8 @@ export class Combat {
   }
   /** Topun içindeki eşek arısı ısınır. Yeterli arı yoksa ölümcül sıcaklığa ulaşamaz; titreyen oyuncular (R) yalnız ısınmayı hızlandırır. */
   private ball(h: Ent, dt: number) {
-    let n = 0,
-      hard = 0;
+    let n = 0;
+    let hard = 0;
     for (const c of h.clingers) {
       if (c.gone || c.cling !== h || c.body.mode !== Mode.cling) {
         h.clingers.delete(c);
@@ -478,8 +479,8 @@ export class Combat {
   }
   /** Son 12 saniyedeki en yakın alarm. */
   nearestAlarm(x: number, y: number, z: number, r: number) {
-    let best: { x: number; y: number; z: number; t: number } | null = null,
-      bd = r * r;
+    let best: { x: number; y: number; z: number; t: number } | null = null;
+    let bd = r * r;
     for (const a of this.alarms) {
       if (this.g.time - a.t > 12) continue;
       const d = (a.x - x) ** 2 + (a.y - y) ** 2 + (a.z - z) ** 2;

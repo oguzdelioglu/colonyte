@@ -1,5 +1,5 @@
 // Small building blocks of the guide page. They only join strings; texts arrive ready to show.
-import { svg, type IconName } from '../../ui/dom.ts';
+import { type IconName, svg } from '../../ui/dom.ts';
 
 /** Pictures live next to the guide's code. The build adds a hash to their names. */
 export const IMAGES = '../src/guide/img/';

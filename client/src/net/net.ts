@@ -1,22 +1,23 @@
 // Sunucu bağlantısı: saat eşleme, anlık görüntü çözme, varlık örnekleri. ?lag=120 yapay gecikme ekler.
+
+import { Mode } from '../../../shared/actions.ts';
 import { DT } from '../../../shared/constants.ts';
 import {
-  Msg,
-  Reader,
-  Writer,
-  readEnt,
-  readSelf,
-  writeInput,
-  posD,
   angD,
-  octDec,
-  surfBasis,
-  unrle,
+  Msg,
   type NetEnt,
   type NetInput,
+  octDec,
+  posD,
+  Reader,
+  readEnt,
+  readSelf,
   type SelfState,
+  surfBasis,
+  unrle,
+  Writer,
+  writeInput,
 } from '../../../shared/protocol.ts';
-import { Mode } from '../../../shared/actions.ts';
 import { CELLS } from '../../../shared/world.ts';
 
 export interface Sample {
@@ -80,8 +81,8 @@ export class Net {
   connect(url: string) {
     const ws = (this.ws = new WebSocket(url));
     ws.binaryType = 'arraybuffer';
-    const half = this.lag / 2,
-      later = (f: () => void) => (half ? setTimeout(f, half) : f());
+    const half = this.lag / 2;
+    const later = (f: () => void) => (half ? setTimeout(f, half) : f());
     ws.onopen = () => {
       if (this.ws !== ws) return;
       this.open = true;
@@ -120,26 +121,26 @@ export class Net {
     this.remotes.clear();
   }
   send(o: unknown) {
-    const s = JSON.stringify(o),
-      f = () => {
-        if (this.ws.readyState === 1) this.ws.send(s);
-      };
+    const s = JSON.stringify(o);
+    const f = () => {
+      if (this.ws.readyState === 1) this.ws.send(s);
+    };
     if (this.lag) setTimeout(f, this.lag / 2);
     else f();
   }
   input(i: NetInput) {
     writeInput(this.w.reset(), i);
-    const b = this.w.done(),
-      f = () => {
-        if (this.ws.readyState === 1) this.ws.send(b);
-      };
+    const b = this.w.done();
+    const f = () => {
+      if (this.ws.readyState === 1) this.ws.send(b);
+    };
     if (this.lag) setTimeout(f, this.lag / 2);
     else f();
   }
   private text(m: any) {
     if (m.t === 'pong') {
-      const now = performance.now(),
-        r = now - m.c;
+      const now = performance.now();
+      const r = now - m.c;
       this.rtt = this.rtt ? this.rtt * 0.8 + r * 0.2 : r;
       this.epoch = m.s - (now - r / 2) / 1000;
       return;
@@ -165,16 +166,16 @@ export class Net {
     const kind = r.u8();
     if (kind === Msg.snapshot) {
       this.tick = r.u32();
-      const t = this.tick * DT,
-        off = t - performance.now() / 1000;
+      const t = this.tick * DT;
+      const off = t - performance.now() / 1000;
       this.clock =
         off > this.clock || this.clock === -Infinity || off < this.clock - 1
           ? off
           : this.clock + (off - this.clock) * 0.02;
       const s = readSelf(r);
       this.self = s;
-      const n = r.u8(),
-        g = r.u8();
+      const n = r.u8();
+      const g = r.u8();
       for (let i = 0; i < n; i++) {
         const e = readEnt(r, this.known);
         if (e) this.push(e, t);
@@ -191,8 +192,8 @@ export class Net {
       this.onFlower(-1);
     } else if (kind === Msg.flowerDelta) {
       while (r.left >= 3) {
-        const id = r.u16(),
-          v = r.u8();
+        const id = r.u16();
+        const v = r.u8();
         if (this.flowers) this.flowers[id] = v;
         this.onFlower(id);
       }
@@ -202,8 +203,8 @@ export class Net {
       this.onComb(-1);
     } else if (kind === Msg.combDelta) {
       while (r.left >= 3) {
-        const id = r.u16(),
-          v = r.u8();
+        const id = r.u16();
+        const v = r.u8();
         this.comb[id] = v;
         this.onComb(id);
       }
@@ -215,12 +216,12 @@ export class Net {
       o = { net: e, buf: [], gap: 0.067, actT: t, act: e.act, bornAt: t };
       this.remotes.set(e.id, o);
     }
-    let nx = 0,
-      ny = 1,
-      nz = 0,
-      hx: number,
-      hy = 0,
-      hz: number;
+    let nx = 0;
+    let ny = 1;
+    let nz = 0;
+    let hx: number;
+    let hy = 0;
+    let hz: number;
     if (e.mode === Mode.fly) {
       const a = angD(e.o0);
       hx = -Math.sin(a);
@@ -228,10 +229,10 @@ export class Net {
     } else {
       const i8 = (v: number) => (v > 127 ? v - 256 : v);
       [nx, ny, nz] = octDec(i8(e.o1), i8(e.o2));
-      const b = surfBasis(nx, ny, nz),
-        a = angD(e.o0),
-        c = Math.cos(a),
-        s = Math.sin(a);
+      const b = surfBasis(nx, ny, nz);
+      const a = angD(e.o0);
+      const c = Math.cos(a);
+      const s = Math.sin(a);
       hx = b[0] * c + b[3] * s;
       hy = b[1] * c + b[4] * s;
       hz = b[2] * c + b[5] * s;
@@ -240,8 +241,8 @@ export class Net {
       o.act = e.act;
       o.actT = t - e.actAge / 15;
     }
-    const last = o.buf[o.buf.length - 1],
-      s: Sample = { t, x: posD(e.px), y: posD(e.py), z: posD(e.pz), nx, ny, nz, hx, hy, hz, mode: e.mode };
+    const last = o.buf[o.buf.length - 1];
+    const s: Sample = { t, x: posD(e.px), y: posD(e.py), z: posD(e.pz), nx, ny, nz, hx, hy, hz, mode: e.mode };
     if (last) {
       const g = t - last.t;
       if (g > 0.4) o.buf.push({ ...last, t: t - 0.067 });
@@ -269,14 +270,14 @@ export function sampleAt(b: Sample[], t: number, o: Sample & { vx: number; vy: n
   if (!n) return false;
   let k = n - 1;
   while (k > 0 && b[k]!.t > t) k--;
-  const a = b[k]!,
-    c = b[Math.min(k + 1, n - 1)]!;
+  const a = b[k]!;
+  const c = b[Math.min(k + 1, n - 1)]!;
   if (a === c || t <= a.t) {
-    const dt = Math.min(Math.max(t - a.t, 0), 0.12),
-      p = b[k - 1];
-    let vx = 0,
-      vy = 0,
-      vz = 0;
+    const dt = Math.min(Math.max(t - a.t, 0), 0.12);
+    const p = b[k - 1];
+    let vx = 0;
+    let vy = 0;
+    let vz = 0;
     if (p && a.t > p.t && t > a.t && t - a.t < 0.25) {
       const q = 1 / (a.t - p.t);
       vx = (a.x - p.x) * q;
@@ -292,30 +293,30 @@ export function sampleAt(b: Sample[], t: number, o: Sample & { vx: number; vy: n
     o.vz = vz;
     return true;
   }
-  const h = c.t - a.t,
-    u = (t - a.t) / h,
-    p = b[k - 1],
-    q = b[k + 2],
-    i0 = 1 / h,
-    ma = p && a.t - p.t < 0.5 ? 1 / (c.t - p.t) : 0,
-    mb = q ? 1 / (q.t - a.t) : 0,
-    u2 = u * u,
-    u3 = u2 * u,
-    h00 = 2 * u3 - 3 * u2 + 1,
-    h10 = u3 - 2 * u2 + u,
-    h01 = 1 - h00,
-    h11 = u3 - u2,
-    d00 = (6 * u2 - 6 * u) / h,
-    d10 = 3 * u2 - 4 * u + 1,
-    d11 = 3 * u2 - 2 * u;
+  const h = c.t - a.t;
+  const u = (t - a.t) / h;
+  const p = b[k - 1];
+  const q = b[k + 2];
+  const i0 = 1 / h;
+  const ma = p && a.t - p.t < 0.5 ? 1 / (c.t - p.t) : 0;
+  const mb = q ? 1 / (q.t - a.t) : 0;
+  const u2 = u * u;
+  const u3 = u2 * u;
+  const h00 = 2 * u3 - 3 * u2 + 1;
+  const h10 = u3 - 2 * u2 + u;
+  const h01 = 1 - h00;
+  const h11 = u3 - u2;
+  const d00 = (6 * u2 - 6 * u) / h;
+  const d10 = 3 * u2 - 4 * u + 1;
+  const d11 = 3 * u2 - 2 * u;
   for (const [ax, vx] of [
     ['x', 'vx'],
     ['y', 'vy'],
     ['z', 'vz'],
   ] as const) {
-    const s = (c[ax] - a[ax]) * i0,
-      va = ma ? (c[ax] - p![ax]) * ma : s,
-      vb = mb ? (q![ax] - a[ax]) * mb : s;
+    const s = (c[ax] - a[ax]) * i0;
+    const va = ma ? (c[ax] - p![ax]) * ma : s;
+    const vb = mb ? (q![ax] - a[ax]) * mb : s;
     o[ax] = a[ax] * h00 + va * h * h10 + c[ax] * h01 + vb * h * h11;
     o[vx] = d00 * (a[ax] - c[ax]) + va * d10 + vb * d11;
   }
@@ -328,8 +329,8 @@ export function sampleAt(b: Sample[], t: number, o: Sample & { vx: number; vy: n
   mix('hx');
   mix('hy');
   mix('hz');
-  const l = Math.hypot(o.nx, o.ny, o.nz) || 1,
-    m = Math.hypot(o.hx, o.hy, o.hz) || 1;
+  const l = Math.hypot(o.nx, o.ny, o.nz) || 1;
+  const m = Math.hypot(o.hx, o.hy, o.hz) || 1;
   o.nx /= l;
   o.ny /= l;
   o.nz /= l;

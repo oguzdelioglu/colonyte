@@ -57,7 +57,7 @@ Create a branch, keep the pull request to one topic, and commit with an e-mail a
 Before you push:
 
 ```sh
-npm run typecheck
+npm run check
 npm test
 npm run build
 ```
@@ -105,14 +105,34 @@ The check turns green for exactly the commit that you signed, and the maintainer
 
 ## Code quality
 
-- **Language:** identifiers in English, code comments in Turkish as in the existing code. If you do not speak Turkish, write the comment in English and a maintainer will translate it. Player-facing texts are needed in Turkish and English.
+`npm run check` runs the formatter, the linter ([Biome](https://biomejs.dev)) and the type check. CI runs the same. `npm run format` fixes most findings.
+
+- **Language:** everything in the project is written in English: identifiers, comments, test names, tool output, commit messages. Texts for players live only in the locales (see [Languages](#languages)).
+- **Names say what a thing is.** `distanceToGate`, not `d2`. Single letters are fine for coordinates (`x`, `y`, `z`), for an index in a short loop, and in GLSL. Booleans read as a statement: `isInside`, `hasCargo`.
+- **One statement per line, one declaration per `const`.** No assignment inside a condition or an expression, no comma tricks. Prefer an early `return` to nesting and a small function to a nested ternary.
+- **Small functions, focused files.** A function does one thing and usually fits on a screen. When a file passes about 500 lines, look for a part with its own name and move it out.
+- **Numbers have names.** Balance values and thresholds are constants with their unit, for example `DODGE_WINDOW_SECONDS`. Values that both sides need are in `shared/`.
+- **Comments explain why,** a unit, or a rule of the game. They do not repeat the code. Exported things get a `/** … */` line when the name alone is not enough.
 - **TypeScript:** strict, no `any` without a reason, only syntax that Node can run directly (no enums, namespaces or parameter properties).
 - **Dependencies:** the game ships with one runtime dependency (`ws`). New ones need approval in an issue first, including development tools.
 - **Server authority:** the server never trusts the client. Every new message is validated, limited in rate, and tested with bad input.
 - **Protocol:** a change to the binary format needs a new protocol version. New JSON event fields do not.
+- **World:** the server and every client build the same world from the same code. A change that alters `world.digest` needs an agreed issue.
 - **Performance:** no allocations in per-frame code where they can be avoided. Name the device you measured on.
 - **Tests:** a bug fix comes with a test that fails without it. Tests make no sound and contact no outside servers.
-- **Look of the bee:** the original bee is protected by `npm run golden`. Do not change the reference image.
+- **Look of the bee:** the bee is protected by `npm run golden`, which compares it with stored frames. Do not change the reference images.
+
+## Languages
+
+English is the source language, Turkish is the second one. All texts are in `client/src/i18n/locales/<language>/` (game) and `client/src/guide/locales/<language>.ts` (guide).
+
+- **Change a text:** edit it in the English file and in every other language.
+- **Add a text:** add the key to the English file. The type check then names every language that misses it. Use it with `t('area.name', { placeholder: value })`.
+- **Placeholders** have readable names, such as `{name}`. `{use}`, `{dash}` and other key names turn into the player's key or touch button.
+- **Counts** take plural forms: `{ one: '{n} bee', other: '{n} bees' }`. Numbers are written in the format of the language.
+- **Add a language:** copy `locales/en` and `guide/locales/en.ts`, translate them, add a line to `client/src/i18n/languages.ts` and `client/src/guide/languages.ts`, and add a page for the guide next to `client/guide/index.html` (also in `vite.config.ts`).
+
+`tests/unit/i18n.test.ts` checks that keys, placeholders and names from the rules match, that no text is unused, and that no text for players hides in the code.
 
 ## AI-assisted contributions
 

@@ -1,10 +1,10 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import { buildBee } from '../../client/src/bee/anatomy.ts';
-import { buildHornet } from '../../client/src/bee/hornet.ts';
 import { Animator, AnimInput, BEE_PLAN, HORNET_PLAN } from '../../client/src/bee/animator.ts';
-import { ROW } from '../../client/src/bee/rig.ts';
+import { buildHornet } from '../../client/src/bee/hornet.ts';
 import { legRest, solveLeg } from '../../client/src/bee/ik.ts';
+import { ROW } from '../../client/src/bee/rig.ts';
 import { Act, Mode } from '../../shared/actions.ts';
 
 const hill = (x: number, z: number) =>
@@ -14,15 +14,15 @@ const ground = (x: number, _y: number, z: number, o: number[]) => {
   o[0] = x;
   o[1] = hill(x, z);
   o[2] = z;
-  const nx = hill(x - e, z) - hill(x + e, z),
-    nz = hill(x, z - e) - hill(x, z + e),
-    l = 1 / Math.hypot(nx, 2 * e, nz);
+  const nx = hill(x - e, z) - hill(x + e, z);
+  const nz = hill(x, z - e) - hill(x, z + e);
+  const l = 1 / Math.hypot(nx, 2 * e, nz);
   o[3] = nx * l;
   o[4] = 2 * e * l;
   o[5] = nz * l;
 };
-const bee = buildBee({ q: 0.08, hair: 0 }),
-  hornet = buildHornet({ q: 0.08, hair: 0 });
+const bee = buildBee({ q: 0.08, hair: 0 });
+const hornet = buildHornet({ q: 0.08, hair: 0 });
 
 for (const [name, m, plan] of [
   ['bal arısı', bee, BEE_PLAN],
@@ -30,29 +30,29 @@ for (const [name, m, plan] of [
 ] as const) {
   test(`${name}: engebeli yüzeyde yürürken basan ayak kaymaz (< 0,02 birim)`, () => {
     for (const v of [1, 2.5, 4]) {
-      const a = new Animator(m.sk, plan, 1),
-        i = new AnimInput(),
-        d = new Float32Array(ROW.width * 4),
-        g = [0, 0, 0, 0, 1, 0];
+      const a = new Animator(m.sk, plan, 1);
+      const i = new AnimInput();
+      const d = new Float32Array(ROW.width * 4);
+      const g = [0, 0, 0, 0, 1, 0];
       i.mode = Mode.walk;
       for (let f = 0; f < 600; f++) {
-        const t = f / 60,
-          R = 2.6,
-          an = (t * v) / R,
-          x = Math.cos(an) * R,
-          z = Math.sin(an) * R;
-        let fx = -Math.sin(an),
-          fz = Math.cos(an);
+        const t = f / 60;
+        const R = 2.6;
+        const an = (t * v) / R;
+        const x = Math.cos(an) * R;
+        const z = Math.sin(an) * R;
+        let fx = -Math.sin(an);
+        let fz = Math.cos(an);
         ground(x, 0, z, g);
         const dd = fx * g[3]! + fz * g[5]!;
         fx -= g[3]! * dd;
         const fy = -g[4]! * dd;
         fz -= g[5]! * dd;
-        const l = Math.hypot(fx, fy, fz),
-          st = plan.stand * plan.scale,
-          nx = x + g[3]! * st,
-          ny = g[1]! + g[4]! * st,
-          nz = z + g[5]! * st;
+        const l = Math.hypot(fx, fy, fz);
+        const st = plan.stand * plan.scale;
+        const nx = x + g[3]! * st;
+        const ny = g[1]! + g[4]! * st;
+        const nz = z + g[5]! * st;
         if (f) {
           i.vx = (nx - i.x) * 60;
           i.vy = (ny - i.y) * 60;
@@ -76,16 +76,16 @@ for (const [name, m, plan] of [
 
 test('bacak IK: erişilebilir hedefte ayak ucu hedefe oturur', () => {
   const rot = (q: Float32Array, o: number, v: ArrayLike<number>) => {
-    const x = q[o]!,
-      y = q[o + 1]!,
-      z = q[o + 2]!,
-      w = q[o + 3]!,
-      a = v[0]!,
-      b = v[1]!,
-      c = v[2]!,
-      tx = 2 * (y * c - z * b),
-      ty = 2 * (z * a - x * c),
-      tz = 2 * (x * b - y * a);
+    const x = q[o]!;
+    const y = q[o + 1]!;
+    const z = q[o + 2]!;
+    const w = q[o + 3]!;
+    const a = v[0]!;
+    const b = v[1]!;
+    const c = v[2]!;
+    const tx = 2 * (y * c - z * b);
+    const ty = 2 * (z * a - x * c);
+    const tz = 2 * (x * b - y * a);
     return [a + w * tx + y * tz - z * ty, b + w * ty + z * tx - x * tz, c + w * tz + x * ty - y * tx];
   };
   const out = new Float32Array(20);
@@ -94,9 +94,9 @@ test('bacak IK: erişilebilir hedefte ayak ucu hedefe oturur', () => {
   for (const m of [bee, hornet])
     legRest(m.sk).forEach((r, l) => {
       for (let k = 0; k < 400; k++) {
-        const side = l < 3 ? 1 : -1,
-          f = [r.hip[0] + (rnd() * 1.2 - 0.6), -0.95 + rnd() * 0.2 - 0.1, side * (0.55 + rnd() * 0.6)],
-          q = Math.hypot(f[0]! - r.hip[0], f[1]! - r.hip[1], f[2]! - r.hip[2]) / r.reach;
+        const side = l < 3 ? 1 : -1;
+        const f = [r.hip[0] + (rnd() * 1.2 - 0.6), -0.95 + rnd() * 0.2 - 0.1, side * (0.55 + rnd() * 0.6)];
+        const q = Math.hypot(f[0]! - r.hip[0], f[1]! - r.hip[1], f[2]! - r.hip[2]) / r.reach;
         if (q > 0.93 || q < 0.55) continue;
         solveLeg(r, f, [0, 1, 0], 1, out, 0);
         let p = [...r.hip];
@@ -113,9 +113,9 @@ test('bacak IK: erişilebilir hedefte ayak ucu hedefe oturur', () => {
 test('hiçbir hareket ve eylemde NaN üretilmez', () => {
   for (const mode of Object.values(Mode))
     for (const act of Object.values(Act)) {
-      const a = new Animator(bee.sk, BEE_PLAN, 3),
-        i = new AnimInput(),
-        d = new Float32Array(ROW.width * 4);
+      const a = new Animator(bee.sk, BEE_PLAN, 3);
+      const i = new AnimInput();
+      const d = new Float32Array(ROW.width * 4);
       i.mode = mode;
       i.act = act;
       i.pollen = 0.5;

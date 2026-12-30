@@ -1,8 +1,9 @@
 // Bal arısının anatomisi. Ölçüler, renkler ve kıl dağılımı ari-saf-webgl.html satır 274-358 ile birebir aynıdır;
 // fark, her parçanın artık bir kemiğe bağlı olmasıdır.
-import { V3, Color, lerp, clamp, smooth as sst } from '../engine/math.ts';
-import { Geo, sphere, limb, bulge, Curve, fbm } from '../engine/geo.ts';
-import { Builder, type BeeModel, type Skin } from './builder.ts';
+
+import { bulge, Curve, fbm, Geo, limb, sphere } from '../engine/geo.ts';
+import { Color, clamp, lerp, smooth as sst, V3 } from '../engine/math.ts';
+import { type BeeModel, Builder, type Skin } from './builder.ts';
 import { BONE, legBone } from './rig.ts';
 
 const C = (h: number) => new Color(h);
@@ -32,31 +33,31 @@ export interface BuildOpt {
 
 export function buildBee({ q, hair, queen }: BuildOpt): BeeModel {
   // Kraliçe aynı kalıptandır: uzun karın, daha çıplak sırt, kehribar tonlar.
-  const B = new Builder(q, hair),
-    { rnd, pick, seg } = B,
-    LEN = queen ? 2.85 : ABD_LEN;
-  const thorax = B.material(0.5, 0.55, 0.28, 0.8, 1.2, 0),
-    abdomen = B.material(0.48, 0.4, 0.34, 0.8, 0.8, 0),
-    waistM = B.material(0.42, 0.55, 0.28, 0.8, 1.2, 0),
-    headM = B.material(0.46, 0.55, 0.28, 0.8, 1.2, 0);
-  const eyeM = B.material(0.34, 0.35, 0.22, 0.75, 5, 1),
-    ocelli = B.material(0.08, 1, 0.28, 0.8, 0, 0),
-    legM = B.material(0.38, 0.7, 0.28, 0.8, 1.2, 0),
-    antM = B.material(0.6, 0.2, 0.28, 0.8, 1.2, 0),
-    pollenM = B.material(0.92, 0, 0, 1, 3, 0);
-  const HEAD = new V3(-0.8, -0.07, 0),
-    ABD = new V3(0.56, -0.1, 0),
-    O = new V3();
+  const B = new Builder(q, hair);
+  const { rnd, pick, seg } = B;
+  const LEN = queen ? 2.85 : ABD_LEN;
+  const thorax = B.material(0.5, 0.55, 0.28, 0.8, 1.2, 0);
+  const abdomen = B.material(0.48, 0.4, 0.34, 0.8, 0.8, 0);
+  const waistM = B.material(0.42, 0.55, 0.28, 0.8, 1.2, 0);
+  const headM = B.material(0.46, 0.55, 0.28, 0.8, 1.2, 0);
+  const eyeM = B.material(0.34, 0.35, 0.22, 0.75, 5, 1);
+  const ocelli = B.material(0.08, 1, 0.28, 0.8, 0, 0);
+  const legM = B.material(0.38, 0.7, 0.28, 0.8, 1.2, 0);
+  const antM = B.material(0.6, 0.2, 0.28, 0.8, 1.2, 0);
+  const pollenM = B.material(0.92, 0, 0, 1, 3, 0);
+  const HEAD = new V3(-0.8, -0.07, 0);
+  const ABD = new V3(0.56, -0.1, 0);
+  const O = new V3();
   B.pivot(BONE.head, HEAD.x, HEAD.y, HEAD.z);
 
   // ---- göğüs ----
-  const gold = [C(0x80552a), C(0x967040), C(0x5e3d1c), C(0xa98a58)],
-    pale = [C(0xb39a6a), C(0xa1834e), C(0xc4b083)],
-    dark = [C(0x1a100a), C(0x2c1a0c)];
+  const gold = [C(0x80552a), C(0x967040), C(0x5e3d1c), C(0xa98a58)];
+  const pale = [C(0xb39a6a), C(0xa1834e), C(0xc4b083)];
+  const dark = [C(0x1a100a), C(0x2c1a0c)];
   const thG = sphere(1, seg(160, 14), seg(120, 10));
   thG.displace((v) => {
-    const x = v.x,
-      y = v.y;
+    const x = v.x;
+    const y = v.y;
     v.set(x * 0.6, y * 0.52 + 0.02, v.z * 0.52);
     v.y += 0.05 * sst(0.6, -0.4, Math.abs(x)) * sst(0, 1, y);
     const n = fbm(v.x * 9 + 5, v.y * 9, v.z * 9);
@@ -80,45 +81,44 @@ export function buildBee({ q, hair, queen }: BuildOpt): BeeModel {
   });
 
   // ---- karın ----
-  const R = (u: number) => 0.53 * 2.05 * Math.pow(Math.max(u, 1e-4), 0.42) * Math.pow(Math.max(1 - u, 0), 0.56);
+  const R = (u: number) => 0.53 * 2.05 * Math.max(u, 1e-4) ** 0.42 * Math.max(1 - u, 0) ** 0.56;
   const ctr = (u: number) => new V3(u * LEN, -0.06 * Math.sin(u * 2.4) - 0.4 * u * u, 0);
   for (let i = 0; i < 6; i++) {
     const c = ctr(i ? SEG_EDGE[i]! : 0);
     B.pivot(BONE.abd + i, ABD.x + c.x, ABD.y + c.y, 0);
   }
-  const NU = seg(420, 24),
-    NV = seg(160, 12),
-    aP: number[] = [],
-    aU: number[] = [],
-    aI: number[] = [],
-    aK: number[] = [];
+  const NU = seg(420, 24);
+  const NV = seg(160, 12);
+  const aP: number[] = [];
+  const aU: number[] = [];
+  const aI: number[] = [];
+  const aK: number[] = [];
   {
-    const am = C(queen ? 0x9a4a10 : 0xb85f12),
-      am2 = C(queen ? 0xb9621a : 0xd98426),
-      dk = C(queen ? 0x3a1a0a : 0x140a05),
-      c = new Color();
+    const am = C(queen ? 0x9a4a10 : 0xb85f12);
+    const am2 = C(queen ? 0xb9621a : 0xd98426);
+    const dk = C(queen ? 0x3a1a0a : 0x140a05);
+    const c = new Color();
     for (let i = 0; i <= NU; i++) {
-      const u = i / NU,
-        [s, f] = segOf(u),
-        c0 = ctr(u),
-        c1 = ctr(Math.min(1, u + 0.01)),
-        c2 = ctr(Math.max(0, u - 0.01)),
-        t = c1.sub(c2).normalize(),
-        up = new V3(-t.y, t.x, 0);
+      const u = i / NU;
+      const [s, f] = segOf(u);
+      const c0 = ctr(u);
+      const c1 = ctr(Math.min(1, u + 0.01));
+      const c2 = ctr(Math.max(0, u - 0.01));
+      const t = c1.sub(c2).normalize();
+      const up = new V3(-t.y, t.x, 0);
       for (let j = 0; j <= NV; j++) {
-        const a = (j / NV) * Math.PI * 2,
-          ca = Math.cos(a),
-          sa = Math.sin(a),
-          vent = sst(-0.35, -0.8, ca);
-        let r =
-          R(u) * (1 + (0.055 * Math.pow(f, 1.6) - 0.03) * (1 - 0.4 * vent) * sst(0, 0.1, u) - 0.02 * sst(0.97, 1, f));
+        const a = (j / NV) * Math.PI * 2;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const vent = sst(-0.35, -0.8, ca);
+        let r = R(u) * (1 + (0.055 * f ** 1.6 - 0.03) * (1 - 0.4 * vent) * sst(0, 0.1, u) - 0.02 * sst(0.97, 1, f));
         r *= 1 + 0.012 * (fbm(u * 26, ca * 4 + 9, sa * 4) - 0.5);
         const p = c0.clone().addScaled(up, ca * r * (ca < 0 ? 0.9 : 0.94));
         p.z += sa * r * 1.0;
         aP.push(p.x, p.y, p.z);
         aU.push(u * 1.2, j / NV);
-        const nz = fbm(u * 14, ca * 3, sa * 3 + 20),
-          thr = [0.8, 0.6, 0.5, 0.28, 0.1, -0.2][s]! + 0.1 * (nz - 0.5) * 2 - 0.08 * sst(0.9, 1, Math.abs(ca));
+        const nz = fbm(u * 14, ca * 3, sa * 3 + 20);
+        const thr = [0.8, 0.6, 0.5, 0.28, 0.1, -0.2][s]! + 0.1 * (nz - 0.5) * 2 - 0.08 * sst(0.9, 1, Math.abs(ca));
         const band = sst(thr - 0.09, thr + 0.09, f);
         c.copy(am).lerp(am2, clamp(nz * 1.5 - 0.2));
         c.lerp(dk, band * (1 - 0.55 * vent));
@@ -132,8 +132,8 @@ export function buildBee({ q, hair, queen }: BuildOpt): BeeModel {
     }
     for (let i = 0; i < NU; i++)
       for (let j = 0; j < NV; j++) {
-        const a = i * (NV + 1) + j,
-          b = a + NV + 1;
+        const a = i * (NV + 1) + j;
+        const b = a + NV + 1;
         aI.push(a, a + 1, b, a + 1, b + 1, b);
       }
   }
@@ -145,9 +145,9 @@ export function buildBee({ q, hair, queen }: BuildOpt): BeeModel {
   };
   B.add(aG, abdomen, abdSkin, ABD, true);
   B.hairs(aG, 30000, ABD, abdSkin, (p, n) => {
-    const u = clamp(p.x / LEN),
-      [s, f] = segOf(u),
-      vent = n.y < -0.35;
+    const u = clamp(p.x / LEN);
+    const [s, f] = segOf(u);
+    const vent = n.y < -0.35;
     if (queen && rnd() < 0.6) return null;
     if (s === 0 || u < 0.1)
       return rnd() < 0.6 ? { l: 0.15, w: 0.0024, c: pick(gold), comb: new V3(0.7, 0, 0), j: 0.4 } : null;
@@ -173,8 +173,8 @@ export function buildBee({ q, hair, queen }: BuildOpt): BeeModel {
   // ---- baş ----
   const hG = sphere(1, seg(140, 14), seg(110, 10));
   hG.displace((v) => {
-    const y = v.y,
-      wz = lerp(0.52, 1, sst(-1, 0.25, y));
+    const y = v.y;
+    const wz = lerp(0.52, 1, sst(-1, 0.25, y));
     v.x *= 0.27 * lerp(0.8, 1, sst(-1, 0.2, y));
     v.z *= 0.41 * wz;
     v.y = y * 0.47 - 0.03;
@@ -210,8 +210,8 @@ export function buildBee({ q, hair, queen }: BuildOpt): BeeModel {
   }
   B.hairs(hG, 9000, HEAD, BONE.head, (p) => {
     if (Math.hypot((p.y - 0.055) / 0.33, (Math.abs(p.z) - 0.33) / 0.13) < 1 && Math.abs(p.z) > 0.22) return null;
-    const cly = p.x < -0.12 && p.y < -0.02,
-      top = p.y > 0.2;
+    const cly = p.x < -0.12 && p.y < -0.02;
+    const top = p.y > 0.2;
     if (cly && rnd() < 0.62) return null;
     return {
       l: cly ? 0.045 : top ? 0.12 : 0.075,
@@ -237,20 +237,20 @@ export function buildBee({ q, hair, queen }: BuildOpt): BeeModel {
     B.add(g, legM, b, HEAD, true);
   }
   {
-    const pts = [new V3(-0.06, -0.44, 0), new V3(-0.02, -0.6, 0), new V3(0.1, -0.74, 0), new V3(0.22, -0.8, 0)],
-      ns = seg(40, 8),
-      nr = seg(16, 6);
+    const pts = [new V3(-0.06, -0.44, 0), new V3(-0.02, -0.6, 0), new V3(0.1, -0.74, 0), new V3(0.22, -0.8, 0)];
+    const ns = seg(40, 8);
+    const nr = seg(16, 6);
     const g = limb(pts, bulge(0.05, 0.035, 0.012), ns, nr);
     B.color(g, (_, k) => k.set(0x43200c));
-    const cv = new Curve(pts),
-      a = cv.pointAt(0.36),
-      b = cv.pointAt(0.7);
+    const cv = new Curve(pts);
+    const a = cv.pointAt(0.36);
+    const b = cv.pointAt(0.7);
     B.pivot(BONE.prob, HEAD.x - 0.06, HEAD.y - 0.44, 0);
     B.pivot(BONE.prob + 1, HEAD.x + a.x, HEAD.y + a.y, 0);
     B.pivot(BONE.prob + 2, HEAD.x + b.x, HEAD.y + b.y, 0);
     const skin = (_: V3, i: number): Skin => {
-      const t = Math.floor(i / (nr + 1)) / ns,
-        P = BONE.prob;
+      const t = Math.floor(i / (nr + 1)) / ns;
+      const P = BONE.prob;
       return t < 0.36
         ? [P, P + 1, 0.5 * sst(0.22, 0.36, t)]
         : t < 0.7
@@ -266,9 +266,9 @@ export function buildBee({ q, hair, queen }: BuildOpt): BeeModel {
 
   // ---- antenler ----
   for (const s of [1, -1]) {
-    const b = s > 0 ? BONE.antL : BONE.antR,
-      A = new V3(HEAD.x - 0.255, HEAD.y + 0.06, s * 0.075),
-      F = new V3(A.x - 0.17, A.y + 0.3, A.z + s * 0.1);
+    const b = s > 0 ? BONE.antL : BONE.antR;
+    const A = new V3(HEAD.x - 0.255, HEAD.y + 0.06, s * 0.075);
+    const F = new V3(A.x - 0.17, A.y + 0.3, A.z + s * 0.1);
     B.pivot(b, A.x, A.y, A.z);
     B.pivot(b + 1, F.x, F.y, F.z);
     const g = limb(
@@ -280,23 +280,21 @@ export function buildBee({ q, hair, queen }: BuildOpt): BeeModel {
     B.color(g, (_, k) => k.set(0x1c0f08));
     B.add(g, legM, b, A, true);
     const cv = new Curve([
-        new V3(0, 0, 0),
-        new V3(-0.17, 0.035, s * 0.05),
-        new V3(-0.36, -0.03, s * 0.1),
-        new V3(-0.52, -0.17, s * 0.13),
-      ]),
-      mid = cv.pointAt(5 / 11);
+      new V3(0, 0, 0),
+      new V3(-0.17, 0.035, s * 0.05),
+      new V3(-0.36, -0.03, s * 0.1),
+      new V3(-0.52, -0.17, s * 0.13),
+    ]);
+    const mid = cv.pointAt(5 / 11);
     B.pivot(b + 2, F.x + mid.x, F.y + mid.y, F.z + mid.z);
     for (let i = 0; i < 11; i++) {
-      const a = cv.pointAt(i / 11),
-        e = cv.pointAt((i + 1.0) / 11),
-        m = a.clone().lerp(e, 0.5),
-        r = i === 0 ? 0.018 : 0.0255;
+      const a = cv.pointAt(i / 11);
+      const e = cv.pointAt((i + 1.0) / 11);
+      const m = a.clone().lerp(e, 0.5);
+      const r = i === 0 ? 0.018 : 0.0255;
       const f = limb(
         [a, m, e.lerp(a, -0.06)],
-        (t) =>
-          r * (0.9 + 0.1 * Math.sin(Math.PI * t)) * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(t * 2 - 1), 22))) +
-          0.0004,
+        (t) => r * (0.9 + 0.1 * Math.sin(Math.PI * t)) * Math.sqrt(Math.max(0, 1 - Math.abs(t * 2 - 1) ** 22)) + 0.0004,
         seg(24, 4),
         seg(16, 5),
       );
@@ -307,8 +305,8 @@ export function buildBee({ q, hair, queen }: BuildOpt): BeeModel {
 
   // ---- bacaklar ----
   const leg = (idx: number, s: number, x: number, P: number[][], rs: number, hind: boolean) => {
-    const H = new V3(x, -0.36, s * 0.24),
-      p = P.map((a) => new V3(a[0], a[1], a[2]! * s));
+    const H = new V3(x, -0.36, s * 0.24);
+    const p = P.map((a) => new V3(a[0], a[1], a[2]! * s));
     B.sk.legs[idx] = p.map((a) => a.clone().add(H).arr());
     for (let j = 0; j < 5; j++) B.pivot(legBone(idx, j), H.x + p[j]!.x, H.y + p[j]!.y, H.z + p[j]!.z);
     const parts = [
@@ -346,8 +344,8 @@ export function buildBee({ q, hair, queen }: BuildOpt): BeeModel {
     for (let i = 0; i < 4; i++) {
       const b = p[4]!.clone().addScaled(dir, (i + 1) / 4);
       b.y -= 0.012 * i * i;
-      const m = a.clone().lerp(b, 0.5),
-        g = limb([a, m, b], bulge(0.014 * rs, 0.021 * rs, 0.019 * rs), seg(16, 3), seg(12, 5));
+      const m = a.clone().lerp(b, 0.5);
+      const g = limb([a, m, b], bulge(0.014 * rs, 0.021 * rs, 0.019 * rs), seg(16, 3), seg(12, 5));
       B.color(g, (_, k) => k.set(0x4a2812));
       B.add(g, legM, tb, H, true);
       B.hairs(g, 40, H, tb, () => ({ l: 0.03, w: 0.002, c: pick(gold), j: 0.3 }));
@@ -364,13 +362,13 @@ export function buildBee({ q, hair, queen }: BuildOpt): BeeModel {
       B.add(g, legM, tb, H, true);
     }
     if (hind) {
-      const c = p[2]!.clone().lerp(p[3]!, 0.6),
-        g = sphere(1, seg(90, 10), seg(70, 8)),
-        ax = p[3]!.clone().sub(p[2]!).normalize(),
-        pb = s > 0 ? BONE.pollenL : BONE.pollenR;
+      const c = p[2]!.clone().lerp(p[3]!, 0.6);
+      const g = sphere(1, seg(90, 10), seg(70, 8));
+      const ax = p[3]!.clone().sub(p[2]!).normalize();
+      const pb = s > 0 ? BONE.pollenL : BONE.pollenR;
       g.displace((v) => {
-        const n = fbm(v.x * 4 + s, v.y * 4, v.z * 4),
-          n2 = fbm(v.x * 13, v.y * 13 + s, v.z * 13);
+        const n = fbm(v.x * 4 + s, v.y * 4, v.z * 4);
+        const n2 = fbm(v.x * 13, v.y * 13 + s, v.z * 13);
         v.scale(1 + 0.28 * (n - 0.45) + 0.14 * (n2 - 0.45));
         v.set(v.x * 0.185, v.y * 0.115, v.z * 0.1);
       });
@@ -435,13 +433,13 @@ export function buildBee({ q, hair, queen }: BuildOpt): BeeModel {
 
   // ---- iğne (orijinalde yok; dinlenirken karnın içinde gizlidir) ----
   {
-    const e = ctr(0.94),
-      t = ctr(1).sub(ctr(0.96)).normalize(),
-      tip = e.clone().addScaled(t, 0.16);
+    const e = ctr(0.94);
+    const t = ctr(1).sub(ctr(0.96)).normalize();
+    const tip = e.clone().addScaled(t, 0.16);
     B.pivot(BONE.sting, ABD.x + e.x, ABD.y + e.y, 0);
     const g = limb(
       [e.clone().addScaled(t, -0.12), e, tip],
-      (u) => 0.026 * Math.pow(1 - u, 0.8) + 0.0008,
+      (u) => 0.026 * (1 - u) ** 0.8 + 0.0008,
       seg(18, 5),
       seg(10, 5),
     );

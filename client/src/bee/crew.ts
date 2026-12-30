@@ -1,18 +1,19 @@
 // Oyundaki bütün arılar: modelleri yükler, her aktörü canlandırır, uzaklığa göre ayrıntı seçer ve çizer.
-import { BeeRenderer } from './renderer.ts';
-import { Animator, AnimInput, BEE_PLAN, HORNET_PLAN, type BodyPlan, type Ground } from './animator.ts';
-import { ROW, BONES, PARAM } from './rig.ts';
-import { buildBump, buildModel, buildWing } from './assets.ts';
+
+import type { UniVal } from '../engine/gl.ts';
 import { clamp, damp, smooth } from '../engine/math.ts';
 import type { Camera } from '../engine/pipeline.ts';
 import type { Quality } from '../engine/quality.ts';
-import type { UniVal } from '../engine/gl.ts';
+import { Animator, AnimInput, BEE_PLAN, type BodyPlan, type Ground, HORNET_PLAN } from './animator.ts';
+import { buildBump, buildModel, buildWing } from './assets.ts';
+import { BeeRenderer } from './renderer.ts';
+import { BONES, PARAM, ROW } from './rig.ts';
 
 export const SP = { bee: 0, hornet: 1, queen: 2 } as const;
 export const QUEEN_PLAN: BodyPlan = { ...BEE_PLAN, scale: 0.47, stride: 0.3 };
 const PLANS = [BEE_PLAN, HORNET_PLAN, QUEEN_PLAN];
-const FULL_HAIR = 57000,
-  LODS = [1, 0.5, 0.2, 0.085];
+const FULL_HAIR = 57000;
+const LODS = [1, 0.5, 0.2, 0.085];
 
 export class Actor {
   anim: Animator;
@@ -57,20 +58,20 @@ export class Crew {
   }
   static async load(q: Quality, onStep: (done: number, total: number) => void = () => {}, max = 256): Promise<Crew> {
     let done = 0;
-    const total = 13,
-      t = <T>(p: Promise<T>) =>
-        p.then((v) => {
-          onStep(++done, total);
-          return v;
-        }),
-      [w, h] = q.wingTex,
-      low = q.heroLod > 1;
-    const hero = Math.min(1, (q.heroHair / FULL_HAIR) * 1.0001),
-      bee = LODS.map((k, i) =>
-        low && i < 2
-          ? null
-          : t(buildModel('bee', { q: low && i === 2 ? 0.26 : k, hair: i === (low ? 2 : 0) ? hero : 0 })),
-      );
+    const total = 13;
+    const t = <T>(p: Promise<T>) =>
+      p.then((v) => {
+        onStep(++done, total);
+        return v;
+      });
+    const [w, h] = q.wingTex;
+    const low = q.heroLod > 1;
+    const hero = Math.min(1, (q.heroHair / FULL_HAIR) * 1.0001);
+    const bee = LODS.map((k, i) =>
+      low && i < 2
+        ? null
+        : t(buildModel('bee', { q: low && i === 2 ? 0.26 : k, hair: i === (low ? 2 : 0) ? hero : 0 })),
+    );
     const [bump, wf, wh, ...m] = await Promise.all([
       t(buildBump()),
       t(buildWing(false, w, h)),
@@ -82,11 +83,11 @@ export class Crew {
       t(buildModel('queen', { q: low ? 0.2 : 0.4, hair: low ? 0.12 : 0.5 })),
       t(buildModel('queen', { q: 0.1, hair: 0 })),
     ]);
-    const r = new BeeRenderer(max, bump, false, !q.bump),
-      pad = <T>(a: (T | null)[]) => {
-        let last = a.find((x) => x)!;
-        return a.map((x) => (last = x ?? last)) as T[];
-      };
+    const r = new BeeRenderer(max, bump, false, !q.bump);
+    const pad = <T>(a: (T | null)[]) => {
+      let last = a.find((x) => x)!;
+      return a.map((x) => (last = x ?? last)) as T[];
+    };
     r.addSpecies(pad(m.slice(0, 4)), [wf, wh], [w, h], 8, [1, 1, 1]);
     r.addSpecies(
       [m[4]!, m[4]!, m[5]!, m[6]!],
@@ -112,14 +113,14 @@ export class Crew {
   }
   /** Aktörü canlandırır; görünüyorsa bu karenin çizim listesine ekler. */
   add(a: Actor, dt: number, time: number, ground: Ground | null) {
-    const { cam, r, q } = this,
-      i = a.input,
-      S = PLANS[a.sp]!.scale,
-      x = i.x + i.sx - cam.pos.x,
-      y = i.y + i.sy - cam.pos.y,
-      z = i.z + i.sz - cam.pos.z,
-      d = Math.max(0.3, Math.hypot(x, y, z)),
-      px = ((3.6 * S) / d) * (this.h / (2 * Math.tan(cam.fov / 2)));
+    const { cam, r, q } = this;
+    const i = a.input;
+    const S = PLANS[a.sp]!.scale;
+    const x = i.x + i.sx - cam.pos.x;
+    const y = i.y + i.sy - cam.pos.y;
+    const z = i.z + i.sz - cam.pos.z;
+    const d = Math.max(0.3, Math.hypot(x, y, z));
+    const px = ((3.6 * S) / d) * (this.h / (2 * Math.tan(cam.fov / 2)));
     a.dist = d;
     a.px = px;
     const clear = a === this.hero ? 1 : this.clear(x, y, z, d, S / 0.4);
@@ -129,8 +130,8 @@ export class Crew {
       return;
     }
     a.seen = cam.sees(x, y, z, 3 * S);
-    const hero = a === this.hero,
-      shadow = d < 90;
+    const hero = a === this.hero;
+    const shadow = d < 90;
     if (!a.seen && !(shadow && d < 25)) {
       if (hero) a.tick(dt, time, ground, 1);
       return;
@@ -141,8 +142,8 @@ export class Crew {
     }
     if (px < 2.2 || this.n >= r.max) return;
     a.tick(dt, time, ground, hero || px > 70 ? 1 : px > 24 ? 2 : 3);
-    const o = this.n * ROW.width * 4,
-      D = r.data;
+    const o = this.n * ROW.width * 4;
+    const D = r.data;
     D.set(a.row, o);
     for (let b = 0; b < BONES; b++) {
       const k = o + b * 12;
@@ -152,19 +153,19 @@ export class Crew {
     }
     const alpha = a.see > 0.97 ? 1 : a.see;
     D[o + (ROW.params + PARAM.misc) * 4 + 3] = alpha;
-    const lod = px > 430 ? q.heroLod : px > 105 ? 2 : 3,
-      wantHair =
-        a.seen && d < q.hairDist * (hero ? 9 : 2.2)
-          ? Math.min(
-              hero ? q.heroHair : Math.max(q.nearHair, px > 300 ? q.heroHair * 0.5 : 0),
-              Math.round(FULL_HAIR * Math.pow(px / 620, 1.7)),
-            )
-          : 0;
+    const lod = px > 430 ? q.heroLod : px > 105 ? 2 : 3;
+    const wantHair =
+      a.seen && d < q.hairDist * (hero ? 9 : 2.2)
+        ? Math.min(
+            hero ? q.heroHair : Math.max(q.nearHair, px > 300 ? q.heroHair * 0.5 : 0),
+            Math.round(FULL_HAIR * (px / 620) ** 1.7),
+          )
+        : 0;
     this.hairWanted += wantHair;
-    const lx = i.uy * i.fz - i.uz * i.fy,
-      ly = i.uz * i.fx - i.ux * i.fz,
-      lz = i.ux * i.fy - i.uy * i.fx,
-      side = -(x * lx + y * ly + z * lz);
+    const lx = i.uy * i.fz - i.uz * i.fy;
+    const ly = i.uz * i.fx - i.ux * i.fz;
+    const lz = i.ux * i.fy - i.uy * i.fx;
+    const side = -(x * lx + y * ly + z * lz);
     r.submit({
       row: this.n++,
       sp: a.sp,
@@ -183,14 +184,14 @@ export class Crew {
   }
   /** Merceğe değecek kadar yakın arı ve kamerayla kendi arının arasına giren arı görüşü kapatmaz; hayal gibi solar. */
   private clear(x: number, y: number, z: number, d: number, k: number) {
-    const near = smooth(1.3 * k, 2.9 * k, d),
-      h = this.hero?.input;
+    const near = smooth(1.3 * k, 2.9 * k, d);
+    const h = this.hero?.input;
     if (!h || this.blind) return near;
-    const c = this.cam.pos,
-      hx = h.x - c.x,
-      hy = h.y - c.y,
-      hz = h.z - c.z,
-      t = (x * hx + y * hy + z * hz) / Math.max(1e-3, hx * hx + hy * hy + hz * hz);
+    const c = this.cam.pos;
+    const hx = h.x - c.x;
+    const hy = h.y - c.y;
+    const hz = h.z - c.z;
+    const t = (x * hx + y * hy + z * hz) / Math.max(1e-3, hx * hx + hy * hy + hz * hz);
     if (t <= 0 || t > 0.9) return near;
     return (
       near *
@@ -201,11 +202,11 @@ export class Crew {
     );
   }
   finish() {
-    const cap = this.q.heroHair * 2.4,
-      k = Math.min(1, cap / Math.max(1, this.hairWanted));
+    const cap = this.q.heroHair * 2.4;
+    const k = Math.min(1, cap / Math.max(1, this.hairWanted));
     for (const d of this.r.draws) {
-      const sp = this.r.species[d.sp]!,
-        full = sp.hair?.count ?? 0;
+      const sp = this.r.species[d.sp]!;
+      const full = sp.hair?.count ?? 0;
       d.hairs = Math.min(full, Math.floor(d.hairs * k * (full / FULL_HAIR > 0.5 ? 1 : (full / FULL_HAIR) * 1.6)));
       if (d.hairs) d.hairW = clamp(Math.sqrt((d.sp === SP.bee ? FULL_HAIR : full) / d.hairs), 1, 5.5);
     }

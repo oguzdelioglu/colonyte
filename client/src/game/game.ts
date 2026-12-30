@@ -1,31 +1,32 @@
 // İstemci oyunu: ağ, öngörü, kamera ve çizimi her karede bir araya getirir.
-import { gl, stats } from '../engine/gl.ts';
-import { V3, clamp, damp, smooth, wrapPi } from '../engine/math.ts';
-import { Pipeline, type PostFx } from '../engine/pipeline.ts';
-import { Governor, type Quality } from '../engine/quality.ts';
-import { SP, type Actor, type Crew } from '../bee/crew.ts';
-import type { AnimInput } from '../bee/animator.ts';
-import { CRUMB } from '../world/critters.ts';
-import { Scene, type Weather } from '../world/scene.ts';
-import { Net, sampleAt, type Sample } from '../net/net.ts';
-import { Predictor } from './predict.ts';
-import { Input } from './input.ts';
-import { ChaseCam } from './camera.ts';
-import { Ambient } from './ambient.ts';
-import { Guide } from './guide.ts';
-import { Threats } from './threat.ts';
-import { Assist } from './assist.ts';
-import { BLUE, Effects, GOLD, Kick, RED } from '../world/effects.ts';
-import { Btn, Kind, MOVE } from '../../../shared/constants.ts';
+
 import { Act, Hint, Mode } from '../../../shared/actions.ts';
-import { wishFrom, type Body } from '../../../shared/move.ts';
+import { Btn, Kind, MOVE } from '../../../shared/constants.ts';
+import { type Body, wishFrom } from '../../../shared/move.ts';
 import { EntFlag, Flag, unpackLook } from '../../../shared/protocol.ts';
 import { RINGS } from '../../../shared/rings.ts';
-import { settings } from '../ui/store.ts';
 import { FLOWERS, Hit, Surf, type World } from '../../../shared/world.ts';
+import type { AnimInput } from '../bee/animator.ts';
+import { type Actor, type Crew, SP } from '../bee/crew.ts';
+import { gl, stats } from '../engine/gl.ts';
+import { clamp, damp, smooth, V3, wrapPi } from '../engine/math.ts';
+import { Pipeline, type PostFx } from '../engine/pipeline.ts';
+import { Governor, type Quality } from '../engine/quality.ts';
+import { type Net, type Sample, sampleAt } from '../net/net.ts';
+import { settings } from '../ui/store.ts';
+import { CRUMB } from '../world/critters.ts';
+import { BLUE, Effects, GOLD, Kick, RED } from '../world/effects.ts';
+import { Scene, type Weather } from '../world/scene.ts';
+import { Ambient } from './ambient.ts';
+import { Assist } from './assist.ts';
+import { ChaseCam } from './camera.ts';
+import { Guide } from './guide.ts';
+import { Input } from './input.ts';
+import { Predictor } from './predict.ts';
+import { Threats } from './threat.ts';
 
-const hit = new Hit(),
-  wish: number[] = [0, 0, 0];
+const hit = new Hit();
+const wish: number[] = [0, 0, 0];
 /** Hedefi petek hücresi olan işler: seçili hücre parlar. */
 const CELL_HINTS = new Set<number>([
   Hint.take,
@@ -221,39 +222,39 @@ export class GameClient {
   }
   /** Dünya yönünün ekrandaki karşılığı: [sağ, yukarı]. Arkadan gelen aşağıda görünür. */
   private toScreen(x: number, y: number, z: number): [number, number] {
-    const c = this.cam.cam,
-      V = c.view,
-      l = Math.hypot(x, y, z) || 1,
-      r = (V[0]! * x + V[4]! * y + V[8]! * z) / l,
-      u = (V[1]! * x + V[5]! * y + V[9]! * z) / l,
-      f = -(V[2]! * x + V[6]! * y + V[10]! * z) / l,
-      h = u * 0.5 + f * 0.75,
-      q = Math.hypot(r, h) || 1;
+    const c = this.cam.cam;
+    const V = c.view;
+    const l = Math.hypot(x, y, z) || 1;
+    const r = (V[0]! * x + V[4]! * y + V[8]! * z) / l;
+    const u = (V[1]! * x + V[5]! * y + V[9]! * z) / l;
+    const f = -(V[2]! * x + V[6]! * y + V[10]! * z) / l;
+    const h = u * 0.5 + f * 0.75;
+    const q = Math.hypot(r, h) || 1;
     return [r / q, h / q];
   }
   /** Oyuncu yaralandı: kan, savrulma, kameranın itilmesi ve o yönden kırılan görüş. */
   private struck(m: { d: number; c: string; x: number; y: number; z: number; id: number }) {
-    const v = this.pred.view,
-      k = clamp(m.d / 34, 0.12, 1.5),
-      soft = this.shakeOn ? 1 : 0.45;
+    const v = this.pred.view;
+    const k = clamp(m.d / 34, 0.12, 1.5);
+    const soft = this.shakeOn ? 1 : 0.45;
     this.hurt = Math.min(1, this.hurt + 0.22 + m.d / 55);
     this.flash = Math.max(this.flash, clamp(0.55 + m.d / 40));
     if (QUIET.has(m.c)) {
       this.bump(Math.min(0.5, 0.15 + m.d / 40));
       return;
     }
-    let x = v.x - m.x,
-      y = v.y - m.y,
-      z = v.z - m.z;
+    let x = v.x - m.x;
+    let y = v.y - m.y;
+    let z = v.z - m.z;
     if (Math.hypot(x, y, z) < 0.05) {
       x = 0;
       y = 1;
       z = 0;
     }
-    const [sx, sy] = this.toScreen(-x, -y, -z),
-      o = this.others.get(m.id),
-      l = Math.hypot(x, y, z) || 1,
-      near = l < 9;
+    const [sx, sy] = this.toScreen(-x, -y, -z);
+    const o = this.others.get(m.id);
+    const l = Math.hypot(x, y, z) || 1;
+    const near = l < 9;
     this.jolt = [sx, sy, Math.min(1, (this.jolt[2] ?? 0) * 0.5 + (0.35 + 0.55 * k) * soft)];
     this.bump(Math.min(1.7, 0.35 + m.d / 20));
     if (this.shakeOn) this.cam.punch(-sx * 2.6 * k, -sy * 2.2 * k + 0.5 * k, -0.9 * k);
@@ -277,9 +278,9 @@ export class GameClient {
   }
   /** Oyuncunun vuruşu tuttu: hedef parlar, savrulur, iki beden bir an donar. */
   private strike(m: { id: number; d: number; hp?: number; end?: number; crit?: number }) {
-    const o = this.others.get(m.id),
-      v = this.pred.view,
-      k = clamp(m.d / 30, 0.2, 1.3) * (m.crit ? 1.35 : 1);
+    const o = this.others.get(m.id);
+    const v = this.pred.view;
+    const k = clamp(m.d / 30, 0.2, 1.3) * (m.crit ? 1.35 : 1);
     this.freeze = STOP + 0.035 * k;
     this.stopId = m.id;
     if (this.shakeOn) {
@@ -287,13 +288,13 @@ export class GameClient {
       this.bump(0.25 + 0.2 * k);
     }
     if (!o) return;
-    const s = o.s,
-      x = s.x - v.x,
-      y = s.y - v.y,
-      z = s.z - v.z,
-      l = Math.hypot(x, y, z) || 1,
-      big = (MOVE[o.kind]?.scale ?? 0.5) / 0.4,
-      venom = v.kind !== Kind.hornet;
+    const s = o.s;
+    const x = s.x - v.x;
+    const y = s.y - v.y;
+    const z = s.z - v.z;
+    const l = Math.hypot(x, y, z) || 1;
+    const big = (MOVE[o.kind]?.scale ?? 0.5) / 0.4;
+    const venom = v.kind !== Kind.hornet;
     o.hitAt = this.time;
     o.flash = 1;
     (o.kick ??= new Kick()).push(x, y, z, 7 + 6 * k);
@@ -398,9 +399,9 @@ export class GameClient {
     i.uy = b.ny;
     i.uz = b.nz;
     const d = b.hx * b.nx + b.hy * b.ny + b.hz * b.nz;
-    let x = b.hx - b.nx * d,
-      y = b.hy - b.ny * d,
-      z = b.hz - b.nz * d;
+    const x = b.hx - b.nx * d;
+    const y = b.hy - b.ny * d;
+    const z = b.hz - b.nz * d;
     const l = Math.hypot(x, y, z) || 1;
     i.fx = x / l;
     i.fy = y / l;
@@ -425,8 +426,8 @@ export class GameClient {
   private lean(b: Body, dt: number) {
     const i = this.input;
     if (i.lean) i.yaw -= i.lean * dt * (b.mode === Mode.fly ? 1 : smooth(0.6, 0.92, b.ny));
-    const f = settings.follow,
-      sp = Math.hypot(b.vx, b.vz); /* bakış kendiliğinden gidişe döner; geri geri uçarken dönmez */
+    const f = settings.follow;
+    const sp = Math.hypot(b.vx, b.vz); /* bakış kendiliğinden gidişe döner; geri geri uçarken dönmez */
     if (f > 0 && b.mode === Mode.fly && i.lookT > 0.5 && sp > 14) {
       const d = wrapPi(Math.atan2(-b.vx, -b.vz) - i.yaw);
       if (Math.abs(d) < 2)
@@ -455,24 +456,24 @@ export class GameClient {
       pred.update(
         dt,
         () => {
-          const b = pred.body,
-            up = (input.btn & Btn.up ? 1 : 0) - (input.btn & Btn.down ? 1 : 0);
+          const b = pred.body;
+          const up = (input.btn & Btn.up ? 1 : 0) - (input.btn & Btn.down ? 1 : 0);
           wishFrom(b, input.fwd, input.right, up, input.yaw, input.pitch, wish);
           const btn = this.assist.steer(wish, input.btn, b, dt);
           return { wx: wish[0]!, wy: wish[1]!, wz: wish[2]!, yaw: input.yaw, pitch: input.pitch, btn };
         },
         (i) => net.input(i),
       );
-    const v = pred.view,
-      self = net.self,
-      inside = Math.max(world.inHive(v.x, v.y, v.z), world.inNest(v.x, v.y, v.z));
+    const v = pred.view;
+    const self = net.self;
+    const inside = Math.max(world.inHive(v.x, v.y, v.z), world.inNest(v.x, v.y, v.z));
     this.vision += ((this.visionOn ? 1 : 0) - this.vision) * damp(6, dt);
     scene.tick(dt, net.now(), this.weather, inside);
-    const cw = this.canvas.clientWidth || innerWidth,
-      ch = this.canvas.clientHeight || innerHeight,
-      r = Math.min(devicePixelRatio, this.q.dpr) * this.gov.scale * this.res,
-      w = Math.round(cw * r),
-      h = Math.round(ch * r);
+    const cw = this.canvas.clientWidth || innerWidth;
+    const ch = this.canvas.clientHeight || innerHeight;
+    const r = Math.min(devicePixelRatio, this.q.dpr) * this.gov.scale * this.res;
+    const w = Math.round(cw * r);
+    const h = Math.round(ch * r);
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
@@ -490,10 +491,10 @@ export class GameClient {
     }
     this.view.w = cw;
     this.view.h = ch;
-    const spec = MOVE[v.kind] ?? MOVE[0]!,
-      dead = v.mode === Mode.dead,
-      low = self && !dead ? clamp((40 - self.hp) / 32) : 0,
-      beat = this.pulse(dt, low);
+    const spec = MOVE[v.kind] ?? MOVE[0]!;
+    const dead = v.mode === Mode.dead;
+    const low = self && !dead ? clamp((40 - self.hp) / 32) : 0;
+    const beat = this.pulse(dt, low);
     this.hurt = Math.max(low * (0.2 + 0.22 * beat), this.hurt * Math.exp(-2.4 * dt));
     cam.update(v, input, dt, world, spec.scale, inside, w / h);
     crew.blind = cam.hide;
@@ -556,8 +557,8 @@ export class GameClient {
     }
     this.effects.tick(dt, scene.wind, (x, z) => world.height(x, z));
     // ---- ötekiler: ara değerleme ----
-    const T = net.serverT(),
-      beasts: Remote3[] = [];
+    const T = net.serverT();
+    const beasts: Remote3[] = [];
     let bd = 20 * 20;
     for (const [id, o] of net.remotes) {
       if (o.net.kind >= Kind.spider) {
@@ -608,9 +609,9 @@ export class GameClient {
       }
       a.delay += (clamp(o.gap * 1.3 + 0.04, 0.1, 0.4) - a.delay) * damp(1.5, dt);
       if (!sampleAt(o.buf, T - a.delay, a.s)) continue;
-      const i = a.actor.input,
-        s = a.s,
-        sp = MOVE[o.net.kind] ?? MOVE[0]!;
+      const i = a.actor.input;
+      const s = a.s;
+      const sp = MOVE[o.net.kind] ?? MOVE[0]!;
       this.pose(i, s);
       i.act = o.net.act;
       i.actT = Math.max(0, T - a.delay - o.actT);
@@ -632,10 +633,10 @@ export class GameClient {
       const s = a.s;
       if (a.kind === Kind.frog && a.act === Act.bite) {
         for (const p of [v, ...[...this.others.values()].filter((o) => o.kind < Kind.spider).map((o) => o.s)]) {
-          const x = p.x - s.x,
-            y = p.y - s.y,
-            z = p.z - s.z,
-            d = x * x + y * y + z * z;
+          const x = p.x - s.x;
+          const y = p.y - s.y;
+          const z = p.z - s.z;
+          const d = x * x + y * y + z * z;
           if (d < bd && x * s.hx + z * s.hz > 0) {
             bd = d;
             this.prey = p;
@@ -730,9 +731,9 @@ export class GameClient {
       );
     }
     if (inside > 0.02) {
-      const B: number[] = [],
-        c = cam.cam.pos,
-        add = (p: { x: number; y: number; z: number }, k: number) => B.push(p.x - c.x, p.y - c.y, p.z - c.z, k);
+      const B: number[] = [];
+      const c = cam.cam.pos;
+      const add = (p: { x: number; y: number; z: number }, k: number) => B.push(p.x - c.x, p.y - c.y, p.z - c.z, k);
       const big = (k: number) => (k === Kind.queen ? 0.8 : k === Kind.hornet ? 1.15 : 0.62);
       add(v, big(v.kind));
       const l: [number, Remote3][] = [];
@@ -759,11 +760,11 @@ export class GameClient {
     this.jolt[2] = this.jolt[2]! * Math.exp(-4.2 * dt);
     if (this.jolt[2]! < 0.004) this.jolt[2] = 0;
     this.fx.hit = [this.jolt[0]!, this.jolt[1]!, this.jolt[2]!, low * (0.12 + 0.6 * beat) * (this.shakeOn ? 1 : 0.5)];
-    const u = scene.u,
-      focus = new V3(v.x, v.y, v.z);
+    const u = scene.u;
+    const focus = new V3(v.x, v.y, v.z);
     u.uShadowMap = pipe.shadowTex;
-    const big = spec.scale / 0.4,
-      lie = v.mode === Mode.down || dead;
+    const big = spec.scale / 0.4;
+    const lie = v.mode === Mode.down || dead;
     scene.prepare(
       cam.cam,
       focus,
@@ -806,8 +807,8 @@ export class GameClient {
       this.beatT = 0;
       return 0;
     }
-    const P = 1.05 - 0.38 * low,
-      was = this.beatT;
+    const P = 1.05 - 0.38 * low;
+    const was = this.beatT;
     this.beatT = (was + dt / P) % 1;
     if (this.beatT < was || was === 0) this.onBeat(low);
     const g = (a: number, w: number) => Math.exp(-(((this.beatT - a) / w) ** 2));
@@ -815,10 +816,10 @@ export class GameClient {
   }
   /** Kendi bedeninin yarası, savrulması, iyileşme ve konma efektleri. */
   private body(i: AnimInput, v: Body, hp: number, dt: number, inside: number) {
-    const w = this.was,
-      K = this.kick,
-      E = this.effects,
-      k = this.bulk;
+    const w = this.was;
+    const K = this.kick;
+    const E = this.effects;
+    const k = this.bulk;
     this.flash *= Math.exp(-7.5 * dt);
     K.step(dt);
     i.sx += K.x;
@@ -866,10 +867,10 @@ export class GameClient {
   }
   /** Hayvanın kenar ışığı: nişan alan kızıl çakar, av bal rengi parlar, arı görüşünde gizlenenler seçilir. */
   private rim(a: Remote3, s: Sample): number[] | undefined {
-    const T = this.threats,
-      aim = T.aim,
-      q = T.list.find((t) => t.id === a.id),
-      d = Math.hypot(s.x - this.pred.view.x, s.y - this.pred.view.y, s.z - this.pred.view.z);
+    const T = this.threats;
+    const aim = T.aim;
+    const q = T.list.find((t) => t.id === a.id);
+    const d = Math.hypot(s.x - this.pred.view.x, s.y - this.pred.view.y, s.z - this.pred.view.z);
     if (aim && aim.id === a.id) {
       const u = clamp(aim.t / aim.s);
       return [2.2, 0.35 + 0.5 * u, 0.12, 0.22 + 0.5 * (0.5 + 0.5 * Math.sin(aim.t * (14 + 30 * u)))];
@@ -889,16 +890,16 @@ export class GameClient {
   }
   /** Ötekilerin yarası: canı düşen parlar ve savrulur. Hedef arı bal rengi, düşman kızıl ışır. */
   private wounds(a: Remote3, id: number, hp: number, i: AnimInput, near: boolean, dt: number) {
-    const was = a.hp ?? hp,
-      s = a.s,
-      big = (MOVE[a.kind]?.scale ?? 0.4) / 0.4;
+    const was = a.hp ?? hp;
+    const s = a.s;
+    const big = (MOVE[a.kind]?.scale ?? 0.4) / 0.4;
     a.hp = hp;
     a.flash = (a.flash ?? 0) * Math.exp(-8 * dt);
     if (near && hp < was - 6 && this.time - (a.hitAt ?? -9) > 0.35) {
       a.hitAt = this.time;
       a.flash = 0.9;
-      const x = Math.random() - 0.5,
-        z = Math.random() - 0.5;
+      const x = Math.random() - 0.5;
+      const z = Math.random() - 0.5;
       (a.kick ??= new Kick()).push(x, 0.6, z, 8);
       this.effects.burst(a.kind === Kind.hornet ? 'hit' : 'bite', s.x, s.y + 0.1, s.z, x, 0.7, z, 0.7, big);
       if (hp === 0) this.effects.burst('fall', s.x, s.y, s.z, 0, 1, 0, 1, big);
@@ -911,9 +912,9 @@ export class GameClient {
     }
     i.hurt = a.flash;
     i.wound = hp > 0 ? clamp((170 - hp) / 155) : s.mode === Mode.down ? 0.8 : 0.5;
-    const st = this.guide.step,
-      mine = st?.who === id,
-      foe = this.threats.list.find((q) => q.id === id && q.kind === 'hornet');
+    const st = this.guide.step;
+    const mine = st?.who === id;
+    const foe = this.threats.list.find((q) => q.id === id && q.kind === 'hornet');
     i.rim = 0;
     if (mine) {
       i.rim = 0.75 + 0.35 * Math.sin(this.time * 4.2);
@@ -928,25 +929,25 @@ export class GameClient {
   }
   /** Dünyadaki ışıklı işaretler: yanıp sönen görev bölgesi, halkalar, ışık sütunu, yol okları, konma nişanı, düşman hâlesi. */
   private signs(_dt: number, inside: number) {
-    const E = this.effects,
-      G = this.guide,
-      S = G.step,
-      v = this.pred.view,
-      self = this.net.self,
-      T = this.time,
-      W = this.world,
-      fx = this.fx;
+    const E = this.effects;
+    const G = this.guide;
+    const S = G.step;
+    const v = this.pred.view;
+    const self = this.net.self;
+    const T = this.time;
+    const W = this.world;
+    const fx = this.fx;
     fx.goalC = undefined;
     if (!self || !this.pred.ready || self.hp <= 0 || self.mode === Mode.dead) return;
-    const blink = 0.5 + 0.5 * Math.sin(T * 4.2),
-      out = inside < 0.5,
-      tone = S?.tone === 1 ? RED : S?.tone === 2 ? BLUE : GOLD,
-      busy = self.mode === Mode.held || self.mode === Mode.cling;
+    const blink = 0.5 + 0.5 * Math.sin(T * 4.2);
+    const out = inside < 0.5;
+    const tone = S?.tone === 1 ? RED : S?.tone === 2 ? BLUE : GOLD;
+    const busy = self.mode === Mode.held || self.mode === Mode.cling;
     if (S?.p && !busy) {
-      const [x, y, z] = S.p,
-        far = G.far,
-        k = G.duty?.k ?? '',
-        rings = k in RINGS && out;
+      const [x, y, z] = S.p;
+      const far = G.far;
+      const k = G.duty?.k ?? '';
+      const rings = k in RINGS && out;
       if (out && S.r > 0 && !rings) {
         fx.goal = [x, y, z, S.r];
         fx.goalC = [
@@ -975,10 +976,10 @@ export class GameClient {
           if (i === 0) E.halo(q[0], q[1], q[2], q[3] * 0.55, GOLD, 0.28 * blink);
         });
       } else if (out && far > 22) {
-        const g = Math.max(W.height(x, z), W.water(x, z)),
-          top = S.flower !== undefined || S.who !== undefined ? y : g,
-          w = clamp(far * 0.04, 1.6, 44),
-          a = smooth(22, 48, far) * (0.62 + 0.38 * blink);
+        const g = Math.max(W.height(x, z), W.water(x, z));
+        const top = S.flower !== undefined || S.who !== undefined ? y : g;
+        const w = clamp(far * 0.04, 1.6, 44);
+        const a = smooth(22, 48, far) * (0.62 + 0.38 * blink);
         E.beam(x, top, z, 46 + far * 0.4, w, tone, a);
       }
       if (S.who !== undefined)
@@ -998,14 +999,14 @@ export class GameClient {
             (0.55 + 0.6 * blink) * smooth(120, 80, far),
           );
       }
-      const a = new V3(v.x + v.nx * 0.5, v.y + v.ny * 0.5, v.z + v.nz * 0.5),
-        b = new V3(x, y, z);
+      const a = new V3(v.x + v.nx * 0.5, v.y + v.ny * 0.5, v.z + v.nz * 0.5);
+      const b = new V3(x, y, z);
       if (out)
         E.trail(a, b, clamp(far * 0.05, 3.2, 7), tone, 0.85, (px, py, pz) => Math.max(py, W.height(px, pz) + 2.4));
       else E.trail(a, b, v.mode === Mode.fly ? 2.4 : 1.15, tone, 0.8, (_x, py) => py);
     }
-    const p = this.assist.spot,
-      foe = this.assist.foe;
+    const p = this.assist.spot;
+    const foe = this.assist.foe;
     if (p && v.mode === Mode.fly && !busy) {
       const on = this.assist.busy === 'land';
       E.aim(
@@ -1021,17 +1022,17 @@ export class GameClient {
       );
     }
     for (const q of this.threats.list) {
-      const near = smooth(q.kind === 'hornet' ? 300 : 110, 40, q.d),
-        a =
-          q.kind === 'web'
-            ? 0.5
-            : q.hot
-              ? 0.95 + 0.4 * Math.sin(T * 9)
-              : q.kind === 'bee'
-                ? q.id === foe?.id
-                  ? 0.8
-                  : 0
-                : 0.6;
+      const near = smooth(q.kind === 'hornet' ? 300 : 110, 40, q.d);
+      const a =
+        q.kind === 'web'
+          ? 0.5
+          : q.hot
+            ? 0.95 + 0.4 * Math.sin(T * 9)
+            : q.kind === 'bee'
+              ? q.id === foe?.id
+                ? 0.8
+                : 0
+              : 0.6;
       if (a > 0.01)
         E.halo(
           q.x,
@@ -1069,12 +1070,12 @@ export class GameClient {
   }
   /** Kare süresi ölçümü: GPU işi okuma ile beklenir. */
   bench(n: number) {
-    const g = gl,
-      px = new Uint8Array(4),
-      sync = () => {
-        g.bindFramebuffer(g.FRAMEBUFFER, null);
-        g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
-      };
+    const g = gl;
+    const px = new Uint8Array(4);
+    const sync = () => {
+      g.bindFramebuffer(g.FRAMEBUFFER, null);
+      g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
+    };
     sync();
     const t = performance.now();
     let cpu = 0;

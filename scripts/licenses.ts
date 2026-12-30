@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const root = resolve(import.meta.dirname, '..'),
-  read = (f: string) => readFileSync(resolve(root, f), 'utf8');
+const root = resolve(import.meta.dirname, '..');
+const read = (f: string) => readFileSync(resolve(root, f), 'utf8');
 
 /** THIRD_PARTY_NOTICES.md içindeki "oyunla giden" bölümün düz metni. */
 export function shipped(md = read('THIRD_PARTY_NOTICES.md')): string {
@@ -23,18 +23,21 @@ export function shipped(md = read('THIRD_PARTY_NOTICES.md')): string {
 /** Kilit dosyasında olup listede adı ya da lisansı doğru satırda geçmeyen paketler. */
 export function missing(md = read('THIRD_PARTY_NOTICES.md'), lock = JSON.parse(read('package-lock.json'))): string[] {
   const rows = new Map(
-      [...md.matchAll(/^\| (MIT|MIT OR Apache-2\.0|Apache-2\.0|MPL-2\.0|ISC|BSD-3-Clause) \| (.+) \|$/gm)].map((m) => [m[1]!, m[2]!]),
-    ),
-    out: string[] = [];
+    [...md.matchAll(/^\| (MIT|MIT OR Apache-2\.0|Apache-2\.0|MPL-2\.0|ISC|BSD-3-Clause) \| (.+) \|$/gm)].map((m) => [
+      m[1]!,
+      m[2]!,
+    ]),
+  );
+  const out: string[] = [];
   for (const [path, p] of Object.entries<any>(lock.packages)) {
     const name = path.split('node_modules/').pop()!;
     if (!path) continue;
     const base = name
-        .replace(/^@biomejs\/cli-.*/, '@biomejs/biome')
-        .replace(/^@typescript\/.*/, 'typescript')
-        .replace(/^@rolldown\/binding-.*/, 'rolldown')
-        .replace(/^lightningcss-.*/, 'lightningcss'),
-      row = p.dev || p.devOptional ? rows.get(p.license) : md.slice(0, md.indexOf('shipped:end'));
+      .replace(/^@biomejs\/cli-.*/, '@biomejs/biome')
+      .replace(/^@typescript\/.*/, 'typescript')
+      .replace(/^@rolldown\/binding-.*/, 'rolldown')
+      .replace(/^lightningcss-.*/, 'lightningcss');
+    const row = p.dev || p.devOptional ? rows.get(p.license) : md.slice(0, md.indexOf('shipped:end'));
     if (!row || !new RegExp(`(^|[\\s,.])${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[\\s,(])`, 'm').test(row))
       out.push(`${name} (${p.license})`);
   }

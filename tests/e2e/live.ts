@@ -18,20 +18,20 @@ setTimeout(() => {
   process.exit(2);
 }, 75000).unref();
 if (shots) mkdirSync(shots, { recursive: true });
-const via = process.env.VIA,
-  b = await launch(true, via ? [`--host-resolver-rules=MAP ${domain} ${via},MAP *.${domain} ${via}`] : []),
-  ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>;
+const via = process.env.VIA;
+const b = await launch(true, via ? [`--host-resolver-rules=MAP ${domain} ${via},MAP *.${domain} ${via}`] : []);
+const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>;
 /** Yeni bir oyuncu: ilk sayfadan yürümeye başlayana kadar. */
 async function player(name: string, url: string) {
-  const ctx = await b.newContext({ viewport: { width: 960, height: 540 }, bypassCSP: true }),
-    p = await ctx.newPage(),
-    errs = collectErrors(p);
+  const ctx = await b.newContext({ viewport: { width: 960, height: 540 }, bypassCSP: true });
+  const p = await ctx.newPage();
+  const errs = collectErrors(p);
   let bytes = 0;
   p.on('response', (r) => {
     bytes += Number(r.headers()['content-length'] ?? 0);
   });
-  const t0 = Date.now(),
-    res = await p.goto(url);
+  const t0 = Date.now();
+  const res = await p.goto(url);
   await p.waitForFunction('window.ready===true', undefined, { timeout: 30000 });
   const ready = Date.now() - t0;
   await p.fill('#name', name);

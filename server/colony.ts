@@ -1,8 +1,8 @@
 // Koloni: 28.800 petek hücresi gerçek durumdur. Sanal işçiler (nüfus) temel düzeni ayakta tutar,
 // oyuncular ve botlar aynı hücrelerde elle çalışır. Ekonomi mevsime bağlıdır ve kendini dengeler.
 import { BROOD, CELLS, Cell, cLevel, cPack, cRow, cSide, cType, neighbors, nestZone } from '../shared/comb.ts';
-import { clamp, lerp, smooth, type Rng } from '../shared/rng.ts';
-import { Msg, Writer, rle, unrle } from '../shared/protocol.ts';
+import { Msg, rle, unrle, Writer } from '../shared/protocol.ts';
+import { clamp, lerp, type Rng, smooth } from '../shared/rng.ts';
 
 export interface ColonyEnv {
   season: number;
@@ -94,16 +94,16 @@ export class Colony {
     return this.cells[i]! >> 4;
   }
   set(i: number, t: number, l = 0, fresh = true) {
-    const o = this.cells[i]!,
-      ot = o & 15,
-      n = cPack(t, l);
+    const o = this.cells[i]!;
+    const ot = o & 15;
+    const n = cPack(t, l);
     if (o === n && !fresh) return;
     this.sum[ot]! -= o >> 4;
     this.sum[t]! += n >> 4;
     if (ot !== t) {
-      const L = this.lists[ot]!,
-        p = this.pos[i]!,
-        last = L[--this.count[ot]!]!;
+      const L = this.lists[ot]!;
+      const p = this.pos[i]!;
+      const last = L[--this.count[ot]!]!;
       L[p] = last;
       this.pos[last] = p;
       this.pos[i] = this.count[t]!;
@@ -118,14 +118,14 @@ export class Colony {
   }
   /** Türün rastgele hücreleri arasından puanı en iyi olanı. */
   pick(t: number, tries: number, score: (i: number) => number): number {
-    const n = this.count[t]!,
-      L = this.lists[t]!;
-    let best = -1,
-      bs = -1e9;
+    const n = this.count[t]!;
+    const L = this.lists[t]!;
+    let best = -1;
+    let bs = -1e9;
     if (!n) return -1;
     for (let k = 0; k < tries; k++) {
-      const i = L[(this.rng.next() * n) | 0]!,
-        s = score(i);
+      const i = L[(this.rng.next() * n) | 0]!;
+      const s = score(i);
       if (s > bs) {
         bs = s;
         best = i;
@@ -146,17 +146,17 @@ export class Colony {
     this.care.fill(0);
     const R = this.rng;
     for (let i = 0; i < CELLS; i++) {
-      const s = cSide(i),
-        r = cRow(i),
-        edge =
-          (s === 2 || s === 3 ? 24 : s === 1 || s === 4 ? 55 : 64) + Math.sin((i % 60) * 0.21 + s) * 3 + R.range(-1, 1);
+      const s = cSide(i);
+      const r = cRow(i);
+      const edge =
+        (s === 2 || s === 3 ? 24 : s === 1 || s === 4 ? 55 : 64) + Math.sin((i % 60) * 0.21 + s) * 3 + R.range(-1, 1);
       this.dirtySet.add(i);
       if (r < edge) continue;
-      const z = this.zone[i]!,
-        q = R.next();
-      let t: number = Cell.clean,
-        l = 0,
-        age = R.next();
+      const z = this.zone[i]!;
+      const q = R.next();
+      let t: number = Cell.clean;
+      let l = 0;
+      let age = R.next();
       if (z < 0.62 && q < 0.82) {
         const p = R.next() * 2520;
         if (p < BROOD.egg) {
@@ -252,25 +252,25 @@ export class Colony {
   // ---- sanal işçiler ----
   step(dt: number, v: ColonyEnv) {
     this.T += dt;
-    const s = v.season,
-      A = this.acc,
-      R = this.rng,
-      day = 1 - v.night,
-      larvae = this.count[Cell.larva]!,
-      food = this.honey + this.nectar;
+    const s = v.season;
+    const A = this.acc;
+    const R = this.rng;
+    const day = 1 - v.night;
+    const larvae = this.count[Cell.larva]!;
+    const food = this.honey + this.nectar;
     // hücrelerin sıralı taranması: tam tur 12 sn
-    const n = Math.min(CELLS, Math.ceil((CELLS * dt) / 12)),
-      nurse = this.pollen > 15 && food > 60 ? clamp((this.pop * 0.35 * 2.6) / Math.max(1, larvae)) : 0.12,
-      hot = clamp((this.temp - 36.6) / 3),
-      chill = clamp((31.5 - this.temp) / 5);
+    const n = Math.min(CELLS, Math.ceil((CELLS * dt) / 12));
+    const nurse = this.pollen > 15 && food > 60 ? clamp((this.pop * 0.35 * 2.6) / Math.max(1, larvae)) : 0.12;
+    const hot = clamp((this.temp - 36.6) / 3);
+    const chill = clamp((31.5 - this.temp) / 5);
     for (let k = 0; k < n; k++) {
       const i = this.scan;
       this.scan = (this.scan + 1) % CELLS;
-      const b = this.cells[i]!,
-        t = b & 15;
+      const b = this.cells[i]!;
+      const t = b & 15;
       if (t === 0 || t === 1 || t === 6) continue;
-      const a = this.T - this.since[i]!,
-        l = b >> 4;
+      const a = this.T - this.since[i]!;
+      const l = b >> 4;
       if (t === Cell.larva) {
         if (a > BROOD.larva) {
           this.set(i, Cell.brood, 0);
@@ -322,9 +322,9 @@ export class Colony {
       } // balı birleştir
     }
     // akışlar
-    const forage = this.pop * 0.38 * day * (1 - 0.9 * v.rain) * smooth(8, 14, v.air) * curve(BLOOM, s),
-      cold = clamp((14 - v.air) / 16),
-      built = this.built;
+    const forage = this.pop * 0.38 * day * (1 - 0.9 * v.rain) * smooth(8, 14, v.air) * curve(BLOOM, s);
+    const cold = clamp((14 - v.air) / 16);
+    const built = this.built;
     A.nectar += forage * 0.031 * clamp((66000 - food) / 24000, 0.12, 1.25) * dt;
     A.pollen += forage * 0.0072 * dt * (this.pollen < 2500 ? 1.5 : this.pollen > 6500 ? 0.1 : 0.8);
     A.eat += this.pop * (0.0014 + 0.0054 * cold) * dt;
@@ -406,8 +406,8 @@ export class Colony {
   }
   /** Görünen düzey yalnız basamak değişince yayılır; gerçek düzey ayrıca tutulur. */
   private setQuiet(i: number, t: number, q: number, vis: number) {
-    const o = this.cells[i]!,
-      n = cPack(t, q);
+    const o = this.cells[i]!;
+    const n = cPack(t, q);
     if (o === n) return;
     this.sum[t]! += q - (o >> 4);
     this.cells[i] = n;
@@ -441,16 +441,16 @@ export class Colony {
   store(i: number, t: number, units: number) {
     const c = this.type(i);
     if (c !== Cell.clean && c !== t && !(t === Cell.nectar && c === Cell.honey && this.level(i) < 15)) return 0;
-    const to = c === Cell.honey ? Cell.honey : t,
-      l = c === Cell.clean ? 0 : this.level(i),
-      q = Math.min(units, 15 - l);
+    const to = c === Cell.honey ? Cell.honey : t;
+    const l = c === Cell.clean ? 0 : this.level(i);
+    const q = Math.min(units, 15 - l);
     if (q <= 0) return 0;
     this.set(i, to, l + q);
     return q;
   }
   draw(i: number, units: number) {
-    const t = this.type(i),
-      q = Math.min(units, this.level(i));
+    const t = this.type(i);
+    const q = Math.min(units, this.level(i));
     if (q <= 0) return 0;
     if (this.level(i) - q <= 0) this.set(i, Cell.clean, 0);
     else this.set(i, t, this.level(i) - q, false);
@@ -520,9 +520,9 @@ export class Colony {
     };
   }
   load(o: any) {
-    const c = unrle(new Uint8Array(Buffer.from(o.cells, 'base64')), CELLS),
-      ab = Buffer.from(o.ages, 'base64'),
-      a = new Uint16Array(ab.buffer.slice(ab.byteOffset, ab.byteOffset + ab.length));
+    const c = unrle(new Uint8Array(Buffer.from(o.cells, 'base64')), CELLS);
+    const ab = Buffer.from(o.ages, 'base64');
+    const a = new Uint16Array(ab.buffer.slice(ab.byteOffset, ab.byteOffset + ab.length));
     this.T = o.T;
     this.count.fill(0);
     this.sum.fill(0);

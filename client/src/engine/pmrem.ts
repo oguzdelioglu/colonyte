@@ -1,5 +1,5 @@
 // Pürüzlülüğe göre önceden bulanıklaştırılmış çevre atlası (three.js r160 PMREM düzeni, MIT).
-import { gl, Program, target, bindTarget, drawVerts, type Target, type UniVal } from './gl.ts';
+import { bindTarget, drawVerts, gl, Program, type Target, target, type UniVal } from './gl.ts';
 import { V3 } from './math.ts';
 
 const DIRS = `vec3 dirOf(vec2 q,int f){q=2.*q-1.;if(f==0)return vec3(1.,q.y,q.x);if(f==1)return vec3(-q.x,1.,-q.y);if(f==2)return vec3(-q.x,q.y,1.);if(f==3)return vec3(-1.,q.y,-q.x);if(f==4)return vec3(-q.x,-1.,q.y);return vec3(q.x,q.y,-1.);}`;
@@ -38,8 +38,8 @@ const LODS: { size: number; sigma: number }[] = [];
     if (lod > 4) lod--;
   }
 }
-const PHI = (1 + Math.sqrt(5)) / 2,
-  INV = 1 / PHI;
+const PHI = (1 + Math.sqrt(5)) / 2;
+const INV = 1 / PHI;
 const POLES = [
   [1, 1, 1],
   [-1, 1, 1],
@@ -64,7 +64,7 @@ export class EnvMap {
     this.first = new Program(
       'pmrem-sky',
       VS,
-      DIRS + `flat in int face;in vec2 q;out vec4 o;${sky}void main(){o=vec4(sky(normalize(dirOf(q,face))),1.);}`,
+      `${DIRS}flat in int face;in vec2 q;out vec4 o;${sky}void main(){o=vec4(sky(normalize(dirOf(q,face))),1.);}`,
     );
     this.a = target(768, 1024, { filter: 'linear' });
     this.b = target(768, 1024, { filter: 'linear' });
@@ -106,15 +106,15 @@ export class EnvMap {
     this.half(this.b, this.a, o, o, s, false, k);
   }
   private half(g: Target, c: Target, i: number, o: number, s: number, lat: boolean, k: V3) {
-    const px = LODS[i]!.size - 1,
-      adim = Math.PI / (2 * px),
-      sp = s / adim,
-      say = 1 + Math.floor(3 * sp),
-      w: number[] = [];
+    const px = LODS[i]!.size - 1;
+    const adim = Math.PI / (2 * px);
+    const sp = s / adim;
+    const say = 1 + Math.floor(3 * sp);
+    const w: number[] = [];
     let t = 0;
     for (let j = 0; j < 20; j++) {
-      const x = j / sp,
-        v = Math.exp((-x * x) / 2);
+      const x = j / sp;
+      const v = Math.exp((-x * x) / 2);
       w.push(v);
       t += j === 0 ? v : j < say ? 2 * v : 0;
     }

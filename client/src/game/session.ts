@@ -1,8 +1,8 @@
 // Oturum: gizli anahtar, bağlantı, yeniden bağlanma ve katılma. Arayüz yalnız geri çağrıları dinler.
 import { PROTOCOL } from '../../../shared/protocol.ts';
+import { language } from '../i18n/index.ts';
 import type { Net } from '../net/net.ts';
 import { load, save } from '../ui/store.ts';
-import { language } from '../i18n/index.ts';
 
 export interface Colony {
   pop: number;

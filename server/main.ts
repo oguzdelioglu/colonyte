@@ -1,30 +1,31 @@
 // Oyun sunucusu: WebSocket + üretimde derlenmiş istemcinin statik dosyaları.
 import { createServer, type IncomingMessage } from 'node:http';
-import type { Duplex } from 'node:stream';
 import { resolve } from 'node:path';
+import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
-import { Game } from './game.ts';
 import { Client } from './client.ts';
+import { Game } from './game.ts';
 import { addresses, isLocal, isLoopback } from './net.ts';
 import { Store } from './persist.ts';
 import { serveStatic } from './static.ts';
 
 /** Birden çok kapı virgülle verilir; ilki asıl adrestir. */
-const PORTS = (process.env.PORT ?? '8787').split(',').map(Number),
-  HOST = process.env.HOST ?? '127.0.0.1',
-  DIST = resolve(import.meta.dirname, '../dist'),
-  MAX_PER_IP = Number(process.env.MAX_PER_IP ?? 12),
-  /** önümüzdeki güvenilir vekil sayısı; adres listenin sonundan okunur, istemci başa sahte adres ekleyemez */ HOPS =
-    Number(process.env.TRUST_PROXY ?? 0),
-  /** LAN=1: yalnız bu bilgisayar, yerel ağ ve Tailscale bağlanabilir */ LAN = process.env.LAN === '1';
+const PORTS = (process.env.PORT ?? '8787').split(',').map(Number);
+const HOST = process.env.HOST ?? '127.0.0.1';
+const DIST = resolve(import.meta.dirname, '../dist');
+const MAX_PER_IP = Number(process.env.MAX_PER_IP ?? 12);
+/** önümüzdeki güvenilir vekil sayısı; adres listenin sonundan okunur, istemci başa sahte adres ekleyemez */
+const HOPS = Number(process.env.TRUST_PROXY ?? 0);
+/** LAN=1: yalnız bu bilgisayar, yerel ağ ve Tailscale bağlanabilir */
+const LAN = process.env.LAN === '1';
 const store = new Store(process.env.DB ?? resolve(import.meta.dirname, '../data/colonyte.db'));
 store.prune();
 const game = new Game({ store });
 game.start();
-const files = serveStatic(DIST),
-  json = (o: unknown) => JSON.stringify(o);
-const wss = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false }),
-  perIp = new Map<string, number>();
+const files = serveStatic(DIST);
+const json = (o: unknown) => JSON.stringify(o);
+const wss = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false });
+const perIp = new Map<string, number>();
 /** Tarayıcılar yalnız oyunun kendi sayfasından bağlanabilir. */
 const ours = (req: IncomingMessage) => {
   const o = req.headers.origin;
@@ -37,14 +38,14 @@ const ours = (req: IncomingMessage) => {
 };
 const upgrade = (req: IncomingMessage, sock: Duplex, head: Buffer) => {
   const ip =
-      (HOPS &&
-        String(req.headers['x-forwarded-for'] ?? '')
-          .split(',')
-          .at(-HOPS)
-          ?.trim()) ||
-      req.socket.remoteAddress ||
-      '?',
-    n = perIp.get(ip) ?? 0;
+    (HOPS &&
+      String(req.headers['x-forwarded-for'] ?? '')
+        .split(',')
+        .at(-HOPS)
+        ?.trim()) ||
+    req.socket.remoteAddress ||
+    '?';
+  const n = perIp.get(ip) ?? 0;
   if ((req.url ?? '').split('?')[0] !== '/ws' || !ours(req) || (n >= MAX_PER_IP && !isLoopback(ip))) {
     sock.destroy();
     return;

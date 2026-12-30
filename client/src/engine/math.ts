@@ -95,7 +95,7 @@ export class V3 {
   }
 }
 
-const toLinear = (c: number) => (c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4));
+const toLinear = (c: number) => (c < 0.04045 ? c * 0.0773993808 : (c * 0.9478672986 + 0.0521327014) ** 2.4);
 /** sRGB onaltılık değerden doğrusal renge. */
 export class Color {
   r = 1;
@@ -143,22 +143,22 @@ export const mat4 = (): Float32Array => {
 };
 export function mul(a: Mat4, b: Mat4, o: Mat4 = new Array(16)): Mat4 {
   for (let c = 0; c < 4; c++) {
-    const b0 = b[c * 4]!,
-      b1 = b[c * 4 + 1]!,
-      b2 = b[c * 4 + 2]!,
-      b3 = b[c * 4 + 3]!;
+    const b0 = b[c * 4]!;
+    const b1 = b[c * 4 + 1]!;
+    const b2 = b[c * 4 + 2]!;
+    const b3 = b[c * 4 + 3]!;
     for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r]! * b0 + a[4 + r]! * b1 + a[8 + r]! * b2 + a[12 + r]! * b3;
   }
   return o;
 }
 /** three.js 'XYZ' Euler sırası + öteleme. */
 export function eulerMat(x: number, y: number, z: number, p: V3): number[] {
-  const a = Math.cos(x),
-    b = Math.sin(x),
-    c = Math.cos(y),
-    d = Math.sin(y),
-    e = Math.cos(z),
-    f = Math.sin(z);
+  const a = Math.cos(x);
+  const b = Math.sin(x);
+  const c = Math.cos(y);
+  const d = Math.sin(y);
+  const e = Math.cos(z);
+  const f = Math.sin(z);
   return [
     c * e,
     a * f + b * e * d,
@@ -180,9 +180,9 @@ export function eulerMat(x: number, y: number, z: number, p: V3): number[] {
 }
 /** Göz konumu ve ileri yönden görünüm matrisi. */
 export function lookMat(eye: V3, fwd: V3, up = new V3(0, 1, 0)): number[] {
-  const z = fwd.clone().scale(-1).normalize(),
-    x = new V3().crossVectors(up, z).normalize(),
-    y = new V3().crossVectors(z, x);
+  const z = fwd.clone().scale(-1).normalize();
+  const x = new V3().crossVectors(up, z).normalize();
+  const y = new V3().crossVectors(z, x);
   return [x.x, y.x, z.x, 0, x.y, y.y, z.y, 0, x.z, y.z, z.z, 0, -x.dot(eye), -y.dot(eye), -z.dot(eye), 1];
 }
 export const frustum = (l: number, r: number, t: number, b: number, n: number, f: number): number[] => [
@@ -244,18 +244,18 @@ export function invert(a: Mat4, o: Mat4 = new Array(16)): Mat4 {
     number,
     number,
   ];
-  const b00 = a00 * a11 - a01 * a10,
-    b01 = a00 * a12 - a02 * a10,
-    b02 = a00 * a13 - a03 * a10,
-    b03 = a01 * a12 - a02 * a11,
-    b04 = a01 * a13 - a03 * a11,
-    b05 = a02 * a13 - a03 * a12;
-  const b06 = a20 * a31 - a21 * a30,
-    b07 = a20 * a32 - a22 * a30,
-    b08 = a20 * a33 - a23 * a30,
-    b09 = a21 * a32 - a22 * a31,
-    b10 = a21 * a33 - a23 * a31,
-    b11 = a22 * a33 - a23 * a32;
+  const b00 = a00 * a11 - a01 * a10;
+  const b01 = a00 * a12 - a02 * a10;
+  const b02 = a00 * a13 - a03 * a10;
+  const b03 = a01 * a12 - a02 * a11;
+  const b04 = a01 * a13 - a03 * a11;
+  const b05 = a02 * a13 - a03 * a12;
+  const b06 = a20 * a31 - a21 * a30;
+  const b07 = a20 * a32 - a22 * a30;
+  const b08 = a20 * a33 - a23 * a30;
+  const b09 = a21 * a32 - a22 * a31;
+  const b10 = a21 * a33 - a23 * a31;
+  const b11 = a22 * a33 - a23 * a32;
   const d = 1 / (b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06);
   o[0] = (a11 * b11 - a12 * b10 + a13 * b09) * d;
   o[1] = (a02 * b10 - a01 * b11 - a03 * b09) * d;
@@ -279,14 +279,14 @@ export function invert(a: Mat4, o: Mat4 = new Array(16)): Mat4 {
 // ---- kuaterniyon [x,y,z,w] ----
 export type Quat = [number, number, number, number];
 export function qMul(a: ArrayLike<number>, b: ArrayLike<number>, o: Quat = [0, 0, 0, 1]): Quat {
-  const ax = a[0]!,
-    ay = a[1]!,
-    az = a[2]!,
-    aw = a[3]!,
-    bx = b[0]!,
-    by = b[1]!,
-    bz = b[2]!,
-    bw = b[3]!;
+  const ax = a[0]!;
+  const ay = a[1]!;
+  const az = a[2]!;
+  const aw = a[3]!;
+  const bx = b[0]!;
+  const by = b[1]!;
+  const bz = b[2]!;
+  const bw = b[3]!;
   o[0] = aw * bx + ax * bw + ay * bz - az * by;
   o[1] = aw * by - ax * bz + ay * bw + az * bx;
   o[2] = aw * bz + ax * by - ay * bx + az * bw;
@@ -306,11 +306,11 @@ export function qNorm(q: Quat): Quat {
   return q;
 }
 export function qSlerp(a: ArrayLike<number>, b: ArrayLike<number>, t: number, o: Quat = [0, 0, 0, 1]): Quat {
-  let bx = b[0]!,
-    by = b[1]!,
-    bz = b[2]!,
-    bw = b[3]!,
-    d = a[0]! * bx + a[1]! * by + a[2]! * bz + a[3]! * bw;
+  let bx = b[0]!;
+  let by = b[1]!;
+  let bz = b[2]!;
+  let bw = b[3]!;
+  let d = a[0]! * bx + a[1]! * by + a[2]! * bz + a[3]! * bw;
   if (d < 0) {
     d = -d;
     bx = -bx;
@@ -318,11 +318,11 @@ export function qSlerp(a: ArrayLike<number>, b: ArrayLike<number>, t: number, o:
     bz = -bz;
     bw = -bw;
   }
-  let s0 = 1 - t,
-    s1 = t;
+  let s0 = 1 - t;
+  let s1 = t;
   if (d < 0.9995) {
-    const th = Math.acos(d),
-      s = 1 / Math.sin(th);
+    const th = Math.acos(d);
+    const s = 1 / Math.sin(th);
     s0 = Math.sin((1 - t) * th) * s;
     s1 = Math.sin(t * th) * s;
   }
@@ -377,13 +377,13 @@ export function qBasis(
   return qNorm(o);
 }
 export function qRot(q: ArrayLike<number>, x: number, y: number, z: number, o: number[] = [0, 0, 0]): number[] {
-  const qx = q[0]!,
-    qy = q[1]!,
-    qz = q[2]!,
-    qw = q[3]!;
-  const tx = 2 * (qy * z - qz * y),
-    ty = 2 * (qz * x - qx * z),
-    tz = 2 * (qx * y - qy * x);
+  const qx = q[0]!;
+  const qy = q[1]!;
+  const qz = q[2]!;
+  const qw = q[3]!;
+  const tx = 2 * (qy * z - qz * y);
+  const ty = 2 * (qz * x - qx * z);
+  const tz = 2 * (qx * y - qy * x);
   o[0] = x + qw * tx + qy * tz - qz * ty;
   o[1] = y + qw * ty + qz * tx - qx * tz;
   o[2] = z + qw * tz + qx * ty - qy * tx;

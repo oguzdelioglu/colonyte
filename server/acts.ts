@@ -1,13 +1,14 @@
 // Bağlama duyarlı "Kullan" (E) eylemleri: sunucu arının önündeki en anlamlı işi seçer, basılı tutuldukça ilerletir.
 // Kovan içindeki işler gerçek hücreler üzerinde yapılır.
-import { BASKET, Btn, CROP, Kind } from '../shared/constants.ts';
+
 import { Act, Hint, Mode } from '../shared/actions.ts';
-import { FLOWERS, HIVE, POND, Surf } from '../shared/world.ts';
 import { Cell, neighbors } from '../shared/comb.ts';
-import { send, unique } from './duty.ts';
-import { nearDew } from '../shared/wild.ts';
+import { BASKET, Btn, CROP, Kind } from '../shared/constants.ts';
 import { clamp } from '../shared/rng.ts';
 import { GRADE, REST, SIP, WORK, ZONE } from '../shared/rules.ts';
+import { nearDew } from '../shared/wild.ts';
+import { FLOWERS, HIVE, POND, Surf } from '../shared/world.ts';
+import { send, unique } from './duty.ts';
 import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
 
@@ -59,8 +60,8 @@ const DUTY_HINT: Record<string, number> = {
   groom: Hint.groom,
 };
 /** Görevdeki arıya E ile erişilen uzaklık; işin sürdüğü uzaklığın karesi. */
-const PARTNER = 4.2,
-  KEEP2 = 36;
+const PARTNER = 4.2;
+const KEEP2 = 36;
 const onFlower = (h: number) => h === Hint.nectar || h === Hint.pollen;
 export class Acts {
   g: Game;
@@ -71,8 +72,8 @@ export class Acts {
 
   /** Arının bulunduğu yerde yapabileceği işi seçer (birkaç tikte bir). */
   resolve(e: Ent) {
-    const h = e.hint,
-      r = e.hintRef;
+    const h = e.hint;
+    const r = e.hintRef;
     if (e.energy < 14) e.weak = !e.bot && e.isBee;
     else if (e.energy >= 30) e.weak = false;
     this.look(e);
@@ -81,9 +82,9 @@ export class Acts {
     if (e.hint !== h || e.hintRef !== r) e.work = e.sweet = 0;
   }
   private look(e: Ent) {
-    const b = e.body,
-      g = this.g,
-      W = g.world;
+    const b = e.body;
+    const g = this.g;
+    const W = g.world;
     if (b.mode === Mode.cell) {
       this.set(e, Hint.emerge, 0);
       return;
@@ -145,9 +146,9 @@ export class Acts {
     e.hintRef = ref & 65535;
   }
   atWater(e: Ent) {
-    const b = e.body,
-      W = this.g.world,
-      d = (b.x - POND.x) ** 2 + (b.z - POND.z) ** 2;
+    const b = e.body;
+    const W = this.g.world;
+    const d = (b.x - POND.x) ** 2 + (b.z - POND.z) ** 2;
     if (d < 440 * 440 && b.y < POND.level + 1.7) return true;
     const q = W.birdbath;
     return (b.x - q[0]) ** 2 + (b.z - q[2]) ** 2 < (q[3] + 5) ** 2 && Math.abs(b.y - q[1]) < 2.4;
@@ -156,23 +157,23 @@ export class Acts {
   /** Görev bir arıyla ilgiliyse (kraliçeyi besle, komşunu temizle, besin ver, besin iste) çevredeki hücreler araya girmez:
    *  hedef yakındaysa yüz yüze durmaya gerek olmadan seçilir, seçilen değişmez ve hedef bot oyuncuyu bekler. */
   private partner(e: Ent): boolean {
-    const k = e.duty?.k,
-      h =
-        k === 'queen'
-          ? Hint.feedQueen
-          : k === 'groom'
-            ? Hint.groom
-            : k === 'give'
-              ? Hint.give
-              : k === 'ask'
-                ? Hint.ask
-                : 0;
+    const k = e.duty?.k;
+    const h =
+      k === 'queen'
+        ? Hint.feedQueen
+        : k === 'groom'
+          ? Hint.groom
+          : k === 'give'
+            ? Hint.give
+            : k === 'ask'
+              ? Hint.ask
+              : 0;
     if (!h || e.bot) return false;
     if (k === 'queen' ? e.jelly <= 0.04 : k === 'give' ? e.nectar <= 0.03 : k === 'ask' && e.energy >= 97) return false;
-    const b = e.body,
-      was = e.hint === h ? e.hintRef : -1;
-    let best: Ent | null = null,
-      bd = 1e9;
+    const b = e.body;
+    const was = e.hint === h ? e.hintRef : -1;
+    let best: Ent | null = null;
+    let bd = 1e9;
     for (const o of this.g.near(b.x, b.y, b.z, PARTNER * 2)) {
       if (
         o === e ||
@@ -200,18 +201,18 @@ export class Acts {
   private social(e: Ent): boolean {
     if (e.bot && !e.bot.social) return false;
     const b = e.body;
-    let best: Ent | null = null,
-      bs = 0,
-      h = 0;
+    let best: Ent | null = null;
+    let bs = 0;
+    let h = 0;
     for (const o of this.g.near(b.x, b.y, b.z, 3.2)) {
       if (o === e || o.isHornet || o.body.mode === Mode.dead || o.kind > Kind.queen) continue;
-      const x = o.body.x - b.x,
-        y = o.body.y - b.y,
-        z = o.body.z - b.z,
-        d = Math.sqrt(x * x + y * y + z * z),
-        f = d > 0.01 ? (x * b.hx + y * b.hy + z * b.hz) / d : 0;
-      let s = 0,
-        k = 0;
+      const x = o.body.x - b.x;
+      const y = o.body.y - b.y;
+      const z = o.body.z - b.z;
+      const d = Math.sqrt(x * x + y * y + z * z);
+      const f = d > 0.01 ? (x * b.hx + y * b.hy + z * b.hz) / d : 0;
+      let s = 0;
+      let k = 0;
       if (o.body.mode === Mode.down) {
         s = 200 - d;
         k = Hint.rescue;
@@ -252,12 +253,12 @@ export class Acts {
   }
   /** Hücrenin bu arı için değeri ve yapılacak iş. */
   private value(e: Ent, i: number): [number, number] {
-    const C = this.g.colony,
-      t = C.type(i),
-      l = C.level(i),
-      z = C.zone[i]!;
-    let h = 0,
-      s = 0;
+    const C = this.g.colony;
+    const t = C.type(i);
+    const l = C.level(i);
+    const z = C.zone[i]!;
+    let h = 0;
+    let s = 0;
     if (e.weak) return t === Cell.honey || t === Cell.nectar ? [Hint.eat, 100] : [0, 0];
     const put = (a: number, v: number) => {
       if (v > s) {
@@ -292,13 +293,13 @@ export class Acts {
   }
   /** Başın altındaki hücre ve komşuları arasından seçer. */
   private comb(e: Ent) {
-    const b = e.body,
-      W = this.g.world,
-      c = W.cellAt(b.ref, b.nx, b.y + b.hy * 0.55, b.z + b.hz * 0.55);
+    const b = e.body;
+    const W = this.g.world;
+    const c = W.cellAt(b.ref, b.nx, b.y + b.hy * 0.55, b.z + b.hz * 0.55);
     if (c < 0) return;
-    let bh = 0,
-      bs = 0,
-      bi = -1;
+    let bh = 0;
+    let bs = 0;
+    let bi = -1;
     const look = (i: number, k: number) => {
       const [h, s] = this.value(e, i);
       if (h && s + k > bs) {
@@ -312,8 +313,8 @@ export class Acts {
     if (bi >= 0) this.set(e, bh, bi);
   }
   private hornet(e: Ent) {
-    const b = e.body,
-      N = this.g.nest;
+    const b = e.body;
+    const N = this.g.nest;
     if (b.tag === Surf.comb) {
       const c = this.g.world.cellAt(b.ref, b.nx, b.y + b.hy * 0.55, b.z + b.hz * 0.55);
       if (c >= 0)
@@ -345,17 +346,18 @@ export class Acts {
    *  bright zone, releasing inside it finishes the unit at once with a bonus, releasing early loses it, and holding on
    *  finishes it slowly for less. Bots just hold the key. */
   run(e: Ent, dt: number) {
-    const m = e.body.mode,
-      held = e.held(Btn.use),
-      can = e.hint > Hint.land && (m === Mode.walk || m === Mode.cell),
-      fine = !held && can && e.sweet > 0 && e.work >= e.sweet - ZONE.grace && e.work <= e.sweet + e.wide + ZONE.grace;
+    const m = e.body.mode;
+    const held = e.held(Btn.use);
+    const can = e.hint > Hint.land && (m === Mode.walk || m === Mode.cell);
+    const fine =
+      !held && can && e.sweet > 0 && e.work >= e.sweet - ZONE.grace && e.work <= e.sweet + e.wide + ZONE.grace;
     e.pace = 0;
     if (!held) {
       e.spent = false;
       e.doing = null;
     } else if (!e.bot && can) {
-      const d = e.doing,
-        other = !!d && (onFlower(d[0]) ? e.hintRef !== d[1] || !onFlower(e.hint) : d[0] !== e.hint);
+      const d = e.doing;
+      const other = !!d && (onFlower(d[0]) ? e.hintRef !== d[1] || !onFlower(e.hint) : d[0] !== e.hint);
       if (!d || (other && d[2] < 0.25)) e.doing = [e.hint, e.hintRef, 0];
       else if (other) e.spent = true;
       else d[2] += dt;
@@ -374,11 +376,11 @@ export class Acts {
       if (m !== Mode.cell && !late) e.work = 0;
       return;
     }
-    const g = this.g,
-      C = g.colony,
-      F = g.flora,
-      a = HINT_ACT[e.hint] ?? Act.clean,
-      ref = e.hintRef;
+    const g = this.g;
+    const C = g.colony;
+    const F = g.flora;
+    const a = HINT_ACT[e.hint] ?? Act.clean;
+    const ref = e.hintRef;
     if (held) {
       e.setAct(a);
       e.busy = a;
@@ -414,8 +416,8 @@ export class Acts {
     };
     switch (e.hint) {
       case Hint.nectar: {
-        const f = g.world.flowers[ref]!,
-          got = F.sip(ref, Math.min(0.55 * dt * e.skill('forager'), (1 - e.nectar - e.water) * CROP * e.cap));
+        const f = g.world.flowers[ref]!;
+        const got = F.sip(ref, Math.min(0.55 * dt * e.skill('forager'), (1 - e.nectar - e.water) * CROP * e.cap));
         e.nectar += got / (CROP * e.cap);
         e.energy = Math.min(100, e.energy + got * 9);
         this.dust(e, ref, dt * 0.35);
@@ -461,7 +463,7 @@ export class Acts {
         break;
       case Hint.groom: {
         const o = g.byId.get(ref);
-        if (!o || !o.up || o.dist2(e.body) > KEEP2) {
+        if (!o?.up || o.dist2(e.body) > KEEP2) {
           this.resolve(e);
           break;
         }
@@ -563,8 +565,8 @@ export class Acts {
         const u = Math.floor(e.flow);
         if (u >= 1) {
           e.flow -= u;
-          const have = Math.max(1, Math.round(e.nectar * CROP_LV * e.cap)),
-            n = C.store(ref, Cell.nectar, Math.min(u, have));
+          const have = Math.max(1, Math.round(e.nectar * CROP_LV * e.cap));
+          const n = C.store(ref, Cell.nectar, Math.min(u, have));
           e.nectar = n >= have ? 0 : Math.max(0, e.nectar - n / (CROP_LV * e.cap));
           if (e.nectar < 0.02) e.nectar = 0;
           g.gain(e, 'forager', n * 0.1);
@@ -579,8 +581,8 @@ export class Acts {
         const u = Math.floor(e.flow);
         if (u >= 1) {
           e.flow -= u;
-          const have = Math.max(1, Math.round(e.pollen * BASKET_LV)),
-            n = C.store(ref, Cell.pollen, Math.min(u, have));
+          const have = Math.max(1, Math.round(e.pollen * BASKET_LV));
+          const n = C.store(ref, Cell.pollen, Math.min(u, have));
           e.pollen = n >= have ? 0 : Math.max(0, e.pollen - n / BASKET_LV);
           if (e.pollen < 0.03) e.pollen = 0;
           g.gain(e, 'forager', n * 0.12);
@@ -648,7 +650,7 @@ export class Acts {
       }
       case Hint.give: {
         const o = g.byId.get(ref);
-        if (!o || !o.up || o.dist2(e.body) > KEEP2) {
+        if (!o?.up || o.dist2(e.body) > KEEP2) {
           this.resolve(e);
           break;
         }
@@ -671,7 +673,7 @@ export class Acts {
       }
       case Hint.ask: {
         const o = g.byId.get(ref);
-        if (!o || !o.up || o.dist2(e.body) > KEEP2) {
+        if (!o?.up || o.dist2(e.body) > KEEP2) {
           this.resolve(e);
           break;
         }
@@ -778,8 +780,8 @@ export class Acts {
   /** Polen: tüylere tutunur, sepetlere taranır. Sepetin rengi çoğunluktaki türdür. */
   private dust(e: Ent, id: number, dt: number) {
     if (e.pollen >= 1 || e.resin > 0) return;
-    const sp = this.g.world.flowers[id]!.sp,
-      got = this.g.flora.gather(id, Math.min(0.6 * dt * e.skill('forager'), (1 - e.pollen) * BASKET));
+    const sp = this.g.world.flowers[id]!.sp;
+    const got = this.g.flora.gather(id, Math.min(0.6 * dt * e.skill('forager'), (1 - e.pollen) * BASKET));
     if (got <= 0) return;
     this.visit(e, id);
     if (e.pollen < 0.06) e.pollenSp = sp;

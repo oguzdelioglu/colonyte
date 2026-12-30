@@ -1,10 +1,11 @@
 // Kalabalık hissi: petekte gezinen ve giriş önünde uçuşan süs arıları. Yalnız istemcide yaşarlar,
 // gerçek arılara ve oyuncuya yol verirler; etkileşime girmezler.
-import { SP, type Actor, type Crew } from '../bee/crew.ts';
-import { TAU, clamp, damp, smooth } from '../engine/math.ts';
+
 import { Act, Mode } from '../../../shared/actions.ts';
 import { MOVE } from '../../../shared/constants.ts';
 import { CELLS_PER_SIDE, COMB, COMB_BOTTOM, HIVE, type World } from '../../../shared/world.ts';
+import { type Actor, type Crew, SP } from '../bee/crew.ts';
+import { clamp, damp, smooth, TAU } from '../engine/math.ts';
 
 interface Walker {
   a: Actor;
@@ -35,8 +36,8 @@ interface Flyer {
   y: number;
   z: number;
 }
-const R = Math.random,
-  ACTS = [Act.none, Act.clean, Act.nurse, Act.none, Act.groom, Act.fan, Act.nurse, Act.none];
+const R = Math.random;
+const ACTS = [Act.none, Act.clean, Act.nurse, Act.none, Act.groom, Act.fan, Act.nurse, Act.none];
 export class Ambient {
   private walk: Walker[] = [];
   private fly: Flyer[] = [];
@@ -71,8 +72,8 @@ export class Ambient {
     }
   }
   private built(comb: Uint8Array, side: number, y: number, z: number) {
-    const x = HIVE.x + ((side >> 1) - 1) * COMB.gap,
-      i = this.world.cellAt(side >> 1, side & 1 ? 1 : -1, y, z);
+    const x = HIVE.x + ((side >> 1) - 1) * COMB.gap;
+    const i = this.world.cellAt(side >> 1, side & 1 ? 1 : -1, y, z);
     void x;
     return i >= 0 && (comb[i]! & 15) !== 0;
   }
@@ -85,8 +86,8 @@ export class Ambient {
     comb: Uint8Array | null,
   ) {
     if (!comb) return;
-    const W = this.world,
-      stand = MOVE[0]!.stand;
+    const W = this.world;
+    const stand = MOVE[0]!.stand;
     for (const w of this.walk) {
       const i = w.a.input;
       w.at += dt;
@@ -94,11 +95,11 @@ export class Ambient {
       const far = w.side < 0 || Math.abs(w.y - p.y) + Math.abs(w.z - p.z) > 48;
       if (far) {
         for (let k = 0; k < 6; k++) {
-          const s = Math.floor(R() * 6),
-            an = R() * TAU,
-            r = (w.side < 0 ? 3 : 14) + R() * 18,
-            y = clamp(p.y + Math.sin(an) * r, W.hiveY + COMB_BOTTOM + 2, W.hiveY + COMB.top - 2),
-            z = clamp(p.z + Math.cos(an) * r, HIVE.z - COMB.halfZ + 1.5, HIVE.z + COMB.halfZ - 1.5);
+          const s = Math.floor(R() * 6);
+          const an = R() * TAU;
+          const r = (w.side < 0 ? 3 : 14) + R() * 18;
+          const y = clamp(p.y + Math.sin(an) * r, W.hiveY + COMB_BOTTOM + 2, W.hiveY + COMB.top - 2);
+          const z = clamp(p.z + Math.cos(an) * r, HIVE.z - COMB.halfZ + 1.5, HIVE.z + COMB.halfZ - 1.5);
           if (!this.built(comb, s, y, z)) continue;
           w.side = s;
           w.y = w.ty = y;
@@ -114,10 +115,10 @@ export class Ambient {
         if (w.side < 0) continue;
       }
       if (w.wait <= 0) {
-        const an = R() * TAU,
-          r = 2 + R() * 9,
-          y = w.y + Math.sin(an) * r,
-          z = clamp(w.z + Math.cos(an) * r, HIVE.z - COMB.halfZ + 1, HIVE.z + COMB.halfZ - 1);
+        const an = R() * TAU;
+        const r = 2 + R() * 9;
+        const y = w.y + Math.sin(an) * r;
+        const z = clamp(w.z + Math.cos(an) * r, HIVE.z - COMB.halfZ + 1, HIVE.z + COMB.halfZ - 1);
         if (y < W.hiveY + COMB.top - 1.5 && this.built(comb, w.side, y, z)) {
           w.ty = y;
           w.tz = z;
@@ -127,11 +128,11 @@ export class Ambient {
         w.v = 1.4 + R() * 2.6;
         w.wait = 3 + R() * 9;
       }
-      let dy = w.ty - w.y,
-        dz = w.tz - w.z;
+      let dy = w.ty - w.y;
+      let dz = w.tz - w.z;
       const d = Math.hypot(dy, dz);
-      let vy = 0,
-        vz = 0;
+      let vy = 0;
+      let vz = 0;
       if (d > 0.25) {
         const k = damp(5, dt);
         w.hy += (dy / d - w.hy) * k;
@@ -148,21 +149,21 @@ export class Ambient {
         w.at = 0;
       }
       // yol ver: yakındaki gerçek arılardan ve öteki süs arılarından uzaklaş
-      const x = HIVE.x + ((w.side >> 1) - 1) * COMB.gap + (w.side & 1 ? 1 : -1) * (COMB.halfT + stand),
-        push = (o: { x: number; y: number; z: number }, r: number, k: number) => {
-          if (Math.abs(o.x - x) > 1.2) return;
-          dy = w.y - o.y;
-          dz = w.z - o.z;
-          const q = Math.hypot(dy, dz);
-          if (q < r && q > 1e-3) {
-            vy += (dy / q) * (r - q) * k;
-            vz += (dz / q) * (r - q) * k;
-            if (r > 2) {
-              w.ty = w.y + dy;
-              w.tz = w.z + dz;
-            }
+      const x = HIVE.x + ((w.side >> 1) - 1) * COMB.gap + (w.side & 1 ? 1 : -1) * (COMB.halfT + stand);
+      const push = (o: { x: number; y: number; z: number }, r: number, k: number) => {
+        if (Math.abs(o.x - x) > 1.2) return;
+        dy = w.y - o.y;
+        dz = w.z - o.z;
+        const q = Math.hypot(dy, dz);
+        if (q < r && q > 1e-3) {
+          vy += (dy / q) * (r - q) * k;
+          vz += (dz / q) * (r - q) * k;
+          if (r > 2) {
+            w.ty = w.y + dy;
+            w.tz = w.z + dz;
           }
-        };
+        }
+      };
       push(p, 3.2, 5);
       for (const o of others) push(o, 2.1, 4);
       for (const o of this.walk) if (o !== w && o.side === w.side) push({ x, y: o.y, z: o.z }, 1.35, 3);
@@ -199,8 +200,8 @@ export class Ambient {
   }
   /** Girişteki trafik: gündüz, yağmursuz ve ılık havada. amt 0..1 */
   outside(dt: number, time: number, amt: number, cam: { x: number; y: number; z: number }) {
-    const G = this.world.gate(6),
-      near = Math.hypot(cam.x - G[0]!, cam.z - G[2]!) < 520;
+    const G = this.world.gate(6);
+    const near = Math.hypot(cam.x - G[0]!, cam.z - G[2]!) < 520;
     let n = 0;
     for (const f of this.fly) {
       const i = f.a.input;
@@ -227,18 +228,18 @@ export class Ambient {
         i.nectar = f.out ? 0 : R();
       } else n++;
       f.t += (dt * f.sp * (0.35 + 0.65 * smooth(0, 0.16, f.out ? f.t : 1 - f.t))) / f.len;
-      const p = this.at(f, Math.min(1, f.t), G),
-        ex = f.x,
-        ey = f.y,
-        ez = f.z;
+      const p = this.at(f, Math.min(1, f.t), G);
+      const ex = f.x;
+      const ey = f.y;
+      const ez = f.z;
       f.x = p[0];
       f.y = p[1];
       f.z = p[2];
       if (dt <= 0) continue;
-      const vx = (f.x - ex) / dt,
-        vy = (f.y - ey) / dt,
-        vz = (f.z - ez) / dt,
-        h = Math.hypot(vx, vz) || 1;
+      const vx = (f.x - ex) / dt;
+      const vy = (f.y - ey) / dt;
+      const vz = (f.z - ez) / dt;
+      const h = Math.hypot(vx, vz) || 1;
       i.x = f.x;
       i.y = f.y;
       i.z = f.z;
@@ -259,17 +260,13 @@ export class Ambient {
     }
   }
   private at(f: Flyer, t: number, G: ArrayLike<number>): [number, number, number] {
-    const u = f.out ? t : 1 - t,
-      s = u * f.len,
-      w = f.w,
-      k = smooth(0, 0.25, u),
-      x = G[0]! + f.dx * s * k + Math.sin(u * 7 + w) * 7 * k,
-      z = G[2]! + Math.max(f.dz * s, s * 0.35) + Math.cos(u * 6 + w) * 6 * k,
-      y =
-        G[1]! +
-        (f.out ? Math.pow(u, 1.3) : Math.pow(u, 0.9)) * f.up +
-        Math.sin(u * 9 + w) * 3 * k +
-        Math.sin(w) * (1 - k) * 1.5;
+    const u = f.out ? t : 1 - t;
+    const s = u * f.len;
+    const w = f.w;
+    const k = smooth(0, 0.25, u);
+    const x = G[0]! + f.dx * s * k + Math.sin(u * 7 + w) * 7 * k;
+    const z = G[2]! + Math.max(f.dz * s, s * 0.35) + Math.cos(u * 6 + w) * 6 * k;
+    const y = G[1]! + (f.out ? u ** 1.3 : u ** 0.9) * f.up + Math.sin(u * 9 + w) * 3 * k + Math.sin(w) * (1 - k) * 1.5;
     return [x + Math.sin(w * 3) * 1.4 * (1 - k), Math.max(y, this.world.height(x, z) + 6), z];
   }
 }

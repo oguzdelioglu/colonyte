@@ -1,14 +1,14 @@
 import { app } from './app.ts';
+import { controls, signals } from './controls.ts';
+import { creatures } from './creatures.ts';
+import { abilities, causes, jobs, lifeCard } from './life.ts';
 import { menu } from './menu.ts';
 import { pause } from './pause.ts';
+import { notices, play, tips } from './play.ts';
 import { settings } from './settings.ts';
-import { controls, signals } from './controls.ts';
-import { status, actions, markers } from './status.ts';
-import { play, notices, tips } from './play.ts';
-import { tasks, steps, work } from './tasks.ts';
-import { creatures } from './creatures.ts';
-import { abilities, jobs, causes, lifeCard } from './life.ts';
-import { seasons, places, flowers, compass } from './world.ts';
+import { actions, markers, status } from './status.ts';
+import { steps, tasks, work } from './tasks.ts';
+import { compass, flowers, places, seasons } from './world.ts';
 
 /** English: the source language. Every other language must have exactly these keys. */
 export const en = {

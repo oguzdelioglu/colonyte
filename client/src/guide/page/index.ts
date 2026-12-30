@@ -3,7 +3,7 @@ import { LANGUAGE_CODES, LANGUAGES, type Language } from '../../i18n/languages.t
 import { REPO, SITE } from '../../links.ts';
 import { logo } from '../../ui/dom.ts';
 import { type Chapter, chapters } from './chapters.ts';
-import { icon, IMAGES } from './html.ts';
+import { IMAGES, icon } from './html.ts';
 import { createText, type Text } from './text.ts';
 
 const tableOfContents = (all: readonly Chapter[]) =>

@@ -1,8 +1,9 @@
 // Bir arının bedeni: ısı, enerji, ıslanma, kanat yıpranması, can ve yaş. Uçabilirliği ve hızı bunlar belirler.
-import { BEE_DAY_S, Btn, HEAT, HORNET_RATIO, Kind, LIFE_DAYS } from '../shared/constants.ts';
+
 import { Act, Mode } from '../shared/actions.ts';
-import { HIVE } from '../shared/world.ts';
+import { BEE_DAY_S, Btn, HEAT, HORNET_RATIO, Kind, LIFE_DAYS } from '../shared/constants.ts';
 import { clamp } from '../shared/rng.ts';
+import { HIVE } from '../shared/world.ts';
 import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
 
@@ -10,8 +11,8 @@ import type { Game } from './game.ts';
 export const HUNGER_FLOOR = 15;
 
 export function live(g: Game, e: Ent, dt: number) {
-  const b = e.body,
-    S = g.sky;
+  const b = e.body;
+  const S = g.sky;
   if (b.mode === Mode.dead) return;
   if (e.kind === Kind.queen) {
     e.speed = 1;
@@ -26,12 +27,12 @@ export function live(g: Game, e: Ent, dt: number) {
     if (e.downT <= 0) g.die(e, e.lastBy);
     return;
   } // yaralı: süre işler
-  const fly = b.mode === Mode.fly,
-    sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz),
-    dance = b.mode === Mode.dance,
-    fast = fly && e.held(Btn.sprint) && sp > 30,
-    home = e.inside > 0.5,
-    warm = e.has('warm');
+  const fly = b.mode === Mode.fly;
+  const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz);
+  const dance = b.mode === Mode.dance;
+  const fast = fly && e.held(Btn.sprint) && sp > 30;
+  const home = e.inside > 0.5;
+  const warm = e.has('warm');
   if ((g.tick + e.id) % 10 === 0) e.sheltered = e.inside > 0.35 || g.sheltered(b.x, b.y, b.z);
   if (b.mode === Mode.cell) {
     e.age += dt / BEE_DAY_S;
@@ -45,9 +46,9 @@ export function live(g: Game, e: Ent, dt: number) {
   );
   if (b.swim > 0) e.wet = Math.min(1, e.wet + dt * 0.5);
   // ---- ısı ---- (titreme: R ya da soğukken Boşluk)
-  const cold = e.heat < HEAT.takeoff,
-    shiver =
-      b.mode === Mode.cling || (b.mode === Mode.walk && e.energy > 1 && (e.held(Btn.warm) || (cold && e.held(Btn.up))));
+  const cold = e.heat < HEAT.takeoff;
+  const shiver =
+    b.mode === Mode.cling || (b.mode === Mode.walk && e.energy > 1 && (e.held(Btn.warm) || (cold && e.held(Btn.up))));
   if (b.mode === Mode.walk) {
     if (shiver) {
       if (e.act === Act.none || e.act === Act.shiver) e.setAct(Act.shiver);
@@ -72,8 +73,8 @@ export function live(g: Game, e: Ent, dt: number) {
     }
   } // salkımı ısıtma nöbeti
   // ---- enerji ----
-  const load = e.nectar + e.water + e.pollen * 0.5 + e.resin * 0.4 + e.cargo * 0.5 + (e.holding ? 0.8 : 0),
-    k = e.isHornet ? 1.35 : 1;
+  const load = e.nectar + e.water + e.pollen * 0.5 + e.resin * 0.4 + e.cargo * 0.5 + (e.holding ? 0.8 : 0);
+  const k = e.isHornet ? 1.35 : 1;
   e.energy = Math.max(
     0,
     e.energy -
@@ -98,8 +99,8 @@ export function live(g: Game, e: Ent, dt: number) {
     d -= e.owner ? (e.hp > HUNGER_FLOOR ? 0.35 : 0) : 0.7; /* açlık oyuncuyu öldürmez: konup dinlenerek toparlanır */
   if (e.heat > 43.5) d -= (e.heat - 43.5) * 1.6;
   if (e.heat < 9) d -= 0.35;
-  const old = Math.max(0, e.age - LIFE_DAYS),
-    cap = 100 - old * 45;
+  const old = Math.max(0, e.age - LIFE_DAYS);
+  const cap = 100 - old * 45;
   if (g.time - e.lastHurt > 6) {
     if (home && e.energy > 25) d += e.has('healer') ? 1.6 : 1.1;
     else if (e.energy > 60) d += 0.16;
@@ -128,8 +129,9 @@ export function live(g: Game, e: Ent, dt: number) {
   // ---- uçabilirlik ve hız ---- (propolisle daraltılmış girişte eşek arısı sıkışır)
   e.canFly =
     e.energy > 0 && e.wet < 0.8 && e.heat > (fly ? HEAT.sustain : HEAT.takeoff) && e.clingers.size < 5 && e.stun <= 0;
-  const z = b.z - HIVE.z,
-    jam = e.isHornet && e.inside > 0.2 && z > 26 && z < 64 && Math.abs(b.x - HIVE.x) < 8 ? 1 - 0.8 * g.colony.gate : 1;
+  const z = b.z - HIVE.z;
+  const jam =
+    e.isHornet && e.inside > 0.2 && z > 26 && z < 64 && Math.abs(b.x - HIVE.x) < 8 ? 1 - 0.8 * g.colony.gate : 1;
   const v =
     (e.has('swift') ? 1.06 : 1) *
     jam *

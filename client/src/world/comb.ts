@@ -1,8 +1,9 @@
 // Petek: 28.800 hücre altı düz yüzde, parça shader'ında ışın–altıgen prizma kesişimiyle çizilir.
 // Her hücrenin içeriği (yumurta, larva, sır, polen, nektar, bal) sunucudan gelen durum dokusundan okunur.
-import { Program, drawMesh, gl, mesh, texture, updateTexture, type Mesh, type UniVal } from '../engine/gl.ts';
+
+import { CELLS, COMB, COMB_BOTTOM, HIVE, type World } from '../../../shared/world.ts';
+import { drawMesh, gl, type Mesh, mesh, Program, texture, type UniVal, updateTexture } from '../engine/gl.ts';
 import { ENV, NOISE, PBR } from '../engine/light.ts';
-import { COMB, COMB_BOTTOM, CELLS, HIVE, type World } from '../../../shared/world.ts';
 import type { Camera } from '../engine/pipeline.ts';
 
 const H = COMB.rows * COMB.row;
@@ -70,30 +71,30 @@ export class Comb {
     this.buf = new Float32Array(this.blobs * 4);
     this.p = new Program('comb', VS, FS(this.blobs));
     this.tex = texture(COMB.cols, COMB.rows * COMB.sides, new Uint8Array(CELLS), { fmt: gl.R8UI, filter: 'nearest' });
-    const pos: number[] = [],
-      nrm: number[] = [],
-      loc: number[] = [],
-      ix: number[] = [],
-      quad = (P: number[][], n: number[], L: number[][]) => {
-        const o = pos.length / 3;
-        P.forEach((v, i) => {
-          pos.push(...v);
-          nrm.push(...n);
-          loc.push(...L[i]!);
-        });
-        ix.push(o, o + 1, o + 2, o, o + 2, o + 3);
-      },
-      y0 = world.hiveY + COMB_BOTTOM,
-      hz = COMB.halfZ;
+    const pos: number[] = [];
+    const nrm: number[] = [];
+    const loc: number[] = [];
+    const ix: number[] = [];
+    const quad = (P: number[][], n: number[], L: number[][]) => {
+      const o = pos.length / 3;
+      P.forEach((v, i) => {
+        pos.push(...v);
+        nrm.push(...n);
+        loc.push(...L[i]!);
+      });
+      ix.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    };
+    const y0 = world.hiveY + COMB_BOTTOM;
+    const hz = COMB.halfZ;
     for (let c = 0; c < COMB.count; c++) {
-      const X = HIVE.x + (c - 1) * COMB.gap,
-        T = COMB.halfT,
-        z0 = HIVE.z - hz,
-        z1 = HIVE.z + hz,
-        y1 = y0 + H;
+      const X = HIVE.x + (c - 1) * COMB.gap;
+      const T = COMB.halfT;
+      const z0 = HIVE.z - hz;
+      const z1 = HIVE.z + hz;
+      const y1 = y0 + H;
       for (const s of [-1, 1]) {
-        const x = X + s * T,
-          f = c * 2 + (s > 0 ? 1 : 0);
+        const x = X + s * T;
+        const f = c * 2 + (s > 0 ? 1 : 0);
         quad(
           [
             [x, y0, z0],

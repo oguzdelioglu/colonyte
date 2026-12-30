@@ -1,38 +1,38 @@
 // Uygulama akışı: açılış ekranı → doğum → oyun → Yaşam Kartı. Motor ve dünya, isim yazılırken hazırlanır.
 import './ui/ui.css';
+import { Mode } from '../../shared/actions.ts';
+import { World } from '../../shared/world.ts';
+import { Sound } from './audio/engine.ts';
+import { Crew } from './bee/crew.ts';
 import { checkPrograms, initGL, programs, stats } from './engine/gl.ts';
 import { detectQuality, tune } from './engine/quality.ts';
-import { Crew } from './bee/crew.ts';
-import { World } from '../../shared/world.ts';
-import { Mode } from '../../shared/actions.ts';
-import { Net } from './net/net.ts';
 import { GameClient } from './game/game.ts';
 import { buzz } from './game/haptics.ts';
 import { actionOf } from './game/keys.ts';
-import { Session, type Card } from './game/session.ts';
-import { palette } from './world/effects.ts';
-import { Sound } from './audio/engine.ts';
+import { type Card, Session } from './game/session.ts';
+import { language, onLanguageChange, t } from './i18n/index.ts';
+import { Net } from './net/net.ts';
 import { Backdrop, meadowOnly } from './ui/backdrop.ts';
 import { EndScreen } from './ui/card.ts';
 import { h, show, text } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
-import { language, onLanguageChange, t } from './i18n/index.ts';
 import { Menu } from './ui/menu.ts';
 import { closeSheet, pauseSheet, sheetOpen } from './ui/panels.ts';
-import { DIST, change, load, onSettings, save, settings } from './ui/store.ts';
+import { change, DIST, load, onSettings, save, settings } from './ui/store.ts';
 import { TouchPad } from './ui/touch.ts';
 import { Wheel } from './ui/wheel.ts';
+import { palette } from './world/effects.ts';
 
 type State = 'menu' | 'joining' | 'play' | 'dead';
-const q = new URLSearchParams(location.search),
-  canvas = document.getElementById('c') as HTMLCanvasElement,
-  pause = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
-const meter = h('div', 'fpsm', { 'aria-hidden': 'true' }),
-  veil = h('div', '', { id: 'veil' }, h('p')),
-  cover = (on: boolean, m = '') => {
-    text(veil.firstElementChild as HTMLElement, m);
-    veil.classList.toggle('on', on);
-  };
+const q = new URLSearchParams(location.search);
+const canvas = document.getElementById('c') as HTMLCanvasElement;
+const pause = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+const meter = h('div', 'fpsm', { 'aria-hidden': 'true' });
+const veil = h('div', '', { id: 'veil' }, h('p'));
+const cover = (on: boolean, m = '') => {
+  text(veil.firstElementChild as HTMLElement, m);
+  veil.classList.toggle('on', on);
+};
 
 /** Language and title of the page. */
 function labelPage() {
@@ -41,9 +41,9 @@ function labelPage() {
 }
 
 async function boot() {
-  const t0 = performance.now(),
-    auto = q.get('auto'),
-    manual = q.has('manual');
+  const t0 = performance.now();
+  const auto = q.get('auto');
+  const manual = q.has('manual');
   labelPage();
   document.body.append(veil, meter);
   show(meter, false);
@@ -54,27 +54,27 @@ async function boot() {
     cover(true, t('app.noWebgl'));
     return;
   }
-  const tier = detectQuality(q.get('q') ?? (settings.quality || null), load('strain') === '1'),
-    quality = tune(tier, settings),
-    net = new Net(Number(q.get('lag') ?? 0)),
-    sound = new Sound();
-  let world: World | null = null,
-    game: GameClient | null = null,
-    hud: Hud | null = null,
-    pad: TouchPad | null = null,
-    state: State = 'menu',
-    back: Backdrop | null = null,
-    covered = 0;
+  const tier = detectQuality(q.get('q') ?? (settings.quality || null), load('strain') === '1');
+  const quality = tune(tier, settings);
+  const net = new Net(Number(q.get('lag') ?? 0));
+  const sound = new Sound();
+  let world: World | null = null;
+  let game: GameClient | null = null;
+  let hud: Hud | null = null;
+  let pad: TouchPad | null = null;
+  let state: State = 'menu';
+  let back: Backdrop | null = null;
+  let covered = 0;
   const session = new Session(
-      net,
-      `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`,
-      () => world?.digest ?? null,
-    ),
-    menu = new Menu(session),
-    wheel = new Wheel((k) => {
-      session.signal(k);
-      if (game?.self) sound.cue('sig', k);
-    });
+    net,
+    `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`,
+    () => world?.digest ?? null,
+  );
+  const menu = new Menu(session);
+  const wheel = new Wheel((k) => {
+    session.signal(k);
+    if (game?.self) sound.cue('sig', k);
+  });
   if (auto === null) meadowOnly();
   else menu.close();
   session.connect();
@@ -89,8 +89,8 @@ async function boot() {
   const loop = (now: number) => {
     requestAnimationFrame(loop);
     if (settings.fps && now - last < 1000 / settings.fps - 2) return;
-    const raw = (now - last) / 1000,
-      dt = Math.min(0.1, raw);
+    const raw = (now - last) / 1000;
+    const dt = Math.min(0.1, raw);
     last = now;
     if (manual) return;
     frame(dt, raw * 1000);
@@ -100,8 +100,8 @@ async function boot() {
   world = new World();
   menu.progress(0.82);
   await pause();
-  const G = (game = new GameClient(canvas, quality, crew, world, net)),
-    end = new EndScreen(back, session);
+  const G = (game = new GameClient(canvas, quality, crew, world, net));
+  const end = new EndScreen(back, session);
   const I = G.input;
   if (q.has('day')) G.scene.force.day = Number(q.get('day'));
   if (q.has('season')) G.scene.force.season = Number(q.get('season'));
@@ -113,8 +113,8 @@ async function boot() {
         await pause();
       }
     }
-  const H = (hud = new Hud(G, session)),
-    P = (pad = new TouchPad(I));
+  const H = (hud = new Hud(G, session));
+  const P = (pad = new TouchPad(I));
   H.onCue = (n, v) => {
     sound.cue(n, v);
     buzz(n === 'end2' ? 'end' : n, v);
@@ -140,9 +140,9 @@ async function boot() {
     buzz('dash');
   };
   onSettings(() => {
-    const S = settings,
-      C = G.cam,
-      on = S.shake && !S.calm;
+    const S = settings;
+    const C = G.cam;
+    const on = S.shake && !S.calm;
     G.shakeOn = on;
     C.force = S.shakeK;
     C.reach = S.dist;
@@ -182,8 +182,8 @@ async function boot() {
   show(lockTip, false);
 
   // Ölçer: kare hızı, kare süresi, ağ gecikmesi.
-  let mN = 0,
-    mT = 0;
+  let mN = 0;
+  let mT = 0;
   const measure = (ms: number) => {
     if (!settings.meter || !ms) return;
     mN++;
@@ -198,8 +198,8 @@ async function boot() {
   };
 
   // ---- durumlar ----
-  const playing = () => state === 'play',
-    live = () => playing() && !sheetOpen() && !end.open;
+  const playing = () => state === 'play';
+  const live = () => playing() && !sheetOpen() && !end.open;
   const focus = () => {
     I.enabled = true;
     if (!I.touch) void I.lock();

@@ -8,9 +8,9 @@ import { AREAS } from '../shared/wild.ts';
 import { collectErrors, launch } from './browser.ts';
 import { offsetFor, stage } from './stage.ts';
 
-const only = (process.argv[2] ?? '').split(',').filter(Boolean),
-  OUT = 'client/src/guide/img',
-  RAW = '.shots/guide';
+const only = (process.argv[2] ?? '').split(',').filter(Boolean);
+const OUT = 'client/src/guide/img';
+const RAW = '.shots/guide';
 mkdirSync(OUT, { recursive: true });
 mkdirSync(RAW, { recursive: true });
 setTimeout(() => {
@@ -34,15 +34,15 @@ interface Shot {
 const beast = (kind: number, dist: number, high: number, up = 0, fov = 0.62, turn = 0.75) =>
   `(()=>{const v=G.pred.view;let b=null,bd=1e9;for(const [i,o] of G.net.remotes){if(o.net.kind!==${kind})continue;const s=G.seen(i);if(!s)continue;const d=Math.hypot(s.x-v.x,s.y-v.y,s.z-v.z);if(d<bd){bd=d;b=s}}if(!b)return null;const a=Math.atan2(b.hz,b.hx)+${turn};return [b.x+Math.cos(a)*${dist},b.y+${high},b.z+Math.sin(a)*${dist},b.x,b.y+${up},b.z,${fov}]})()`;
 const area = (z: number, back: number, high: number, look = 6, turn = 0) => {
-  const a = AREAS[z]!,
-    c = Math.cos(turn),
-    s = Math.sin(turn);
+  const a = AREAS[z]!;
+  const c = Math.cos(turn);
+  const s = Math.sin(turn);
   return `(()=>{const W=G.world,x=${a.x},z=${a.z},px=x+${(s * back).toFixed(1)},pz=z+${(c * back).toFixed(1)};return [px,Math.max(W.height(px,pz),W.water(px,pz))+${high},pz,x,Math.max(W.height(x,z),W.water(x,z))+${look},z,.86]})()`;
 };
 const me = (dx: number, dy: number, dz: number, fov = 0.6) =>
   `(()=>{const v=G.pred.view;return [v.x+${dx},v.y+${dy},v.z+${dz},v.x,v.y,v.z,${fov}]})()`;
-const P = [720, 480] as const,
-  Z = [800, 500] as const;
+const P = [720, 480] as const;
+const Z = [800, 500] as const;
 const SHOTS: Shot[] = [
   { name: 'hero', w: 1920, h: 900, tp: [-690, 74, 250], view: me(-5.4, 0.5, 3.4, 0.52) },
   {
@@ -183,13 +183,13 @@ const SHOTS: Shot[] = [
   },
 ];
 const [S, b] = await Promise.all([
-    stage({ TIME_OFFSET: String(offsetFor(1.38, Number(process.env.DAY ?? 0.38))) }),
-    launch(true),
-  ]),
-  errs: string[][] = [];
+  stage({ TIME_OFFSET: String(offsetFor(1.38, Number(process.env.DAY ?? 0.38))) }),
+  launch(true),
+]);
+const errs: string[][] = [];
 async function take(p: Page, s: Shot) {
-  const ev = (js: string) => p.evaluate(js),
-    dev = (o: object) => ev(`game.net.send(${JSON.stringify({ t: 'dev', ...o })})`);
+  const ev = (js: string) => p.evaluate(js);
+  const dev = (o: object) => ev(`game.net.send(${JSON.stringify({ t: 'dev', ...o })})`);
   await p.setViewportSize({ width: s.w, height: s.h });
   await ev(`document.documentElement.classList.toggle('foto',${!s.hud});window.shot=window.fake=null`);
   await dev({ set: { age: 22, energy: 92, hp: 100, heat: 36, nectar: 0, pollen: 0.5 }, duty: 'free' });
@@ -238,14 +238,14 @@ async function take(p: Page, s: Shot) {
   if (r.status) console.log(s.name, String(r.stderr));
 }
 try {
-  const all = SHOTS.filter((s) => !only.length || only.includes(s.name)),
-    en = all.filter((s) => s.name.endsWith('-en')),
-    tr = all.filter((s) => !en.includes(s)),
-    m = Math.min(3, tr.length);
+  const all = SHOTS.filter((s) => !only.length || only.includes(s.name));
+  const en = all.filter((s) => s.name.endsWith('-en'));
+  const tr = all.filter((s) => !en.includes(s));
+  const m = Math.min(3, tr.length);
   await Promise.all(
     Array.from({ length: m + (en.length ? 1 : 0) }, async (_, w) => {
-      const list = w < m ? tr : en,
-        [k, n] = w < m ? [w, m] : [0, 1];
+      const list = w < m ? tr : en;
+      const [k, n] = w < m ? [w, m] : [0, 1];
       const p = await (await b.newContext({ locale: list === en ? 'en-US' : 'tr-TR' })).newPage();
       errs.push(collectErrors(p));
       await p.goto(`${S.url}/?auto=Mira&manual&q=high`);

@@ -1,22 +1,23 @@
 // Koloni ekonomisi: yalnız sanal işçilerle 10 yıl (oyun yılı) ne çökmeli ne sınırsız büyümeli.
-import test from 'node:test';
+
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { Colony } from '../../server/colony.ts';
 import { Sky } from '../../server/weather.ts';
-import { Rng } from '../../shared/rng.ts';
 import { Cell } from '../../shared/comb.ts';
 import { YEAR_S } from '../../shared/constants.ts';
+import { Rng } from '../../shared/rng.ts';
 
 function run(seed: number, years: number, log = false, start = 7200 + 1200 + 600) {
-  const rng = new Rng(seed),
-    c = new Colony(rng),
-    t0 = start,
-    sky = new Sky(rng, t0),
-    ev: string[] = [];
+  const rng = new Rng(seed);
+  const c = new Colony(rng);
+  const t0 = start;
+  const sky = new Sky(rng, t0);
+  const ev: string[] = [];
   c.onEvent = (e) => ev.push(e);
-  const pops: number[] = [],
-    honeys: number[] = [],
-    dt = 2;
+  const pops: number[] = [];
+  const honeys: number[] = [];
+  const dt = 2;
   for (let t = 0; t < years * YEAR_S; t += dt) {
     sky.step(dt, t0 + t);
     c.step(dt, { season: sky.cal.season, night: sky.night, rain: sky.rain, air: sky.temp });
@@ -70,9 +71,9 @@ if (process.env.LOG) {
   );
 } else {
   test('sayaçlar hücrelerle tutarlı kalır', () => {
-    const { c } = run(5, 0.3),
-      n = new Array(16).fill(0),
-      s = new Array(16).fill(0);
+    const { c } = run(5, 0.3);
+    const n = new Array(16).fill(0);
+    const s = new Array(16).fill(0);
     for (const b of c.cells) {
       n[b & 15]++;
       s[b & 15] += b >> 4;
@@ -91,9 +92,9 @@ if (process.env.LOG) {
       assert.ok(r.minHoney > 1500, `en düşük bal ${r.minHoney}`);
     });
   test('kayıt ve geri yükleme aynı durumu verir', () => {
-    const { c } = run(9, 0.2),
-      o = JSON.parse(JSON.stringify(c.save())),
-      d = new Colony(new Rng(1));
+    const { c } = run(9, 0.2);
+    const o = JSON.parse(JSON.stringify(c.save()));
+    const d = new Colony(new Rng(1));
     d.load(o);
     assert.deepEqual([...d.cells], [...c.cells]);
     assert.equal(d.honey, c.honey);

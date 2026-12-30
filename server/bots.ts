@@ -1,17 +1,18 @@
 // Botlar oyuncularla aynı girdi arayüzünü kullanır: düşünür, yalnızca yön ve düğme üretir.
 // Roller: tarlacı, bakıcı, temizlikçi, mumcu, bekçi, kraliçe ve eşek arısı.
-import { BALL, Btn } from '../shared/constants.ts';
+
 import { Act, Hint, Mode } from '../shared/actions.ts';
-import { CELLS_PER_SIDE, COMB, COMB_BOTTOM, FLOWERS, Hit, HIVE, NEST, Surf } from '../shared/world.ts';
 import { Cell, cSide } from '../shared/comb.ts';
+import { BALL, Btn } from '../shared/constants.ts';
+import { CELLS_PER_SIDE, COMB, COMB_BOTTOM, FLOWERS, HIVE, Hit, NEST, Surf } from '../shared/world.ts';
 import type { Ent, Site } from './ent.ts';
 import type { Game } from './game.ts';
 
 export type Role =
   'forager' | 'nurse' | 'cleaner' | 'builder' | 'guard' | 'queen' | 'hornet' | 'homing' | /** test: durur */ 'idle';
-const ahead = new Hit(),
-  cc: number[] = [],
-  LANE = [-30, -10.5, -10.5, 10.5, 10.5, 30];
+const ahead = new Hit();
+const cc: number[] = [];
+const LANE = [-30, -10.5, -10.5, 10.5, 10.5, 30];
 export class Brain {
   g: Game;
   e: Ent;
@@ -52,32 +53,32 @@ export class Brain {
   // ---- hareket ----
   /** Engellerden kaçınarak noktaya uçar; uzaklığı döndürür. */
   fly(tx: number, ty: number, tz: number, top = 1, avoid = true, near = 14): number {
-    const b = this.e.body,
-      i = this.e.input,
-      W = this.g.world;
-    let dx = tx - b.x,
-      dy = ty - b.y,
-      dz = tz - b.z;
-    const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6,
-      h = Math.hypot(dx, dz);
+    const b = this.e.body;
+    const i = this.e.input;
+    const W = this.g.world;
+    let dx = tx - b.x;
+    let dy = ty - b.y;
+    let dz = tz - b.z;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6;
+    const h = Math.hypot(dx, dz);
     if (avoid && h > 70) {
       const want = Math.max(W.height(b.x + (dx / h) * 40, b.z + (dz / h) * 40) + 48, ty);
       dy = (want - b.y) * 2;
     }
-    const l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1,
-      k = Math.min(1, Math.max(0.12, d / near)) * top;
+    const l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+    const k = Math.min(1, Math.max(0.12, d / near)) * top;
     dx = (dx / l) * k;
     dy = (dy / l) * k;
     dz = (dz / l) * k;
     if (avoid) {
-      const v = Math.hypot(b.vx, b.vy, b.vz),
-        L = Math.min(26, Math.max(4, v * 0.5)),
-        q = v > 1 ? L / v : 0;
+      const v = Math.hypot(b.vx, b.vy, b.vz);
+      const L = Math.min(26, Math.max(4, v * 0.5));
+      const q = v > 1 ? L / v : 0;
       W.nearest(b.x + b.vx * q, b.y + b.vy * q, b.z + b.vz * q, ahead);
       const R = 9;
       if (ahead.d < R && d > 12) {
-        const s = ((R - ahead.d) / R) * 1.7,
-          vn = dx * ahead.nx + dy * ahead.ny + dz * ahead.nz;
+        const s = ((R - ahead.d) / R) * 1.7;
+        const vn = dx * ahead.nx + dy * ahead.ny + dz * ahead.nz;
         dx += ahead.nx * (s - Math.min(0, vn));
         dy += ahead.ny * (s - Math.min(0, vn)) + 0.25 * s;
         dz += ahead.nz * (s - Math.min(0, vn));
@@ -116,14 +117,14 @@ export class Brain {
   private toComb(side: number, y0: number, z0: number, wide = 10): boolean {
     this.spot ??= [y0 + this.g.rng.range(-wide, wide) * 0.8, z0 + this.g.rng.range(-wide, wide)];
     const [y, z] = this.spot;
-    const b = this.e.body,
-      i = this.e.input,
-      W = this.g.world,
-      k = side >> 1,
-      sg = side & 1 ? 1 : -1,
-      lane = HIVE.x + LANE[side]!,
-      dz = b.z - HIVE.z,
-      gy = W.hiveY + HIVE.mouthY;
+    const b = this.e.body;
+    const i = this.e.input;
+    const W = this.g.world;
+    const k = side >> 1;
+    const sg = side & 1 ? 1 : -1;
+    const lane = HIVE.x + LANE[side]!;
+    const dz = b.z - HIVE.z;
+    const gy = W.hiveY + HIVE.mouthY;
     if (b.mode === Mode.walk) {
       if (b.tag === Surf.comb && b.ref === k && b.nx * sg > 0.5) {
         this.spot = null;
@@ -142,8 +143,8 @@ export class Brain {
       return false;
     } // yüze dalış başladıysa bitir
     if (dz > 31 || this.e.inside < 0.3) {
-      const off = Math.hypot(b.x - HIVE.x, b.y - gy),
-        wall = off > 4 && this.e.inside < 0.6;
+      const off = Math.hypot(b.x - HIVE.x, b.y - gy);
+      const wall = off > 4 && this.e.inside < 0.6;
       if (wall || (dz > 68 && (off > 2.6 || dz > 90))) {
         const far = Math.hypot(b.x - HIVE.x, dz - 80) > 40;
         this.fly(HIVE.x, gy, HIVE.z + (off > 2.6 ? 84 : 60), 1, far, far ? 14 : 4);
@@ -166,9 +167,9 @@ export class Brain {
   }
   /** Kovandan çıkar; dışarıdaysa true. */
   private outside(): boolean {
-    const b = this.e.body,
-      dz = b.z - HIVE.z,
-      gy = this.g.world.hiveY + HIVE.mouthY;
+    const b = this.e.body;
+    const dz = b.z - HIVE.z;
+    const gy = this.g.world.hiveY + HIVE.mouthY;
     if (!this.home || dz > 88) return true;
     if (b.mode === Mode.walk) {
       this.rise();
@@ -182,13 +183,13 @@ export class Brain {
   }
   /** Petek üzerinde hücreye yürür; uzaklığı döndürür. */
   private crawl(cell: number): number {
-    const c = this.g.world.cell(cell, cc),
-      b = this.e.body,
-      i = this.e.input,
-      y = c[1]! - b.y - b.hy * 0.5,
-      z = c[2]! - b.z - b.hz * 0.5,
-      d = Math.hypot(y, z) || 1e-6,
-      k = d > 2.5 ? 1 : 0.55;
+    const c = this.g.world.cell(cell, cc);
+    const b = this.e.body;
+    const i = this.e.input;
+    const y = c[1]! - b.y - b.hy * 0.5;
+    const z = c[2]! - b.z - b.hz * 0.5;
+    const d = Math.hypot(y, z) || 1e-6;
+    const k = d > 2.5 ? 1 : 0.55;
     i.btn = 0;
     i.wx = 0;
     i.wy = (y / d) * k;
@@ -198,9 +199,9 @@ export class Brain {
   }
   /** Aynı yüzde türün uygun hücresi. */
   private find(t: number, score: (i: number) => number = () => 0, tries = 60): number {
-    const b = this.e.body,
-      W = this.g.world,
-      lo = this.side * CELLS_PER_SIDE;
+    const b = this.e.body;
+    const W = this.g.world;
+    const lo = this.side * CELLS_PER_SIDE;
     return this.g.colony.pick(t, tries, (i) => {
       if (i < lo || i >= lo + CELLS_PER_SIDE) return -1e9;
       const c = W.cell(i, cc);
@@ -209,8 +210,8 @@ export class Brain {
   }
   /** İstenen işi sürdürür: hücreyi bul, yürü, E'ye basılı tut. İş kalmadıysa false. */
   private job(hint: number, type: number, score?: (i: number) => number): boolean {
-    const C = this.g.colony,
-      e = this.e;
+    const C = this.g.colony;
+    const e = this.e;
     if (!this.focus || this.focus.hint !== hint) {
       this.focus = { hint, cell: -1 };
       this.target = -1;
@@ -268,9 +269,9 @@ export class Brain {
   }
 
   think(dt: number) {
-    const { g, e } = this,
-      b = e.body,
-      r = g.rng;
+    const { g, e } = this;
+    const b = e.body;
+    const r = g.rng;
     this.timer -= dt;
     this.beat++;
     if (
@@ -296,10 +297,10 @@ export class Brain {
       this.stop();
       const o = this.holdFor;
       if (o && b.mode === Mode.walk) {
-        const x = o.body.x - b.x,
-          y = o.body.y - b.y,
-          z = o.body.z - b.z,
-          l = Math.hypot(x, y, z) || 1;
+        const x = o.body.x - b.x;
+        const y = o.body.y - b.y;
+        const z = o.body.z - b.z;
+        const l = Math.hypot(x, y, z) || 1;
         if (l > 1.3) {
           e.input.wx = (x / l) * 0.16;
           e.input.wy = (y / l) * 0.16;
@@ -406,9 +407,9 @@ export class Brain {
       if (this.toComb(this.side, g.world.hiveY + 4, HIVE.z)) this.stop();
       return;
     }
-    const S = g.sky,
-      winter = S.cal.season >= 2.96 || S.cal.season < 0.03,
-      bad = S.night > 0.7 || S.rain > 0.3 || S.temp < 11 || winter;
+    const S = g.sky;
+    const winter = S.cal.season >= 2.96 || S.cal.season < 0.03;
+    const bad = S.night > 0.7 || S.rain > 0.3 || S.temp < 11 || winter;
     if (e.energy < 34 && this.state !== 'eat' && this.home && b.mode === Mode.walk && b.tag === Surf.comb) {
       this.state = 'eat';
       this.timer = 25;
@@ -441,19 +442,19 @@ export class Brain {
       (o.body.mode !== Mode.cell && (o.body.tag !== Surf.comb || o.body.nx * b.nx < 0.5))
     )
       return false;
-    const cradle = o.body.mode === Mode.cell,
-      i = this.e.input;
-    let y = o.body.y - b.y,
-      z = o.body.z - b.z,
-      d = Math.hypot(y, z) || 1,
-      k = d > 2.1 ? Math.min(1, (d - 1.6) * 0.5) : 0.12;
+    const cradle = o.body.mode === Mode.cell;
+    const i = this.e.input;
+    let y = o.body.y - b.y;
+    let z = o.body.z - b.z;
+    let d = Math.hypot(y, z) || 1;
+    let k = d > 2.1 ? Math.min(1, (d - 1.6) * 0.5) : 0.12;
     i.btn = 0;
     i.wx = 0;
     if (cradle) {
-      const face = (b.hy * y + b.hz * z) / d,
-        ty = y - 3.1,
-        tz = z + 1.1,
-        e = Math.hypot(ty, tz);
+      const face = (b.hy * y + b.hz * z) / d;
+      const ty = y - 3.1;
+      const tz = z + 1.1;
+      const e = Math.hypot(ty, tz);
       if (e > 0.9) {
         y = ty;
         z = tz;
@@ -467,16 +468,16 @@ export class Brain {
   }
   /** Yaralının yanına iner, ağızdan besleyip hayata döndürür. İş bittiyse ya da yetişemezse false. */
   private aid(o: Ent): boolean {
-    const e = this.e,
-      b = e.body,
-      i = e.input,
-      t = o.body;
+    const e = this.e;
+    const b = e.body;
+    const i = e.input;
+    const t = o.body;
     if (o.gone || !o.alive || o.hp > 0 || o.holder || e.hp < 25 || e.energy < 8) return false;
-    const x = t.x - b.x,
-      y = t.y - b.y,
-      z = t.z - b.z,
-      d = Math.hypot(x, y, z) || 1,
-      comb = b.tag === Surf.comb && t.tag === Surf.comb && b.ref === t.ref && b.nx * t.nx > 0.5;
+    const x = t.x - b.x;
+    const y = t.y - b.y;
+    const z = t.z - b.z;
+    const d = Math.hypot(x, y, z) || 1;
+    const comb = b.tag === Surf.comb && t.tag === Surf.comb && b.ref === t.ref && b.nx * t.nx > 0.5;
     if (b.mode === Mode.walk) {
       this.stop();
       if (e.hint === Hint.rescue && e.hintRef === o.id) {
@@ -500,8 +501,8 @@ export class Brain {
     return true;
   }
   private hornetNear(x: number, y: number, z: number, R: number): Ent | null {
-    let best: Ent | null = null,
-      bd = R * R;
+    let best: Ent | null = null;
+    let bd = R * R;
     for (const o of this.g.ents)
       if (o.isHornet && o.up && o.inside < 0.5 + (this.home ? 1 : 0)) {
         const d = o.dist2({ x, y, z });
@@ -513,8 +514,8 @@ export class Brain {
     return best;
   }
   private wander() {
-    const r = this.g.rng,
-      i = this.e.input;
+    const r = this.g.rng;
+    const i = this.e.input;
     if (r.chance(0.12)) {
       const a = r.range(0, 6.28);
       i.wy = Math.cos(a) * 0.35;
@@ -522,15 +523,15 @@ export class Brain {
       i.wx = 0;
     } else if (r.chance(0.2)) this.stop();
     i.btn = 0;
-    const b = this.e.body,
-      y = b.y - this.g.world.hiveY;
+    const b = this.e.body;
+    const y = b.y - this.g.world.hiveY;
     if (y > 33) i.wy = -0.4;
     if (y < COMB_BOTTOM + 3) i.wy = 0.4;
     if (Math.abs(b.z - HIVE.z) > 15) i.wz = -Math.sign(b.z - HIVE.z) * 0.4;
   }
   private flee() {
-    const e = this.e,
-      h = this.hornetNear(e.body.x, e.body.y, e.body.z, 60);
+    const e = this.e;
+    const h = this.hornetNear(e.body.x, e.body.y, e.body.z, 60);
     if (this.timer < 0 || e.inside > 0.6 || !h) {
       this.state = 'start';
       return;
@@ -545,8 +546,8 @@ export class Brain {
   }
   /** Topa katıl: eşek arısına yapış ve titre. */
   private defend() {
-    const { e, prey: h, g } = this,
-      b = e.body;
+    const { e, prey: h, g } = this;
+    const b = e.body;
     if (
       !h ||
       h.gone ||
@@ -577,13 +578,13 @@ export class Brain {
       this.outside();
       return;
     }
-    const t = h.body,
-      d = this.fly(t.x + t.vx * 0.12, t.y + t.vy * 0.12, t.z + t.vz * 0.12, 1, h.dist2(b) > 900);
+    const t = h.body;
+    const d = this.fly(t.x + t.vx * 0.12, t.y + t.vy * 0.12, t.z + t.vz * 0.12, 1, h.dist2(b) > 900);
     e.input.btn = (d > 9 ? Btn.sprint : 0) | (d < 3.4 ? Btn.guard : 0);
     if (d < 3.4) {
-      const x = t.x - b.x,
-        y = t.y - b.y,
-        z = t.z - b.z;
+      const x = t.x - b.x;
+      const y = t.y - b.y;
+      const z = t.z - b.z;
       e.input.wx = x / d;
       e.input.wy = y / d;
       e.input.wz = z / d;
@@ -592,11 +593,11 @@ export class Brain {
 
   // ---- tarlacı ----
   private forager(dt: number, bad: boolean) {
-    const { g, e } = this,
-      b = e.body,
-      W = g.world,
-      r = g.rng,
-      S = g.sky;
+    const { g, e } = this;
+    const b = e.body;
+    const W = g.world;
+    const r = g.rng;
+    const S = g.sky;
     switch (this.state) {
       case 'start':
         this.focus = null;
@@ -613,14 +614,14 @@ export class Brain {
         this.timer = 20;
         break;
       case 'seek': {
-        const s = S.cal.season,
-          C = g.colony;
+        const s = S.cal.season;
+        const C = g.colony;
         if (bad) {
           this.state = 'home';
           break;
         }
-        let best = -1,
-          bd = 1e9;
+        let best = -1;
+        let bd = 1e9;
         const tp = this.tip;
         for (let k = 0; k < 26; k++) {
           const f = W.flowers[r.int(W.flowers.length)]!;
@@ -694,8 +695,8 @@ export class Brain {
           this.state = this.home ? 'home' : 'start';
           break;
         }
-        const C = g.colony,
-          near = (i: number) => (C.level(i) < 15 ? 3 : -1e9);
+        const C = g.colony;
+        const near = (i: number) => (C.level(i) < 15 ? 3 : -1e9);
         let ok = false;
         if (e.nectar > 0.03)
           ok =
@@ -728,9 +729,9 @@ export class Brain {
           e.site = null;
           break;
         }
-        const y = W.hiveY + 6 + (e.id % 5) * 2 - b.y,
-          z = HIVE.z + 5 - (e.id % 3) * 4 - b.z,
-          d = Math.hypot(y, z) || 1;
+        const y = W.hiveY + 6 + (e.id % 5) * 2 - b.y;
+        const z = HIVE.z + 5 - (e.id % 3) * 4 - b.z;
+        const d = Math.hypot(y, z) || 1;
         if (d > 1.2) {
           e.input.btn = 0;
           e.input.wx = 0;
@@ -777,14 +778,14 @@ export class Brain {
   }
   /** Gece uyur, kışın salkımda titrer. */
   private sleepOrShiver(dt: number) {
-    const { g, e } = this,
-      b = e.body,
-      winter = g.sky.temp < 12;
+    const { g, e } = this;
+    const b = e.body;
+    const winter = g.sky.temp < 12;
     if (winter) {
-      const y = g.world.hiveY + 8 - b.y,
-        z = HIVE.z - b.z,
-        d = Math.hypot(y, z),
-        R = 3.5 + (e.id % 7) * 1.2;
+      const y = g.world.hiveY + 8 - b.y;
+      const z = HIVE.z - b.z;
+      const d = Math.hypot(y, z);
+      const R = 3.5 + (e.id % 7) * 1.2;
       if (d > R) {
         e.input.btn = 0;
         e.input.wx = 0;
@@ -801,11 +802,11 @@ export class Brain {
   }
   // ---- kovan içi işler ----
   private indoor(dt: number, winter: boolean) {
-    const { g, e } = this,
-      b = e.body,
-      W = g.world,
-      r = g.rng,
-      C = g.colony;
+    const { g, e } = this;
+    const b = e.body;
+    const W = g.world;
+    const r = g.rng;
+    const C = g.colony;
     if (b.mode !== Mode.walk || b.tag !== Surf.comb) {
       this.toComb(this.side, W.hiveY + 10, HIVE.z);
       return;
@@ -846,10 +847,10 @@ export class Brain {
   }
   // ---- bekçi ----
   private guard(bad: boolean) {
-    const { g, e } = this,
-      b = e.body,
-      W = g.world,
-      gy = W.hiveY + HIVE.mouthY;
+    const { g, e } = this;
+    const b = e.body;
+    const W = g.world;
+    const gy = W.hiveY + HIVE.mouthY;
     if (bad || e.energy < 45) {
       if (b.mode === Mode.walk && b.tag === Surf.comb) {
         if (e.energy < 80) {
@@ -866,9 +867,9 @@ export class Brain {
       this.outside();
       return;
     }
-    const a = (e.id * 2.4) % 6.28,
-      px = HIVE.x + Math.cos(a) * (7 + (e.id % 4)),
-      pz = HIVE.z + 66 + Math.abs(Math.sin(a)) * 5;
+    const a = (e.id * 2.4) % 6.28;
+    const px = HIVE.x + Math.cos(a) * (7 + (e.id % 4));
+    const pz = HIVE.z + 66 + Math.abs(Math.sin(a)) * 5;
     if (b.mode === Mode.fly) {
       this.fly(px, gy + 1.5, pz, 1, Math.abs(b.z - pz) > 40, 5);
       if (Math.hypot(b.x - px, b.y - gy, b.z - pz) < 5) e.input.btn = Btn.use;
@@ -888,9 +889,9 @@ export class Brain {
   }
   // ---- kraliçe ----
   private queen(dt: number) {
-    const { g, e } = this,
-      b = e.body,
-      C = g.colony;
+    const { g, e } = this;
+    const b = e.body;
+    const C = g.colony;
     if (b.tag !== Surf.comb || b.mode !== Mode.walk) {
       b.mode = Mode.walk;
       const o = g.world.cell(
@@ -948,14 +949,14 @@ export class Brain {
     }
   }
   private hornet(dt: number) {
-    const { g, e } = this,
-      b = e.body,
-      r = g.rng,
-      W = g.world,
-      N = NEST,
-      at = (a: number, y = 0): [number, number, number] => [N.x + N.ax * a, W.nestY + N.ay * a + y, N.z + N.az * a],
-      along = (b.x - N.x) * N.ax + (b.z - N.z) * N.az,
-      inNest = Math.hypot(b.x - N.x, b.y - W.nestY, b.z - N.z) < 85 && along < N.half + 4;
+    const { g, e } = this;
+    const b = e.body;
+    const r = g.rng;
+    const W = g.world;
+    const N = NEST;
+    const at = (a: number, y = 0): [number, number, number] => [N.x + N.ax * a, W.nestY + N.ay * a + y, N.z + N.az * a];
+    const along = (b.x - N.x) * N.ax + (b.z - N.z) * N.az;
+    const inNest = Math.hypot(b.x - N.x, b.y - W.nestY, b.z - N.z) < 85 && along < N.half + 4;
     if (e.clingers.size > 2) {
       this.state = 'escape';
       this.timer = 5;
@@ -967,8 +968,8 @@ export class Brain {
     if (e.holding || e.prey > 0) {
       if (this.state !== 'nest') this.state = 'home';
     }
-    const S = g.sky,
-      calm = S.night > 0.5 || S.rain > 0.3 || S.temp < 12;
+    const S = g.sky;
+    const calm = S.night > 0.5 || S.rain > 0.3 || S.temp < 12;
     switch (this.state) {
       case 'escape': {
         const a = r.range(0, 6.28);
@@ -1010,8 +1011,8 @@ export class Brain {
           this.rise();
           break;
         }
-        const o = at(118, 4),
-          d = Math.hypot(b.x - o[0], b.z - o[2]);
+        const o = at(118, 4);
+        const d = Math.hypot(b.x - o[0], b.z - o[2]);
         if (inNest || (along > 40 && Math.hypot(b.x - at(along)[0], b.y - at(along)[1], b.z - at(along)[2]) < 8)) {
           const p = at(Math.max(-14, along - 30), 6);
           this.fly(p[0], p[1], p[2], 0.9, false);
@@ -1047,18 +1048,18 @@ export class Brain {
           this.target = r.chance(0.45) ? 0 : 1;
           this.until = g.time + r.range(14, 24);
           const o = this.target ? r.pick(g.ents) : null;
-          if (o && o.isBee && o.inside < 0.1 && o.up && !o.rookie)
+          if (o?.isBee && o.inside < 0.1 && o.up && !o.rookie)
             this.lair = [o.body.x, Math.max(o.body.y, W.height(o.body.x, o.body.z)) + 28, o.body.z];
           else this.target = 0;
         }
         const spot =
-            this.target === 0 ? [HIVE.x + Math.sin(g.time * 0.35 + e.id) * 34, W.hiveY + 14, HIVE.z + 122] : this.lair,
-          d = this.fly(spot[0]!, spot[1]!, spot[2]!);
+          this.target === 0 ? [HIVE.x + Math.sin(g.time * 0.35 + e.id) * 34, W.hiveY + 14, HIVE.z + 122] : this.lair;
+        const d = this.fly(spot[0]!, spot[1]!, spot[2]!);
         if (d < 70) {
           e.setAct(Act.hawk);
           if (d < 14) this.stop();
-          let best: Ent | null = null,
-            bd = 95 * 95;
+          let best: Ent | null = null;
+          let bd = 95 * 95;
           for (const o of g.ents)
             if (
               o.isBee &&
@@ -1102,13 +1103,13 @@ export class Brain {
           this.fly(b.x + b.hx * 40, b.y + 14, b.z + b.hz * 40, 0.9);
           break;
         }
-        const t = o.body,
-          d = this.fly(t.x + t.vx * 0.1, t.y + t.vy * 0.1, t.z + t.vz * 0.1, 1, o.dist2(b) > 500);
+        const t = o.body;
+        const d = this.fly(t.x + t.vx * 0.1, t.y + t.vy * 0.1, t.z + t.vz * 0.1, 1, o.dist2(b) > 500);
         if (d < 6) {
-          const x = t.x - b.x,
-            y = t.y - b.y,
-            z = t.z - b.z,
-            q = Math.hypot(x, y, z) || 1;
+          const x = t.x - b.x;
+          const y = t.y - b.y;
+          const z = t.z - b.z;
+          const q = Math.hypot(x, y, z) || 1;
           e.input.yaw = Math.atan2(-x, -z);
           e.input.pitch = Math.asin(y / q);
           e.input.wx = x / q;

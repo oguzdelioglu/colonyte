@@ -1,7 +1,8 @@
 // Tehlike sezgisi: çevredeki düşmanları ve avları bulur, hangisinin oyuncunun peşinde olduğunu ve ne zaman vuracağını izler.
 // Göstergeler, kaçınma uyarısı ve saldırı yardımı buradan beslenir.
-import { Kind } from '../../../shared/constants.ts';
+
 import { Mode } from '../../../shared/actions.ts';
+import { Kind } from '../../../shared/constants.ts';
 import { EntFlag } from '../../../shared/protocol.ts';
 import { WILD, type WildKey } from '../../../shared/wild.ts';
 import type { GameClient } from './game.ts';
@@ -80,11 +81,11 @@ export class Threats {
   private time = 0;
   constructor(g: GameClient) {
     this.g = g;
-    const N = g.net,
-      on = (k: string, sec: number) =>
-        N.listen(k, (m) => {
-          if (m.id) this.hot.set(m.id, this.time + sec);
-        });
+    const N = g.net;
+    const on = (k: string, sec: number) =>
+      N.listen(k, (m) => {
+        if (m.id) this.hot.set(m.id, this.time + sec);
+      });
     on('hunt', 6);
     on('chase', 2.6);
     on('frog', 4);
@@ -115,38 +116,38 @@ export class Threats {
   update(dt: number) {
     this.time += dt;
     if (this.aim && (this.aim.t += dt) > this.aim.s + 0.25) this.aim = null;
-    const { g } = this,
-      s = g.self,
-      L: Threat[] = (this.list = []);
+    const { g } = this;
+    const s = g.self;
+    const L: Threat[] = (this.list = []);
     this.worst = null;
     if (!s || s.mode === Mode.dead) {
       this.aim = null;
       return;
     }
-    const v = g.pred.view,
-      bee = s.kind !== Kind.hornet,
-      inside = g.world.inHive(v.x, v.y, v.z) > 0.5,
-      want = QUARRY[g.guide.duty?.k ?? ''] ?? [],
-      keen = g.vision > 0.5 || g.has('scout');
+    const v = g.pred.view;
+    const bee = s.kind !== Kind.hornet;
+    const inside = g.world.inHive(v.x, v.y, v.z) > 0.5;
+    const want = QUARRY[g.guide.duty?.k ?? ''] ?? [];
+    const keen = g.vision > 0.5 || g.has('scout');
     for (const [id, o] of g.net.remotes) {
-      const k = o.net.kind,
-        kind: ThreatKind | null =
-          k === Kind.hornet ? (bee ? 'hornet' : null) : k === Kind.bee ? (bee ? null : 'bee') : (KIND_OF[k] ?? null);
+      const k = o.net.kind;
+      const kind: ThreatKind | null =
+        k === Kind.hornet ? (bee ? 'hornet' : null) : k === Kind.bee ? (bee ? null : 'bee') : (KIND_OF[k] ?? null);
       if (!kind) continue;
       if (kind === 'grub' && bee && !want.includes('grub')) continue;
       const p = g.seen(id);
       if (!p || p.mode === Mode.dead || p.mode === Mode.cell || (k === Kind.hornet && p.mode === Mode.down)) continue;
-      const up = WILD[k]?.head ?? 0,
-        x = p.x + p.nx * up,
-        y = p.y + p.ny * up,
-        z = p.z + p.nz * up,
-        d = Math.hypot(x - v.x, y - v.y, z - v.z),
-        hot = (this.hot.get(id) ?? 0) > this.time,
-        see = want.includes(kind)
-          ? Math.max(170, SEE[kind])
-          : keen && k >= Kind.crab
-            ? Math.max(90, SEE[kind] * 1.4)
-            : SEE[kind];
+      const up = WILD[k]?.head ?? 0;
+      const x = p.x + p.nx * up;
+      const y = p.y + p.ny * up;
+      const z = p.z + p.nz * up;
+      const d = Math.hypot(x - v.x, y - v.y, z - v.z);
+      const hot = (this.hot.get(id) ?? 0) > this.time;
+      const see = want.includes(kind)
+        ? Math.max(170, SEE[kind])
+        : keen && k >= Kind.crab
+          ? Math.max(90, SEE[kind] * 1.4)
+          : SEE[kind];
       if (d > see && !hot) continue;
       if (
         kind === 'bee' &&
@@ -196,8 +197,8 @@ export class Threats {
     for (const q of L) {
       if (q.kind === 'bee' || q.kind === 'web' || q.meek) continue;
       const near =
-          1 - q.d / (q.hot ? 420 : q.kind === 'hornet' ? 130 : q.kind === 'ant' || q.kind === 'crab' ? 24 : 80),
-        k = Math.max(0, near) * (q.hot ? 1 : 0.55);
+        1 - q.d / (q.hot ? 420 : q.kind === 'hornet' ? 130 : q.kind === 'ant' || q.kind === 'crab' ? 24 : 80);
+      const k = Math.max(0, near) * (q.hot ? 1 : 0.55);
       if (k > bs) {
         bs = k;
         this.worst = q;

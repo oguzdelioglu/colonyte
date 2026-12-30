@@ -11,8 +11,8 @@ setTimeout(() => {
   process.exit(2);
 }, 90000).unref();
 const T0 = Date.now();
-const [S, b] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor(1.35, 0.4)) }), launch(true)]),
-  errs: string[][] = [];
+const [S, b] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor(1.35, 0.4)) }), launch(true)]);
+const errs: string[][] = [];
 let failed = 0;
 const step = async (name: string, p: Page, f: () => Promise<void>) => {
   const t = Date.now();
@@ -37,18 +37,18 @@ const step = async (name: string, p: Page, f: () => Promise<void>) => {
     );
   }
 };
-const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>,
-  until = (p: Page, js: string, ms = 9000) => p.waitForFunction(js, undefined, { timeout: ms, polling: 30 }),
-  dev = (p: Page, o: object) => ev(p, `game.net.send(${JSON.stringify({ t: 'dev', ...o })})`),
-  fit = { energy: 90, hp: 100, heat: 36, age: 22 };
+const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>;
+const until = (p: Page, js: string, ms = 9000) => p.waitForFunction(js, undefined, { timeout: ms, polling: 30 });
+const dev = (p: Page, o: object) => ev(p, `game.net.send(${JSON.stringify({ t: 'dev', ...o })})`);
+const fit = { energy: 90, hp: 100, heat: 36, age: 22 };
 const open = async (o: { width: number; height: number; touch?: boolean }) => {
   const c = await b.newContext({
-      viewport: { width: o.width, height: o.height },
-      locale: 'tr-TR',
-      hasTouch: !!o.touch,
-      isMobile: !!o.touch,
-    }),
-    p = await c.newPage();
+    viewport: { width: o.width, height: o.height },
+    locale: 'tr-TR',
+    hasTouch: !!o.touch,
+    isMobile: !!o.touch,
+  });
+  const p = await c.newPage();
   errs.push(collectErrors(p));
   await p.goto(`${S.url}/?auto=Deneme&q=low`);
   await until(p, 'window.ready===true&&game.joined&&game.self', 30000);
@@ -92,7 +92,7 @@ const land = async (p: Page) => {
     await ev(p, `(()=>{window.__q=[];game.net.listen('work',m=>window.__q.push(m.q))})()`);
     const go = async () => {
       await dev(p, { cell: await ev<number>(p, 'game.guide.step.cell') });
-      await until(p, 'game.guide.far<3&&game.self.hint===' + Hint.clean);
+      await until(p, `game.guide.far<3&&game.self.hint===${Hint.clean}`);
     };
     await go();
     await press(p);
@@ -231,8 +231,8 @@ const phone = async (p: Page) => {
     await until(p, `game.guide.duty.k!=='${k}'`, 6000);
   });
 };
-const D = { width: 960, height: 540 },
-  pages = await Promise.all([open(D), open(D), open(D), open({ width: 390, height: 844, touch: true })]);
+const D = { width: 960, height: 540 };
+const pages = await Promise.all([open(D), open(D), open(D), open({ width: 390, height: 844, touch: true })]);
 await Promise.all([land(pages[0]!), fight(pages[1]!), quest(pages[2]!), phone(pages[3]!)]);
 const all = [...new Set(errs.flat())].filter((e) => !/WebSocket|pointer ?lock/i.test(e));
 if (all.length) {

@@ -1,9 +1,9 @@
 // Havadaki küçük şeyler: polen, toz, karahindiba tohumu, yağmur, kar, düşen yaprak, ateşböceği. Hepsi GPU'da canlanır.
-import { Program, drawVerts, gl, type UniVal } from '../engine/gl.ts';
+import { drawVerts, gl, Program, type UniVal } from '../engine/gl.ts';
 import { FOG, SHADOW } from '../engine/light.ts';
+import type { Quality } from '../engine/quality.ts';
 import { WIND, WORLD } from './common.ts';
 import { ATLAS_CELL } from './foliage.ts';
-import type { Quality } from '../engine/quality.ts';
 
 const VS = `uniform float uKind,uBox,uAmt,uCount;uniform vec3 uFlow;${WORLD}${WIND}
 out vec3 vP;out vec2 vU;flat out vec4 vS;flat out float vA;
@@ -53,23 +53,23 @@ export class Motes {
       [1, 0, 1],
     ];
     for (let i = 0; i < 6; i++) {
-      const f = this.flow[i]!,
-        s = v[i]!;
+      const f = this.flow[i]!;
+      const s = v[i]!;
       f[0] = (f[0]! + w[0]! * s[0]! * dt) % 4800;
       f[1] = (f[1]! + s[1]! * dt) % 4800;
       f[2] = (f[2]! + w[2]! * s[2]! * dt) % 4800;
     }
   }
   draw(u: Record<string, UniVal>, leaf: WebGLTexture) {
-    const a = this.amt,
-      L: [number, number, number, number][] = [
-        [0, a.pollen, 30, 420],
-        [1, a.seeds, 130, 60],
-        [2, a.rain, 60, 2600],
-        [3, a.snow, 48, 3200],
-        [4, a.leaves, 260, 220],
-        [5, a.flies, 190, 130],
-      ];
+    const a = this.amt;
+    const L: [number, number, number, number][] = [
+      [0, a.pollen, 30, 420],
+      [1, a.seeds, 130, 60],
+      [2, a.rain, 60, 2600],
+      [3, a.snow, 48, 3200],
+      [4, a.leaves, 260, 220],
+      [5, a.flies, 190, 130],
+    ];
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);

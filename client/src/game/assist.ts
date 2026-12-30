@@ -4,15 +4,16 @@
 //  • Yürürken saldırı tuşu basılıysa aynı yüzeydeki düşmanın üstüne yürür.
 //  • The last few steps to the blinking cell or bee are walked for you. Getting near it is up to the player.
 //  A press that has done its work neither walks nor lands again: the key must be released first.
-import { Btn, Kind, MOVE } from '../../../shared/constants.ts';
+
 import { Hint, Mode } from '../../../shared/actions.ts';
-import { FLOWERS, Hit, Surf } from '../../../shared/world.ts';
-import { Flag } from '../../../shared/protocol.ts';
+import { Btn, Kind, MOVE } from '../../../shared/constants.ts';
 import type { Body } from '../../../shared/move.ts';
+import { Flag } from '../../../shared/protocol.ts';
+import { FLOWERS, Hit, Surf } from '../../../shared/world.ts';
 import { clamp, damp, wrapPi } from '../engine/math.ts';
+import { settings } from '../ui/store.ts';
 import type { GameClient } from './game.ts';
 import { QUARRY, type Threat } from './threat.ts';
-import { settings } from '../ui/store.ts';
 
 export interface Spot {
   x: number;
@@ -30,8 +31,8 @@ export const LOCK = 32;
 /** Reach of the landing aid, and of the last steps toward a cell or a moving bee. */
 export const LAND = 22;
 const STEP = { cell: 3.2, who: 7 } as const;
-const hit = new Hit(),
-  h2 = new Hit();
+const hit = new Hit();
+const h2 = new Hit();
 export class Assist {
   /** Konulabilecek yer ve kilitlenilebilecek düşman; göstergeler bunları çizer. */ spot: Spot | null = null;
   foe: Threat | null = null; /** şu an yönlendiriyor mu */
@@ -45,34 +46,34 @@ export class Assist {
     this.g = g;
   }
   private look() {
-    const i = this.g.input,
-      c = Math.cos(i.pitch);
+    const i = this.g.input;
+    const c = Math.cos(i.pitch);
     return [-Math.sin(i.yaw) * c, Math.sin(i.pitch), -Math.cos(i.yaw) * c] as const;
   }
   /** Bakılan yöndeki en uygun konma yeri. */
   private find(b: Body): Spot | null {
-    const { world: W, net, guide } = this.g,
-      [fx, fy, fz] = this.look(),
-      inside = W.inHive(b.x, b.y, b.z) > 0.5 || W.inNest(b.x, b.y, b.z) > 0.5,
-      S = MOVE[b.kind]!;
-    let best: Spot | null = null,
-      bs = 1e9;
+    const { world: W, net, guide } = this.g;
+    const [fx, fy, fz] = this.look();
+    const inside = W.inHive(b.x, b.y, b.z) > 0.5 || W.inNest(b.x, b.y, b.z) > 0.5;
+    const S = MOVE[b.kind]!;
+    let best: Spot | null = null;
+    let bs = 1e9;
     if (!inside) {
-      const F = net.flowers,
-        goal = guide.step?.flower ?? -1,
-        list: [number, Spot][] = [];
+      const F = net.flowers;
+      const goal = guide.step?.flower ?? -1;
+      const list: [number, Spot][] = [];
       for (const f of W.flowers) {
         if (!W.open[f.sp]) continue;
-        const x = f.x - b.x,
-          y = f.y - b.y,
-          z = f.z - b.z;
+        const x = f.x - b.x;
+        const y = f.y - b.y;
+        const z = f.z - b.z;
         if (Math.abs(x) > LAND || Math.abs(z) > LAND || Math.abs(y) > LAND) continue;
         const d = Math.hypot(x, y, z);
         if (d > LAND) continue;
         const c = (x * fx + y * fy + z * fz) / (d || 1);
         if (c < 0.6 && d > 7) continue;
-        const q = F ? F[f.id]! : 255,
-          full = Math.max(FLOWERS[f.sp]!.nectar ? q & 15 : 0, FLOWERS[f.sp]!.pollen ? q >> 4 : 0) > 2;
+        const q = F ? F[f.id]! : 255;
+        const full = Math.max(FLOWERS[f.sp]!.nectar ? q & 15 : 0, FLOWERS[f.sp]!.pollen ? q >> 4 : 0) > 2;
         const s = (d + 5) * (1 + 2.4 * (1 - c)) * (f.id === goal ? 0.4 : 1) * (full ? 1 : 1.7);
         list.push([
           s,
@@ -107,9 +108,9 @@ export class Assist {
     // bakışın değdiği yüzey, yoksa en yakın yüzey
     const t = W.march(b.x, b.y, b.z, fx, fy, fz, LAND, 0.2, h2);
     if (t < LAND - 1 && !(h2.tag === Surf.flower)) {
-      const x = b.x + fx * t,
-        y = b.y + fy * t,
-        z = b.z + fz * t;
+      const x = b.x + fx * t;
+      const y = b.y + fy * t;
+      const z = b.z + fz * t;
       W.nearest(x, y, z, hit);
       if (hit.tag !== Surf.flower && y > W.water(x, z) + 0.2) {
         const s = (t + 5) * (inside ? 1 : 1.5);
@@ -162,10 +163,10 @@ export class Assist {
     return best;
   }
   private target(b: Body, s: { kind: number }): Threat | null {
-    const [fx, fy, fz] = this.look(),
-      want = QUARRY[this.g.guide.duty?.k ?? ''] ?? [];
-    let best: Threat | null = null,
-      bs = 1e9;
+    const [fx, fy, fz] = this.look();
+    const want = QUARRY[this.g.guide.duty?.k ?? ''] ?? [];
+    let best: Threat | null = null;
+    let bs = 1e9;
     for (const q of this.g.threats.list) {
       if (!q.prey || q.d > LOCK) continue;
       const c = ((q.x - b.x) * fx + (q.y - b.y) * fy + (q.z - b.z) * fz) / (q.d || 1);
@@ -194,8 +195,8 @@ export class Assist {
       this.busy = '';
       return;
     }
-    const use = !!(this.g.input.btn & Btn.use),
-      fly = b.mode === Mode.fly;
+    const use = !!(this.g.input.btn & Btn.use);
+    const fly = b.mode === Mode.fly;
     this.foe = b.mode === Mode.held || b.mode === Mode.cell ? null : this.target(b, s);
     if (!fly) {
       this.spot = null;
@@ -213,31 +214,31 @@ export class Assist {
   }
   /** Girdiyi düzeltir: w istek yönüdür, düğmeler geri döner. */
   steer(w: number[], btn: number, b: Body, dt: number): number {
-    const s = this.g.self,
-      G = this.g;
+    const s = this.g.self;
+    const G = this.g;
     this.busy = '';
     if (!s || s.hp <= 0) return btn;
-    const S = MOVE[b.kind]!,
-      W = G.world,
-      wl = Math.hypot(w[0]!, w[1]!, w[2]!),
-      fresh = btn & ~this.was;
+    const S = MOVE[b.kind]!;
+    const W = G.world;
+    const wl = Math.hypot(w[0]!, w[1]!, w[2]!);
+    const fresh = btn & ~this.was;
     this.was = btn;
-    const hornet = s.kind === Kind.hornet,
-      q = this.foe;
+    const hornet = s.kind === Kind.hornet;
+    const q = this.foe;
     // ---- saldırı ----
     const strike =
       btn & Btn.attack ||
       (btn & Btn.guard && (hornet ? !(s.flags & (Flag.holding | Flag.prey)) : q?.kind === 'hornet' && q.d < 18));
     if (strike && q && settings.aidFoe && b.mode === Mode.walk && q.d < 15 && wl < 0.35) {
       // aynı yüzeyde yürüyerek yetişir
-      const x = q.x - b.x,
-        y = q.y - b.y,
-        z = q.z - b.z,
-        n = x * b.nx + y * b.ny + z * b.nz,
-        X = x - b.nx * n,
-        Y = y - b.ny * n,
-        Z = z - b.nz * n,
-        l = Math.hypot(X, Y, Z) || 1;
+      const x = q.x - b.x;
+      const y = q.y - b.y;
+      const z = q.z - b.z;
+      const n = x * b.nx + y * b.ny + z * b.nz;
+      const X = x - b.nx * n;
+      const Y = y - b.ny * n;
+      const Z = z - b.nz * n;
+      const l = Math.hypot(X, Y, Z) || 1;
       if (Math.abs(n) < 4.5) {
         this.busy = 'foe';
         const m = l > 0.9 ? 1 : 0;
@@ -248,21 +249,21 @@ export class Assist {
       }
     }
     if (strike && q && settings.aidFoe && b.mode === Mode.fly) {
-      const o = G.seen(q.id),
-        vx = o?.vx ?? 0,
-        vy = o?.vy ?? 0,
-        vz = o?.vz ?? 0,
-        x = q.x + vx * 0.16 - b.x,
-        y = q.y + vy * 0.16 - b.y,
-        z = q.z + vz * 0.16 - b.z,
-        d = Math.hypot(x, y, z) || 1,
-        keep = hornet ? 1.5 : q.kind === 'mantis' || q.kind === 'lizard' ? 1.7 : 1.25,
-        away = w[0]! * x + w[1]! * y + w[2]! * z < -0.45 * d * Math.max(wl, 0.01) && wl > 0.5;
+      const o = G.seen(q.id);
+      const vx = o?.vx ?? 0;
+      const vy = o?.vy ?? 0;
+      const vz = o?.vz ?? 0;
+      const x = q.x + vx * 0.16 - b.x;
+      const y = q.y + vy * 0.16 - b.y;
+      const z = q.z + vz * 0.16 - b.z;
+      const d = Math.hypot(x, y, z) || 1;
+      const keep = hornet ? 1.5 : q.kind === 'mantis' || q.kind === 'lizard' ? 1.7 : 1.25;
+      const away = w[0]! * x + w[1]! * y + w[2]! * z < -0.45 * d * Math.max(wl, 0.01) && wl > 0.5;
       if (!away) {
         this.busy = 'foe';
-        const v = clamp((d - keep) * 5, -10, 95),
-          fast = v > S.cruise * 0.9 && s.energy > 12,
-          top = fast ? S.sprint : S.cruise;
+        const v = clamp((d - keep) * 5, -10, 95);
+        const fast = v > S.cruise * 0.9 && s.energy > 12;
+        const top = fast ? S.sprint : S.cruise;
         w[0] = clamp((x / d) * v + vx, -99, 99) / top;
         w[1] = clamp((y / d) * v + vy, -99, 99) / (top * 0.8);
         w[2] = clamp((z / d) * v + vz, -99, 99) / top;
@@ -273,10 +274,10 @@ export class Assist {
           w[2] /= l;
         }
         btn = fast ? btn | Btn.sprint : btn & ~Btn.sprint;
-        const yaw = Math.atan2(-x, -z),
-          pit = clamp(Math.asin(clamp(y / d, -1, 1)), -1.1, 1.1),
-          k = damp(d < 2 ? 2 : 5.5, dt),
-          i = G.input;
+        const yaw = Math.atan2(-x, -z);
+        const pit = clamp(Math.asin(clamp(y / d, -1, 1)), -1.1, 1.1);
+        const k = damp(d < 2 ? 2 : 5.5, dt);
+        const i = G.input;
         i.yaw = wrapPi(i.yaw + wrapPi(yaw - i.yaw) * k);
         i.pitch += (pit - i.pitch) * k * 0.7;
         return btn;
@@ -290,15 +291,15 @@ export class Assist {
     // ---- konma ----
     const p = this.spot;
     if (settings.aidLand && b.mode === Mode.fly && p && this.free <= 0 && !this.used) {
-      let tx = p.x + p.nx * S.stand - b.x,
-        ty = p.y + p.ny * S.stand - b.y,
-        tz = p.z + p.nz * S.stand - b.z;
+      let tx = p.x + p.nx * S.stand - b.x;
+      let ty = p.y + p.ny * S.stand - b.y;
+      let tz = p.z + p.nz * S.stand - b.z;
       const flat = Math.hypot(
-          tx - p.nx * (tx * p.nx + ty * p.ny + tz * p.nz),
-          ty - p.ny * (tx * p.nx + ty * p.ny + tz * p.nz),
-          tz - p.nz * (tx * p.nx + ty * p.ny + tz * p.nz),
-        ),
-        over = p.id >= 0 ? clamp(flat * 0.5, 0, 5) : clamp(flat * 0.12, 0, 1.5); /* çiçeğe üstten yaklaşır */
+        tx - p.nx * (tx * p.nx + ty * p.ny + tz * p.nz),
+        ty - p.ny * (tx * p.nx + ty * p.ny + tz * p.nz),
+        tz - p.nz * (tx * p.nx + ty * p.ny + tz * p.nz),
+      );
+      const over = p.id >= 0 ? clamp(flat * 0.5, 0, 5) : clamp(flat * 0.12, 0, 1.5); /* çiçeğe üstten yaklaşır */
       tx += p.nx * over;
       ty += p.ny * over;
       tz += p.nz * over;
@@ -342,16 +343,16 @@ export class Assist {
       !(fresh & Btn.use) &&
       s.energy > 6
     ) {
-      const x = st.p[0] - b.x,
-        y = st.p[1] - b.y,
-        z = st.p[2] - b.z,
-        n = x * b.nx + y * b.ny + z * b.nz;
+      const x = st.p[0] - b.x;
+      const y = st.p[1] - b.y;
+      const z = st.p[2] - b.z;
+      const n = x * b.nx + y * b.ny + z * b.nz;
       if (Math.abs(n) < 2.4) {
-        const X = x - b.nx * n,
-          Y = y - b.ny * n,
-          Z = z - b.nz * n,
-          l = Math.hypot(X, Y, Z) || 1,
-          near = st.who !== undefined ? 1.15 : 0.25;
+        const X = x - b.nx * n;
+        const Y = y - b.ny * n;
+        const Z = z - b.nz * n;
+        const l = Math.hypot(X, Y, Z) || 1;
+        const near = st.who !== undefined ? 1.15 : 0.25;
         if (l > near) {
           this.busy = 'walk';
           const m = clamp(l * 1.2, 0.25, 1);

@@ -1,23 +1,24 @@
 // Durağan cisimler: gövdeler, taşlar, kütükler, bahçe, mantarlar, eşek arısı yuvası ve kovanın iç duvarları.
 // Ağlar dünya verisindeki (SDF) ölçülerden kurulur; bölümlere ayrılıp görüşe göre elenir.
-import { Program, drawMesh, gl, mesh, type Mesh, type UniVal } from '../engine/gl.ts';
-import { ENV, FOG, NOISE, PBR, SHADOW } from '../engine/light.ts';
-import { WORLD } from './common.ts';
-import type { Camera } from '../engine/pipeline.ts';
-import type { Quality } from '../engine/quality.ts';
+
+import { clamp, hash, lerp, Rng, rand, smooth, TAU, vnoise } from '../../../shared/rng.ts';
 import {
   GARDEN,
   HIVE,
   Hit,
-  NEST,
-  POND,
-  limbR,
-  oakRadius,
-  treeRadius,
   type Limb,
+  limbR,
+  NEST,
+  oakRadius,
+  POND,
+  treeRadius,
   type World,
 } from '../../../shared/world.ts';
-import { Rng, TAU, clamp, hash, lerp, rand, smooth, vnoise } from '../../../shared/rng.ts';
+import { drawMesh, gl, type Mesh, mesh, Program, type UniVal } from '../engine/gl.ts';
+import { ENV, FOG, NOISE, PBR, SHADOW } from '../engine/light.ts';
+import type { Camera } from '../engine/pipeline.ts';
+import type { Quality } from '../engine/quality.ts';
+import { WORLD } from './common.ts';
 
 export const Mat = {
   oak: 0,
@@ -157,10 +158,10 @@ class Builder {
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) o.push(f(i, j));
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
-        const a = o[j * (nu + 1) + i]!,
-          b = o[j * (nu + 1) + i + 1]!,
-          c = o[(j + 1) * (nu + 1) + i]!,
-          d = o[(j + 1) * (nu + 1) + i + 1]!;
+        const a = o[j * (nu + 1) + i]!;
+        const b = o[j * (nu + 1) + i + 1]!;
+        const c = o[(j + 1) * (nu + 1) + i]!;
+        const d = o[(j + 1) * (nu + 1) + i + 1]!;
         if (flip) this.ix.push(a, b, c, b, d, c);
         else this.ix.push(a, c, b, b, c, d);
       }
@@ -184,23 +185,23 @@ class Builder {
     ao = 1,
     disp: (x: number, y: number, z: number) => number = () => 0,
   ) {
-    const h = [hx, hy, hz],
-      c = Math.cos(yaw),
-      s = Math.sin(yaw),
-      axis = (k: number) => {
-        const e = h[k]!,
-          o = [-e, -e + r * 0.3, -e + r];
-        for (let i = 1; i < seg; i++) o.push(lerp(-e + r, e - r, i / seg));
-        o.push(e - r, e - r * 0.3, e);
-        return o;
-      };
+    const h = [hx, hy, hz];
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    const axis = (k: number) => {
+      const e = h[k]!;
+      const o = [-e, -e + r * 0.3, -e + r];
+      for (let i = 1; i < seg; i++) o.push(lerp(-e + r, e - r, i / seg));
+      o.push(e - r, e - r * 0.3, e);
+      return o;
+    };
     for (let f = 0; f < 6; f++) {
-      const a = f >> 1,
-        sg = f & 1 ? 1 : -1,
-        u = (a + 1) % 3,
-        w = (a + 2) % 3,
-        U = axis(u),
-        V = axis(w);
+      const a = f >> 1;
+      const sg = f & 1 ? 1 : -1;
+      const u = (a + 1) % 3;
+      const w = (a + 2) % 3;
+      const U = axis(u);
+      const V = axis(w);
       this.grid(
         U.length - 1,
         V.length - 1,
@@ -210,18 +211,18 @@ class Builder {
           q[u] = U[i]!;
           q[w] = V[j]!;
           const inn = q.map((v, k) => clamp(v, -h[k]! + r, h[k]! - r));
-          let nx = q[0]! - inn[0]!,
-            ny = q[1]! - inn[1]!,
-            nz = q[2]! - inn[2]!;
+          let nx = q[0]! - inn[0]!;
+          let ny = q[1]! - inn[1]!;
+          let nz = q[2]! - inn[2]!;
           const l = Math.hypot(nx, ny, nz) || 1;
           nx /= l;
           ny /= l;
           nz /= l;
-          const D = disp(q[0]!, q[1]!, q[2]!),
-            x = inn[0]! + nx * (r + D),
-            y = inn[1]! + ny * (r + D),
-            z = inn[2]! + nz * (r + D),
-            k = inward ? -1 : 1;
+          const D = disp(q[0]!, q[1]!, q[2]!);
+          const x = inn[0]! + nx * (r + D);
+          const y = inn[1]! + ny * (r + D);
+          const z = inn[2]! + nz * (r + D);
+          const k = inward ? -1 : 1;
           const g = grain === 0 ? [x, y + z * 0.7, z] : grain === 1 ? [y, x + z * 0.7, z] : [z, y + x * 0.7, x];
           return this.v(
             cx + c * x + s * z,
@@ -260,34 +261,34 @@ class Builder {
       local?: boolean;
     } = {},
   ) {
-    const h: [number, number, number] = Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0],
-      sx = ax[1] * h[2] - ax[2] * h[1],
-      sy = ax[2] * h[0] - ax[0] * h[2],
-      sz = ax[0] * h[1] - ax[1] * h[0],
-      sl = Math.hypot(sx, sy, sz),
-      S = [sx / sl, sy / sl, sz / sl],
-      T = [ax[1] * S[2]! - ax[2] * S[1]!, ax[2] * S[0]! - ax[0] * S[2]!, ax[0] * S[1]! - ax[1] * S[0]!];
+    const h: [number, number, number] = Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const sx = ax[1] * h[2] - ax[2] * h[1];
+    const sy = ax[2] * h[0] - ax[0] * h[2];
+    const sz = ax[0] * h[1] - ax[1] * h[0];
+    const sl = Math.hypot(sx, sy, sz);
+    const S = [sx / sl, sy / sl, sz / sl];
+    const T = [ax[1] * S[2]! - ax[2] * S[1]!, ax[2] * S[0]! - ax[0] * S[2]!, ax[0] * S[1]! - ax[1] * S[0]!];
     this.grid(
       nu,
       prof.length - 1,
       (i, j) => {
-        const an = (i / nu) * TAU,
-          c = Math.cos(an),
-          s = Math.sin(an),
-          [t, r0] = prof[j]!,
-          p0 = prof[Math.max(0, j - 1)]!,
-          p1 = prof[Math.min(prof.length - 1, j + 1)]!,
-          dt = p1[0] - p0[0],
-          dr = p1[1] - p0[1],
-          D = o.disp ? o.disp(an, t, r0) : 0,
-          r = r0 - D,
-          k = o.flip ? -1 : 1,
-          rx = S[0]! * c + T[0]! * s,
-          ry = S[1]! * c + T[1]! * s,
-          rz = S[2]! * c + T[2]! * s,
-          l = Math.hypot(dt, dr) || 1;
-        const nr = dt / l,
-          na = -dr / l;
+        const an = (i / nu) * TAU;
+        const c = Math.cos(an);
+        const s = Math.sin(an);
+        const [t, r0] = prof[j]!;
+        const p0 = prof[Math.max(0, j - 1)]!;
+        const p1 = prof[Math.min(prof.length - 1, j + 1)]!;
+        const dt = p1[0] - p0[0];
+        const dr = p1[1] - p0[1];
+        const D = o.disp ? o.disp(an, t, r0) : 0;
+        const r = r0 - D;
+        const k = o.flip ? -1 : 1;
+        const rx = S[0]! * c + T[0]! * s;
+        const ry = S[1]! * c + T[1]! * s;
+        const rz = S[2]! * c + T[2]! * s;
+        const l = Math.hypot(dt, dr) || 1;
+        const nr = dt / l;
+        const na = -dr / l;
         return this.v(
           a[0] + ax[0] * t + rx * r,
           a[1] + ax[1] * t + ry * r,
@@ -325,30 +326,30 @@ class Builder {
     ys = cy,
     low = ry,
   ) {
-    const c = Math.cos(yaw),
-      s = Math.sin(yaw),
-      sd = Math.floor(seed * 9999);
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    const sd = Math.floor(seed * 9999);
     this.grid(
       nu,
       nv,
       (i, j) => {
-        const u = (i / nu) * TAU,
-          v = (j / nv) * Math.PI,
-          x = Math.cos(u) * Math.sin(v),
-          y = Math.cos(v),
-          z = Math.sin(u) * Math.sin(v),
-          iu = i % nu,
-          D = disp
-            ? disp * (vnoise(Math.cos((iu / nu) * TAU) * 2 + 9, y * 2 + Math.sin((iu / nu) * TAU) * 2 + 9, sd) - 0.7)
-            : 0,
-          k = 1 + D,
-          e = y < 0 ? low : ry,
-          X = x * rx * k,
-          Y = y * e * k,
-          Z = z * rz * k,
-          nx = x / rx,
-          ny = y / e,
-          nz = z / rz;
+        const u = (i / nu) * TAU;
+        const v = (j / nv) * Math.PI;
+        const x = Math.cos(u) * Math.sin(v);
+        const y = Math.cos(v);
+        const z = Math.sin(u) * Math.sin(v);
+        const iu = i % nu;
+        const D = disp
+          ? disp * (vnoise(Math.cos((iu / nu) * TAU) * 2 + 9, y * 2 + Math.sin((iu / nu) * TAU) * 2 + 9, sd) - 0.7)
+          : 0;
+        const k = 1 + D;
+        const e = y < 0 ? low : ry;
+        const X = x * rx * k;
+        const Y = y * e * k;
+        const Z = z * rz * k;
+        const nx = x / rx;
+        const ny = y / e;
+        const nz = z / rz;
         return this.v(
           cx + c * X + s * Z,
           cy + Y,
@@ -370,10 +371,10 @@ class Builder {
   }
   /** Kenarı l'den uzun üçgenleri atar: ışınla taranan ağ, öndeki cismin kenarından arkadakine perde germesin. */
   cut(l: number) {
-    const p = this.p,
-      far = (a: number, b: number) =>
-        Math.hypot(p[a * 3]! - p[b * 3]!, p[a * 3 + 1]! - p[b * 3 + 1]!, p[a * 3 + 2]! - p[b * 3 + 2]!) > l,
-      o: number[] = [];
+    const p = this.p;
+    const far = (a: number, b: number) =>
+      Math.hypot(p[a * 3]! - p[b * 3]!, p[a * 3 + 1]! - p[b * 3 + 1]!, p[a * 3 + 2]! - p[b * 3 + 2]!) > l;
+    const o: number[] = [];
     for (let i = 0; i < this.ix.length; i += 3) {
       const [a, b, c] = [this.ix[i]!, this.ix[i + 1]!, this.ix[i + 2]!];
       if (!far(a, b) && !far(b, c) && !far(c, a)) o.push(a, b, c);
@@ -415,59 +416,59 @@ export class Props {
   private nest: number[];
   private buf = new Float32Array(32);
   constructor(world: World, q: Quality) {
-    const D = q.heroLod > 1 ? 0.55 : q.name === 'mid' ? 0.8 : 1,
-      N = (v: number) => Math.max(5, Math.round(v * D)),
-      grid = new Map<string, Builder>(),
-      at = (x: number, z: number) => {
-        const k = `${Math.floor(x / 420)},${Math.floor(z / 420)}`;
-        let b = grid.get(k);
-        if (!b) grid.set(k, (b = new Builder()));
-        return b;
-      },
-      out: { b: Builder; inside: boolean }[] = [],
-      G0 = world.hiveY - HIVE.chamberY;
+    const D = q.heroLod > 1 ? 0.55 : q.name === 'mid' ? 0.8 : 1;
+    const N = (v: number) => Math.max(5, Math.round(v * D));
+    const grid = new Map<string, Builder>();
+    const at = (x: number, z: number) => {
+      const k = `${Math.floor(x / 420)},${Math.floor(z / 420)}`;
+      let b = grid.get(k);
+      if (!b) grid.set(k, (b = new Builder()));
+      return b;
+    };
+    const out: { b: Builder; inside: boolean }[] = [];
+    const G0 = world.hiveY - HIVE.chamberY;
     this.gate = [HIVE.x, world.hiveY + HIVE.mouthY, HIVE.z + 62];
     this.nest = [NEST.x, world.nestY, NEST.z, NEST.half];
     const barkD = (seed: number, k: number, depth: number) => (a: number, y: number, r: number) => {
-      const u = a / TAU,
-        per = Math.round((r * TAU) / (13 * k)),
-        f = (s: number, vy: number) => {
-          const x = u * per,
-            i = Math.floor(x),
-            fr = x - i,
-            w = fr * fr * (3 - 2 * fr);
-          return lerp(vnoise(((i % per) + per) % per, vy, s), vnoise((((i + 1) % per) + per) % per, vy, s), w);
-        };
-      const n = f(seed, y / (30 * k)),
-        m = f(seed + 5, y / (11 * k)),
-        rg = 1 - Math.abs(n * 1.4 + m * 0.6 - 1);
+      const u = a / TAU;
+      const per = Math.round((r * TAU) / (13 * k));
+      const f = (s: number, vy: number) => {
+        const x = u * per;
+        const i = Math.floor(x);
+        const fr = x - i;
+        const w = fr * fr * (3 - 2 * fr);
+        return lerp(vnoise(((i % per) + per) % per, vy, s), vnoise((((i + 1) % per) + per) % per, vy, s), w);
+      };
+      const n = f(seed, y / (30 * k));
+      const m = f(seed + 5, y / (11 * k));
+      const rg = 1 - Math.abs(n * 1.4 + m * 0.6 - 1);
       return depth * smooth(0.55, 0.98, rg);
     };
     // ---- kovan ağacı ----
     {
-      const b = new Builder(),
-        bd = barkD(11, 1, BARK),
-        gy = world.hiveY + HIVE.mouthY,
-        ring = (ys: number[], nu: number) =>
-          b.lathe(
-            [HIVE.x, G0, HIVE.z],
-            [0, 1, 0],
-            ys.map((y) => [y, oakRadius(y)] as [number, number]),
-            nu,
-            Mat.oak,
-            0.3,
-            0,
-            {
-              disp: (a, y, r) => {
-                const d = bd(a, y, r),
-                  hx = Math.sin(a) * r,
-                  hz = Math.cos(a) * r;
-                void hx;
-                void hz;
-                return d;
-              },
+      const b = new Builder();
+      const bd = barkD(11, 1, BARK);
+      const gy = world.hiveY + HIVE.mouthY;
+      const ring = (ys: number[], nu: number) =>
+        b.lathe(
+          [HIVE.x, G0, HIVE.z],
+          [0, 1, 0],
+          ys.map((y) => [y, oakRadius(y)] as [number, number]),
+          nu,
+          Mat.oak,
+          0.3,
+          0,
+          {
+            disp: (a, y, r) => {
+              const d = bd(a, y, r);
+              const hx = Math.sin(a) * r;
+              const hz = Math.cos(a) * r;
+              void hx;
+              void hz;
+              return d;
             },
-          );
+          },
+        );
       const ys: number[] = [];
       for (let y = -26; y < 150; y += (y < 20 ? 2.2 : 3) / D) ys.push(y);
       ys.push(150);
@@ -480,9 +481,9 @@ export class Props {
     }
     // ---- kovan içi: oda + tünel ----
     {
-      const b = new Builder(),
-        dn = (x: number, y: number, z: number) =>
-          0.45 * vnoise(x / 7 + 40, y / 9 + z / 8 + 40, 5) + 0.25 * vnoise(x / 2.6 + z / 3 + 40, y / 3 + 40, 6);
+      const b = new Builder();
+      const dn = (x: number, y: number, z: number) =>
+        0.45 * vnoise(x / 7 + 40, y / 9 + z / 8 + 40, 5) + 0.25 * vnoise(x / 2.6 + z / 3 + 40, y / 3 + 40, 6);
       b.box(
         HIVE.x,
         world.hiveY,
@@ -505,15 +506,15 @@ export class Props {
     }
     // ---- kovan ağzı: dudak, tünel ve odaya açılış. Çarpışma yüzeyinden ışınla çıkarılır: arının bastığı yer görünen yerdir ----
     {
-      const b = new Builder(),
-        sd = world.prims.find((p) => p.draw?.type === 'oak')!.sd,
-        H = new Hit(),
-        bd = barkD(11, 1, BARK),
-        cy = world.hiveY + HIVE.mouthY,
-        S: [number, number, number][] = [],
-        ray = (n: number, z: number, a0: number, a1: number) => {
-          for (let i = 0; i <= n; i++) S.push([z, lerp(a0, a1, i / n), 0]);
-        };
+      const b = new Builder();
+      const sd = world.prims.find((p) => p.draw?.type === 'oak')!.sd;
+      const H = new Hit();
+      const bd = barkD(11, 1, BARK);
+      const cy = world.hiveY + HIVE.mouthY;
+      const S: [number, number, number][] = [];
+      const ray = (n: number, z: number, a0: number, a1: number) => {
+        for (let i = 0; i <= n; i++) S.push([z, lerp(a0, a1, i / n), 0]);
+      };
       /* halka sıklığı kaliteden bağımsız: seyrekleşirse cut(3) tünelin gerçek duvarını da siler */ ray(
         12,
         26,
@@ -530,33 +531,33 @@ export class Props {
       ); /* dış halka uzaktan taranır: yakından bakan ışın gövdenin yanından kaçar */
       S[0]![2] = S[S.length - 1]![2] = 1;
       b.grid(N(104), S.length - 1, (i, j) => {
-        const an = (i / N(104)) * TAU,
-          [z0, th, sink] = S[j]!,
-          dx = Math.cos(an) * Math.sin(th),
-          dy = Math.sin(an) * Math.sin(th),
-          dz = Math.cos(th);
+        const an = (i / N(104)) * TAU;
+        const [z0, th, sink] = S[j]!;
+        const dx = Math.cos(an) * Math.sin(th);
+        const dy = Math.sin(an) * Math.sin(th);
+        const dz = Math.cos(th);
         let t = 0;
         for (let k = 0; k < 120; k++) {
           sd(HIVE.x + dx * t, cy + dy * t, HIVE.z + z0 + dz * t, H);
           if (H.d < 0.003 || t > 90) break;
           t += H.d * 0.9;
         }
-        const x = dx * t,
-          y = cy + dy * t,
-          z = z0 + dz * t,
-          r = Math.hypot(x, dy * t),
-          T = y - G0,
-          a = Math.PI + Math.atan2(x, z),
-          R0 = oakRadius(T),
-          share = z > 50 ? world.shelfShare(HIVE.x + x, y, HIVE.z + z) : 0,
-          rough = z > 50 ? smooth(9, 11.4, r) * (1 - smooth(0, 0.3, share)) : 0,
-          d =
-            bd(a, T, R0) * rough +
-            (1 - rough) *
-              (1 - smooth(0, 0.4, share)) *
-              0.16 *
-              vnoise(Math.cos(an) * 3 + 9, Math.sin(an) * 3 + z * 0.4 + 9, 8) +
-            sink * 1.3;
+        const x = dx * t;
+        const y = cy + dy * t;
+        const z = z0 + dz * t;
+        const r = Math.hypot(x, dy * t);
+        const T = y - G0;
+        const a = Math.PI + Math.atan2(x, z);
+        const R0 = oakRadius(T);
+        const share = z > 50 ? world.shelfShare(HIVE.x + x, y, HIVE.z + z) : 0;
+        const rough = z > 50 ? smooth(9, 11.4, r) * (1 - smooth(0, 0.3, share)) : 0;
+        const d =
+          bd(a, T, R0) * rough +
+          (1 - rough) *
+            (1 - smooth(0, 0.4, share)) *
+            0.16 *
+            vnoise(Math.cos(an) * 3 + 9, Math.sin(an) * 3 + z * 0.4 + 9, 8) +
+          sink * 1.3;
         return b.v(
           HIVE.x + x - H.nx * d,
           y - H.ny * d,
@@ -577,17 +578,17 @@ export class Props {
     }
     // ---- eşek arısı kütüğü ----
     {
-      const b = new Builder(),
-        ax: [number, number, number] = [NEST.ax, NEST.ay, NEST.az],
-        c: [number, number, number] = [NEST.x, world.nestY, NEST.z],
-        h = NEST.half,
-        bd = barkD(23, 0.8, 0.55),
-        P: [number, number][] = [
-          [-h, 0.1],
-          [-h, NEST.R * 0.5],
-          [-h, NEST.R - 2],
-          [-h + 0.6, NEST.R - 0.5],
-        ];
+      const b = new Builder();
+      const ax: [number, number, number] = [NEST.ax, NEST.ay, NEST.az];
+      const c: [number, number, number] = [NEST.x, world.nestY, NEST.z];
+      const h = NEST.half;
+      const bd = barkD(23, 0.8, 0.55);
+      const P: [number, number][] = [
+        [-h, 0.1],
+        [-h, NEST.R * 0.5],
+        [-h, NEST.R - 2],
+        [-h + 0.6, NEST.R - 0.5],
+      ];
       for (let t = -h + 2; t <= h - 2; t += 3.5) P.push([t, NEST.R]);
       P.push([h - 0.6, NEST.R - 0.5], [h, NEST.R - 2], [h, NEST.r]);
       b.lathe(c, ax, P, N(72), Mat.log, 0.4, 0, { disp: (a, t, r) => (r < NEST.R ? 0 : bd(a, t, r)) });
@@ -599,8 +600,8 @@ export class Props {
     }
     // ---- ağaçlar ----
     world.trees.forEach((t, k) => {
-      const b = at(t.x, t.z),
-        ys: [number, number][] = [];
+      const b = at(t.x, t.z);
+      const ys: [number, number][] = [];
       for (let y = -14; y < 60; y += (y > -8 && y < 22 ? 2.6 : 6) / D) ys.push([y, treeRadius(t.r, t.h, y)]);
       for (let y = 60; y <= t.h; y += (y < 200 ? 18 : 46) / D) ys.push([y, treeRadius(t.r, t.h, y)]);
       b.lathe([t.x, t.y, t.z], [0, 1, 0], ys, N(34), t.pine ? Mat.pine : Mat.oak, t.seed, 0, {
@@ -619,21 +620,21 @@ export class Props {
     // ---- örümcek ağlarının tutunduğu kuru saplar ----
     for (const w of world.webs)
       for (const s of [-1, 1]) {
-        const x = w.x - w.nz * s * w.r * 1.5,
-          z = w.z + w.nx * s * w.r * 1.5,
-          y = world.height(x, z) - 3,
-          h = w.y + w.r * R.range(1.05, 1.5) - y,
-          lean = R.range(0.02, 0.07) * s,
-          b = at(x, z),
-          ax: [number, number, number] = [w.nz * lean, 1, -w.nx * lean],
-          P: [number, number][] = [];
+        const x = w.x - w.nz * s * w.r * 1.5;
+        const z = w.z + w.nx * s * w.r * 1.5;
+        const y = world.height(x, z) - 3;
+        const h = w.y + w.r * R.range(1.05, 1.5) - y;
+        const lean = R.range(0.02, 0.07) * s;
+        const b = at(x, z);
+        const ax: [number, number, number] = [w.nz * lean, 1, -w.nx * lean];
+        const P: [number, number][] = [];
         for (let i = 0; i <= 12; i++) P.push([(h * i) / 12, lerp(0.62, 0.14, i / 12) * (1 + 0.12 * Math.sin(i * 2.7))]);
         b.lathe([x - w.nz * lean * h * 0.5, y, z + w.nx * lean * h * 0.5], ax, P, 7, Mat.limb, R.next(), 0);
         for (let k = 0; k < 5; k++) {
-          const t = R.range(0.3, 0.95),
-            a = R.range(0, TAU),
-            up = R.range(0.5, 1.1),
-            L = R.range(5, 13) * (1.2 - t);
+          const t = R.range(0.3, 0.95);
+          const a = R.range(0, TAU);
+          const up = R.range(0.5, 1.1);
+          const L = R.range(5, 13) * (1.2 - t);
           b.lathe(
             [x + w.nz * lean * h * (t - 0.5), y + h * t, z - w.nx * lean * h * (t - 0.5)],
             [Math.cos(a) * Math.cos(up), Math.sin(up), Math.sin(a) * Math.cos(up)],
@@ -653,10 +654,10 @@ export class Props {
     for (const pr of world.prims) {
       const d = pr.draw;
       if (!d || d.type === 'limb') continue;
-      const cx = d.cx ?? (pr.x0 + pr.x1) / 2,
-        cz = d.cz ?? (pr.z0 + pr.z1) / 2,
-        b = at(cx, cz),
-        sd = rand(pr.id, 3, 1);
+      const cx = d.cx ?? (pr.x0 + pr.x1) / 2;
+      const cz = d.cz ?? (pr.z0 + pr.z1) / 2;
+      const b = at(cx, cz);
+      const sd = rand(pr.id, 3, 1);
       switch (d.type) {
         case 'stone':
           b.ellipsoid(
@@ -677,13 +678,13 @@ export class Props {
           );
           break;
         case 'capsule': {
-          const l = Math.hypot(d.bx - d.ax, d.by - d.ay, d.bz - d.az),
-            ax: [number, number, number] = [(d.bx - d.ax) / l, (d.by - d.ay) / l, (d.bz - d.az) / l],
-            P: [number, number][] = [
-              [-d.ra, 0.05],
-              [-d.ra * 0.86, d.ra * 0.5],
-              [-d.ra * 0.5, d.ra * 0.86],
-            ];
+          const l = Math.hypot(d.bx - d.ax, d.by - d.ay, d.bz - d.az);
+          const ax: [number, number, number] = [(d.bx - d.ax) / l, (d.by - d.ay) / l, (d.bz - d.az) / l];
+          const P: [number, number][] = [
+            [-d.ra, 0.05],
+            [-d.ra * 0.86, d.ra * 0.5],
+            [-d.ra * 0.5, d.ra * 0.86],
+          ];
           for (let t = 0; t <= l; t += 3.5) P.push([t, lerp(d.ra, d.rb, t / l)]);
           P.push([l + d.rb * 0.5, d.rb * 0.86], [l + d.rb * 0.86, d.rb * 0.5], [l + d.rb, 0.05]);
           b.lathe([d.ax, d.ay, d.az], ax, P, N(26), Mat.log, sd, 0, {
@@ -760,8 +761,8 @@ export class Props {
           );
           break;
         case 'bath': {
-          const S = (r: number) => (0.12 * r * r) / d.R,
-            P: [number, number][] = [];
+          const S = (r: number) => (0.12 * r * r) / d.R;
+          const P: [number, number][] = [];
           P.push([-1.4, 0.05]);
           for (let i = 1; i <= 8; i++) P.push([S((d.R * i) / 8) - 1.4, (d.R * i) / 8]);
           P.push([S(d.R), d.R + 1.4]);
@@ -847,8 +848,8 @@ export class Props {
           );
           break;
         case 'pedicel': {
-          const L = d.y1 - d.y0,
-            r = d.r;
+          const L = d.y1 - d.y0;
+          const r = d.r;
           b.lathe(
             [d.cx, d.y0, d.cz],
             [0, 1, 0],
@@ -871,25 +872,25 @@ export class Props {
           break;
         }
         case 'fungus': {
-          const r = (pr.x1 - pr.x0) / 2 - 1,
-            board = pr.ref === 0,
-            from = b.p.length / 3,
-            P: [number, number][] = [
-              [-0.9, 0.05],
-              [-0.85, r * 0.6],
-              [-0.7, r],
-              [-0.2, r + 0.75],
-              [0.35, r + 0.7],
-              [0.75, r * 0.95],
-              [0.85, r * 0.5],
-              [0.95, 0.05],
-            ],
-            fine: [number, number][] = P.slice(0, 1);
+          const r = (pr.x1 - pr.x0) / 2 - 1;
+          const board = pr.ref === 0;
+          const from = b.p.length / 3;
+          const P: [number, number][] = [
+            [-0.9, 0.05],
+            [-0.85, r * 0.6],
+            [-0.7, r],
+            [-0.2, r + 0.75],
+            [0.35, r + 0.7],
+            [0.75, r * 0.95],
+            [0.85, r * 0.5],
+            [0.95, 0.05],
+          ];
+          const fine: [number, number][] = P.slice(0, 1);
           if (board)
             for (let k = 1; k < P.length; k++) {
-              const p = P[k - 1]!,
-                q = P[k]!,
-                n = Math.max(1, Math.round((Math.abs(q[1] - p[1]) / 0.62) * D));
+              const p = P[k - 1]!;
+              const q = P[k]!;
+              const n = Math.max(1, Math.round((Math.abs(q[1] - p[1]) / 0.62) * D));
               for (let i = 1; i <= n; i++) fine.push([lerp(p[0], q[0], i / n), lerp(p[1], q[1], i / n)]);
             }
           b.lathe(
@@ -903,11 +904,11 @@ export class Props {
             { local: true, w: r / 30 },
           );
           // konma tahtası gövdeyle kaynaşır: köşeler birleşik çarpışma yüzeyine oturtulur, ağacın içinde kalanlar gizlenir
-          const oak = world.prims.find((q) => q.draw?.type === 'oak')!.sd,
-            H = new Hit();
+          const oak = world.prims.find((q) => q.draw?.type === 'oak')!.sd;
+          const H = new Hit();
           for (let i = from; i < b.p.length / 3; i++) {
-            let [x, y, z] = [b.p[i * 3]!, b.p[i * 3 + 1]!, b.p[i * 3 + 2]!],
-              w = 1;
+            let [x, y, z] = [b.p[i * 3]!, b.p[i * 3 + 1]!, b.p[i * 3 + 2]!];
+            let w = 1;
             if (board) {
               oak(x, y, z, H);
               if (H.d > -1.1) {
@@ -948,10 +949,10 @@ export class Props {
   private lily(b: Builder, d: any, P: [number, number][], nu: number) {
     const a0 = d.seed * TAU;
     b.grid(nu, P.length - 1, (i, j) => {
-      const u = i / nu,
-        a = a0 + 0.055 + u * (TAU - 0.11),
-        [y, r] = P[j]!,
-        top = j >= 3;
+      const u = i / nu;
+      const a = a0 + 0.055 + u * (TAU - 0.11);
+      const [y, r] = P[j]!;
+      const top = j >= 3;
       return b.v(
         d.cx + Math.cos(a) * r,
         d.cy + y + (top ? 0.05 * Math.sin(a * 7) * (r / d.r) : 0),
@@ -973,31 +974,31 @@ export class Props {
   /** Nilüfer çiçeği: üç kat, iki yüzlü taç yaprak ve sarı erkek organlar. Orta kat çarpışma çanağını izler. */
   private lotus(b: Builder, d: any, hi: boolean) {
     const W = [
-        [9, 4.7, 0.16, 0.5, 1.05, 0],
-        [8, 4.35, 0.42, 0.95, 1, 0.4],
-        [6, 3.3, 0.85, 0.75, 0.8, 0.15],
-      ] as const,
-      R = new Rng(Math.floor(d.seed * 9999) + 3),
-      nu = hi ? 6 : 4,
-      nv = hi ? 9 : 5;
+      [9, 4.7, 0.16, 0.5, 1.05, 0],
+      [8, 4.35, 0.42, 0.95, 1, 0.4],
+      [6, 3.3, 0.85, 0.75, 0.8, 0.15],
+    ] as const;
+    const R = new Rng(Math.floor(d.seed * 9999) + 3);
+    const nu = hi ? 6 : 4;
+    const nv = hi ? 9 : 5;
     W.forEach(([n, len, up, curl, wid, off], L) => {
       for (let i = 0; i < n; i++) {
-        const a = ((i + off) / n) * TAU + R.range(-0.07, 0.07),
-          l = len * R.range(0.94, 1.04),
-          u0 = up + R.range(-0.05, 0.05),
-          ca = Math.cos(a),
-          sa = Math.sin(a),
-          path: [number, number][] = [[0.25, L * 0.1]];
+        const a = ((i + off) / n) * TAU + R.range(-0.07, 0.07);
+        const l = len * R.range(0.94, 1.04);
+        const u0 = up + R.range(-0.05, 0.05);
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const path: [number, number][] = [[0.25, L * 0.1]];
         for (let j = 1; j <= nv; j++) {
-          const q = path[j - 1]!,
-            el = u0 + curl * ((j - 0.5) / nv);
+          const q = path[j - 1]!;
+          const el = u0 + curl * ((j - 0.5) / nv);
           path.push([q[0] + (Math.cos(el) * l) / nv, q[1] + (Math.sin(el) * l) / nv]);
         }
         const at = (q: number, j: number): [number, number, number] => {
-          const v = j / nv,
-            w = wid * Math.pow(Math.sin(Math.PI * clamp(0.1 + 0.9 * Math.pow(v, 0.9))), 0.8) * q,
-            [r, y] = path[j]!,
-            cup = q * q * 0.42 * (1 - 0.5 * v) * wid;
+          const v = j / nv;
+          const w = wid * Math.sin(Math.PI * clamp(0.1 + 0.9 * v ** 0.9)) ** 0.8 * q;
+          const [r, y] = path[j]!;
+          const cup = q * q * 0.42 * (1 - 0.5 * v) * wid;
           return [ca * (r - cup * 0.5) - sa * w, y + cup, sa * (r - cup * 0.5) + ca * w];
         };
         for (const flip of [false, true])
@@ -1005,23 +1006,23 @@ export class Props {
             nu,
             nv,
             (i2, j) => {
-              const q = (i2 / nu) * 2 - 1,
-                p = at(q, j),
-                A = at(Math.max(-1, q - 0.2), j),
-                B = at(Math.min(1, q + 0.2), j),
-                C = at(q, Math.max(0, j - 1)),
-                D = at(q, Math.min(nv, j + 1)),
-                ux = B[0] - A[0],
-                uy = B[1] - A[1],
-                uz = B[2] - A[2],
-                vx = D[0] - C[0],
-                vy = D[1] - C[1],
-                vz = D[2] - C[2],
-                k = flip ? 1 : -1,
-                z = j === nv ? 1e-3 : 1,
-                nx = uy * vz - uz * vy,
-                ny = uz * vx - ux * vz,
-                nz = ux * vy - uy * vx;
+              const q = (i2 / nu) * 2 - 1;
+              const p = at(q, j);
+              const A = at(Math.max(-1, q - 0.2), j);
+              const B = at(Math.min(1, q + 0.2), j);
+              const C = at(q, Math.max(0, j - 1));
+              const D = at(q, Math.min(nv, j + 1));
+              const ux = B[0] - A[0];
+              const uy = B[1] - A[1];
+              const uz = B[2] - A[2];
+              const vx = D[0] - C[0];
+              const vy = D[1] - C[1];
+              const vz = D[2] - C[2];
+              const k = flip ? 1 : -1;
+              const z = j === nv ? 1e-3 : 1;
+              const nx = uy * vz - uz * vy;
+              const ny = uz * vx - ux * vz;
+              const nz = ux * vy - uy * vx;
               return b.v(
                 d.cx + p[0],
                 d.cy + p[1],
@@ -1043,11 +1044,11 @@ export class Props {
       }
     });
     for (let i = 0; i < (hi ? 46 : 20); i++) {
-      const q = Math.sqrt((i + 0.5) / 46),
-        a = i * 2.4,
-        r = 0.2 + q * 0.95,
-        h = 1.5 - q * 0.45 + R.range(-0.1, 0.1),
-        lean = 0.12 + q * 0.3;
+      const q = Math.sqrt((i + 0.5) / 46);
+      const a = i * 2.4;
+      const r = 0.2 + q * 0.95;
+      const h = 1.5 - q * 0.45 + R.range(-0.1, 0.1);
+      const lean = 0.12 + q * 0.3;
       b.lathe(
         [d.cx + Math.cos(a) * r * 0.6, d.cy + 0.15, d.cz + Math.sin(a) * r * 0.6],
         [Math.cos(a) * lean, 1, Math.sin(a) * lean],
@@ -1067,32 +1068,32 @@ export class Props {
   }
   /** Gövdeden çıkan ana dallar. */
   private branch(b: Builder, l: Limb, sides: number) {
-    const { pts, len, seed } = l,
-      S = pts.length - 1;
+    const { pts, len, seed } = l;
+    const S = pts.length - 1;
     b.grid(
       sides,
       S,
       (q, j) => {
-        const p = pts[j]!,
-          e = pts[Math.min(S, j + 1)]!,
-          f = pts[Math.max(0, j - 1)]!,
-          dx = e[0] - f[0],
-          dy = e[1] - f[1],
-          dz = e[2] - f[2],
-          L = Math.hypot(dx, dy, dz),
-          sx = -dz,
-          sz = dx,
-          sl = Math.hypot(sx, sz) || 1,
-          ux = (dy * sz) / L / sl,
-          uy = (dz * sx - dx * sz) / L / sl,
-          uz = (-dy * sx) / L / sl,
-          an = (q / sides) * TAU,
-          c = Math.cos(an),
-          s = Math.sin(an),
-          rad = limbR(l, j),
-          nx = (sx / sl) * c + ux * s,
-          ny = uy * s,
-          nz = (sz / sl) * c + uz * s;
+        const p = pts[j]!;
+        const e = pts[Math.min(S, j + 1)]!;
+        const f = pts[Math.max(0, j - 1)]!;
+        const dx = e[0] - f[0];
+        const dy = e[1] - f[1];
+        const dz = e[2] - f[2];
+        const L = Math.hypot(dx, dy, dz);
+        const sx = -dz;
+        const sz = dx;
+        const sl = Math.hypot(sx, sz) || 1;
+        const ux = (dy * sz) / L / sl;
+        const uy = (dz * sx - dx * sz) / L / sl;
+        const uz = (-dy * sx) / L / sl;
+        const an = (q / sides) * TAU;
+        const c = Math.cos(an);
+        const s = Math.sin(an);
+        const rad = limbR(l, j);
+        const nx = (sx / sl) * c + ux * s;
+        const ny = uy * s;
+        const nz = (sz / sl) * c + uz * s;
         return b.v(
           p[0] + nx * rad,
           p[1] + ny * rad,
@@ -1113,8 +1114,8 @@ export class Props {
   }
   /** Görünen parçalar. Kovanın içindeyken dışarısı yalnız ağızdan görünür: ağız kadrajda değilse true döner ve dış dünya hiç çizilmez. */
   select(cam: Camera, inside: number): boolean {
-    const g = this.gate,
-      shut = inside >= 1 && !cam.seesWorld(g[0]!, g[1]!, g[2]! - 14, 18);
+    const g = this.gate;
+    const shut = inside >= 1 && !cam.seesWorld(g[0]!, g[1]!, g[2]! - 14, 18);
     this.vis = this.chunks.filter(
       (c) =>
         (c.inside ? Math.hypot(c.x - cam.pos.x, c.y - cam.pos.y, c.z - cam.pos.z) < 420 : !shut) &&

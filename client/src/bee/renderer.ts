@@ -1,19 +1,19 @@
 // Bütün arıları tek veri dokusundan çizen çizici. LOD başına gövde tek örneklenmiş çağrıdır.
 import {
+  drawMesh,
   gl,
-  Program,
+  type Mesh,
   mesh,
+  Program,
+  stats,
   texture,
   textureArray,
-  updateTexture,
-  drawMesh,
-  stats,
-  type Mesh,
   type UniVal,
+  updateTexture,
 } from '../engine/gl.ts';
-import { BODY_V, BODY_F, HAIR_V, HAIR_F, WING_V, WING_F, DEPTH_V, DEPTH_F } from './shaders.ts';
+import { type BeeModel, HAIR_STRIDE } from './builder.ts';
 import { ROW, type Skeleton } from './rig.ts';
-import { HAIR_STRIDE, type BeeModel } from './builder.ts';
+import { BODY_F, BODY_V, DEPTH_F, DEPTH_V, HAIR_F, HAIR_V, WING_F, WING_V } from './shaders.ts';
 
 interface BodyLod {
   m: Mesh;
@@ -62,8 +62,8 @@ const dynBuf = (bytes: number) => {
   return b;
 };
 function strip(seg: number) {
-  const a: number[] = [],
-    ix: number[] = [];
+  const a: number[] = [];
+  const ix: number[] = [];
   for (let i = 0; i <= seg; i++) a.push(i / seg, -1, 0, i / seg, 1, 0);
   for (let i = 0; i < seg; i++) {
     const k = i * 2;
@@ -103,13 +103,13 @@ export class BeeRenderer {
     this.wingRows = dynBuf(this.wingMax * 16);
     this.wingArr = new Int32Array(this.wingMax * 4);
     const grid = (X: number, Y: number) => {
-      const uv: number[] = [],
-        ix: number[] = [];
+      const uv: number[] = [];
+      const ix: number[] = [];
       for (let j = 0; j <= Y; j++) for (let i = 0; i <= X; i++) uv.push(i / X, 1 - j / Y);
       for (let j = 0; j < Y; j++)
         for (let i = 0; i < X; i++) {
-          const a = i + (X + 1) * j,
-            b = a + X + 1;
+          const a = i + (X + 1) * j;
+          const b = a + X + 1;
           ix.push(a, b, a + 1, b, b + 1, a + 1);
         }
       return mesh(
@@ -132,32 +132,32 @@ export class BeeRenderer {
     wingK: [number, number, number] = [1, 1, 1],
     fur: [number, number, number] = [0.2, 0.115, 0.04],
   ) {
-    const top = models[0]!,
-      lods = models.map((b): BodyLod => {
-        const rows = dynBuf(this.max * 4),
-          m = b.mesh;
-        return {
-          rows,
-          solid: m.solid,
-          m: mesh(
-            {
-              0: { data: m.pos, size: 3 },
-              1: { data: m.nrm, size: 3, norm: true, stride: 8 },
-              2: { data: m.uv, size: 2 },
-              3: { data: m.col, size: 3, norm: true, stride: 8 },
-              4: { data: m.skin, size: 4, int: true },
-              7: { data: rows, size: 1, type: gl.INT, int: true, div: 1 },
-            },
-            m.index,
-          ),
-        };
-      });
+    const top = models[0]!;
+    const lods = models.map((b): BodyLod => {
+      const rows = dynBuf(this.max * 4);
+      const m = b.mesh;
+      return {
+        rows,
+        solid: m.solid,
+        m: mesh(
+          {
+            0: { data: m.pos, size: 3 },
+            1: { data: m.nrm, size: 3, norm: true, stride: 8 },
+            2: { data: m.uv, size: 2 },
+            3: { data: m.col, size: 3, norm: true, stride: 8 },
+            4: { data: m.skin, size: 4, int: true },
+            7: { data: rows, size: 1, type: gl.INT, int: true, div: 1 },
+          },
+          m.index,
+        ),
+      };
+    });
     let hair: HairSet | null = null;
     const h = models.find((m) => m.hair)?.hair;
     if (h) {
-      const st = HAIR_STRIDE * 4,
-        src = mesh({ 1: { data: h.a, size: 3, stride: st, div: 1 } }).bufs[1]!,
-        sk = mesh({ 1: { data: h.skin, size: 4, int: true, div: 1 } }).bufs[1]!;
+      const st = HAIR_STRIDE * 4;
+      const src = mesh({ 1: { data: h.a, size: 3, stride: st, div: 1 } }).bufs[1]!;
+      const sk = mesh({ 1: { data: h.skin, size: 4, int: true, div: 1 } }).bufs[1]!;
       const mk = (seg: number) => {
         const s = strip(seg);
         return mesh(
@@ -180,8 +180,8 @@ export class BeeRenderer {
       };
       hair = { m5: mk(5), m2: mk(2), count: h.count };
     }
-    const mat = new Float32Array(48),
-      bump = new Float32Array(24);
+    const mat = new Float32Array(48);
+    const bump = new Float32Array(24);
     top.materials.forEach((m, i) => {
       mat.set(m.slice(0, 4), i * 4);
       bump.set(m.slice(4, 6), i * 2);
@@ -289,8 +289,8 @@ export class BeeRenderer {
     gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
     gl.depthMask(true);
     for (const d of ds) {
-      const s = this.species[d.sp]!,
-        l = s.lods[d.lod]!;
+      const s = this.species[d.sp]!;
+      const l = s.lods[d.lod]!;
       this.rowArr[0] = d.row;
       gl.bindBuffer(gl.ARRAY_BUFFER, l.rows);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rowArr, 0, 1);
@@ -336,8 +336,8 @@ export class BeeRenderer {
     gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
     this.wing.set({ ...u, uBees: this.tex, uJit: jitter });
-    let i = 0,
-      big = true;
+    let i = 0;
+    let big = true;
     const flush = (sp: number, n: number) => {
       const s = this.species[sp]!;
       this.wing.set({ uWing: s.wing, uWingPos: s.wingPos, uWingTint: s.wingTint, uWingK: s.wingK });
@@ -350,8 +350,8 @@ export class BeeRenderer {
       big = ds[i]!.lod < 2;
       let n = 0;
       for (; i < ds.length && ds[i]!.sp === sp && ds[i]!.lod < 2 === big && n + ds[i]!.wings * 4 <= this.wingMax; i++) {
-        const d = ds[i]!,
-          order = d.side < 0 ? [2, 3, 0, 1] : [0, 1, 2, 3];
+        const d = ds[i]!;
+        const order = d.side < 0 ? [2, 3, 0, 1] : [0, 1, 2, 3];
         for (const w of order)
           for (let k = 0; k < d.wings; k++) {
             this.wingArr.set([d.row, w, k, d.wings], n * 4);

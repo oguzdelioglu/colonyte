@@ -33,9 +33,9 @@ export class Events {
   }
   /** Saniyede bir. */
   step() {
-    const g = this.g,
-      c = this.cur,
-      N = this.bees;
+    const g = this.g;
+    const c = this.cur;
+    const N = this.bees;
     if (!this.next) this.next = g.time + g.rng.range(100, 160);
     if (c) {
       if (
@@ -66,9 +66,9 @@ export class Events {
     this.start(g.rng.pick(L));
   }
   private can(k: EventKind) {
-    const S = this.g.sky,
-      s = S.cal.season,
-      fair = s > 0.1 && s < 2.8 && S.rain < 0.25 && S.temp > 11;
+    const S = this.g.sky;
+    const s = S.cal.season;
+    const fair = s > 0.1 && s < 2.8 && S.rain < 0.25 && S.temp > 11;
     return k === 'moths'
       ? S.night > 0.6 && s > 0.2 && s < 2.8
       : k === 'ants'
@@ -76,13 +76,13 @@ export class Events {
         : fair && S.night < 0.35;
   }
   start(k: EventKind) {
-    const g = this.g,
-      N = Math.max(1, this.bees),
-      W = g.world,
-      r = g.rng;
-    let zone = 8,
-      at: Live['at'] = [...W.gate(6), 60] as Live['at'],
-      goal = 1;
+    const g = this.g;
+    const N = Math.max(1, this.bees);
+    const W = g.world;
+    const r = g.rng;
+    let zone = 8;
+    let at: Live['at'] = [...W.gate(6), 60] as Live['at'];
+    let goal = 1;
     if (k === 'flow') {
       const L = [0, 1, 2, 3, 4].filter((z) => blooms(W, z).length > 20);
       if (!L.length) return;
@@ -138,8 +138,8 @@ export class Events {
     if (c.n >= c.goal - 1e-6) this.end(true);
   }
   end(ok: boolean) {
-    const g = this.g,
-      c = this.cur;
+    const g = this.g;
+    const c = this.cur;
     if (!c) return;
     this.cur = null;
     this.next = g.time + g.rng.range(210, 380);
@@ -149,8 +149,8 @@ export class Events {
     for (const q of g.clients) {
       const e = q.ent;
       if (!e?.isBee) continue;
-      const mine = c.who.get(e) ?? 0,
-        won = ok && mine > 0;
+      const mine = c.who.get(e) ?? 0;
+      const won = ok && mine > 0;
       if (won) {
         g.gain(e, c.k === 'flow' ? 'forager' : 'guard', 14);
         e.energy = Math.min(100, e.energy + 30);

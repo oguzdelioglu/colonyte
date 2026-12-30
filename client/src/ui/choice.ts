@@ -1,9 +1,10 @@
 // Seçim kartları: biten işin ardından sıradaki iş, düzey atlayınca yeni yetenek. Oyunu durdurmaz.
 // Klavyede 1-3, dokunmatikte dokunuş. İş seçenekleri süresi dolunca kapanır, yetenek seçilene kadar bekler.
-import { HEX, h, icon, show, svg, text, touch, type IconName } from './dom.ts';
+
 import type { Risk } from '../../../shared/rules.ts';
+import { jobName, type MessageKey, NO_LESSON, onLanguageChange, t, taskText } from '../i18n/index.ts';
 import { RISK_KEYS } from '../i18n/keys.ts';
-import { taskText, jobName, onLanguageChange, t, type MessageKey, NO_LESSON } from '../i18n/index.ts';
+import { HEX, h, type IconName, icon, show, svg, text, touch } from './dom.ts';
 import { DUTY_ICON } from './hud.ts';
 
 export interface Offer {
@@ -116,9 +117,9 @@ export class Choice {
     return false;
   }
   private card(i: number, ic: IconName, title: string, sub: string, tail: string, on: boolean) {
-    const e = h('button', `cc${on ? ' on' : ''}`, { type: 'button', tabindex: -1, onclick: () => this.take(i) }),
-      d = h('div', 'di'),
-      b = h('div', 'cb', {}, h('b', '', {}, title), h('span', '', {}, sub));
+    const e = h('button', `cc${on ? ' on' : ''}`, { type: 'button', tabindex: -1, onclick: () => this.take(i) });
+    const d = h('div', 'di');
+    const b = h('div', 'cb', {}, h('b', '', {}, title), h('span', '', {}, sub));
     d.innerHTML = `<svg class="h" viewBox="0 0 52 60" aria-hidden="true"><path class="f" d="${HEX}"/></svg>${svg(ic)}`;
     e.append(d, b);
     const x = h('div', 'ce');

@@ -1,14 +1,29 @@
 {
-  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": { "includes": ["**", "!**/package-lock.json", "!**/public", "!**/*.md"] },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
   "javascript": { "formatter": { "quoteStyle": "single" } },
   "css": { "formatter": { "quoteStyle": "single" } },
+  "assist": { "actions": { "source": { "organizeImports": "on" } } },
   "linter": {
     "rules": {
-      "recommended": true,
-      "style": { "noNonNullAssertion": "off" }
+      "preset": "recommended",
+      "complexity": { "noImportantStyles": "off" },
+      "style": {
+        "noDescendingSpecificity": "off",
+        "noNestedTernary": "warn",
+        "noNonNullAssertion": "off",
+        "useBlockStatements": "off",
+        "useConst": "error",
+        "useSingleVarDeclarator": "error"
+      }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["tests/**", "scripts/**"],
+      "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } }
+    }
+  ]
 }

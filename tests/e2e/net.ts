@@ -1,8 +1,9 @@
 // Faz 2 kabulü: iki tarayıcı birbirini görür; 120 ms yapay gecikmede kendi arında sıçrama olmaz.
-import { launch, collectErrors } from '../../scripts/browser.ts';
+import { collectErrors, launch } from '../../scripts/browser.ts';
 import { offsetFor, stage } from '../../scripts/stage.ts';
-const S = await stage({ TIME_OFFSET: String(offsetFor(1.35, 0.42)) }),
-  b = await launch();
+
+const S = await stage({ TIME_OFFSET: String(offsetFor(1.35, 0.42)) });
+const b = await launch();
 let bad = 0;
 const check = (n: string, ok: boolean, d: unknown = '') => {
   console.log(ok ? '✔' : '✖', n, d);
@@ -10,8 +11,8 @@ const check = (n: string, ok: boolean, d: unknown = '') => {
 };
 try {
   const open = async (name: string, lag: number) => {
-    const p = await b.newPage({ viewport: { width: 640, height: 360 } }),
-      errs = collectErrors(p);
+    const p = await b.newPage({ viewport: { width: 640, height: 360 } });
+    const errs = collectErrors(p);
     await p.goto(`${S.url}/?auto=${name}&q=low&lag=${lag}`);
     await p.waitForFunction('window.ready===true&&game.joined&&game.pred.ready', undefined, { timeout: 30000 });
     return { p, errs };
@@ -22,8 +23,8 @@ try {
   await tp(A, [0, 60, -560]);
   await tp(B, [14, 60, -556]);
   await A.p.waitForTimeout(1200);
-  const idA = (await A.p.evaluate('game.net.self.id')) as number,
-    idB = (await B.p.evaluate('game.net.self.id')) as number;
+  const idA = (await A.p.evaluate('game.net.self.id')) as number;
+  const idB = (await B.p.evaluate('game.net.self.id')) as number;
   check('A, B arısını görüyor', (await A.p.evaluate(`game.net.remotes.has(${idB})`)) as boolean);
   check('B, A arısını görüyor', (await B.p.evaluate(`game.net.remotes.has(${idA})`)) as boolean);
   // A karışık bir uçuş yapar: ileri, sprint, dönüş, yükselme, fren, konma

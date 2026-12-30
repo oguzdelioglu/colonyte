@@ -127,8 +127,8 @@ export class Reader {
     return v;
   }
   str() {
-    const l = this.u8(),
-      s = new TextDecoder().decode(this.b.subarray(this.n, this.n + l));
+    const l = this.u8();
+    const s = new TextDecoder().decode(this.b.subarray(this.n, this.n + l));
     this.n += l;
     return s;
   }
@@ -151,8 +151,8 @@ export interface NetInput {
 }
 /** Öngörü ile sunucu aynı değeri kullansın diye girdi gönderilmeden önce nicemlenir. */
 export function quantInput(i: NetInput): NetInput {
-  const w = (v: number) => (Math.round(Math.max(-1, Math.min(1, v)) * 127) + 0) / 127,
-    a = (v: number) => ((Math.round((v / Math.PI) * 32767) + 0) / 32767) * Math.PI;
+  const w = (v: number) => (Math.round(Math.max(-1, Math.min(1, v)) * 127) + 0) / 127;
+  const a = (v: number) => ((Math.round((v / Math.PI) * 32767) + 0) / 32767) * Math.PI;
   return {
     seq: i.seq & 65535,
     wx: w(i.wx),
@@ -346,8 +346,8 @@ export const posQ = (v: number) => Math.max(0, Math.min(0xffffff, Math.round((v 
   posD = (q: number) => q / 256 - 2048;
 export const octEnc = (x: number, y: number, z: number): [number, number] => {
   const s = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1;
-  let a = x / s,
-    b = z / s;
+  let a = x / s;
+  let b = z / s;
   if (y < 0) {
     const t = a;
     a = (1 - Math.abs(b)) * (a < 0 ? -1 : 1);
@@ -356,8 +356,8 @@ export const octEnc = (x: number, y: number, z: number): [number, number] => {
   return [Math.round(a * 127), Math.round(b * 127)];
 };
 export const octDec = (p: number, q: number): [number, number, number] => {
-  let a = p / 127,
-    b = q / 127;
+  let a = p / 127;
+  let b = q / 127;
   const y = 1 - Math.abs(a) - Math.abs(b);
   if (y < 0) {
     const t = a;
@@ -369,9 +369,9 @@ export const octDec = (p: number, q: number): [number, number, number] => {
 };
 /** Yüzeydeki yönü, normale göre kararlı bir taban üzerinde tek açıya indirger. */
 export function surfBasis(nx: number, ny: number, nz: number): [number, number, number, number, number, number] {
-  let tx = 0,
-    ty = 1,
-    tz = 0;
+  let tx = 0;
+  let ty = 1;
+  let tz = 0;
   if (Math.abs(ny) > 0.9) {
     tx = 0;
     ty = 0;
@@ -395,19 +395,19 @@ const M = { p0: 1, p1: 2, orient: 4, mode: 8, look: 16, stat: 32, fresh: 64 } as
 export function writeEnt(w: Writer, e: NetEnt, base: NetEnt | undefined): boolean {
   const fresh = !base;
   let m = 0;
-  const b = base ?? e,
-    dx = e.px - b.px,
-    dy = e.py - b.py,
-    dz = e.pz - b.pz;
+  const b = base ?? e;
+  const dx = e.px - b.px;
+  const dy = e.py - b.py;
+  const dz = e.pz - b.pz;
   let enc = 0;
   if (fresh) enc = 3;
   else if (dx || dy || dz) {
     const a = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz));
     enc = a <= 127 ? 1 : a <= 127 * 8 ? 2 : 3;
   }
-  const cx = Math.round(dx / 8),
-    cy = Math.round(dy / 8),
-    cz = Math.round(dz / 8);
+  const cx = Math.round(dx / 8);
+  const cy = Math.round(dy / 8);
+  const cz = Math.round(dz / 8);
   const md = fresh || e.mode !== b.mode || e.act !== b.act || (e.act !== 0 && e.actAge < b.actAge);
   m |= enc;
   if (md) m |= M.mode;
@@ -452,8 +452,8 @@ export function writeEnt(w: Writer, e: NetEnt, base: NetEnt | undefined): boolea
 }
 /** known: kimlikten varlığa istemci tarafı tablo. Güncellenen varlığı döndürür. */
 export function readEnt(r: Reader, known: Map<number, NetEnt>): NetEnt | null {
-  const id = r.u16(),
-    m = r.u8();
+  const id = r.u16();
+  const m = r.u8();
   let e = known.get(id);
   if (m & M.fresh) {
     e = {
@@ -477,24 +477,24 @@ export function readEnt(r: Reader, known: Map<number, NetEnt>): NetEnt | null {
     known.set(id, e);
   }
   const t = e ?? {
-      id,
-      kind: 0,
-      name: '',
-      look2: 0,
-      px: 0,
-      py: 0,
-      pz: 0,
-      mode: 0,
-      act: 0,
-      actAge: 0,
-      o0: 0,
-      o1: 0,
-      o2: 0,
-      look: 0,
-      hp: 0,
-      flags: 0,
-    },
-    enc = m & 3;
+    id,
+    kind: 0,
+    name: '',
+    look2: 0,
+    px: 0,
+    py: 0,
+    pz: 0,
+    mode: 0,
+    act: 0,
+    actAge: 0,
+    o0: 0,
+    o1: 0,
+    o2: 0,
+    look: 0,
+    hp: 0,
+    flags: 0,
+  };
+  const enc = m & 3;
   if (enc === 1) {
     t.px += r.i8();
     t.py += r.i8();

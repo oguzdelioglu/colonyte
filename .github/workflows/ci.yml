@@ -1,8 +1,8 @@
-# Her PR'da ve main'de: tür denetimi, birim testleri, derleme.
+# For every pull request and for main: formatting, lint, types, unit tests, build.
 #
-# Tarayıcı testleri (npm run e2e, golden, load …) burada yok: kurulu Google Chrome ve gerçek bir ekran
-# kartı ister; yazılımla çizen CI makinesinde kare süresi ve görüntü karşılaştırması güvenilir olmaz.
-# Bunları birleştirmeden önce bakımcı kendi makinesinde çalıştırır (bkz. CONTRIBUTING.md).
+# The browser tests (npm run e2e, golden, load …) are not here. They need an installed Google Chrome and a real
+# graphics card: frame times and image comparisons are not reliable on a CI machine that draws in software.
+# A maintainer runs them before merging (see CONTRIBUTING.md).
 name: CI
 
 on:
@@ -31,6 +31,6 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
+      - run: npm run check
       - run: npm test
       - run: npm run build

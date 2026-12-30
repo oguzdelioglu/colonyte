@@ -183,11 +183,11 @@ export const RANGE: Partial<Record<keyof Settings, readonly [number, number]>> =
 };
 /** Depodaki bozuk ya da eski değerleri ayıklar: her alan kendi türünde ve sınırında olmalı. */
 export function clean(o: unknown): Partial<Settings> {
-  const r: Record<string, unknown> = {},
-    q = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>;
+  const r: Record<string, unknown> = {};
+  const q = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>;
   for (const k of Object.keys(BASE) as (keyof Settings)[]) {
-    const v = q[k],
-      b = BASE[k];
+    const v = q[k];
+    const b = BASE[k];
     if (typeof v !== typeof b || v === null) continue;
     if (typeof v === 'number') {
       if (!Number.isFinite(v)) continue;
@@ -204,19 +204,19 @@ export function clean(o: unknown): Partial<Settings> {
   return r as Partial<Settings>;
 }
 /** Kameranın temel uzaklığı değişince eski uzaklık seçimi anlamını yitirir: bir kez bırakılır. */
-const CAM = '2',
-  stored = (): Partial<Settings> => {
-    try {
-      const s = clean(JSON.parse(load('settings') || '{}'));
-      if (load('cam') !== CAM) {
-        delete s.dist;
-        save('cam', CAM);
-      }
-      return s;
-    } catch {
-      return {};
+const CAM = '2';
+const stored = (): Partial<Settings> => {
+  try {
+    const s = clean(JSON.parse(load('settings') || '{}'));
+    if (load('cam') !== CAM) {
+      delete s.dist;
+      save('cam', CAM);
     }
-  };
+    return s;
+  } catch {
+    return {};
+  }
+};
 export const settings: Settings = { ...BASE, ...stored() };
 /** Geliştirme adresinde (5173) ses kapalı başlar; ayarlardan açılırsa o tercih ayrıca hatırlanır. */
 const DEV =

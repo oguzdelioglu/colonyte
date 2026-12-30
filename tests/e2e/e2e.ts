@@ -8,19 +8,22 @@ import { offsetFor, stage } from '../../scripts/stage.ts';
 import { addresses } from '../../server/net.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
 
-const LIMIT = 100,
-  T0 = Date.now();
+const LIMIT = 100;
+const T0 = Date.now();
 setTimeout(() => {
   console.log('SÜRE AŞILDI');
   process.exit(2);
 }, LIMIT * 1000).unref();
 mkdirSync('.shots', { recursive: true });
-const NET = process.env.NET ? addresses() : [],
-  S = await stage({ TIME_OFFSET: String(offsetFor(1.35, 0.4)), ...(NET.length ? { HOST: '0.0.0.0', LAN: '1' } : {}) }),
-  b = await launch(true),
-  errs: string[][] = [];
-let failed = 0,
-  last = Date.now();
+const NET = process.env.NET ? addresses() : [];
+const S = await stage({
+  TIME_OFFSET: String(offsetFor(1.35, 0.4)),
+  ...(NET.length ? { HOST: '0.0.0.0', LAN: '1' } : {}),
+});
+const b = await launch(true);
+const errs: string[][] = [];
+let failed = 0;
+let last = Date.now();
 const step = async (name: string, f: () => Promise<void>) => {
   try {
     await f();
@@ -46,26 +49,26 @@ const step = async (name: string, f: () => Promise<void>) => {
   }
   last = Date.now();
 };
-const site = S.api.replace('/api', ''),
-  from = (i: number) =>
-    NET.length ? site.replace('127.0.0.1', NET[i % NET.length]!.ip) : process.env.DIST ? site : S.url;
+const site = S.api.replace('/api', '');
+const from = (i: number) =>
+  NET.length ? site.replace('127.0.0.1', NET[i % NET.length]!.ip) : process.env.DIST ? site : S.url;
 let opened = 0;
 const open = async (query: string): Promise<[Page, BrowserContext]> => {
   const c = await b.newContext({
-      viewport: { width: 960, height: 540 },
-      locale: 'tr-TR',
-      bypassCSP: !!process.env.DIST || NET.length > 0,
-    }),
-    p = await c.newPage();
+    viewport: { width: 960, height: 540 },
+    locale: 'tr-TR',
+    bypassCSP: !!process.env.DIST || NET.length > 0,
+  });
+  const p = await c.newPage();
   errs.push(collectErrors(p));
   const at = from(opened++);
   await p.goto(`${at}/?q=low${query}`);
   if (NET.length) console.log('   giriş', at);
   return [p, c];
 };
-const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>,
-  until = (p: Page, js: string, ms = 9000) => p.waitForFunction(js, undefined, { timeout: ms, polling: 60 }),
-  dev = (p: Page, o: unknown) => ev(p, `game.net.send(${JSON.stringify({ t: 'dev', ...(o as object) })})`);
+const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>;
+const until = (p: Page, js: string, ms = 9000) => p.waitForFunction(js, undefined, { timeout: ms, polling: 60 });
+const dev = (p: Page, o: unknown) => ev(p, `game.net.send(${JSON.stringify({ t: 'dev', ...(o as object) })})`);
 const hold = async (p: Page, key: string, js: string, ms = 12000) => {
   await p.keyboard.down(key);
   try {
@@ -84,7 +87,8 @@ const press = async (p: Page) => {
   }
 };
 
-let A!: Page, B!: Page;
+let A!: Page;
+let B!: Page;
 await step('menü açılır, isimsiz başlanamaz', async () => {
   [A] = await open('');
   await A.waitForSelector('#menu .btn.go');
@@ -143,7 +147,7 @@ await step('uçuş ve çiçek: konar, nektar içer', async () => {
 await step('besleme: Ada, Bora’yı ağızdan besler', async () => {
   await dev(A, { cell: 17130, set: { nectar: 0.8 } });
   await dev(B, { cell: 17132, set: { energy: 30, nectar: 0 } });
-  await until(A, 'game.net.remotes.has(' + (await ev<number>(B, 'game.self.id')) + ')');
+  await until(A, `game.net.remotes.has(${await ev<number>(B, 'game.self.id')})`);
   await ev(A, 'game.input.yaw=Math.PI;game.input.pitch=0');
   await hold(A, 'KeyW', `game.self.hint===${Hint.give}`, 4000);
   await press(A);
@@ -241,14 +245,14 @@ await step('ölüm: Yaşam Kartı, kalıtım ve yeniden doğum', async () => {
 });
 if (process.env.DIST)
   await step('derlenmiş sürüm: güvenlik başlığı oyunu engellemiyor, dosyalar sıkıştırılmış', async () => {
-    const html = await (await fetch(site)).text(),
-      js = /src="(\/assets\/main-[^"]+)"/.exec(html)![1]!,
-      r = await fetch(site + js, { headers: { 'accept-encoding': 'br' } });
+    const html = await (await fetch(site)).text();
+    const js = /src="(\/assets\/main-[^"]+)"/.exec(html)![1]!;
+    const r = await fetch(site + js, { headers: { 'accept-encoding': 'br' } });
     assert.equal(r.headers.get('content-encoding'), 'br');
     assert.match(html, /property="og:image" content="http:\/\/127/);
     assert.equal((await fetch(`${site}/..%2f..%2fpackage.json`)).status, 403);
-    const p = await b.newPage({ viewport: { width: 640, height: 360 } }),
-      e = collectErrors(p);
+    const p = await b.newPage({ viewport: { width: 640, height: 360 } });
+    const e = collectErrors(p);
     await p.goto(`${site}/?q=low&auto=Csp`);
     for (
       let i = 0;

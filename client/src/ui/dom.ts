@@ -1,5 +1,5 @@
 // Küçük DOM yardımcıları ve bütün simgeler (24×24 yol verisi).
-import { keyName, primary, type Action } from '../game/keys.ts';
+import { type Action, keyName, primary } from '../game/keys.ts';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export type Attrs = Record<string, string | number | boolean | ((e: any) => void) | undefined>;
@@ -170,8 +170,8 @@ const GLYPH: Record<string, string> = {
   E: 'M34.6 10 17.3 0 0 10V30L17.3 40 34.6 30M1 20H23',
 };
 export function logo(cls = 'logo'): string {
-  let x = 0,
-    g = '';
+  let x = 0;
+  let g = '';
   for (const c of 'COLONYTE') {
     const o = c === 'O';
     g += `<g transform="translate(${x.toFixed(1)} 0)"${o ? ' class="o"' : ''}>${o ? `<g clip-path="url(#ho)"><rect class="lq" x="-2" y="0" width="39" height="42"/></g>` : ''}<path d="${GLYPH[c]}"/></g>`;

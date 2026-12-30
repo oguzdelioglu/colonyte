@@ -26,9 +26,9 @@ class Buzz {
     this.f = new BiquadFilterNode(c, { type: 'lowpass', frequency: 1200, Q: 0.4 });
     this.g = new GainNode(c, { gain: 0 });
     this.p = new StereoPannerNode(c);
-    const lfo = new OscillatorNode(c, { frequency: rnd(9, 17), type: 'triangle' }),
-      lg = new GainNode(c, { gain: 0.13 }),
-      am = new GainNode(c, { gain: 1 });
+    const lfo = new OscillatorNode(c, { frequency: rnd(9, 17), type: 'triangle' });
+    const lg = new GainNode(c, { gain: 0.13 });
+    const am = new GainNode(c, { gain: 1 });
     lfo.connect(lg).connect(am.gain);
     this.o.connect(this.f);
     this.o2.connect(this.f);
@@ -98,13 +98,13 @@ export class Sound {
   private ambBus!: GainNode;
   /** Kısa sesler kendi yolunun düzeyiyle başlar; sürekli sesler (kanat, doğa) düğümden kısılır. */
   private lv(b: Bus) {
-    return Math.pow(settings[b], 1.5);
+    return settings[b] ** 1.5;
   }
   private volume() {
     const c = this.ctx;
     if (!c) return;
     const set = (g: GainNode, v: number) => g.gain.setTargetAtTime(v, c.currentTime, 0.05);
-    set(this.out, this.muted ? 0 : Math.pow(settings.vol, 1.7) * 1.25);
+    set(this.out, this.muted ? 0 : settings.vol ** 1.7 * 1.25);
     set(this.wingBus, this.lv('vWing'));
     set(this.ambBus, this.lv('vAmb'));
   }
@@ -131,20 +131,20 @@ export class Sound {
     this.ambBus = new GainNode(c, { gain: this.lv('vAmb') });
     this.wingBus.connect(this.out);
     this.ambBus.connect(this.out);
-    const n = c.sampleRate,
-      buf = (sec: number, f: (i: number, b: Float32Array) => void) => {
-        const b = c.createBuffer(1, Math.floor(n * sec), n),
-          d = b.getChannelData(0);
-        f(0, d);
-        return b;
-      };
+    const n = c.sampleRate;
+    const buf = (sec: number, f: (i: number, b: Float32Array) => void) => {
+      const b = c.createBuffer(1, Math.floor(n * sec), n);
+      const d = b.getChannelData(0);
+      f(0, d);
+      return b;
+    };
     this.white = buf(2.5, (_i, d) => {
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     });
     this.pink = buf(4, (_i, d) => {
-      let a = 0,
-        b = 0,
-        e = 0;
+      let a = 0;
+      let b = 0;
+      let e = 0;
       for (let i = 0; i < d.length; i++) {
         const w = Math.random() * 2 - 1;
         a = 0.997 * a + 0.029 * w;
@@ -171,15 +171,15 @@ export class Sound {
       .connect(conv)
       .connect(new GainNode(c, { gain: 0.5 }))
       .connect(this.out);
-    const real = new Float32Array([0, 1, 0.55, 0.42, 0.22, 0.17, 0.12, 0.09, 0.05, 0.04, 0.03]),
-      imag = new Float32Array(real.length).map((_, i) => (i ? real[i]! * Math.sin(i * 2.1) : 0)),
-      wave = c.createPeriodicWave(real, imag);
+    const real = new Float32Array([0, 1, 0.55, 0.42, 0.22, 0.17, 0.12, 0.09, 0.05, 0.04, 0.03]);
+    const imag = new Float32Array(real.length).map((_, i) => (i ? real[i]! * Math.sin(i * 2.1) : 0));
+    const wave = c.createPeriodicWave(real, imag);
     this.me = new Buzz(c, wave, this.wingBus);
     this.others = Array.from({ length: 6 }, () => new Buzz(c, wave, this.wingBus));
     const bed = (b: AudioBuffer, type: BiquadFilterType, hz: number, q: number): Bed => {
-      const s = new AudioBufferSourceNode(c, { buffer: b, loop: true }),
-        f = new BiquadFilterNode(c, { type, frequency: hz, Q: q }),
-        g = new GainNode(c, { gain: 0 });
+      const s = new AudioBufferSourceNode(c, { buffer: b, loop: true });
+      const f = new BiquadFilterNode(c, { type, frequency: hz, Q: q });
+      const g = new GainNode(c, { gain: 0 });
       s.connect(f).connect(g).connect(this.ambBus);
       s.start(0, Math.random() * 2);
       return { g, f };
@@ -190,12 +190,12 @@ export class Sound {
     this.hum = new GainNode(c, { gain: 0 });
     const hf = new BiquadFilterNode(c, { type: 'lowpass', frequency: 620 });
     for (const hz of [178, 201, 226, 239, 252, 268]) {
-      const o = new OscillatorNode(c, { frequency: hz }),
-        g = new GainNode(c, { gain: 0.16 }),
-        l = new OscillatorNode(c, { frequency: rnd(0.07, 0.31) }),
-        lg = new GainNode(c, { gain: 0.09 }),
-        d = new OscillatorNode(c, { frequency: rnd(0.11, 0.4) }),
-        dg = new GainNode(c, { gain: 4 });
+      const o = new OscillatorNode(c, { frequency: hz });
+      const g = new GainNode(c, { gain: 0.16 });
+      const l = new OscillatorNode(c, { frequency: rnd(0.07, 0.31) });
+      const lg = new GainNode(c, { gain: 0.09 });
+      const d = new OscillatorNode(c, { frequency: rnd(0.11, 0.4) });
+      const dg = new GainNode(c, { gain: 4 });
       o.setPeriodicWave(wave);
       l.connect(lg).connect(g.gain);
       d.connect(dg).connect(o.frequency);
@@ -208,13 +208,13 @@ export class Sound {
     // cırcır böcekleri: hazır döngü
     const cb = buf(3.2, (_i, d) => {
       for (let v = 0; v < 7; v++) {
-        const f = 3900 + v * 170,
-          per = 0.42 + v * 0.037,
-          off = Math.random() * per,
-          g = 0.2 / (1 + v * 0.5);
+        const f = 3900 + v * 170;
+        const per = 0.42 + v * 0.037;
+        const off = Math.random() * per;
+        const g = 0.2 / (1 + v * 0.5);
         for (let i = 0; i < d.length; i++) {
-          const tt = i / n,
-            k = (tt + off) % per;
+          const tt = i / n;
+          const k = (tt + off) % per;
           if (k < 0.1) {
             const p = (k % 0.033) / 0.02;
             if (p < 1) d[i]! += Math.sin(tt * f * Math.PI * 2) * Math.sin(p * Math.PI) * g;
@@ -247,10 +247,10 @@ export class Sound {
     if (this.live > 40) return;
     gain *= this.lv(o.bus ?? 'vFx');
     if (gain < 1e-3) return;
-    const t = c.currentTime + (o.at ?? 0),
-      s = new OscillatorNode(c, { type: o.type ?? 'sine', frequency: f0 }),
-      g = new GainNode(c, { gain: 0 }),
-      p = new StereoPannerNode(c, { pan: o.pan ?? 0 });
+    const t = c.currentTime + (o.at ?? 0);
+    const s = new OscillatorNode(c, { type: o.type ?? 'sine', frequency: f0 });
+    const g = new GainNode(c, { gain: 0 });
+    const p = new StereoPannerNode(c, { pan: o.pan ?? 0 });
     s.frequency.setValueAtTime(f0, t);
     s.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     this.env(g, t, gain, o.a ?? 0.006, dur);
@@ -275,11 +275,11 @@ export class Sound {
     if (!c || this.live > 40) return;
     gain *= this.lv('vFx');
     if (gain < 1e-3) return;
-    const t = c.currentTime + (o.at ?? 0),
-      s = new AudioBufferSourceNode(c, { buffer: this.white }),
-      f = new BiquadFilterNode(c, { type: o.type ?? 'bandpass', frequency: hz, Q: q }),
-      g = new GainNode(c, { gain: 0 }),
-      p = new StereoPannerNode(c, { pan: o.pan ?? 0 });
+    const t = c.currentTime + (o.at ?? 0);
+    const s = new AudioBufferSourceNode(c, { buffer: this.white });
+    const f = new BiquadFilterNode(c, { type: o.type ?? 'bandpass', frequency: hz, Q: q });
+    const g = new GainNode(c, { gain: 0 });
+    const p = new StereoPannerNode(c, { pan: o.pan ?? 0 });
     if (o.to) {
       f.frequency.setValueAtTime(hz, t);
       f.frequency.exponentialRampToValueAtTime(o.to, t + dur);
@@ -431,11 +431,11 @@ export class Sound {
     }
   }
   private bird(pan: number, far: number) {
-    const g = 0.05 * far,
-      k = Math.random();
+    const g = 0.05 * far;
+    const k = Math.random();
     if (k < 0.32) {
-      const a = rnd(3300, 3900),
-        b = a * 1.28;
+      const a = rnd(3300, 3900);
+      const b = a * 1.28;
       for (let i = 0; i < 6; i++)
         this.tone(i % 2 ? a : b, i % 2 ? a * 0.98 : b * 0.97, 0.09, g, { at: i * 0.13, pan, bus: 'vAmb' });
     } else if (k < 0.6) {
@@ -445,8 +445,8 @@ export class Sound {
     } else if (k < 0.86) {
       let at = 0;
       for (let i = 0; i < 4 + Math.random() * 5; i++) {
-        const f = rnd(2300, 4300),
-          d = rnd(0.06, 0.2);
+        const f = rnd(2300, 4300);
+        const d = rnd(0.06, 0.2);
         this.tone(f, f * rnd(0.75, 1.3), d, g, { at, pan, bus: 'vAmb' });
         at += d + rnd(0.03, 0.1);
       }
@@ -474,9 +474,9 @@ export class Sound {
 
   update(dt: number, g: GameClient | null) {
     const c = this.ctx;
-    if (!c || c.state !== 'running') return;
-    const T = c.currentTime,
-      set = (n: AudioParam, v: number, k = 0.25) => n.setTargetAtTime(v, T, k);
+    if (c?.state !== 'running') return;
+    const T = c.currentTime;
+    const set = (n: AudioParam, v: number, k = 0.25) => n.setTargetAtTime(v, T, k);
     this.t += dt;
     const s = this.menu ? null : g?.self;
     if (!s || !g) {
@@ -494,17 +494,17 @@ export class Sound {
       }
       return;
     }
-    const v = g.pred.view,
-      S = g.scene,
-      inside = S.inside,
-      hornet = s.kind === Kind.hornet,
-      sp = Math.hypot(v.vx, v.vy, v.vz),
-      fly = v.mode === Mode.fly,
-      out = 1 - inside,
-      night = S.at.night,
-      season = S.cal.season,
-      act = s.act,
-      base = hornet ? 98 : 218;
+    const v = g.pred.view;
+    const S = g.scene;
+    const inside = S.inside;
+    const hornet = s.kind === Kind.hornet;
+    const sp = Math.hypot(v.vx, v.vy, v.vz);
+    const fly = v.mode === Mode.fly;
+    const out = 1 - inside;
+    const night = S.at.night;
+    const season = S.cal.season;
+    const act = s.act;
+    const base = hornet ? 98 : 218;
     // kendi kanadı: itki arttıkça tizleşir
     if (fly)
       this.me.set(
@@ -520,23 +520,23 @@ export class Sound {
     else if (v.mode === Mode.held) this.me.set(base * 1.16 + Math.sin(this.t * 23) * 22, 0.05, 0, 1300, 0.02);
     else this.me.set(base * 0.7, 0, 0, 500, 0.05);
     // yakındaki kanatlar: en yakın altı uçan, eşek arısı uzaktan duyulur
-    const yaw = g.input.yaw,
-      l: { id: number; w: number; hz: number; g: number; pan: number; br: number }[] = [];
+    const yaw = g.input.yaw;
+    const l: { id: number; w: number; hz: number; g: number; pan: number; br: number }[] = [];
     for (const [id, o] of g.net.remotes) {
       const p = g.seen(id);
       if (!p || o.net.kind > Kind.queen) continue;
-      const big = o.net.kind === Kind.hornet,
-        wg = o.net.act === Act.waggle;
+      const big = o.net.kind === Kind.hornet;
+      const wg = o.net.act === Act.waggle;
       if (p.mode !== Mode.fly && o.net.act !== Act.fan && !wg && p.mode !== Mode.cling) continue;
-      const x = p.x - v.x,
-        y = p.y - v.y,
-        z = p.z - v.z,
-        d = Math.hypot(x, y, z),
-        R = big ? 190 : 62;
+      const x = p.x - v.x;
+      const y = p.y - v.y;
+      const z = p.z - v.z;
+      const d = Math.hypot(x, y, z);
+      const R = big ? 190 : 62;
       if (d > R) continue;
-      const a = wrapPi(Math.atan2(-x, -z) - yaw),
-        vr = ((p.vx - v.vx) * x + (p.vy - v.vy) * y + (p.vz - v.vz) * z) / (d + 1),
-        fall = (1 - d / R) ** 2 / (1 + d * (big ? 0.016 : 0.07));
+      const a = wrapPi(Math.atan2(-x, -z) - yaw);
+      const vr = ((p.vx - v.vx) * x + (p.vy - v.vy) * y + (p.vz - v.vz) * z) / (d + 1);
+      const fall = (1 - d / R) ** 2 / (1 + d * (big ? 0.016 : 0.07));
       l.push({
         id,
         w: fall * (big ? 3 : 1),
@@ -547,8 +547,8 @@ export class Sound {
       });
     }
     l.sort((a, b) => b.w - a.w);
-    const want = l.slice(0, this.others.length),
-      free: Buzz[] = [];
+    const want = l.slice(0, this.others.length);
+    const free: Buzz[] = [];
     for (const b of this.others) {
       const w = want.findIndex((q) => q.id === b.id);
       if (w >= 0) {
@@ -567,9 +567,9 @@ export class Sound {
       b.set(q.hz, q.g, q.pan, q.br, 0.05);
     }
     // ortam
-    const h = g.world.gate(0),
-      near = clamp(1 - Math.hypot(v.x - h[0], v.y - h[1], v.z - h[2]) / 150),
-      pop = hornet ? 0.4 : 1;
+    const h = g.world.gate(0);
+    const near = clamp(1 - Math.hypot(v.x - h[0], v.y - h[1], v.z - h[2]) / 150);
+    const pop = hornet ? 0.4 : 1;
     set(this.hum.gain, (inside * 0.05 + near * near * 0.022 * out) * pop);
     set(this.hive.g.gain, (inside * 0.1 + near * 0.05 * out) * pop);
     set(this.wet.gain, 0.1 + inside * 0.5);

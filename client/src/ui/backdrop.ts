@@ -1,23 +1,24 @@
 // Açılış ekranı ve Yaşam Kartı için orijinal makro sahne. Modeller oyunla ortaktır; yalnız çizici ayrıdır.
-import { FULL, Program, bindTarget, canvas, fullscreen, gl, target, texture } from '../engine/gl.ts';
-import { FINAL_F, MEADOW_F } from '../bee/shaders.ts';
-import { hoverBones, hoverMatrix } from '../bee/hover.ts';
-import { V3 } from '../engine/math.ts';
-import { BeeRenderer } from '../bee/renderer.ts';
-import { HERO_SHOT, Portrait, drawMeadow, type Shot } from '../bee/portrait.ts';
+
 import type { Crew } from '../bee/crew.ts';
+import { hoverBones, hoverMatrix } from '../bee/hover.ts';
+import { drawMeadow, HERO_SHOT, Portrait, type Shot } from '../bee/portrait.ts';
+import { BeeRenderer } from '../bee/renderer.ts';
+import { FINAL_F, MEADOW_F } from '../bee/shaders.ts';
+import { bindTarget, canvas, FULL, fullscreen, gl, Program, target, texture } from '../engine/gl.ts';
+import { V3 } from '../engine/math.ts';
 import type { Quality } from '../engine/quality.ts';
 
-const HAIRS = 57000,
-  ease = (k: number) => 1 - (1 - k) ** 3;
+const HAIRS = 57000;
+const ease = (k: number) => 1 - (1 - k) ** 3;
 /** Modeller hazırlanırken orijinal sahnenin bulanık çayırı görünür. */
 export function meadowOnly() {
-  const w = (canvas.width = Math.max(2, Math.round(innerWidth * Math.min(devicePixelRatio, 1.5)))),
-    h = (canvas.height = Math.max(2, Math.round(innerHeight * Math.min(devicePixelRatio, 1.5)))),
-    back = target(w, h),
-    none = texture(1, 1, new Uint8Array(4)),
-    m = new Program('meadow', FULL, MEADOW_F),
-    f = new Program('final', FULL, FINAL_F);
+  const w = (canvas.width = Math.max(2, Math.round(innerWidth * Math.min(devicePixelRatio, 1.5))));
+  const h = (canvas.height = Math.max(2, Math.round(innerHeight * Math.min(devicePixelRatio, 1.5))));
+  const back = target(w, h);
+  const none = texture(1, 1, new Uint8Array(4));
+  const m = new Program('meadow', FULL, MEADOW_F);
+  const f = new Program('final', FULL, FINAL_F);
   gl.disable(gl.BLEND);
   drawMeadow(m, back);
   f.set({ a: none, b: back.tex });
@@ -58,8 +59,8 @@ export class Backdrop {
   }
   /** Dikey ekranda arı üst yarıya, metin alt yarıya oturur. */
   private shot(w: number, h: number): Shot {
-    const a = w / h,
-      big = this.species === 1 ? 1.16 : 1;
+    const a = w / h;
+    const big = this.species === 1 ? 1.16 : 1;
     if (a > 1.25) {
       const k = Math.max(0, 1.7778 - a);
       return { ...HERO_SHOT, target: new V3(-1.45 + k * 1.2, 0.17, 0), fov: HERO_SHOT.fov * big * (1 + k * 0.35) };
@@ -73,10 +74,10 @@ export class Backdrop {
     };
   }
   private size() {
-    const k = Math.min(devicePixelRatio, 2) * this.cap,
-      w = innerWidth * k,
-      h = innerHeight * k,
-      m = Math.min(1, (this.q.name === 'high' ? 1440 : this.q.name === 'mid' ? 1080 : 900) / Math.min(w, h));
+    const k = Math.min(devicePixelRatio, 2) * this.cap;
+    const w = innerWidth * k;
+    const h = innerHeight * k;
+    const m = Math.min(1, (this.q.name === 'high' ? 1440 : this.q.name === 'mid' ? 1080 : 900) / Math.min(w, h));
     return [Math.max(2, Math.round(w * m)), Math.max(2, Math.round(h * m))] as const;
   }
   private setup(p: Portrait) {
@@ -105,8 +106,8 @@ export class Backdrop {
     }
     this.setup(this.p);
     this.p.shot = this.shot(w, h);
-    const a = 1 - ease(this.enter),
-      b = this.leave * this.leave;
+    const a = 1 - ease(this.enter);
+    const b = this.leave * this.leave;
     this.p.poser = (t, cam, pose) => {
       hoverBones(t, pose);
       const m = [...(hoverMatrix(t, cam) as ArrayLike<number> as number[])];
@@ -133,8 +134,8 @@ export class Backdrop {
   photo(kind: number, w: number, h: number): HTMLCanvasElement {
     const s = this.species;
     this.species = kind;
-    const p = new Portrait(this.renderer(), w, h, Math.max(2, this.q.msaa)),
-      out = target(w, h, { fmt: gl.RGBA8 });
+    const p = new Portrait(this.renderer(), w, h, Math.max(2, this.q.msaa));
+    const out = target(w, h, { fmt: gl.RGBA8 });
     this.setup(p);
     const tall = h > w;
     p.shot = {
@@ -149,8 +150,8 @@ export class Backdrop {
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
-    const x = c.getContext('2d')!,
-      d = x.createImageData(w, h);
+    const x = c.getContext('2d')!;
+    const d = x.createImageData(w, h);
     for (let y = 0; y < h; y++) d.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
     for (let i = 3; i < d.data.length; i += 4) d.data[i] = 255;
     x.putImageData(d, 0, 0);

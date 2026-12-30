@@ -12,10 +12,10 @@ setTimeout(() => {
   console.log('SÜRE AŞILDI');
   process.exit(2);
 }, 75000).unref();
-const tmp = mkdtempSync(join(tmpdir(), 'colonyte-')),
-  pack = `.play/test-${process.pid}`,
-  port = 20000 + (process.pid % 20000),
-  env = { ...process.env, PLAY_DIR: pack, DB: join(tmp, 'oyun.db'), PORT: `${port},${port + 1}` };
+const tmp = mkdtempSync(join(tmpdir(), 'colonyte-'));
+const pack = `.play/test-${process.pid}`;
+const port = 20000 + (process.pid % 20000);
+const env = { ...process.env, PLAY_DIR: pack, DB: join(tmp, 'oyun.db'), PORT: `${port},${port + 1}` };
 const boss = spawn(process.execPath, ['scripts/play.ts'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
 let log = '';
 boss.stdout.on('data', (d) => {
@@ -30,25 +30,25 @@ process.on('exit', () => {
   for (const d of [tmp, pack]) rmSync(d, { recursive: true, force: true });
 });
 const until = async (f: () => boolean | Promise<boolean>, ms: number, what: string) => {
-    const t = Date.now();
-    while (!(await f())) {
-      if (Date.now() - t > ms) throw new Error(`olmadı: ${what}`);
-      await new Promise((r) => setTimeout(r, 50));
-    }
-    return Date.now() - t;
-  },
-  kid = () =>
-    Number(
-      execFileSync('pgrep', ['-P', String(boss.pid)], { encoding: 'utf8' })
-        .trim()
-        .split('\n')[0],
-    );
+  const t = Date.now();
+  while (!(await f())) {
+    if (Date.now() - t > ms) throw new Error(`olmadı: ${what}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return Date.now() - t;
+};
+const kid = () =>
+  Number(
+    execFileSync('pgrep', ['-P', String(boss.pid)], { encoding: 'utf8' })
+      .trim()
+      .split('\n')[0],
+  );
 await until(() => log.includes('hazır'), 15000, 'sunucu açılmadı');
-const b = await launch(true),
-  p = await (await b.newContext({ viewport: { width: 640, height: 360 }, bypassCSP: true })).newPage(),
-  errs = collectErrors(p),
-  ev = <T>(js: string) => p.evaluate(js) as Promise<T>,
-  online = () => ev<boolean>(`session.status==='online'&&!!game.self&&game.pred.ready`);
+const b = await launch(true);
+const p = await (await b.newContext({ viewport: { width: 640, height: 360 }, bypassCSP: true })).newPage();
+const errs = collectErrors(p);
+const ev = <T>(js: string) => p.evaluate(js) as Promise<T>;
+const online = () => ev<boolean>(`session.status==='online'&&!!game.self&&game.pred.ready`);
 await p.goto(`http://127.0.0.1:${port}/?q=low`);
 await p.waitForFunction('window.ready===true', undefined, { timeout: 25000 });
 await p.fill('#name', 'Kalıcı');
@@ -59,23 +59,23 @@ await p.waitForFunction(`game.self.mode===${Mode.walk}`, undefined, { timeout: 1
 await p.keyboard.up('KeyE');
 await p.waitForTimeout(400);
 const state = () =>
-    ev<{ x: number; y: number; z: number; age: number; token: string }>(
-      `({x:game.self.x,y:game.self.y,z:game.self.z,age:game.self.age,token:session.token})`,
-    ),
-  gap = async (what: string, act: () => void) => {
-    const s = await state(),
-      old = kid();
-    act();
-    await until(async () => !(await online()), 20000, `${what}: bağlantı kesilmedi`);
-    const ms = await until(online, 12000, `${what}: geri dönülmedi`),
-      n = await state(),
-      d = Math.hypot(n.x - s.x, n.y - s.y, n.z - s.z);
-    assert.notEqual(kid(), old);
-    assert.equal(n.token, s.token);
-    assert.ok(n.age >= s.age - 0.02, `yaş ${s.age} → ${n.age}`);
-    console.log(`✔ ${what}: ${(ms / 1000).toFixed(1)} sn sonra döndü, yerinden ${d.toFixed(1)} cm oynadı`);
-    return d;
-  };
+  ev<{ x: number; y: number; z: number; age: number; token: string }>(
+    `({x:game.self.x,y:game.self.y,z:game.self.z,age:game.self.age,token:session.token})`,
+  );
+const gap = async (what: string, act: () => void) => {
+  const s = await state();
+  const old = kid();
+  act();
+  await until(async () => !(await online()), 20000, `${what}: bağlantı kesilmedi`);
+  const ms = await until(online, 12000, `${what}: geri dönülmedi`);
+  const n = await state();
+  const d = Math.hypot(n.x - s.x, n.y - s.y, n.z - s.z);
+  assert.notEqual(kid(), old);
+  assert.equal(n.token, s.token);
+  assert.ok(n.age >= s.age - 0.02, `yaş ${s.age} → ${n.age}`);
+  console.log(`✔ ${what}: ${(ms / 1000).toFixed(1)} sn sonra döndü, yerinden ${d.toFixed(1)} cm oynadı`);
+  return d;
+};
 const r0 = log.match(/sürüm (r-\d+)/)![1]!;
 let out = '';
 const upd = spawn(process.execPath, ['scripts/play.ts', 'update'], { env, stdio: ['ignore', 'pipe', 'inherit'] });

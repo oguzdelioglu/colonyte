@@ -1,8 +1,9 @@
 // Gökyüzü, güneş ve günün saatine göre ışık. Aynı GLSL hem yansıma atlasını hem görünen arka planı üretir.
-import { FULL, Program, gl, drawVerts } from '../engine/gl.ts';
-import { V3, lerp, clamp, smooth } from '../engine/math.ts';
-import { NOISE, FOG } from '../engine/light.ts';
+
 import { sunDir } from '../../../shared/seasons.ts';
+import { drawVerts, FULL, gl, Program } from '../engine/gl.ts';
+import { FOG, NOISE } from '../engine/light.ts';
+import { clamp, lerp, smooth, V3 } from '../engine/math.ts';
 
 export const SKY_GLSL = `
 uniform vec4 uSky[8];/* 0 tepe+bulut 1 ufuk+pus 2 yer 3 güneş yönü+gece 4 güneş rengi 5 uzak ağaç+zaman 6 yakın ağaç 7 ay yönü */
@@ -52,41 +53,41 @@ export interface Atmosphere {
 }
 /** cloud 0..1 kapalılık, wet 0..1 yağış, season: 0 ilkbahar 1 yaz 2 sonbahar 3 kış (kesirli). */
 export function atmosphere(day: number, cloud: number, wet: number, season: number, time: number): Atmosphere {
-  const sun = sunDirection(day),
-    e = sun.y,
-    up = smooth(-0.08, 0.16, e),
-    gold = smooth(-0.1, 0.06, e) * smooth(0.52, 0.1, e),
-    night = 1 - smooth(-0.2, 0.06, e),
-    over = clamp(cloud * 1.15 - 0.35);
-  const autumn = smooth(1.4, 2.2, season) * smooth(3.4, 2.7, season),
-    winter = smooth(2.75, 3.05, season);
+  const sun = sunDirection(day);
+  const e = sun.y;
+  const up = smooth(-0.08, 0.16, e);
+  const gold = smooth(-0.1, 0.06, e) * smooth(0.52, 0.1, e);
+  const night = 1 - smooth(-0.2, 0.06, e);
+  const over = clamp(cloud * 1.15 - 0.35);
+  const autumn = smooth(1.4, 2.2, season) * smooth(3.4, 2.7, season);
+  const winter = smooth(2.75, 3.05, season);
   let sunCol: RGB = mix3([5.4, 4.6, 3.4], [6.0, 3.1, 1.3], gold);
   sunCol = mul3(sunCol, up * lerp(1.1, 0.12, over));
-  let zen: RGB = mix3(mix3([0.2, 0.4, 0.78], [0.24, 0.34, 0.6], gold), [0.38, 0.43, 0.48], over),
-    hor: RGB = mix3(mix3([0.7, 0.8, 0.86], [1.12, 0.76, 0.42], gold), [0.6, 0.63, 0.64], over);
+  let zen: RGB = mix3(mix3([0.2, 0.4, 0.78], [0.24, 0.34, 0.6], gold), [0.38, 0.43, 0.48], over);
+  let hor: RGB = mix3(mix3([0.7, 0.8, 0.86], [1.12, 0.76, 0.42], gold), [0.6, 0.63, 0.64], over);
   const dim = lerp(1, 0.6, over) * lerp(1, 0.8, wet);
   zen = mix3(mul3(zen, dim), [0.017, 0.029, 0.066], night);
   hor = mix3(mul3(hor, dim), [0.046, 0.068, 0.112], night);
   const leaf: RGB =
-      winter > 0
-        ? mix3([0.1, 0.145, 0.04], [0.3, 0.31, 0.32], winter)
-        : mix3([0.1, 0.145, 0.04], [0.22, 0.13, 0.035], autumn),
-    k = lerp(0.1, 1, 1 - night) * dim;
-  const treeFar = mix3(mul3(leaf, k * 1.5), hor, 0.22),
-    treeNear = mul3(leaf, k * 1.05),
-    ground = mul3(leaf, k * 0.95);
-  const moon = new V3(-sun.x * 0.8, Math.max(0.42, -sun.y * 0.9), -sun.z).normalize(),
-    lightDir = night > 0.72 ? moon : sun.y < 0.07 ? new V3(sun.x, 0.07, sun.z).normalize() : sun;
+    winter > 0
+      ? mix3([0.1, 0.145, 0.04], [0.3, 0.31, 0.32], winter)
+      : mix3([0.1, 0.145, 0.04], [0.22, 0.13, 0.035], autumn);
+  const k = lerp(0.1, 1, 1 - night) * dim;
+  const treeFar = mix3(mul3(leaf, k * 1.5), hor, 0.22);
+  const treeNear = mul3(leaf, k * 1.05);
+  const ground = mul3(leaf, k * 0.95);
+  const moon = new V3(-sun.x * 0.8, Math.max(0.42, -sun.y * 0.9), -sun.z).normalize();
+  const lightDir = night > 0.72 ? moon : sun.y < 0.07 ? new V3(sun.x, 0.07, sun.z).normalize() : sun;
   if (night > 0.72) sunCol = mul3([0.42, 0.58, 0.9], smooth(0.72, 1, night) * lerp(1, 0.3, over));
   else if (night > 0.45) sunCol = mul3(sunCol, smooth(0.72, 0.45, night));
-  const K = 0.6,
-    amb: RGB = [
-      (zen[0] * 0.55 + hor[0] * 0.38 + ground[0] * 0.3) * K,
-      (zen[1] * 0.55 + hor[1] * 0.38 + ground[1] * 0.3) * K,
-      (zen[2] * 0.55 + hor[2] * 0.34 + ground[2] * 0.2) * K,
-    ];
-  const fog = mul3(mix3(mix3(hor, [hor[0] * 0.7, hor[1] * 0.84, hor[2] * 0.8], 0.7), treeFar, 0.3), 0.86),
-    sky = new Float32Array(32);
+  const K = 0.6;
+  const amb: RGB = [
+    (zen[0] * 0.55 + hor[0] * 0.38 + ground[0] * 0.3) * K,
+    (zen[1] * 0.55 + hor[1] * 0.38 + ground[1] * 0.3) * K,
+    (zen[2] * 0.55 + hor[2] * 0.34 + ground[2] * 0.2) * K,
+  ];
+  const fog = mul3(mix3(mix3(hor, [hor[0] * 0.7, hor[1] * 0.84, hor[2] * 0.8], 0.7), treeFar, 0.3), 0.86);
+  const sky = new Float32Array(32);
   sky.set([...zen, clamp(cloud)], 0);
   sky.set([...hor, wet], 4);
   sky.set([...ground, 0], 8);

@@ -1,16 +1,17 @@
 // Testler için sahte soket ve hızlandırılmış dünya yardımcıları.
-import { Game, type GameOptions } from '../../server/game.ts';
-import { Client } from '../../server/client.ts';
+
 import { Brain, type Role } from '../../server/bots.ts';
+import { Client } from '../../server/client.ts';
 import type { Ent } from '../../server/ent.ts';
-import type { NetInput } from '../../shared/protocol.ts';
+import { Game, type GameOptions } from '../../server/game.ts';
 import { AUTUMN_S, Btn, DAY_S, DT, SPRING_S, SUMMER_S, WINTER_S } from '../../shared/constants.ts';
+import type { NetInput } from '../../shared/protocol.ts';
 
 /** Mevsim (0..4) ve gün saati (0..1) için epoch saniyesi. */
 export function epochFor(season: number, day: number) {
-  const len = [SPRING_S, SUMMER_S, AUTUMN_S, WINTER_S],
-    start = [WINTER_S, WINTER_S + SPRING_S, WINTER_S + SPRING_S + SUMMER_S, 0],
-    s = Math.floor(season);
+  const len = [SPRING_S, SUMMER_S, AUTUMN_S, WINTER_S];
+  const start = [WINTER_S, WINTER_S + SPRING_S, WINTER_S + SPRING_S + SUMMER_S, 0];
+  const s = Math.floor(season);
   let t = 7200 + 14400 * 1000 + start[s]! + (season - s) * len[s]!;
   t += ((((day - ((t / DAY_S) % 1)) % 1) + 1) % 1) * DAY_S;
   return t;
@@ -78,7 +79,7 @@ export class Player {
   /** Bir tiklik girdi: özdevinim ya da elle ayarlanan girdi. */
   feed(tick: number) {
     const e = this.c.ent;
-    if (!e || !e.alive) return;
+    if (!e?.alive) return;
     if (this.brain) {
       const real = e.input;
       e.input = { seq: 0, ...this.input };

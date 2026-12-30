@@ -1,25 +1,25 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import {
-  Reader,
-  Writer,
+  type NetEnt,
   octDec,
   octEnc,
   packLook,
   posD,
   posQ,
   quantInput,
+  Reader,
   readEnt,
   readInput,
   readSelf,
   rle,
+  type SelfState,
   unpackLook,
   unrle,
+  Writer,
   writeEnt,
   writeInput,
   writeSelf,
-  type NetEnt,
-  type SelfState,
 } from '../../shared/protocol.ts';
 import { Rng } from '../../shared/rng.ts';
 
@@ -27,15 +27,15 @@ test('girdi gidiş-dönüşte birebir korunur (öngörü ile sunucu aynı değer
   const r = new Rng(1);
   for (let k = 0; k < 500; k++) {
     const i = quantInput({
-        seq: r.int(65536),
-        wx: r.range(-1, 1),
-        wy: r.range(-1, 1),
-        wz: r.range(-1, 1),
-        yaw: r.range(-3.14, 3.14),
-        pitch: r.range(-1.5, 1.5),
-        btn: r.int(512),
-      }),
-      w = new Writer();
+      seq: r.int(65536),
+      wx: r.range(-1, 1),
+      wy: r.range(-1, 1),
+      wz: r.range(-1, 1),
+      yaw: r.range(-3.14, 3.14),
+      pitch: r.range(-1.5, 1.5),
+      btn: r.int(512),
+    });
+    const w = new Writer();
     writeInput(w, i);
     assert.equal(w.n, 12);
     const q = new Reader(w.done());
@@ -45,8 +45,8 @@ test('girdi gidiş-dönüşte birebir korunur (öngörü ile sunucu aynı değer
 });
 
 test('varlık fark kodlaması hatayı biriktirmez', () => {
-  const r = new Rng(4),
-    known = new Map<number, NetEnt>();
+  const r = new Rng(4);
+  const known = new Map<number, NetEnt>();
   let base: NetEnt | undefined;
   const e: NetEnt = {
     id: 7,
@@ -80,8 +80,8 @@ test('varlık fark kodlaması hatayı biriktirmez', () => {
     e.o0 = r.int(256);
     if (e.mode === 0) e.o1 = e.o2 = 0;
     e.look = packLook(r.next(), r.int(9), r.next(), 0.5, 0, 0, 0, 0);
-    const w = new Writer(),
-      wrote = writeEnt(w, e, base);
+    const w = new Writer();
+    const wrote = writeEnt(w, e, base);
     bytes += w.n;
     if (!base) base = { ...e };
     if (!wrote) continue;
@@ -96,25 +96,25 @@ test('varlık fark kodlaması hatayı biriktirmez', () => {
 });
 test('bilinmeyen varlık paketi akışı bozmaz', () => {
   const e: NetEnt = {
-      id: 9,
-      kind: 0,
-      name: 'x',
-      look2: 0,
-      px: 5,
-      py: 5,
-      pz: 5,
-      mode: 1,
-      act: 0,
-      actAge: 0,
-      o0: 1,
-      o1: 2,
-      o2: 3,
-      look: 9,
-      hp: 1,
-      flags: 0,
-    },
-    b = { ...e, px: 1, look: 0 },
-    w = new Writer();
+    id: 9,
+    kind: 0,
+    name: 'x',
+    look2: 0,
+    px: 5,
+    py: 5,
+    pz: 5,
+    mode: 1,
+    act: 0,
+    actAge: 0,
+    o0: 1,
+    o1: 2,
+    o2: 3,
+    look: 9,
+    hp: 1,
+    flags: 0,
+  };
+  const b = { ...e, px: 1, look: 0 };
+  const w = new Writer();
   writeEnt(w, e, b);
   w.u8(42);
   const r = new Reader(w.done());
@@ -123,49 +123,49 @@ test('bilinmeyen varlık paketi akışı bozmaz', () => {
 });
 test('kendi durumun gidiş-dönüşü', () => {
   const s = {
-      ack: 9,
-      id: 3,
-      kind: 1,
-      mode: 1,
-      act: 2,
-      actAge: 1,
-      x: 1.5,
-      y: -2.25,
-      z: 900.125,
-      vx: 1,
-      vy: 2,
-      vz: 3,
-      nx: 0,
-      ny: 1,
-      nz: 0,
-      hx: 1,
-      hy: 0,
-      hz: 0,
-      air: 0.5,
-      swim: 0,
-      speed: 1,
-      windX: -3.25,
-      windZ: 2,
-      flags: 5,
-      energy: 80,
-      heat: 35.25,
-      hp: 100,
-      wear: 0.5,
-      nectar: 1,
-      pollen: 0,
-      pollenSp: 4,
-      water: 0,
-      resin: 0,
-      wax: 0,
-      jelly: 0,
-      wet: 0,
-      age: 12.345,
-      hint: 3,
-      hintRef: 700,
-      prog: 0.5,
-      meter: 0,
-    } as SelfState,
-    w = new Writer();
+    ack: 9,
+    id: 3,
+    kind: 1,
+    mode: 1,
+    act: 2,
+    actAge: 1,
+    x: 1.5,
+    y: -2.25,
+    z: 900.125,
+    vx: 1,
+    vy: 2,
+    vz: 3,
+    nx: 0,
+    ny: 1,
+    nz: 0,
+    hx: 1,
+    hy: 0,
+    hz: 0,
+    air: 0.5,
+    swim: 0,
+    speed: 1,
+    windX: -3.25,
+    windZ: 2,
+    flags: 5,
+    energy: 80,
+    heat: 35.25,
+    hp: 100,
+    wear: 0.5,
+    nectar: 1,
+    pollen: 0,
+    pollenSp: 4,
+    water: 0,
+    resin: 0,
+    wax: 0,
+    jelly: 0,
+    wet: 0,
+    age: 12.345,
+    hint: 3,
+    hintRef: 700,
+    prog: 0.5,
+    meter: 0,
+  } as SelfState;
+  const w = new Writer();
   writeSelf(w, s);
   const o = readSelf(new Reader(w.done()));
   for (const k in s) assert.ok(Math.abs((o as any)[k] - (s as any)[k]) < 0.01, k);
@@ -182,8 +182,8 @@ test('görünüm, normal ve RLE', () => {
     [0.6, -0.8, 0],
     [-0.3, 0.2, 0.93],
   ] as const) {
-    const d = octDec(...octEnc(v[0], v[1], v[2])),
-      n = Math.hypot(v[0], v[1], v[2]);
+    const d = octDec(...octEnc(v[0], v[1], v[2]));
+    const n = Math.hypot(v[0], v[1], v[2]);
     assert.ok(d[0] * v[0] + d[1] * v[1] + d[2] * v[2] > n * 0.999);
   }
   const a = new Uint8Array(28800);

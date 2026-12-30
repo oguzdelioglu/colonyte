@@ -1,6 +1,6 @@
 // Duyuru sahnesi: biten görev, yeni görev, acil görev, ilk kez görülen düşman, yeni ustalık düzeyi.
 // Sırayla gösterilir, üst üste binmez. Yeni görev küçülerek görev kartına uçar: göz nereye bakacağını öğrenir.
-import { HEX, h, svg, type IconName } from './dom.ts';
+import { HEX, h, type IconName, svg } from './dom.ts';
 import { calm } from './store.ts';
 
 export type FestKind = 'done' | 'duty' | 'urgent' | 'enemy' | 'level' | 'event';
@@ -43,15 +43,15 @@ export class FestStage {
     this.onBusy(false);
   }
   private open(f: Fest) {
-    const e = (this.el = h('div', `fest f-${f.kind}`)),
-      big = f.kind === 'done' || f.kind === 'level' || (f.kind === 'event' && f.icon === 'star');
+    const e = (this.el = h('div', `fest f-${f.kind}`));
+    const big = f.kind === 'done' || f.kind === 'level' || (f.kind === 'event' && f.icon === 'star');
     e.innerHTML = `<div class="fh"><svg class="h" viewBox="0 0 52 60" aria-hidden="true"><path class="g" d="${HEX}"/><path class="f" d="${HEX}"/>${f.kind === 'done' ? '<path class="ck" pathLength="1" d="M15.500 31 23 38.500 37 22.500"/>' : ''}</svg>${f.kind === 'done' ? '' : svg(f.icon)}</div><div class="ft"><small></small><h2></h2><p>${f.sub}</p></div>`;
     e.querySelector('small')!.textContent = f.small;
     e.querySelector('h2')!.textContent = f.title;
     if (big && !calm())
       for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2 + Math.random() * 0.3,
-          d = 70 + Math.random() * 90;
+        const a = (i / 18) * Math.PI * 2 + Math.random() * 0.3;
+        const d = 70 + Math.random() * 90;
         e.firstElementChild!.append(
           h('i', 'cf', {
             style: `--x:${(Math.cos(a) * d * 1.35).toFixed(0)}px;--y:${(Math.sin(a) * d - 26).toFixed(0)}px;--r:${Math.round(Math.random() * 540 - 270)}deg;--s:${(7 + Math.random() * 8).toFixed(1)}px;--k:${HUES[i % HUES.length]};--l:${(0.8 + Math.random() * 0.6).toFixed(2)}s`,
@@ -65,15 +65,15 @@ export class FestStage {
     this.onShow(f);
   }
   private shut() {
-    const e = this.el,
-      f = this.cur;
+    const e = this.el;
+    const f = this.cur;
     this.cur = null;
     this.el = null;
     if (!e || !f) return;
     const to = f.to?.();
     if (to && !calm()) {
-      const r = e.getBoundingClientRect(),
-        k = Math.max(0.2, Math.min(1, to.width / Math.max(1, r.width)));
+      const r = e.getBoundingClientRect();
+      const k = Math.max(0.2, Math.min(1, to.width / Math.max(1, r.width)));
       e.animate(
         [
           { transform: 'none', opacity: 1 },

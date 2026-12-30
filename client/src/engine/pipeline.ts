@@ -1,22 +1,23 @@
 // Oyunun kare hattı: gölge kademeleri → HDR sahne (MSAA) → alan derinliği → bloom → renk.
+
+import { TONE } from '../bee/shaders.ts';
+import type { Atmosphere } from '../world/sky.ts';
 import {
-  gl,
-  Program,
-  target,
   bindTarget,
-  fullscreen,
-  resolveTarget,
-  frame,
-  texture,
-  FULL,
   canvas,
   editTex,
+  FULL,
+  frame,
+  fullscreen,
+  gl,
+  Program,
+  resolveTarget,
   type Target,
+  target,
+  texture,
 } from './gl.ts';
-import { V3, mul, lookMat, ortho, perspective, invert, clamp, type Mat4 } from './math.ts';
-import { TONE } from '../bee/shaders.ts';
+import { clamp, invert, lookMat, type Mat4, mul, ortho, perspective, V3 } from './math.ts';
 import type { Quality } from './quality.ts';
-import type { Atmosphere } from '../world/sky.ts';
 
 export class Camera {
   pos = new V3();
@@ -36,13 +37,13 @@ export class Camera {
     this.view = lookMat(new V3(), this.fwd, this.up);
     this.proj = perspective(this.fov, this.aspect, this.near, this.far);
     this.vp = mul(this.proj, this.view);
-    const m = this.vp,
-      p = this.pl;
+    const m = this.vp;
+    const p = this.pl;
     for (let i = 0; i < 6; i++) {
-      const s = i & 1 ? -1 : 1,
-        r = i >> 1,
-        a = [0, 1, 2, 3].map((k) => m[k * 4 + 3]! + s * m[k * 4 + r]!),
-        l = 1 / Math.hypot(a[0]!, a[1]!, a[2]!);
+      const s = i & 1 ? -1 : 1;
+      const r = i >> 1;
+      const a = [0, 1, 2, 3].map((k) => m[k * 4 + 3]! + s * m[k * 4 + r]!);
+      const l = 1 / Math.hypot(a[0]!, a[1]!, a[2]!);
       for (let k = 0; k < 4; k++) p[i * 4 + k] = a[k]! * l;
     }
   }
@@ -57,18 +58,18 @@ export class Camera {
   }
   /** Ekran koordinatından (u: 0..1) dünya yönüne 3x3 matris. */
   rays(): number[] {
-    const t = Math.tan(this.fov / 2),
-      v = this.view,
-      ax = t * this.aspect;
+    const t = Math.tan(this.fov / 2);
+    const v = this.view;
+    const ax = t * this.aspect;
     return [v[0]! * ax, v[4]! * ax, v[8]! * ax, v[1]! * t, v[5]! * t, v[9]! * t, -v[2]!, -v[6]!, -v[10]!];
   }
   /** Dünya noktasını piksele izdüşürür; arkadaysa null. */
   project(x: number, y: number, z: number, w: number, h: number): [number, number, number] | null {
-    const m = this.vp,
-      a = x - this.pos.x,
-      b = y - this.pos.y,
-      c = z - this.pos.z,
-      W = m[3]! * a + m[7]! * b + m[11]! * c + m[15]!;
+    const m = this.vp;
+    const a = x - this.pos.x;
+    const b = y - this.pos.y;
+    const c = z - this.pos.z;
+    const W = m[3]! * a + m[7]! * b + m[11]! * c + m[15]!;
     if (W <= 0.01) return null;
     return [
       (((m[0]! * a + m[4]! * b + m[8]! * c + m[12]!) / W) * 0.5 + 0.5) * w,
@@ -153,8 +154,8 @@ export class Pipeline {
     this.makeShadow();
   }
   private makeShadow() {
-    const n = this.q.cascades,
-      s = this.q.shadow;
+    const n = this.q.cascades;
+    const s = this.q.shadow;
     if (this.shadowTex) {
       gl.deleteTexture(this.shadowTex);
       gl.deleteFramebuffer(this.shadowFbo);
@@ -197,8 +198,8 @@ export class Pipeline {
     this.shaftT?.free();
     this.bloom.forEach((b) => b.free());
     this.hdr = target(w, h, { samples: this.q.msaa, depth: 'texture', filter: 'linear' });
-    const hw = Math.max(1, w >> 1),
-      hh = Math.max(1, h >> 1);
+    const hw = Math.max(1, w >> 1);
+    const hh = Math.max(1, h >> 1);
     this.half = target(hw, hh, { filter: 'linear' });
     this.dofT = this.q.dof ? target(hw, hh, { filter: 'linear' }) : null;
     this.shaftT = target(Math.max(1, w >> 2), Math.max(1, h >> 2), { fmt: gl.R16F, filter: 'linear' });
@@ -211,8 +212,8 @@ export class Pipeline {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.hdr.depth!, 0);
     }
     this.bloom = [];
-    let bw = hw,
-      bh = hh;
+    let bw = hw;
+    let bh = hh;
     for (let i = 0; i < 5; i++) {
       bw = Math.max(1, bw >> 1);
       bh = Math.max(1, bh >> 1);
@@ -231,30 +232,30 @@ export class Pipeline {
   ) {
     cam.aspect = this.w / this.h;
     cam.update();
-    const expo = at.exposure * (fx.light ?? 1),
-      n = this.q.cascades,
-      size = this.q.shadow,
-      L = at.light,
-      split = [0, 0, 0, n];
+    const expo = at.exposure * (fx.light ?? 1);
+    const n = this.q.cascades;
+    const size = this.q.shadow;
+    const L = at.light;
+    const split = [0, 0, 0, n];
     // ---- gölge kademeleri: odak çevresinde, teksele oturtulmuş küreler ----
-    const right = new V3().crossVectors(new V3(0, 1, 0), L).normalize(),
-      up = new V3().crossVectors(L, right);
+    const right = new V3().crossVectors(new V3(0, 1, 0), L).normalize();
+    const up = new V3().crossVectors(L, right);
     const outside = fx.interior < 0.999;
     for (let i = 0; i < n; i++) {
-      const R = this.radii[n === 1 ? 1 : i]! * (n === 1 ? 0.7 : 1),
-        tex = (2 * R) / size,
-        c = focus.clone().addScaled(cam.fwd, i ? R * 0.55 : 0),
-        a = Math.round(c.dot(right) / tex) * tex,
-        b = Math.round(c.dot(up) / tex) * tex,
-        d = c.dot(L);
+      const R = this.radii[n === 1 ? 1 : i]! * (n === 1 ? 0.7 : 1);
+      const tex = (2 * R) / size;
+      const c = focus.clone().addScaled(cam.fwd, i ? R * 0.55 : 0);
+      const a = Math.round(c.dot(right) / tex) * tex;
+      const b = Math.round(c.dot(up) / tex) * tex;
+      const d = c.dot(L);
       split[i] = tex;
       const center = right.clone().scale(a).addScaled(up, b).addScaled(L, d);
       this.anchors[i]!.copy(center);
-      const depth = R * 2 + 220,
-        eye = center
-          .clone()
-          .sub(cam.pos)
-          .addScaled(L, depth * 0.5);
+      const depth = R * 2 + 220;
+      const eye = center
+        .clone()
+        .sub(cam.pos)
+        .addScaled(L, depth * 0.5);
       const m = mul(ortho(-R, R, R, -R, 0, depth), lookMat(eye, L.clone().scale(-1), up));
       this.lightMats[i] = m;
       frame.set('uShadow', mul([0.5 / n, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, (i + 0.5) / n, 0.5, 0.5, 1], m), i * 16);

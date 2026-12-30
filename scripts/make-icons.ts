@@ -7,8 +7,8 @@ setTimeout(() => {
   console.log('SÜRE AŞILDI');
   process.exit(2);
 }, 50000).unref();
-const [S, b] = await Promise.all([stage(), launch()]),
-  p = await b.newPage({ viewport: { width: 1200, height: 630 } });
+const [S, b] = await Promise.all([stage(), launch()]);
+const p = await b.newPage({ viewport: { width: 1200, height: 630 } });
 await p.goto(`${S.url}/?manual&q=high`);
 await p.waitForFunction('window.ready===true', undefined, { timeout: 30000 });
 const out =
@@ -23,8 +23,8 @@ R[180]=icon(180,.43);R[192]=icon(192,.43);R[512]=icon(512,.43);R.maskable=icon(5
   >;
 mkdirSync('client/public/icons', { recursive: true });
 for (const [k, v] of Object.entries(out)) {
-  const d = Buffer.from(v.split(',')[1]!, 'base64'),
-    f = k === 'og' ? 'client/public/og.jpg' : `client/public/icons/${k}.png`;
+  const d = Buffer.from(v.split(',')[1]!, 'base64');
+  const f = k === 'og' ? 'client/public/og.jpg' : `client/public/icons/${k}.png`;
   writeFileSync(f, d);
   console.log(f, `${(d.length / 1024).toFixed(0)} KB`);
 }

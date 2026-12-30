@@ -1,8 +1,8 @@
 // Yerel ağda paylaşım: kimler içeri alınır, oyuna hangi adreslerden girilir.
 import { networkInterfaces } from 'node:os';
 
-const bare = (ip: string) => ip.replace(/^::ffff:/i, '').replace(/%.*$/, ''),
-  part = (ip: string) => bare(ip).split('.').map(Number) as [number, number];
+const bare = (ip: string) => ip.replace(/^::ffff:/i, '').replace(/%.*$/, '');
+const part = (ip: string) => bare(ip).split('.').map(Number) as [number, number];
 export const isLoopback = (ip: string) => {
   const a = bare(ip);
   return a.startsWith('127.') || a === '::1';

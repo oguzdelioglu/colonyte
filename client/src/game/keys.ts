@@ -1,7 +1,7 @@
 // Tuş düzeni: her işin bir ana tuşu (ayarlardan değişir) ve varsa yedekleri. Göstergelerdeki tuş kutuları da buradan okur.
 import { Btn } from '../../../shared/constants.ts';
-import { change, settings } from '../ui/store.ts';
 import { t } from '../i18n/index.ts';
+import { change, settings } from '../ui/store.ts';
 
 export type Action =
   | 'fwd'
@@ -60,8 +60,8 @@ export const BITS: Partial<Record<Action, number>> = {
 };
 /** Başka işe verilemeyen tuşlar: mola, işaret çarkı ve seçim rakamları. */
 const FIXED = /^(Escape|Digit[1-6]|F\d+|Meta.*|ContextMenu)$/;
-let table = new Map<string, Action>(),
-  mark = '';
+let table = new Map<string, Action>();
+let mark = '';
 export const primary = (a: Action): string => settings.keys[a] ?? DEFAULTS[a][0]!;
 function build() {
   const s = JSON.stringify(settings.keys);
@@ -78,9 +78,9 @@ export const actionOf = (code: string): Action | undefined => build().get(code);
 /** Tuşu işe bağlar. Tuş başka bir işteyse iki iş tuşlarını değiş tokuş eder. */
 export function bind(a: Action, code: string): boolean {
   if (FIXED.test(code)) return false;
-  const old = primary(a),
-    keys = { ...settings.keys },
-    other = ACTIONS.find((x) => x !== a && primary(x) === code);
+  const old = primary(a);
+  const keys = { ...settings.keys };
+  const other = ACTIONS.find((x) => x !== a && primary(x) === code);
   if (other) keys[other] = old;
   keys[a] = code;
   for (const k of ACTIONS) if (keys[k] === DEFAULTS[k][0]) delete keys[k];

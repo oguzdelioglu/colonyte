@@ -7,11 +7,11 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { relative, resolve, isAbsolute } from 'node:path';
+import { isAbsolute, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
-const root = resolve(import.meta.dirname, '..'),
-  registryPath = resolve(root, 'legal/registry.json');
+const root = resolve(import.meta.dirname, '..');
+const registryPath = resolve(root, 'legal/registry.json');
 const cla = await import(new URL('../.github/scripts/cla.mjs', import.meta.url).href);
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
@@ -31,8 +31,8 @@ const need = (k: string): string => o[k] || fail(`--${k} is required`);
 const run = (cmd: string, args: string[]) =>
   execFileSync(cmd, args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
 const text = (f: string) => readFileSync(resolve(root, f), 'utf8');
-const config = JSON.parse(text('legal/config.json')),
-  registry = JSON.parse(text('legal/registry.json'));
+const config = JSON.parse(text('legal/config.json'));
+const registry = JSON.parse(text('legal/registry.json'));
 
 const repoName = () =>
   o.repo ?? run('gh', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']).trim();
@@ -40,28 +40,28 @@ const list = (path: string): any[] => JSON.parse(run('gh', ['api', '--paginate',
 function pull() {
   const n = Number(need('pr'));
   if (!Number.isInteger(n) || n < 1) fail('--pr must be a number');
-  const repo = repoName(),
-    pr = JSON.parse(run('gh', ['api', `repos/${repo}/pulls/${n}`]));
-  const files = list(`repos/${repo}/pulls/${n}/files?per_page=100`),
-    commits = list(`repos/${repo}/pulls/${n}/commits?per_page=100`);
+  const repo = repoName();
+  const pr = JSON.parse(run('gh', ['api', `repos/${repo}/pulls/${n}`]));
+  const files = list(`repos/${repo}/pulls/${n}/files?per_page=100`);
+  const commits = list(`repos/${repo}/pulls/${n}/commits?per_page=100`);
   if (files.length !== pr.changed_files) fail('GitHub returned an incomplete file list; split the pull request');
   const changes = cla.fromApi(files);
   return { repo, pr, commits, changes, hash: cla.patchHash(changes) as string };
 }
 /** İmzalı belgenin özeti; belge deponun içindeyse durur. */
 function documentHash() {
-  const f = realpathSync(resolve(need('document'))),
-    rel = relative(realpathSync(root), f);
+  const f = realpathSync(resolve(need('document')));
+  const rel = relative(realpathSync(root), f);
   if (!rel.startsWith('..') && !isAbsolute(rel)) fail('the signed document is inside the repository; keep it outside');
-  return 'sha256:' + createHash('sha256').update(readFileSync(f)).digest('hex');
+  return `sha256:${createHash('sha256').update(readFileSync(f)).digest('hex')}`;
 }
 function common() {
   const left = Object.keys(config.placeholders).filter(
     (p) => text('CLA.md').includes(p) || text('LICENSE').includes(p),
   );
   if (left.length) fail(`fill in the placeholders in LICENSE and CLA.md first: ${left.join(', ')}`);
-  const signedOn = need('signed-on'),
-    method = need('method');
+  const signedOn = need('signed-on');
+  const method = need('method');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(signedOn) || Number.isNaN(Date.parse(signedOn)))
     fail('--signed-on must be YYYY-MM-DD');
   if (!cla.METHODS.includes(method)) fail(`--method must be one of: ${cla.METHODS.join(', ')}`);
@@ -72,12 +72,12 @@ function common() {
     recordedBy: run('gh', ['api', 'user', '--jq', '.login']).trim(),
   };
 }
-const save = () => writeFileSync(registryPath, JSON.stringify(registry, null, 2) + '\n');
+const save = () => writeFileSync(registryPath, `${JSON.stringify(registry, null, 2)}\n`);
 
 switch (positionals[0]) {
   case 'schedule': {
-    const { repo, pr, commits, changes, hash } = pull(),
-      who = cla.people(pr, commits);
+    const { repo, pr, commits, changes, hash } = pull();
+    const who = cla.people(pr, commits);
     const users = who.list.filter((u: any) =>
       o.login ? u.login.toLowerCase() === o.login.toLowerCase() : !cla.allowed(u, config),
     );
@@ -87,8 +87,8 @@ switch (positionals[0]) {
     break;
   }
   case 'agreement': {
-    const login = need('login'),
-      u = JSON.parse(run('gh', ['api', `users/${encodeURIComponent(login)}`]));
+    const login = need('login');
+    const u = JSON.parse(run('gh', ['api', `users/${encodeURIComponent(login)}`]));
     if (registry.agreements.some((a: any) => a.githubId === u.id && a.claVersion === config.claVersion))
       fail(`${u.login} already has a record for CLA ${config.claVersion}`);
     registry.agreements.push({ login: u.login, githubId: u.id, claVersion: config.claVersion, ...common() });
@@ -97,13 +97,13 @@ switch (positionals[0]) {
     break;
   }
   case 'assignment': {
-    const login = need('login'),
-      head = need('head'),
-      rights = need('rights')
-        .split(',')
-        .map((r) => r.trim()),
-      c = common(),
-      { pr, commits, changes, hash } = pull();
+    const login = need('login');
+    const head = need('head');
+    const rights = need('rights')
+      .split(',')
+      .map((r) => r.trim());
+    const c = common();
+    const { pr, commits, changes, hash } = pull();
     const user =
       cla.people(pr, commits).list.find((u: any) => u.login.toLowerCase() === login.toLowerCase()) ??
       fail(`${login} is not an author in this pull request`);
@@ -130,8 +130,8 @@ switch (positionals[0]) {
     break;
   }
   case 'hash': {
-    const head = need('head'),
-      base = run('git', ['merge-base', need('base'), head]).trim();
+    const head = need('head');
+    const base = run('git', ['merge-base', need('base'), head]).trim();
     const changes = cla.fromGit(run('git', ['diff', '--raw', '-z', '--no-renames', '--no-abbrev', base, head]));
     for (const c of changes) console.log(`${c.op} ${cla.plainPath(c.path)}`);
     console.log(cla.patchHash(changes));

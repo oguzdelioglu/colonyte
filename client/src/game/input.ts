@@ -2,12 +2,12 @@
 import { Btn } from '../../../shared/constants.ts';
 import { clamp, wrapPi } from '../engine/math.ts';
 import { settings } from '../ui/store.ts';
-import { BITS, actionOf, type Action } from './keys.ts';
+import { type Action, actionOf, BITS } from './keys.ts';
 
 /** Çubuk: ölü bölgeden sonra sıfırdan başlar, uca doğru hızlanır. */
 const curve = (v: number, pow = 1) => {
   const a = Math.abs(v);
-  return a < 0.14 ? 0 : Math.sign(v) * Math.pow((a - 0.14) / 0.86, pow);
+  return a < 0.14 ? 0 : Math.sign(v) * ((a - 0.14) / 0.86) ** pow;
 };
 /** Pencerenin kenar şeridinde -1..1, ortada 0. */
 const band = (v: number) => (v < 0.1 ? -(0.1 - v) * 10 : v > 0.9 ? (v - 0.9) * 10 : 0);
@@ -113,8 +113,8 @@ export class Input {
     // Kilit yoksa (tarayıcı izin vermediyse) basılı tutup sürükleyerek bakılır.
     d.addEventListener('mousemove', (e) => {
       if (!this.enabled || this.touch || !(this.locked || this.drag || this.free)) return;
-      const x = e.movementX,
-        y = e.movementY;
+      const x = e.movementX;
+      const y = e.movementY;
       if (this.free && !this.locked) this.edge = [band(e.clientX / innerWidth), band(e.clientY / innerHeight)];
       if (this.capture) {
         this.capture(x, y);
@@ -127,9 +127,9 @@ export class Input {
       (e) => {
         if (!this.enabled) return;
         e.preventDefault();
-        const d = clamp(e.deltaY * (e.deltaMode ? 33 : 1), -120, 120),
-          w = this.wheel,
-          now = performance.now() / 1000;
+        const d = clamp(e.deltaY * (e.deltaMode ? 33 : 1), -120, 120);
+        const w = this.wheel;
+        const now = performance.now() / 1000;
         if (!e.ctrlKey) {
           /* dokunmatik yüzeyde bakarken kayan parmak kamerayı oynatmasın: küçük adımlar birikince sayılır */ if (
             now - w.t > 0.3 ||
@@ -168,13 +168,13 @@ export class Input {
       'touchmove',
       (e) => {
         e.preventDefault();
-        const { look: a, pinch: b } = this,
-          two = a.id >= 0 && b.id >= 0,
-          gap = Math.hypot(a.x - b.x, a.y - b.y);
+        const { look: a, pinch: b } = this;
+        const two = a.id >= 0 && b.id >= 0;
+        const gap = Math.hypot(a.x - b.x, a.y - b.y);
         for (const t of e.changedTouches) {
           if (t.identifier === this.stick.id) {
-            let x = (t.clientX - this.stick.ox) / 56,
-              y = (t.clientY - this.stick.oy) / 56;
+            let x = (t.clientX - this.stick.ox) / 56;
+            let y = (t.clientY - this.stick.oy) / 56;
             const l = Math.hypot(x, y);
             if (l > 1) {
               x /= l;
@@ -275,19 +275,19 @@ export class Input {
     if (document.pointerLockElement) document.exitPointerLock();
   }
   private turn(x: number, y: number, k = 1) {
-    const S = settings,
-      s = S.sens * k;
+    const S = settings;
+    const s = S.sens * k;
     this.yaw = wrapPi(this.yaw - x * s * (S.invertX ? -1 : 1));
     this.pitch = clamp(this.pitch - y * s * S.sensY * (S.invert ? -1 : 1), -1.5, 1.45);
     this.idle = this.lookT = 0;
   }
   private pad(dt: number) {
-    const p = navigator.getGamepads?.().find((g) => g && g.connected && g.mapping === 'standard');
+    const p = navigator.getGamepads?.().find((g) => g?.connected && g.mapping === 'standard');
     this.padBtn = 0;
     if (!p) return null;
-    const b = (i: number) => p.buttons[i]?.pressed,
-      x = curve(p.axes[2]!, 1.7),
-      y = curve(p.axes[3]!, 1.7);
+    const b = (i: number) => p.buttons[i]?.pressed;
+    const x = curve(p.axes[2]!, 1.7);
+    const y = curve(p.axes[3]!, 1.7);
     if (x || y) this.turn(x * dt * 3.6, y * dt * 2.4, settings.sensP);
     const z = !!b(11);
     if (z && !this.zoomed) this.onZoom(0);
@@ -312,9 +312,9 @@ export class Input {
       this.fwd = this.right = this.btn = 0;
       return;
     }
-    let f = 0,
-      r = 0,
-      b = this.touchBtn;
+    let f = 0;
+    let r = 0;
+    let b = this.touchBtn;
     for (const c of this.keys) {
       const a = actionOf(c);
       if (!a) continue;

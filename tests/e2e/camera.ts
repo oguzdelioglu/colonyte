@@ -11,10 +11,10 @@ setTimeout(() => {
   process.exit(2);
 }, 90000).unref();
 mkdirSync('.shots', { recursive: true });
-const [S, b] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor(1.35, 0.4)) }), launch(true)]),
-  all: string[][] = [];
-let failed = 0,
-  last = Date.now();
+const [S, b] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor(1.35, 0.4)) }), launch(true)]);
+const all: string[][] = [];
+let failed = 0;
+let last = Date.now();
 const step = async (name: string, f: () => Promise<void>) => {
   try {
     await f();
@@ -30,24 +30,24 @@ const step = async (name: string, f: () => Promise<void>) => {
   }
   last = Date.now();
 };
-const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>,
-  until = (p: Page, js: string, ms = 9000) => p.waitForFunction(js, undefined, { timeout: ms, polling: 30 }),
-  dev = (p: Page, o: object) => ev(p, `game.net.send(${JSON.stringify({ t: 'dev', ...o })})`);
-const gap = '(()=>{const c=game.cam.cam.pos,v=game.pred.view;return Math.hypot(c.x-v.x,c.y-v.y,c.z-v.z)})()',
-  hover = async (p: Page) => {
-    const y = await ev<number>(p, 'game.world.height(300,100)+45');
-    await dev(p, { set: { heat: 37, energy: 95, hp: 100 }, tp: [300, y, 100] });
-    await until(p, `game.self.mode===${Mode.fly}&&Math.abs(game.self.x-300)<20`);
-    await p.waitForTimeout(700);
-  };
+const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>;
+const until = (p: Page, js: string, ms = 9000) => p.waitForFunction(js, undefined, { timeout: ms, polling: 30 });
+const dev = (p: Page, o: object) => ev(p, `game.net.send(${JSON.stringify({ t: 'dev', ...o })})`);
+const gap = '(()=>{const c=game.cam.cam.pos,v=game.pred.view;return Math.hypot(c.x-v.x,c.y-v.y,c.z-v.z)})()';
+const hover = async (p: Page) => {
+  const y = await ev<number>(p, 'game.world.height(300,100)+45');
+  await dev(p, { set: { heat: 37, energy: 95, hp: 100 }, tp: [300, y, 100] });
+  await until(p, `game.self.mode===${Mode.fly}&&Math.abs(game.self.x-300)<20`);
+  await p.waitForTimeout(700);
+};
 const open = async (o: { width: number; height: number; touch?: boolean }) => {
   const c = await b.newContext({
-      viewport: { width: o.width, height: o.height },
-      locale: 'tr-TR',
-      hasTouch: !!o.touch,
-      isMobile: !!o.touch,
-    }),
-    p = await c.newPage();
+    viewport: { width: o.width, height: o.height },
+    locale: 'tr-TR',
+    hasTouch: !!o.touch,
+    isMobile: !!o.touch,
+  });
+  const p = await c.newPage();
   all.push(collectErrors(p));
   await p.goto(`${S.url}/?auto=Deneme&q=low`);
   await until(p, 'window.ready===true&&game.joined&&game.self', 30000);
@@ -102,8 +102,8 @@ await step('kilide hiç izin verilmezse fare serbestken de bakılır, kenarda d�
   await D.mouse.move(955, 300, { steps: 6 });
   const y2 = await ev<number>(D, 'game.input.yaw');
   await D.waitForTimeout(500);
-  const y3 = await ev<number>(D, 'game.input.yaw'),
-    turned = Math.atan2(Math.sin(y2 - y3), Math.cos(y2 - y3));
+  const y3 = await ev<number>(D, 'game.input.yaw');
+  const turned = Math.atan2(Math.sin(y2 - y3), Math.cos(y2 - y3));
   assert.ok(turned > 0.3, `kenarda ${turned.toFixed(3)}`);
   await D.mouse.move(480, 300);
   await D.mouse.down();
@@ -168,18 +168,18 @@ await step('dolaşırken bakış nereye dönerse dönsün arı kadrajda', async 
   await D.keyboard.down('KeyW');
   await D.waitForTimeout(4000);
   await D.keyboard.up('KeyW');
-  const k = await ev<number[]>(D, '(game.onFrame=()=>{},window.kadraj)'),
-    out = k.filter((v) => v > 0.97).length;
+  const k = await ev<number[]>(D, '(game.onFrame=()=>{},window.kadraj)');
+  const out = k.filter((v) => v > 0.97).length;
   assert.ok(k.length > 60, `yalnız ${k.length} kare`);
   assert.ok(out <= k.length * 0.02, `${out}/${k.length} karede kadraj dışı`);
 });
 
-const C: CDPSession = await T.context().newCDPSession(T),
-  touch = (type: string, pts: [number, number, number][]) =>
-    C.send('Input.dispatchTouchEvent', {
-      type: type as 'touchStart',
-      touchPoints: pts.map(([id, x, y]) => ({ id, x, y })),
-    });
+const C: CDPSession = await T.context().newCDPSession(T);
+const touch = (type: string, pts: [number, number, number][]) =>
+  C.send('Input.dispatchTouchEvent', {
+    type: type as 'touchStart',
+    touchPoints: pts.map(([id, x, y]) => ({ id, x, y })),
+  });
 await step('iki parmak: açınca yakınlaşır, bırakınca bakış savrulmaz', async () => {
   const r0 = await ev<number>(T, 'game.cam.reach');
   await touch('touchStart', [[1, 280, 380]]);

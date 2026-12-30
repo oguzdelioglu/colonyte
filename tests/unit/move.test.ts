@@ -1,14 +1,14 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World, HIVE, Surf, Hit, F } from '../../shared/world.ts';
-import { newBody, stepMove, wishFrom, takeoff, type MoveInput } from '../../shared/move.ts';
-import { Btn, DT, MOVE } from '../../shared/constants.ts';
+import { test } from 'node:test';
 import { Mode } from '../../shared/actions.ts';
+import { Btn, DT, MOVE } from '../../shared/constants.ts';
+import { type MoveInput, newBody, stepMove, takeoff, wishFrom } from '../../shared/move.ts';
 import { Rng } from '../../shared/rng.ts';
+import { F, HIVE, Hit, Surf, World } from '../../shared/world.ts';
 
-const world = new World(),
-  env = { world, speed: 1, windX: 0, windZ: 0, canFly: true, dash: 0 },
-  idle = (): MoveInput => ({ wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 });
+const world = new World();
+const env = { world, speed: 1, windX: 0, windZ: 0, canFly: true, dash: 0 };
+const idle = (): MoveInput => ({ wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 });
 
 test('dünya her kuruluşta aynıdır', () => {
   const b = new World();
@@ -18,8 +18,8 @@ test('dünya her kuruluşta aynıdır', () => {
 
 test('aynı girdiyle iki simülasyon birebir aynı sonucu verir', () => {
   const run = () => {
-    const b = newBody(0),
-      r = new Rng(5);
+    const b = newBody(0);
+    const r = new Rng(5);
     b.x = 10;
     b.z = -300;
     b.y = world.height(10, -300) + 30;
@@ -43,8 +43,8 @@ test('aynı girdiyle iki simülasyon birebir aynı sonucu verir', () => {
 
 test('seyir ve depar hızı tasarım değerine ulaşır', () => {
   for (const k of [0, 1]) {
-    const b = newBody(k),
-      s = MOVE[k]!;
+    const b = newBody(k);
+    const s = MOVE[k]!;
     b.y = 200;
     const i = { ...idle(), wx: 1 };
     for (let t = 0; t < 90; t++) stepMove(b, i, env, DT);
@@ -57,8 +57,8 @@ test('seyir ve depar hızı tasarım değerine ulaşır', () => {
 
 test('"kon" düğmesi her tür çiçeğin üstüne indirir', () => {
   for (const sp of Object.values(F)) {
-    const f = world.flowers.find((q) => q.sp === sp)!,
-      b = newBody(0);
+    const f = world.flowers.find((q) => q.sp === sp)!;
+    const b = newBody(0);
     b.x = f.x + f.nx * 6 + 1.5;
     b.y = f.y + f.ny * 6 + 1;
     b.z = f.z + f.nz * 6;
@@ -73,12 +73,12 @@ test('"kon" düğmesi her tür çiçeğin üstüne indirir', () => {
 });
 
 test('yürüyen arı yüzeyden kopmaz: ağaç gövdesi, petek, taş, çiçek', () => {
-  const h = new Hit(),
-    start: [string, number, number, number, number][] = [
-      ['gövde', HIVE.x + 58, world.hiveY - 40, HIVE.z + 30, 0],
-      ['petek', HIVE.x + 2, world.hiveY + 10, HIVE.z, 0],
-      ['kovan duvarı', HIVE.x + 30, world.hiveY - 20, HIVE.z + 20, 0],
-    ];
+  const h = new Hit();
+  const start: [string, number, number, number, number][] = [
+    ['gövde', HIVE.x + 58, world.hiveY - 40, HIVE.z + 30, 0],
+    ['petek', HIVE.x + 2, world.hiveY + 10, HIVE.z, 0],
+    ['kovan duvarı', HIVE.x + 30, world.hiveY - 20, HIVE.z + 20, 0],
+  ];
   for (const [name, x, y, z] of start) {
     const b = newBody(0);
     b.x = x;
@@ -88,8 +88,8 @@ test('yürüyen arı yüzeyden kopmaz: ağaç gövdesi, petek, taş, çiçek', (
     for (let t = 0; t < 120 && b.mode === Mode.fly; t++) stepMove(b, i, env, DT);
     assert.equal(b.mode, Mode.walk, `${name}: konamadı`);
     const r = new Rng(9);
-    let yaw = 0,
-      pitch = 0;
+    let yaw = 0;
+    let pitch = 0;
     for (let t = 0; t < 1500; t++) {
       if (t % 40 === 0) {
         yaw = r.range(-3, 3);
@@ -105,8 +105,8 @@ test('yürüyen arı yüzeyden kopmaz: ağaç gövdesi, petek, taş, çiçek', (
 });
 
 test('kovan girişinden içeri uçulup peteğe konulur', () => {
-  const b = newBody(0),
-    g = world.gate(20);
+  const b = newBody(0);
+  const g = world.gate(20);
   b.x = g[0];
   b.y = g[1];
   b.z = g[2];
@@ -116,9 +116,9 @@ test('kovan girişinden içeri uçulup peteğe konulur', () => {
 });
 
 test('hiçbir uçuş gövdeyi cismin içine sokmaz', () => {
-  const r = new Rng(3),
-    h = new Hit(),
-    b = newBody(1);
+  const r = new Rng(3);
+  const h = new Hit();
+  const b = newBody(1);
   b.x = 0;
   b.y = 100;
   b.z = -560;

@@ -1,34 +1,35 @@
 // Görev çeşitleri, acil görevler, dinlenme ve kolaylaştırılmış saldırı.
-import test from 'node:test';
+
 import assert from 'node:assert/strict';
-import { Player, run, world } from './helpers.ts';
-import { Btn, Kind } from '../../shared/constants.ts';
-import { Hint, Mode } from '../../shared/actions.ts';
-import { HIVE, Hit, POND } from '../../shared/world.ts';
+import test from 'node:test';
 import { Brain } from '../../server/bots.ts';
-import { adopt, force, nextDuty, skip, type Duty } from '../../server/duty.ts';
-import { Cell, neighbors } from '../../shared/comb.ts';
-import { ringAt } from '../../shared/rings.ts';
-import { REST } from '../../shared/rules.ts';
-import { HUNGER_FLOOR } from '../../server/life.ts';
+import { adopt, type Duty, force, nextDuty, skip } from '../../server/duty.ts';
 import type { Ent } from '../../server/ent.ts';
 import type { Game } from '../../server/game.ts';
+import { HUNGER_FLOOR } from '../../server/life.ts';
+import { Hint, Mode } from '../../shared/actions.ts';
+import { Cell, neighbors } from '../../shared/comb.ts';
+import { Btn, Kind } from '../../shared/constants.ts';
+import { ringAt } from '../../shared/rings.ts';
+import { REST } from '../../shared/rules.ts';
+import { HIVE, Hit, POND } from '../../shared/world.ts';
+import { Player, run, world } from './helpers.ts';
 
-const C = 2 * 4800 + 40 * 60 + 30,
-  face = (e: Ent, o: Ent) => {
-    const b = e.body,
-      x = o.body.x - b.x,
-      y = o.body.y - b.y,
-      z = o.body.z - b.z,
-      d = Math.hypot(x, y, z) || 1;
-    b.hx = x / d;
-    b.hy = y / d;
-    b.hz = z / d;
-  };
+const C = 2 * 4800 + 40 * 60 + 30;
+const face = (e: Ent, o: Ent) => {
+  const b = e.body;
+  const x = o.body.x - b.x;
+  const y = o.body.y - b.y;
+  const z = o.body.z - b.z;
+  const d = Math.hypot(x, y, z) || 1;
+  b.hx = x / d;
+  b.hy = y / d;
+  b.hz = z / d;
+};
 const start = (o = {}) => {
-  const g = world({ bees: 4, ...o }),
-    p = new Player(g).join(),
-    e = p.ent;
+  const g = world({ bees: 4, ...o });
+  const p = new Player(g).join();
+  const e = p.ent;
   g.emerge(e);
   return { g, p, e };
 };
@@ -112,9 +113,9 @@ test('görevler çeşitlidir: aynı iş üst üste gelmez', () => {
   assert.ok(all.size >= 14, [...all].join(' '));
 });
 test('başka görev istenebilir, ama hücrede ve art arda istenemez', () => {
-  const g = world({ bees: 4 }),
-    p = new Player(g).join(),
-    e = p.ent;
+  const g = world({ bees: 4 });
+  const p = new Player(g).join();
+  const e = p.ent;
   assert.equal(skip(g, e), false);
   g.emerge(e);
   e.duty = { k: 'nectar', goal: 24, n: 3, job: 'forager', step: 99 };
@@ -202,8 +203,8 @@ test('enerjisi biten arı konup dinlenerek yarım dakikada uçacak güce kavuşu
 });
 test('su içmek de güç verir', () => {
   const { g, p, e } = start({ bees: 1 });
-  let x = POND.x,
-    z = POND.z;
+  let x = POND.x;
+  let z = POND.z;
   for (let r = 60; r < 430; r += 4)
     if (g.world.height(POND.x + r, POND.z) > POND.level + 0.15) {
       x = POND.x + r;
@@ -231,8 +232,8 @@ test('açlık oyuncuyu tüketir ama öldürmez; botlar için kural aynıdır', (
   assert.ok(e.up && e.hp >= HUNGER_FLOOR - 1 && e.hp <= HUNGER_FLOOR + 1.5, `can ${e.hp.toFixed(1)}`);
 });
 test('saldırı tuşu basılı tutulunca menzildeki eşek arısı art arda sokulur', () => {
-  const { g, p, e } = start({ bees: 1 }),
-    h = g.spawnBot(Kind.hornet);
+  const { g, p, e } = start({ bees: 1 });
+  const h = g.spawnBot(Kind.hornet);
   h.bot = new Brain(g, h, 'idle');
   let hits = 0;
   const hold = () => {
@@ -310,8 +311,8 @@ test('karşılıklı temizlik, besin paylaşma ve tür tatma görevleri: her ar�
   assert.equal(p.last('done').k, 'give');
   p.input.btn = 0;
   force(g, e, 'taste');
-  const w = g.world,
-    one = (sp: number) => w.flowers.findIndex((f) => f.sp === sp);
+  const w = g.world;
+  const one = (sp: number) => w.flowers.findIndex((f) => f.sp === sp);
   const kinds = [
     ...new Set(w.flowers.filter((f) => w.open[f.sp] && g.flora.pollen[f.id]! > 0.3).map((f) => f.sp)),
   ].slice(0, 2);

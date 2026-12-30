@@ -1,8 +1,9 @@
 // Hareket simülasyonu: sunucu ile istemci öngörüsü aynı kodu çalıştırır.
 // Yürüyüş, SDF'nin "ayakta durma" yükseklik eğrisi üzerinde yapılır; kenar ve köşeler kendiliğinden dönülür.
+
+import { Mode } from './actions.ts';
 import { Btn, DASH, MOVE, WORLD_HALF } from './constants.ts';
 import { clamp, lerp, smooth } from './rng.ts';
-import { Mode } from './actions.ts';
 import { Hit, Surf, type World } from './world.ts';
 
 export interface Body {
@@ -76,8 +77,8 @@ export const lookDir = (yaw: number, pitch: number, o: number[] = []) => {
   return o;
 };
 
-const hit = new Hit(),
-  hit2 = new Hit();
+const hit = new Hit();
+const hit2 = new Hit();
 const flies = (m: number) => m === Mode.fly;
 
 export function takeoff(b: Body, k = 1) {
@@ -113,11 +114,11 @@ function land(b: Body, h: Hit, stand: number) {
 }
 /** Yönü yüzeye teğet tutar. */
 function tangent(b: Body) {
-  let d = b.hx * b.nx + b.hy * b.ny + b.hz * b.nz,
-    x = b.hx - b.nx * d,
-    y = b.hy - b.ny * d,
-    z = b.hz - b.nz * d,
-    l = Math.sqrt(x * x + y * y + z * z);
+  let d = b.hx * b.nx + b.hy * b.ny + b.hz * b.nz;
+  let x = b.hx - b.nx * d;
+  let y = b.hy - b.ny * d;
+  let z = b.hz - b.nz * d;
+  let l = Math.sqrt(x * x + y * y + z * z);
   if (l < 0.05) {
     d = b.ny;
     x = -b.nx * d;
@@ -137,11 +138,11 @@ function tangent(b: Body) {
 }
 
 export function stepMove(b: Body, i: MoveInput, e: MoveEnv, dt: number) {
-  const s = MOVE[b.kind]!,
-    W = e.world;
-  let wx = i.wx,
-    wy = i.wy,
-    wz = i.wz;
+  const s = MOVE[b.kind]!;
+  const W = e.world;
+  let wx = i.wx;
+  let wy = i.wy;
+  let wz = i.wz;
   const wl = Math.sqrt(wx * wx + wy * wy + wz * wz);
   if (wl > 1) {
     wx /= wl;
@@ -165,16 +166,16 @@ export function stepMove(b: Body, i: MoveInput, e: MoveEnv, dt: number) {
   if (i.btn & Btn.dash && b.dash <= 0 && e.dash > 0 && e.canFly && inside < 0.4 && b.swim <= 0) {
     if (b.mode === Mode.walk) takeoff(b, 0.5);
     b.dash = e.dash;
-    let x = wx,
-      y = wy,
-      z = wz;
+    let x = wx;
+    let y = wy;
+    let z = wz;
     if (wl < 0.15) {
       x = -Math.sin(i.yaw);
       y = 0.1;
       z = -Math.cos(i.yaw);
     }
-    const l = Math.sqrt(x * x + y * y + z * z) || 1,
-      v = s.sprint * DASH.speed * e.speed;
+    const l = Math.sqrt(x * x + y * y + z * z) || 1;
+    const v = s.sprint * DASH.speed * e.speed;
     b.vx = (x / l) * v;
     b.vy = (y / l) * v * 0.8;
     b.vz = (z / l) * v;
@@ -182,12 +183,12 @@ export function stepMove(b: Body, i: MoveInput, e: MoveEnv, dt: number) {
   }
   const burst = e.dash > 0 && b.dash > e.dash - DASH.time;
   if (flies(b.mode)) {
-    const fast = (i.btn & Btn.sprint) !== 0,
-      top = lerp(fast ? s.sprint : s.cruise, s.hop, inside) * e.speed;
-    let tx = wx * top,
-      ty = wy * top * 0.8,
-      tz = wz * top,
-      k = s.accel * (wl > 0.05 ? 1 : 0.85) + inside * 4;
+    const fast = (i.btn & Btn.sprint) !== 0;
+    const top = lerp(fast ? s.sprint : s.cruise, s.hop, inside) * e.speed;
+    let tx = wx * top;
+    let ty = wy * top * 0.8;
+    let tz = wz * top;
+    let k = s.accel * (wl > 0.05 ? 1 : 0.85) + inside * 4;
     const lift = smooth(2, 40, b.y - W.height(b.x, b.z)) * (1 - inside);
     tx += e.windX * lift;
     tz += e.windZ * lift;
@@ -198,8 +199,8 @@ export function stepMove(b: Body, i: MoveInput, e: MoveEnv, dt: number) {
       k = 2.4;
     }
     if (burst) {
-      const v = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1,
-        q = (s.sprint * DASH.speed * e.speed) / v;
+      const v = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1;
+      const q = (s.sprint * DASH.speed * e.speed) / v;
       tx = b.vx * q;
       ty = b.vy * q;
       tz = b.vz * q;
@@ -215,17 +216,17 @@ export function stepMove(b: Body, i: MoveInput, e: MoveEnv, dt: number) {
     if (i.btn & Btn.use && b.air > 0.35 && !burst) {
       W.nearest(b.x, b.y, b.z, hit2);
       if (hit2.d < 10 && hit2.d > s.radius * 0.6) {
-        let gx = -hit2.nx,
-          gy = -hit2.ny,
-          gz = -hit2.nz,
-          d = hit2.d;
+        let gx = -hit2.nx;
+        let gy = -hit2.ny;
+        let gz = -hit2.nz;
+        let d = hit2.d;
         if (hit2.tag === Surf.flower) {
-          const f = W.flowers[hit2.ref]!,
-            px = f.x + f.nx * s.stand - b.x,
-            py = f.y + f.ny * s.stand - b.y,
-            pz = f.z + f.nz * s.stand - b.z,
-            up = b.x * f.nx + b.y * f.ny + b.z * f.nz - (f.x * f.nx + f.y * f.ny + f.z * f.nz),
-            lift2 = up < s.stand + 0.4 ? 3 : 0;
+          const f = W.flowers[hit2.ref]!;
+          const px = f.x + f.nx * s.stand - b.x;
+          const py = f.y + f.ny * s.stand - b.y;
+          const pz = f.z + f.nz * s.stand - b.z;
+          const up = b.x * f.nx + b.y * f.ny + b.z * f.nz - (f.x * f.nx + f.y * f.ny + f.z * f.nz);
+          const lift2 = up < s.stand + 0.4 ? 3 : 0;
           gx = px + f.nx * lift2;
           gy = py + f.ny * lift2;
           gz = pz + f.nz * lift2;
@@ -248,8 +249,8 @@ export function stepMove(b: Body, i: MoveInput, e: MoveEnv, dt: number) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.z += b.vz * dt;
-    const cy = Math.cos(i.yaw),
-      sy = Math.sin(i.yaw);
+    const cy = Math.cos(i.yaw);
+    const sy = Math.sin(i.yaw);
     b.hx = -sy;
     b.hy = 0;
     b.hz = -cy;
@@ -284,8 +285,8 @@ export function stepMove(b: Body, i: MoveInput, e: MoveEnv, dt: number) {
     for (let n = 0; n < 2; n++) {
       W.nearest(b.x, b.y, b.z, hit);
       if (hit.d >= s.radius) break;
-      const vn = b.vx * hit.nx + b.vy * hit.ny + b.vz * hit.nz,
-        toward = -(wx * hit.nx + wy * hit.ny + wz * hit.nz);
+      const vn = b.vx * hit.nx + b.vy * hit.ny + b.vz * hit.nz;
+      const toward = -(wx * hit.nx + wy * hit.ny + wz * hit.nz);
       if (
         b.air > 0.3 &&
         !burst &&
@@ -315,11 +316,11 @@ export function stepMove(b: Body, i: MoveInput, e: MoveEnv, dt: number) {
     takeoff(b, inside > 0.5 ? 0.45 : 1);
     return;
   }
-  const top = (i.btn & Btn.sprint ? s.run : s.walk) * e.speed,
-    wn = wx * b.nx + wy * b.ny + wz * b.nz;
-  let tx = wx - b.nx * wn,
-    ty = wy - b.ny * wn,
-    tz = wz - b.nz * wn;
+  const top = (i.btn & Btn.sprint ? s.run : s.walk) * e.speed;
+  const wn = wx * b.nx + wy * b.ny + wz * b.nz;
+  let tx = wx - b.nx * wn;
+  let ty = wy - b.ny * wn;
+  let tz = wz - b.nz * wn;
   const q = 1 - Math.exp(-13 * dt);
   b.vx += (tx * top - b.vx) * q;
   b.vy += (ty * top - b.vy) * q;
@@ -367,8 +368,8 @@ export function stepMove(b: Body, i: MoveInput, e: MoveEnv, dt: number) {
     tx /= tl;
     ty /= tl;
     tz /= tl;
-    const c = b.hx * tx + b.hy * ty + b.hz * tz,
-      r = (1 - Math.exp(-11 * dt)) * (c < -0.6 ? 1.6 : 1);
+    const c = b.hx * tx + b.hy * ty + b.hz * tz;
+    const r = (1 - Math.exp(-11 * dt)) * (c < -0.6 ? 1.6 : 1);
     if (c < -0.94) {
       tx += (b.ny * b.hz - b.nz * b.hy) * 0.6;
       ty += (b.nz * b.hx - b.nx * b.hz) * 0.6;
@@ -397,27 +398,27 @@ export const DANCE = {
 } as const;
 /** Yüzeyde "yukarıya göre saat yönünde açı" için birim yön (yüze dışarıdan bakan göre). */
 export function danceDir(nx: number, nz: number, a: number, o: number[] = []) {
-  const c = Math.cos(a),
-    s = Math.sin(a),
-    l = Math.sqrt(nx * nx + nz * nz) || 1,
-    rx = nz / l,
-    rz = -nx / l;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const l = Math.sqrt(nx * nx + nz * nz) || 1;
+  const rx = nz / l;
+  const rz = -nx / l;
   o[0] = rx * s;
   o[1] = c;
   o[2] = rz * s;
   return o;
 }
 export const danceRun = (phase: number, T: number) => phase % (T + DANCE.back) < T;
-const dd = [0, 0, 0],
-  de = [0, 0, 0];
+const dd = [0, 0, 0];
+const de = [0, 0, 0];
 function stepDance(b: Body, dt: number) {
-  const a = b.vx,
-    T = b.vz,
-    P = T + DANCE.back;
+  const a = b.vx;
+  const T = b.vz;
+  const P = T + DANCE.back;
   b.vy += dt;
-  const k = Math.floor(b.vy / P),
-    u = b.vy - k * P,
-    L = T * DANCE.speed;
+  const k = Math.floor(b.vy / P);
+  const u = b.vy - k * P;
+  const L = T * DANCE.speed;
   danceDir(b.nx, b.nz, a, dd);
   danceDir(b.nx, b.nz, a + Math.PI / 2, de);
   const sg = k & 1 ? 1 : -1;
@@ -430,20 +431,20 @@ function stepDance(b: Body, dt: number) {
     b.hy = dd[1]!;
     b.hz = dd[2]!;
   } else {
-    const w = Math.PI / DANCE.back,
-      q = (u - T) * w,
-      W = 0.85,
-      fv = (-L / 2) * w * Math.sin(q) * dt,
-      sv = sg * W * w * Math.cos(q) * dt;
+    const w = Math.PI / DANCE.back;
+    const q = (u - T) * w;
+    const W = 0.85;
+    const fv = (-L / 2) * w * Math.sin(q) * dt;
+    const sv = sg * W * w * Math.cos(q) * dt;
     b.x += dd[0]! * fv + de[0]! * sv;
     b.y += dd[1]! * fv + de[1]! * sv;
     b.z += dd[2]! * fv + de[2]! * sv;
-    const c2 = Math.cos(2 * q),
-      s2 = sg * Math.sin(2 * q),
-      hx = dd[0]! * c2 + de[0]! * s2,
-      hy = dd[1]! * c2 + de[1]! * s2,
-      hz = dd[2]! * c2 + de[2]! * s2,
-      l = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1;
+    const c2 = Math.cos(2 * q);
+    const s2 = sg * Math.sin(2 * q);
+    const hx = dd[0]! * c2 + de[0]! * s2;
+    const hy = dd[1]! * c2 + de[1]! * s2;
+    const hz = dd[2]! * c2 + de[2]! * s2;
+    const l = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1;
     b.hx = hx / l;
     b.hy = hy / l;
     b.hz = hz / l;
@@ -452,8 +453,8 @@ function stepDance(b: Body, dt: number) {
 
 /** Yaralı ya da ölü: düşer, yüzeye oturur, yaralı çok yavaş sürünür. */
 function stepLimp(b: Body, wx: number, wy: number, wz: number, e: MoveEnv, dt: number) {
-  const s = MOVE[b.kind]!,
-    W = e.world;
+  const s = MOVE[b.kind]!;
+  const W = e.world;
   W.nearest(b.x, b.y, b.z, hit);
   const wat = W.water(b.x, b.z);
   if (hit.d > s.stand + 0.25 && b.y > wat + 0.3) {
@@ -477,8 +478,8 @@ function stepLimp(b: Body, wx: number, wy: number, wz: number, e: MoveEnv, dt: n
     }
     return;
   }
-  const k = b.mode === Mode.down ? 0.9 : 0,
-    wn = wx * hit.nx + wy * hit.ny + wz * hit.nz;
+  const k = b.mode === Mode.down ? 0.9 : 0;
+  const wn = wx * hit.nx + wy * hit.ny + wz * hit.nz;
   b.vx = (wx - hit.nx * wn) * k;
   b.vy = (wy - hit.ny * wn) * k;
   b.vz = (wz - hit.nz * wn) * k;
@@ -515,38 +516,38 @@ export function wishFrom(
   pitch: number,
   o: number[] = [],
 ): number[] {
-  const c = Math.cos(yaw),
-    s = Math.sin(yaw),
-    cp = Math.cos(pitch),
-    sp = Math.sin(pitch),
-    fx = -s * cp,
-    fy = sp,
-    fz = -c * cp,
-    rx = c,
-    rz = -s;
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const cp = Math.cos(pitch);
+  const sp = Math.sin(pitch);
+  const fx = -s * cp;
+  const fy = sp;
+  const fz = -c * cp;
+  const rx = c;
+  const rz = -s;
   if (b.mode === Mode.fly) {
     o[0] = fx * fwd + rx * right;
     o[1] = fy * fwd + up;
     o[2] = fz * fwd + rz * right;
   } else {
     // yüzeyde: ileri = bakışın teğet bileşeni; yüzeye bakılıyorsa kameranın yukarısı
-    const d = fx * b.nx + fy * b.ny + fz * b.nz,
-      ux = s * sp,
-      uy = cp,
-      uz = c * sp,
-      ud = ux * b.nx + uy * b.ny + uz * b.nz,
-      k = Math.max(0, -d);
-    let ax = fx - b.nx * d + (ux - b.nx * ud) * k,
-      ay = fy - b.ny * d + (uy - b.ny * ud) * k,
-      az = fz - b.nz * d + (uz - b.nz * ud) * k;
+    const d = fx * b.nx + fy * b.ny + fz * b.nz;
+    const ux = s * sp;
+    const uy = cp;
+    const uz = c * sp;
+    const ud = ux * b.nx + uy * b.ny + uz * b.nz;
+    const k = Math.max(0, -d);
+    let ax = fx - b.nx * d + (ux - b.nx * ud) * k;
+    let ay = fy - b.ny * d + (uy - b.ny * ud) * k;
+    let az = fz - b.nz * d + (uz - b.nz * ud) * k;
     let l = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
     ax /= l;
     ay /= l;
     az /= l;
     const rd = rx * b.nx + rz * b.nz;
-    let ex = rx - b.nx * rd,
-      ey = -b.ny * rd,
-      ez = rz - b.nz * rd;
+    let ex = rx - b.nx * rd;
+    let ey = -b.ny * rd;
+    let ez = rz - b.nz * rd;
     const el = Math.sqrt(ex * ex + ey * ey + ez * ez);
     if (el < 0.2) {
       ex = ay * b.nz - az * b.ny;

@@ -25,22 +25,22 @@ export const cSide = (id: number) => Math.floor(id / CELLS_PER_SIDE),
 export const CORE_ROW = 47;
 /** Yuva düzeni: 0 kuluçka merkezi, ~1 polen halkası, büyükse bal kuşağı. */
 export function nestZone(id: number): number {
-  const r = cRow(id),
-    c = cCol(id),
-    s = cSide(id),
-    out = s === 0 || s === 5 ? 0.55 : s === 1 || s === 4 ? 0.2 : 0,
-    dy = (r - CORE_ROW) / (r > CORE_ROW ? 17 : 24);
+  const r = cRow(id);
+  const c = cCol(id);
+  const s = cSide(id);
+  const out = s === 0 || s === 5 ? 0.55 : s === 1 || s === 4 ? 0.2 : 0;
+  const dy = (r - CORE_ROW) / (r > CORE_ROW ? 17 : 24);
   return Math.sqrt(((c - 29.5) / 24) ** 2 + dy * dy) + out;
 }
 /** Hücrenin altı komşusu (aynı yüzde). */
 export function neighbors(id: number, o: number[] = []): number[] {
   o.length = 0;
-  const r = cRow(id),
-    c = cCol(id),
-    b = cSide(id) * CELLS_PER_SIDE,
-    add = (rr: number, cc: number) => {
-      if (rr >= 0 && rr < COMB.rows && cc >= 0 && cc < COMB.cols) o.push(b + rr * COMB.cols + cc);
-    };
+  const r = cRow(id);
+  const c = cCol(id);
+  const b = cSide(id) * CELLS_PER_SIDE;
+  const add = (rr: number, cc: number) => {
+    if (rr >= 0 && rr < COMB.rows && cc >= 0 && cc < COMB.cols) o.push(b + rr * COMB.cols + cc);
+  };
   const k = r & 1 ? 1 : 0;
   add(r, c - 1);
   add(r, c + 1);

@@ -1,24 +1,25 @@
 // Dünyanın görünen hâli: zaman, mevsim ve havaya göre ışık; bütün dış mekân çizicileri burada birleşir.
+
+import { type Calendar, calendar } from '../../../shared/seasons.ts';
+import type { World } from '../../../shared/world.ts';
 import { gl, type UniVal } from '../engine/gl.ts';
-import { EnvMap } from '../engine/pmrem.ts';
-import type { Camera } from '../engine/pipeline.ts';
-import type { Quality } from '../engine/quality.ts';
 import type { Mat4, V3 } from '../engine/math.ts';
 import { clamp, damp, lerp, smooth } from '../engine/math.ts';
-import { calendar, type Calendar } from '../../../shared/seasons.ts';
-import type { World } from '../../../shared/world.ts';
-import { Shared } from './common.ts';
-import { Terrain } from './terrain.ts';
-import { Grass } from './grass.ts';
-import { Flowers } from './flowers.ts';
-import { Props } from './props.ts';
-import { Foliage } from './foliage.ts';
-import { Water } from './water.ts';
-import { Motes } from './motes.ts';
+import type { Camera } from '../engine/pipeline.ts';
+import { EnvMap } from '../engine/pmrem.ts';
+import type { Quality } from '../engine/quality.ts';
 import { Comb } from './comb.ts';
+import { Shared } from './common.ts';
 import { Critters } from './critters.ts';
-import { Sky, atmosphere, envSky, type Atmosphere } from './sky.ts';
+import { Flowers } from './flowers.ts';
+import { Foliage } from './foliage.ts';
+import { Grass } from './grass.ts';
 import { HIVE_SKY } from './hive-light.ts';
+import { Motes } from './motes.ts';
+import { Props } from './props.ts';
+import { type Atmosphere, atmosphere, envSky, Sky } from './sky.ts';
+import { Terrain } from './terrain.ts';
+import { Water } from './water.ts';
 
 export interface Weather {
   cloud: number;
@@ -81,29 +82,29 @@ export class Scene {
     this.inside = inside;
     const c = (this.cal = { ...calendar(epoch), ...this.force });
     this.world.setSeason(c.season);
-    const k = damp(0.35, dt),
-      x = this.wx;
+    const k = damp(0.35, dt);
+    const x = this.wx;
     for (const f of ['cloud', 'rain', 'fog', 'windX', 'windZ', 'snow'] as const) x[f] += (w[f] - x[f]) * k;
     this.at = atmosphere(c.day, x.cloud, x.rain, c.season, this.time);
     this.at.fogDensity *= 1 + x.fog * 2.4;
     const sp = Math.hypot(x.windX, x.windZ);
     this.wind = [x.windX / 9, clamp(sp / 9, 0.05, 1.4), x.windZ / 9, 0];
-    const s = c.season,
-      fresh =
-        s < 1
-          ? lerp(0.75, 1, smooth(0, 0.35, s))
-          : s < 2
-            ? lerp(1, 0.35, smooth(1.1, 1.95, s))
-            : s < 3
-              ? lerp(0.4, 0.55, s - 2)
-              : 0.5,
-      autumn = smooth(2.05, 2.55, s) * smooth(4.02, 3.7, s);
+    const s = c.season;
+    const fresh =
+      s < 1
+        ? lerp(0.75, 1, smooth(0, 0.35, s))
+        : s < 2
+          ? lerp(1, 0.35, smooth(1.1, 1.95, s))
+          : s < 3
+            ? lerp(0.4, 0.55, s - 2)
+            : 0.5;
+    const autumn = smooth(2.05, 2.55, s) * smooth(4.02, 3.7, s);
     this.shared.u.uSea = [fresh, autumn, x.snow, clamp(x.rain * 1.2)];
     this.foliage.fall = s < 1 ? smooth(0.32, 0.02, s) : smooth(2.35, 2.95, s) * 0.97;
     this.water.ice = smooth(3.12, 3.3, s) * smooth(3.98, 3.86, s);
-    const day = 1 - this.at.night,
-      dry = 1 - clamp(x.rain * 3),
-      m = this.motes.amt;
+    const day = 1 - this.at.night;
+    const dry = 1 - clamp(x.rain * 3);
+    const m = this.motes.amt;
     m.pollen = dry * (s < 3 ? 0.75 : 0.12) * (0.25 + 0.75 * day);
     m.seeds = dry * smooth(0.45, 0.7, s) * smooth(1.5, 1.2, s) * day;
     m.rain = x.snow > 0.3 ? 0 : clamp(x.rain * 1.3);
@@ -126,8 +127,8 @@ export class Scene {
     this.u = { ...this.shared.u, uEnv: this.env.tex, uEnvHive: this.hive.tex };
   }
   private hiveLight() {
-    const a = this.at,
-      d = 1 - a.night;
+    const a = this.at;
+    const d = 1 - a.night;
     return [lerp(0.03, 0.95, d) * (0.6 + a.sunCol[0] * 0.08), lerp(0.05, 0.92, d), lerp(0.09, 0.82, d), 0.6];
   }
   /** Kare başında görünen parçaları seçer. focus: oyuncunun arısı (dünya). */

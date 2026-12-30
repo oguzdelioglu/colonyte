@@ -1,14 +1,15 @@
 // Sunucudaki tek bir canlı: oyuncu, bot, kraliçe ya da avcı.
-import { newBody, type Body } from '../shared/move.ts';
-import { DASH, JOB_AGE, Kind, type Job } from '../shared/constants.ts';
-import { angQ, octEnc, packLook, posQ, surfBasis, EntFlag, type NetEnt, type NetInput } from '../shared/protocol.ts';
+
 import { Act, Mode } from '../shared/actions.ts';
+import { DASH, JOB_AGE, type Job, Kind } from '../shared/constants.ts';
+import { type Body, newBody } from '../shared/move.ts';
+import { angQ, EntFlag, type NetEnt, type NetInput, octEnc, packLook, posQ, surfBasis } from '../shared/protocol.ts';
 import { clamp } from '../shared/rng.ts';
-import type { Client } from './client.ts';
+import { WILD } from '../shared/wild.ts';
 import type { Brain } from './bots.ts';
+import type { Client } from './client.ts';
 import { adopt, type Duty } from './duty.ts';
 import type { Profile } from './persist.ts';
-import { WILD } from '../shared/wild.ts';
 
 /** En son verimli besin yeri: dansla anlatılır. */
 export interface Site {
@@ -266,18 +267,18 @@ export class Ent {
     const c = this.client;
     if (!c) return;
     const m = {
-        t: 'me',
-        xp: Object.values(this.xp).map((v) => Math.round(v)),
-        trait: this.trait,
-        perks: this.perks,
-        picks: this.picks,
-        streak: this.streak,
-        site:
-          this.site && this.site.q > 1.5
-            ? { x: Math.round(this.site.x), z: Math.round(this.site.z), sp: this.site.sp }
-            : 0,
-      },
-      s = JSON.stringify(m);
+      t: 'me',
+      xp: Object.values(this.xp).map((v) => Math.round(v)),
+      trait: this.trait,
+      perks: this.perks,
+      picks: this.picks,
+      streak: this.streak,
+      site:
+        this.site && this.site.q > 1.5
+          ? { x: Math.round(this.site.x), z: Math.round(this.site.z), sp: this.site.sp }
+          : 0,
+    };
+    const s = JSON.stringify(m);
     if (s === this.meSent) return;
     this.meSent = s;
     c.event(m);
@@ -288,8 +289,8 @@ export class Ent {
   }
   /** İş hızı: yaşına uygun iş daha verimli, ustalık hızlandırır. */
   skill(j: Job) {
-    const r = JOB_AGE[j],
-      fit = this.age >= r[0] - 0.5 && this.age <= r[1] + 0.5 ? 1 : 0.72;
+    const r = JOB_AGE[j];
+    const fit = this.age >= r[0] - 0.5 && this.age <= r[1] + 0.5 ? 1 : 0.72;
     return fit * (1 + 0.1 * this.level(j));
   }
   setAct(a: number, until = 0) {
@@ -300,15 +301,15 @@ export class Ent {
     this.actUntil = until;
   }
   dist2(o: { x: number; y: number; z: number }) {
-    const b = this.body,
-      x = b.x - o.x,
-      y = b.y - o.y,
-      z = b.z - o.z;
+    const b = this.body;
+    const x = b.x - o.x;
+    const y = b.y - o.y;
+    const z = b.z - o.z;
     return x * x + y * y + z * z;
   }
   record(tick: number) {
-    const i = (tick % HIST) * 3,
-      b = this.body;
+    const i = (tick % HIST) * 3;
+    const b = this.body;
     this.hist[i] = b.x;
     this.hist[i + 1] = b.y;
     this.hist[i + 2] = b.z;
@@ -321,8 +322,8 @@ export class Ent {
 
   /** Ağ görünümünü tazeler (anlık görüntü başına bir kez). */
   refresh() {
-    const n = this.net,
-      b = this.body;
+    const n = this.net;
+    const b = this.body;
     n.name = this.name;
     n.look2 = this.look2;
     n.px = posQ(b.x);
@@ -335,8 +336,8 @@ export class Ent {
       n.o0 = angQ(Math.atan2(-b.hx, -b.hz));
       n.o1 = n.o2 = 0;
     } else {
-      const [p, q] = octEnc(b.nx, b.ny, b.nz),
-        t = surfBasis(b.nx, b.ny, b.nz);
+      const [p, q] = octEnc(b.nx, b.ny, b.nz);
+      const t = surfBasis(b.nx, b.ny, b.nz);
       n.o0 = angQ(Math.atan2(b.hx * t[3] + b.hy * t[4] + b.hz * t[5], b.hx * t[0] + b.hy * t[1] + b.hz * t[2]));
       n.o1 = p & 255;
       n.o2 = q & 255;

@@ -1,28 +1,29 @@
 // Pencereler: mola, ayarlar, kontroller, davet, kurtarma kodu. <dialog> odağı ve Esc'yi kendisi yönetir.
-import { h, icon, moveKeys, show, text, touch, type IconName } from './dom.ts';
+
+import { ACTIONS, type Action, actionOf, bind, DEFAULTS, keyName, primary } from '../game/keys.ts';
+import type { Session } from '../game/session.ts';
 import {
   amount,
   language,
   languageInfo,
+  type MessageKey,
   onLanguageChange,
   percent,
   setLanguage,
   t,
-  type MessageKey,
 } from '../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
-import { BASE, GROUPS, RANGE, change, reset, settings, type Settings } from './store.ts';
-import { ACTIONS, DEFAULTS, actionOf, bind, keyName, primary, type Action } from '../game/keys.ts';
+import { h, type IconName, icon, moveKeys, show, text, touch } from './dom.ts';
 import { qrSvg } from './qr.ts';
-import type { Session } from '../game/session.ts';
+import { BASE, change, type GROUPS, RANGE, reset, type Settings, settings } from './store.ts';
 
 let cur: { el: HTMLDialogElement; build: () => HTMLElement[]; done: () => void } | null = null;
 export const sheetOpen = () => cur !== null;
 /** Tek pencere açık kalır; yenisi öncekinin yerine geçer. done: pencere kapanınca. */
 export function sheet(build: () => HTMLElement[], done: () => void = () => {}, cls = '') {
   closeSheet(true);
-  const el = h('dialog', `modal ${cls}`.trim()),
-    box = h('div', 'sheet');
+  const el = h('dialog', `modal ${cls}`.trim());
+  const box = h('div', 'sheet');
   box.append(...build());
   el.append(box);
   document.body.append(el);
@@ -55,8 +56,8 @@ onLanguageChange(() => {
 });
 
 // Tıklama olayı işleve geçirilmez: closeSheet onu 'silent' sanıp önceki pencereye dönmeyi atlardı.
-const back = () => h('button', 'btn', { type: 'button', onclick: () => closeSheet() }, t('pause.back')),
-  line = () => h('div', 'hr');
+const back = () => h('button', 'btn', { type: 'button', onclick: () => closeSheet() }, t('pause.back'));
+const line = () => h('div', 'hr');
 const item = (ic: IconName, k: MessageKey, f: () => void, cls = 'btn') =>
   h('button', cls, { type: 'button', onclick: () => f() }, icon(ic), t(k));
 /** Yerel ağ adresi http olduğundan pano arayüzü yoktur; o zaman gizli bir alandan kopyalanır. */
@@ -67,8 +68,8 @@ const copy = async (s: string) => {
   } catch {
     /* aşağıda */
   }
-  const i = h('input', '', { value: s, readonly: true }),
-    was = document.activeElement as HTMLElement | null;
+  const i = h('input', '', { value: s, readonly: true });
+  const was = document.activeElement as HTMLElement | null;
   i.style.cssText = 'position:fixed;top:0;opacity:0';
   (cur?.el ?? document.body).append(i);
   i.select();
@@ -92,58 +93,58 @@ const TABS: [Tab, IconName, MessageKey][] = [
   ['hud', 'layers', 'settings.tabInterface'],
 ];
 /** Yenilenince geçerli olan ayarlar: sayfa açılırkenki değerleriyle karşılaştırılır. */
-const BOOT = { quality: settings.quality, grass: settings.grass, hair: settings.hair },
-  stale = () =>
-    settings.quality !== BOOT.quality ||
-    Math.abs(settings.grass - BOOT.grass) > 0.02 ||
-    Math.abs(settings.hair - BOOT.hair) > 0.02;
+const BOOT = { quality: settings.quality, grass: settings.grass, hair: settings.hair };
+const stale = () =>
+  settings.quality !== BOOT.quality ||
+  Math.abs(settings.grass - BOOT.grass) > 0.02 ||
+  Math.abs(settings.hair - BOOT.hair) > 0.02;
 type Num = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings];
 type Bool = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
-const pct = (v: number) => percent(v),
-  times = (v: number) => `${amount(v, 2)}×`,
-  signed = (v: number) => (Math.abs(v) < 0.005 ? '0' : `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}`);
-let tab: Tab = 'camera',
-  stopBind: (() => void) | null = null;
+const pct = (v: number) => percent(v);
+const times = (v: number) => `${amount(v, 2)}×`;
+const signed = (v: number) => (Math.abs(v) < 0.005 ? '0' : `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}`);
+let tab: Tab = 'camera';
+let stopBind: (() => void) | null = null;
 /** live: oyun arkada sürüyor. Pencere kenara yanaşır ve arka plan kararmaz; değişen ayar anında görülür. */
 export function settingsSheet(ret: () => void = () => {}, live = false) {
   const re = h(
-      'button',
-      'btn',
-      { type: 'button', onclick: () => location.reload() },
-      icon('reset'),
-      t('settings.reload'),
-    ),
-    reBox = h('div', 'reload', {}, h('p', '', {}, t('settings.qualityNote')), re),
-    sync = () => show(reBox, stale());
+    'button',
+    'btn',
+    { type: 'button', onclick: () => location.reload() },
+    icon('reset'),
+    t('settings.reload'),
+  );
+  const reBox = h('div', 'reload', {}, h('p', '', {}, t('settings.qualityNote')), re);
+  const sync = () => show(reBox, stale());
   const label = (k: MessageKey, note?: MessageKey) =>
     h('span', '', {}, t(k), note ? h('small', '', {}, t(note)) : null);
   const slide = (k: MessageKey, key: Num, f: (v: number) => string, note?: MessageKey) => {
-    const [lo, hi] = RANGE[key]!,
-      two = lo < 0;
-    const out = h('output', '', {}, f(settings[key])),
-      e = h('input', two ? 'mid' : '', {
-        type: 'range',
-        min: lo,
-        max: hi,
-        step: 0.01,
-        value: settings[key],
-        'aria-label': t(k),
-        oninput: () => {
-          let n = Number(e.value);
-          if (two && Math.abs(n) < 0.05) n = 0;
-          paint(n);
-          change({ [key]: n } as Partial<Settings>);
-          sync();
-        },
-        ondblclick: () => {
-          e.value = String(BASE[key]);
-          e.dispatchEvent(new Event('input'));
-        },
-      }),
-      paint = (n: number) => {
-        e.style.setProperty('--v', `${((n - lo) / (hi - lo)) * 100}%`);
-        text(out, f(n));
-      };
+    const [lo, hi] = RANGE[key]!;
+    const two = lo < 0;
+    const out = h('output', '', {}, f(settings[key]));
+    const e = h('input', two ? 'mid' : '', {
+      type: 'range',
+      min: lo,
+      max: hi,
+      step: 0.01,
+      value: settings[key],
+      'aria-label': t(k),
+      oninput: () => {
+        let n = Number(e.value);
+        if (two && Math.abs(n) < 0.05) n = 0;
+        paint(n);
+        change({ [key]: n } as Partial<Settings>);
+        sync();
+      },
+      ondblclick: () => {
+        e.value = String(BASE[key]);
+        e.dispatchEvent(new Event('input'));
+      },
+    });
+    const paint = (n: number) => {
+      e.style.setProperty('--v', `${((n - lo) / (hi - lo)) * 100}%`);
+      text(out, f(n));
+    };
     paint(settings[key]);
     return h('div', 'set sl', {}, label(k, note), out, e);
   };
@@ -196,55 +197,55 @@ export function settingsSheet(ret: () => void = () => {}, live = false) {
   const head = (k: MessageKey) => h('h3', '', {}, t(k));
   /** Tuş atama satırı: düğmeye basılır, ardından yeni tuşa ya da fare düğmesine. Esc vazgeçer. */
   const binder = (): HTMLElement => {
-    const dl = h('div', 'binds'),
-      draw = () =>
-        dl.replaceChildren(
-          ...ACTIONS.map((a) => {
-            const b = h(
-              'button',
-              `bind${settings.keys[a] ? ' own' : ''}`,
-              { type: 'button', 'aria-label': `${t(ACT[a])}: ${keyName(primary(a))}`, onclick: () => listen(a, b) },
-              keyName(primary(a)),
-            );
-            return h('div', '', {}, h('span', '', {}, t(ACT[a])), b);
-          }),
-        );
+    const dl = h('div', 'binds');
+    const draw = () =>
+      dl.replaceChildren(
+        ...ACTIONS.map((a) => {
+          const b = h(
+            'button',
+            `bind${settings.keys[a] ? ' own' : ''}`,
+            { type: 'button', 'aria-label': `${t(ACT[a])}: ${keyName(primary(a))}`, onclick: () => listen(a, b) },
+            keyName(primary(a)),
+          );
+          return h('div', '', {}, h('span', '', {}, t(ACT[a])), b);
+        }),
+      );
     const listen = (a: Action, b: HTMLButtonElement) => {
       stopBind?.();
       b.classList.add('wait');
       text(b, t('settings.keyWaiting'));
       const done = () => {
-          removeEventListener('keydown', key, true);
-          removeEventListener('mousedown', mouse, true);
-          stopBind = null;
-          draw();
-        },
-        set = (c: string) => {
-          const ok = bind(a, c);
-          done();
-          if (!ok) {
-            const x = dl.children[ACTIONS.indexOf(a)]?.lastElementChild;
-            x?.classList.add('no');
-          }
-          (dl.children[ACTIONS.indexOf(a)]?.lastElementChild as HTMLElement | undefined)?.focus({
-            preventScroll: true,
-          });
-        };
+        removeEventListener('keydown', key, true);
+        removeEventListener('mousedown', mouse, true);
+        stopBind = null;
+        draw();
+      };
+      const set = (c: string) => {
+        const ok = bind(a, c);
+        done();
+        if (!ok) {
+          const x = dl.children[ACTIONS.indexOf(a)]?.lastElementChild;
+          x?.classList.add('no');
+        }
+        (dl.children[ACTIONS.indexOf(a)]?.lastElementChild as HTMLElement | undefined)?.focus({
+          preventScroll: true,
+        });
+      };
       const key = (e: KeyboardEvent) => {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          if (e.code === 'Escape') done();
-          else set(e.code);
-        },
-        mouse = (e: MouseEvent) => {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          if (e.button === 0 && e.target !== b && !(e.target as HTMLElement).closest('.bind')) {
-            done();
-            return;
-          }
-          set(`Mouse${e.button}`);
-        };
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.code === 'Escape') done();
+        else set(e.code);
+      };
+      const mouse = (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.button === 0 && e.target !== b && !(e.target as HTMLElement).closest('.bind')) {
+          done();
+          return;
+        }
+        set(`Mouse${e.button}`);
+      };
       stopBind = done;
       setTimeout(() => {
         if (stopBind !== done) return;
@@ -378,8 +379,8 @@ export function settingsSheet(ret: () => void = () => {}, live = false) {
   };
   const build = () => {
     stopBind?.();
-    const body = h('div', 'sbody', { role: 'tabpanel' }),
-      bar = h('div', 'tabs', { role: 'tablist' });
+    const body = h('div', 'sbody', { role: 'tabpanel' });
+    const bar = h('div', 'tabs', { role: 'tablist' });
     const open = (k: Tab, focus = false) => {
       stopBind?.();
       tab = k;
@@ -488,9 +489,9 @@ const TOUCH: [IconName, MessageKey][] = [
 /** Kısa başvuru: şu anki tuş düzeniyle. */
 export function controlsSheet(ret: () => void = () => {}) {
   sheet(() => {
-    const dl = h('dl', 'keys'),
-      row = (ks: string[], k: MessageKey) =>
-        dl.append(h('dt', '', {}, ...ks.map((x) => h('kbd', '', {}, x))), h('dd', '', {}, t(k)));
+    const dl = h('dl', 'keys');
+    const row = (ks: string[], k: MessageKey) =>
+      dl.append(h('dt', '', {}, ...ks.map((x) => h('kbd', '', {}, x))), h('dd', '', {}, t(k)));
     if (touch())
       for (const [i, k] of TOUCH) {
         const d = h('dt', 'tk');
@@ -548,30 +549,30 @@ export function inviteSheet(s: Session, ret: () => void) {
     h('p', '', {}, t('pause.inviteNote')),
     ...links.map(([k, url]) => {
       const i = h('input', 'inp', {
-          readonly: true,
-          value: url,
-          'aria-label': t(k ?? 'pause.invite'),
-          onfocus: () => i.select(),
-        }),
-        b = h(
-          'button',
-          'btn go',
-          {
-            type: 'button',
-            onclick: async () => {
-              if (share) {
-                try {
-                  await navigator.share({ title: 'COLONYTE', text: t('menu.tagline'), url });
-                } catch {
-                  /* vazgeçti */
-                }
-                return;
+        readonly: true,
+        value: url,
+        'aria-label': t(k ?? 'pause.invite'),
+        onfocus: () => i.select(),
+      });
+      const b = h(
+        'button',
+        'btn go',
+        {
+          type: 'button',
+          onclick: async () => {
+            if (share) {
+              try {
+                await navigator.share({ title: 'COLONYTE', text: t('menu.tagline'), url });
+              } catch {
+                /* vazgeçti */
               }
-              text(b, (await copy(url)) ? t('pause.linkCopied') : url);
-            },
+              return;
+            }
+            text(b, (await copy(url)) ? t('pause.linkCopied') : url);
           },
-          share ? t('pause.share') : t('pause.copyLink'),
-        );
+        },
+        share ? t('pause.share') : t('pause.copyLink'),
+      );
       const q = h('div', 'qr');
       q.innerHTML = qrSvg(url);
       return h('div', 'invite', {}, q, h('div', '', {}, k ? h('span', '', {}, t(k)) : null, i, b));
@@ -614,14 +615,14 @@ export function codeSheet(s: Session, ret: () => void) {
 }
 export function recoverSheet(s: Session) {
   const i = h('input', 'inp', {
-      maxlength: 14,
-      autocomplete: 'off',
-      autocapitalize: 'characters',
-      spellcheck: 'false',
-      placeholder: t('pause.recoverPlaceholder'),
-      'aria-label': t('pause.recoverPlaceholder'),
-    }),
-    note = h('p', 'm-note', { role: 'status' });
+    maxlength: 14,
+    autocomplete: 'off',
+    autocapitalize: 'characters',
+    spellcheck: 'false',
+    placeholder: t('pause.recoverPlaceholder'),
+    'aria-label': t('pause.recoverPlaceholder'),
+  });
+  const note = h('p', 'm-note', { role: 'status' });
   s.onRecover = (ok) => {
     note.className = `m-note${ok ? '' : ' err'}`;
     text(note, t(ok ? 'pause.recoverDone' : 'pause.recoverFailed'));

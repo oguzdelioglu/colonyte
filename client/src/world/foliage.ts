@@ -1,19 +1,20 @@
 // Yaprak kümeleri: ağaç taçları, çam iğneleri ve gövdedeki sarmaşık. Atlas tarayıcıda çizilir (dosya yok).
-import { Program, drawMesh, gl, mesh, texture, type Mesh, type UniVal } from '../engine/gl.ts';
+
+import { clamp, hash, lerp, Rng, TAU } from '../../../shared/rng.ts';
+import { F, HIVE, oakRadius, treeRadius, type World } from '../../../shared/world.ts';
+import { drawMesh, gl, type Mesh, mesh, Program, texture, type UniVal } from '../engine/gl.ts';
 import { FOG, PBR, SHADOW } from '../engine/light.ts';
-import { CLEAR, WIND, WORLD } from './common.ts';
 import type { Camera } from '../engine/pipeline.ts';
 import type { Quality } from '../engine/quality.ts';
-import { F, HIVE, oakRadius, treeRadius, type World } from '../../../shared/world.ts';
-import { Rng, TAU, clamp, hash, lerp } from '../../../shared/rng.ts';
+import { CLEAR, WIND, WORLD } from './common.ts';
 
 /** Atlas: r parlaklık, g 1 yaprak / 0 dal, b renk sapması, a örtü. 2×2 hücre: meşe, çam, sarmaşık, tek yaprak. */
 export function leafAtlas(size = 1024): WebGLTexture {
   const c = document.createElement('canvas');
   c.width = c.height = size;
-  const g = c.getContext('2d', { willReadFrequently: true })!,
-    S = size / 2,
-    R = new Rng(77);
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  const S = size / 2;
+  const R = new Rng(77);
   g.clearRect(0, 0, size, size);
   const at = (i: number, f: () => void) => {
     g.save();
@@ -37,21 +38,21 @@ export function leafAtlas(size = 1024): WebGLTexture {
     g.save();
     g.translate(x, y);
     g.rotate(a);
-    const p = new Path2D(),
-      W = l * 0.3;
+    const p = new Path2D();
+    const W = l * 0.3;
     p.moveTo(0, 0);
     const lob = 4;
     for (const s of [1, -1]) {
       const pts: [number, number][] = [];
       for (let i = 0; i <= lob * 2; i++) {
-        const t = i / (lob * 2),
-          w = Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.08)) * W * (i % 2 ? 1.12 : 0.62);
+        const t = i / (lob * 2);
+        const w = Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.08)) * W * (i % 2 ? 1.12 : 0.62);
         pts.push([t * l, s * w]);
       }
       if (s < 0) pts.reverse();
       for (let i = 0; i < pts.length; i++) {
-        const q = pts[i]!,
-          r = pts[Math.min(pts.length - 1, i + 1)]!;
+        const q = pts[i]!;
+        const r = pts[Math.min(pts.length - 1, i + 1)]!;
         p.quadraticCurveTo(q[0], q[1], (q[0] + r[0]) / 2, (q[1] + r[1]) / 2);
       }
       if (s > 0) p.quadraticCurveTo(l * 1.04, 0, l, 0);
@@ -80,32 +81,32 @@ export function leafAtlas(size = 1024): WebGLTexture {
   at(0, () => {
     const n = 9;
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + R.range(-0.2, 0.2),
-        l = S * R.range(0.24, 0.4);
+      const a = (i / n) * TAU + R.range(-0.2, 0.2);
+      const l = S * R.range(0.24, 0.4);
       twig(0, 0, Math.cos(a) * l, Math.sin(a) * l, S * 0.013);
     }
     const L: [number, number, number, number][] = [];
     for (let i = 0; i < 46; i++) {
-      const a = i * 2.4,
-        d = S * 0.36 * Math.sqrt((i + 0.5) / 46);
+      const a = i * 2.4;
+      const d = S * 0.36 * Math.sqrt((i + 0.5) / 46);
       L.push([Math.cos(a) * d, Math.sin(a) * d, a + R.range(-0.9, 0.9), S * R.range(0.13, 0.19)]);
     }
     L.reverse().forEach((q, i) => oak(q[0], q[1], q[2], q[3], lerp(0.36, 0.78, i / 46) * R.range(0.85, 1.1), R.next()));
   });
   at(1, () => {
     for (let b = 0; b < 7; b++) {
-      const a = -Math.PI / 2 + (b - 3) * 0.42 + R.range(-0.1, 0.1),
-        l = S * (0.44 - Math.abs(b - 3) * 0.035),
-        x1 = Math.cos(a) * l,
-        y1 = S * 0.42 + Math.sin(a) * l * 1.55;
+      const a = -Math.PI / 2 + (b - 3) * 0.42 + R.range(-0.1, 0.1);
+      const l = S * (0.44 - Math.abs(b - 3) * 0.035);
+      const x1 = Math.cos(a) * l;
+      const y1 = S * 0.42 + Math.sin(a) * l * 1.55;
       twig(0, S * 0.45, x1, y1, S * 0.016);
       for (let i = 0; i < 90; i++) {
-        const t = R.range(0.12, 1),
-          x = x1 * t,
-          y = lerp(S * 0.45, y1, t),
-          q = a + (R.chance(0.5) ? 1 : -1) * R.range(0.35, 1.15),
-          nl = S * R.range(0.06, 0.11) * (1.15 - 0.4 * t),
-          br = R.range(0.35, 0.95);
+        const t = R.range(0.12, 1);
+        const x = x1 * t;
+        const y = lerp(S * 0.45, y1, t);
+        const q = a + (R.chance(0.5) ? 1 : -1) * R.range(0.35, 1.15);
+        const nl = S * R.range(0.06, 0.11) * (1.15 - 0.4 * t);
+        const br = R.range(0.35, 0.95);
         g.strokeStyle = `rgb(${Math.round(br * 200)},255,${R.int(255)})`;
         g.lineWidth = S * 0.0075;
         g.beginPath();
@@ -168,8 +169,8 @@ export function leafAtlas(size = 1024): WebGLTexture {
     oak(-S * 0.42, 0, 0, S * 0.84, 0.68, 0.5);
   });
   // çarpılmamış alfa için doldurma: kenar rengi siyaha kaymasın
-  const im = g.getImageData(0, 0, size, size),
-    d = im.data;
+  const im = g.getImageData(0, 0, size, size);
+  const d = im.data;
   for (let i = 0; i < d.length; i += 4)
     if (d[i + 3]! < 8) {
       d[i] = 110;
@@ -235,47 +236,47 @@ export class Foliage {
   private top = [0, 1, 0];
   constructor(world: World, q: Quality) {
     this.atlas = leafAtlas(q.heroLod > 1 ? 512 : 1024);
-    const d: number[] = [],
-      K = q.heroLod > 1 ? 0.45 : q.name === 'mid' ? 0.7 : 1;
+    const d: number[] = [];
+    const K = q.heroLod > 1 ? 0.45 : q.name === 'mid' ? 0.7 : 1;
     const group = (x: number, y: number, z: number, r: number, f: () => void) => {
-        const o = d.length / 12;
-        f();
-        this.groups.push({ x, y, z, r, o, n: d.length / 12 - o });
-      },
-      card = (
-        x: number,
-        y: number,
-        z: number,
-        s: number,
-        n: [number, number, number],
-        seed: number,
-        cell: number,
-        rot: number,
-        fixed: number,
-        ao: number,
-      ) => {
-        d.push(x, y, z, s, n[0], n[1], n[2], seed, cell, rot, fixed, ao);
-      };
+      const o = d.length / 12;
+      f();
+      this.groups.push({ x, y, z, r, o, n: d.length / 12 - o });
+    };
+    const card = (
+      x: number,
+      y: number,
+      z: number,
+      s: number,
+      n: [number, number, number],
+      seed: number,
+      cell: number,
+      rot: number,
+      fixed: number,
+      ao: number,
+    ) => {
+      d.push(x, y, z, s, n[0], n[1], n[2], seed, cell, rot, fixed, ao);
+    };
     const crown = (tree: number, cx: number, cy: number, cz: number, R: number, count: number, size: number) => {
-      const L = world.limbs.filter((l) => l.tree === tree),
-        rg = new Rng(hash(tree + 3, 17));
+      const L = world.limbs.filter((l) => l.tree === tree);
+      const rg = new Rng(hash(tree + 3, 17));
       group(cx, cy, cz, R * 1.35, () => {
         const n = Math.round(count * K);
         for (let i = 0; i < n; i++) {
-          const l = L[i % L.length]!,
-            t = Math.pow(rg.next(), 0.55) * 0.75 + 0.27,
-            k = Math.min(l.pts.length - 2, Math.floor(t * (l.pts.length - 1))),
-            f = t * (l.pts.length - 1) - k,
-            a = l.pts[k]!,
-            b = l.pts[k + 1]!,
-            sp = size * 0.85,
-            x = lerp(a[0], b[0], f) + rg.range(-sp, sp),
-            y = lerp(a[1], b[1], f) + rg.range(-sp * 0.6, sp * 0.9),
-            z = lerp(a[2], b[2], f) + rg.range(-sp, sp),
-            nx = x - cx,
-            ny = (y - cy) * 1.2 + R * 0.25,
-            nz = z - cz,
-            q2 = Math.hypot(nx, ny, nz) || 1;
+          const l = L[i % L.length]!;
+          const t = rg.next() ** 0.55 * 0.75 + 0.27;
+          const k = Math.min(l.pts.length - 2, Math.floor(t * (l.pts.length - 1)));
+          const f = t * (l.pts.length - 1) - k;
+          const a = l.pts[k]!;
+          const b = l.pts[k + 1]!;
+          const sp = size * 0.85;
+          const x = lerp(a[0], b[0], f) + rg.range(-sp, sp);
+          const y = lerp(a[1], b[1], f) + rg.range(-sp * 0.6, sp * 0.9);
+          const z = lerp(a[2], b[2], f) + rg.range(-sp, sp);
+          const nx = x - cx;
+          const ny = (y - cy) * 1.2 + R * 0.25;
+          const nz = z - cz;
+          const q2 = Math.hypot(nx, ny, nz) || 1;
           card(
             x,
             y,
@@ -299,13 +300,13 @@ export class Foliage {
         group(t.x, t.y + t.h * 0.62, t.z, t.h * 0.5, () => {
           const n = Math.round(190 * K);
           for (let k = 0; k < n; k++) {
-            const u = (k + 0.5) / n,
-              y = t.h * lerp(0.24, 1.0, Math.pow(u, 0.92)),
-              a = k * 2.399963 + rg.range(-0.3, 0.3),
-              w = t.h * 0.2 * Math.pow(1 - u * 0.93, 0.85) * rg.range(0.75, 1.1),
-              rr = treeRadius(t.r, t.h, y) + w * 0.52,
-              c = Math.cos(a),
-              s = Math.sin(a);
+            const u = (k + 0.5) / n;
+            const y = t.h * lerp(0.24, 1.0, u ** 0.92);
+            const a = k * 2.399963 + rg.range(-0.3, 0.3);
+            const w = t.h * 0.2 * (1 - u * 0.93) ** 0.85 * rg.range(0.75, 1.1);
+            const rr = treeRadius(t.r, t.h, y) + w * 0.52;
+            const c = Math.cos(a);
+            const s = Math.sin(a);
             card(
               t.x + c * rr,
               t.y + y - w * 0.16,
@@ -323,34 +324,34 @@ export class Foliage {
     });
     // sarmaşık yaprakları: çiçek kümelerinin çevresinde, gövdeye yapışık
     const shelves = world.prims
-        .filter((p) => p.draw?.type === 'fungus')
-        .map((p) => [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2, (p.x1 - p.x0) / 2] as const),
-      iv = world.flowers.filter((f) => f.sp === F.ivy),
-      seen = new Map<string, typeof iv>();
+      .filter((p) => p.draw?.type === 'fungus')
+      .map((p) => [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2, (p.x1 - p.x0) / 2] as const);
+    const iv = world.flowers.filter((f) => f.sp === F.ivy);
+    const seen = new Map<string, typeof iv>();
     for (const f of iv) {
       const k = `${Math.round(f.bx / 150)},${Math.round(f.bz / 150)}`;
       (seen.get(k) ?? seen.set(k, []).get(k)!).push(f);
     }
     for (const fs of seen.values()) {
-      const rg = new Rng(hash(fs[0]!.id, 5)),
-        t = world.trees
-          .filter((q2) => !q2.pine)
-          .find((q2) => Math.hypot(q2.x - fs[0]!.bx, q2.z - fs[0]!.bz) < q2.r * 2),
-        tx = t ? t.x : HIVE.x,
-        tz = t ? t.z : HIVE.z,
-        gy = world.height(tx, tz);
-      const mx = fs.reduce((a, f) => a + f.x, 0) / fs.length,
-        my = fs.reduce((a, f) => a + f.y, 0) / fs.length,
-        mz = fs.reduce((a, f) => a + f.z, 0) / fs.length;
+      const rg = new Rng(hash(fs[0]!.id, 5));
+      const t = world.trees
+        .filter((q2) => !q2.pine)
+        .find((q2) => Math.hypot(q2.x - fs[0]!.bx, q2.z - fs[0]!.bz) < q2.r * 2);
+      const tx = t ? t.x : HIVE.x;
+      const tz = t ? t.z : HIVE.z;
+      const gy = world.height(tx, tz);
+      const mx = fs.reduce((a, f) => a + f.x, 0) / fs.length;
+      const my = fs.reduce((a, f) => a + f.y, 0) / fs.length;
+      const mz = fs.reduce((a, f) => a + f.z, 0) / fs.length;
       group(mx, my, mz, 95, () => {
         for (const f of fs)
           for (let i = 0; i < Math.round(16 * K); i++) {
-            const a = Math.atan2(f.bz - tz, f.bx - tx) + rg.range(-0.24, 0.24) * (t ? 1.6 : 1),
-              y = f.y - gy + rg.range(-15, 11);
+            const a = Math.atan2(f.bz - tz, f.bx - tx) + rg.range(-0.24, 0.24) * (t ? 1.6 : 1);
+            const y = f.y - gy + rg.range(-15, 11);
             if (y < 0.5) continue;
-            const R = (t ? treeRadius(t.r, t.h, y) : oakRadius(y)) + rg.range(0.35, 1.5),
-              c = Math.cos(a),
-              s = Math.sin(a);
+            const R = (t ? treeRadius(t.r, t.h, y) : oakRadius(y)) + rg.range(0.35, 1.5);
+            const c = Math.cos(a);
+            const s = Math.sin(a);
             if (!t && Math.hypot(tx + c * R - HIVE.x, gy + y - world.hiveY - HIVE.mouthY) < 13 && s > 0) continue;
             if (
               !t &&
@@ -395,10 +396,10 @@ export class Foliage {
   select(cam: Camera, sun: { x: number; y: number; z: number }) {
     let n = 0;
     for (const g of this.groups) {
-      const x = g.x - cam.pos.x,
-        y = g.y - cam.pos.y,
-        z = g.z - cam.pos.z,
-        d = Math.hypot(x, z);
+      const x = g.x - cam.pos.x;
+      const y = g.y - cam.pos.y;
+      const z = g.z - cam.pos.z;
+      const d = Math.hypot(x, z);
       if (!cam.sees(x, y, z, g.r) && d > g.r + 500) continue;
       this.out.set(this.data.subarray(g.o * 12, (g.o + g.n) * 12), n * 12);
       n += g.n;

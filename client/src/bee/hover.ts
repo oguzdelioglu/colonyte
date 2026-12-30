@@ -1,11 +1,11 @@
 // Orijinal pose(t): 2,4 saniyelik asılı kalma döngüsü. Açılış sahnesinde aynen, oyunda ise temel katman olarak kullanılır.
-import { TAU, V3, eulerMat, qEuler } from '../engine/math.ts';
+import { eulerMat, qEuler, TAU, V3 } from '../engine/math.ts';
 import { BONE, legBone, type Pose } from './rig.ts';
 
 export const LOOP = 2.4,
   BEATS = 13;
-const s = Math.sin,
-  c = Math.cos;
+const s = Math.sin;
+const c = Math.cos;
 /** Gövdenin salınımı: [x,y,z, rx,ry,rz] */
 export function hoverRoot(t: number): [number, number, number, number, number, number] {
   const a = (TAU * t) / LOOP;

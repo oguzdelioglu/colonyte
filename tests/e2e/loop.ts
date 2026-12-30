@@ -12,8 +12,8 @@ setTimeout(() => {
   process.exit(2);
 }, 90000).unref();
 const T0 = Date.now();
-const [S, b] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor(1.35, 0.4)) }), launch(true)]),
-  errs: string[][] = [];
+const [S, b] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor(1.35, 0.4)) }), launch(true)]);
+const errs: string[][] = [];
 let failed = 0;
 const step = async (name: string, p: Page, f: () => Promise<void>) => {
   const t = Date.now();
@@ -38,18 +38,18 @@ const step = async (name: string, p: Page, f: () => Promise<void>) => {
     );
   }
 };
-const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>,
-  until = (p: Page, js: string, ms = 9000) => p.waitForFunction(js, undefined, { timeout: ms, polling: 30 }),
-  dev = (p: Page, o: object) => ev(p, `game.net.send(${JSON.stringify({ t: 'dev', ...o })})`),
-  fit = { energy: 90, hp: 100, heat: 36, age: 22 };
+const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>;
+const until = (p: Page, js: string, ms = 9000) => p.waitForFunction(js, undefined, { timeout: ms, polling: 30 });
+const dev = (p: Page, o: object) => ev(p, `game.net.send(${JSON.stringify({ t: 'dev', ...o })})`);
+const fit = { energy: 90, hp: 100, heat: 36, age: 22 };
 const open = async (o: { width: number; height: number; touch?: boolean }) => {
   const c = await b.newContext({
-      viewport: { width: o.width, height: o.height },
-      locale: 'tr-TR',
-      hasTouch: !!o.touch,
-      isMobile: !!o.touch,
-    }),
-    p = await c.newPage();
+    viewport: { width: o.width, height: o.height },
+    locale: 'tr-TR',
+    hasTouch: !!o.touch,
+    isMobile: !!o.touch,
+  });
+  const p = await c.newPage();
   errs.push(collectErrors(p));
   await p.goto(`${S.url}/?auto=Deneme&q=low`);
   await until(p, 'window.ready===true&&game.joined&&game.self', 30000);
@@ -57,12 +57,12 @@ const open = async (o: { width: number; height: number; touch?: boolean }) => {
   await until(p, `!document.getElementById('veil').classList.contains('on')`);
   return p;
 };
-const near = (p: Page, x: number, y: number, z: number) => dev(p, { set: fit, tp: [x, y, z] }),
-  aimAt = (p: Page) =>
-    ev(
-      p,
-      `(()=>{const s=game.guide.step&&game.guide.step.p,v=game.pred.view;if(!s)return;const x=s[0]-v.x,y=s[1]-v.y,z=s[2]-v.z;game.input.yaw=Math.atan2(-x,-z);game.input.pitch=Math.atan2(y,Math.hypot(x,z))})()`,
-    );
+const near = (p: Page, x: number, y: number, z: number) => dev(p, { set: fit, tp: [x, y, z] });
+const aimAt = (p: Page) =>
+  ev(
+    p,
+    `(()=>{const s=game.guide.step&&game.guide.step.p,v=game.pred.view;if(!s)return;const x=s[0]-v.x,y=s[1]-v.y,z=s[2]-v.z;game.input.yaw=Math.atan2(-x,-z);game.input.pitch=Math.atan2(y,Math.hypot(x,z))})()`,
+  );
 /** Görevin gösterdiği avın yanına gider, ona bakar ve görev sayılana dek vurur. Yalnız yol ışınlanarak kısalır. */
 const hunt = async (p: Page, k: string, need = 1) => {
   await dev(p, { duty: k, set: fit });
@@ -103,8 +103,8 @@ const work = async (p: Page) => {
     await until(p, 'game.guide.far<3');
     await p.keyboard.down('KeyE');
     await until(p, 'game.self.flags&32768', 14000).finally(() => p.keyboard.up('KeyE'));
-    const g = await ev<number[]>(p, 'game.world.gate(95)'),
-      n = await ev<number>(p, 'game.guide.duty.n');
+    const g = await ev<number[]>(p, 'game.world.gate(95)');
+    const n = await ev<number>(p, 'game.guide.duty.n');
     await near(p, g[0]!, g[1]! + 5, g[2]! + 30);
     await until(p, `game.guide.duty.k!=='trash'||game.guide.duty.n>${n}`, 6000);
     assert.equal(await ev<number>(p, 'game.self.flags&32768'), 0);
@@ -202,14 +202,14 @@ const far = async (p: Page) => {
   await step('çam balı: gövdeye konup içilir', p, async () => {
     await dev(p, { duty: 'dew', set: { ...fit, nectar: 0, water: 0 } });
     await until(p, `game.guide.duty.k==='dew'&&game.guide.step&&game.guide.step.p`);
-    const a = await ev<number[]>(p, 'game.guide.duty.at'),
-      T = await ev<number[]>(
-        p,
-        `(()=>{const [x,y,z]=game.guide.duty.at,t=game.world.trees.filter(t=>t.pine).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];return [t.x,t.z]})()`,
-      ),
-      dx = a[0]! - T[0]!,
-      dz = a[2]! - T[1]!,
-      l = Math.hypot(dx, dz) || 1;
+    const a = await ev<number[]>(p, 'game.guide.duty.at');
+    const T = await ev<number[]>(
+      p,
+      `(()=>{const [x,y,z]=game.guide.duty.at,t=game.world.trees.filter(t=>t.pine).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];return [t.x,t.z]})()`,
+    );
+    const dx = a[0]! - T[0]!;
+    const dz = a[2]! - T[1]!;
+    const l = Math.hypot(dx, dz) || 1;
     await dev(p, { tp: [a[0]! + (dx / l) * 9, a[1], a[2]! + (dz / l) * 9] });
     await p.waitForTimeout(250);
     await aimAt(p);
@@ -224,8 +224,8 @@ const far = async (p: Page) => {
     await until(p, 'game.guide.duty.n>=1&&game.guide.step.flower!==undefined', 6000);
     for (let k = 0; k < 14 && (await ev<number>(p, 'game.guide.duty.n')) < 2; k++) {
       // every flower: fly there, land, drink, let go
-      const id = await ev<number>(p, 'game.guide.step.flower'),
-        f = await ev<number[]>(p, `(()=>{const f=game.world.flowers[${id}];return [f.x,f.y,f.z]})()`);
+      const id = await ev<number>(p, 'game.guide.step.flower');
+      const f = await ev<number[]>(p, `(()=>{const f=game.world.flowers[${id}];return [f.x,f.y,f.z]})()`);
       await dev(p, { tp: [f[0]!, f[1]! + 6, f[2]! + 6], set: { energy: 90, hp: 100 } });
       await p.waitForTimeout(200);
       await aimAt(p);
@@ -240,8 +240,8 @@ const far = async (p: Page) => {
     await until(p, `document.querySelector('.fest.f-done')||game.guide.duty.k!=='trip'`, 6000);
   });
 };
-const D = { width: 960, height: 540 },
-  pages = await Promise.all([open(D), open(D), open(D), open(D)]);
+const D = { width: 960, height: 540 };
+const pages = await Promise.all([open(D), open(D), open(D), open(D)]);
 await Promise.all([work(pages[0]!), prey(pages[1]!), duel(pages[2]!), far(pages[3]!)]);
 const bad = [...new Set(errs.flat())];
 if (bad.length) {

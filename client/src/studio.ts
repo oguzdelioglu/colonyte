@@ -1,22 +1,23 @@
 // Arı stüdyosu: bütün hareketler, LOD'lar ve kalabalık testi tek sayfada. ?golden ise orijinalle karşılaştırma kipi.
-import { initGL, caps, canvas as cv, gl, Program, drawVerts, stats } from './engine/gl.ts';
-import { buildModel, buildWing, buildBump } from './bee/assets.ts';
-import { BeeRenderer } from './bee/renderer.ts';
-import { Portrait } from './bee/portrait.ts';
-import { Crew, SP, type Actor } from './bee/crew.ts';
-import { Camera, Pipeline } from './engine/pipeline.ts';
-import { detectQuality } from './engine/quality.ts';
-import { EnvMap } from './engine/pmrem.ts';
-import { ENV, FOG, NOISE, PBR, SHADOW } from './engine/light.ts';
-import { Sky, atmosphere, envSky } from './world/sky.ts';
-import { HIVE_SKY } from './world/hive-light.ts';
-import { V3, TAU, clamp } from './engine/math.ts';
-import { Act, ACT_NAMES, Mode } from '../../shared/actions.ts';
-import type { AnimInput } from './bee/animator.ts';
 
-const canvas = document.getElementById('c') as HTMLCanvasElement,
-  q = new URLSearchParams(location.search),
-  $ = (id: string) => document.getElementById(id)!;
+import { ACT_NAMES, Act, Mode } from '../../shared/actions.ts';
+import type { AnimInput } from './bee/animator.ts';
+import { buildBump, buildModel, buildWing } from './bee/assets.ts';
+import { type Actor, Crew, SP } from './bee/crew.ts';
+import { Portrait } from './bee/portrait.ts';
+import { BeeRenderer } from './bee/renderer.ts';
+import { caps, canvas as cv, drawVerts, gl, initGL, Program, stats } from './engine/gl.ts';
+import { ENV, FOG, NOISE, PBR, SHADOW } from './engine/light.ts';
+import { clamp, TAU, V3 } from './engine/math.ts';
+import { Camera, Pipeline } from './engine/pipeline.ts';
+import { EnvMap } from './engine/pmrem.ts';
+import { detectQuality } from './engine/quality.ts';
+import { HIVE_SKY } from './world/hive-light.ts';
+import { atmosphere, envSky, Sky } from './world/sky.ts';
+
+const canvas = document.getElementById('c') as HTMLCanvasElement;
+const q = new URLSearchParams(location.search);
+const $ = (id: string) => document.getElementById(id)!;
 async function golden() {
   $('load').remove();
   canvas.width = 1920;
@@ -90,16 +91,16 @@ const TITLES: Record<string, string> = {
 
 async function studio() {
   initGL(canvas);
-  const quality = detectQuality(q.get('q')),
-    crew = await Crew.load(quality, (d, n) => {
-      $('load').textContent = `Arı hazırlanıyor… %${Math.round((d / n) * 100)}`;
-    });
-  const pipe = new Pipeline(quality),
-    sky = new Sky(),
-    env = new EnvMap(envSky),
-    hive = new EnvMap(HIVE_SKY),
-    floor = new Program('floor', FLOOR_V, FLOOR_F),
-    cam = new Camera();
+  const quality = detectQuality(q.get('q'));
+  const crew = await Crew.load(quality, (d, n) => {
+    $('load').textContent = `Arı hazırlanıyor… %${Math.round((d / n) * 100)}`;
+  });
+  const pipe = new Pipeline(quality);
+  const sky = new Sky();
+  const env = new EnvMap(envSky);
+  const hive = new EnvMap(HIVE_SKY);
+  const floor = new Program('floor', FLOOR_V, FLOOR_F);
+  const cam = new Camera();
   const S = {
     view: 'tek' as 'tek' | 'galeri' | 'kalabalik',
     sp: 0 as number,
@@ -126,9 +127,9 @@ async function studio() {
     auto: true,
     res: Math.min(devicePixelRatio, quality.dpr),
   };
-  let cells: Cell[] = [],
-    time = 0,
-    gpu = 0;
+  let cells: Cell[] = [];
+  let time = 0;
+  let gpu = 0;
   const labels = $('labels');
   const cell = (
     sp: number,
@@ -144,7 +145,7 @@ async function studio() {
     cells = [];
     labels.replaceChildren();
     crew.hero = null;
-    let at = atmosphere(S.day, S.cloud, S.wet, 1, 0);
+    const at = atmosphere(S.day, S.cloud, S.wet, 1, 0);
     env.bake({ uSky: at.sky });
     hive.bake({ uHiveSky: [0.8, 0.85, 0.8, 0.6] });
     if (S.view === 'tek') {
@@ -178,8 +179,8 @@ async function studio() {
       });
     } else {
       for (let i = 0; i < S.count; i++) {
-        const h = i % 9 === 8 ? 1 : 0,
-          w = i % 3 === 2;
+        const h = i % 9 === 8 ? 1 : 0;
+        const w = i % 3 === 2;
         const c = cell(h, 0, w ? Mode.walk : Mode.fly, 0, 0, '', w ? 'walk' : 'roam', i * 1.37 + 0.5);
         cells.push(c);
       }
@@ -187,13 +188,13 @@ async function studio() {
     }
   };
   const ground = (x: number, _y: number, z: number, o: number[]) => {
-    const k = S.view === 'galeri' ? 0 : S.hill,
-      e = 0.02;
+    const k = S.view === 'galeri' ? 0 : S.hill;
+    const e = 0.02;
     o[0] = x;
     o[1] = hill(x, z, k);
     o[2] = z;
-    let nx = hill(x - e, z, k) - hill(x + e, z, k),
-      nz = hill(x, z - e, k) - hill(x, z + e, k);
+    const nx = hill(x - e, z, k) - hill(x + e, z, k);
+    const nz = hill(x, z - e, k) - hill(x, z + e, k);
     const l = 1 / Math.hypot(nx, 2 * e, nz);
     o[3] = nx * l;
     o[4] = 2 * e * l;
@@ -215,36 +216,36 @@ async function studio() {
     i.pollenColor = [0.72, 0.36, 0.03];
     i.ttc = 9;
     if (dt <= 0) return;
-    const ox = i.x,
-      oy = i.y,
-      oz = i.z,
-      sc = c.a.anim.plan.scale,
-      st = c.a.anim.plan.stand * sc;
-    let x = c.x,
-      y = 0,
-      z = c.z,
-      fx = -1,
-      fz = 0,
-      fy = 0;
+    const ox = i.x;
+    const oy = i.y;
+    const oz = i.z;
+    const sc = c.a.anim.plan.scale;
+    const st = c.a.anim.plan.stand * sc;
+    let x = c.x;
+    let y = 0;
+    let z = c.z;
+    let fx = -1;
+    let fz = 0;
+    let fy = 0;
     const s = c.seed;
     if (c.path === 'walk') {
-      const R = S.view === 'galeri' ? 0.9 : S.view === 'tek' ? 2.6 : 3 + ((s * 2.7) % 9),
-        v = 3.6,
-        a = (t * v) / R + s;
+      const R = S.view === 'galeri' ? 0.9 : S.view === 'tek' ? 2.6 : 3 + ((s * 2.7) % 9);
+      const v = 3.6;
+      const a = (t * v) / R + s;
       x += Math.cos(a) * R;
       z += Math.sin(a) * R;
       fx = -Math.sin(a);
       fz = Math.cos(a);
     } else if (c.path === 'eight') {
-      const R = S.view === 'galeri' ? 0.75 : 26,
-        w = S.view === 'galeri' ? 2.6 : 1.55,
-        a = t * w;
+      const R = S.view === 'galeri' ? 0.75 : 26;
+      const w = S.view === 'galeri' ? 2.6 : 1.55;
+      const a = t * w;
       x += Math.sin(a) * R;
       z += Math.sin(a * 2) * R * 0.45;
       y = Math.sin(a * 1.3) * R * 0.12;
-      const dx = Math.cos(a),
-        dz = Math.cos(a * 2) * 0.9,
-        l = Math.hypot(dx, dz);
+      const dx = Math.cos(a);
+      const dz = Math.cos(a * 2) * 0.9;
+      const l = Math.hypot(dx, dz);
       fx = dx / l;
       fz = dz / l;
     } else if (c.path === 'dive') {
@@ -258,10 +259,10 @@ async function studio() {
       x = Math.sin(a) * (6 + ((s * 3.1) % 14));
       z = Math.sin(a * 1.31 + s) * (6 + ((s * 5.7) % 14));
       y = 1.5 + 2.6 * (1 + Math.sin(a * 0.9 + s * 2));
-      const b = a + 0.02,
-        dx = Math.sin(b) * (6 + ((s * 3.1) % 14)) - x,
-        dz = Math.sin(b * 1.31 + s) * (6 + ((s * 5.7) % 14)) - z,
-        l = Math.hypot(dx, dz) || 1;
+      const b = a + 0.02;
+      const dx = Math.sin(b) * (6 + ((s * 3.1) % 14)) - x;
+      const dz = Math.sin(b * 1.31 + s) * (6 + ((s * 5.7) % 14)) - z;
+      const l = Math.hypot(dx, dz) || 1;
       fx = dx / l;
       fz = dz / l;
     }
@@ -300,71 +301,71 @@ async function studio() {
       i.vz = (i.z - oz) / dt;
     }
   };
-  const focus = new V3(),
-    render = (dt: number) => {
-      time += dt * S.slow;
-      const w = Math.round(innerWidth * S.res),
-        h = Math.round(innerHeight * S.res);
-      if (cv.width !== w || cv.height !== h) {
-        cv.width = w;
-        cv.height = h;
-      }
-      pipe.resize(w, h);
-      for (const c of cells) place(c, c.a.input, time, dt * S.slow);
-      const hero = cells[0]!.a.input;
-      if (S.view === 'tek') focus.set(hero.x, hero.y, hero.z);
-      else if (S.view === 'galeri') focus.set(0, 0.2, 0.2);
-      else focus.set(0, 2.4, 0);
-      if (S.view === 'tek' && S.path === 'dive') focus.set(0, 1, 0);
-      const D = S.view === 'galeri' ? 15 : S.view === 'kalabalik' ? 24 : S.dist * (S.sp === 1 ? 1.75 : 1),
-        pit = S.view === 'galeri' ? 0.86 : S.pitch,
-        yaw = S.view === 'galeri' ? 0 : S.yaw;
-      cam.pos.set(
-        focus.x + Math.sin(yaw) * Math.cos(pit) * D,
-        focus.y + Math.sin(pit) * D,
-        focus.z + Math.cos(yaw) * Math.cos(pit) * D,
-      );
-      const gy = hill(cam.pos.x, cam.pos.z, S.hill) + 0.3;
-      if (cam.pos.y < gy) cam.pos.y = gy;
-      cam.fwd.copy(focus).sub(cam.pos).normalize();
-      cam.fov = S.view === 'tek' ? 0.42 : 0.8;
-      cam.focus = focus.clone().sub(cam.pos).length();
-      cam.aperture = S.view === 'tek' ? S.aperture * 2.4 : 0.4;
-      cam.aspect = w / h;
-      cam.update();
-      const at = atmosphere(S.day, S.cloud, S.wet, 1, time);
-      crew.begin(cam, h);
-      for (const c of cells) crew.add(c.a, dt * S.slow, time, ground);
-      crew.finish();
-      const u = { uShadowMap: pipe.shadowTex, uEnv: env.tex, uEnvHive: hive.tex };
-      stats.calls = stats.tris = 0;
-      pipe.render(
-        cam,
-        at,
-        focus,
-        time,
-        [1, 0, 0.4, 1],
-        {
-          shadow: (m, _i, c, R) => crew.shadow(m, c, R),
-          opaque: () => {
-            crew.opaque(u);
-            gl.disable(gl.CULL_FACE);
-            floor.set({ ...u, uK: S.view === 'galeri' ? 0 : S.hill });
-            drawVerts(240 * 240 * 6);
-          },
-          background: () => sky.draw(at, cam.rays()),
-          transparent: () => crew.transparent(u),
+  const focus = new V3();
+  const render = (dt: number) => {
+    time += dt * S.slow;
+    const w = Math.round(innerWidth * S.res);
+    const h = Math.round(innerHeight * S.res);
+    if (cv.width !== w || cv.height !== h) {
+      cv.width = w;
+      cv.height = h;
+    }
+    pipe.resize(w, h);
+    for (const c of cells) place(c, c.a.input, time, dt * S.slow);
+    const hero = cells[0]!.a.input;
+    if (S.view === 'tek') focus.set(hero.x, hero.y, hero.z);
+    else if (S.view === 'galeri') focus.set(0, 0.2, 0.2);
+    else focus.set(0, 2.4, 0);
+    if (S.view === 'tek' && S.path === 'dive') focus.set(0, 1, 0);
+    const D = S.view === 'galeri' ? 15 : S.view === 'kalabalik' ? 24 : S.dist * (S.sp === 1 ? 1.75 : 1);
+    const pit = S.view === 'galeri' ? 0.86 : S.pitch;
+    const yaw = S.view === 'galeri' ? 0 : S.yaw;
+    cam.pos.set(
+      focus.x + Math.sin(yaw) * Math.cos(pit) * D,
+      focus.y + Math.sin(pit) * D,
+      focus.z + Math.cos(yaw) * Math.cos(pit) * D,
+    );
+    const gy = hill(cam.pos.x, cam.pos.z, S.hill) + 0.3;
+    if (cam.pos.y < gy) cam.pos.y = gy;
+    cam.fwd.copy(focus).sub(cam.pos).normalize();
+    cam.fov = S.view === 'tek' ? 0.42 : 0.8;
+    cam.focus = focus.clone().sub(cam.pos).length();
+    cam.aperture = S.view === 'tek' ? S.aperture * 2.4 : 0.4;
+    cam.aspect = w / h;
+    cam.update();
+    const at = atmosphere(S.day, S.cloud, S.wet, 1, time);
+    crew.begin(cam, h);
+    for (const c of cells) crew.add(c.a, dt * S.slow, time, ground);
+    crew.finish();
+    const u = { uShadowMap: pipe.shadowTex, uEnv: env.tex, uEnvHive: hive.tex };
+    stats.calls = stats.tris = 0;
+    pipe.render(
+      cam,
+      at,
+      focus,
+      time,
+      [1, 0, 0.4, 1],
+      {
+        shadow: (m, _i, c, R) => crew.shadow(m, c, R),
+        opaque: () => {
+          crew.opaque(u);
+          gl.disable(gl.CULL_FACE);
+          floor.set({ ...u, uK: S.view === 'galeri' ? 0 : S.hill });
+          drawVerts(240 * 240 * 6);
         },
-        { vision: 0, hurt: 0, sat: 1.06, vignette: 0.55, tint: [1, 1, 1], interior: S.inside, bloom: 1 },
-        S.wet,
-      );
-      const ls = labels.children;
-      if (ls.length)
-        cells.forEach((c, k) => {
-          const p = cam.project(c.x, 0, c.z + 1.15, innerWidth, innerHeight);
-          if (p) (ls[k] as HTMLElement).style.cssText = `left:${p[0]}px;top:${p[1]}px`;
-        });
-    };
+        background: () => sky.draw(at, cam.rays()),
+        transparent: () => crew.transparent(u),
+      },
+      { vision: 0, hurt: 0, sat: 1.06, vignette: 0.55, tint: [1, 1, 1], interior: S.inside, bloom: 1 },
+      S.wet,
+    );
+    const ls = labels.children;
+    if (ls.length)
+      cells.forEach((c, k) => {
+        const p = cam.project(c.x, 0, c.z + 1.15, innerWidth, innerHeight);
+        if (p) (ls[k] as HTMLElement).style.cssText = `left:${p[0]}px;top:${p[1]}px`;
+      });
+  };
 
   // ---- panel ----
   const panel = $('p');
@@ -386,28 +387,28 @@ async function studio() {
     }
     panel.append(h, g);
   };
-  const syncs: (() => void)[] = [],
-    sync = () => syncs.forEach((f) => f()),
-    slider = (
-      name: string,
-      key: 'day' | 'age' | 'wet' | 'pollen' | 'nectar' | 'slow' | 'aperture' | 'dust' | 'wear' | 'cloud' | 'heat',
-      min: number,
-      max: number,
-    ) => {
-      const l = document.createElement('label'),
-        r = document.createElement('input');
-      r.type = 'range';
-      r.min = String(min);
-      r.max = String(max);
-      r.step = '0.01';
-      r.value = String(S[key]);
-      r.oninput = () => {
-        S[key] = +r.value;
-        if (key === 'day' || key === 'cloud') env.bake({ uSky: atmosphere(S.day, S.cloud, S.wet, 1, 0).sky });
-      };
-      l.append(name, r);
-      panel.append(l);
+  const syncs: (() => void)[] = [];
+  const sync = () => syncs.forEach((f) => f());
+  const slider = (
+    name: string,
+    key: 'day' | 'age' | 'wet' | 'pollen' | 'nectar' | 'slow' | 'aperture' | 'dust' | 'wear' | 'cloud' | 'heat',
+    min: number,
+    max: number,
+  ) => {
+    const l = document.createElement('label');
+    const r = document.createElement('input');
+    r.type = 'range';
+    r.min = String(min);
+    r.max = String(max);
+    r.step = '0.01';
+    r.value = String(S[key]);
+    r.oninput = () => {
+      S[key] = +r.value;
+      if (key === 'day' || key === 'cloud') env.bake({ uSky: atmosphere(S.day, S.cloud, S.wet, 1, 0).sky });
     };
+    l.append(name, r);
+    panel.append(l);
+  };
   {
     const h = document.createElement('h1');
     h.textContent = 'Arı stüdyosu';
@@ -460,13 +461,13 @@ async function studio() {
     ],
   ]);
   const go = (mode: number, act: number, path: Cell['path']) => () => {
-      S.view = 'tek';
-      S.mode = mode;
-      S.act = act;
-      S.path = path;
-    },
-    is = (mode: number, act: number, path: Cell['path']) => () =>
-      S.view === 'tek' && S.mode === mode && S.act === act && S.path === path;
+    S.view = 'tek';
+    S.mode = mode;
+    S.act = act;
+    S.path = path;
+  };
+  const is = (mode: number, act: number, path: Cell['path']) => () =>
+    S.view === 'tek' && S.mode === mode && S.act === act && S.path === path;
   group(
     'Hareket',
     (
@@ -524,21 +525,21 @@ async function studio() {
     panel.hidden = false;
     $('s').hidden = false;
   }
-  const px = new Uint8Array(4),
-    bench = (n: number) => {
+  const px = new Uint8Array(4);
+  const bench = (n: number) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const t = performance.now();
+    let cpu = 0;
+    for (let i = 0; i < n; i++) {
+      const a = performance.now();
+      render(1 / 60);
+      cpu += performance.now() - a;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      const t = performance.now();
-      let cpu = 0;
-      for (let i = 0; i < n; i++) {
-        const a = performance.now();
-        render(1 / 60);
-        cpu += performance.now() - a;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      }
-      return { ms: (performance.now() - t) / n, cpu: cpu / n, calls: stats.calls, tris: stats.tris };
-    };
+    }
+    return { ms: (performance.now() - t) / n, cpu: cpu / n, calls: stats.calls, tris: stats.tris };
+  };
   Object.assign(window, {
     studio: {
       S,
@@ -563,15 +564,15 @@ async function studio() {
       cells: () => cells,
     },
   });
-  let last = performance.now(),
-    fps = 0,
-    n = 0,
-    t0 = last,
-    cpu = 0;
+  let last = performance.now();
+  let fps = 0;
+  let n = 0;
+  let t0 = last;
+  let cpu = 0;
   const loop = (now: number) => {
     if (S.auto) {
-      const dt = Math.min(0.05, (now - last) / 1000),
-        a = performance.now();
+      const dt = Math.min(0.05, (now - last) / 1000);
+      const a = performance.now();
       render(dt);
       cpu += performance.now() - a;
     }

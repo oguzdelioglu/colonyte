@@ -27,53 +27,53 @@ export interface Rig {
 
 const sdBlob = (s: Blob, x: number, y: number, z: number): number => {
   if (s.e) {
-    const X = x - s.a[0],
-      Y = y - s.a[1],
-      Z = z - s.a[2],
-      k0 = Math.hypot(X / s.e[0], Y / s.e[1], Z / s.e[2]),
-      k1 = Math.hypot(X / (s.e[0] * s.e[0]), Y / (s.e[1] * s.e[1]), Z / (s.e[2] * s.e[2]));
+    const X = x - s.a[0];
+    const Y = y - s.a[1];
+    const Z = z - s.a[2];
+    const k0 = Math.hypot(X / s.e[0], Y / s.e[1], Z / s.e[2]);
+    const k1 = Math.hypot(X / (s.e[0] * s.e[0]), Y / (s.e[1] * s.e[1]), Z / (s.e[2] * s.e[2]));
     return k1 < 1e-9 ? -Math.min(...s.e) : (k0 * (k0 - 1)) / k1;
   }
-  const b = s.b ?? s.a,
-    bx = b[0] - s.a[0],
-    by = b[1] - s.a[1],
-    bz = b[2] - s.a[2],
-    X = x - s.a[0],
-    Y = y - s.a[1],
-    Z = z - s.a[2],
-    l = bx * bx + by * by + bz * bz,
-    t = l > 0 ? clamp((X * bx + Y * by + Z * bz) / l) : 0;
+  const b = s.b ?? s.a;
+  const bx = b[0] - s.a[0];
+  const by = b[1] - s.a[1];
+  const bz = b[2] - s.a[2];
+  const X = x - s.a[0];
+  const Y = y - s.a[1];
+  const Z = z - s.a[2];
+  const l = bx * bx + by * by + bz * bz;
+  const t = l > 0 ? clamp((X * bx + Y * by + Z * bz) / l) : 0;
   return Math.hypot(X - bx * t, Y - by * t, Z - bz * t) - lerp(s.ra, s.rb ?? s.ra, t);
 };
 /** Parçanın sınır küresi: uzak parçanın birleşime etkisi yoktur, hesaplanmaz. */
-const BALL = new WeakMap<Blob, [number, number, number, number]>(),
-  ball = (s: Blob) => {
-    let q = BALL.get(s);
-    if (!q) {
-      const b = s.b ?? s.a;
-      BALL.set(
-        s,
-        (q = [
-          (s.a[0] + b[0]) / 2,
-          (s.a[1] + b[1]) / 2,
-          (s.a[2] + b[2]) / 2,
-          Math.hypot(b[0] - s.a[0], b[1] - s.a[1], b[2] - s.a[2]) / 2 +
-            (s.e ? Math.max(...s.e) * 1.35 : Math.max(s.ra, s.rb ?? 0)),
-        ]),
-      );
-    }
-    return q;
-  };
+const BALL = new WeakMap<Blob, [number, number, number, number]>();
+const ball = (s: Blob) => {
+  let q = BALL.get(s);
+  if (!q) {
+    const b = s.b ?? s.a;
+    BALL.set(
+      s,
+      (q = [
+        (s.a[0] + b[0]) / 2,
+        (s.a[1] + b[1]) / 2,
+        (s.a[2] + b[2]) / 2,
+        Math.hypot(b[0] - s.a[0], b[1] - s.a[1], b[2] - s.a[2]) / 2 +
+          (s.e ? Math.max(...s.e) * 1.35 : Math.max(s.ra, s.rb ?? 0)),
+      ]),
+    );
+  }
+  return q;
+};
 /** Yumuşak birleşim. */
 function field(B: Blob[], x: number, y: number, z: number): number {
   let d = 1e9;
   for (const s of B) {
-    const k = s.k ?? 0.2,
-      q = ball(s),
-      far = d + k + q[3];
+    const k = s.k ?? 0.2;
+    const q = ball(s);
+    const far = d + k + q[3];
     if (far > 0 && (x - q[0]) ** 2 + (y - q[1]) ** 2 + (z - q[2]) ** 2 > far * far) continue;
-    const e = sdBlob(s, x, y, z),
-      h = Math.max(k - Math.abs(d - e), 0) / k;
+    const e = sdBlob(s, x, y, z);
+    const h = Math.max(k - Math.abs(d - e), 0) / k;
     d = Math.min(d, e) - h * h * h * k * (1 / 6);
   }
   return d;
@@ -85,8 +85,8 @@ export function skinMesh(
   step: number,
   paint: (p: P3, n: P3, bone: number) => [number, number, number, number],
 ): Skin {
-  const lo: P3 = [1e9, 1e9, 1e9],
-    hi: P3 = [-1e9, -1e9, -1e9];
+  const lo: P3 = [1e9, 1e9, 1e9];
+  const hi: P3 = [-1e9, -1e9, -1e9];
   for (const s of B)
     for (const p of [s.a, s.b ?? s.a])
       for (let k = 0; k < 3; k++) {
@@ -94,34 +94,34 @@ export function skinMesh(
         lo[k] = Math.min(lo[k]!, p[k]! - r);
         hi[k] = Math.max(hi[k]!, p[k]! + r);
       }
-  const N = [0, 1, 2].map((k) => Math.ceil((hi[k]! - lo[k]!) / step) + 1) as P3,
-    [nx, ny, nz] = N,
-    F = new Float32Array(nx * ny * nz),
-    at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
+  const N = [0, 1, 2].map((k) => Math.ceil((hi[k]! - lo[k]!) / step) + 1) as P3;
+  const [nx, ny, nz] = N;
+  const F = new Float32Array(nx * ny * nz);
+  const at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
   for (let k = 0; k < nz; k++)
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) F[at(i, j, k)] = field(B, lo[0] + i * step, lo[1] + j * step, lo[2] + k * step);
-  const id = new Int32Array(nx * ny * nz).fill(-1),
-    pos: number[] = [],
-    ix: number[] = [];
+  const id = new Int32Array(nx * ny * nz).fill(-1);
+  const pos: number[] = [];
+  const ix: number[] = [];
   for (let k = 0; k < nz - 1; k++)
     for (let j = 0; j < ny - 1; j++)
       for (let i = 0; i < nx - 1; i++) {
-        let n = 0,
-          x = 0,
-          y = 0,
-          z = 0;
-        const v = (a: number, b: number, c: number) => F[at(i + a, j + b, k + c)]!,
-          edge = (a: P3, b: P3) => {
-            const p = v(...a),
-              q = v(...b);
-            if (p < 0 === q < 0) return;
-            const t = p / (p - q);
-            x += a[0] + (b[0] - a[0]) * t;
-            y += a[1] + (b[1] - a[1]) * t;
-            z += a[2] + (b[2] - a[2]) * t;
-            n++;
-          };
+        let n = 0;
+        let x = 0;
+        let y = 0;
+        let z = 0;
+        const v = (a: number, b: number, c: number) => F[at(i + a, j + b, k + c)]!;
+        const edge = (a: P3, b: P3) => {
+          const p = v(...a);
+          const q = v(...b);
+          if (p < 0 === q < 0) return;
+          const t = p / (p - q);
+          x += a[0] + (b[0] - a[0]) * t;
+          y += a[1] + (b[1] - a[1]) * t;
+          z += a[2] + (b[2] - a[2]) * t;
+          n++;
+        };
         for (let a = 0; a < 2; a++)
           for (let b = 0; b < 2; b++) {
             edge([0, a, b], [1, a, b]);
@@ -148,18 +148,18 @@ export function skinMesh(
         if (s !== F[at(i, j, k + 1)]! < 0)
           quad(id[at(i - 1, j - 1, k)]!, id[at(i, j - 1, k)]!, id[at(i, j, k)]!, id[at(i - 1, j, k)]!, s);
       }
-  const n = pos.length / 3,
-    nrm = new Float32Array(n * 3),
-    col = new Float32Array(n * 4),
-    bone = new Uint8Array(n * 4),
-    e = step * 0.6;
+  const n = pos.length / 3;
+  const nrm = new Float32Array(n * 3);
+  const col = new Float32Array(n * 4);
+  const bone = new Uint8Array(n * 4);
+  const e = step * 0.6;
   for (let q = 0; q < n; q++) {
-    const x = pos[q * 3]!,
-      y = pos[q * 3 + 1]!,
-      z = pos[q * 3 + 2]!;
-    let X = field(B, x + e, y, z) - field(B, x - e, y, z),
-      Y = field(B, x, y + e, z) - field(B, x, y - e, z),
-      Z = field(B, x, y, z + e) - field(B, x, y, z - e);
+    const x = pos[q * 3]!;
+    const y = pos[q * 3 + 1]!;
+    const z = pos[q * 3 + 2]!;
+    let X = field(B, x + e, y, z) - field(B, x - e, y, z);
+    let Y = field(B, x, y + e, z) - field(B, x, y - e, z);
+    let Z = field(B, x, y, z + e) - field(B, x, y, z - e);
     const l = Math.hypot(X, Y, Z) || 1;
     X /= l;
     Y /= l;
@@ -171,10 +171,10 @@ export function skinMesh(
       const d = sdBlob(s, x, y, z);
       D.set(s.bone, Math.min(D.get(s.bone) ?? 1e9, d));
     }
-    const S = [...D].sort((a, b) => a[1] - b[1]),
-      a = S[0]!,
-      b = S[1] ?? a,
-      w = a === b ? 1 : clamp(0.5 + (b[1] - a[1]) / (step * 5));
+    const S = [...D].sort((a, b) => a[1] - b[1]);
+    const a = S[0]!;
+    const b = S[1] ?? a;
+    const w = a === b ? 1 : clamp(0.5 + (b[1] - a[1]) / (step * 5));
     bone.set([a[0], b[0], Math.round(w * 255), 0], q * 4);
     col.set(paint([x, y, z], [X, Y, Z], a[0]), q * 4);
   }
@@ -182,8 +182,8 @@ export function skinMesh(
 }
 /** Birkaç parçayı tek ağda toplar. */
 export function merge(S: Skin[]): Skin {
-  let n = 0,
-    m = 0;
+  let n = 0;
+  let m = 0;
   for (const s of S) {
     n += s.pos.length / 3;
     m += s.index.length;
@@ -195,8 +195,8 @@ export function merge(S: Skin[]): Skin {
     bone: new Uint8Array(n * 4),
     index: new Uint32Array(m),
   };
-  let v = 0,
-    i = 0;
+  let v = 0;
+  let i = 0;
   for (const s of S) {
     o.pos.set(s.pos, v * 3);
     o.nrm.set(s.nrm, v * 3);
@@ -215,33 +215,33 @@ export function sheet(
   bones: (u: number) => [number, number, number],
   paint: (u: number, v: number, top: boolean) => [number, number, number, number],
 ): Skin {
-  const U = rows.length - 1,
-    V = rows[0]!.length - 1,
-    pos: number[] = [],
-    nrm: number[] = [],
-    col: number[] = [],
-    bone: number[] = [],
-    ix: number[] = [];
+  const U = rows.length - 1;
+  const V = rows[0]!.length - 1;
+  const pos: number[] = [];
+  const nrm: number[] = [];
+  const col: number[] = [];
+  const bone: number[] = [];
+  const ix: number[] = [];
   for (const side of [1, -1]) {
     const o = pos.length / 3;
     for (let i = 0; i <= U; i++)
       for (let j = 0; j <= V; j++) {
-        const p = rows[i]![j]!,
-          a = rows[Math.min(U, i + 1)]![j]!,
-          b = rows[Math.max(0, i - 1)]![j]!,
-          c = rows[i]![Math.min(V, j + 1)]!,
-          d = rows[i]![Math.max(0, j - 1)]!,
-          ux = a[0] - b[0],
-          uy = a[1] - b[1],
-          uz = a[2] - b[2],
-          vx = c[0] - d[0],
-          vy = c[1] - d[1],
-          vz = c[2] - d[2];
-        let x = uy * vz - uz * vy,
-          y = uz * vx - ux * vz,
-          z = ux * vy - uy * vx;
-        const l = Math.hypot(x, y, z) || 1,
-          f = y < 0 ? -1 : 1;
+        const p = rows[i]![j]!;
+        const a = rows[Math.min(U, i + 1)]![j]!;
+        const b = rows[Math.max(0, i - 1)]![j]!;
+        const c = rows[i]![Math.min(V, j + 1)]!;
+        const d = rows[i]![Math.max(0, j - 1)]!;
+        const ux = a[0] - b[0];
+        const uy = a[1] - b[1];
+        const uz = a[2] - b[2];
+        const vx = c[0] - d[0];
+        const vy = c[1] - d[1];
+        const vz = c[2] - d[2];
+        let x = uy * vz - uz * vy;
+        let y = uz * vx - ux * vz;
+        let z = ux * vy - uy * vx;
+        const l = Math.hypot(x, y, z) || 1;
+        const f = y < 0 ? -1 : 1;
         x *= f / l;
         y *= f / l;
         z *= f / l;
@@ -254,10 +254,10 @@ export function sheet(
       }
     for (let i = 0; i < U; i++)
       for (let j = 0; j < V; j++) {
-        const a = o + i * (V + 1) + j,
-          b = a + 1,
-          c = a + V + 1,
-          d = c + 1;
+        const a = o + i * (V + 1) + j;
+        const b = a + 1;
+        const c = a + V + 1;
+        const d = c + 1;
         if (side > 0) ix.push(a, b, c, b, d, c);
         else ix.push(a, c, b, b, c, d);
       }
@@ -289,18 +289,18 @@ export function limbs(
   const out: Skin[] = [];
   L.forEach((q, i) =>
     q.len.forEach((l, j) => {
-      const r = rad[j]!,
-        rs = 7,
-        pos: number[] = [],
-        nrm: number[] = [],
-        col: number[] = [],
-        bone: number[] = [],
-        ix: number[] = [];
+      const r = rad[j]!;
+      const rs = 7;
+      const pos: number[] = [];
+      const nrm: number[] = [];
+      const col: number[] = [];
+      const bone: number[] = [];
+      const ix: number[] = [];
       for (let u = 0; u <= seg; u++)
         for (let v = 0; v <= rs; v++) {
-          const t = u / seg,
-            a = (v / rs) * Math.PI * 2,
-            R = (r * (1 - 0.35 * t) + r * bump * Math.sin(Math.PI * t)) * (u === 0 || u === seg ? 0.75 : 1);
+          const t = u / seg;
+          const a = (v / rs) * Math.PI * 2;
+          const R = (r * (1 - 0.35 * t) + r * bump * Math.sin(Math.PI * t)) * (u === 0 || u === seg ? 0.75 : 1);
           pos.push(t * l, Math.cos(a) * R, Math.sin(a) * R);
           nrm.push(0, Math.cos(a), Math.sin(a));
           col.push(...paint(t, j, i));
@@ -324,24 +324,24 @@ export function limbs(
 }
 /** Kırık çizgi boyunca ince çubuk: duyarga, sabit bacak. */
 function wire(P: P3[], r0: number, r1: number, bone: number, c: Col): Skin {
-  const pos: number[] = [],
-    nrm: number[] = [],
-    col: number[] = [],
-    bn: number[] = [],
-    ix: number[] = [],
-    n = P.length - 1,
-    rs = 5;
+  const pos: number[] = [];
+  const nrm: number[] = [];
+  const col: number[] = [];
+  const bn: number[] = [];
+  const ix: number[] = [];
+  const n = P.length - 1;
+  const rs = 5;
   P.forEach((p, i) => {
-    const a = P[Math.max(0, i - 1)]!,
-      b = P[Math.min(n, i + 1)]!,
-      d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
-      l = Math.hypot(...(d as P3)) || 1,
-      x = d[0]! / l,
-      y = d[1]! / l,
-      z = d[2]! / l;
-    let ux = -y * x,
-      uy = 1 - y * y,
-      uz = -y * z;
+    const a = P[Math.max(0, i - 1)]!;
+    const b = P[Math.min(n, i + 1)]!;
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const l = Math.hypot(...(d as P3)) || 1;
+    const x = d[0]! / l;
+    const y = d[1]! / l;
+    const z = d[2]! / l;
+    let ux = -y * x;
+    let uy = 1 - y * y;
+    let uz = -y * z;
     if (uy < 0.02) {
       ux = 1;
       uy = 0;
@@ -351,17 +351,17 @@ function wire(P: P3[], r0: number, r1: number, bone: number, c: Col): Skin {
     ux /= m;
     uy /= m;
     uz /= m;
-    const vx = y * uz - z * uy,
-      vy = z * ux - x * uz,
-      vz = x * uy - y * ux,
-      R = lerp(r0, r1, i / n);
+    const vx = y * uz - z * uy;
+    const vy = z * ux - x * uz;
+    const vz = x * uy - y * ux;
+    const R = lerp(r0, r1, i / n);
     for (let k = 0; k <= rs; k++) {
-      const q = (k / rs) * Math.PI * 2,
-        C = Math.cos(q),
-        S = Math.sin(q),
-        X = ux * C + vx * S,
-        Y = uy * C + vy * S,
-        Z = uz * C + vz * S;
+      const q = (k / rs) * Math.PI * 2;
+      const C = Math.cos(q);
+      const S = Math.sin(q);
+      const X = ux * C + vx * S;
+      const Y = uy * C + vy * S;
+      const Z = uz * C + vz * S;
       pos.push(p[0] + X * R, p[1] + Y * R, p[2] + Z * R);
       nrm.push(X, Y, Z);
       col.push(...c);
@@ -421,24 +421,24 @@ export function spider(q: number): { skin: Skin; rig: Rig } {
   const body = skinMesh(B, 0.055 / q, (p, n, b) => {
     if (b === 1) {
       // haç deseni
-      const x = p[0],
-        z = Math.abs(p[2]),
-        u = (x + 1.2) / 1.05,
-        w = vnoise(x * 9 + 40, p[2] * 9 + 40, 3),
-        fol = smooth(0.36, 0.24, z + 0.05 * Math.sin(u * 17)) * smooth(-0.1, 0.25, n[1]),
-        spot = (a: number, c: number, r: number) => smooth(r, r * 0.45, Math.hypot(x - a, z - c)),
-        cross =
-          Math.max(
-            spot(-0.42, 0, 0.09),
-            spot(-0.55, 0, 0.075),
-            spot(-0.68, 0, 0.065),
-            spot(-0.8, 0, 0.05),
-            spot(-0.55, 0.13, 0.07),
-            spot(-0.55, 0.24, 0.05),
-            spot(-0.3, 0.12, 0.045),
-          ) * smooth(0, 0.3, n[1]),
-        base: P3 = [lerp(0.3, 0.42, w), lerp(0.135, 0.21, w), lerp(0.045, 0.085, w)],
-        dark: P3 = [0.11, 0.045, 0.018];
+      const x = p[0];
+      const z = Math.abs(p[2]);
+      const u = (x + 1.2) / 1.05;
+      const w = vnoise(x * 9 + 40, p[2] * 9 + 40, 3);
+      const fol = smooth(0.36, 0.24, z + 0.05 * Math.sin(u * 17)) * smooth(-0.1, 0.25, n[1]);
+      const spot = (a: number, c: number, r: number) => smooth(r, r * 0.45, Math.hypot(x - a, z - c));
+      const cross =
+        Math.max(
+          spot(-0.42, 0, 0.09),
+          spot(-0.55, 0, 0.075),
+          spot(-0.68, 0, 0.065),
+          spot(-0.8, 0, 0.05),
+          spot(-0.55, 0.13, 0.07),
+          spot(-0.55, 0.24, 0.05),
+          spot(-0.3, 0.12, 0.045),
+        ) * smooth(0, 0.3, n[1]);
+      const base: P3 = [lerp(0.3, 0.42, w), lerp(0.135, 0.21, w), lerp(0.045, 0.085, w)];
+      const dark: P3 = [0.11, 0.045, 0.018];
       const o = [0, 1, 2].map((k) => lerp(lerp(base[k]!, dark[k]!, fol * 0.85), [0.86, 0.8, 0.66][k]!, cross)) as P3;
       return [o[0], o[1], o[2], 0.5];
     }
@@ -448,12 +448,12 @@ export function spider(q: number): { skin: Skin; rig: Rig } {
       ? [0.008, 0.007, 0.006, 0.12]
       : [lerp(0.2, 0.3, vnoise(p[0] * 12 + 9, p[2] * 12 + 9)), 0.13, 0.065, 0.55];
   });
-  const parts: Skin[] = [body],
-    pivot: P3[] = [
-      [0, 0, 0],
-      [-0.22, 0.05, 0],
-    ],
-    parent = [-1, 0]; // bacaklar: her bölüm kendi ekseninde (+x) çizilir, yeri canlandırmada verilir
+  const parts: Skin[] = [body];
+  const pivot: P3[] = [
+    [0, 0, 0],
+    [-0.22, 0.05, 0],
+  ];
+  const parent = [-1, 0]; // bacaklar: her bölüm kendi ekseninde (+x) çizilir, yeri canlandırmada verilir
   parts.push(
     ...limbs(SPIDER_LEGS, 2, [0.062, 0.045, 0.03], (t, j) => {
       const band = smooth(0.62, 0.8, t) * (j < 2 ? 1 : 0.3) + (j === 2 ? smooth(0.55, 1, t) * 0.7 : 0);
@@ -493,58 +493,54 @@ export function frog(q: number): { skin: Skin; rig: Rig } {
       [0, 0.52],
       [0.5, 0.46],
     ] as const) {
-      const x = 0.98 + Math.cos(a) * l,
-        z = s * (0.98 + Math.sin(a) * l * s * s);
+      const x = 0.98 + Math.cos(a) * l;
+      const z = s * (0.98 + Math.sin(a) * l * s * s);
       B.push(
         { bone: 5 + i, a: [0.98, -0.1, s * 0.98], b: [x, -0.12, z], ra: 0.07, rb: 0.05, k: 0.06 },
         { bone: 5 + i, a: [x, -0.12, z], ra: 0.115, k: 0.04 },
       );
-      const X = 0.12 + Math.cos(a * 1.1 + 0.15) * l * 1.3,
-        Z = s * (1.62 + Math.sin(a * 1.1 + 0.15) * l * 1.3);
+      const X = 0.12 + Math.cos(a * 1.1 + 0.15) * l * 1.3;
+      const Z = s * (1.62 + Math.sin(a * 1.1 + 0.15) * l * 1.3);
       B.push(
         { bone: 9 + i, a: [0.12, -0.1, s * 1.62], b: [X, -0.13, Z], ra: 0.075, rb: 0.05, k: 0.06 },
         { bone: 9 + i, a: [X, -0.13, Z], ra: 0.12, k: 0.04 },
       );
     }
   }
-  const eye = (x: number, y: number, z: number) => Math.hypot(x - 1.02, y - 2.02, Math.abs(z) - 0.62),
-    body = skinMesh(B, 0.105 / q, (p, n, b) => {
-      const [x, y, z] = p,
-        w = vnoise(x * 2.3 + 30, z * 2.3 + y * 1.7 + 30, 5),
-        f = vnoise(x * 7 + 30, z * 7 + y * 5 + 30, 6),
-        belly = smooth(0.05, -0.45, n[1] - 0.25 * smooth(0.9, 0.2, y));
-      let c: P3 = [
-        lerp(0.12, 0.2, w) * (0.82 + 0.36 * f),
-        lerp(0.23, 0.34, w) * (0.82 + 0.36 * f),
-        lerp(0.03, 0.055, w),
-      ];
-      c = c.map((v, k) => lerp(v, [0.72, 0.7, 0.55][k]!, belly)) as P3;
-      // gözden kalçaya koyu şerit
-      const a = Math.abs(z),
-        line = lerp(1.62, 0.95, clamp((0.6 - x) / 1.7)),
-        st =
-          smooth(0.17, 0.08, Math.abs(y - line)) *
-          smooth(-1.5, -0.9, x) *
-          smooth(1.95, 1.4, x) *
-          smooth(0.35, 0.6, a) *
-          (b === 0 || b === 1 || b === 2 ? 1 : 0);
-      c = c.map((v, k) => lerp(v, [0.05, 0.03, 0.02][k]!, st * 0.9)) as P3;
-      const li =
-        smooth(0.09, 0.04, Math.abs(y - line - 0.17)) *
-        smooth(-1.4, -0.8, x) *
-        smooth(1.8, 1.3, x) *
-        smooth(0.35, 0.6, a) *
-        (b < 2 ? 1 : 0);
-      c = c.map((v, k) => lerp(v, [0.75, 0.68, 0.35][k]!, li * 0.6)) as P3;
-      if (eye(x, y, z) < 0.42 && n[1] > -0.3 && Math.abs(z) > 0.62) {
-        const h = Math.hypot(x - 1.02, (y - 2.04) * 2.1),
-          pupil = smooth(0.2, 0.15, h),
-          iris = smooth(0.34, 0.27, Math.hypot(x - 1.02, y - 2.03));
-        c = c.map((v, k) => lerp(lerp(v, [0.72, 0.42, 0.06][k]!, iris), 0.004, pupil * iris)) as P3;
-        return [c[0], c[1], c[2], iris > 0.5 ? 0.06 : 0.34];
-      }
-      return [c[0], c[1], c[2], 0.34];
-    });
+  const eye = (x: number, y: number, z: number) => Math.hypot(x - 1.02, y - 2.02, Math.abs(z) - 0.62);
+  const body = skinMesh(B, 0.105 / q, (p, n, b) => {
+    const [x, y, z] = p;
+    const w = vnoise(x * 2.3 + 30, z * 2.3 + y * 1.7 + 30, 5);
+    const f = vnoise(x * 7 + 30, z * 7 + y * 5 + 30, 6);
+    const belly = smooth(0.05, -0.45, n[1] - 0.25 * smooth(0.9, 0.2, y));
+    let c: P3 = [lerp(0.12, 0.2, w) * (0.82 + 0.36 * f), lerp(0.23, 0.34, w) * (0.82 + 0.36 * f), lerp(0.03, 0.055, w)];
+    c = c.map((v, k) => lerp(v, [0.72, 0.7, 0.55][k]!, belly)) as P3;
+    // gözden kalçaya koyu şerit
+    const a = Math.abs(z);
+    const line = lerp(1.62, 0.95, clamp((0.6 - x) / 1.7));
+    const st =
+      smooth(0.17, 0.08, Math.abs(y - line)) *
+      smooth(-1.5, -0.9, x) *
+      smooth(1.95, 1.4, x) *
+      smooth(0.35, 0.6, a) *
+      (b === 0 || b === 1 || b === 2 ? 1 : 0);
+    c = c.map((v, k) => lerp(v, [0.05, 0.03, 0.02][k]!, st * 0.9)) as P3;
+    const li =
+      smooth(0.09, 0.04, Math.abs(y - line - 0.17)) *
+      smooth(-1.4, -0.8, x) *
+      smooth(1.8, 1.3, x) *
+      smooth(0.35, 0.6, a) *
+      (b < 2 ? 1 : 0);
+    c = c.map((v, k) => lerp(v, [0.75, 0.68, 0.35][k]!, li * 0.6)) as P3;
+    if (eye(x, y, z) < 0.42 && n[1] > -0.3 && Math.abs(z) > 0.62) {
+      const h = Math.hypot(x - 1.02, (y - 2.04) * 2.1);
+      const pupil = smooth(0.2, 0.15, h);
+      const iris = smooth(0.34, 0.27, Math.hypot(x - 1.02, y - 2.03));
+      c = c.map((v, k) => lerp(lerp(v, [0.72, 0.42, 0.06][k]!, iris), 0.004, pupil * iris)) as P3;
+      return [c[0], c[1], c[2], iris > 0.5 ? 0.06 : 0.34];
+    }
+    return [c[0], c[1], c[2], 0.34];
+  });
   const tongue = skinMesh(
     [
       { bone: 11, a: [1.7, 1.42, 0], b: [2.4, 1.42, 0], ra: 0.11, rb: 0.1, k: 0.05 },
@@ -587,22 +583,22 @@ export function bird(q: number): { skin: Skin; rig: Rig } {
     { bone: 2, a: [6.9, 1.55, 0], b: [10.6, 0.75, 0], ra: 0.42, rb: 0.06, k: 0.3 },
     { bone: 3, a: [6.8, 1.22, 0], b: [10.2, 0.6, 0], ra: 0.34, rb: 0.05, k: 0.1 },
   ];
-  const mixc = (a: P3, b: P3, t: number): P3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)],
-    chest: P3 = [0.42, 0.14, 0.035],
-    gold: P3 = [0.72, 0.42, 0.09],
-    blue: P3 = [0.05, 0.42, 0.45],
-    green: P3 = [0.1, 0.27, 0.12],
-    black: P3 = [0.01, 0.01, 0.012];
+  const mixc = (a: P3, b: P3, t: number): P3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+  const chest: P3 = [0.42, 0.14, 0.035];
+  const gold: P3 = [0.72, 0.42, 0.09];
+  const blue: P3 = [0.05, 0.42, 0.45];
+  const green: P3 = [0.1, 0.27, 0.12];
+  const black: P3 = [0.01, 0.01, 0.012];
   const body = skinMesh(B, 0.36 / q, (p, n, b) => {
-    const [x, y, z] = p,
-      w = 0.82 + 0.36 * vnoise(x * 1.9 + 50, z * 2.6 + y * 2 + 50, 4);
+    const [x, y, z] = p;
+    const w = 0.82 + 0.36 * vnoise(x * 1.9 + 50, z * 2.6 + y * 2 + 50, 4);
     if (b >= 2) return [0.02, 0.018, 0.016, 0.3];
-    const up = smooth(-0.25, 0.35, n[1]),
-      back = mixc(chest, gold, smooth(1, -3, x));
+    const up = smooth(-0.25, 0.35, n[1]);
+    const back = mixc(chest, gold, smooth(1, -3, x));
     let c = mixc(blue, back, up);
     if (x > 3.2) {
-      const crown = smooth(1.6, 2.2, y),
-        throat = smooth(1.5, 0.9, y);
+      const crown = smooth(1.6, 2.2, y);
+      const throat = smooth(1.5, 0.9, y);
       c = mixc(chest, [0.8, 0.58, 0.03], throat);
       c = mixc(c, chest, crown);
       const band = smooth(0.34, 0.16, Math.abs(y - 1.62 + 0.09 * (x - 5.6))) * smooth(4, 4.7, x);
@@ -616,17 +612,17 @@ export function bird(q: number): { skin: Skin; rig: Rig } {
   });
   const parts = [body];
   for (const s of [1, -1]) {
-    const i = s > 0 ? 0 : 1,
-      U = 14,
-      V = 7,
-      rows: P3[][] = [];
+    const i = s > 0 ? 0 : 1;
+    const U = 14;
+    const V = 7;
+    const rows: P3[][] = [];
     for (let u = 0; u <= U; u++) {
-      const t = u / U,
-        span = t * 18.5,
-        z = s * (1.6 + span),
-        lead = 2.6 - 0.4 * t - 5.2 * t * t,
-        chord = lerp(6.6, 1.0, Math.pow(t, 1.5)) * (1 + 0.05 * Math.sin(u * 1.9)),
-        r: P3[] = [];
+      const t = u / U;
+      const span = t * 18.5;
+      const z = s * (1.6 + span);
+      const lead = 2.6 - 0.4 * t - 5.2 * t * t;
+      const chord = lerp(6.6, 1.0, t ** 1.5) * (1 + 0.05 * Math.sin(u * 1.9));
+      const r: P3[] = [];
       for (let v = 0; v <= V; v++)
         r.push([
           lead - (chord * v) / V,
@@ -641,8 +637,8 @@ export function bird(q: number): { skin: Skin; rig: Rig } {
         0.12,
         (t) => (t < 0.42 ? [4 + i, 0, smooth(0, 0.1, t) * 0.6 + 0.4] : [6 + i, 4 + i, smooth(0.36, 0.52, t)]),
         (t, v, top) => {
-          const fe = 0.86 + 0.14 * Math.sin((t * 34 + v * 2) * Math.PI),
-            tip = smooth(0.72, 0.98, v) * smooth(0.1, 0.3, t);
+          const fe = 0.86 + 0.14 * Math.sin((t * 34 + v * 2) * Math.PI);
+          const tip = smooth(0.72, 0.98, v) * smooth(0.1, 0.3, t);
           let c = top
             ? mixc(mixc(chest, gold, smooth(0.35, 0.75, v) * (1 - t)), [0.08, 0.36, 0.36], smooth(0.28, 0.55, t))
             : mixc([0.55, 0.34, 0.18], [0.3, 0.3, 0.27], t);
@@ -653,15 +649,15 @@ export function bird(q: number): { skin: Skin; rig: Rig } {
     );
   }
   {
-    const U = 10,
-      V = 6,
-      rows: P3[][] = [];
+    const U = 10;
+    const V = 6;
+    const rows: P3[][] = [];
     for (let u = 0; u <= U; u++) {
-      const t = u / U,
-        r: P3[] = [];
+      const t = u / U;
+      const r: P3[] = [];
       for (let v = 0; v <= V; v++) {
-        const c = (v / V) * 2 - 1,
-          L = 8.2 + 3.2 * smooth(0.35, 0, Math.abs(c));
+        const c = (v / V) * 2 - 1;
+        const L = 8.2 + 3.2 * smooth(0.35, 0, Math.abs(c));
         r.push([-5.4 - t * L, 0.62 + 0.12 * t, c * lerp(0.75, 1.75, t)]);
       }
       rows.push(r);
@@ -672,8 +668,8 @@ export function bird(q: number): { skin: Skin; rig: Rig } {
         0.1,
         (t) => [8, 0, smooth(0, 0.25, t)],
         (t, v, top) => {
-          const fe = 0.86 + 0.14 * Math.sin(v * 5 * Math.PI),
-            c = top ? mixc(green, [0.06, 0.2, 0.18], t) : mixc([0.3, 0.26, 0.2], [0.16, 0.16, 0.15], t);
+          const fe = 0.86 + 0.14 * Math.sin(v * 5 * Math.PI);
+          const c = top ? mixc(green, [0.06, 0.2, 0.18], t) : mixc([0.3, 0.26, 0.2], [0.16, 0.16, 0.15], t);
           return [c[0] * fe, c[1] * fe, c[2] * fe, 0.6];
         },
       ),
@@ -726,8 +722,8 @@ export function crab(q: number): { skin: Skin; rig: Rig } {
       k: 0.03,
     });
   const body = skinMesh(B, 0.042 / q, (p, n, b) => {
-    const w = 0.9 + 0.12 * vnoise(p[0] * 11 + 30, p[2] * 11 + 30, 3),
-      z = Math.abs(p[2]);
+    const w = 0.9 + 0.12 * vnoise(p[0] * 11 + 30, p[2] * 11 + 30, 3);
+    const z = Math.abs(p[2]);
     if (b === 1) {
       const st =
         smooth(0.055, 0.02, Math.abs(z - 0.3 - 0.05 * p[0])) *
@@ -793,52 +789,52 @@ export function mantis(q: number): { skin: Skin; rig: Rig } {
     { bone: 15, a: [2.02, -0.16, 0], ra: 0.07, k: 0.1 },
   ];
   for (const s of [1, -1]) B.push({ bone: 15, a: [1.94, 0.13, s * 0.26], ra: 0.125, k: 0.05 });
-  const G: P3 = [0.24, 0.42, 0.07],
-    L: P3 = [0.52, 0.62, 0.2],
-    body = skinMesh(B, 0.06 / q, (p, n, b) => {
-      const w = vnoise(p[0] * 5 + 30, p[2] * 7 + p[1] * 5 + 30, 4),
-        under = smooth(0.1, -0.5, n[1]);
-      if (b === 15 && Math.hypot(p[0] - 1.94, p[1] - 0.13, Math.abs(p[2]) - 0.26) < 0.135) {
-        const d = Math.hypot(p[1] - 0.14, p[0] - 2.03);
-        return d < 0.045 ? [0.01, 0.01, 0.01, 0.08] : [0.5, 0.56, 0.2, 0.1];
-      }
-      const ring = b === 1 ? smooth(0.05, 0, Math.abs(((((p[0] * 3.4) % 1) + 1) % 1) - 0.5) - 0.4) * 0.25 : 0;
-      return [
-        lerp(G[0], L[0], under) * (0.8 + 0.4 * w) * (1 - ring),
-        lerp(G[1], L[1], under) * (0.8 + 0.4 * w) * (1 - ring),
-        lerp(G[2], L[2], under) * (0.8 + 0.4 * w),
-        0.4,
-      ];
-    });
-  const legs = limbs(
-      MANTIS_LEGS,
-      2,
-      [0.07, 0.045, 0.028],
-      (t, j) => (j === 2 ? [0.3, 0.32, 0.1, 0.5] : [0.26 + 0.1 * t, 0.42, 0.09, 0.45]),
-      6,
-      0.12,
-    ),
-    arms = limbs(
-      MANTIS_ARMS,
-      16,
-      [0.06, 0.095, 0.042],
-      (t, j) => {
-        const spot = j === 1 ? smooth(0.12, 0.05, Math.abs(t - 0.32)) : 0,
-          tooth = j > 0 ? 0.12 * Math.max(0, Math.sin(t * 60)) : 0;
-        return [lerp(0.2 + tooth, 0.03, spot), lerp(0.36, 0.03, spot), lerp(0.06, 0.04, spot), 0.4];
-      },
-      9,
+  const G: P3 = [0.24, 0.42, 0.07];
+  const L: P3 = [0.52, 0.62, 0.2];
+  const body = skinMesh(B, 0.06 / q, (p, n, b) => {
+    const w = vnoise(p[0] * 5 + 30, p[2] * 7 + p[1] * 5 + 30, 4);
+    const under = smooth(0.1, -0.5, n[1]);
+    if (b === 15 && Math.hypot(p[0] - 1.94, p[1] - 0.13, Math.abs(p[2]) - 0.26) < 0.135) {
+      const d = Math.hypot(p[1] - 0.14, p[0] - 2.03);
+      return d < 0.045 ? [0.01, 0.01, 0.01, 0.08] : [0.5, 0.56, 0.2, 0.1];
+    }
+    const ring = b === 1 ? smooth(0.05, 0, Math.abs(((((p[0] * 3.4) % 1) + 1) % 1) - 0.5) - 0.4) * 0.25 : 0;
+    return [
+      lerp(G[0], L[0], under) * (0.8 + 0.4 * w) * (1 - ring),
+      lerp(G[1], L[1], under) * (0.8 + 0.4 * w) * (1 - ring),
+      lerp(G[2], L[2], under) * (0.8 + 0.4 * w),
       0.4,
-    ),
-    parts: Skin[] = [body, ...legs, ...arms];
+    ];
+  });
+  const legs = limbs(
+    MANTIS_LEGS,
+    2,
+    [0.07, 0.045, 0.028],
+    (t, j) => (j === 2 ? [0.3, 0.32, 0.1, 0.5] : [0.26 + 0.1 * t, 0.42, 0.09, 0.45]),
+    6,
+    0.12,
+  );
+  const arms = limbs(
+    MANTIS_ARMS,
+    16,
+    [0.06, 0.095, 0.042],
+    (t, j) => {
+      const spot = j === 1 ? smooth(0.12, 0.05, Math.abs(t - 0.32)) : 0;
+      const tooth = j > 0 ? 0.12 * Math.max(0, Math.sin(t * 60)) : 0;
+      return [lerp(0.2 + tooth, 0.03, spot), lerp(0.36, 0.03, spot), lerp(0.06, 0.04, spot), 0.4];
+    },
+    9,
+    0.4,
+  );
+  const parts: Skin[] = [body, ...legs, ...arms];
   for (const s of [1, -1]) {
     const rows: P3[][] = [];
     for (let u = 0; u <= 10; u++) {
-      const t = u / 10,
-        r: P3[] = [];
+      const t = u / 10;
+      const r: P3[] = [];
       for (let v = 0; v <= 5; v++) {
-        const c = v / 5,
-          wd = 0.34 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.8)) + 0.05;
+        const c = v / 5;
+        const wd = 0.34 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.8)) + 0.05;
         r.push([-0.1 - t * 2.55, 0.26 - 0.1 * t - 0.16 * c * c, s * (0.02 + c * wd)]);
       }
       rows.push(r);
@@ -871,11 +867,11 @@ export function mantis(q: number): { skin: Skin; rig: Rig } {
       ),
     );
   const pivot: P3[] = [
-      [0, 0, 0],
-      [-0.4, 0, 0],
-    ],
-    parent = [-1, 0],
-    rig = fillRig(pivot, parent, 24);
+    [0, 0, 0],
+    [-0.4, 0, 0],
+  ];
+  const parent = [-1, 0];
+  const rig = fillRig(pivot, parent, 24);
   pivot[14] = [0.2, 0, 0];
   pivot[15] = [1.82, 0, 0];
   parent[15] = 14;
@@ -899,8 +895,8 @@ export function dragonfly(q: number): { skin: Skin; rig: Rig; wing: Skin } {
   ];
   for (const s of [1, -1]) B.push({ bone: 3, a: [1, 0.12, s * 0.27], ra: 0, e: [0.32, 0.33, 0.27], k: 0.05 });
   const body = skinMesh(B, 0.075 / q, (p, n, b) => {
-    const w = 0.85 + 0.3 * vnoise(p[0] * 5 + 40, p[2] * 6 + p[1] * 5 + 40, 4),
-      z = Math.abs(p[2]);
+    const w = 0.85 + 0.3 * vnoise(p[0] * 5 + 40, p[2] * 6 + p[1] * 5 + 40, 4);
+    const z = Math.abs(p[2]);
     if (b === 3) {
       const eye = z > 0.1 && p[1] > -0.12;
       return eye ? [0.03 + 0.05 * smooth(0.1, 0.4, p[1]), 0.2, 0.3, 0.06] : [0.42, 0.46, 0.1, 0.3];
@@ -911,9 +907,9 @@ export function dragonfly(q: number): { skin: Skin; rig: Rig; wing: Skin } {
         smooth(0.09, 0.03, Math.abs(p[0] * 0.8 + p[1] * 0.4 + 0.4));
       return [lerp(0.2, 0.03, st) * w, lerp(0.42, 0.05, st) * w, lerp(0.1, 0.04, st) * w, 0.32];
     }
-    const f = ((((p[0] + 0.7) / 0.52) % 1) + 1) % 1,
-      seg = smooth(0.12, 0.04, Math.min(f, 1 - f)),
-      back = smooth(0.12, 0.02, z) * smooth(0, 0.4, n[1]);
+    const f = ((((p[0] + 0.7) / 0.52) % 1) + 1) % 1;
+    const seg = smooth(0.12, 0.04, Math.min(f, 1 - f));
+    const back = smooth(0.12, 0.02, z) * smooth(0, 0.4, n[1]);
     return [
       lerp(0.04, 0.012, Math.max(seg, back)) * w,
       lerp(0.26, 0.02, Math.max(seg, back)) * w,
@@ -944,15 +940,14 @@ export function dragonfly(q: number): { skin: Skin; rig: Rig; wing: Skin } {
   const W: Skin[] = [];
   for (const s of [1, -1])
     for (const hind of [0, 1]) {
-      const rows: P3[][] = [],
-        L = hind ? 4.4 : 4.7;
+      const rows: P3[][] = [];
+      const L = hind ? 4.4 : 4.7;
       for (let u = 0; u <= 16; u++) {
-        const t = u / 16,
-          ch =
-            (hind ? 1.42 * (1 - 0.35 * t) : 1.08) *
-            Math.sin(Math.PI * Math.min(1, 0.2 + 0.8 * Math.pow(t, 0.8)) * 0.94 + 0.12),
-          lead = (hind ? -0.36 : 0.3) - 0.12 * t * t,
-          r: P3[] = [];
+        const t = u / 16;
+        const ch =
+          (hind ? 1.42 * (1 - 0.35 * t) : 1.08) * Math.sin(Math.PI * Math.min(1, 0.2 + 0.8 * t ** 0.8) * 0.94 + 0.12);
+        const lead = (hind ? -0.36 : 0.3) - 0.12 * t * t;
+        const r: P3[] = [];
         for (let v = 0; v <= 5; v++)
           r.push([lead - (v / 5) * ch, 0.48 + 0.02 * Math.sin(v * 2.6 + t * 9), s * (0.2 + t * L)]);
         rows.push(r);
@@ -1031,17 +1026,17 @@ export function lizard(q: number): { skin: Skin; rig: Rig } {
     }
   }
   const skin = skinMesh(B, 0.135 / q, (p, n, b) => {
-    const [x, y, z] = p,
-      a = Math.abs(z),
-      w = vnoise(x * 3.2 + 40, z * 4 + y * 3 + 40, 5),
-      sc = 0.82 + 0.3 * vnoise(x * 11 + 60, z * 11 + y * 9 + 60, 6),
-      up = smooth(-0.1, 0.45, n[1]),
-      belly = smooth(-0.35, -0.75, n[1]);
+    const [x, y, z] = p;
+    const a = Math.abs(z);
+    const w = vnoise(x * 3.2 + 40, z * 4 + y * 3 + 40, 5);
+    const sc = 0.82 + 0.3 * vnoise(x * 11 + 60, z * 11 + y * 9 + 60, 6);
+    const up = smooth(-0.1, 0.45, n[1]);
+    const belly = smooth(-0.35, -0.75, n[1]);
     if ((b === 2 || b === 3) && Math.hypot(x - 3.72, y - 0.34, a - 0.5) < 0.16)
       return Math.hypot(x - 3.73, y - 0.35) < 0.07 ? [0.005, 0.005, 0.005, 0.05] : [0.5, 0.3, 0.05, 0.08];
     let c: P3 = [lerp(0.14, 0.27, up), lerp(0.36, 0.2, up), lerp(0.06, 0.09, up)];
-    const spot = smooth(0.52, 0.66, w) * smooth(4, 2.6, x) * up,
-      stripe = smooth(0.1, 0.03, Math.abs(a - 0.42)) * up * smooth(3, 2, x) * smooth(-7, -4, x);
+    const spot = smooth(0.52, 0.66, w) * smooth(4, 2.6, x) * up;
+    const stripe = smooth(0.1, 0.03, Math.abs(a - 0.42)) * up * smooth(3, 2, x) * smooth(-7, -4, x);
     c = c.map((v, k) => lerp(lerp(v, [0.05, 0.035, 0.02][k]!, spot * 0.85), [0.6, 0.56, 0.3][k]!, stripe * 0.6)) as P3;
     c = c.map((v, k) => lerp(v, [0.68, 0.66, 0.36][k]!, belly)) as P3;
     const mouth = b === 3 && n[1] > 0.6 ? 1 : 0;
@@ -1077,28 +1072,28 @@ export function lizard(q: number): { skin: Skin; rig: Rig } {
 /** Kemikler: 0 gövde, 1-2 çatı gibi kapanan kanatlar. */
 export function moth(q: number): { skin: Skin; rig: Rig } {
   const body = skinMesh(
-      [
-        { bone: 0, a: [-0.7, 0, 0], b: [0.25, 0.04, 0], ra: 0.12, rb: 0.17, k: 0.1 },
-        { bone: 0, a: [0.46, 0.04, 0], ra: 0.12, k: 0.08 },
-        { bone: 0, a: [0.6, 0.02, 0], b: [0.76, 0.06, 0], ra: 0.05, rb: 0.03, k: 0.05 },
-      ],
-      0.05 / q,
-      (p) => {
-        const w = 0.8 + 0.4 * vnoise(p[0] * 12 + 30, p[2] * 12 + 30);
-        return Math.hypot(p[0] - 0.5, p[1] - 0.06, Math.abs(p[2]) - 0.1) < 0.05
-          ? [0.02, 0.015, 0.01, 0.1]
-          : [0.24 * w, 0.17 * w, 0.1 * w, 0.8];
-      },
-    ),
-    parts = [body];
+    [
+      { bone: 0, a: [-0.7, 0, 0], b: [0.25, 0.04, 0], ra: 0.12, rb: 0.17, k: 0.1 },
+      { bone: 0, a: [0.46, 0.04, 0], ra: 0.12, k: 0.08 },
+      { bone: 0, a: [0.6, 0.02, 0], b: [0.76, 0.06, 0], ra: 0.05, rb: 0.03, k: 0.05 },
+    ],
+    0.05 / q,
+    (p) => {
+      const w = 0.8 + 0.4 * vnoise(p[0] * 12 + 30, p[2] * 12 + 30);
+      return Math.hypot(p[0] - 0.5, p[1] - 0.06, Math.abs(p[2]) - 0.1) < 0.05
+        ? [0.02, 0.015, 0.01, 0.1]
+        : [0.24 * w, 0.17 * w, 0.1 * w, 0.8];
+    },
+  );
+  const parts = [body];
   for (const s of [1, -1]) {
     const rows: P3[][] = [];
     for (let u = 0; u <= 12; u++) {
-      const t = u / 12,
-        r: P3[] = [];
+      const t = u / 12;
+      const r: P3[] = [];
       for (let v = 0; v <= 6; v++) {
-        const c = v / 6,
-          wd = lerp(0.14, 0.5, smooth(0, 0.75, t)) * (t > 0.9 ? 1 - (t - 0.9) * 2 : 1);
+        const c = v / 6;
+        const wd = lerp(0.14, 0.5, smooth(0, 0.75, t)) * (t > 0.9 ? 1 - (t - 0.9) * 2 : 1);
         r.push([
           0.38 - t * 1.5 - 0.08 * c * t,
           0.22 - 0.02 * t - 0.36 * c * smooth(0, 0.3, t + 0.15),
@@ -1113,9 +1108,9 @@ export function moth(q: number): { skin: Skin; rig: Rig } {
         0.012,
         () => [s > 0 ? 1 : 2, 0, 1],
         (t, v) => {
-          const w = vnoise(t * 14 + 20, v * 9 + 20, 7),
-            dark = smooth(0.55, 0.75, w) * 0.6 + smooth(0.8, 0.95, t) * 0.5,
-            inner = smooth(0.35, 0.1, v) * smooth(0.3, 0.6, t);
+          const w = vnoise(t * 14 + 20, v * 9 + 20, 7);
+          const dark = smooth(0.55, 0.75, w) * 0.6 + smooth(0.8, 0.95, t) * 0.5;
+          const inner = smooth(0.35, 0.1, v) * smooth(0.3, 0.6, t);
           return [
             lerp(lerp(0.2, 0.27, inner), 0.06, dark),
             lerp(lerp(0.155, 0.19, inner), 0.045, dark),
@@ -1175,8 +1170,8 @@ export function crumb(q: number): { skin: Skin; rig: Rig } {
   ];
   return {
     skin: skinMesh(B, 0.04 / q, (p) => {
-      const w = vnoise(p[0] * 16 + 30, p[2] * 16 + p[1] * 9 + 30, 4),
-        d = smooth(0.45, 0.6, w);
+      const w = vnoise(p[0] * 16 + 30, p[2] * 16 + p[1] * 9 + 30, 4);
+      const d = smooth(0.45, 0.6, w);
       return [lerp(0.2, 0.46, d), lerp(0.1, 0.27, d), lerp(0.035, 0.08, d), 0.75];
     }),
     rig: { pivot: [[0, 0, 0]], parent: [-1] },
@@ -1204,12 +1199,12 @@ export function ant(q: number): { skin: Skin; rig: Rig } {
   for (const s of [1, -1])
     B.push({ bone: s > 0 ? 21 : 22, a: [0.48, 0.02, s * 0.06], b: [0.6, 0, s * 0.025], ra: 0.025, rb: 0.012, k: 0.02 });
   const body = skinMesh(B, 0.03 / q, (p, _n, b) => {
-      const w = 0.85 + 0.3 * vnoise(p[0] * 22 + 30, p[2] * 22 + 30);
-      if (b === 1) return [0.035 * w, 0.025 * w, 0.022 * w, 0.3];
-      if (b === 2 && Math.hypot(p[0] - 0.4, p[1] - 0.09, Math.abs(p[2]) - 0.11) < 0.03) return [0.01, 0.01, 0.01, 0.1];
-      return b === 2 ? [0.16 * w, 0.045 * w, 0.02 * w, 0.32] : [0.3 * w, 0.075 * w, 0.025 * w, 0.32];
-    }),
-    parts = [body, ...limbs(ANT_LEGS, 3, [0.024, 0.018, 0.012], () => [0.13, 0.04, 0.02, 0.4], 3, 0.1)];
+    const w = 0.85 + 0.3 * vnoise(p[0] * 22 + 30, p[2] * 22 + 30);
+    if (b === 1) return [0.035 * w, 0.025 * w, 0.022 * w, 0.3];
+    if (b === 2 && Math.hypot(p[0] - 0.4, p[1] - 0.09, Math.abs(p[2]) - 0.11) < 0.03) return [0.01, 0.01, 0.01, 0.1];
+    return b === 2 ? [0.16 * w, 0.045 * w, 0.02 * w, 0.32] : [0.3 * w, 0.075 * w, 0.025 * w, 0.32];
+  });
+  const parts = [body, ...limbs(ANT_LEGS, 3, [0.024, 0.018, 0.012], () => [0.13, 0.04, 0.02, 0.4], 3, 0.1)];
   for (const s of [1, -1])
     parts.push(
       wire(
@@ -1226,11 +1221,11 @@ export function ant(q: number): { skin: Skin; rig: Rig } {
     );
   parts.push(skinMesh([{ bone: 23, a: [0.72, 0.04, 0], ra: 0.12, k: 0.02 }], 0.045 / q, () => [0.95, 0.5, 0.06, 0.05]));
   const pivot: P3[] = [
-      [0, 0, 0],
-      [-0.23, 0.02, 0],
-      [0.26, 0.04, 0],
-    ],
-    rig = fillRig(pivot, [-1, 0, 0], 24);
+    [0, 0, 0],
+    [-0.23, 0.02, 0],
+    [0.26, 0.04, 0],
+  ];
+  const rig = fillRig(pivot, [-1, 0, 0], 24);
   pivot[21] = [0.48, 0.02, 0.06];
   pivot[22] = [0.48, 0.02, -0.06];
   pivot[23] = [0.72, 0.04, 0];
@@ -1240,8 +1235,8 @@ export function ant(q: number): { skin: Skin; rig: Rig } {
 // ---- tırtıl: 2,5 cm ----
 /** Kemikler: arkadan öne altı bölüm; 5 baş. */
 export function grub(q: number): { skin: Skin; rig: Rig } {
-  const B: Blob[] = [],
-    X = (i: number) => -1.1 + i * 0.27;
+  const B: Blob[] = [];
+  const X = (i: number) => -1.1 + i * 0.27;
   for (let i = 0; i < 9; i++)
     B.push({
       bone: Math.min(4, Math.floor(i / 1.8)),
@@ -1266,10 +1261,10 @@ export function grub(q: number): { skin: Skin; rig: Rig } {
       return Math.hypot(p[0] - 1.4, p[1] - 0.05, Math.abs(p[2]) - 0.1) < 0.045
         ? [0.01, 0.01, 0.01, 0.1]
         : [0.32, 0.16, 0.05, 0.25];
-    const w = 0.86 + 0.28 * vnoise(p[0] * 9 + 30, p[2] * 9 + 30),
-      z = Math.abs(p[2]),
-      st = smooth(0.05, 0.02, Math.abs(z - 0.14)) * smooth(0, 0.4, n[1]),
-      back = smooth(0.04, 0.015, z) * smooth(0.4, 0.8, n[1]);
+    const w = 0.86 + 0.28 * vnoise(p[0] * 9 + 30, p[2] * 9 + 30);
+    const z = Math.abs(p[2]);
+    const st = smooth(0.05, 0.02, Math.abs(z - 0.14)) * smooth(0, 0.4, n[1]);
+    const back = smooth(0.04, 0.015, z) * smooth(0.4, 0.8, n[1]);
     return [
       lerp(0.34, 0.84, st) * w * (1 - 0.6 * back),
       lerp(0.58, 0.86, st) * w * (1 - 0.35 * back),

@@ -1,10 +1,11 @@
 // Dokunmatik düğmeler: sağ altta petek dizilişi. Bağlam dışı düğmeler gizlenir, küçük ekran boğulmaz.
-import { Btn, Kind } from '../../../shared/constants.ts';
+
 import { Mode } from '../../../shared/actions.ts';
+import { Btn, Kind } from '../../../shared/constants.ts';
 import { Flag, type SelfState } from '../../../shared/protocol.ts';
 import type { Input } from '../game/input.ts';
-import { HEX, h, show, svg, type IconName } from './dom.ts';
-import { t, type MessageKey } from '../i18n/index.ts';
+import { type MessageKey, t } from '../i18n/index.ts';
+import { HEX, h, type IconName, show, svg } from './dom.ts';
 import { onSettings, settings } from './store.ts';
 
 interface Def {
@@ -41,9 +42,9 @@ export class TouchPad {
   onColony: () => void = () => {};
   constructor(input: Input) {
     this.input = input;
-    const S = 64,
-      P = 68,
-      Q = 59;
+    const S = 64;
+    const P = 68;
+    const Q = 59;
     this.stick.innerHTML = hex;
     this.stick.append(this.knob);
     this.ghost.innerHTML = hex;
@@ -140,10 +141,10 @@ export class TouchPad {
     aim = false,
     cool = 0,
   ) {
-    const B = (k: string) => this.b.get(k)!,
-      free = s.hp > 0 && s.mode !== Mode.held && s.mode !== Mode.dead,
-      fly = s.mode === Mode.fly,
-      hornet = s.kind === Kind.hornet;
+    const B = (k: string) => this.b.get(k)!;
+    const free = s.hp > 0 && s.mode !== Mode.held && s.mode !== Mode.dead;
+    const fly = s.mode === Mode.fly;
+    const hornet = s.kind === Kind.hornet;
     for (const k of ['use', 'up', 'sprint', 'wheel', 'vision', 'colony']) show(B(k), free || k === 'colony');
     show(B('down'), free && fly);
     show(B('attack'), free && (foe || hornet));

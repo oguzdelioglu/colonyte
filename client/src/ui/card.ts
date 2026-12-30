@@ -2,14 +2,14 @@
 import { TRAITS } from '../../../shared/constants.ts';
 import { clamp } from '../engine/math.ts';
 import type { Card, Session } from '../game/session.ts';
+import { amount, causeOfDeath, distance, jobName, longDate, type MessageKey, t } from '../i18n/index.ts';
 import type { Backdrop } from './backdrop.ts';
 import { PERK } from './choice.ts';
 import { drawLogo, h, icon, touch } from './dom.ts';
-import { causeOfDeath, distance, jobName, language, amount, longDate, t, type MessageKey } from '../i18n/index.ts';
 
-const W = 1080,
-  H = 1350,
-  INK = 'rgba(17,11,4,';
+const W = 1080;
+const H = 1350;
+const INK = 'rgba(17,11,4,';
 const hexPath = (x: CanvasRenderingContext2D, cx: number, cy: number, r: number) => {
   x.beginPath();
   for (let i = 0; i < 6; i++) {
@@ -76,15 +76,15 @@ export function drawCard(photo: HTMLCanvasElement, c: Card): HTMLCanvasElement {
   g.addColorStop(1, `${INK}1)`);
   x.fillStyle = g;
   x.fillRect(0, 0, W, H);
-  const L = 68,
-    R = W - 68;
+  const L = 68;
+  const R = W - 68;
   x.textBaseline = 'alphabetic';
   x.fillStyle = '#fff4d9';
   fit(x, c.name, R - L, 118, 800);
   x.fillText(c.name, L - 4, 862);
-  const days = c.age < 1 ? 1 : Math.floor(c.age),
-    top =
-      c.lv.length && c.kind !== 1 ? `${jobName(c.job)} · ${t('lifeCard.generation', { n: c.gen })}` : t('menu.hornet');
+  const days = c.age < 1 ? 1 : Math.floor(c.age);
+  const top =
+    c.lv.length && c.kind !== 1 ? `${jobName(c.job)} · ${t('lifeCard.generation', { n: c.gen })}` : t('menu.hornet');
   x.fillStyle = '#ffd76a';
   x.font = '600 46px Rubik,sans-serif';
   x.fillText(c.full ? t('lifeCard.fullLife') : t('lifeCard.livedDays', { n: days }), L, 930);
@@ -93,11 +93,11 @@ export function drawCard(photo: HTMLCanvasElement, c: Card): HTMLCanvasElement {
   const why = c.full && c.cause === 'age' ? top : `${causeOfDeath(c.cause)}${c.by ? ` (${c.by})` : ''} · ${top}`;
   fit(x, why, R - L, 32, 400);
   x.fillText(why, L, 980);
-  const F = facts(c),
-    r = 100,
-    gap = 12,
-    w = r * Math.sqrt(3),
-    y0 = 1112;
+  const F = facts(c);
+  const r = 100;
+  const gap = 12;
+  const w = r * Math.sqrt(3);
+  const y0 = 1112;
   F.forEach(([v, label, lv], i) => {
     const cx = L + w / 2 + i * (w + gap);
     x.save();
@@ -160,33 +160,33 @@ export class EndScreen {
     card.className = 'photo';
     card.setAttribute('role', 'img');
     card.setAttribute('aria-label', `${c.name}: ${causeOfDeath(c.cause)}`);
-    const own = [...new Set(c.perks ?? [])].filter((k) => PERK[k]),
-      list = [...own, ...TRAITS.filter((k) => !own.includes(k))]; /* kazanılan yetenekler önce gelir */
+    const own = [...new Set(c.perks ?? [])].filter((k) => PERK[k]);
+    const list = [...own, ...TRAITS.filter((k) => !own.includes(k))]; /* kazanılan yetenekler önce gelir */
     let trait: string = list[0]!;
-    const file = `colonyte-${c.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')}.png`,
-      blob = () => new Promise<Blob>((ok) => card.toBlob((b) => ok(b!), 'image/png'));
+    const file = `colonyte-${c.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')}.png`;
+    const blob = () => new Promise<Blob>((ok) => card.toBlob((b) => ok(b!), 'image/png'));
     const save = async () => {
-        this.onUi();
-        const u = URL.createObjectURL(await blob()),
-          a = h('a', '', { href: u, download: file });
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(u), 4000);
-      },
-      share = async () => {
-        this.onUi();
-        const f = new File([await blob()], file, { type: 'image/png' }),
-          d = {
-            files: [f],
-            text: `${t('lifeCard.shareText', { name: c.name, n: Math.max(1, Math.floor(c.age)) })} ${this.s.invite}`,
-          };
-        if (navigator.canShare?.(d)) {
-          try {
-            await navigator.share(d);
-          } catch {
-            /* vazgeçti */
-          }
-        } else void save();
+      this.onUi();
+      const u = URL.createObjectURL(await blob());
+      const a = h('a', '', { href: u, download: file });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(u), 4000);
+    };
+    const share = async () => {
+      this.onUi();
+      const f = new File([await blob()], file, { type: 'image/png' });
+      const d = {
+        files: [f],
+        text: `${t('lifeCard.shareText', { name: c.name, n: Math.max(1, Math.floor(c.age)) })} ${this.s.invite}`,
       };
+      if (navigator.canShare?.(d)) {
+        try {
+          await navigator.share(d);
+        } catch {
+          /* vazgeçti */
+        }
+      } else void save();
+    };
     const bs = list.map((k, i) => {
       const b = h(
         'button',
@@ -208,18 +208,18 @@ export class EndScreen {
       return b;
     });
     const sh = h(
-        'div',
-        'row',
-        {},
-        ...(touch() && typeof navigator.share === 'function'
-          ? [h('button', 'btn', { type: 'button', onclick: share }, icon('share'), t('pause.share'))]
-          : []),
-        h('button', 'btn', { type: 'button', onclick: save }, icon('save'), t('lifeCard.saveImage')),
-      ),
-      again = (k: number) => {
-        this.onUi();
-        this.s.reborn(trait, k);
-      };
+      'div',
+      'row',
+      {},
+      ...(touch() && typeof navigator.share === 'function'
+        ? [h('button', 'btn', { type: 'button', onclick: share }, icon('share'), t('pause.share'))]
+        : []),
+      h('button', 'btn', { type: 'button', onclick: save }, icon('save'), t('lifeCard.saveImage')),
+    );
+    const again = (k: number) => {
+      this.onUi();
+      this.s.reborn(trait, k);
+    };
     const side = missed
       ? [
           h('h2', '', {}, t('notices.diedAway')),

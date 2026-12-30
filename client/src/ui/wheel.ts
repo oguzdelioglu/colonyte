@@ -1,6 +1,7 @@
 // Feromon çarkı: altı hazır koku iletisi. Masaüstünde T basılı tutulur, fareyle seçilir, bırakınca salınır.
-import { h, icon } from './dom.ts';
+
 import { t } from '../i18n/index.ts';
+import { h, icon } from './dom.ts';
 import { SIG } from './hud.ts';
 
 const KEYS = ['1', '2', '3', '4', '5', '6'];
@@ -25,23 +26,23 @@ export class Wheel {
     this.sel = -1;
     const R = Math.min(150, innerHeight * 0.29, innerWidth * 0.33);
     this.items = SIG.map(([k, ic], i) => {
-      const a = (i / 6) * Math.PI * 2 - Math.PI / 2,
-        b = h(
-          'button',
-          '',
-          {
-            type: 'button',
-            tabindex: -1,
-            style: `transform:translate(${(Math.cos(a) * R).toFixed(1)}px,${(Math.sin(a) * R).toFixed(1)}px)`,
-            onclick: () => {
-              this.fire(i);
-              this.hide();
-            },
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
+      const b = h(
+        'button',
+        '',
+        {
+          type: 'button',
+          tabindex: -1,
+          style: `transform:translate(${(Math.cos(a) * R).toFixed(1)}px,${(Math.sin(a) * R).toFixed(1)}px)`,
+          onclick: () => {
+            this.fire(i);
+            this.hide();
           },
-          icon(ic),
-          h('span', '', {}, t(k)),
-          touch ? null : h('small', '', {}, KEYS[i]!),
-        );
+        },
+        icon(ic),
+        h('span', '', {}, t(k)),
+        touch ? null : h('small', '', {}, KEYS[i]!),
+      );
       return b;
     });
     this.root = h(
@@ -62,8 +63,8 @@ export class Wheel {
   move(dx: number, dy: number) {
     this.x += dx;
     this.y += dy;
-    const l = Math.hypot(this.x, this.y),
-      m = 70;
+    const l = Math.hypot(this.x, this.y);
+    const m = 70;
     if (l > m) {
       this.x *= m / l;
       this.y *= m / l;

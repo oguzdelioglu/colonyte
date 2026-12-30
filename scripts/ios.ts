@@ -5,9 +5,10 @@ import { mkdirSync } from 'node:fs';
 import type { Plugin } from 'vite';
 import { offsetFor, stage } from './stage.ts';
 
-const args = process.argv.slice(2),
-  dev = process.env.UDID ?? 'booted',
-  sim = (...a: string[]) => execFileSync('xcrun', ['simctl', ...a], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+const args = process.argv.slice(2);
+const dev = process.env.UDID ?? 'booted';
+const sim = (...a: string[]) =>
+  execFileSync('xcrun', ['simctl', ...a], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
 mkdirSync('.shots', { recursive: true });
 setTimeout(
   () => {
@@ -16,22 +17,22 @@ setTimeout(
   },
   Number(process.env.LIMIT ?? 70) * 1000,
 ).unref();
-const cmds: { js: string; done: (r: string) => void }[] = [],
-  wait: ((c: string) => void)[] = [],
-  open = new Map<number, (r: string) => void>();
+const cmds: { js: string; done: (r: string) => void }[] = [];
+const wait: ((c: string) => void)[] = [];
+const open = new Map<number, (r: string) => void>();
 let id = 0;
 const send = () => {
-    while (cmds.length && wait.length) {
-      const c = cmds.shift()!;
-      open.set(++id, c.done);
-      wait.shift()!(JSON.stringify({ id, js: c.js }));
-    }
-  },
-  ev = (js: string) =>
-    new Promise<string>((done) => {
-      cmds.push({ js, done });
-      send();
-    });
+  while (cmds.length && wait.length) {
+    const c = cmds.shift()!;
+    open.set(++id, c.done);
+    wait.shift()!(JSON.stringify({ id, js: c.js }));
+  }
+};
+const ev = (js: string) =>
+  new Promise<string>((done) => {
+    cmds.push({ js, done });
+    send();
+  });
 const AGENT = `const P=(u,o)=>fetch(u,{method:'POST',body:JSON.stringify(o)}).catch(()=>{});addEventListener('error',e=>P('/__log',['hata',e.message,e.filename,e.lineno]));addEventListener('unhandledrejection',e=>P('/__log',['reddedildi',String(e.reason&&e.reason.stack||e.reason)]));for(const k of ['error','warn']){const o=console[k];console[k]=(...a)=>{P('/__log',[k,...a.map(String)]);o.apply(console,a)}}(async()=>{for(;;){try{const c=await(await fetch('/__cmd')).json();let r;try{r=await(0,eval)(c.js)}catch(e){r='HATA '+e}await P('/__done',{id:c.id,r:r===undefined?null:r})}catch{await new Promise(r=>setTimeout(r,300))}}})()`;
 const agent: Plugin = {
   name: 'ios-agent',

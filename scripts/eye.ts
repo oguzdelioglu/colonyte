@@ -1,9 +1,11 @@
 // Serbest kamera: dünyanın istenen yerinden ekran görüntüsü alır (arayüz gizli). Cisim ve malzeme incelemesi için.
 // node scripts/eye.ts sayfa sütun "ad|x,y,z|hx,hy,hz" ...   y '+12' yazılırsa araziden yükseklik. Ortam: Q, W, H, SEASON, DAY, WEATHER (0..1 yağmur)
-import { mkdirSync } from 'node:fs';
+
 import { spawnSync } from 'node:child_process';
-import { launch, collectErrors } from './browser.ts';
+import { mkdirSync } from 'node:fs';
+import { collectErrors, launch } from './browser.ts';
 import { offsetFor, stage } from './stage.ts';
+
 const [, , page = 'eye', cols = '3', ...views] = process.argv;
 mkdirSync('.shots', { recursive: true });
 setTimeout(() => {
@@ -11,15 +13,15 @@ setTimeout(() => {
   process.exit(2);
 }, 80000).unref();
 const [S, b] = await Promise.all([
-    stage({ TIME_OFFSET: String(offsetFor(Number(process.env.SEASON ?? 1.3), Number(process.env.DAY ?? 0.42))) }),
-    launch(),
-  ]),
-  names: string[] = [];
+  stage({ TIME_OFFSET: String(offsetFor(Number(process.env.SEASON ?? 1.3), Number(process.env.DAY ?? 0.42))) }),
+  launch(),
+]);
+const names: string[] = [];
 try {
   const p = await b.newPage({
-      viewport: { width: Number(process.env.W ?? 900), height: Number(process.env.H ?? 560) },
-    }),
-    errs = collectErrors(p);
+    viewport: { width: Number(process.env.W ?? 900), height: Number(process.env.H ?? 560) },
+  });
+  const errs = collectErrors(p);
   await p.goto(`${S.url}/?auto=Deneme&manual&q=${process.env.Q ?? 'high'}`);
   await p.waitForFunction('window.ready===true&&game.joined&&game.net.self', undefined, { timeout: 30000 });
   await p.addStyleTag({ content: 'body>*:not(#c){visibility:hidden!important}' });
@@ -28,18 +30,18 @@ try {
     names.push(name);
     await p.evaluate(
       async ([a, t]) => {
-        const G = (window as any).game,
-          W = G.world,
-          rd = (s: string) => {
-            const q = s!.split(','),
-              x = +q[0]!,
-              z = +q[2]!;
-            return [x, q[1]!.startsWith('+') ? W.height(x, z) + +q[1]!.slice(1) : +q[1]!, z];
-          },
-          P = rd(a!),
-          T = rd(t!),
-          l = Math.hypot(T[0]! - P[0]!, T[1]! - P[1]!, T[2]! - P[2]!),
-          c = G.cam.cam;
+        const G = (window as any).game;
+        const W = G.world;
+        const rd = (s: string) => {
+          const q = s!.split(',');
+          const x = +q[0]!;
+          const z = +q[2]!;
+          return [x, q[1]!.startsWith('+') ? W.height(x, z) + +q[1]!.slice(1) : +q[1]!, z];
+        };
+        const P = rd(a!);
+        const T = rd(t!);
+        const l = Math.hypot(T[0]! - P[0]!, T[1]! - P[1]!, T[2]! - P[2]!);
+        const c = G.cam.cam;
         G.cam.update = () => {
           c.pos.set(P[0], P[1], P[2]);
           c.fwd.set((T[0]! - P[0]!) / l, (T[1]! - P[1]!) / l, (T[2]! - P[2]!) / l);

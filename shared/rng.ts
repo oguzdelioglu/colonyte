@@ -38,16 +38,16 @@ export class Rng {
 
 /** Değer gürültüsü, 0..1. */
 export function vnoise(x: number, z: number, s = 0): number {
-  const i = Math.floor(x),
-    j = Math.floor(z);
-  let f = x - i,
-    g = z - j;
+  const i = Math.floor(x);
+  const j = Math.floor(z);
+  let f = x - i;
+  let g = z - j;
   f = f * f * f * (f * (f * 6 - 15) + 10);
   g = g * g * g * (g * (g * 6 - 15) + 10);
-  const a = rand(i, j, 0, s),
-    b = rand(i + 1, j, 0, s),
-    c = rand(i, j + 1, 0, s),
-    d = rand(i + 1, j + 1, 0, s);
+  const a = rand(i, j, 0, s);
+  const b = rand(i + 1, j, 0, s);
+  const c = rand(i, j + 1, 0, s);
+  const d = rand(i + 1, j + 1, 0, s);
   return a + (b - a) * f + (c - a) * g + (a - b - c + d) * f * g;
 }
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

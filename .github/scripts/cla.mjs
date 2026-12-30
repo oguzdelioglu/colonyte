@@ -20,19 +20,19 @@ const oneLine = (s) =>
 /** Güvenilmez metni satır içi koda koyar: biçim, bağlantı, HTML ve @bahsetme çalışmaz. */
 export const code = (s, max = 200) => {
   const t = oneLine(s).replaceAll('`', "'").replaceAll('|', '\u2758');
-  return '`' + ((t.length > max ? t.slice(0, max) + '…' : t) || ' ') + '`';
+  return `\`${(t.length > max ? `${t.slice(0, max)}…` : t) || ' '}\``;
 };
 
 /** Dosya adı, belgede yanıltıcı görünmesin: ASCII dışı ve görünmez karakterler \u ile yazılır. */
 export const plainPath = (p) =>
   JSON.stringify(p)
     .slice(1, -1)
-    .replace(/[^\x20-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+    .replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 /** Yol deseni: "ad" tam eşleşir, "klasör/**" altındaki her şeyle eşleşir. Büyük/küçük harf ayrılmaz. */
 export function matches(pattern, path) {
-  const p = pattern.toLowerCase(),
-    f = path.toLowerCase();
+  const p = pattern.toLowerCase();
+  const f = path.toLowerCase();
   return p.endsWith('/**') ? f === p.slice(0, -3) || f.startsWith(p.slice(0, -2)) : f === p;
 }
 export const protectedHits = (changes, patterns) =>
@@ -52,8 +52,8 @@ export function fromApi(files) {
 }
 /** `git diff --raw -z --no-renames --no-abbrev` çıktısı → aynı liste. */
 export function fromGit(raw) {
-  const t = raw.split('\0'),
-    out = [];
+  const t = raw.split('\0');
+  const out = [];
   for (let i = 0; i + 1 < t.length; i += 2) {
     const m = /^:\d+ \d+ [0-9a-f]+ ([0-9a-f]+) ([AMDT])/.exec(t[i]);
     if (!m) throw new Error('unexpected git output');
@@ -64,9 +64,9 @@ export function fromGit(raw) {
 /** Değişikliğin özeti: bayt sırasına dizilmiş JSON satırlarının SHA-256'sı. Tarif: legal/README.md */
 export function patchHash(changes) {
   const lines = changes
-    .map((c) => Buffer.from(JSON.stringify([c.op, c.path, ...(c.sha ? [c.sha] : [])]) + '\n'))
+    .map((c) => Buffer.from(`${JSON.stringify([c.op, c.path, ...(c.sha ? [c.sha] : [])])}\n`))
     .sort(Buffer.compare);
-  return 'sha256:' + createHash('sha256').update(Buffer.concat(lines)).digest('hex');
+  return `sha256:${createHash('sha256').update(Buffer.concat(lines)).digest('hex')}`;
 }
 
 const same = (a, b) =>
@@ -77,9 +77,9 @@ export const allowed = (u, config) =>
 
 /** PR'ı açan ve katkıdaki her commit'in yazarı. Hesaba bağlanamayan yazar ayrıca bildirilir. */
 export function people(pr, commits) {
-  const list = [{ login: pr.user.login, id: pr.user.id }],
-    unknown = [],
-    coauthors = new Set();
+  const list = [{ login: pr.user.login, id: pr.user.id }];
+  const unknown = [];
+  const coauthors = new Set();
   for (const c of commits) {
     if (!c.author?.login) unknown.push(c.sha);
     else if (!list.some((u) => same(u, c.author))) list.push({ login: c.author.login, id: c.author.id });
@@ -126,9 +126,9 @@ export function recordFor(u, { number, headSha, hash, config, registry }) {
 
 /** Karar. state: success | pending | failure */
 export function evaluate({ pr, commits, changes, config, registry }) {
-  const hash = patchHash(changes),
-    who = people(pr, commits),
-    outsiders = who.list.filter((u) => !allowed(u, config));
+  const hash = patchHash(changes);
+  const who = people(pr, commits);
+  const outsiders = who.list.filter((u) => !allowed(u, config));
   const base = { hash, outsiders, coauthors: who.coauthors, unknown: who.unknown, protectedFiles: [], records: [] };
   if (
     pr.changed_files > MAX_FILES ||
@@ -165,8 +165,8 @@ export const scheduleId = (number, user, sha) => `PR${number}-${user.id ?? user.
 export function renderSchedule(claText, { repo, pr, user, hash, changes, claVersion, maxFiles = Infinity }) {
   const m = /<!-- schedule:start -->\n([\s\S]*?)<!-- schedule:end -->/.exec(claText);
   if (!m) throw new Error('CLA.md: schedule template not found');
-  const rows = changes.map((c) => `${c.op} ${plainPath(c.path)}`).sort(),
-    shown = rows.slice(0, maxFiles);
+  const rows = changes.map((c) => `${c.op} ${plainPath(c.path)}`).sort();
+  const shown = rows.slice(0, maxFiles);
   if (rows.length > shown.length)
     shown.push(`… and ${rows.length - shown.length} more; the patch hash covers all of them`);
   const fence = '`'.repeat(Math.max(3, ...[...shown.join('\n').matchAll(/`+/g)].map((x) => x[0].length + 1)));
@@ -184,21 +184,19 @@ export function renderSchedule(claText, { repo, pr, user, hash, changes, claVers
     FILE_LIST: `${fence}text\n${shown.join('\n')}\n${fence}`,
   };
   // Tek geçiş: başlıkta geçen {{...}} ikinci kez yorumlanmaz.
-  return (
-    m[1]
-      .replace(/\{\{([A-Z_]+)\}\}/g, (_, k) => {
-        if (!(k in v)) throw new Error(`CLA.md: unknown field ${k}`);
-        return v[k];
-      })
-      .trim() + '\n'
-  );
+  return `${m[1]
+    .replace(/\{\{([A-Z_]+)\}\}/g, (_, k) => {
+      if (!(k in v)) throw new Error(`CLA.md: unknown field ${k}`);
+      return v[k];
+    })
+    .trim()}\n`;
 }
 
 /** PR'daki tek yorumun metni. */
 export function renderComment(r, { repo, branch, pr, changes, config, claText }) {
-  const link = (f) => `[${f}](https://github.com/${repo}/blob/${branch}/${f})`,
-    icon = { success: '✅', pending: '⏳', failure: '❌' }[r.state],
-    o = [MARKER, `### ${icon} ${r.summary}`, ''];
+  const link = (f) => `[${f}](https://github.com/${repo}/blob/${branch}/${f})`;
+  const icon = { success: '✅', pending: '⏳', failure: '❌' }[r.state];
+  const o = [MARKER, `### ${icon} ${r.summary}`, ''];
   if (r.protectedFiles.length)
     o.push(
       'These files define the license, the contribution rules or the checks. Please remove them from this pull request and open an issue instead:',
@@ -312,8 +310,8 @@ export async function check(api, number, { repo, branch, config, registry, claTe
       throw new Error('GitHub returned an incomplete file list');
     // Okurken yeni commit geldiyse karışık veriyle karar verme.
     if ((await api.call('GET', `/pulls/${number}`)).head.sha !== pr.head.sha) continue;
-    const changes = fromApi(files),
-      r = evaluate({ pr, commits, changes, config, registry });
+    const changes = fromApi(files);
+    const r = evaluate({ pr, commits, changes, config, registry });
     const body = renderComment(r, { repo, branch, pr, changes, config, claText });
     await api.call('POST', `/statuses/${pr.head.sha}`, {
       state: r.state,
@@ -358,11 +356,11 @@ async function main() {
     GITHUB_RUN_ID: run,
   } = process.env;
   if (!token || !repo || !name || !path) throw new Error('runs only inside GitHub Actions');
-  const event = JSON.parse(readFileSync(path, 'utf8')),
-    root = new URL('../../', import.meta.url),
-    read = (f) => readFileSync(new URL(f, root), 'utf8');
-  const api = github(token, repo),
-    branch = event.repository.default_branch;
+  const event = JSON.parse(readFileSync(path, 'utf8'));
+  const root = new URL('../../', import.meta.url);
+  const read = (f) => readFileSync(new URL(f, root), 'utf8');
+  const api = github(token, repo);
+  const branch = event.repository.default_branch;
   const opt = {
     repo,
     branch,
@@ -374,8 +372,8 @@ async function main() {
     },
     runUrl: `https://github.com/${repo}/actions/runs/${run}`,
   };
-  const t = targets(name, event),
-    list = t === 'all' ? (await api.all('/pulls?state=open')).map((p) => p.number) : t;
+  const t = targets(name, event);
+  const list = t === 'all' ? (await api.all('/pulls?state=open')).map((p) => p.number) : t;
   let bad = 0;
   for (const n of list)
     try {

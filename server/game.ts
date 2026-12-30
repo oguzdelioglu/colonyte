@@ -1,49 +1,50 @@
 // Oyunun yetkili dünyası: 30 Hz tik, girdiler, varlıklar, doğum, ölüm, kota, kayıt ve anlık görüntüler.
+
+import { Act, Mode } from '../shared/actions.ts';
+import { Cell, cSide } from '../shared/comb.ts';
 import {
   Btn,
+  DASH,
   DOWN_BOT_S,
   DOWN_S,
   DT,
   HORNET_RATIO,
+  hornetCap,
   JOBS,
+  type Job,
   Kind,
   LIFE_DAYS,
   MAX_PLAYERS,
   MIN_BEES,
   MOVE,
+  PERKS,
   SIGNALS,
   SNAP_EVERY,
   TICK,
-  DASH,
-  PERKS,
   TRAITS,
-  hornetCap,
-  type Job,
 } from '../shared/constants.ts';
-import { COMB, COMB_BOTTOM, CELLS_PER_SIDE, FLOWERS, HIVE, Hit, NEST, Surf, World } from '../shared/world.ts';
-import { DANCE, stepMove, type MoveEnv } from '../shared/move.ts';
+import { DANCE, type MoveEnv, stepMove } from '../shared/move.ts';
+import { Flag, type NetInput, PROTOCOL, type SelfState } from '../shared/protocol.ts';
+import { clamp, lerp, Rng } from '../shared/rng.ts';
 import { bearing, calendar, sunDir } from '../shared/seasons.ts';
-import { Flag, PROTOCOL, type NetInput, type SelfState } from '../shared/protocol.ts';
-import { Act, Mode } from '../shared/actions.ts';
-import { Cell, cSide } from '../shared/comb.ts';
-import { Rng, clamp, lerp } from '../shared/rng.ts';
-import { Ent } from './ent.ts';
-import { Client } from './client.ts';
-import { Brain, type Role } from './bots.ts';
-import { Flora } from './flora.ts';
-import { Sky } from './weather.ts';
+import { WILD } from '../shared/wild.ts';
+import { CELLS_PER_SIDE, COMB, COMB_BOTTOM, FLOWERS, HIVE, Hit, NEST, Surf, World } from '../shared/world.ts';
 import { Acts } from './acts.ts';
-import { live } from './life.ts';
+import { Brain, type Role } from './bots.ts';
+import type { Client } from './client.ts';
 import { Colony } from './colony.ts';
 import { Combat } from './combat.ts';
-import { Hazards } from './hazards.ts';
-import { Wild } from './wild.ts';
-import { Events, type EventKind } from './events.ts';
-import { earn, pick, propose } from './perks.ts';
-import { WILD } from '../shared/wild.ts';
 import { call, firstDuty, force, nextDuty, offer, progress, reach, review, send, skip, take } from './duty.ts';
+import { Ent } from './ent.ts';
+import { type EventKind, Events } from './events.ts';
+import { Flora } from './flora.ts';
+import { Hazards } from './hazards.ts';
+import { live } from './life.ts';
 import { cleanName } from './names.ts';
-import { Store, type Profile } from './persist.ts';
+import { earn, pick, propose } from './perks.ts';
+import { type Profile, Store } from './persist.ts';
+import { Sky } from './weather.ts';
+import { Wild } from './wild.ts';
 
 export interface GameOptions {
   store?: Store;
@@ -56,13 +57,13 @@ export interface GameOptions {
 /** Doğmamış arının hücre içindeki yeri: yüzü kapağa dayalı. */
 const CRADLE = -0.56;
 const SHARE: [Role, number][] = [
-    ['forager', 0.46],
-    ['nurse', 0.18],
-    ['guard', 0.16],
-    ['builder', 0.11],
-    ['cleaner', 0.09],
-  ],
-  hit = new Hit();
+  ['forager', 0.46],
+  ['nurse', 0.18],
+  ['guard', 0.16],
+  ['builder', 0.11],
+  ['cleaner', 0.09],
+];
+const hit = new Hit();
 /** Sunucu yenilenince oyuncunun yerinin saklandığı süre, sn. */
 const STAY = 120;
 export class Game {
@@ -176,21 +177,21 @@ export class Game {
     if (e.owner && this.owned.get(e.owner.token) === e) this.owned.delete(e.owner.token);
   }
   near(x: number, y: number, z: number, r: number): Ent[] {
-    const o: Ent[] = [],
-      r2 = r * r;
+    const o: Ent[] = [];
+    const r2 = r * r;
     for (const e of this.ents) {
-      const b = e.body,
-        dx = b.x - x,
-        dy = b.y - y,
-        dz = b.z - z;
+      const b = e.body;
+      const dx = b.x - x;
+      const dy = b.y - y;
+      const dz = b.z - z;
       if (dx * dx + dy * dy + dz * dz < r2) o.push(e);
     }
     return o;
   }
   /** Hücrenin üstüne, petek yüzeyine yerleştirir. o: world.cell çıktısı */
   stand(e: Ent, o: number[]) {
-    const b = e.body,
-      s = MOVE[e.kind]!;
+    const b = e.body;
+    const s = MOVE[e.kind]!;
     Object.assign(b, {
       mode: Mode.walk,
       x: o[0]! + o[3]! * s.stand,
@@ -213,15 +214,15 @@ export class Game {
     e.inside = 1;
   }
   private onComb(e: Ent, side?: number) {
-    const s = side ?? this.rng.pick([1, 2, 2, 3, 3, 4]),
-      i = s * CELLS_PER_SIDE + (24 + this.rng.int(48)) * COMB.cols + 8 + this.rng.int(44);
+    const s = side ?? this.rng.pick([1, 2, 2, 3, 3, 4]);
+    const i = s * CELLS_PER_SIDE + (24 + this.rng.int(48)) * COMB.cols + 8 + this.rng.int(44);
     this.stand(e, this.world.cell(i));
     return i;
   }
   private inNest(e: Ent) {
-    const N = NEST,
-      b = e.body,
-      r = this.rng;
+    const N = NEST;
+    const b = e.body;
+    const r = this.rng;
     Object.assign(b, {
       mode: Mode.walk,
       x: N.x + N.ax * -14 + r.range(-5, 5),
@@ -265,8 +266,8 @@ export class Game {
         n[e.bot.role] = (n[e.bot.role] ?? 0) + 1;
         all++;
       }
-    let best: Role = 'forager',
-      bd = -1e9;
+    let best: Role = 'forager';
+    let bd = -1e9;
     for (const [r, k] of SHARE) {
       const d = k * (all + 1) - (n[r] ?? 0);
       if (d > bd) {
@@ -277,8 +278,8 @@ export class Game {
     return best;
   }
   spawnBot(kind: number, role?: Role, far = false): Ent {
-    const e = this.spawn(kind),
-      r = this.rng;
+    const e = this.spawn(kind);
+    const r = this.rng;
     if (kind === Kind.queen) {
       e.hp = 260;
       e.bot = new Brain(this, e, 'queen');
@@ -311,8 +312,8 @@ export class Game {
     e.wear = clamp((e.age - 18) / 46) * r.range(0.5, 1);
     const out = R === 'forager' && far && this.sky.night < 0.4 && this.sky.cal.season < 2.9 && this.sky.rain < 0.2;
     if (out) {
-      const a = r.range(0, 6.28),
-        d = r.range(90, 420);
+      const a = r.range(0, 6.28);
+      const d = r.range(90, 420);
       e.body.x = Math.cos(a) * d;
       e.body.z = HIVE.z + Math.abs(Math.sin(a)) * d + 90;
       e.body.y = this.world.height(e.body.x, e.body.z) + r.range(24, 50);
@@ -330,24 +331,21 @@ export class Game {
     }
     if (bees > want) {
       const seen = (e: Ent) => {
-          for (const c of this.clients) if (c.ent && c.ent.dist2(e.body) < 70 * 70) return true;
-          return false;
-        },
-        e =
-          this.ents.find((x) => x.bot && x.isBee && !x.owner && !x.holder && !x.cling && x.up && !seen(x)) ??
-          (bees > want + 6 ? this.ents.find((x) => x.bot && x.isBee && !x.owner && x.up) : undefined);
+        for (const c of this.clients) if (c.ent && c.ent.dist2(e.body) < 70 * 70) return true;
+        return false;
+      };
+      const e =
+        this.ents.find((x) => x.bot && x.isBee && !x.owner && !x.holder && !x.cling && x.up && !seen(x)) ??
+        (bees > want + 6 ? this.ents.find((x) => x.bot && x.isBee && !x.owner && x.up) : undefined);
       if (e) this.remove(e);
     }
     if (this.colony.queenless <= 0 && !this.ents.some((e) => e.kind === Kind.queen && e.alive))
       this.spawnBot(Kind.queen);
-    const s = this.sky.cal.season,
-      wild = this.hornets
-        ? Math.max(
-            0,
-            Math.min(s > 0.9 && s < 2.8 ? 2 : 0, hornetCap(Math.max(bees, this.minBees))) - this.hornetPlayers,
-          )
-        : 0,
-      have = this.count2(Kind.hornet, (e) => !e.owner);
+    const s = this.sky.cal.season;
+    const wild = this.hornets
+      ? Math.max(0, Math.min(s > 0.9 && s < 2.8 ? 2 : 0, hornetCap(Math.max(bees, this.minBees))) - this.hornetPlayers)
+      : 0;
+    const have = this.count2(Kind.hornet, (e) => !e.owner);
     if (have < wild) this.spawnBot(Kind.hornet);
     else if (have > wild) {
       const e = this.ents.find((x) => x.isHornet && x.bot && !x.owner && x.inside > 0.5 && !x.clingers.size);
@@ -360,9 +358,9 @@ export class Game {
     if (c.ent) return;
     const kind = m.kind === 1 ? Kind.hornet : Kind.bee;
     c.lang = m.lang === 'en' ? 'en' : 'tr';
-    let token = typeof m.token === 'string' && m.token.length > 20 && m.token.length < 80 ? m.token : '',
-      p = token ? this.store.get(token) : null,
-      e = token ? this.owned.get(token) : undefined;
+    let token = typeof m.token === 'string' && m.token.length > 20 && m.token.length < 80 ? m.token : '';
+    let p = token ? this.store.get(token) : null;
+    let e = token ? this.owned.get(token) : undefined;
     if (e?.client) {
       const o = e.client;
       o.raw({ t: 'other' });
@@ -455,8 +453,8 @@ export class Game {
   }
   /** Kayıtlı ömrü sürdürür ya da yeni bir ömür başlatır. */
   private enter(e: Ent, friend = '') {
-    const p = e.owner!.profile,
-      old = e.isBee ? p.bee : p.hornet;
+    const p = e.owner!.profile;
+    const old = e.isBee ? p.bee : p.hornet;
     const at = p.meta.at;
     p.meta.at = null;
     if (old) {
@@ -489,28 +487,28 @@ export class Game {
   }
   /** Kapalı bir kuluçka hücresinde uyanır. Besleyeni olan larva önceliklidir; arkadaş linkiyle gelen komşu hücrede doğar. */
   private birth(e: Ent, friend: string) {
-    const C = this.colony,
-      pal = friend ? this.ents.find((x) => x.owner?.profile.meta.inv === friend && x !== e && x.isBee) : undefined,
-      home = pal ? this.world.cell(pal.cell >= 0 ? pal.cell : 2 * CELLS_PER_SIDE + 2000, []) : null,
-      sc = (i: number) => {
-        const s = cSide(i);
-        if (home) {
-          if (pal!.cell >= 0 && s !== cSide(pal!.cell)) return -1e9;
-          const c = this.world.cell(i);
-          return -Math.hypot(c[1]! - home[1]!, c[2]! - home[2]!);
-        }
-        return s === 2 || s === 3
-          ? (this.bonds.has(i) ? 6 : 0) + C.care[i]! * 0.4 - C.zone[i]! * 2 + this.rng.next()
-          : -1e9;
-      };
+    const C = this.colony;
+    const pal = friend ? this.ents.find((x) => x.owner?.profile.meta.inv === friend && x !== e && x.isBee) : undefined;
+    const home = pal ? this.world.cell(pal.cell >= 0 ? pal.cell : 2 * CELLS_PER_SIDE + 2000, []) : null;
+    const sc = (i: number) => {
+      const s = cSide(i);
+      if (home) {
+        if (pal!.cell >= 0 && s !== cSide(pal!.cell)) return -1e9;
+        const c = this.world.cell(i);
+        return -Math.hypot(c[1]! - home[1]!, c[2]! - home[2]!);
+      }
+      return s === 2 || s === 3
+        ? (this.bonds.has(i) ? 6 : 0) + C.care[i]! * 0.4 - C.zone[i]! * 2 + this.rng.next()
+        : -1e9;
+    };
     let i = C.pick(Cell.brood, 160, sc);
     if (i < 0) i = C.pick(Cell.clean, 160, sc);
     if (i < 0) i = 2 * CELLS_PER_SIDE + 47 * COMB.cols + 30;
     C.set(i, Cell.brood, 0);
-    const care = C.care[i]!,
-      c = this.world.cell(i),
-      b = e.body,
-      bond = this.bonds.get(i);
+    const care = C.care[i]!;
+    const c = this.world.cell(i);
+    const b = e.body;
+    const bond = this.bonds.get(i);
     e.cell = i;
     Object.assign(b, {
       mode: Mode.cell,
@@ -551,13 +549,13 @@ export class Game {
     // ilk besini verecek bakıcı yakında olsun
     const n = this.ents.find((x) => x.bot && x.isBee && x.up && x.bot.role === 'nurse' && !x.bot.greet);
     if (n) {
-      const s = cSide(i),
-        row = Math.floor((i % CELLS_PER_SIDE) / COMB.cols),
-        col = i % COMB.cols,
-        at =
-          s * CELLS_PER_SIDE +
-          clamp(row + (row > 45 ? -9 : 9), 4, 76) * COMB.cols +
-          clamp(col + (col > 30 ? -8 : 8), 4, 55);
+      const s = cSide(i);
+      const row = Math.floor((i % CELLS_PER_SIDE) / COMB.cols);
+      const col = i % COMB.cols;
+      const at =
+        s * CELLS_PER_SIDE +
+        clamp(row + (row > 45 ? -9 : 9), 4, 76) * COMB.cols +
+        clamp(col + (col > 30 ? -8 : 8), 4, 55);
       this.stand(n, this.world.cell(at));
       n.bot!.side = s;
       n.bot!.greet = e;
@@ -629,8 +627,8 @@ export class Game {
         break;
       case 'reborn':
         if (e && !e.alive && e.owner) {
-          const p = e.owner.profile,
-            tr = String(m.trait ?? '');
+          const p = e.owner.profile;
+          const tr = String(m.trait ?? '');
           p.meta.trait =
             (TRAITS as readonly string[]).includes(tr) ||
             ((PERKS as readonly string[]).includes(tr) && e.perks.includes(tr))
@@ -646,16 +644,16 @@ export class Game {
         }
         break;
       case 'sig':
-        if (e && e.up) {
-          const k = Number(m.k),
-            now = this.time;
+        if (e?.up) {
+          const k = Number(m.k);
+          const now = this.time;
           if (!(k >= 0 && k < SIGNALS.length) || now - c.sigAt < 1.2) return;
           c.sigAt = now;
           this.signal(e, SIGNALS[k]!, k);
         }
         break;
       case 'giveup':
-        if (e && e.alive && e.hp <= 0) this.die(e, e.lastBy);
+        if (e?.alive && e.hp <= 0) this.die(e, e.lastBy);
         break;
       case 'skip':
         if (e && this.time - c.skipAt > 4 && skip(this, e)) c.skipAt = this.time;
@@ -667,7 +665,7 @@ export class Game {
         if (e && typeof m.k === 'string') pick(this, e, m.k);
         break;
       case 'help':
-        if (e && e.alive && e.hp <= 0 && this.time - c.helpAt > 8) {
+        if (e?.alive && e.hp <= 0 && this.time - c.helpAt > 8) {
           c.helpAt = this.time;
           this.sos(e);
           this.aid(e);
@@ -689,8 +687,8 @@ export class Game {
         break;
       }
       case 'peek': {
-        const p = typeof m.token === 'string' ? this.store.get(m.token) : null,
-          sum = (o: any) => (o ? { age: +Number(o.age).toFixed(1), hp: Math.round(o.hp) } : null);
+        const p = typeof m.token === 'string' ? this.store.get(m.token) : null;
+        const sum = (o: any) => (o ? { age: +Number(o.age).toFixed(1), hp: Math.round(o.hp) } : null);
         c.raw({
           t: 'peek',
           me: p ? { name: p.name, bee: sum(p.bee), hornet: sum(p.hornet), lives: p.meta.lives } : null,
@@ -791,18 +789,18 @@ export class Game {
   sheltered(x: number, y: number, z: number) {
     for (const t of this.world.trees)
       if ((t.x - x) ** 2 + (t.z - z) ** 2 < (t.pine ? 70 : 120) ** 2 && y < t.y + t.h * 0.5) return true;
-    const dx = x,
-      dz = z + 700;
+    const dx = x;
+    const dz = z + 700;
     return dx * dx + dz * dz < 190 * 190;
   }
   /** Kovan içi sıcaklık. Kışın salkımın merkezi sıcak, kenarı soğuktur. */
   homeTemp(e: Ent) {
     if (e.isHornet) return e.inside > 0.5 && Math.abs(e.body.x - NEST.x) < 90 ? 30 : this.colony.temp - 1;
-    const c = this.colony.temp - 1,
-      k = clamp((12 - this.sky.temp) / 10);
+    const c = this.colony.temp - 1;
+    const k = clamp((12 - this.sky.temp) / 10);
     if (k <= 0) return c;
-    const b = e.body,
-      d = Math.hypot(b.x - HIVE.x, b.y - this.world.hiveY - 8, b.z - HIVE.z);
+    const b = e.body;
+    const d = Math.hypot(b.x - HIVE.x, b.y - this.world.hiveY - 8, b.z - HIVE.z);
     return lerp(c, Math.max(this.sky.temp + 7, c - Math.max(0, d - 5) * 1.15), k);
   }
 
@@ -876,25 +874,25 @@ export class Game {
   }
   /** Yardım çağıran yaralı oyuncuya yakındaki iki bot arı gelir; uzakta yalnız kalan yalnızdır. */
   private aid(o: Ent, R = 700, n = 2) {
-    const b = o.body,
-      side = (x: Ent) => x.body.tag === b.tag && x.body.ref === b.ref && x.body.nx * b.nx > 0.5,
-      L = this.ents
-        .filter(
-          (x) =>
-            x.bot &&
-            x.isBee &&
-            !x.owner &&
-            x.up &&
-            !x.holder &&
-            !x.cling &&
-            x.hp > 40 &&
-            x.energy > 25 &&
-            x.bot.role !== 'idle' &&
-            x.bot.help !== o &&
-            x.dist2(b) < R * R &&
-            (o.inside < 0.5 || side(x)),
-        )
-        .sort((p, q) => p.dist2(b) - q.dist2(b));
+    const b = o.body;
+    const side = (x: Ent) => x.body.tag === b.tag && x.body.ref === b.ref && x.body.nx * b.nx > 0.5;
+    const L = this.ents
+      .filter(
+        (x) =>
+          x.bot &&
+          x.isBee &&
+          !x.owner &&
+          x.up &&
+          !x.holder &&
+          !x.cling &&
+          x.hp > 40 &&
+          x.energy > 25 &&
+          x.bot.role !== 'idle' &&
+          x.bot.help !== o &&
+          x.dist2(b) < R * R &&
+          (o.inside < 0.5 || side(x)),
+      )
+      .sort((p, q) => p.dist2(b) - q.dist2(b));
     let have = this.ents.filter((x) => x.bot?.help === o).length;
     const was = have;
     for (const x of L)
@@ -940,8 +938,8 @@ export class Game {
       this.broadcast({ t: 'colony', e: 'queendead' });
     }
     if (!o.owner) return;
-    const p = o.owner.profile,
-      card = this.card(o, by);
+    const p = o.owner.profile;
+    const card = this.card(o, by);
     p.meta.lives++;
     p.meta.best = Math.max(p.meta.best, o.age);
     p.meta.heir = Object.fromEntries(JOBS.map((j) => [j, Math.round(o.xp[j] * 0.25 * 10) / 10]));
@@ -977,9 +975,9 @@ export class Game {
   }
   /** Yaşam Kartı verisi. */
   card(o: Ent, by: Ent | null = null) {
-    const s = o.stat,
-      r = (k: string, d = 0) => +(s[k] ?? 0).toFixed(d),
-      top = JOBS.reduce((a, b) => (o.xp[b] > o.xp[a] ? b : a));
+    const s = o.stat;
+    const r = (k: string, d = 0) => +(s[k] ?? 0).toFixed(d);
+    const top = JOBS.reduce((a, b) => (o.xp[b] > o.xp[a] ? b : a));
     return {
       name: o.name,
       kind: o.kind,
@@ -1012,9 +1010,9 @@ export class Game {
 
   // ---- sallanma dansı ----
   private startDance(e: Ent) {
-    const b = e.body,
-      W = this.world,
-      s = e.site;
+    const b = e.body;
+    const W = this.world;
+    const s = e.site;
     if (!s || b.tag !== Surf.comb || b.mode !== Mode.walk || Math.abs(b.nx) < 0.8) {
       if (e.pressed(Btn.dance)) e.client?.notify('nodance', e);
       return;
@@ -1033,10 +1031,10 @@ export class Game {
     e.setAct(Act.waggle);
   }
   private dancing(e: Ent) {
-    const b = e.body,
-      P = b.vz + DANCE.back,
-      s = e.site,
-      i = e.input;
+    const b = e.body;
+    const P = b.vz + DANCE.back;
+    const s = e.site;
+    const i = e.input;
     if (
       !s ||
       e.hp <= 0 ||
@@ -1049,8 +1047,8 @@ export class Game {
       e.setAct(Act.none);
       return;
     }
-    const run = b.vy % P < b.vz,
-      a = run ? Act.waggle : Act.danceTurn;
+    const run = b.vy % P < b.vz;
+    const a = run ? Act.waggle : Act.danceTurn;
     if (e.act !== a) e.setAct(a);
     const k = Math.floor(b.vy / P);
     if (k <= e.circuits) return;
@@ -1124,8 +1122,8 @@ export class Game {
   step() {
     this.tick++;
     this.time += DT;
-    const t = this.now(),
-      S = this.sky;
+    const t = this.now();
+    const S = this.sky;
     S.step(DT, t);
     if (this.tick % 30 === 1) this.world.setSeason(S.cal.season);
     this.flora.step(S.cal.season, S.night, S.rain);
@@ -1203,8 +1201,8 @@ export class Game {
       this.colony.step(1 / 3, { season: S.cal.season, night: S.night, rain: S.rain, air: S.temp });
       this.nest.sugar = Math.max(0, Math.min(200, this.nest.sugar + 0.03 - this.nest.sugar * 0.0002));
       if (this.clients.size) {
-        const d = this.flora.delta(),
-          q = this.colony.delta();
+        const d = this.flora.delta();
+        const q = this.colony.delta();
         for (const c of this.clients)
           if (c.ent) {
             if (d) c.bin(d);
@@ -1231,20 +1229,20 @@ export class Game {
     } // istemciler tiklere bölünür: yazma yükü tek tikte toplanmaz
   }
   selfState(e: Ent): SelfState {
-    const b = e.body,
-      f =
-        (e.canFly ? Flag.canFly : 0) |
-        (e.inside > 0.5 ? Flag.inside : 0) |
-        (e.sheltered ? Flag.sheltered : 0) |
-        (e.site && b.tag === Surf.comb && b.mode === Mode.walk ? Flag.danceReady : 0) |
-        (this.combat.alarms.some((a) => this.time - a.t < 8) ? Flag.alarm : 0) |
-        (e.prey > 0 ? Flag.prey : 0) |
-        (e.holding ? Flag.holding : 0) |
-        (e.holder ? Flag.held : 0) |
-        (e.web >= 0 ? Flag.web : 0) |
-        (e.dash > 0 ? Flag.dash : 0) |
-        (e.has('quick') ? Flag.quick : 0) |
-        (e.cargo > 0 ? Flag.cargo : 0);
+    const b = e.body;
+    const f =
+      (e.canFly ? Flag.canFly : 0) |
+      (e.inside > 0.5 ? Flag.inside : 0) |
+      (e.sheltered ? Flag.sheltered : 0) |
+      (e.site && b.tag === Surf.comb && b.mode === Mode.walk ? Flag.danceReady : 0) |
+      (this.combat.alarms.some((a) => this.time - a.t < 8) ? Flag.alarm : 0) |
+      (e.prey > 0 ? Flag.prey : 0) |
+      (e.holding ? Flag.holding : 0) |
+      (e.holder ? Flag.held : 0) |
+      (e.web >= 0 ? Flag.web : 0) |
+      (e.dash > 0 ? Flag.dash : 0) |
+      (e.has('quick') ? Flag.quick : 0) |
+      (e.cargo > 0 ? Flag.cargo : 0);
     return {
       ...b,
       ack: e.ack,
@@ -1292,4 +1290,5 @@ export class Game {
   }
 }
 void FLOWERS;
+
 export type { Profile };

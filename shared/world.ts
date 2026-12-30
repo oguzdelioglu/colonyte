@@ -2,7 +2,7 @@
 // istemci hem öngörü hem çizim için aynı veriyi kullanır. Her cisim işaretli uzaklık (SDF) ile tanımlıdır;
 // böylece arılar her yüzeyde yürüyebilir. Yönler: +x doğu, -z kuzey.
 import { WORLD_HALF, WORLD_SEED } from './constants.ts';
-import { Rng, TAU, clamp, hash, lerp, rand, smooth, vnoise } from './rng.ts';
+import { clamp, hash, lerp, Rng, rand, smooth, TAU, vnoise } from './rng.ts';
 import { bloomAt } from './seasons.ts';
 
 // ---- arazi ----
@@ -366,13 +366,13 @@ const box3 = (
   round: number,
   draw?: Shape3,
 ): PrimIn => {
-  const c = Math.cos(yaw),
-    s = Math.sin(yaw),
-    ex = Math.abs(c) * hx + Math.abs(s) * hz,
-    ez = Math.abs(s) * hx + Math.abs(c) * hz,
-    ix = hx - round,
-    iy = hy - round,
-    iz = hz - round;
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const ex = Math.abs(c) * hx + Math.abs(s) * hz;
+  const ez = Math.abs(s) * hx + Math.abs(c) * hz;
+  const ix = hx - round;
+  const iy = hy - round;
+  const iz = hz - round;
   return {
     tag,
     ref,
@@ -384,14 +384,14 @@ const box3 = (
     z1: cz + ez,
     draw: draw ?? { type: 'box', cx, cy, cz, hx, hy, hz, yaw, round },
     sd(x, y, z, o) {
-      const dx = x - cx,
-        dy = y - cy,
-        dz = z - cz,
-        lx = c * dx - s * dz,
-        lz = s * dx + c * dz;
+      const dx = x - cx;
+      const dy = y - cy;
+      const dz = z - cz;
+      const lx = c * dx - s * dz;
+      const lz = s * dx + c * dz;
       boxSd(lx, dy, lz, ix, iy, iz, round, o);
-      const nx = o.nx,
-        nz = o.nz;
+      const nx = o.nx;
+      const nz = o.nz;
       o.nx = c * nx + s * nz;
       o.nz = -s * nx + c * nz;
     },
@@ -399,11 +399,11 @@ const box3 = (
 };
 /** İki yüzeyi k genişliğinde yuvarlatarak birleştirir; sonuç a'ya yazılır. */
 function smin(a: Hit, b: Hit, k: number) {
-  const h = clamp(0.5 + (0.5 * (b.d - a.d)) / k),
-    x = b.nx + (a.nx - b.nx) * h,
-    y = b.ny + (a.ny - b.ny) * h,
-    z = b.nz + (a.nz - b.nz) * h,
-    l = Math.sqrt(x * x + y * y + z * z);
+  const h = clamp(0.5 + (0.5 * (b.d - a.d)) / k);
+  const x = b.nx + (a.nx - b.nx) * h;
+  const y = b.ny + (a.ny - b.ny) * h;
+  const z = b.nz + (a.nz - b.nz) * h;
+  const l = Math.sqrt(x * x + y * y + z * z);
   a.d = b.d + (a.d - b.d) * h - k * h * (1 - h);
   if (l > 1e-6) {
     a.nx = x / l;
@@ -412,17 +412,17 @@ function smin(a: Hit, b: Hit, k: number) {
   }
 }
 function boxSd(x: number, y: number, z: number, hx: number, hy: number, hz: number, r: number, o: Hit) {
-  const qx = Math.abs(x) - hx,
-    qy = Math.abs(y) - hy,
-    qz = Math.abs(z) - hz,
-    sx = x < 0 ? -1 : 1,
-    sy = y < 0 ? -1 : 1,
-    sz = z < 0 ? -1 : 1;
+  const qx = Math.abs(x) - hx;
+  const qy = Math.abs(y) - hy;
+  const qz = Math.abs(z) - hz;
+  const sx = x < 0 ? -1 : 1;
+  const sy = y < 0 ? -1 : 1;
+  const sz = z < 0 ? -1 : 1;
   if (qx > 0 || qy > 0 || qz > 0) {
-    const a = Math.max(qx, 0),
-      b = Math.max(qy, 0),
-      c = Math.max(qz, 0),
-      l = Math.sqrt(a * a + b * b + c * c) || 1e-9;
+    const a = Math.max(qx, 0);
+    const b = Math.max(qy, 0);
+    const c = Math.max(qz, 0);
+    const l = Math.sqrt(a * a + b * b + c * c) || 1e-9;
     o.d = l - r;
     o.nx = (a / l) * sx;
     o.ny = (b / l) * sy;
@@ -458,9 +458,9 @@ const ellipsoid = (
   draw?: Shape3,
   low = ru,
 ): PrimIn => {
-  const c = Math.cos(yaw),
-    s = Math.sin(yaw),
-    R = Math.max(rx, rz);
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const R = Math.max(rx, rz);
   return {
     tag,
     ref,
@@ -472,23 +472,23 @@ const ellipsoid = (
     z1: cz + R,
     draw: draw ?? { type: 'stone', cx, cy, cz, rx, ry: ru, rz, yaw },
     sd(x, y, z, o) {
-      const dx = x - cx,
-        dy = y - cy,
-        dz = z - cz,
-        ry = dy < 0 ? low : ru,
-        lx = c * dx - s * dz,
-        lz = s * dx + c * dz,
-        ax = lx / rx,
-        ay = dy / ry,
-        az = lz / rz,
-        k0 = Math.sqrt(ax * ax + ay * ay + az * az),
-        bx = ax / rx,
-        by = ay / ry,
-        bz = az / rz,
-        k1 = Math.sqrt(bx * bx + by * by + bz * bz) || 1e-9;
+      const dx = x - cx;
+      const dy = y - cy;
+      const dz = z - cz;
+      const ry = dy < 0 ? low : ru;
+      const lx = c * dx - s * dz;
+      const lz = s * dx + c * dz;
+      const ax = lx / rx;
+      const ay = dy / ry;
+      const az = lz / rz;
+      const k0 = Math.sqrt(ax * ax + ay * ay + az * az);
+      const bx = ax / rx;
+      const by = ay / ry;
+      const bz = az / rz;
+      const k1 = Math.sqrt(bx * bx + by * by + bz * bz) || 1e-9;
       o.d = k0 < 0.02 ? -Math.min(rx, ry, rz) : (k0 * (k0 - 1)) / k1;
-      const nx = bx / k1,
-        nz = bz / k1;
+      const nx = bx / k1;
+      const nz = bz / k1;
       o.nx = c * nx + s * nz;
       o.ny = by / k1;
       o.nz = -s * nx + c * nz;
@@ -513,11 +513,11 @@ const capsule = (
   rb: number,
   draw?: Shape3,
 ): PrimIn => {
-  const ux = bx - ax,
-    uy = by - ay,
-    uz = bz - az,
-    L2 = ux * ux + uy * uy + uz * uz,
-    R = Math.max(ra, rb);
+  const ux = bx - ax;
+  const uy = by - ay;
+  const uz = bz - az;
+  const L2 = ux * ux + uy * uy + uz * uz;
+  const R = Math.max(ra, rb);
   return {
     tag,
     ref,
@@ -529,11 +529,11 @@ const capsule = (
     z1: Math.max(az, bz) + R,
     draw: draw ?? { type: 'capsule', ax, ay, az, bx, by, bz, ra, rb },
     sd(x, y, z, o) {
-      const t = clamp(((x - ax) * ux + (y - ay) * uy + (z - az) * uz) / L2),
-        dx = x - ax - ux * t,
-        dy = y - ay - uy * t,
-        dz = z - az - uz * t,
-        l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-9;
+      const t = clamp(((x - ax) * ux + (y - ay) * uy + (z - az) * uz) / L2);
+      const dx = x - ax - ux * t;
+      const dy = y - ay - uy * t;
+      const dz = z - az - uz * t;
+      const l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-9;
       o.d = l - (ra + (rb - ra) * t);
       o.nx = dx / l;
       o.ny = dy / l;
@@ -556,8 +556,8 @@ const dish = (
   h: number,
   draw?: Shape3,
 ): PrimIn => {
-  const k = curve / R,
-    rim = curve * R;
+  const k = curve / R;
+  const rim = curve * R;
   return {
     tag,
     ref,
@@ -569,13 +569,13 @@ const dish = (
     z1: cz + R + 1,
     ...(draw && { draw }),
     sd(x, y, z, o) {
-      const dx = x - cx,
-        dy = y - cy,
-        dz = z - cz,
-        a = dx * nx + dy * ny + dz * nz;
-      let rx = dx - nx * a,
-        ry = dy - ny * a,
-        rz = dz - nz * a;
+      const dx = x - cx;
+      const dy = y - cy;
+      const dz = z - cz;
+      const a = dx * nx + dy * ny + dz * nz;
+      let rx = dx - nx * a;
+      let ry = dy - ny * a;
+      let rz = dz - nz * a;
       const p = Math.sqrt(rx * rx + ry * ry + rz * rz);
       if (p > 1e-6) {
         rx /= p;
@@ -585,19 +585,19 @@ const dish = (
         rx = ry = rz = 0;
       }
       if (p > R) {
-        const e = p - R,
-          b = a - rim,
-          l = Math.sqrt(e * e + b * b) || 1e-9;
+        const e = p - R;
+        const b = a - rim;
+        const l = Math.sqrt(e * e + b * b) || 1e-9;
         o.d = l - h;
         o.nx = (rx * e + nx * b) / l;
         o.ny = (ry * e + ny * b) / l;
         o.nz = (rz * e + nz * b) / l;
         return;
       }
-      const s = a - k * p * p,
-        g = 2 * k * p,
-        q = 1 / Math.sqrt(1 + g * g),
-        m = s < 0 ? -q : q;
+      const s = a - k * p * p;
+      const g = 2 * k * p;
+      const q = 1 / Math.sqrt(1 + g * g);
+      const m = s < 0 ? -q : q;
       o.d = Math.abs(s) * q - h;
       o.nx = (nx - g * rx) * m;
       o.ny = (ny - g * ry) * m;
@@ -627,13 +627,13 @@ const cylinder = (
   z1: cz + R,
   draw: draw ?? { type: 'cylinder', cx, cy, cz, R, hh, round },
   sd(x, y, z, o) {
-    const dx = x - cx,
-      dz = z - cz,
-      p = Math.sqrt(dx * dx + dz * dz) || 1e-9,
-      a = p - R + round,
-      dy = y - cy,
-      b = Math.abs(dy) - hh + round,
-      sy = dy < 0 ? -1 : 1;
+    const dx = x - cx;
+    const dz = z - cz;
+    const p = Math.sqrt(dx * dx + dz * dz) || 1e-9;
+    const a = p - R + round;
+    const dy = y - cy;
+    const b = Math.abs(dy) - hh + round;
+    const sy = dy < 0 ? -1 : 1;
     if (a > 0 && b > 0) {
       const l = Math.sqrt(a * a + b * b);
       o.d = l - round;
@@ -660,11 +660,11 @@ export const oakRadius = (y: number) =>
 export const treeRadius = (r: number, h: number, y: number) =>
   r * (1 - 0.55 * clamp(y / h)) + r * 0.55 * Math.exp(-Math.max(y, -6) / 11);
 
-const CELL = 24,
-  PAD = 11,
-  GN = Math.ceil((HM_HALF * 2) / CELL);
-const tmp = new Hit(),
-  tmp2 = new Hit();
+const CELL = 24;
+const PAD = 11;
+const GN = Math.ceil((HM_HALF * 2) / CELL);
+const tmp = new Hit();
+const tmp2 = new Hit();
 
 export class World {
   hm = new Float32Array(HM_N * HM_N);
@@ -731,15 +731,15 @@ export class World {
     ].map((f) => ({ ...f, h: raw(f.x, f.z) }));
     for (let j = 0; j < HM_N; j++)
       for (let i = 0; i < HM_N; i++) {
-        const x = i * HM_STEP - HM_HALF,
-          z = j * HM_STEP - HM_HALF;
+        const x = i * HM_STEP - HM_HALF;
+        const z = j * HM_STEP - HM_HALF;
         let h = raw(x, z);
         for (const f of flats) h = lerp(f.h, h, smooth(f.a, f.b, Math.hypot(x - f.x, z - f.z)));
-        const dx = x - POND.x,
-          dz = z - POND.z,
-          a = Math.atan2(dz, dx),
-          rr = POND.r * (1 + 0.1 * Math.sin(a * 3 + 1) + 0.06 * Math.sin(a * 5 + 2.2)),
-          p = Math.hypot(dx, dz) / rr;
+        const dx = x - POND.x;
+        const dz = z - POND.z;
+        const a = Math.atan2(dz, dx);
+        const rr = POND.r * (1 + 0.1 * Math.sin(a * 3 + 1) + 0.06 * Math.sin(a * 5 + 2.2));
+        const p = Math.hypot(dx, dz) / rr;
         if (p < 2) {
           h = lerp(POND.level + 5, h, smooth(1.02, 1.9, p));
           if (p < 1.04) h = Math.min(h, POND.level + 5 - (POND.depth + 5) * (1 - smooth(0.12, 1.04, p)));
@@ -751,44 +751,44 @@ export class World {
   }
   /** Kübik B-spline yükseklik; g verilirse [h, nx, ny, nz] yazar. */
   height(x: number, z: number, g?: number[]): number {
-    const u = clamp((x + HM_HALF) / HM_STEP, 1, HM_N - 3),
-      v = clamp((z + HM_HALF) / HM_STEP, 1, HM_N - 3),
-      i = Math.floor(u),
-      j = Math.floor(v),
-      f = u - i,
-      q = v - j,
-      H = this.hm;
-    const wx0 = ((1 - f) * (1 - f) * (1 - f)) / 6,
-      wx3 = (f * f * f) / 6,
-      wx1 = (3 * f * f * f - 6 * f * f + 4) / 6,
-      wx2 = 1 - wx0 - wx1 - wx3,
-      wz0 = ((1 - q) * (1 - q) * (1 - q)) / 6,
-      wz3 = (q * q * q) / 6,
-      wz1 = (3 * q * q * q - 6 * q * q + 4) / 6,
-      wz2 = 1 - wz0 - wz1 - wz3;
-    const o = (j - 1) * HM_N + i - 1,
-      r0 = this.row(H, o, wx0, wx1, wx2, wx3),
-      r1 = this.row(H, o + HM_N, wx0, wx1, wx2, wx3),
-      r2 = this.row(H, o + 2 * HM_N, wx0, wx1, wx2, wx3),
-      r3 = this.row(H, o + 3 * HM_N, wx0, wx1, wx2, wx3),
-      h = r0 * wz0 + r1 * wz1 + r2 * wz2 + r3 * wz3;
+    const u = clamp((x + HM_HALF) / HM_STEP, 1, HM_N - 3);
+    const v = clamp((z + HM_HALF) / HM_STEP, 1, HM_N - 3);
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const f = u - i;
+    const q = v - j;
+    const H = this.hm;
+    const wx0 = ((1 - f) * (1 - f) * (1 - f)) / 6;
+    const wx3 = (f * f * f) / 6;
+    const wx1 = (3 * f * f * f - 6 * f * f + 4) / 6;
+    const wx2 = 1 - wx0 - wx1 - wx3;
+    const wz0 = ((1 - q) * (1 - q) * (1 - q)) / 6;
+    const wz3 = (q * q * q) / 6;
+    const wz1 = (3 * q * q * q - 6 * q * q + 4) / 6;
+    const wz2 = 1 - wz0 - wz1 - wz3;
+    const o = (j - 1) * HM_N + i - 1;
+    const r0 = this.row(H, o, wx0, wx1, wx2, wx3);
+    const r1 = this.row(H, o + HM_N, wx0, wx1, wx2, wx3);
+    const r2 = this.row(H, o + 2 * HM_N, wx0, wx1, wx2, wx3);
+    const r3 = this.row(H, o + 3 * HM_N, wx0, wx1, wx2, wx3);
+    const h = r0 * wz0 + r1 * wz1 + r2 * wz2 + r3 * wz3;
     if (g) {
-      const dx0 = -((1 - f) * (1 - f)) / 2,
-        dx3 = (f * f) / 2,
-        dx1 = (3 * f * f - 4 * f) / 2,
-        dx2 = -dx0 - dx1 - dx3,
-        dz0 = -((1 - q) * (1 - q)) / 2,
-        dz3 = (q * q) / 2,
-        dz1 = (3 * q * q - 4 * q) / 2,
-        dz2 = -dz0 - dz1 - dz3;
+      const dx0 = -((1 - f) * (1 - f)) / 2;
+      const dx3 = (f * f) / 2;
+      const dx1 = (3 * f * f - 4 * f) / 2;
+      const dx2 = -dx0 - dx1 - dx3;
+      const dz0 = -((1 - q) * (1 - q)) / 2;
+      const dz3 = (q * q) / 2;
+      const dz1 = (3 * q * q - 4 * q) / 2;
+      const dz2 = -dz0 - dz1 - dz3;
       const gx =
-          (this.row(H, o, dx0, dx1, dx2, dx3) * wz0 +
-            this.row(H, o + HM_N, dx0, dx1, dx2, dx3) * wz1 +
-            this.row(H, o + 2 * HM_N, dx0, dx1, dx2, dx3) * wz2 +
-            this.row(H, o + 3 * HM_N, dx0, dx1, dx2, dx3) * wz3) /
-          HM_STEP,
-        gz = (r0 * dz0 + r1 * dz1 + r2 * dz2 + r3 * dz3) / HM_STEP,
-        l = 1 / Math.sqrt(gx * gx + gz * gz + 1);
+        (this.row(H, o, dx0, dx1, dx2, dx3) * wz0 +
+          this.row(H, o + HM_N, dx0, dx1, dx2, dx3) * wz1 +
+          this.row(H, o + 2 * HM_N, dx0, dx1, dx2, dx3) * wz2 +
+          this.row(H, o + 3 * HM_N, dx0, dx1, dx2, dx3) * wz3) /
+        HM_STEP;
+      const gz = (r0 * dz0 + r1 * dz1 + r2 * dz2 + r3 * dz3) / HM_STEP;
+      const l = 1 / Math.sqrt(gx * gx + gz * gz + 1);
       g[0] = h;
       g[1] = -gx * l;
       g[2] = l;
@@ -826,8 +826,8 @@ export class World {
   private g4 = [0, 0, 1, 0];
   /** En yakın yüzey. d işaretlidir (içeride eksi). */
   nearest(x: number, y: number, z: number, o: Hit, skip = -1): Hit {
-    const g = this.g4,
-      h = this.height(x, z, g);
+    const g = this.g4;
+    const h = this.height(x, z, g);
     o.d = (y - h) * g[2]!;
     o.nx = g[1]!;
     o.ny = g[2]!;
@@ -877,25 +877,25 @@ export class World {
   }
   /** Kovan ağacının içinde mi? 0 dışarıda, 1 tamamen içeride (ışık geçişi için kesirli). */
   inHive(x: number, y: number, z: number): number {
-    const dx = x - HIVE.x,
-      dz = z - HIVE.z,
-      d2 = dx * dx + dz * dz;
+    const dx = x - HIVE.x;
+    const dz = z - HIVE.z;
+    const d2 = dx * dx + dz * dz;
     if (d2 > 4900 || y > this.hiveY + 60 || y < this.hiveY - 60) return 0;
     const R = oakRadius(y - this.hiveY + HIVE.chamberY);
     return smooth(R - 1, R - 13, Math.sqrt(d2));
   }
   inNest(x: number, y: number, z: number): number {
-    const dx = x - NEST.x,
-      dy = y - this.nestY,
-      dz = z - NEST.z,
-      a = dx * NEST.ax + dy * NEST.ay + dz * NEST.az;
+    const dx = x - NEST.x;
+    const dy = y - this.nestY;
+    const dz = z - NEST.z;
+    const a = dx * NEST.ax + dy * NEST.ay + dz * NEST.az;
     if (Math.abs(a) > NEST.half + 4) return 0;
     const r = Math.hypot(dx - NEST.ax * a, dy - NEST.ay * a, dz - NEST.az * a);
     return r > NEST.R ? 0 : smooth(NEST.half + 2, NEST.half - 14, a);
   }
   water(x: number, z: number) {
-    const dx = x - POND.x,
-      dz = z - POND.z;
+    const dx = x - POND.x;
+    const dz = z - POND.z;
     return dx * dx + dz * dz < 420 * 420 ? POND.level : -1e9;
   }
   zone(x: number, z: number): number {
@@ -915,21 +915,21 @@ export class World {
   }
 
   private addHive() {
-    const { x: X, z: Z } = HIVE,
-      CY = this.hiveY,
-      g0 = CY - HIVE.chamberY,
-      a = new Hit(),
-      b = new Hit(),
-      c = new Hit(),
-      ix = HIVE.hx - HIVE.round,
-      iy = HIVE.hy - HIVE.round,
-      iz = HIVE.hz - HIVE.round;
+    const { x: X, z: Z } = HIVE;
+    const CY = this.hiveY;
+    const g0 = CY - HIVE.chamberY;
+    const a = new Hit();
+    const b = new Hit();
+    const c = new Hit();
+    const ix = HIVE.hx - HIVE.round;
+    const iy = HIVE.hy - HIVE.round;
+    const iz = HIVE.hz - HIVE.round;
     const shelf = dish(Surf.fungus, 0, X, CY + HIVE.mouthY + SHELF.y, Z + SHELF.z, 0, 0.995, 0.1, SHELF.r, -0.03, 0.9, {
-        type: 'fungus',
-        n: [0, 0.995, 0.1],
-      }),
-      near = (dx: number, dy: number, dz: number) =>
-        dz > 40 && dx * dx + (dy - HIVE.mouthY) * (dy - HIVE.mouthY) < 1156;
+      type: 'fungus',
+      n: [0, 0.995, 0.1],
+    });
+    const near = (dx: number, dy: number, dz: number) =>
+      dz > 40 && dx * dx + (dy - HIVE.mouthY) * (dy - HIVE.mouthY) < 1156;
     /** Gövde ve ağız çevresindeki dudak, boşluklar oyulmadan. */
     const bark = (dx: number, dy: number, dz: number, mouth: boolean, o: Hit) => {
       const p = Math.sqrt(dx * dx + dz * dz) || 1e-9;
@@ -938,11 +938,11 @@ export class World {
       o.ny = 0;
       o.nz = dz / p;
       if (!mouth) return;
-      const ey = dy - HIVE.mouthY,
-        e = Math.sqrt(dx * dx + ey * ey) || 1e-9,
-        q = e - LIP.R,
-        w = dz - LIP.z,
-        l = Math.sqrt(q * q + w * w) || 1e-9;
+      const ey = dy - HIVE.mouthY;
+      const e = Math.sqrt(dx * dx + ey * ey) || 1e-9;
+      const q = e - LIP.R;
+      const w = dz - LIP.z;
+      const l = Math.sqrt(q * q + w * w) || 1e-9;
       b.d = l - LIP.r;
       b.nx = (dx * q) / e / l;
       b.ny = (ey * q) / e / l;
@@ -950,9 +950,9 @@ export class World {
       smin(o, b, 2.6);
     };
     this.shelfShare = (x, y, z) => {
-      const dx = x - X,
-        dy = y - CY,
-        dz = z - Z;
+      const dx = x - X;
+      const dy = y - CY;
+      const dz = z - Z;
       if (!near(dx, dy, dz)) return 0;
       bark(dx, dy, dz, true, c);
       shelf.sd(x, y, z, b);
@@ -969,10 +969,10 @@ export class World {
       z1: Z + 96,
       draw: { type: 'oak' },
       sd(x, y, z, o) {
-        const dx = x - X,
-          dz = z - Z,
-          dy = y - CY,
-          mouth = near(dx, dy, dz);
+        const dx = x - X;
+        const dz = z - Z;
+        const dy = y - CY;
+        const mouth = near(dx, dy, dz);
         bark(dx, dy, dz, mouth, o);
         o.tag = Surf.oak;
         if ((o.d > 1 && !mouth) || Math.abs(dy) > 60) return;
@@ -982,10 +982,10 @@ export class World {
           smin(o, b, SHELF.join);
         }
         boxSd(dx, dy, dz, ix, iy, iz, HIVE.round, a); // oda boşluğu
-        const ex = dx,
-          ey = dy - HIVE.mouthY,
-          ez = dz - clamp(dz, 24, 62.5),
-          l = Math.sqrt(ex * ex + ey * ey + ez * ez) || 1e-9;
+        const ex = dx;
+        const ey = dy - HIVE.mouthY;
+        const ez = dz - clamp(dz, 24, 62.5);
+        const l = Math.sqrt(ex * ex + ey * ey + ez * ez) || 1e-9;
         b.d = l - HIVE.mouthR;
         b.nx = ex / l;
         b.ny = ey / l;
@@ -1057,8 +1057,8 @@ export class World {
   }
 
   private addNest() {
-    const { x: X, z: Z, ax, ay, az, R, r, half } = NEST,
-      Y = this.nestY;
+    const { x: X, z: Z, ax, ay, az, R, r, half } = NEST;
+    const Y = this.nestY;
     this.add({
       tag: Surf.wood,
       ref: 0,
@@ -1070,46 +1070,46 @@ export class World {
       z1: Z + 60,
       draw: { type: 'nest' },
       sd(x, y, z, o) {
-        const dx = x - X,
-          dy = y - Y,
-          dz = z - Z,
-          a = dx * ax + dy * ay + dz * az,
-          rx = dx - ax * a,
-          ry = dy - ay * a,
-          rz = dz - az * a,
-          p = Math.sqrt(rx * rx + ry * ry + rz * rz) || 1e-9,
-          f = (rr: number, lo: number, hi: number, rd: number, q: Hit) => {
-            const c = (lo + hi) / 2,
-              u = p - rr + rd,
-              v = Math.abs(a - c) - (hi - lo) / 2 + rd,
-              s = a < c ? -1 : 1;
-            if (u > 0 && v > 0) {
-              const l = Math.sqrt(u * u + v * v);
-              q.d = l - rd;
-              const m = u / l,
-                n = (v / l) * s;
-              q.nx = (rx / p) * m + ax * n;
-              q.ny = (ry / p) * m + ay * n;
-              q.nz = (rz / p) * m + az * n;
-            } else if (u > v) {
-              q.d = u - rd;
-              q.nx = rx / p;
-              q.ny = ry / p;
-              q.nz = rz / p;
-            } else {
-              q.d = v - rd;
-              q.nx = ax * s;
-              q.ny = ay * s;
-              q.nz = az * s;
-            }
-          };
+        const dx = x - X;
+        const dy = y - Y;
+        const dz = z - Z;
+        const a = dx * ax + dy * ay + dz * az;
+        const rx = dx - ax * a;
+        const ry = dy - ay * a;
+        const rz = dz - az * a;
+        const p = Math.sqrt(rx * rx + ry * ry + rz * rz) || 1e-9;
+        const f = (rr: number, lo: number, hi: number, rd: number, q: Hit) => {
+          const c = (lo + hi) / 2;
+          const u = p - rr + rd;
+          const v = Math.abs(a - c) - (hi - lo) / 2 + rd;
+          const s = a < c ? -1 : 1;
+          if (u > 0 && v > 0) {
+            const l = Math.sqrt(u * u + v * v);
+            q.d = l - rd;
+            const m = u / l;
+            const n = (v / l) * s;
+            q.nx = (rx / p) * m + ax * n;
+            q.ny = (ry / p) * m + ay * n;
+            q.nz = (rz / p) * m + az * n;
+          } else if (u > v) {
+            q.d = u - rd;
+            q.nx = rx / p;
+            q.ny = ry / p;
+            q.nz = rz / p;
+          } else {
+            q.d = v - rd;
+            q.nx = ax * s;
+            q.ny = ay * s;
+            q.nz = az * s;
+          }
+        };
         f(R, -half, half, 2, o);
         o.tag = Surf.wood;
         if (o.d > 1) return;
-        const d = o.d,
-          nx = o.nx,
-          ny = o.ny,
-          nz = o.nz;
+        const d = o.d;
+        const nx = o.nx;
+        const ny = o.ny;
+        const nz = o.nz;
         f(r, -half + 6, half + 30, 3, o);
         if (-o.d > d) {
           o.d = -o.d;
@@ -1138,9 +1138,9 @@ export class World {
       [-38, 4, -4.4, 6.4],
       [-21, -5, -4.4, 8.4],
     ] as const) {
-      const l = Math.hypot(ax, az),
-        cx = X + ax * a - (az / l) * s,
-        cz = Z + az * a + (ax / l) * s;
+      const l = Math.hypot(ax, az);
+      const cx = X + ax * a - (az / l) * s;
+      const cz = Z + az * a + (ax / l) * s;
       this.add(
         capsule(Surf.paper, 1, cx, Y + y0, cz, cx, Y + y1, cz, 0.7, 0.7, {
           type: 'pedicel',
@@ -1156,11 +1156,11 @@ export class World {
 
   private addPond(R: Rng) {
     for (let i = 0; i < 26; i++) {
-      const a = R.range(0, TAU),
-        d = POND.r * R.range(0.3, 0.86),
-        x = POND.x + Math.cos(a) * d,
-        z = POND.z + Math.sin(a) * d,
-        r = R.range(8, 15);
+      const a = R.range(0, TAU);
+      const d = POND.r * R.range(0.3, 0.86);
+      const x = POND.x + Math.cos(a) * d;
+      const z = POND.z + Math.sin(a) * d;
+      const r = R.range(8, 15);
       if (this.height(x, z) > POND.level - 2) continue;
       const p = this.add(
         dish(Surf.lily, i, x, POND.level + 0.15, z, R.range(-0.03, 0.03), 1, R.range(-0.03, 0.03), r, 0.02, 0.12, {
@@ -1187,8 +1187,8 @@ export class World {
     } // çiçeği bir çanaktır: içine konulabilir
   }
   private stone(x: number, z: number, r: number, R: Rng, wet = false) {
-    const ry = r * R.range(0.5, 0.8),
-      g = this.height(x, z);
+    const ry = r * R.range(0.5, 0.8);
+    const g = this.height(x, z);
     this.add(
       ellipsoid(
         Surf.stone,
@@ -1205,8 +1205,8 @@ export class World {
   }
   private addStones(R: Rng) {
     for (let i = 0; i < 90; i++) {
-      const x = R.range(-1750, 1750),
-        z = R.range(-1750, 1750);
+      const x = R.range(-1750, 1750);
+      const z = R.range(-1750, 1750);
       if (
         Math.hypot(x - HIVE.x, z - HIVE.z) < 140 ||
         Math.hypot(x - POND.x, z - POND.z) < 380 ||
@@ -1214,8 +1214,8 @@ export class World {
         Math.hypot(x - GARDEN.x, z - GARDEN.z) < 260
       )
         continue;
-      const n = R.int(4) + 1,
-        big = R.range(6, 34);
+      const n = R.int(4) + 1;
+      const big = R.range(6, 34);
       for (let k = 0; k < n; k++)
         this.stone(
           x + R.range(-1, 1) * big * 1.7,
@@ -1225,37 +1225,37 @@ export class World {
         );
     }
     for (let i = 0; i < 34; i++) {
-      const a = R.range(0, TAU),
-        d = POND.r * R.range(0.94, 1.14);
+      const a = R.range(0, TAU);
+      const d = POND.r * R.range(0.94, 1.14);
       this.stone(POND.x + Math.cos(a) * d, POND.z + Math.sin(a) * d, R.range(4, 17), R, true);
     }
     for (let i = 0; i < 9; i++) {
-      const x = R.range(-1500, 1500),
-        z = R.range(-1500, 1500),
-        L = R.range(50, 95),
-        a = R.range(0, TAU),
-        r = R.range(7, 12);
+      const x = R.range(-1500, 1500);
+      const z = R.range(-1500, 1500);
+      const L = R.range(50, 95);
+      const a = R.range(0, TAU);
+      const r = R.range(7, 12);
       if (
         Math.hypot(x, z + 700) < 260 ||
         Math.hypot(x - POND.x, z - POND.z) < 440 ||
         Math.hypot(x - GARDEN.x, z - GARDEN.z) < 360
       )
         continue;
-      const x1 = x + Math.cos(a) * L,
-        z1 = z + Math.sin(a) * L;
+      const x1 = x + Math.cos(a) * L;
+      const z1 = z + Math.sin(a) * L;
       this.add(
         capsule(Surf.wood, 1, x, this.height(x, z) + r * 0.6, z, x1, this.height(x1, z1) + r * 0.6, z1, r, r * 0.8),
       );
     }
     for (let i = 0; i < 46; i++) {
-      const f = i % 2 === 0,
-        x = f ? R.range(700, 1800) : R.range(-130, 130),
-        z = f ? R.range(-1800, -900) : -700 + R.range(-130, 130);
+      const f = i % 2 === 0;
+      const x = f ? R.range(700, 1800) : R.range(-130, 130);
+      const z = f ? R.range(-1800, -900) : -700 + R.range(-130, 130);
       if (Math.hypot(x, z + 700) < 76 || Math.hypot(x - NEST.x, z - NEST.z) < 90) continue;
-      const h = R.range(5, 15),
-        r = h * R.range(0.42, 0.62),
-        g = this.height(x, z),
-        s = this.prims.length;
+      const h = R.range(5, 15);
+      const r = h * R.range(0.42, 0.62);
+      const g = this.height(x, z);
+      const s = this.prims.length;
       this.add(
         capsule(Surf.shroom, s, x, g - 1, z, x, g + h, z, r * 0.24, r * 0.18, {
           type: 'shroomstem',
@@ -1285,8 +1285,8 @@ export class World {
   }
   private addForest(R: Rng) {
     const put = (x: number, z: number, r: number, h: number, pine: boolean) => {
-      const y = this.height(x, z),
-        t: Tree = { x, y, z, r, h, seed: R.next(), pine, lean: R.range(-0.04, 0.04) };
+      const y = this.height(x, z);
+      const t: Tree = { x, y, z, r, h, seed: R.next(), pine, lean: R.range(-0.04, 0.04) };
       this.trees.push(t);
       this.add({
         tag: Surf.wood,
@@ -1299,9 +1299,9 @@ export class World {
         z1: z + r * 1.7,
         draw: { type: 'tree' },
         sd(px, py, pz, o) {
-          const dx = px - x,
-            dz = pz - z,
-            p = Math.sqrt(dx * dx + dz * dz) || 1e-9;
+          const dx = px - x;
+          const dz = pz - z;
+          const p = Math.sqrt(dx * dx + dz * dz) || 1e-9;
           o.d = (p - treeRadius(r, h, py - y)) * 0.98;
           o.nx = dx / p;
           o.ny = 0;
@@ -1310,9 +1310,9 @@ export class World {
       });
       if (pine)
         for (let k = 0; k < 3; k++) {
-          const a = R.range(0, TAU),
-            hy = R.range(18, 90),
-            rr = treeRadius(r, h, hy);
+          const a = R.range(0, TAU);
+          const hy = R.range(18, 90);
+          const rr = treeRadius(r, h, hy);
           this.resins.push({
             x: x + Math.cos(a) * rr,
             y: y + hy,
@@ -1324,9 +1324,9 @@ export class World {
     };
     let n = 0;
     for (let i = 0; i < 400 && n < 46; i++) {
-      const u = R.range(0, 1),
-        x = lerp(200, 1950, u) + R.range(-160, 160),
-        z = lerp(-1950, -300, u * u) + R.range(-330, 60);
+      const u = R.range(0, 1);
+      const x = lerp(200, 1950, u) + R.range(-160, 160);
+      const z = lerp(-1950, -300, u * u) + R.range(-330, 60);
       if (
         Math.abs(x) > 1960 ||
         Math.abs(z) > 1960 ||
@@ -1352,22 +1352,22 @@ export class World {
   }
   /** Gövdeden çıkan ana dallar: çizilen her dal gerçek bir cisimdir, içinden geçilmez. */
   private addLimbs(tree: number, x: number, y: number, z: number, r: number, h: number, from: number) {
-    const R = new Rng(hash(tree + 7, 991)),
-      n = tree < 0 ? 15 : 9,
-      S = 7;
+    const R = new Rng(hash(tree + 7, 991));
+    const n = tree < 0 ? 15 : 9;
+    const S = 7;
     for (let i = 0; i < n; i++) {
-      const t = lerp(from, 0.99, i / (n - 1)),
-        a = i * 2.4 + R.range(-0.4, 0.4),
-        len = (tree < 0 ? 330 : h * 0.36) * (1.05 - 0.55 * t) * R.range(0.8, 1.15),
-        y0 = h * t,
-        rr = (tree < 0 ? 62 - 12 * clamp(y0 / 420) : treeRadius(r, h, y0)) * 0.8,
-        r0 = rr * lerp(0.42, 0.5, t),
-        pts: [number, number, number][] = [];
-      let px = x + Math.cos(a) * rr * 0.5,
-        py = y + y0,
-        pz = z + Math.sin(a) * rr * 0.5,
-        el = R.range(0.2, 0.55) + 0.55 * t,
-        an = a;
+      const t = lerp(from, 0.99, i / (n - 1));
+      const a = i * 2.4 + R.range(-0.4, 0.4);
+      const len = (tree < 0 ? 330 : h * 0.36) * (1.05 - 0.55 * t) * R.range(0.8, 1.15);
+      const y0 = h * t;
+      const rr = (tree < 0 ? 62 - 12 * clamp(y0 / 420) : treeRadius(r, h, y0)) * 0.8;
+      const r0 = rr * lerp(0.42, 0.5, t);
+      const pts: [number, number, number][] = [];
+      let px = x + Math.cos(a) * rr * 0.5;
+      let py = y + y0;
+      let pz = z + Math.sin(a) * rr * 0.5;
+      let el = R.range(0.2, 0.55) + 0.55 * t;
+      let an = a;
       for (let k = 0; k <= S; k++) {
         pts.push([px, py, pz]);
         const st = len / S;
@@ -1380,8 +1380,8 @@ export class World {
       const l: Limb = { tree, pts, r: r0, len, seed: (R.s % 97) / 97 };
       this.limbs.push(l);
       for (let k = 0; k < S; k++) {
-        const p = pts[k]!,
-          q = pts[k + 1]!;
+        const p = pts[k]!;
+        const q = pts[k + 1]!;
         this.add(
           capsule(Surf.wood, 2, p[0], p[1], p[2], q[0], q[1], q[2], limbR(l, k), limbR(l, k + 1), { type: 'limb' }),
         );
@@ -1389,22 +1389,22 @@ export class World {
     }
   }
   private addGarden(R: Rng) {
-    const { x: X, z: Z } = GARDEN,
-      g = this.height(X, Z),
-      wood = (cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, yaw = 0, kind = 0) =>
-        this.add(
-          box3(Surf.wood, 50 + kind, cx, cy, cz, hx, hy, hz, yaw, Math.min(0.8, hy * 0.4, hx * 0.4, hz * 0.4), {
-            type: 'plank',
-            cx,
-            cy,
-            cz,
-            hx,
-            hy,
-            hz,
-            yaw,
-            kind,
-          }),
-        );
+    const { x: X, z: Z } = GARDEN;
+    const g = this.height(X, Z);
+    const wood = (cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, yaw = 0, kind = 0) =>
+      this.add(
+        box3(Surf.wood, 50 + kind, cx, cy, cz, hx, hy, hz, yaw, Math.min(0.8, hy * 0.4, hx * 0.4, hz * 0.4), {
+          type: 'plank',
+          cx,
+          cy,
+          cz,
+          hx,
+          hy,
+          hz,
+          yaw,
+          kind,
+        }),
+      );
     for (let i = 0; i < 9; i++) {
       const x = X - 250 + i * 62;
       wood(x, g + 34, Z - 235, 4, 40, 4);
@@ -1416,8 +1416,8 @@ export class World {
       for (const y of [20, 52]) wood(X - 252, g + y, z - 29, 1.4, 5, 29);
     }
     for (let k = 0; k < 2; k++) {
-      const x = X - 90 + k * 170,
-        z = Z + 60;
+      const x = X - 90 + k * 170;
+      const z = Z + 60;
       wood(x, g + 9, z - 42, 66, 10, 2.4);
       wood(x, g + 9, z + 42, 66, 10, 2.4);
       wood(x - 66, g + 9, z, 2.4, 10, 42);
@@ -1435,10 +1435,10 @@ export class World {
       );
     } // yükseltilmiş tarh
     for (let i = 0; i < 9; i++) {
-      const x = X - 210 + (i % 5) * 70 + R.range(-8, 8),
-        z = Z - 150 + Math.floor(i / 5) * 60 + R.range(-8, 8),
-        r = R.range(12, 17),
-        h = r * 0.85;
+      const x = X - 210 + (i % 5) * 70 + R.range(-8, 8);
+      const z = Z - 150 + Math.floor(i / 5) * 60 + R.range(-8, 8);
+      const r = R.range(12, 17);
+      const h = r * 0.85;
       this.add(
         cylinder(Surf.pot, i, x, g + h, z, r, h, 1.4, {
           type: 'pot',
@@ -1478,33 +1478,33 @@ export class World {
 
   // ---- çiçekler ----
   private flower(sp: number, x: number, z: number, R: Rng, base?: number): Flower {
-    const s = FLOWERS[sp]!,
-      h = R.range(s.h[0], s.h[1]),
-      r = R.range(s.r[0], s.r[1]),
-      a = sp === F.sunflower ? R.range(-0.5, 0.5) : R.range(0, TAU),
-      t = s.tilt * (sp === F.sunflower ? R.range(0.8, 1.15) : R.range(0.2, 1)),
-      by = base ?? this.height(x, z);
-    const nx = Math.sin(t) * Math.cos(a),
-      nz = Math.sin(t) * Math.sin(a),
-      ny = Math.cos(t),
-      lean = h * 0.13,
-      id = this.flowers.length,
-      f: Flower = {
-        id,
-        sp,
-        bx: x,
-        by,
-        bz: z,
-        x: x + nx * lean,
-        y: by + h,
-        z: z + nz * lean,
-        nx,
-        ny,
-        nz,
-        r,
-        seed: rand(id, sp, 77),
-        zone: this.zone(x, z),
-      };
+    const s = FLOWERS[sp]!;
+    const h = R.range(s.h[0], s.h[1]);
+    const r = R.range(s.r[0], s.r[1]);
+    const a = sp === F.sunflower ? R.range(-0.5, 0.5) : R.range(0, TAU);
+    const t = s.tilt * (sp === F.sunflower ? R.range(0.8, 1.15) : R.range(0.2, 1));
+    const by = base ?? this.height(x, z);
+    const nx = Math.sin(t) * Math.cos(a);
+    const nz = Math.sin(t) * Math.sin(a);
+    const ny = Math.cos(t);
+    const lean = h * 0.13;
+    const id = this.flowers.length;
+    const f: Flower = {
+      id,
+      sp,
+      bx: x,
+      by,
+      bz: z,
+      x: x + nx * lean,
+      y: by + h,
+      z: z + nz * lean,
+      nx,
+      ny,
+      nz,
+      r,
+      seed: rand(id, sp, 77),
+      zone: this.zone(x, z),
+    };
     this.flowers.push(f);
     if (s.shape === 'ball') this.add(ellipsoid(Surf.flower, id, f.x, f.y, f.z, r, r * 0.9, r, 0, { type: 'flower' }));
     else if (s.shape === 'spike') {
@@ -1565,13 +1565,13 @@ export class World {
     };
     const patch = (sp: number, cx: number, cz: number, rad: number, n: number, gap: number, clump = 1) => {
       for (let k = 0, t = 0; k < n && t < n * 9; t++) {
-        const a = R.range(0, TAU),
-          d = rad * Math.pow(R.next(), 0.62),
-          x = cx + Math.cos(a) * d,
-          z = cz + Math.sin(a) * d;
+        const a = R.range(0, TAU);
+        const d = rad * R.next() ** 0.62;
+        const x = cx + Math.cos(a) * d;
+        const z = cz + Math.sin(a) * d;
         for (let c = 0; c < clump && k < n; c++) {
-          const px = x + (c ? R.range(-1, 1) * gap * 3.2 : 0),
-            pz = z + (c ? R.range(-1, 1) * gap * 3.2 : 0);
+          const px = x + (c ? R.range(-1, 1) * gap * 3.2 : 0);
+          const pz = z + (c ? R.range(-1, 1) * gap * 3.2 : 0);
           if (Math.abs(px) > WORLD_HALF - 80 || Math.abs(pz) > WORLD_HALF - 80 || !free(px, pz, gap)) continue;
           this.flower(sp, px, pz, R);
           k++;
@@ -1595,21 +1595,21 @@ export class World {
     // lavanta sıraları
     for (let row = -5; row <= 5; row++)
       for (let i = -21; i <= 21; i++) {
-        const u = i * 16 + R.range(-4, 4),
-          v = row * 58 + R.range(-7, 7),
-          x = -780 + u * 0.94 - v * 0.34,
-          z = 280 + u * 0.34 + v * 0.94;
+        const u = i * 16 + R.range(-4, 4);
+        const v = row * 58 + R.range(-7, 7);
+        const x = -780 + u * 0.94 - v * 0.34;
+        const z = 280 + u * 0.34 + v * 0.94;
         if (Math.hypot(u, v) > 350 || R.chance(0.08) || !free(x, z, 5)) continue;
         this.flower(F.lavender, x, z, R);
       }
     patch(F.sunflower, -240, 1250, 300, 56, 34);
     patch(F.sunflower, GARDEN.x + 90, GARDEN.z + 190, 90, 6, 34);
     for (const p of this.prims.filter((q) => q.tag === Surf.pot)) {
-      const d = p.draw!,
-        n = 5;
+      const d = p.draw!;
+      const n = 5;
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * TAU + R.range(-0.3, 0.3),
-          r = d.R! * R.range(0.25, 0.72);
+        const a = (i / n) * TAU + R.range(-0.3, 0.3);
+        const r = d.R! * R.range(0.25, 0.72);
         this.flower(F.geranium, d.cx! + Math.cos(a) * r, d.cz! + Math.sin(a) * r, R, d.cy! + d.hh! - 0.5);
       }
     }
@@ -1622,15 +1622,15 @@ export class World {
         .map((t) => [t.x, t.z, t.r, t.h, 11, 1.57]),
     ] as [number, number, number, number, number, number][])
       for (let i = 0; i < n; i++) {
-        const a = a0 + R.range(-0.9, 0.9),
-          hy = R.range(8, r0 ? 120 : 60),
-          gy = this.height(tx, tz),
-          rr = r0 ? treeRadius(r0, h0, hy) : oakRadius(hy),
-          x = tx + Math.cos(a) * rr,
-          z = tz + Math.sin(a) * rr,
-          r = R.range(1.6, 2.1),
-          out = r + R.range(1, 2.4),
-          id = this.flowers.length;
+        const a = a0 + R.range(-0.9, 0.9);
+        const hy = R.range(8, r0 ? 120 : 60);
+        const gy = this.height(tx, tz);
+        const rr = r0 ? treeRadius(r0, h0, hy) : oakRadius(hy);
+        const x = tx + Math.cos(a) * rr;
+        const z = tz + Math.sin(a) * rr;
+        const r = R.range(1.6, 2.1);
+        const out = r + R.range(1, 2.4);
+        const id = this.flowers.length;
         const f: Flower = {
           id,
           sp: F.ivy,
@@ -1665,8 +1665,8 @@ export class World {
       [560, 330],
     ];
     for (const [x, z] of spots) {
-      const a = R.range(0, TAU),
-        r = R.range(9, 14);
+      const a = R.range(0, TAU);
+      const r = R.range(9, 14);
       this.webs.push({ x, y: this.height(x, z) + r + R.range(14, 26), z, nx: Math.cos(a), nz: Math.sin(a), r });
     }
   }
@@ -1674,11 +1674,11 @@ export class World {
   // ---- petek hücreleri ----
   /** Hücre merkezinin dünya konumu ve dışa bakan normalin x işareti. */
   cell(id: number, o: number[] = []): number[] {
-    const side = Math.floor(id / CELLS_PER_SIDE),
-      k = id % CELLS_PER_SIDE,
-      row = Math.floor(k / COMB.cols),
-      col = k % COMB.cols,
-      sgn = side & 1 ? 1 : -1;
+    const side = Math.floor(id / CELLS_PER_SIDE);
+    const k = id % CELLS_PER_SIDE;
+    const row = Math.floor(k / COMB.cols);
+    const col = k % COMB.cols;
+    const sgn = side & 1 ? 1 : -1;
     o[0] = HIVE.x + ((side >> 1) - 1) * COMB.gap + sgn * COMB.halfT;
     o[1] = this.hiveY + COMB_BOTTOM + (row + 0.5) * COMB.row;
     o[2] = HIVE.z + (col - 29.5 + (row & 1 ? 0.25 : -0.25)) * COMB.cell;
@@ -1688,19 +1688,19 @@ export class World {
   /** Petek yüzeyindeki noktaya en yakın hücre; petek üzerinde değilse -1. */
   cellAt(comb: number, nx: number, y: number, z: number): number {
     if (Math.abs(nx) < 0.5) return -1;
-    const side = comb * 2 + (nx > 0 ? 1 : 0),
-      v = (y - this.hiveY - COMB_BOTTOM) / COMB.row - 0.5,
-      u = (z - HIVE.z) / COMB.cell + 29.5;
-    let best = -1,
-      bd = 9;
+    const side = comb * 2 + (nx > 0 ? 1 : 0);
+    const v = (y - this.hiveY - COMB_BOTTOM) / COMB.row - 0.5;
+    const u = (z - HIVE.z) / COMB.cell + 29.5;
+    let best = -1;
+    let bd = 9;
     for (let r = Math.floor(v); r <= Math.floor(v) + 1; r++) {
       if (r < 0 || r >= COMB.rows) continue;
-      const off = r & 1 ? 0.25 : -0.25,
-        c = Math.round(u - off);
+      const off = r & 1 ? 0.25 : -0.25;
+      const c = Math.round(u - off);
       if (c < 0 || c >= COMB.cols) continue;
-      const du = (u - off - c) * COMB.cell,
-        dv = (v - r) * COMB.row,
-        d = du * du + dv * dv;
+      const du = (u - off - c) * COMB.cell;
+      const dv = (v - r) * COMB.row;
+      const d = du * du + dv * dv;
       if (d < bd) {
         bd = d;
         best = side * CELLS_PER_SIDE + r * COMB.cols + c;
