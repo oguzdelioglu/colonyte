@@ -37,14 +37,14 @@ export class Scene {
   }
   private hiveLight() { const a = this.at, d = 1 - a.night; return [lerp(0.03, 0.95, d) * (0.6 + a.sunCol[0] * 0.08), lerp(0.05, 0.92, d), lerp(0.09, 0.82, d), 0.6]; }
   /** Kare başında görünen parçaları seçer. focus: oyuncunun arısı (dünya). */
-  private focus = [0, 0, 0];
+  private focus = [0, 0, 0, 1];
   /** Kovanın içinde, ağız kadrajda değil: yalnız kovan çizilir. */ shut = false;
-  prepare(cam: Camera, focus: V3, push: number, wide: number, h: number, dt: number) {
-    this.focus = [focus.x - cam.pos.x, focus.y - cam.pos.y, focus.z - cam.pos.z]; this.flowers.sync(this.flowerBytes, this.cal.season, dt); this.shut = this.props.select(cam, this.world.inHive(focus.x, focus.y, focus.z)); /* yuvadayken kütüğün kendisi ve dışarısı görünür kalır */ if (this.shut) return;
-    this.flowers.select(cam, h); this.foliage.select(cam, this.at.light); this.grass.select(cam, this.world.height(cam.pos.x, cam.pos.z), this.focus as [number, number, number], push, wide);
+  prepare(cam: Camera, focus: V3, big: number, push: number, wide: number, h: number, dt: number) {
+    this.focus = [focus.x - cam.pos.x, focus.y - cam.pos.y, focus.z - cam.pos.z, big]; this.flowers.sync(this.flowerBytes, this.cal.season, dt); this.shut = this.props.select(cam, this.world.inHive(focus.x, focus.y, focus.z)); /* yuvadayken kütüğün kendisi ve dışarısı görünür kalır */ if (this.shut) return;
+    this.flowers.select(cam, h); this.foliage.select(cam, this.at.light); this.grass.select(cam, this.world.height(cam.pos.x, cam.pos.z), this.focus.slice(0, 3) as [number, number, number], push, wide);
   }
   shadow(m: Mat4, i: number, c: V3, R: number) { if (this.shut) return; this.grass.shadow(m, i, this.u); this.flowers.shadow(m, i, this.u); this.props.shadow(m, i, c, R); this.foliage.shadow(m, i, this.u); this.critters.shadow(m, i, c, R); }
-  opaque(cam: Camera) { if (this.combBytes) this.comb.draw(cam, this.u, this.combBytes, this.blobs, this.dt); this.props.draw(this.u, this.blobs); if (this.shut) return; this.flowers.draw(this.u, this.focus); this.grass.draw(this.u); this.terrain.draw(cam, this.u); this.foliage.draw(this.u); this.critters.opaque(this.u); }
+  opaque(cam: Camera) { if (this.combBytes) this.comb.draw(cam, this.u, this.combBytes, this.blobs, this.dt); this.props.draw(this.u, this.blobs); if (this.shut) return; this.flowers.draw(this.u, this.focus); this.grass.draw(this.u); this.terrain.draw(cam, this.u); this.foliage.draw(this.u, this.focus); this.critters.opaque(this.u); }
   background(cam: Camera) { if (this.shut) return; this.sky.draw(this.at, cam.rays()); this.water.draw(cam, this.u); }
   transparent(cam: Camera) { if (this.inside > 0.7) return; this.critters.transparent(cam, this.u, this.cal.day); this.motes.draw(this.u, this.foliage.atlas); }
 }

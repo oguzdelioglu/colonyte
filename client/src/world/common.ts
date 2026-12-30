@@ -38,6 +38,10 @@ void main(){vec2 g=clamp(u*4096./8.,vec2(1.),vec2(${HM_N - 3}.));ivec2 i=ivec2(f
  for(int j=0;j<4;j++){vec4 r=vec4(texelFetch(uHm,i+ivec2(-1,j-1),0).r,texelFetch(uHm,i+ivec2(0,j-1),0).r,texelFetch(uHm,i+ivec2(1,j-1),0).r,texelFetch(uHm,i+ivec2(2,j-1),0).r);float a=dot(r,X);h+=a*Z[j];gx+=dot(r,DX)*Z[j];gz+=a*DZ[j];}
  gx/=8.;gz/=8.;float l=1./sqrt(gx*gx+gz*gz+1.);o=vec4(floor(h),h-floor(h),-gx*l,-gz*l);}`;
 
+/** Kamera ile arının arasına giren yapraklar noktalı biçimde erir; merceğe değecek kadar yakın olanlar da. */
+export const CLEAR = `uniform vec4 uFocus;/* kameradan arıya, beden ölçeği */
+void clearView(vec3 p){float t=clamp(dot(p,uFocus.xyz)/max(dot(uFocus.xyz,uFocus.xyz),1e-4),0.,1.),r=1.9*uFocus.w*(1.-smoothstep(.45,.93,t)),f=smoothstep(.35,1.1,length(p));if(r>.01)f=min(f,smoothstep(r*.55,r,length(p-uFocus.xyz*t)));if(f<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}`;
+
 export const BIO = 512;
 /** Bölge örtüsü: r çimen boyu, g çıplak toprak, b orman altı döküntüsü, a kum/çamur. */
 function biome(world: World): Uint8Array {
@@ -54,6 +58,8 @@ function biome(world: World): Uint8Array {
   }
   for (const t of world.trees) { put(t.x, t.z, 2, t.r * 2.4, 0.9); put(t.x, t.z, 0, t.r * 1.5, 0.05); } put(HIVE.x, HIVE.z, 0, 82, 0.02, 0.35); put(NEST.x, NEST.z, 0, 46, 0.25); put(NEST.x, NEST.z, 2, 90, 0.8);
   for (const p of world.prims) if (p.tag === Surf.stone && p.draw!.type === 'stone') { put(p.draw!.cx, p.draw!.cz, 0, p.draw!.rx * 0.9, 0.12, 0.3); }
+  // yuva kütüğünün altı çıplak: ot ve yonca kütüğün içine uzanmaz
+  for (let j = 0; j < BIO; j++) for (let i = 0; i < BIO; i++) { const x = (i + 0.5) * S - HM_HALF - NEST.x, z = (j + 0.5) * S - HM_HALF - NEST.z; if (Math.abs(x) + Math.abs(z) > 240) continue; const u = Math.abs(x * NEST.ax + z * NEST.az), v = Math.abs(z * NEST.ax - x * NEST.az), q = (j * BIO + i) * 4; o[q] = Math.round(o[q]! * (1 - smooth(44, 31, v) * smooth(NEST.half + 26, NEST.half + 12, u))); }
   return o;
 }
 

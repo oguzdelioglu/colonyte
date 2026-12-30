@@ -1,7 +1,7 @@
 // Yaprak kümeleri: ağaç taçları, çam iğneleri ve gövdedeki sarmaşık. Atlas tarayıcıda çizilir (dosya yok).
 import { Program, drawMesh, gl, mesh, texture, type Mesh, type UniVal } from '../engine/gl.ts';
 import { FOG, PBR, SHADOW } from '../engine/light.ts';
-import { WIND, WORLD } from './common.ts';
+import { CLEAR, WIND, WORLD } from './common.ts';
 import type { Camera } from '../engine/pipeline.ts';
 import type { Quality } from '../engine/quality.ts';
 import { F, HIVE, oakRadius, treeRadius, type World } from '../../../shared/world.ts';
@@ -43,8 +43,8 @@ void main(){vec3 c=iP.xyz-uCam.xyz;float sd=iN.w,dec=step(iK.x,.5),grow=mix(1.,s
 }`;
 const FALL = `uniform sampler2D uLeaf;uniform float uFall;in vec2 vU;flat in vec4 vK;in vec2 vC;
 float cover(vec4 t){float dec=step(vK.y,.5),gone=dec*step(1.-uFall,fract(vK.w*7.3+floor(vC.x*3.+3.)*.37+floor(vC.y*3.+3.)*.61));return t.a*(1.-gone*step(.4,t.g));}`;
-const FS = `in vec3 vP,vN;out vec4 o;${WORLD}${SHADOW}${FOG}${PBR}${FALL}
-void main(){vec4 t=texture(uLeaf,vU);float a=cover(t);a=(a-.45)/max(fwidth(a),.02)+.5;if(a<.3)discard;vec3 al;float leaf=smoothstep(.3,.7,t.g);
+const FS = `in vec3 vP,vN;out vec4 o;${CLEAR}${WORLD}${SHADOW}${FOG}${PBR}${FALL}
+void main(){vec4 t=texture(uLeaf,vU);float a=cover(t);a=(a-.45)/max(fwidth(a),.02)+.5;if(a<.3)discard;clearView(vP);vec3 al;float leaf=smoothstep(.3,.7,t.g);
  vec3 gr=vK.y<.5?mix(vec3(.060,.110,.016),vec3(.135,.180,.030),vK.w*.6+t.b*.4):vK.y<1.5?mix(vec3(.022,.052,.020),vec3(.060,.100,.034),t.b):mix(vec3(.026,.066,.016),vec3(.060,.115,.026),t.b);
  if(vK.y<.5){vec3 au=mix(vec3(.34,.105,.014),vec3(.42,.27,.03),fract(vK.w*3.7+t.b*.3));gr=mix(gr,au,smoothstep(vK.w*.55,vK.w*.55+.4,uSea.y*1.1));gr=mix(gr,gr*vec3(1.25,1.18,.8),max(uSea.x-.8,0.)*2.);}
  al=mix(vec3(.085,.062,.042),gr*(t.r*1.9),leaf);al=mix(al,vec3(.72,.77,.84),uSea.z*smoothstep(-.1,.75,vN.y+t.r*.3-.2)*(vK.y>.5?.8:.5));
@@ -68,6 +68,6 @@ export class Foliage {
     let n = 0; for (const g of this.groups) { const x = g.x - cam.pos.x, y = g.y - cam.pos.y, z = g.z - cam.pos.z, d = Math.hypot(x, z); if (!cam.sees(x, y, z, g.r) && d > g.r + 500) continue; this.out.set(this.data.subarray(g.o * 12, (g.o + g.n) * 12), n * 12); n += g.n; }
     this.n = n; gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.out, 0, n * 12); const l = Math.hypot(sun.x, sun.z) || 1; this.side = [-sun.z / l, 0, sun.x / l]; const s = this.side; this.top = [sun.y * s[2]! - sun.z * s[1]!, sun.z * s[0]! - sun.x * s[2]!, sun.x * s[1]! - sun.y * s[0]!];
   }
-  draw(u: Record<string, UniVal>) { if (!this.n) return; gl.disable(gl.CULL_FACE); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); this.p.set({ ...u, uLeaf: this.atlas, uFall: this.fall }); drawMesh(this.m, this.n); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); }
+  draw(u: Record<string, UniVal>, focus: number[]) { if (!this.n) return; gl.disable(gl.CULL_FACE); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); this.p.set({ ...u, uFocus: focus, uLeaf: this.atlas, uFall: this.fall }); drawMesh(this.m, this.n); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); }
   shadow(light: ArrayLike<number>, i: number, u: Record<string, UniVal>) { if (!this.n || !i) return; gl.disable(gl.CULL_FACE); this.dp.set({ uLeaf: this.atlas, uFall: this.fall, uLight: light, uSide: this.side, uTop: this.top, uNoise: u.uNoise, uHeight: u.uHeight, uBiome: u.uBiome, uSea: u.uSea }); drawMesh(this.m, this.n); }
 }

@@ -1,7 +1,7 @@
 // Besin çiçekleri: konumlar dünyadan, görünüm ağlardan, durum (nektar, polen, mevsim) küçük bir dokudan gelir.
 import { Program, drawMesh, gl, mesh, texture, updateTexture, type Mesh, type UniVal } from '../engine/gl.ts';
 import { FOG, PBR, SHADOW, ENV } from '../engine/light.ts';
-import { WIND, WORLD, swayAt } from './common.ts';
+import { CLEAR, WIND, WORLD, swayAt } from './common.ts';
 import { flowerMesh } from './flower-mesh.ts';
 import type { Camera } from '../engine/pipeline.ts';
 import type { Quality } from '../engine/quality.ts';
@@ -32,10 +32,8 @@ void main(){vec4 A=texelFetch(uFl,ivec2(0,iId),0),Hd=texelFetch(uFl,ivec2(1,iId)
  gl_Position=uVP*vec4(p,1.);
 #endif
 }`;
-const FS = `in vec3 vP,vN,vC;in float vTr,vUv,vH;flat in float vPart,vNec;out vec4 o;uniform vec3 uFocus;${SHADOW}${FOG}${PBR}${ENV}
-/** Kamera ile arının arasına giren çiçekler noktalı biçimde erir. */
-void clearView(){float t=clamp(dot(vP,uFocus)/max(dot(uFocus,uFocus),1e-4),0.,1.),r=1.9*(1.-smoothstep(.45,.93,t));if(r<=.01)return;float e=length(vP-uFocus*t),f=smoothstep(r*.55,r,e),k=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(f<k)discard;}
-void main(){clearView();vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=-normalize(vP),L=uSunDir.xyz;float sh=sunShadow(vP,N*.5),nl=dot(N,L),ao=mix(.45,1.,smoothstep(0.,.5,vH));vec3 tr=vC*mix(vec3(1.),vec3(1.25,1.12,.7),step(1.5,vPart));
+const FS = `in vec3 vP,vN,vC;in float vTr,vUv,vH;flat in float vPart,vNec;out vec4 o;${CLEAR}${SHADOW}${FOG}${PBR}${ENV}
+void main(){clearView(vP);vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=-normalize(vP),L=uSunDir.xyz;float sh=sunShadow(vP,N*.5),nl=dot(N,L),ao=mix(.45,1.,smoothstep(0.,.5,vH));vec3 tr=vC*mix(vec3(1.),vec3(1.25,1.12,.7),step(1.5,vPart));
  vec3 c=uSunCol.rgb*sh/PI*(vC*mix(max(nl,0.),max(nl*.7+.3,0.),vTr*.5)+tr*max(-nl,0.)*vTr*.95+tr*vTr*pow(max(dot(-V,L),0.),4.)*.55);c+=vC*envAt(N,1.,0.)*ao*(1.+.25*vTr);
  float ro=vPart<.5?.55:.62;vec2 d=dfg(N,V,ro);c+=(uSunCol.rgb*sh*max(nl,0.)*ggx(L,V,N,ro)+envAt(reflect(-V,N),ro,0.)*(.04*d.x+d.y)*.55)*ao;
  if(uMisc.x>0.){vec3 b=vPart<1.5?mix(vec3(.10,.05,.16),vec3(.62,.72,1.5),vUv)*(dot(c,vec3(.33))*1.3+.1):vec3(dot(c,vec3(.3,.6,.1)))*vec3(.5,.6,.42);b+=vec3(.95,.75,.10)*vNec*(vPart>.5&&vPart<1.5?1.5:.22*(1.-vUv))*step(vPart,1.5);c=mix(c,b,uMisc.x*.9);}

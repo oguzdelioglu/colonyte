@@ -7,7 +7,7 @@ import { HAIR_STRIDE, type BeeModel } from './builder.ts';
 interface BodyLod { m: Mesh; solid: number; rows: WebGLBuffer }
 interface HairSet { m5: Mesh; m2: Mesh; count: number }
 export interface Species { sk: Skeleton; lods: BodyLod[]; hair: HairSet | null; mat: Float32Array; bump: Float32Array; wing: WebGLTexture; wingPos: Float32Array; pollenMat: number; wingTint: [number, number, number]; wingK: [number, number, number]; fur: [number, number, number] }
-export interface Draw { row: number; sp: number; lod: number; hairs: number; hairW: number; wings: number; side: number; dist: number; shadow: boolean; /** kamera göreli konum */ x?: number; y?: number; z?: number }
+export interface Draw { row: number; sp: number; lod: number; hairs: number; hairW: number; wings: number; side: number; dist: number; shadow: boolean; /** kamera göreli konum */ x?: number; y?: number; z?: number; /** 1'den küçükse saydam çizilir */ alpha?: number }
 
 const dynBuf = (bytes: number) => { const b = gl.createBuffer()!; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.DYNAMIC_DRAW); return b; };
 function strip(seg: number) { const a: number[] = [], ix: number[] = []; for (let i = 0; i <= seg; i++) a.push(i / seg, -1, 0, i / seg, 1, 0); for (let i = 0; i < seg; i++) { const k = i * 2; ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } return { a: new Float32Array(a), ix }; }
@@ -44,7 +44,7 @@ export class BeeRenderer {
   upload() { if (this.hi) updateTexture(this.tex, 0, 0, ROW.width, this.hi, this.data.subarray(0, this.hi * ROW.width * 4), gl.RGBA32F); }
   /** Verilen tür ve LOD'daki satırları tampona yazar, sayıyı döndürür. */
   private group(sp: number, lod: number, cull?: { x: number; y: number; z: number; r: number; min: number }) {
-    let n = 0; for (const d of this.draws) { if (d.sp !== sp) continue; if (cull) { if (!d.shadow || Math.max(d.lod, Math.min(cull.min, this.species[sp]!.lods.length - 1)) !== lod || Math.hypot((d.x ?? 0) - cull.x, (d.y ?? 0) - cull.y, (d.z ?? 0) - cull.z) > cull.r) continue; } else if (d.lod !== lod) continue; this.rowArr[n++] = d.row; }
+    let n = 0; for (const d of this.draws) { if (d.sp !== sp) continue; if (cull) { if (!d.shadow || Math.max(d.lod, Math.min(cull.min, this.species[sp]!.lods.length - 1)) !== lod || Math.hypot((d.x ?? 0) - cull.x, (d.y ?? 0) - cull.y, (d.z ?? 0) - cull.z) > cull.r) continue; } else if (d.lod !== lod || (d.alpha ?? 1) < 1) continue; this.rowArr[n++] = d.row; }
     if (n) { gl.bindBuffer(gl.ARRAY_BUFFER, this.species[sp]!.lods[lod]!.rows); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rowArr, 0, n); } return n;
   }
   /** cull: gölge kademesinin kamera göreli merkezi ve yarıçapı; min: gölgede kullanılacak en ayrıntılı LOD. */
@@ -61,7 +61,18 @@ export class BeeRenderer {
   }
   drawHairs(u: Record<string, UniVal>) {
     gl.disable(gl.CULL_FACE); this.hair.set({ ...u, uBees: this.tex });
-    for (const d of this.draws) { const h = this.species[d.sp]!.hair; if (!h || d.hairs < 8) continue; this.hair.set({ uRow: d.row, uHairW: d.hairW }); const n = Math.min(h.count, d.hairs); drawMesh(n > 14000 ? h.m5 : h.m2, n); }
+    for (const d of this.draws) { const h = this.species[d.sp]!.hair; if (!h || d.hairs < 8 || (d.alpha ?? 1) < 1) continue; this.hair.set({ uRow: d.row, uHairW: d.hairW }); const n = Math.min(h.count, d.hairs); drawMesh(n > 14000 ? h.m5 : h.m2, n); }
+  }
+  /** Görüş hattına giren arılar bütün cisimlerden sonra sabit saydamlıkla çizilir. Önce yalnız derinlik: iç yüzeyler görünmez. */
+  drawFaded(u: Record<string, UniVal>) {
+    const ds = this.draws.filter((d) => (d.alpha ?? 1) < 1).sort((a, b) => b.dist - a.dist); if (!ds.length) return; gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); gl.depthMask(true);
+    for (const d of ds) {
+      const s = this.species[d.sp]!, l = s.lods[d.lod]!; this.rowArr[0] = d.row; gl.bindBuffer(gl.ARRAY_BUFFER, l.rows); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rowArr, 0, 1); this.body.set({ ...u, uBees: this.tex, uBumpTex: this.bump, uMat: s.mat, uBump: s.bump, uPollenMat: s.pollenMat, uFur: [...s.fur, [0, 0, 0.35, 0.8][d.lod] ?? 0] });
+      const skin = () => { this.body.set({ uDouble: 0 }); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); drawMesh(l.m, 1, 0, l.solid); this.body.set({ uDouble: 1 }); gl.disable(gl.CULL_FACE); drawMesh(l.m, 1, l.solid, l.m.n - l.solid); };
+      gl.disable(gl.BLEND); gl.colorMask(false, false, false, false); skin(); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, d.alpha!); skin();
+      if (s.hair && d.hairs >= 8) { this.hair.set({ ...u, uBees: this.tex, uRow: d.row, uHairW: d.hairW }); const n = Math.min(s.hair.count, d.hairs); drawMesh(n > 14000 ? s.hair.m5 : s.hair.m2, n); }
+    }
+    gl.disable(gl.BLEND);
   }
   /** Saydam kanatlar uzaktan yakına; karşılıklı kanatlar kameranın tarafına göre sıralanır. */
   drawWings(u: Record<string, UniVal>, jitter = 0) {

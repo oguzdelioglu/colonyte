@@ -17,7 +17,7 @@ import { Hud } from './ui/hud.ts';
 import { lang, onLang, t } from './ui/i18n.ts';
 import { Menu } from './ui/menu.ts';
 import { closeSheet, pauseSheet, sheetOpen } from './ui/panels.ts';
-import { load, onSettings, save, settings } from './ui/store.ts';
+import { DIST, change, load, onSettings, save, settings } from './ui/store.ts';
 import { TouchPad } from './ui/touch.ts';
 import { Wheel } from './ui/wheel.ts';
 
@@ -40,7 +40,7 @@ async function boot() {
   if (q.has('day')) G.scene.force.day = Number(q.get('day')); if (q.has('season')) G.scene.force.season = Number(q.get('season'));
   if (auto === null) for (let i = 0; i < programs.length; i++) { programs[i]!.use(); if (i % 5 === 4) { menu.progress(0.84 + 0.15 * (i / programs.length)); await pause(); } }
   const H = (hud = new Hud(G, session)), P = (pad = new TouchPad(I)); H.onCue = (n, v) => { sound.cue(n, v); if (n === 'hurt' || n === 'warn' || n === 'level') try { navigator.vibrate?.(n === 'hurt' ? 45 : 22); } catch { /* titreşim yok */ } };
-  onSettings(() => { I.sens = settings.sens; I.invert = settings.invert; G.shakeOn = settings.shake; }); onLang(() => { document.documentElement.lang = lang; menu.build(); });
+  onSettings(() => { I.sens = settings.sens; I.invert = settings.invert; G.shakeOn = G.cam.lively = settings.shake; G.cam.reach = settings.dist; G.cam.wide = settings.fov; }); I.onZoom = (k) => change({ dist: k ? Math.min(DIST[1], Math.max(DIST[0], settings.dist * k)) : [0.75, 1, 1.5, 2.1].find((d) => d > settings.dist + 0.05) ?? 0.75 }); onLang(() => { document.documentElement.lang = lang; menu.build(); });
   const lockTip = h('div', 'tip sh', { style: 'bottom:auto;top:58%' }); H.root.append(lockTip); show(lockTip, false);
 
   // ---- durumlar ----

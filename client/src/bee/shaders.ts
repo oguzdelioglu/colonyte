@@ -176,10 +176,12 @@ vec3 wpos(vec2 u){float sp=u.x,ch=u.y,ph=Ph-sp*sp*.42-ch*sp*.35;
 void main(){int row=iW.x;vec4 a=bt(0,row),b=bt(1,row),c=bt(2,row),w=bt(P_WING,row);vec3 o0=uWingPos[iW.y];Hi=(iW.y&1)==0?1.:0.;S=iW.y<2?-1.:1.;
  float k=(float(iW.z)+.5+uJit)/float(iW.w)-.5;Ph=w.x+w.y*k-Hi*.18;Fold=w.z;Amp=w.w;Tilt=0.;vWear=0.;
 #ifndef GOLDEN
- vec4 w2=bt(P_WING2,row);Amp*=S>0.?w2.x:w2.y;Tilt=w2.z;vWear=w2.w;vIn=bt(P_AIR,row).w;
+ vec4 w2=bt(P_WING2,row);Amp*=S>0.?w2.x:w2.y;Tilt=w2.z;vWear=w2.w;vIn=bt(P_AIR,row).w;float see=bt(P_MISC,row).w;
+#else
+ float see=1.;
 #endif
  vU=aUv;vec3 p=wpos(aUv);float e=.004;vec3 da=wpos(aUv+vec2(e,0.))-p,db=wpos(aUv+vec2(0.,e))-p;
- vN=normalize(xn(a,b,c,cross(da,db)));vP=xp(a,b,c,p+o0);vA=1./float(iW.w);vHind=int(Hi);gl_Position=uVP*vec4(vP,1.);}`;
+ vN=normalize(xn(a,b,c,cross(da,db)));vP=xp(a,b,c,p+o0);vA=see/float(iW.w);vHind=int(Hi);gl_Position=uVP*vec4(vP,1.);}`;
 
 export const WING_F = `uniform sampler2DArray uWing;in vec2 vU;in vec3 vN,vP;in float vA;flat in int vHind;flat in float vWear;out vec4 o;
 #ifdef GOLDEN
