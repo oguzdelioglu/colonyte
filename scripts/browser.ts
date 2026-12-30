@@ -1,11 +1,12 @@
 // Testler ve ekran görüntüleri için gerçek GPU'lu, başsız Chrome.
 import { chromium, type Browser, type Page } from 'playwright-core';
 
-export async function launch(): Promise<Browser> {
+/** vsync: gerçek oyun döngüsü 60 kareyle sınırlı kalsın (uçtan uca testler). Ses her zaman kapalıdır. */
+export async function launch(vsync = false): Promise<Browser> {
   return chromium.launch({
     channel: 'chrome',
     headless: true,
-    args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--mute-audio', '--allow-file-access-from-files'],
+    args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...(vsync ? [] : ['--disable-frame-rate-limit', '--disable-gpu-vsync']), '--mute-audio', '--allow-file-access-from-files'],
   });
 }
 

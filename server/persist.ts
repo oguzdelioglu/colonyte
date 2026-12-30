@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex'), ALPHA = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
-export interface Profile { name: string; bee: any; hornet: any; meta: { lives: number; best: number; /** yeni ömre aktarılan ustalık */ heir: Record<string, number> | null; trait: string; seen: number; /** arkadaş linki kodu */ inv: string; /** çevrimdışıyken biten ömrün kartı */ card: unknown } }
+export interface Profile { name: string; bee: any; hornet: any; meta: { lives: number; best: number; /** yeni ömre aktarılan ustalık */ heir: Record<string, number> | null; trait: string; seen: number; /** arkadaş linki kodu */ inv: string; /** çevrimdışıyken biten ömrün kartı */ card: unknown; /** sunucu yenilenirken bulunduğu yer */ at?: { t: number; kind: number; body: Record<string, number> } | null } }
 export class Store {
   private db: DatabaseSync;
   constructor(file: string) { if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true }); this.db = new DatabaseSync(file); this.db.exec('PRAGMA journal_mode=WAL;PRAGMA synchronous=NORMAL;CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY,code TEXT,updated INTEGER,data TEXT);CREATE INDEX IF NOT EXISTS pcode ON players(code);CREATE TABLE IF NOT EXISTS world(k TEXT PRIMARY KEY,v TEXT);'); }

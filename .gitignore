@@ -2,5 +2,6 @@ node_modules/
 dist/
 data/
 .shots/
+.play/
 *.log
 .DS_Store

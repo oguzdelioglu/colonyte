@@ -12,7 +12,7 @@ import { Session, type Card } from './game/session.ts';
 import { Sound } from './audio/engine.ts';
 import { Backdrop, meadowOnly } from './ui/backdrop.ts';
 import { EndScreen } from './ui/card.ts';
-import { h, logo, show, text, touch } from './ui/dom.ts';
+import { h, show, text } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
 import { lang, onLang, t } from './ui/i18n.ts';
 import { Menu } from './ui/menu.ts';
@@ -65,7 +65,8 @@ async function boot() {
     if (s && s.hp <= 0 && s.mode !== Mode.dead) { if (code === 'KeyE') { H.help(); return true; } if (code === 'KeyX') { giving = window.setTimeout(() => session.giveUp(), 900); return true; } } return false;
   };
   P.onPause = stop; P.onVision = () => { G.visionOn = !G.visionOn; sound.cue('tap'); }; P.onWheel = () => { if (wheel.open) wheel.hide(); else wheel.show(true); }; P.onColony = () => H.toggleColony();
-  addEventListener('beforeunload', (e) => { if (playing() && net.self && !(net.self.flags & 2) && net.self.hp > 0) e.preventDefault(); });
+  // Kovan dışında sekme yanlışlıkla kapanmasın (geliştirmede sormaz).
+  if (!import.meta.env?.DEV) addEventListener('beforeunload', (e) => { if (playing() && net.self && !(net.self.flags & 2) && net.self.hp > 0) e.preventDefault(); });
 
   // ---- kare ----
   function frame(dt: number, rawMs: number) {
@@ -73,8 +74,7 @@ async function boot() {
     G.frame(dt); if (rawMs && G.gov.tick(rawMs) === false && G.gov.strain === 7 && !settings.quality) save('strain', '1'); hud!.update(dt); sound.update(dt, G); if (covered > 0 && net.combReady && G.net.self && (covered -= dt) <= 0) cover(false);
     const s = net.self; show(lockTip, live() && !I.touch && !I.locked && auto === null); if (!lockTip.hidden) text(lockTip, t('clickLook')); if (s && I.touch && playing()) { let foe = false, hurt = false; for (const [id, o] of net.remotes) { const p = G.seen(id); if (!p || p.mode === Mode.dead) continue; const d = Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z); if (d < 14 && o.net.kind !== s.kind && o.net.kind <= Kind.hornet) foe = true; if (d < 5 && p.mode === Mode.down) hurt = true; } pad!.update(s, foe, hurt, hud!.canLand, G.visionOn); }
   }
-  back.draw(0.016); menu.setReady(); if (auto !== null) session.play(auto || 'Misafir', Number(q.get('kind') ?? 0));
+  back.draw(0.016); menu.setReady(); const again = session.again(); if (auto !== null) session.play(auto || 'Misafir', Number(q.get('kind') ?? 0)); else if (again !== null) { state = 'joining'; session.play(session.name, again); }
   Object.assign(window, { game: G, hud: H, session, sound, menu, end, back, step: (dt: number) => frame(dt, 0), stats, checkPrograms, bootMs: performance.now() - t0, ready: true });
 }
 boot().catch((e) => { console.error(e); cover(true, String((e as Error).message ?? e).slice(0, 300)); });
-void touch; void logo;

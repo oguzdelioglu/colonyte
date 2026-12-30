@@ -13,11 +13,15 @@
     "dev:server": "node --watch server/main.ts",
     "build": "vite build",
     "start": "node server/main.ts",
+    "play": "node scripts/play.ts",
+    "play:update": "node scripts/play.ts update",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"tests/unit/*.test.ts\"",
     "golden": "node tests/golden/golden.ts",
     "e2e": "node tests/e2e/e2e.ts",
-    "load": "node tests/load/load.ts"
+    "load": "node tests/load/load.ts",
+    "e2e:net": "node tests/e2e/net.ts",
+    "e2e:audio": "node tests/e2e/audio.ts"
   },
   "dependencies": {
     "ws": "^8.23.4"

@@ -1,12 +1,10 @@
 // Faz 2 kabulü: iki tarayıcı birbirini görür; 120 ms yapay gecikmede kendi arında sıçrama olmaz.
-import { spawn } from 'node:child_process';
-import { createServer } from 'vite';
 import { launch, collectErrors } from '../../scripts/browser.ts';
-const PORT = '8798', srv = spawn(process.execPath, ['server/main.ts'], { env: { ...process.env, PORT, DB: ':memory:', DEV: '1' }, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise<void>((r) => srv.stdout.on('data', (d) => { if (String(d).includes('hazır')) r(); }));
-const vite = await createServer({ configFile: 'vite.config.ts', server: { port: 5196, strictPort: true, host: '127.0.0.1', proxy: { '/ws': { target: `ws://127.0.0.1:${PORT}`, ws: true } } }, logLevel: 'error' }); await vite.listen(); const b = await launch(); let bad = 0; const check = (n: string, ok: boolean, d: unknown = '') => { console.log(ok ? '✓' : '✗', n, d); if (!ok) bad++; };
+import { offsetFor, stage } from '../../scripts/stage.ts';
+const S = await stage({ TIME_OFFSET: String(offsetFor(1.35, 0.42)) }), b = await launch(); let bad = 0; const check = (n: string, ok: boolean, d: unknown = '') => { console.log(ok ? '✔' : '✖', n, d); if (!ok) bad++; };
 try {
-  const open = async (name: string, lag: number) => { const p = await b.newPage({ viewport: { width: 640, height: 360 } }), errs = collectErrors(p); await p.goto(`http://127.0.0.1:5196/?auto=${name}&q=low&lag=${lag}&day=0.45&season=1.2`); await p.waitForFunction('window.ready===true&&game.joined&&game.pred.ready', undefined, { timeout: 60000 }); return { p, errs }; };
-  const A = await open('Ayse', 120), B = await open('Banu', 0); await A.p.waitForTimeout(1200);
+  const open = async (name: string, lag: number) => { const p = await b.newPage({ viewport: { width: 640, height: 360 } }), errs = collectErrors(p); await p.goto(`${S.url}/?auto=${name}&q=low&lag=${lag}`); await p.waitForFunction('window.ready===true&&game.joined&&game.pred.ready', undefined, { timeout: 30000 }); return { p, errs }; };
+  const [A, B] = await Promise.all([open('Ayse', 120), open('Banu', 0)]); const tp = (o: { p: typeof A.p }, at: number[]) => o.p.evaluate(`game.net.send(${JSON.stringify({ t: 'dev', tp: at, set: { heat: 36, energy: 100 } })})`); await tp(A, [0, 60, -560]); await tp(B, [14, 60, -556]); await A.p.waitForTimeout(1200);
   const idA = await A.p.evaluate('game.net.self.id') as number, idB = await B.p.evaluate('game.net.self.id') as number; check('A, B arısını görüyor', await A.p.evaluate(`game.net.remotes.has(${idB})`) as boolean); check('B, A arısını görüyor', await B.p.evaluate(`game.net.remotes.has(${idA})`) as boolean);
   // A karışık bir uçuş yapar: ileri, sprint, dönüş, yükselme, fren, konma
   await A.p.evaluate('game.input.yaw=Math.PI;game.input.pitch=0;game.pred.worst=0;game.jumps=0;game.pred.corrections=0'); const key = (k: string, d: boolean) => A.p.keyboard[d ? 'down' : 'up'](k);
@@ -18,4 +16,4 @@ try {
   await A.p.evaluate('game.pred.worst=0;game.input.pitch=-0.4'); await key('w', true); await A.p.waitForTimeout(1500); await key('w', false); const w = await A.p.evaluate('game.pred.worst') as number; check('yürüyüşte sapma yok', w < 0.05, w.toFixed(4));
   const smooth = await B.p.evaluate(`(async()=>{const id=${idA};let last=null,lv=null,worst=0;for(let i=0;i<120;i++){await new Promise(requestAnimationFrame);const p=game.positions()[id];if(!p)continue;if(last){const v=p.map((x,k)=>x-last[k]);if(lv)worst=Math.max(worst,Math.hypot(...v.map((x,k)=>x-lv[k])));lv=v;}last=p;}return worst})()`) as number; check('öteki arının hareketi pürüzsüz', smooth < 1.2, smooth.toFixed(3));
   console.log(`  bant genişliği ${r.kbs.toFixed(1)} KB/sn`); const errs = [...A.errs, ...B.errs].filter((e) => !/GPU stall|ReadPixels/.test(e)); check('konsol temiz', errs.length === 0, errs.slice(0, 3).join('\n'));
-} finally { await b.close(); await vite.close(); srv.kill('SIGTERM'); } process.exitCode = bad ? 1 : 0; console.log(bad ? `${bad} başarısız` : 'hepsi geçti');
+} finally { await b.close(); await S.close(); } console.log(bad ? `${bad} BAŞARISIZ` : 'HEPSİ GEÇTİ'); process.exit(bad ? 1 : 0);

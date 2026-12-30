@@ -31,7 +31,9 @@ export class Session {
   connect() { clearTimeout(this.timer); this.net.connect(this.url); }
   private retry() { clearTimeout(this.timer); this.timer = window.setTimeout(() => this.connect(), BACKOFF[Math.min(this.tries++, BACKOFF.length - 1)]! * 1000 * (0.8 + Math.random() * 0.4)); }
   /** Yeni sürüm yayınlanmış: sayfa bir kez yenilenir, düzelmezse ileti kalır. */
-  private stale() { this.playing = false; this.set('version'); const last = Number(load('reload') || 0); if (Date.now() - last > 60000) { save('reload', String(Date.now())); setTimeout(() => location.reload(), 900); } }
+  private stale() { const was = this.playing; this.playing = false; this.set('version'); const last = Number(load('reload') || 0); if (Date.now() - last > 60000) { save('reload', String(Date.now())); if (was) save('again', `${Date.now()}:${this.kind}`); setTimeout(() => location.reload(), 900); } }
+  /** Sürüm yenilemesinden hemen sonra oyuna menüsüz dönülür: arının türü ya da null. */
+  again(): number | null { const [at, kind] = load('again').split(':').map(Number); save('again', ''); return at && Date.now() - at < 60000 && this.token && this.name ? kind ?? 0 : null; }
   ask() { this.net.send({ t: 'peek', token: this.token }); }
   private join() { this.net.send({ t: 'join', name: this.name, kind: this.kind, token: this.token, lang, ...(this.friend ? { with: this.friend } : {}) }); }
   play(name: string, kind: number) { this.name = name; this.kind = kind; save('name', name); this.playing = true; if (this.net.open) this.join(); else if (this.status === 'other') { this.set('connecting'); this.connect(); } }

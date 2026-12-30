@@ -53,11 +53,11 @@ export class Combat {
   release(e: Ent) { const h = e.cling; if (!h) return; h.clingers.delete(e); e.cling = null; if (e.body.mode === Mode.cling) { e.body.nx = 0; e.body.ny = 1; e.body.nz = 0; e.body.vx = e.off[0]! * 25; e.body.vy = 12; e.body.vz = e.off[2]! * 25; e.body.mode = Mode.fly; e.body.air = 0; if (e.act === Act.shiver) e.setAct(Act.none); } }
   private clinging(e: Ent, dt: number) {
     const h = e.cling; e.clingT += dt; if (!h || h.gone || !h.alive || e.energy <= 1 || (e.pressed(Btn.up) && e.clingT > 0.5)) { this.release(e); return; } const b = e.body, t = h.body; b.x = t.x + e.off[0]!; b.y = t.y + e.off[1]!; b.z = t.z + e.off[2]!; const l = Math.hypot(...(e.off as [number, number, number])) || 1; b.nx = e.off[0]! / l; b.ny = e.off[1]! / l; b.nz = e.off[2]! / l; let hx = t.hx, hy = t.hy, hz = t.hz; const d = hx * b.nx + hy * b.ny + hz * b.nz; hx -= b.nx * d; hy -= b.ny * d; hz -= b.nz * d; const q = Math.hypot(hx, hy, hz); if (q > 0.1) { b.hx = hx / q; b.hy = hy / q; b.hz = hz / q; }
-    e.energy = Math.max(0, e.energy - dt * 0.55); e.heat += (Math.min(h.core, 43.4) - e.heat) * dt * 0.1; e.meter = Math.max(0, Math.min(1, (h.core - 33) / 13)); this.g.gain(e, 'guard', dt * 0.35);
+    const hard = e.client !== null && e.held(Btn.warm); e.energy = Math.max(0, e.energy - dt * (hard ? 1.5 : 0.55)); e.heat += (Math.min(h.core, 43.4) - e.heat) * dt * 0.1; e.meter = Math.max(0, Math.min(1, (h.core - 33) / 13)); this.g.gain(e, 'guard', dt * (hard ? 0.8 : 0.35));
   }
-  /** Topun içindeki eşek arısı ısınır. Yeterli arı yoksa ölümcül sıcaklığa ulaşamaz. */
+  /** Topun içindeki eşek arısı ısınır. Yeterli arı yoksa ölümcül sıcaklığa ulaşamaz; titreyen oyuncular (R) yalnız ısınmayı hızlandırır. */
   private ball(h: Ent, dt: number) {
-    let n = 0; for (const c of h.clingers) { if (c.gone || c.cling !== h || c.body.mode !== Mode.cling) { h.clingers.delete(c); continue; } n += c.act === Act.shiver ? 1 : 0.5; } const eq = BALL.base + BALL.per * n; h.core += (eq - h.core) * (1 - Math.exp(-dt / (n ? BALL.tau : 9))); h.meter = Math.max(0, Math.min(1, (h.core - 33) / 13));
+    let n = 0, hard = 0; for (const c of h.clingers) { if (c.gone || c.cling !== h || c.body.mode !== Mode.cling) { h.clingers.delete(c); continue; } n += c.act === Act.shiver ? 1 : 0.5; if (c.client && c.held(Btn.warm)) hard++; } const eq = BALL.base + BALL.per * n; h.core += (eq - h.core) * (1 - Math.exp(-dt / (n ? BALL.tau / (1 + 0.35 * Math.min(4, hard)) : 9))); h.meter = Math.max(0, Math.min(1, (h.core - 33) / 13));
     if (h.core > BALL.lethal) { h.cause = 'ball'; const by = [...h.clingers]; h.hp -= dt * (h.core - BALL.lethal) * 9; h.lastHurt = this.g.time; if (h.hp <= 0) { for (const c of by) { this.g.gain(c, 'guard', 14); this.g.count(c, 'ball', 1); c.client?.event({ t: 'ballkill' }); } this.g.fall(h, by[0] ?? null); } }
   }
 

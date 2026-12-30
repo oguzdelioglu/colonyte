@@ -25,6 +25,8 @@ export interface GameOptions { store?: Store; seed?: number; /** başlangıç ep
 /** Doğmamış arının hücre içindeki yeri: yüzü kapağa dayalı. */
 const CRADLE = -0.56;
 const SHARE: [Role, number][] = [['forager', 0.46], ['nurse', 0.18], ['guard', 0.16], ['builder', 0.11], ['cleaner', 0.09]], hit = new Hit();
+/** Sunucu yenilenince oyuncunun yerinin saklandığı süre, sn. */
+const STAY = 120;
 export class Game {
   world = new World(); tick = 0; ents: Ent[] = []; byId = new Map<number, Ent>(); clients = new Set<Client>(); rng: Rng; private nextId = 1; private env: MoveEnv = { world: this.world, speed: 1, windX: 0, windZ: 0, canFly: true }; tickMs = new Float32Array(600); private timer: NodeJS.Timeout | null = null;
   /** Oyunun saati: başlangıç epoch'u + işleyen süre. Gerçek döngü duvar saatine eşler, testler hızlı ilerletir. */
@@ -85,7 +87,7 @@ export class Game {
   private viewYaw(e: Ent) { const b = e.body; return b.mode === Mode.cell || b.tag === Surf.comb ? Math.asin(clamp(b.mode === Mode.cell ? b.hx : b.nx, -1, 1)) : Math.atan2(-b.hx, -b.hz); }
   /** Kayıtlı ömrü sürdürür ya da yeni bir ömür başlatır. */
   private enter(e: Ent, friend = '') {
-    const p = e.owner!.profile, old = e.isBee ? p.bee : p.hornet; if (old) { e.load(old); if (e.hp <= 0) e.hp = 30; if (e.isBee) { this.onComb(e, this.rng.pick([2, 3])); e.energy = Math.max(e.energy, 30); e.heat = Math.max(e.heat, 34); } else this.inNest(e); if (!e.duty) nextDuty(this, e); return; }
+    const p = e.owner!.profile, old = e.isBee ? p.bee : p.hornet; const at = p.meta.at; p.meta.at = null; if (old) { e.load(old); if (e.hp <= 0) e.hp = 30; if (at && at.kind === e.kind && Date.now() - at.t < STAY * 1000) { Object.assign(e.body, at.body); if (e.body.mode === Mode.dance) e.body.mode = Mode.walk; else if (e.body.mode !== Mode.walk) Object.assign(e.body, { mode: Mode.fly, nx: 0, ny: 1, nz: 0, air: 1 }); } else if (e.isBee) { this.onComb(e, this.rng.pick([2, 3])); e.energy = Math.max(e.energy, 30); e.heat = Math.max(e.heat, 34); } else this.inNest(e); if (!e.duty) nextDuty(this, e); return; }
     const h = p.meta.heir; if (h) for (const j of JOBS) e.xp[j] = h[j] ?? 0; e.trait = p.meta.trait || ''; e.born = Date.now(); if (e.isHornet) { e.age = 0.2; this.inNest(e); nextDuty(this, e); return; } this.birth(e, friend); firstDuty(e); if (p.meta.lives > 0) e.duty = { k: 'emerge', goal: 1, n: 0, job: '', step: 7 };
   }
   /** Kapalı bir kuluçka hücresinde uyanır. Besleyeni olan larva önceliklidir; arkadaş linkiyle gelen komşu hücrede doğar. */
@@ -104,7 +106,9 @@ export class Game {
     e.bot = new Brain(this, e, 'homing'); e.orphan = 60; e.input = { ...e.input, wx: 0, wy: 0, wz: 0, btn: 0 }; // dışarıda koptu: 60 sn boyunca kendiliğinden eve döner
   }
   save(e: Ent) { const o = e.owner; if (!o) return; if (e.alive) { if (e.isBee) o.profile.bee = e.body.mode === Mode.cell ? null : e.save(); else o.profile.hornet = e.save(); } this.store.put(o.token, o.profile); }
-  saveAll() { for (const e of this.ents) if (e.owner && e.alive) this.save(e); this.store.setWorld('colony', { colony: this.colony.save(), nest: this.nest, at: this.now() }); }
+  /** stay: sunucu yenileniyor. Bağlı oyuncular STAY saniye içinde dönerse bulundukları yerden sürdürür. */
+  saveAll(stay = false) {
+    for (const e of this.ents) if (e.owner && e.alive) { if (stay && e.client && e.hp > 0 && e.body.mode !== Mode.cell) e.owner.profile.meta.at = { t: Date.now(), kind: e.kind, body: { ...e.body } as unknown as Record<string, number> }; this.save(e); } this.store.setWorld('colony', { colony: this.colony.save(), nest: this.nest, at: this.now() }); }
 
   message(c: Client, m: Record<string, unknown>) {
     const e = c.ent; switch (m.t) {
