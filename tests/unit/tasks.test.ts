@@ -349,3 +349,37 @@ test('grooming, sharing food and tasting flowers: every bee and every species co
   }
   assert.deepEqual([bee.duty!.n, bee.duty!.seen!.length], [2, 2]);
 });
+
+test('grooming: the chosen bee stays chosen when another one comes a little nearer', () => {
+  const { game, bee } = start({ bees: 4 });
+  const [first, second] = game.ents.filter((other) => other.bot && other.isBee) as [Ent, Ent];
+  game.stand(bee, game.world.cell(MIDDLE_CELL));
+  force(game, bee, 'groom');
+  const placeAbove = (other: Ent, distance: number) =>
+    Object.assign(other.body, bee.body, { y: bee.body.y + distance });
+  placeAbove(first, 2);
+  placeAbove(second, 3);
+  game.acts.resolve(bee);
+  assert.deepEqual([bee.hint, bee.hintRef], [Hint.groom, first.id]);
+  placeAbove(second, 1.5);
+  game.acts.resolve(bee);
+  assert.equal(bee.hintRef, first.id);
+  placeAbove(second, 0.2);
+  game.acts.resolve(bee);
+  assert.equal(bee.hintRef, second.id);
+});
+
+test('the signal wheel accepts only signals that exist', () => {
+  const game = createGame({ bees: 2 });
+  const player = new Player(game).join();
+  game.emerge(player.entity);
+  for (const signal of [1.5, -1, 99, 'x', null, 1]) {
+    advance(game, 2, [player]);
+    game.message(player.client, { t: 'sig', k: signal });
+  }
+  advance(game, 0.2, [player]);
+  assert.deepEqual(
+    player.messages('sig').map((message) => message.k),
+    [0, 1],
+  );
+});

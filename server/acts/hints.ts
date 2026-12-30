@@ -1,6 +1,12 @@
 import { Act, Hint } from '../../shared/actions.ts';
 import type { Ent } from '../ent.ts';
 
+/** Work that was offered, and the cell, flower or being it is about. */
+export interface Choice {
+  hint: number;
+  target: number;
+}
+
 /** Levels of a cell that a full crop and a full pollen basket fill. */
 export const CROP_LV = 30;
 export const BASKET_LV = 20;

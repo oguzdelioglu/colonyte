@@ -57,8 +57,7 @@ export class Client {
   ent: Ent | null = null;
   /** what the client was last told about each being */
   known = new Map<number, NetEnt>();
-  lang: 'tr' | 'en' = 'tr';
-  token = '';
+  lang: 'tr' | 'en' = 'en';
   ip: string;
   /** round trip time, ms */
   rtt = 60;
@@ -74,7 +73,6 @@ export class Client {
 
   /** answered the last ping */
   alive = true;
-  mutedUntil = 0;
   strikes = 0;
   /** decides in which tick the snapshot is written, so that the work is spread */
   phase = connectionCount++;

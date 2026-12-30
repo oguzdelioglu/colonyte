@@ -7,7 +7,7 @@ import type { Ent } from '../ent.ts';
 import type { Game } from '../game.ts';
 import { offerCombWork, offerHoneyToRob } from './comb-choice.ts';
 import { offerPartnerWork, offerSocialWork } from './company.ts';
-import { setHint } from './hints.ts';
+import { type Choice, setHint } from './hints.ts';
 
 /** A flower with less than this is empty. */
 const MIN_FLOWER_CONTENT = 0.03;
@@ -26,21 +26,22 @@ export function offerWork(game: Game, ent: Ent) {
     setHint(ent, Hint.emerge, 0);
     return;
   }
+  const previous: Choice = { hint: ent.hint, target: ent.hintRef };
   setHint(ent, Hint.none, 0);
   if (mode !== Mode.walk) return;
   if (ent.isHornet) offerHornetWork(game, ent);
-  else if (ent.isBee) offerBeeWork(game, ent);
+  else if (ent.isBee) offerBeeWork(game, ent, previous);
 }
 
 // ---- bees ----
 
-function offerBeeWork(game: Game, bee: Ent) {
+function offerBeeWork(game: Game, bee: Ent, previous: Choice) {
   const { tag } = bee.body;
   if (tag === Surf.flower) {
     offerFlower(game, bee);
     if (bee.hint) return;
   }
-  if (offerPartnerWork(game, bee) || offerSocialWork(game, bee)) return;
+  if (offerPartnerWork(game, bee, previous) || offerSocialWork(game, bee)) return;
   if (tag === Surf.comb) {
     offerCombWork(game, bee);
     return;

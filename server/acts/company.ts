@@ -5,7 +5,7 @@ import { Surf } from '../../shared/world.ts';
 import type { Ent } from '../ent.ts';
 import type { Game } from '../game.ts';
 import { offerCombWork } from './comb-choice.ts';
-import { setHint } from './hints.ts';
+import { type Choice, setHint } from './hints.ts';
 
 /** From this far away the use key reaches the bee a duty is about, in cm. */
 const PARTNER_REACH = 4.2;
@@ -37,12 +37,12 @@ const PARTNER_DUTIES: Record<string, PartnerWork> = {
  * Selects the bee a duty is about. Cells do not get in the way then: a near bee is chosen without facing it,
  * and a bot waits for the player. True when no other work may be offered.
  */
-export function offerPartnerWork(game: Game, ent: Ent): boolean {
+export function offerPartnerWork(game: Game, ent: Ent, previous: Choice): boolean {
   const duty = ent.duty?.k;
   const work = duty === undefined ? undefined : PARTNER_DUTIES[duty];
   if (!work || ent.bot || !work.isReady(ent)) return false;
   const { body } = ent;
-  const previousId = ent.hint === work.hint ? ent.hintRef : -1;
+  const previousId = previous.hint === work.hint ? previous.target : -1;
   let nearest: Ent | null = null;
   let nearestDistance = 1e9;
   for (const other of game.near(body.x, body.y, body.z, PARTNER_REACH * 2)) {

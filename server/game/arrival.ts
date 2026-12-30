@@ -30,7 +30,7 @@ const HOME_HEAT = 34;
 export function join(game: Game, client: Client, message: ClientMessage) {
   if (client.ent) return;
   const kind = message.kind === 1 ? Kind.hornet : Kind.bee;
-  client.lang = message.lang === 'en' ? 'en' : 'tr';
+  client.lang = message.lang === 'tr' ? 'tr' : 'en';
   let token = readToken(message.token);
   let profile = token ? game.store.get(token) : null;
   let ent = token ? game.owned.get(token) : undefined;

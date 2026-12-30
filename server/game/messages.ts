@@ -80,8 +80,7 @@ function beginNextLife(game: Game, client: Client, ent: Ent, message: ClientMess
 }
 
 function sendSignal(game: Game, client: Client, ent: Ent, signal: number) {
-  const isKnown = signal >= 0 && signal < SIGNALS.length;
-  if (!isKnown || game.time - client.sigAt < SIGNAL_INTERVAL) return;
+  if (SIGNALS[signal] === undefined || game.time - client.sigAt < SIGNAL_INTERVAL) return;
   client.sigAt = game.time;
   emitSignal(game, ent, signal);
 }
