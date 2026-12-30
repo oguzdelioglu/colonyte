@@ -33,7 +33,7 @@ void main(){vec4 A=texelFetch(uFl,ivec2(0,iId),0),Hd=texelFetch(uFl,ivec2(1,iId)
 #endif
 }`;
 const FS = `in vec3 vP,vN,vC;in float vTr,vUv,vH;flat in float vPart,vNec;out vec4 o;${CLEAR}${SHADOW}${FOG}${PBR}${ENV}
-void main(){clearView(vP);vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=-normalize(vP),L=uSunDir.xyz;float sh=sunShadow(vP,N*.5),nl=dot(N,L),ao=mix(.45,1.,smoothstep(0.,.5,vH));vec3 tr=vC*mix(vec3(1.),vec3(1.25,1.12,.7),step(1.5,vPart));
+void main(){clearView(vP);vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=-normalize(vP),L=uSunDir.xyz;float nl=dot(N,L),/* taç yaprak ince: gölge, güneşe bakan yüzünden sorulur; arkadan ışık alan yaprak kendini karartmaz */sh=sunShadow(vP,N*(nl<0.?-1.:1.)*(.5+1.1*(1.-abs(nl)))),ao=mix(.45,1.,smoothstep(0.,.5,vH));vec3 tr=vC*mix(vec3(1.),vec3(1.25,1.12,.7),step(1.5,vPart));
  vec3 c=uSunCol.rgb*sh/PI*(vC*mix(max(nl,0.),max(nl*.7+.3,0.),vTr*.5)+tr*max(-nl,0.)*vTr*.95+tr*vTr*pow(max(dot(-V,L),0.),4.)*.55);c+=vC*envAt(N,1.,0.)*ao*(1.+.25*vTr);
  float ro=vPart<.5?.55:.62;vec2 d=dfg(N,V,ro);c+=(uSunCol.rgb*sh*max(nl,0.)*ggx(L,V,N,ro)+envAt(reflect(-V,N),ro,0.)*(.04*d.x+d.y)*.55)*ao;
  if(uMisc.x>0.){vec3 b=vPart<1.5?mix(vec3(.10,.05,.16),vec3(.62,.72,1.5),vUv)*(dot(c,vec3(.33))*1.3+.1):vec3(dot(c,vec3(.3,.6,.1)))*vec3(.5,.6,.42);b+=vec3(.95,.75,.10)*vNec*(vPart>.5&&vPart<1.5?1.5:.22*(1.-vUv))*step(vPart,1.5);c=mix(c,b,uMisc.x*.9);}

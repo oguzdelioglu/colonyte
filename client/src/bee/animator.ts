@@ -23,7 +23,7 @@ export class AnimInput {
   mode: number = Mode.fly; act: number = Act.none; actT = 0;
   /** Bakış: gövdeye göre sapma ve eğim (radyan). */ lookYaw = 0; lookPitch = 0;
   nectar = 0; pollen = 0; pollenColor: [number, number, number] = [0.62, 0.33, 0.03]; dust = 0;
-  age = 0; wet = 0; hurt = 0; heat = 0; inside = 0; wear = 0; tint: [number, number, number] = [1, 1, 1];
+  age = 0; wet = 0; hurt = 0; heat = 0; inside = 0; wear = 0; tint: [number, number, number] = [1, 1, 1]; /** yara 0..1; çevre ışıltısı ve rengi (0 tehlike, 1 dost) */ wound = 0; rim = 0; rimK = 0;
   /** Çiçek sallanması gibi, yüzeyle birlikte taşınan kayma. */ sx = 0; sy = 0; sz = 0;
   /** Tahmini konma süresi (sn); uzaksa büyük. */ ttc = 9;
   id = 0;
@@ -74,6 +74,9 @@ export class Animator {
     else if (i.mode === Mode.down) { tg[Ch.roll] = 1.9 * (this.seed % 2 > 1 ? 1 : -1); tg[Ch.fold] = 0.62; tg[Ch.lift] = -0.42; curlLegs = 0.55; flail = 0.28 * smooth(0.2, 0.7, vn(T * 0.9, 1)); tg[Ch.antE] = 0.5; pump = 1; pumpHz = 0.9; }
     else if (i.mode === Mode.dead) { tg[Ch.roll] = 2.9; tg[Ch.fold] = 0.8; tg[Ch.lift] = -0.5; curlLegs = 1; tg[Ch.antE] = 0.7; tg[Ch.antS] = 0.3; pump = 0; tg[Ch.abdC] = -0.13; tg[Ch.prob] = 0.35; antBusy = 0; }
     else if (i.mode === Mode.cling) { tg[Ch.fold] = 1; tg[Ch.ground] = 1; tg[Ch.pitch] = 0.05; shake = 0.012; pump = 1.4; pumpHz = 7; tg[Ch.lift] = -0.34; tg[Ch.mand] = 0.6; tg[Ch.headP] = 0.3; tg[Ch.abdC] = -0.08; }
+
+    // ağır yaralı: baş ve anten düşer, karın sarkar, soluk hızlanır; uçarken yalpalar
+    const wd = smooth(0.45, 0.95, i.wound); if (wd > 0 && (fly || walk)) { tg[Ch.antE]! += 0.4 * wd; tg[Ch.headP]! += 0.16 * wd; tg[Ch.abdP]! -= 0.1 * wd; pump += 0.7 * wd; pumpHz += 1.6 * wd; tg[Ch.fold]! *= 1 - 0.22 * wd; if (fly) { tg[Ch.roll]! += 0.17 * wd * vn(T * 1.5, 3); tg[Ch.pitch]! -= 0.07 * wd; } else tg[Ch.lift]! -= 0.1 * wd; }
 
     // ---- eylemler ----
     switch (A) {
@@ -143,7 +146,7 @@ export class Animator {
     set(PARAM.dust, i.pollenColor[0], i.pollenColor[1], i.pollenColor[2], clamp(i.dust)); set(PARAM.tint, i.tint[0], i.tint[1], i.tint[2], i.hurt);
     const fold = clamp(c[Ch.fold]! + (buzz && !fly ? 0.05 * Math.sin(T * 9) * buzz : 0)), amp = fly || A === Act.fan ? c[Ch.amp]! : 0.2 + 0.4 * wingOn;
     set(PARAM.wing, this.phase, fold > 0.97 && buzz < 0.05 ? 0 : lerp(2.6, 1.2, fold), fold * (1 - 0.28 * buzz * (fly ? 0 : 1)), amp); set(PARAM.wing2, 1 + asym, 1 - asym, c[Ch.tilt]!, clamp(i.wear));
-    const m = Math.max(...i.pollenColor); set(PARAM.basket, m > 0 ? 1 : 0, i.pollenColor[0], i.pollenColor[1], i.pollenColor[2]); set(PARAM.misc, clamp(i.nectar), clamp(i.heat), i.id, 1);
+    const m = Math.max(...i.pollenColor); set(PARAM.basket, m > 0 ? 1 : 0, i.pollenColor[0], i.pollenColor[1], i.pollenColor[2]); set(PARAM.misc, clamp(i.nectar), clamp(i.heat), i.id, 1); set(PARAM.ext, clamp(i.wound), i.rim, i.rimK, 0);
   }
 
   private rootMat(q: ArrayLike<number>, x: number, y: number, z: number) {

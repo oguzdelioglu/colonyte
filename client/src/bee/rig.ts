@@ -31,6 +31,7 @@ export const PARAM = {
   /** x: sol genlik, y: sağ genlik, z: vuruş düzlemi eğimi, w: yırtık */ wing2: 5,
   /** x: sepet polen rengi karışımı, yzw: sepet rengi */ basket: 6,
   /** x: karın şişmesi, y: ısı parıltısı, z: arı kimliği, w: görünürlük */ misc: 7,
+  /** x: yara, y: çevre ışıltısının gücü, z: rengi (0 kızıl, 1 bal), w: boş */ ext: 8,
 } as const;
 
 export interface Skeleton {

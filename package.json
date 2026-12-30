@@ -23,6 +23,7 @@
     "e2e:net": "node tests/e2e/net.ts",
     "e2e:camera": "node tests/e2e/camera.ts",
     "e2e:audio": "node tests/e2e/audio.ts",
+    "e2e:duties": "node tests/e2e/duties.ts",
     "e2e:solid": "node tests/e2e/solid.ts",
     "e2e:update": "node tests/e2e/update.ts",
     "deploy": "node deploy/deploy.ts"

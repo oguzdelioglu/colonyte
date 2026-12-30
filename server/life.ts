@@ -6,6 +6,9 @@ import { clamp } from '../shared/rng.ts';
 import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
 
+/** Açlıktan inen canın dibi (yalnız oyuncular). */
+export const HUNGER_FLOOR = 15;
+
 export function live(g: Game, e: Ent, dt: number) {
   const b = e.body, S = g.sky; if (b.mode === Mode.dead) return; if (e.kind === Kind.queen) { e.speed = 1; e.canFly = false; e.hp = Math.min(260, e.hp + dt * 0.5); return; } if (e.kind > Kind.hornet) return;
   if (e.hp <= 0) { if (!e.holder?.isHornet) e.downT -= dt * (e.holder ? 0.3 : 1); if (e.downT <= 0) g.die(e, e.lastBy); return; } // yaralı: süre işler
@@ -23,7 +26,7 @@ export function live(g: Game, e: Ent, dt: number) {
   // ---- bezler: genç arının arı sütü, orta yaşın balmumu ----
   if (home && e.isBee) { if (e.energy > 25) e.jelly = Math.min(1, e.jelly + (dt / 90) * (e.age < 12.5 ? 1 : 0.4)); if (e.energy > 40) e.wax = Math.min(1, e.wax + (dt / 80) * (e.age > 11.5 && e.age < 18.5 ? 2 : 0.6)); }
   // ---- can ----
-  let d = 0; if (e.energy <= 0) d -= 0.7; if (e.heat > 43.5) d -= (e.heat - 43.5) * 1.6; if (e.heat < 9) d -= 0.35; const old = Math.max(0, e.age - LIFE_DAYS), cap = 100 - old * 45; if (g.time - e.lastHurt > 6) { if (home && e.energy > 25) d += 1.1; else if (e.energy > 60) d += 0.16; } if (d > 0 && e.hp >= cap) d = 0; e.hp = Math.min(e.hp + d * dt, Math.max(cap, 0) + 0.01); if (d < 0) { e.cause = e.energy <= 0 ? 'hunger' : e.heat < 9 ? 'cold' : 'heat'; e.lastBy = null; } else if (old > 0 && e.hp < 20) { e.cause = 'age'; e.lastBy = null; }
+  let d = 0; if (e.energy <= 0) d -= e.owner ? (e.hp > HUNGER_FLOOR ? 0.35 : 0) : 0.7; /* açlık oyuncuyu öldürmez: konup dinlenerek toparlanır */ if (e.heat > 43.5) d -= (e.heat - 43.5) * 1.6; if (e.heat < 9) d -= 0.35; const old = Math.max(0, e.age - LIFE_DAYS), cap = 100 - old * 45; if (g.time - e.lastHurt > 6) { if (home && e.energy > 25) d += 1.1; else if (e.energy > 60) d += 0.16; } if (d > 0 && e.hp >= cap) d = 0; e.hp = Math.min(e.hp + d * dt, Math.max(cap, 0) + 0.01); if (d < 0) { e.cause = e.energy <= 0 ? 'hunger' : e.heat < 9 ? 'cold' : 'heat'; e.lastBy = null; } else if (old > 0 && e.hp < 20) { e.cause = 'age'; e.lastBy = null; }
   // ---- yıpranma ve yaş ----
   if (fly) { e.wear = Math.min(1, e.wear + (dt * (fast ? 2 : 1) * (e.age < 15 ? 1.3 : 1) * (e.trait === 'wings' ? 0.75 : 1)) / 5900); e.travel(dt); } e.age += dt / BEE_DAY_S; e.dust = Math.max(0, e.dust - dt * 0.012);
   if (e.hp <= 0.011 && (d < 0 || old > 0)) { e.hp = 0; g.fall(e, null); return; }

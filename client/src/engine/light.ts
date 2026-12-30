@@ -13,7 +13,12 @@ float sunShadow(vec3 rel,vec3 n){int c=int(uSplit.w);for(int i=0;i<3;i++){if(i>=
 
 export const FOG = `
 vec3 fogColor(vec3 d){float s=pow(max(dot(d,uSunDir.xyz),0.),8.);return uFogCol.rgb+uSunCol.rgb*s*.09;}
-vec3 applyFog(vec3 c,vec3 rel){float l=length(rel);vec3 d=rel/max(l,1e-4);float h=max(uCam.y+rel.y*.5-uFogP.z,0.);float a=1.-exp(-pow(l*uFogP.x,1.35)*mix(.35,1.,exp(-h*uFogP.y)));return mix(c,fogColor(d),clamp(a,0.,uFogP.w));}`;
+/** Görev bölgesi: çayır, çiçek, taş ve ağaç birlikte yanıp söner, ortadan kenara halkalar yayılır. Renk eklenmez, karıştırılır: güneşli çimende de gölgede de aynı güçte okunur. */
+vec3 goalTint(vec3 c,vec3 rel){vec3 d=rel+uCam.xyz-uGoal.xyz;float r=length(d.xz),R=uGoal.w;if(r>R*1.3+2.)return c;float hi=smoothstep(R*1.2+16.,R*.6+5.,abs(d.y)),t=uCam.w,b=.5+.5*sin(t*4.2),w=R*.055+.35;
+ float ring=0.;for(int i=0;i<2;i++){float k=fract(t*.42+float(i)*.5);ring+=exp(-pow((r-k*R*1.08)/w,2.))*(1.-k*.75)*smoothstep(0.,.12,k);}
+ float fill=smoothstep(R*1.02,R*.8,r)*(.07+.30*b*b),edge=exp(-pow((r-R)/(w*.75),2.))*(.42+.5*b);float a=clamp(uGoalC.w*hi*(fill+ring*.55+edge),0.,.88),y=dot(c,vec3(.25,.6,.15));return mix(c,uGoalC.rgb*(.78/max(uEnvK.z,.12)+y*.9),a);}
+vec3 fogOnly(vec3 c,vec3 rel){float l=length(rel);vec3 d=rel/max(l,1e-4);float h=max(uCam.y+rel.y*.5-uFogP.z,0.);float a=1.-exp(-pow(l*uFogP.x,1.35)*mix(.35,1.,exp(-h*uFogP.y)));return mix(c,fogColor(d),clamp(a,0.,uFogP.w));}
+vec3 applyFog(vec3 c,vec3 rel){if(uGoalC.w>0.)c=goalTint(c,rel);return fogOnly(c,rel);}`;
 
 export const PBR = `
 #define PI 3.141592653589793

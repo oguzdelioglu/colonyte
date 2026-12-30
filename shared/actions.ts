@@ -9,6 +9,6 @@ export type Act = (typeof Act)[keyof typeof Act];
 export const ACT_NAMES = Object.keys(Act) as (keyof typeof Act)[];
 /** Bağlama göre "Kullan" (E) eylemleri. Sunucu seçer, istemci metnini gösterir. */
 export const Hint = {
-  none: 0, land: 1, nectar: 2, pollen: 3, water: 4, resin: 5, eat: 6, storeNectar: 7, storePollen: 8, clean: 9, feedLarva: 10, build: 11, ripen: 12, give: 13, ask: 14, rescue: 15, inspect: 16, propolis: 17, dance: 18, feedQueen: 19, groom: 20, prey: 21, feedNest: 22, secretion: 23, cool: 24, eatPollen: 25, cap: 26, emerge: 27, drinkSap: 28,
+  none: 0, land: 1, nectar: 2, pollen: 3, water: 4, resin: 5, eat: 6, storeNectar: 7, storePollen: 8, clean: 9, feedLarva: 10, build: 11, ripen: 12, give: 13, ask: 14, rescue: 15, inspect: 16, propolis: 17, dance: 18, feedQueen: 19, groom: 20, prey: 21, feedNest: 22, secretion: 23, cool: 24, eatPollen: 25, cap: 26, emerge: 27, drinkSap: 28, /** çiy yalayıp dinlenme: enerji bitince her yüzeyde */ rest: 29,
 } as const;
 export type Hint = (typeof Hint)[keyof typeof Hint];

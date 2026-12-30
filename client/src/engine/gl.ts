@@ -35,9 +35,9 @@ export function resetState() { active = null; texBound.length = 0; activeUnit = 
 export const HEAD = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DArray;precision highp sampler2DShadow;precision highp usampler2D;\n';
 
 /** Bütün programların paylaştığı kare verisi (std140). Kamera dünyanın merkezindedir; uCam gerçek konumdur. */
-export const FRAME = `layout(std140) uniform Frame{mat4 uView,uProj,uVP,uShadow[3];vec4 uCam,uSunDir,uSunCol,uRimDir,uRimCol,uFogCol,uFogP,uWind,uMisc,uSplit,uAmb,uEnvK;};\n`;
-const FRAME_FLOATS = 16 * 6 + 4 * 12;
-const FRAME_OFF = { uView: 0, uProj: 16, uVP: 32, uShadow: 48, uCam: 96, uSunDir: 100, uSunCol: 104, uRimDir: 108, uRimCol: 112, uFogCol: 116, uFogP: 120, uWind: 124, uMisc: 128, uSplit: 132, uAmb: 136, uEnvK: 140 } as const;
+export const FRAME = `layout(std140) uniform Frame{mat4 uView,uProj,uVP,uShadow[3];vec4 uCam,uSunDir,uSunCol,uRimDir,uRimCol,uFogCol,uFogP,uWind,uMisc,uSplit,uAmb,uEnvK,uGoal,uGoalC;};\n`;
+const FRAME_FLOATS = 16 * 6 + 4 * 14;
+const FRAME_OFF = { uView: 0, uProj: 16, uVP: 32, uShadow: 48, uCam: 96, uSunDir: 100, uSunCol: 104, uRimDir: 108, uRimCol: 112, uFogCol: 116, uFogP: 120, uWind: 124, uMisc: 128, uSplit: 132, uAmb: 136, uEnvK: 140, /** görev bölgesi: merkez ve yarıçap (0 yok) */ uGoal: 144, /** rengi ve gücü */ uGoalC: 148 } as const;
 export const frame = {
   data: new Float32Array(FRAME_FLOATS), buf: null as WebGLBuffer | null,
   set(k: keyof typeof FRAME_OFF, v: ArrayLike<number>, at = 0) { this.data.set(v, FRAME_OFF[k] + at); },
@@ -105,7 +105,7 @@ export function editTex(target: number, t: WebGLTexture) { if (activeUnit !== 15
 export interface Attr { data: ArrayBufferView | WebGLBuffer; size: number; type?: number; norm?: boolean; int?: boolean; div?: number; stride?: number; offset?: number }
 export interface Mesh { vao: WebGLVertexArrayObject; n: number; type: number; bufs: Record<number, WebGLBuffer> }
 let emptyVAO: WebGLVertexArrayObject;
-export function buffer(data: ArrayBufferView | number, usage = gl.STATIC_DRAW) { const b = gl.createBuffer()!; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, b); if (typeof data === 'number') gl.bufferData(gl.ARRAY_BUFFER, data, usage); else gl.bufferData(gl.ARRAY_BUFFER, data, usage); return b; }
+export function buffer(data: ArrayBufferView | number, usage: number = gl.STATIC_DRAW) { const b = gl.createBuffer()!; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, b); if (typeof data === 'number') gl.bufferData(gl.ARRAY_BUFFER, data, usage); else gl.bufferData(gl.ARRAY_BUFFER, data, usage); return b; }
 export function mesh(attrs: Record<number, Attr>, index?: ArrayLike<number> | WebGLBuffer, indexInfo?: { n: number; type: number }): Mesh {
   const bufs: Record<number, WebGLBuffer> = {};
   for (const k in attrs) { const a = attrs[k]!; bufs[k] = ArrayBuffer.isView(a.data) ? buffer(a.data) : a.data; }

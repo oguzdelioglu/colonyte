@@ -6,6 +6,8 @@ import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
 
 const dot3 = (e: Ent, x: number, y: number, z: number) => { const b = e.body; if (b.mode === Mode.fly) { const c = Math.cos(e.input.pitch), fx = -Math.sin(e.input.yaw) * c, fy = Math.sin(e.input.pitch), fz = -Math.cos(e.input.yaw) * c; return x * fx + y * fy + z * fz; } return x * b.hx + y * b.hy + z * b.hz; };
+/** Oyuncu vuruşlarına tanınan ek menzil: parmak ve ağ gecikmesi payı. */
+export const HAND = 0.9;
 export class Combat {
   g: Game; private lastAlarm = -99; alarms: { x: number; y: number; z: number; t: number }[] = [];
   constructor(g: Game) { this.g = g; }
@@ -13,14 +15,16 @@ export class Combat {
   step(e: Ent, dt: number) {
     const b = e.body; e.cool = Math.max(0, e.cool - dt); e.stun = Math.max(0, e.stun - dt); e.alarm = Math.max(0, e.alarm - dt); e.venom = Math.max(0, e.venom - dt * 0.35);
     if (b.mode === Mode.held) { this.held(e, dt); return; } if (b.mode === Mode.cling) { this.clinging(e, dt); return; } if (e.isHornet) this.ball(e, dt); if (!e.up || b.mode === Mode.cell || b.mode === Mode.dance) return;
-    const atk = e.pressed(Btn.attack), grab = e.held(Btn.guard);
+    const atk = e.pressed(Btn.attack) || (e.client !== null && e.cool <= 0 && e.held(Btn.attack) && this.foe(e) !== null), grab = e.held(Btn.guard); // oyuncu tuşu basılı tutunca hedef menzildeyken vuruş kendiliğinden sürer
     if (e.isHornet) { if (atk && e.cool <= 0) this.bite(e); if (e.pressed(Btn.guard) && !e.holding && e.prey <= 0) this.grab(e); else if (e.pressed(Btn.guard) && e.holding) this.drop(e, true); if (e.holding) this.carry(e, dt); }
     else if (e.isBee) { if (atk && e.cool <= 0) this.sting(e); if (e.holding) { this.haul(e); return; } if (e.pressed(Btn.guard) && !e.bot) { const o = this.target(e, 2.6, (q) => q.isBee && q.hp <= 0 && q.body.mode === Mode.down && !q.holder); if (o) { o.holder = e; e.holding = o; o.body.mode = Mode.held; e.setAct(Act.carry); return; } } if (grab) { const h = this.target(e, 3.2, (o) => o.isHornet && o.up); if (h && h.clingers.size < BALL.max) { this.cling(e, h); return; } if (b.mode === Mode.walk && (e.act === Act.none || e.act === Act.guard)) { e.setAct(Act.guard); this.g.count(e, 'guard', dt); if ((this.g.tick & 31) === 0) this.g.gain(e, 'guard', 0.12); } } else if (e.act === Act.guard && !e.bot) e.setAct(Act.none); }
   }
-  /** Öndeki en yakın uygun hedef; vuruş anı istemcinin gördüğü ana geri sarılır. */
+  /** Oyuncunun önünde, vurabileceği uzaklıkta düşman. */
+  private foe(e: Ent) { return e.isHornet ? (e.clingers.size ? e : this.target(e, 3, (q) => (q.isBee || q.kind === Kind.queen) && q.up)) : this.target(e, 2.9, (o) => (o.isHornet || o.kind === Kind.spider) && o.up); }
+  /** Öndeki en yakın uygun hedef; vuruş anı istemcinin gördüğü ana geri sarılır. Oyuncunun menzili ve açısı bottan geniştir. */
   private target(e: Ent, reach: number, ok: (o: Ent) => boolean): Ent | null {
-    const g = this.g, back = e.client ? Math.min(8, Math.round((e.client.rtt / 2 + 105) / 33.3)) : 0, b = e.body; let best: Ent | null = null, bs = 1e9;
-    for (const o of g.ents) { if (o === e || !ok(o)) continue; const p = back ? o.at(g.tick - back, g.tick) : [o.body.x, o.body.y, o.body.z] as const, x = p[0] - b.x, y = p[1] - b.y, z = p[2] - b.z, d = Math.sqrt(x * x + y * y + z * z); if (d > reach || (d > 1.2 && dot3(e, x, y, z) / d < -0.1)) continue; if (d < bs) { bs = d; best = o; } } return best;
+    const g = this.g, cone = e.client ? -0.4 : -0.1; if (e.client) reach += HAND; const back = e.client ? Math.min(8, Math.round((e.client.rtt / 2 + 105) / 33.3)) : 0, b = e.body; let best: Ent | null = null, bs = 1e9;
+    for (const o of g.ents) { if (o === e || !ok(o)) continue; const p = back ? o.at(g.tick - back, g.tick) : [o.body.x, o.body.y, o.body.z] as const, x = p[0] - b.x, y = p[1] - b.y, z = p[2] - b.z, d = Math.sqrt(x * x + y * y + z * z); if (d > reach || (d > 1.2 && dot3(e, x, y, z) / d < cone)) continue; if (d < bs) { bs = d; best = o; } } return best;
   }
   private sting(e: Ent) {
     const h = this.target(e, 2.9, (o) => (o.isHornet && o.up) || (o.kind === Kind.spider && o.up)); e.setAct(Act.sting, 0.62); e.cool = h ? 1.05 : 0.7; e.energy = Math.max(0, e.energy - 0.8); if (!h) return;
@@ -29,10 +33,10 @@ export class Combat {
   private bite(e: Ent) {
     e.setAct(Act.bite, 0.34); const n = e.clingers.size; e.cool = n >= BALL.ground ? 1.5 : 0.75;
     if (n) { const o = [...e.clingers][this.g.rng.int(n)]!; this.hurt(o, n >= BALL.ground ? 17 : 30, e, 'hornet'); if (o.body.mode === Mode.cling) { if (this.g.rng.chance(n >= BALL.ground ? 0.25 : 0.6)) this.release(o); } return; }
-    const o = this.target(e, 3, (q) => (q.isBee || q.kind === Kind.queen) && q.up); if (!o) return; const guard = o.act === Act.guard ? 0.6 : 1; this.hurt(o, 34 * guard * (0.95 + 0.08 * e.level('guard')), e, 'hornet'); o.body.vx += (o.body.x - e.body.x) * 9; o.body.vz += (o.body.z - e.body.z) * 9; this.g.gain(e, 'guard', 1.5); this.alarm(o.body.x, o.body.y, o.body.z, o);
+    const o = this.target(e, 3, (q) => (q.isBee || q.kind === Kind.queen) && q.up); if (!o) return; const guard = o.act === Act.guard ? 0.6 : 1; this.hurt(o, 34 * guard * (0.95 + 0.08 * e.level('guard')), e, 'hornet'); o.body.vx += (o.body.x - e.body.x) * 9; o.body.vz += (o.body.z - e.body.z) * 9; this.g.gain(e, 'guard', 1.5); this.g.count(e, 'bite', 1); this.alarm(o.body.x, o.body.y, o.body.z, o);
   }
   hurt(o: Ent, dmg: number, by: Ent | null, cause: string) {
-    if (!o.alive) return; o.hp -= dmg; o.lastHurt = this.g.time; o.cause = cause; o.lastBy = by; o.client?.event({ t: 'hurt', d: Math.round(dmg), c: cause, x: by?.body.x ?? o.body.x, z: by?.body.z ?? o.body.z }); by?.client?.event({ t: 'hit', id: o.id, d: Math.round(dmg) }); if (o.bot) o.bot.onHurt(by); if (o.hp <= 0) this.g.fall(o, by);
+    if (!o.alive) return; o.hp -= dmg; o.lastHurt = this.g.time; o.cause = cause; o.lastBy = by; const B = by?.body ?? o.body, r1 = (v: number) => Math.round(v * 10) / 10; o.client?.event({ t: 'hurt', d: Math.round(dmg), c: cause, x: r1(B.x), y: r1(B.y), z: r1(B.z), id: by?.id ?? 0 }); by?.client?.event({ t: 'hit', id: o.id, d: Math.round(dmg), hp: Math.max(0, Math.round((o.hp / (o.kind === Kind.spider ? 60 : o.kind === Kind.queen ? 260 : 100)) * 100)), end: o.hp <= 0 ? 1 : undefined }); if (o.bot) o.bot.onHurt(by); if (o.hp <= 0) this.g.fall(o, by);
   }
 
   // ---- yakalama ----
@@ -53,7 +57,7 @@ export class Combat {
   release(e: Ent) { const h = e.cling; if (!h) return; h.clingers.delete(e); e.cling = null; if (e.body.mode === Mode.cling) { e.body.nx = 0; e.body.ny = 1; e.body.nz = 0; e.body.vx = e.off[0]! * 25; e.body.vy = 12; e.body.vz = e.off[2]! * 25; e.body.mode = Mode.fly; e.body.air = 0; if (e.act === Act.shiver) e.setAct(Act.none); } }
   private clinging(e: Ent, dt: number) {
     const h = e.cling; e.clingT += dt; if (!h || h.gone || !h.alive || e.energy <= 1 || (e.pressed(Btn.up) && e.clingT > 0.5)) { this.release(e); return; } const b = e.body, t = h.body; b.x = t.x + e.off[0]!; b.y = t.y + e.off[1]!; b.z = t.z + e.off[2]!; const l = Math.hypot(...(e.off as [number, number, number])) || 1; b.nx = e.off[0]! / l; b.ny = e.off[1]! / l; b.nz = e.off[2]! / l; let hx = t.hx, hy = t.hy, hz = t.hz; const d = hx * b.nx + hy * b.ny + hz * b.nz; hx -= b.nx * d; hy -= b.ny * d; hz -= b.nz * d; const q = Math.hypot(hx, hy, hz); if (q > 0.1) { b.hx = hx / q; b.hy = hy / q; b.hz = hz / q; }
-    const hard = e.client !== null && e.held(Btn.warm); e.energy = Math.max(0, e.energy - dt * (hard ? 1.5 : 0.55)); e.heat += (Math.min(h.core, 43.4) - e.heat) * dt * 0.1; e.meter = Math.max(0, Math.min(1, (h.core - 33) / 13)); this.g.gain(e, 'guard', dt * (hard ? 0.8 : 0.35));
+    const hard = e.client !== null && e.held(Btn.warm); e.energy = Math.max(0, e.energy - dt * (hard ? 1.5 : 0.55)); e.heat += (Math.min(h.core, 43.4) - e.heat) * dt * 0.1; e.meter = Math.max(0, Math.min(1, (h.core - 33) / 13)); this.g.gain(e, 'guard', dt * (hard ? 0.8 : 0.35)); if (e.client) this.g.count(e, 'cling', dt * 0.4);
   }
   /** Topun içindeki eşek arısı ısınır. Yeterli arı yoksa ölümcül sıcaklığa ulaşamaz; titreyen oyuncular (R) yalnız ısınmayı hızlandırır. */
   private ball(h: Ent, dt: number) {

@@ -17,7 +17,7 @@ import { live } from './life.ts';
 import { Colony } from './colony.ts';
 import { Combat } from './combat.ts';
 import { Hazards } from './hazards.ts';
-import { firstDuty, nextDuty, progress, review, send } from './duty.ts';
+import { call, firstDuty, force, nextDuty, progress, reach, review, send, skip } from './duty.ts';
 import { cleanName } from './names.ts';
 import { Store, type Profile } from './persist.ts';
 
@@ -81,7 +81,7 @@ export class Game {
     if (e) { e.bot = null; e.orphan = 0; e.queue = []; e.prevBtn = e.lastBtn = 0; }
     else { e = this.spawn(kind); e.owner = { token, profile: p }; this.owned.set(token, e); this.enter(e, typeof m.with === 'string' ? m.with : ''); }
     e.name = p.name; e.client = c; c.ent = e; c.known.clear(); this.save(e); if (e.isBee) this.fill();
-    c.raw({ t: 'welcome', id: e.id, token, inv: p.meta.inv, protocol: PROTOCOL, digest: this.world.digest, tick: this.tick, now: this.now(), kind, yaw: this.viewYaw(e), lives: p.meta.lives }); c.raw(this.sky.message()); c.raw(this.hazards.state()); c.raw({ t: 'col', ...this.summary() }); c.bin(this.flora.all()); c.bin(this.colony.all()); if (e.duty) send(e); e.tellMe();
+    c.raw({ t: 'welcome', id: e.id, token, inv: p.meta.inv, protocol: PROTOCOL, digest: this.world.digest, tick: this.tick, now: this.now(), kind, yaw: this.viewYaw(e), lives: p.meta.lives }); c.raw(this.sky.message()); c.raw(this.hazards.state()); c.raw({ t: 'col', ...this.summary() }); c.bin(this.flora.all()); c.bin(this.colony.all()); if (e.duty) send(this, e); e.tellMe();
     if (p.meta.card) { c.raw({ t: 'missed', card: p.meta.card }); p.meta.card = null; }
   }
   private viewYaw(e: Ent) { const b = e.body; return b.mode === Mode.cell || b.tag === Surf.comb ? Math.asin(clamp(b.mode === Mode.cell ? b.hx : b.nx, -1, 1)) : Math.atan2(-b.hx, -b.hz); }
@@ -116,6 +116,7 @@ export class Game {
       case 'reborn': if (e && !e.alive && e.owner) { const p = e.owner.profile, tr = String(m.trait ?? ''); p.meta.trait = (TRAITS as readonly string[]).includes(tr) ? tr : ''; const token = e.owner.token; e.owner = null; e.client = null; c.ent = null; this.owned.delete(token); this.store.put(token, p); this.join(c, { token, name: p.name, kind: m.kind === 1 ? 1 : 0, lang: c.lang }); } break;
       case 'sig': if (e && e.up) { const k = Number(m.k), now = this.time; if (!(k >= 0 && k < SIGNALS.length) || now - c.sigAt < 1.2) return; c.sigAt = now; this.signal(e, SIGNALS[k]!, k); } break;
       case 'giveup': if (e && e.alive && e.hp <= 0) this.die(e, e.lastBy); break;
+      case 'skip': if (e && this.time - c.skipAt > 4 && skip(this, e)) c.skipAt = this.time; break;
       case 'help': if (e && e.alive && e.hp <= 0 && this.time - c.helpAt > 8) { c.helpAt = this.time; this.sos(e); this.aid(e); } break;
       case 'code': if (e?.owner && this.time - c.codeAt > 5) { c.codeAt = this.time; this.save(e); c.raw({ t: 'code', code: this.store.code(e.owner.token) }); } break;
       case 'recover': { if (Date.now() - c.recoverAt < 1500) return; c.recoverAt = Date.now(); const t = this.store.recover(String(m.code ?? '')); c.raw({ t: 'recovered', token: t }); if (!t) c.strikes += 3; break; }
@@ -129,7 +130,7 @@ export class Game {
     if (name === 'danger') this.combat.alarm(b.x, b.y, b.z, e); if (name === 'food' || name === 'come') { let n = 0; for (const o of this.near(b.x, b.y, b.z, 220)) if (o.bot?.role === 'forager' && n++ < 5) { o.bot.tip = name === 'food' && e.site ? e.site : { x: b.x, z: b.z, sp: e.site?.sp ?? 0, q: 5 }; o.bot.visits = 0; if (o.bot.state === 'go') o.bot.state = 'seek'; } }
   }
   /** Yalnız DEV=1 iken: testler için ışınlanma ve durum değiştirme. */
-  private dev(e: Ent, m: Record<string, any>) { if (m.tp) { Object.assign(e.body, { x: m.tp[0], y: m.tp[1], z: m.tp[2], vx: 0, vy: 0, vz: 0, mode: m.mode ?? Mode.fly, air: 1, swim: 0 }); } if (m.set) Object.assign(e, m.set); if (m.offset !== undefined) this.offset = Number(m.offset); if (m.wx !== undefined) this.sky.force = m.wx as string; if (m.cell !== undefined) this.stand(e, this.world.cell(Number(m.cell))); if (m.kill) { e.cause = m.kill; e.lastBy = null; this.die(e, null); } if (m.hurt) this.combat.hurt(e, m.hurt, null, 'hornet'); if (m.duty) nextDuty(this, e); if (m.hornet) { const h = this.spawnBot(Kind.hornet); Object.assign(h.body, { x: e.body.x + m.hornet[0], y: e.body.y + m.hornet[1], z: e.body.z + m.hornet[2], mode: Mode.fly, air: 1 }); if (m.still) h.bot!.role = 'idle'; } if (m.spray) { this.hazards.spray = { on: true, warn: this.time + 1, until: this.time + 60, day: this.sky.cal.dayIndex }; this.broadcast({ t: 'spray', on: 1, s: 1 }); } }
+  private dev(e: Ent, m: Record<string, any>) { if (m.tp) { Object.assign(e.body, { x: m.tp[0], y: m.tp[1], z: m.tp[2], vx: 0, vy: 0, vz: 0, mode: m.mode ?? Mode.fly, air: 1, swim: 0 }); } if (m.set) Object.assign(e, m.set); if (m.offset !== undefined) this.offset = Number(m.offset); if (m.wx !== undefined) this.sky.force = m.wx as string; if (m.cell !== undefined) this.stand(e, this.world.cell(Number(m.cell))); if (m.kill) { e.cause = m.kill; e.lastBy = null; this.die(e, null); } if (m.hurt) this.combat.hurt(e, m.hurt, null, 'hornet'); if (typeof m.duty === 'string') force(this, e, m.duty); else if (m.duty) nextDuty(this, e); if (m.hornet) { const h = this.spawnBot(Kind.hornet); Object.assign(h.body, { x: e.body.x + m.hornet[0], y: e.body.y + m.hornet[1], z: e.body.z + m.hornet[2], mode: Mode.fly, air: 1 }); if (m.still) h.bot!.role = 'idle'; if (m.chase) h.bot!.hunt(e, Number(m.chase)); } if (m.spray) { this.hazards.spray = { on: true, warn: this.time + 1, until: this.time + 60, day: this.sky.cal.dayIndex }; this.broadcast({ t: 'spray', on: 1, s: 1 }); } }
 
   // ---- çevre ----
   /** Yağmurdan korunaklı mı: ağaç tacının altı. */
@@ -150,7 +151,7 @@ export class Game {
     o.downT = o.owner ? DOWN_S : DOWN_BOT_S; o.setAct(Act.none); o.web = -1; o.prog = 0; if (!o.holder) o.body.mode = Mode.down; o.client?.event({ t: 'down', c: o.cause, s: o.downT }); if (o.owner) this.sos(o);
   }
   /** Yaralı oyuncunun yardım çağrısı: çevredeki arı oyunculara işaret düşer. */
-  private sos(o: Ent) { for (const c of this.clients) if (c.ent && c.ent !== o && c.ent.isBee && c.ent.dist2(o.body) < 500 * 500) c.event({ t: 'sos', id: o.id, by: o.name, x: Math.round(o.body.x), y: Math.round(o.body.y), z: Math.round(o.body.z) }); }
+  private sos(o: Ent) { for (const c of this.clients) if (c.ent && c.ent !== o && c.ent.isBee && c.ent.dist2(o.body) < 500 * 500) c.event({ t: 'sos', id: o.id, by: o.name, x: Math.round(o.body.x), y: Math.round(o.body.y), z: Math.round(o.body.z) }); for (const c of this.clients) if (c.ent && c.ent !== o && c.ent.dist2(o.body) < 500 * 500) call(this, c.ent, 'rescue', o, o.downT); }
   /** Yardım çağıran yaralı oyuncuya yakındaki iki bot arı gelir; uzakta yalnız kalan yalnızdır. */
   private aid(o: Ent, R = 700, n = 2) {
     const b = o.body, side = (x: Ent) => x.body.tag === b.tag && x.body.ref === b.ref && x.body.nx * b.nx > 0.5, L = this.ents.filter((x) => x.bot && x.isBee && !x.owner && x.up && !x.holder && !x.cling && x.hp > 40 && x.energy > 25 && x.bot.role !== 'idle' && x.bot.help !== o && x.dist2(b) < R * R && (o.inside < 0.5 || side(x))).sort((p, q) => p.dist2(b) - q.dist2(b)); let have = this.ents.filter((x) => x.bot?.help === o).length; const was = have; for (const x of L) if (have < n && !x.bot!.help) { x.bot!.rescue(o); have++; } if (have > was || !have) o.client?.event({ t: 'coming', n: have });
@@ -188,7 +189,7 @@ export class Game {
       }
       if (e.gone) continue; live(this, e, DT); if (!e.alive || e.gone) continue; if (b.mode === Mode.down && e.hp > 0 && e.kind <= Kind.queen) { this.world.nearest(b.x, b.y, b.z, hit); if (hit.d < MOVE[e.kind]!.stand + 0.35) b.mode = Mode.walk; }
       if (b.mode === Mode.cell) { const c = this.world.cell(e.cell); b.x = c[0]! + c[3]! * (CRADLE + 0.72 * clamp(e.work)); } if (e.kind <= Kind.hornet) { if ((this.tick + e.id) % 3 === 0) this.acts.resolve(e); this.acts.run(e, DT); }
-      e.actT += DT; if (e.actUntil > 0 && e.actT > e.actUntil) e.setAct(Act.none); const was = e.inside; e.inside = Math.max(this.world.inHive(b.x, b.y, b.z), this.world.inNest(b.x, b.y, b.z)); if (was > 0.3 && e.inside <= 0.3 && !e.bot) this.count(e, 'exit', 1); e.record(this.tick);
+      e.actT += DT; if (e.actUntil > 0 && e.actT > e.actUntil) e.setAct(Act.none); const was = e.inside; e.inside = Math.max(this.world.inHive(b.x, b.y, b.z), this.world.inNest(b.x, b.y, b.z)); if (was > 0.3 && e.inside <= 0.3 && !e.bot) this.count(e, 'exit', 1); if (e.client) reach(this, e); e.record(this.tick);
     }
     this.hazards.step(DT); if (S.changed || this.tick % 240 === 0) { S.changed = false; this.broadcast(S.message()); }
     if (this.tick % 10 === 0) { this.colony.step(1 / 3, { season: S.cal.season, night: S.night, rain: S.rain, air: S.temp }); this.nest.sugar = Math.max(0, Math.min(200, this.nest.sugar + 0.03 - this.nest.sugar * 0.0002)); if (this.clients.size) { const d = this.flora.delta(), q = this.colony.delta(); for (const c of this.clients) if (c.ent) { if (d) c.bin(d); if (q) c.bin(q); } } else { this.flora.delta(); this.colony.dirtySet.clear(); } }

@@ -19,6 +19,7 @@ vec3 xn(vec4 a,vec4 b,vec4 c,vec3 n){return vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c
 #define P_WING2 ${P + 5}
 #define P_BASKET ${P + 6}
 #define P_MISC ${P + 7}
+#define P_EXT ${P + 8}
 `;
 
 const GOLDEN_SHADOW_V = `out vec4 vG;void putShadow(vec3 w,vec3 n){vG=uShadow[0]*vec4(w+normalize(n)*.02,1.);}`;
@@ -65,11 +66,12 @@ float hv(vec3 p){return fract(sin(dot(floor(p),vec3(127.1,311.7,74.7)))*43758.54
 vec3 refl(vec3 V,vec3 N,float r){vec3 R=normalize(mix(reflect(-V,N),N,r*r));return envS(R,r)*uMat[vM].w;}
 void main(){float face=gl_FrontFacing?1.:-1.;vec3 N=normalize(vN);if(uDouble==1)N*=face;vec3 N0=N;vec4 M=uMat[vM];vec2 B=uBump[vM];vec3 alb=vC;float rough=M.x,coat=M.y,coatR=M.z;
 #ifndef GOLDEN
- vec4 pb=bt(P_BODY,vRow),pt=bt(P_TINT,vRow),pd=bt(P_DUST,vRow),pk=bt(P_BASKET,vRow),pm=bt(P_MISC,vRow);
+ vec4 pb=bt(P_BODY,vRow),pt=bt(P_TINT,vRow),pd=bt(P_DUST,vRow),pk=bt(P_BASKET,vRow),pm=bt(P_MISC,vRow),pe=bt(P_EXT,vRow);float blood=0.;
  if(vM==uPollenMat){alb=mix(alb,pk.yzw*(.30+1.0*vC.r),pk.x);}else{
   if(uFur.a>0.&&(vM==0||vM==3)){float fk=uFur.a*(.55+.75*hv(vL*31.));alb=mix(alb,uFur.rgb*(1.-.5*pb.z),fk*(vM==0?1.:.6));rough=mix(rough,.9,fk);coat*=1.-fk;}
   alb*=pt.rgb;alb=mix(alb,alb*.55+vec3(.004,.002,.001),pb.z*.6);
-  float dn=smoothstep(.55,.9,hv(vL*46.)+pd.w*.55-.25*step(.0,-pd.w+.01));alb=mix(alb,pd.rgb*.75,dn*pd.w*.8);rough=mix(rough,.95,dn*pd.w);}
+  float dn=smoothstep(.55,.9,hv(vL*46.)+pd.w*.55-.25*step(.0,-pd.w+.01));alb=mix(alb,pd.rgb*.75,dn*pd.w*.8);rough=mix(rough,.95,dn*pd.w);
+  if(pe.x>.02&&vM!=uPollenMat){/* yaralar: kabukta çatlak, çevresinde kehribar kan */vec3 h3=vL*vec3(5.2,7.,7.)+pm.z*3.7;float w1=sin(h3.x+1.7*sin(h3.y*1.3))*sin(h3.y+1.3*sin(h3.z*1.1))*sin(h3.z+1.9*sin(h3.x*.9))+.22*hv(vL*37.),cut=1.02-pe.x*.62;float gash=smoothstep(cut,cut+.05,w1);blood=smoothstep(cut-.22,cut-.02,w1)*(1.-gash*.6);alb=mix(alb,vec3(.30,.115,.012),blood*.8);alb=mix(alb,vec3(.03,.008,.004),gash);rough=mix(rough,.12,blood);coat=max(coat,blood);}}
  rough=mix(rough,.16,pb.w*.7);coat=mix(coat,1.,pb.w*.8);
 #endif
 #ifndef NOBUMP
@@ -87,8 +89,8 @@ void main(){float face=gl_FrontFacing?1.:-1.;vec3 N=normalize(vN);if(uDouble==1)
  spc+=refl(V,N,r)*tek+cok*isi;dif+=alb*(1.-(tek+cok))*isi;vec3 c=dif+spc;
  if(coat>0.){vec2 k=dfg(N0,V,rc);cl+=refl(V,N0,rc)*(.04*k.x+k.y);c=c*(1.-coat*fresnel(sat(dot(N0,V))))+cl*coat;}
 #ifndef GOLDEN
- c+=pt.w*vec3(1.6,.25,.08)*(.35+.65*pow(1.-sat(dot(N,V)),2.));c+=pm.y*vec3(1.5,.42,.06)*(.2+.8*pow(1.-sat(dot(N,V)),1.5));
- if(vIn<.5)c=applyFog(c,vP);
+ c+=pt.w*mix(vec3(1.7,.30,.10),vec3(2.2,1.5,.95),sat(pt.w-.55))*(.35+.65*pow(1.-sat(dot(N,V)),2.));if(pe.y>0.){float rk=pow(1.-sat(dot(N0,V)),2.2);c+=pe.y*mix(vec3(2.6,.20,.05),vec3(1.9,1.05,.20),pe.z)*(rk+.05)/max(uEnvK.z,.2);}c+=pm.y*vec3(1.5,.42,.06)*(.2+.8*pow(1.-sat(dot(N,V)),1.5));
+ if(vIn<.5)c=fogOnly(c,vP);
 #endif
  o=vec4(c,1.);}`;
 
@@ -147,7 +149,7 @@ void main(){vec3 T=normalize(vT),N=normalize(vN),V=-normalize(vP);
   c+=lc*vC*bk*2.2;}
  c*=.72+.56*vR;
 #ifndef GOLDEN
- if(vIn<.5)c=applyFog(c,vP);
+ if(vIn<.5)c=fogOnly(c,vP);
 #endif
  o=vec4(c,1.);}`;
 
@@ -214,7 +216,7 @@ void main(){vec3 t=texture(uWing,vec3(vU,float(vHind))).rgb;float mem=smoothstep
 #endif
  vec3 c=mc*am+sp*mem;float a=am;c=c*(1.-va)+(vc+sp*.35)*va;a=a*(1.-va)+va;
 #ifndef GOLDEN
- if(vIn<.5)c=applyFog(c,vP);
+ if(vIn<.5)c=fogOnly(c,vP);
 #endif
  o=vec4(c,a)*vA;}`;
 

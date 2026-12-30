@@ -4,6 +4,7 @@ import { BASKET, Btn, CROP, Kind } from '../shared/constants.ts';
 import { Act, Hint, Mode } from '../shared/actions.ts';
 import { FLOWERS, HIVE, POND, Surf } from '../shared/world.ts';
 import { Cell, neighbors } from '../shared/comb.ts';
+import { unique } from './duty.ts';
 import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
 
@@ -12,23 +13,25 @@ export const CROP_LV = 30, BASKET_LV = 20;
 /** Eylem → animasyon. */
 export const HINT_ACT: Record<number, number> = {
   [Hint.nectar]: Act.drink, [Hint.pollen]: Act.pollen, [Hint.water]: Act.drink, [Hint.resin]: Act.build, [Hint.eat]: Act.drink, [Hint.storeNectar]: Act.nurse, [Hint.storePollen]: Act.pack, [Hint.clean]: Act.clean, [Hint.feedLarva]: Act.nurse, [Hint.build]: Act.build,
-  [Hint.ripen]: Act.fan, [Hint.give]: Act.feed, [Hint.ask]: Act.feed, [Hint.rescue]: Act.feed, [Hint.propolis]: Act.build, [Hint.feedQueen]: Act.feed, [Hint.feedNest]: Act.nurse, [Hint.secretion]: Act.feed, [Hint.cool]: Act.nurse, [Hint.eatPollen]: Act.drink, [Hint.emerge]: Act.emerge, [Hint.drinkSap]: Act.drink,
+  [Hint.ripen]: Act.fan, [Hint.give]: Act.feed, [Hint.ask]: Act.feed, [Hint.rescue]: Act.feed, [Hint.propolis]: Act.build, [Hint.feedQueen]: Act.feed, [Hint.feedNest]: Act.nurse, [Hint.secretion]: Act.feed, [Hint.cool]: Act.nurse, [Hint.eatPollen]: Act.drink, [Hint.emerge]: Act.emerge, [Hint.drinkSap]: Act.drink, [Hint.groom]: Act.clean, [Hint.rest]: Act.drink,
 };
 /** Etkin görevin işi öne çıkar: aynı yerde birkaç iş varsa oyuncu görevdekini görür. */
-const DUTY_HINT: Record<string, number> = { ask: Hint.ask, clean: Hint.clean, feed: Hint.feedLarva, queen: Hint.feedQueen, build: Hint.build, honey: Hint.ripen, nectar: Hint.storeNectar, pollen: Hint.storePollen, water: Hint.cool };
+const DUTY_HINT: Record<string, number> = { ask: Hint.ask, clean: Hint.clean, feed: Hint.feedLarva, queen: Hint.feedQueen, build: Hint.build, honey: Hint.ripen, nectar: Hint.storeNectar, pollen: Hint.storePollen, water: Hint.cool, give: Hint.give, groom: Hint.groom };
+/** Dinlenerek ve su içerek varılabilen enerji. Tok karnına değil, eve ya da çiçeğe yetecek kadar. */
+export const REST = 45, SIP = 60;
 export class Acts {
   g: Game; private nb: number[] = [];
   constructor(g: Game) { this.g = g; }
 
   /** Arının bulunduğu yerde yapabileceği işi seçer (birkaç tikte bir). */
-  resolve(e: Ent) { const h = e.hint, r = e.hintRef; this.look(e); if (e.hint !== h || e.hintRef !== r) e.work = 0; }
+  resolve(e: Ent) { const h = e.hint, r = e.hintRef; if (e.energy < 14) e.weak = !e.bot && e.isBee; else if (e.energy >= 30) e.weak = false; this.look(e); if (!e.hint && !e.bot && e.body.mode === Mode.walk && e.energy < (h === Hint.rest ? REST - 0.5 : REST - 5)) this.set(e, Hint.rest, 0); if (e.hint !== h || e.hintRef !== r) e.work = 0; }
   private look(e: Ent) {
     const b = e.body, g = this.g, W = g.world; if (b.mode === Mode.cell) { this.set(e, Hint.emerge, 0); return; } e.hint = Hint.none; e.hintRef = 0; if (b.mode !== Mode.walk) return;
     if (e.isHornet) { this.hornet(e); return; } if (!e.isBee) return;
     if (b.tag === Surf.flower) { const s = FLOWERS[W.flowers[b.ref]!.sp]!; if (s.nectar && g.flora.nectar[b.ref]! > 0.03 && e.nectar + e.water < 1) this.set(e, Hint.nectar, b.ref); else if (s.pollen && g.flora.pollen[b.ref]! > 0.03 && e.pollen < 1 && e.resin <= 0) this.set(e, Hint.pollen, b.ref); if (e.hint) return; }
     if (this.social(e)) return; if (b.tag === Surf.comb) { this.comb(e); return; }
     if (e.resin > 0.08 && g.colony.gate < 0.98 && Math.hypot(b.x - HIVE.x, b.y - W.hiveY - HIVE.mouthY) < 13 && b.z > HIVE.z + 26 && b.z < HIVE.z + 90) { this.set(e, Hint.propolis, 0); return; }
-    if (this.atWater(e) && e.water + e.nectar < 0.98) { this.set(e, Hint.water, 0); return; }
+    if (this.atWater(e) && (e.water + e.nectar < 0.98 || (!e.bot && e.energy < REST))) { this.set(e, Hint.water, 0); return; }
     if (b.tag === Surf.wood && e.resin < 1 && e.pollen < 0.05) { const i = W.resins.findIndex((r) => (r.x - b.x) ** 2 + (r.y - b.y) ** 2 + (r.z - b.z) ** 2 < 36); if (i >= 0) this.set(e, Hint.resin, i); }
   }
   private set(e: Ent, h: number, ref: number) { e.hint = h; e.hintRef = ref & 65535; }
@@ -40,14 +43,14 @@ export class Acts {
     for (const o of this.g.near(b.x, b.y, b.z, 3.2)) {
       if (o === e || o.isHornet || o.body.mode === Mode.dead || o.kind > Kind.queen) continue; const x = o.body.x - b.x, y = o.body.y - b.y, z = o.body.z - b.z, d = Math.sqrt(x * x + y * y + z * z), f = d > 0.01 ? (x * b.hx + y * b.hy + z * b.hz) / d : 0; let s = 0, k = 0;
       if (o.body.mode === Mode.down) { s = 200 - d; k = Hint.rescue; } else if (d < 2.6 && f > 0.25 && o.body.mode === Mode.walk) {
-        if (o.kind === Kind.queen) { if (e.jelly > 0.15 && o.energy < 92) { s = 120; k = Hint.feedQueen; } } else if (e.nectar > 0.05 && o.energy < 55 && !o.bot) { s = 110 - d; k = Hint.give; } else if (e.energy < (e.duty?.k === 'ask' ? 96 : 70) && e.nectar < 0.05 && (o.bot ? o.inside > 0.5 : o.nectar > 0.1)) { s = 85 + (e.energy < 40 ? 20 : 0) - d; k = Hint.ask; } }
+        if (o.kind === Kind.queen) { if (e.jelly > 0.15 && o.energy < 92) { s = 120; k = Hint.feedQueen; } } else if (e.nectar > 0.05 && ((o.energy < 55 && !o.bot) || (e.duty?.k === 'give' && !!o.bot))) { s = 110 - d; k = Hint.give; } else if (e.duty?.k === 'groom' ? !e.duty.seen?.includes(o.id) : !e.bot && o.hp < 60 && o.inside > 0.5) { s = 112 - d; k = Hint.groom; } else if (e.energy < (e.duty?.k === 'ask' ? 96 : 70) && e.nectar < 0.05 && (o.bot ? o.inside > 0.5 : o.nectar > 0.1)) { s = 85 + (e.energy < 40 ? 20 : 0) - d; k = Hint.ask; } }
       if (s > bs) { bs = s; best = o; h = k; }
     }
     if (!best) return false; if (h === Hint.ask && bs < 100 && e.duty?.k !== 'ask' && e.body.tag === Surf.comb) { this.comb(e); if (e.hint && e.hint !== Hint.eat && e.hint !== Hint.ripen && e.hint !== Hint.eatPollen) return true; } this.set(e, h, best.id); return true;
   }
   /** Hücrenin bu arı için değeri ve yapılacak iş. */
   private value(e: Ent, i: number): [number, number] {
-    const C = this.g.colony, t = C.type(i), l = C.level(i), z = C.zone[i]!; let h = 0, s = 0; const put = (a: number, v: number) => { if (v > s) { s = v; h = a; } };
+    const C = this.g.colony, t = C.type(i), l = C.level(i), z = C.zone[i]!; let h = 0, s = 0; if (e.weak) return t === Cell.honey || t === Cell.nectar ? [Hint.eat, 100] : [0, 0]; const put = (a: number, v: number) => { if (v > s) { s = v; h = a; } };
     if (t === Cell.larva && l <= 11 && e.jelly >= 0.1) put(Hint.feedLarva, 60 + (11 - l) * 2); if (t === Cell.dirty) put(Hint.clean, 50); if (t === Cell.none && e.wax >= 0.05 && C.frontier(i)) put(Hint.build, 40 + l);
     if (e.nectar > 0.034) { if (t === Cell.nectar && l < 15) put(Hint.storeNectar, 75); else if (t === Cell.honey && l < 15) put(Hint.storeNectar, 76); else if (t === Cell.clean) put(Hint.storeNectar, 45 + Math.min(z, 1.5) * 18); }
     if (e.pollen > 0.05) { if (t === Cell.pollen && l < 15) put(Hint.storePollen, 78); else if (t === Cell.clean) put(Hint.storePollen, 56 - Math.abs(z - 0.85) * 20); }
@@ -67,9 +70,12 @@ export class Acts {
     const g = this.g, C = g.colony, F = g.flora, a = HINT_ACT[e.hint] ?? Act.clean, ref = e.hintRef; e.setAct(a); e.busy = a;
     /** Süreli iş: dolunca true. */ const timed = (sec: number, job: 'cleaner' | 'nurse' | 'builder' | 'guard' | 'forager') => { e.work += (dt * e.skill(job)) / sec; e.prog = Math.min(1, e.work); if (e.work < 1) return false; e.work = 0; return true; };
     switch (e.hint) {
-      case Hint.nectar: { const f = g.world.flowers[ref]!, got = F.sip(ref, Math.min(0.55 * dt * e.skill('forager'), (1 - e.nectar - e.water) * CROP * e.cap)); e.nectar += got / (CROP * e.cap); e.energy = Math.min(100, e.energy + got * 9); this.dust(e, ref, dt * 0.35); g.gain(e, 'forager', got * 1.2); if (got > 0) { if (e.lastFlower !== ref) { e.lastFlower = ref; g.count(e, 'flowers', 1); } e.site = { x: f.x, z: f.z, sp: f.sp, q: (e.site && e.site.sp === f.sp && Math.hypot(e.site.x - f.x, e.site.z - f.z) < 260 ? e.site.q : 0) + got }; g.count(e, 'sip', got); } e.prog = F.nectar[ref]!; if (got <= 1e-5) this.resolve(e); break; }
+      case Hint.nectar: { const f = g.world.flowers[ref]!, got = F.sip(ref, Math.min(0.55 * dt * e.skill('forager'), (1 - e.nectar - e.water) * CROP * e.cap)); e.nectar += got / (CROP * e.cap); e.energy = Math.min(100, e.energy + got * 9); this.dust(e, ref, dt * 0.35); g.gain(e, 'forager', got * 1.2); if (got > 0) { this.visit(e, ref); e.site = { x: f.x, z: f.z, sp: f.sp, q: (e.site && e.site.sp === f.sp && Math.hypot(e.site.x - f.x, e.site.z - f.z) < 260 ? e.site.q : 0) + got }; g.count(e, 'sip', got); } e.prog = F.nectar[ref]!; if (got <= 1e-5) this.resolve(e); break; }
       case Hint.pollen: { this.dust(e, ref, dt); e.prog = F.pollen[ref]!; if (F.pollen[ref]! < 0.03 || e.pollen >= 1) this.resolve(e); break; }
-      case Hint.water: e.water = Math.min(1 - e.nectar, e.water + dt * 0.24); e.heat -= dt * 0.35; e.prog = e.water; if (e.water + e.nectar >= 0.995) this.resolve(e); break;
+      case Hint.water: e.water = Math.min(1 - e.nectar, e.water + dt * 0.24); e.heat -= dt * 0.35; if (e.energy < SIP) e.energy = Math.min(SIP, e.energy + dt * 2.6); e.prog = Math.max(e.water, e.energy < SIP ? e.energy / SIP : 0); if (e.water + e.nectar >= 0.995 && e.energy >= REST) this.resolve(e); break;
+      // çiy yalayıp dinlenme: başta ağır, sürdükçe hızlanır; 0'dan uçacak güce 6, kovana yetecek güce 25 saniye
+      case Hint.rest: e.work = Math.min(1, e.work + dt / 5); e.energy = Math.min(REST, e.energy + dt * (0.9 + 0.9 * e.work)); if (e.hp < 40 && g.time - e.lastHurt > 3) e.hp += dt * 0.7; e.prog = e.energy / REST; if (e.energy >= REST) { g.count(e, 'rest', 1); this.resolve(e); } break;
+      case Hint.groom: { const o = g.byId.get(ref); if (!o || !o.up || o.dist2(e.body) > 12) { this.resolve(e); break; } if (o.bot) o.bot.pause(0.8, e); if (timed(2.6, 'cleaner')) { o.dust = 0; o.wet *= 0.3; o.hp = Math.min(100, o.hp + 14); o.client?.event({ t: 'groomed', by: e.name }); g.gain(e, 'cleaner', 1.6); unique(g, e, 'groom', o.id); this.resolve(e); } break; }
       case Hint.resin: e.resin = Math.min(1, e.resin + dt * 0.14 * e.skill('forager')); e.prog = e.resin; g.gain(e, 'forager', dt * 0.12); if (e.resin >= 1) this.resolve(e); break;
       case Hint.clean: if (timed(2.2, 'cleaner')) { if (C.clean(ref)) { g.gain(e, 'cleaner', 1); g.count(e, 'clean', 1); } this.resolve(e); } break;
       case Hint.feedLarva: if (timed(1.5, 'nurse')) { if (C.feed(ref)) { e.jelly = Math.max(0, e.jelly - 0.1); g.gain(e, 'nurse', 1.1); g.count(e, 'feed', 1); g.bond(e, ref); } this.resolve(e); } break;
@@ -81,7 +87,7 @@ export class Acts {
       case Hint.ripen: if (timed(3.6, 'builder')) { if (C.ripen(ref)) { g.gain(e, 'builder', 2); g.count(e, 'honey', 1); } this.resolve(e); } break;
       case Hint.cool: { const q = Math.min(e.water, dt * 0.35); e.water -= q; C.cool = Math.min(4, C.cool + q * 1.6); g.gain(e, 'forager', q * 6); g.count(e, 'water', q); e.prog = 1 - e.water; if (e.water <= 0.01) { e.water = 0; this.resolve(e); } break; }
       case Hint.propolis: { const q = Math.min(e.resin, dt * 0.22); e.resin -= q; C.gate = Math.min(1, C.gate + q * 0.16); g.gain(e, 'guard', q * 9); g.count(e, 'resin', q); e.prog = C.gate; if (e.resin <= 0.01) { e.resin = 0; this.resolve(e); } break; }
-      case Hint.give: { const o = g.byId.get(ref); if (!o || !o.up || o.dist2(e.body) > 12) { this.resolve(e); break; } const q = Math.min(e.nectar, dt * 0.11); e.nectar -= q; o.energy = Math.min(100, o.energy + q * 150); o.hp = Math.min(100, o.hp + dt * 4); g.gain(e, 'nurse', dt * 0.8); g.count(e, 'give', q); o.fedBy(e, dt); e.prog = o.energy / 100; if (o.energy > 97 || e.nectar <= 0.02) this.resolve(e); break; }
+      case Hint.give: { const o = g.byId.get(ref); if (!o || !o.up || o.dist2(e.body) > 12) { this.resolve(e); break; } const q = Math.min(e.nectar, dt * 0.11); e.nectar -= q; o.energy = Math.min(100, o.energy + q * 150); o.hp = Math.min(100, o.hp + dt * 4); g.gain(e, 'nurse', dt * 0.8); g.count(e, 'give', q); o.fedBy(e, dt); e.prog = o.energy / 100; if (o.bot) o.bot.pause(0.8, e); if ((o.energy > 97 && !(o.bot && e.duty?.k === 'give')) || e.nectar <= 0.02) this.resolve(e); break; }
       case Hint.ask: { const o = g.byId.get(ref); if (!o || !o.up || o.dist2(e.body) > 12) { this.resolve(e); break; } if (o.bot) { o.bot.pause(1.2, e); o.setAct(Act.feed); e.flow += dt * 1.9; if (e.flow >= 1) { e.flow -= 1; if (C.eat(1) < 1) { this.resolve(e); break; } e.energy = Math.min(100, e.energy + 11); e.hp = Math.min(100, e.hp + 2); g.count(e, 'ask', 1); } } else o.client?.notify('ask', e); e.prog = e.energy / 100; if (e.energy >= 97) this.resolve(e); break; }
       case Hint.rescue: { const o = g.byId.get(ref); if (!o || o.body.mode !== Mode.down) { this.resolve(e); break; } if (timed(4, 'nurse')) { g.revive(o, e); this.resolve(e); } break; }
       case Hint.feedQueen: { const o = g.byId.get(ref); if (!o) { this.resolve(e); break; } const q = Math.min(e.jelly, dt * 0.16); e.jelly -= q; o.energy = Math.min(100, o.energy + q * 90); g.gain(e, 'nurse', q * 9); g.count(e, 'queen', q); e.prog = o.energy / 100; if (o.energy > 98 || e.jelly < 0.05) this.resolve(e); break; }
@@ -91,6 +97,8 @@ export class Acts {
       case Hint.drinkSap: { const got = ref < g.world.flowers.length ? F.sip(ref, dt * 0.5) : dt * 0.28; e.energy = Math.min(100, e.energy + got * 9); g.count(e, 'sap', got * 9); e.prog = e.energy / 100; if (got < 1e-5 || e.energy >= 97) this.resolve(e); break; }
     }
   }
+  /** Yeni bir çiçeğe konuş: tozlaşma sayacı ve tadılan tür. */
+  private visit(e: Ent, ref: number) { if (e.lastFlower === ref) return; e.lastFlower = ref; this.g.count(e, 'flowers', 1); unique(this.g, e, 'taste', this.g.world.flowers[ref]!.sp); }
   /** Polen: tüylere tutunur, sepetlere taranır. Sepetin rengi çoğunluktaki türdür. */
-  private dust(e: Ent, id: number, dt: number) { if (e.pollen >= 1 || e.resin > 0) return; const sp = this.g.world.flowers[id]!.sp, got = this.g.flora.gather(id, Math.min(0.6 * dt * e.skill('forager'), (1 - e.pollen) * BASKET)); if (got <= 0) return; if (e.pollen < 0.06) e.pollenSp = sp; e.pollen += got / BASKET; e.dust = Math.min(1, e.dust + got * 0.4); this.g.gain(e, 'forager', got * 1.2); this.g.count(e, 'gather', got); }
+  private dust(e: Ent, id: number, dt: number) { if (e.pollen >= 1 || e.resin > 0) return; const sp = this.g.world.flowers[id]!.sp, got = this.g.flora.gather(id, Math.min(0.6 * dt * e.skill('forager'), (1 - e.pollen) * BASKET)); if (got <= 0) return; this.visit(e, id); if (e.pollen < 0.06) e.pollenSp = sp; e.pollen += got / BASKET; e.dust = Math.min(1, e.dust + got * 0.4); this.g.gain(e, 'forager', got * 1.2); this.g.count(e, 'gather', got); }
 }

@@ -4,10 +4,10 @@ import { checkPrograms, initGL, programs, stats } from './engine/gl.ts';
 import { detectQuality } from './engine/quality.ts';
 import { Crew } from './bee/crew.ts';
 import { World } from '../../shared/world.ts';
-import { Kind } from '../../shared/constants.ts';
 import { Mode } from '../../shared/actions.ts';
 import { Net } from './net/net.ts';
 import { GameClient } from './game/game.ts';
+import { buzz } from './game/haptics.ts';
 import { Session, type Card } from './game/session.ts';
 import { Sound } from './audio/engine.ts';
 import { Backdrop, meadowOnly } from './ui/backdrop.ts';
@@ -39,7 +39,7 @@ async function boot() {
   await pause(); world = new World(); menu.progress(0.82); await pause(); const G = (game = new GameClient(canvas, quality, crew, world, net)), end = new EndScreen(back, session); const I = G.input;
   if (q.has('day')) G.scene.force.day = Number(q.get('day')); if (q.has('season')) G.scene.force.season = Number(q.get('season'));
   if (auto === null) for (let i = 0; i < programs.length; i++) { programs[i]!.use(); if (i % 5 === 4) { menu.progress(0.84 + 0.15 * (i / programs.length)); await pause(); } }
-  const H = (hud = new Hud(G, session)), P = (pad = new TouchPad(I)); H.onCue = (n, v) => { sound.cue(n, v); if (n === 'hurt' || n === 'warn' || n === 'level') try { navigator.vibrate?.(n === 'hurt' ? 45 : 22); } catch { /* titreşim yok */ } };
+  const H = (hud = new Hud(G, session)), P = (pad = new TouchPad(I)); H.onCue = (n, v) => { sound.cue(n, v); buzz(n === 'end2' ? 'end' : n, v); }; G.onBeat = (k) => { sound.cue('beat', k); buzz('beat', k); }; H.onSkip = () => { sound.cue('tap'); net.send({ t: 'skip' }); };
   onSettings(() => { I.sens = settings.sens; I.invert = settings.invert; G.shakeOn = G.cam.lively = settings.shake; G.cam.reach = settings.dist; G.cam.wide = settings.fov; }); I.onZoom = (k) => change({ dist: k ? Math.min(DIST[1], Math.max(DIST[0], settings.dist * k)) : [0.75, 1, 1.5, 2.1].find((d) => d > settings.dist + 0.05) ?? 0.75 }); onLang(() => { document.documentElement.lang = lang; menu.build(); });
   const lockTip = h('div', 'tip sh', { style: 'bottom:auto;top:58%' }); H.root.append(lockTip); show(lockTip, false);
 
@@ -61,7 +61,7 @@ async function boot() {
   let giving = 0; I.onKey = (code, down) => {
     if (sheetOpen() || end.open || state !== 'play') return false; const s = net.self;
     if (code === 'KeyT') { if (down) { wheel.show(false); I.capture = (x, y) => wheel.move(x, y); } else { I.capture = null; wheel.release(); } return true; } if (!down) { if (code === 'KeyX') clearTimeout(giving); return false; }
-    if (/^Digit[1-6]$/.test(code)) { wheel.fire(Number(code[5]) - 1); wheel.hide(); I.capture = null; return true; } if (code === 'KeyQ') { G.visionOn = !G.visionOn; sound.cue('tap'); return true; } if (code === 'Tab') { H.toggleColony(); return true; } if (code === 'Escape' || code === 'KeyP') { if (wheel.open) { I.capture = null; wheel.hide(); } else stop(); return true; }
+    if (/^Digit[1-6]$/.test(code)) { wheel.fire(Number(code[5]) - 1); wheel.hide(); I.capture = null; return true; } if (code === 'KeyN') { H.onSkip(); return true; } if (code === 'KeyQ') { G.visionOn = !G.visionOn; sound.cue('tap'); return true; } if (code === 'Tab') { H.toggleColony(); return true; } if (code === 'Escape' || code === 'KeyP') { if (wheel.open) { I.capture = null; wheel.hide(); } else stop(); return true; }
     if (s && s.hp <= 0 && s.mode !== Mode.dead) { if (code === 'KeyE') { H.help(); return true; } if (code === 'KeyX') { giving = window.setTimeout(() => session.giveUp(), 900); return true; } } return false;
   };
   P.onPause = stop; P.onVision = () => { G.visionOn = !G.visionOn; sound.cue('tap'); }; P.onWheel = () => { if (wheel.open) wheel.hide(); else wheel.show(true); }; P.onColony = () => H.toggleColony();
@@ -72,7 +72,7 @@ async function boot() {
   function frame(dt: number, rawMs: number) {
     if (state === 'menu' || state === 'joining') { if (!sheetOpen() || dt < 0.05) back!.draw(dt); sound.update(dt, null); return; } if (!game) return; const G = game;
     G.frame(dt); if (rawMs && G.gov.tick(rawMs) === false && G.gov.strain === 7 && !settings.quality) save('strain', '1'); hud!.update(dt); sound.update(dt, G); if (covered > 0 && net.combReady && G.net.self && (covered -= dt) <= 0) cover(false);
-    const s = net.self; show(lockTip, live() && !I.touch && !I.locked && auto === null); if (!lockTip.hidden) text(lockTip, t('clickLook')); if (s && I.touch && playing()) { let foe = false, hurt = false; for (const [id, o] of net.remotes) { const p = G.seen(id); if (!p || p.mode === Mode.dead) continue; const d = Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z); if (d < 14 && o.net.kind !== s.kind && o.net.kind <= Kind.hornet) foe = true; if (d < 5 && p.mode === Mode.down) hurt = true; } pad!.update(s, foe, hurt, hud!.canLand, G.visionOn, hud!.lift, G.guide.duty?.k === 'warm'); }
+    const s = net.self; show(lockTip, live() && !I.touch && !I.locked && auto === null); if (!lockTip.hidden) text(lockTip, t('clickLook')); if (s && I.touch && playing()) { let hurt = false; for (const [id] of net.remotes) { const p = G.seen(id); if (p && p.mode === Mode.down && Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z) < 5) hurt = true; } pad!.update(s, G.assist.foe !== null, hurt, hud!.canLand, G.visionOn, hud!.lift, G.guide.duty?.k === 'warm'); }
   }
   back.draw(0.016); menu.setReady(); const again = session.again(); if (auto !== null) session.play(auto || 'Misafir', Number(q.get('kind') ?? 0)); else if (again !== null) { state = 'joining'; session.play(session.name, again); }
   Object.assign(window, { game: G, hud: H, session, sound, menu, end, back, step: (dt: number) => frame(dt, 0), stats, checkPrograms, bootMs: performance.now() - t0, ready: true });
