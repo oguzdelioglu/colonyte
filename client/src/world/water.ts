@@ -18,11 +18,37 @@ void main(){float t=uCam.w,dist=length(vP);vec3 V=-vP/dist;vec2 s=wave(vW,t)*mix
  if(uIce>.01){vec4 n=nz(vW*.012),m=nz(vW*.06);vec3 ic=mix(vec3(.34,.44,.50),vec3(.70,.76,.80),n.r*.6+smoothstep(.12,.0,m.b)*.5);vec3 ci=ic*(uSunCol.rgb*sh*max(L.y,0.)/PI+uAmb.rgb*1.2)+envAt(R,.25,0.)*F*.8;c=mix(c,ci,uIce);al=mix(al,1.,uIce);}
  if(uMisc.x>0.)c=mix(c,c*vec3(.7,.8,1.3),uMisc.x*.6);vec3 q=applyFog(c/max(al,.02),vP);o=vec4(q*al,al);}`;
 export class Water {
-  private p = new Program('water', VS, FS); private rip = new Float32Array(32); private k = 0; private bath: [number, number, number, number]; ice = 0;
-  constructor(world: World) { this.bath = world.birdbath; this.rip.fill(-99); for (let i = 0; i < 8; i++) this.rip[i * 4 + 3] = 0; }
-  ripple(x: number, z: number, t: number, s = 1) { this.rip.set([x, z, t % 3600, s], (this.k++ % 8) * 4); }
+  private p = new Program('water', VS, FS);
+  private rip = new Float32Array(32);
+  private k = 0;
+  private bath: [number, number, number, number];
+  ice = 0;
+  constructor(world: World) {
+    this.bath = world.birdbath;
+    this.rip.fill(-99);
+    for (let i = 0; i < 8; i++) this.rip[i * 4 + 3] = 0;
+  }
+  ripple(x: number, z: number, t: number, s = 1) {
+    this.rip.set([x, z, t % 3600, s], (this.k++ % 8) * 4);
+  }
   draw(cam: Camera, u: Record<string, UniVal>) {
-    const a = cam.seesWorld(POND.x, POND.level, POND.z, POND.r * 1.3), b = cam.seesWorld(this.bath[0], this.bath[1], this.bath[2], 30) && Math.hypot(cam.pos.x - this.bath[0], cam.pos.z - this.bath[2]) < 700; if (!a && !b) return;
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.CULL_FACE); this.p.set({ ...u, uRip: this.rip, uIce: this.ice }); if (a) { this.p.set({ uDisc: [POND.x, POND.level, POND.z, POND.r * 1.24], uDeep: 1 }); drawVerts(96 * 6 * 6); } if (b) { this.p.set({ uDisc: this.bath, uDeep: 0 }); drawVerts(96 * 6 * 6); } gl.disable(gl.BLEND);
+    const a = cam.seesWorld(POND.x, POND.level, POND.z, POND.r * 1.3),
+      b =
+        cam.seesWorld(this.bath[0], this.bath[1], this.bath[2], 30) &&
+        Math.hypot(cam.pos.x - this.bath[0], cam.pos.z - this.bath[2]) < 700;
+    if (!a && !b) return;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.CULL_FACE);
+    this.p.set({ ...u, uRip: this.rip, uIce: this.ice });
+    if (a) {
+      this.p.set({ uDisc: [POND.x, POND.level, POND.z, POND.r * 1.24], uDeep: 1 });
+      drawVerts(96 * 6 * 6);
+    }
+    if (b) {
+      this.p.set({ uDisc: this.bath, uDeep: 0 });
+      drawVerts(96 * 6 * 6);
+    }
+    gl.disable(gl.BLEND);
   }
 }

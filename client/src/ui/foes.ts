@@ -9,28 +9,174 @@ import { dist, t, type Key } from './i18n.ts';
 import { place, type Area } from './place.ts';
 import { settings } from './store.ts';
 
-export const FOE: Record<ThreatKind, [IconName, Key, number]> = { hornet: ['hornet', 'thHornet', 2.2], spider: ['web', 'thSpider', 1.6], frog: ['frog', 'thFrog', 5], bird: ['bird', 'thBird', 5], web: ['web', 'thWeb', 3], bee: ['sting', 'thBee', 1.1], queen: ['queen', 'thQueen', 1.4], crab: ['crab', 'thCrab', 1.2], mantis: ['mantis', 'thMantis', 3.4], dragonfly: ['dragonfly', 'thDragonfly', 2.4], lizard: ['lizard', 'thLizard', 3.2], moth: ['moth', 'thMoth', 1], ant: ['ant', 'thAnt', 0.9], grub: ['grub', 'thGrub', 1.1] };
+export const FOE: Record<ThreatKind, [IconName, Key, number]> = {
+  hornet: ['hornet', 'thHornet', 2.2],
+  spider: ['web', 'thSpider', 1.6],
+  frog: ['frog', 'thFrog', 5],
+  bird: ['bird', 'thBird', 5],
+  web: ['web', 'thWeb', 3],
+  bee: ['sting', 'thBee', 1.1],
+  queen: ['queen', 'thQueen', 1.4],
+  crab: ['crab', 'thCrab', 1.2],
+  mantis: ['mantis', 'thMantis', 3.4],
+  dragonfly: ['dragonfly', 'thDragonfly', 2.4],
+  lizard: ['lizard', 'thLizard', 3.2],
+  moth: ['moth', 'thMoth', 1],
+  ant: ['ant', 'thAnt', 0.9],
+  grub: ['grub', 'thGrub', 1.1],
+};
 const BIG = new Set<ThreatKind>(['hornet', 'bird', 'mantis', 'lizard', 'dragonfly']);
-interface Pin { el: HTMLElement; l: HTMLElement; far: HTMLElement; hb: HTMLElement; ar: HTMLElement; cls: string; seen: boolean }
-interface Num { el: HTMLElement; x: number; y: number; z: number; t: number; dx: number }
+interface Pin {
+  el: HTMLElement;
+  l: HTMLElement;
+  far: HTMLElement;
+  hb: HTMLElement;
+  ar: HTMLElement;
+  cls: string;
+  seen: boolean;
+}
+interface Num {
+  el: HTMLElement;
+  x: number;
+  y: number;
+  z: number;
+  t: number;
+  dx: number;
+}
 export class FoeMarks {
-  root = h('div', 'foes'); private g: GameClient; private pins = new Map<number, Pin>(); private nums: Num[] = []; private peril = h('i', 'peril'); /** son vurulan ve kalan canı: ağdaki değer gelene kadar */ private last = { id: 0, hp: 1, at: -9 }; private t = 0;
-  constructor(g: GameClient) { this.g = g; this.root.append(this.peril); }
-  clear() { for (const p of this.pins.values()) p.el.remove(); this.pins.clear(); for (const n of this.nums) n.el.remove(); this.nums = []; this.peril.style.opacity = '0'; }
-  hit(id: number, d: number, hp: number | undefined, end: boolean, crit = false) { const s = this.g.seen(id); if (hp !== undefined) this.last = { id, hp: hp / 100, at: this.t }; if (s) this.num(`${d}`, s.x, s.y + 0.8, s.z, crit ? 'crit' : end ? 'kill' : ''); }
-  num(m: string, x: number, y: number, z: number, cls = '') { if (!settings.nums) return; const el = h('b', `num ${cls}`, {}, m); this.root.append(el); this.nums.push({ el, x, y, z, t: 0, dx: (Math.random() - 0.5) * 40 }); if (this.nums.length > 12) this.nums.shift()!.el.remove(); }
-  private pin(id: number, q: Threat): Pin { let p = this.pins.get(id); if (!p) { const l = h('span', 'l sh'), far = h('span', 'fa sh'), hb = h('div', 'hb', {}, h('i')), ar = h('i', 'ar'), d = h('div', 'd'); d.innerHTML = `<svg class="h" viewBox="0 0 52 60" aria-hidden="true"><path class="f" d="${HEX}"/></svg>${svg(FOE[q.kind][0])}`; d.append(ar); p = { el: h('div', '', {}, h('div', '', {}, l, hb, d, far)), l, far, hb, ar, cls: '', seen: false }; this.pins.set(id, p); this.root.append(p.el); } p.seen = true; return p; }
-  update(dt: number, a: Area, hide: boolean) {
-    this.t += dt; const g = this.g, v = g.pred.view, T = g.threats, foe = g.assist.foe; for (const p of this.pins.values()) p.seen = false; let hornets = 0, small = 0, bees = 0;
-    if (!hide) for (const q of T.list) {
-      const lock = q.id === foe?.id, big = BIG.has(q.kind), near = q.id === T.aim?.id; if (q.kind === 'bee' ? ++bees > 5 && !lock : big ? ++hornets > 5 && !q.hot : ++small > 3 && !q.hot) continue; if (q.kind === 'bird' && !q.hot && q.d > 260) continue; if (q.kind === 'frog' && !q.hot && q.d > 90) continue;
-      const w = place(g, a, q.x, q.y + FOE[q.kind][2], q.z, near || q.hot || lock || (q.kind === 'hornet' && q.d < 170) || q.id === g.guide.step?.who); if (!w) continue; const p = this.pin(q.id, q), hp = this.last.id === q.id && this.t - this.last.at < 1.2 ? this.last.hp : q.hp, wide = q.hot || lock || q.d < 60, bar = hp >= 0 && (lock || hp < 0.995) && w.ang === null && q.d < 60;
-      const cls = `th ${q.kind}${near ? ' aim' : ''}${q.meek ? ' meek' : ''}${q.hot ? ' hot' : ''}${lock ? ' lock' : ''}${wide ? '' : ' far'}`; if (p.cls !== cls) { p.cls = cls; p.el.className = cls; } p.el.style.transform = `translate(${w.x.toFixed(1)}px,${w.y.toFixed(1)}px)`; show(p.ar, w.ang !== null); if (w.ang !== null) p.ar.style.transform = `rotate(${w.ang}rad)`; show(p.hb, bar); if (bar) p.hb.style.setProperty('--v', clamp(hp).toFixed(3));
-      const name = near ? t('stalking') : q.hot && q.kind !== 'crab' && q.kind !== 'ant' && !q.meek ? t('chasing') : q.bot || !q.name ? t(FOE[q.kind][1]) : q.name; text(p.l, name); show(p.l, wide && (q.kind !== 'bee' || lock)); text(p.far, q.d > 3 ? dist(q.d) : ''); show(p.far, q.kind !== 'bee' || lock);
+  root = h('div', 'foes');
+  private g: GameClient;
+  private pins = new Map<number, Pin>();
+  private nums: Num[] = [];
+  private peril = h('i', 'peril'); /** son vurulan ve kalan canı: ağdaki değer gelene kadar */
+  private last = { id: 0, hp: 1, at: -9 };
+  private t = 0;
+  constructor(g: GameClient) {
+    this.g = g;
+    this.root.append(this.peril);
+  }
+  clear() {
+    for (const p of this.pins.values()) p.el.remove();
+    this.pins.clear();
+    for (const n of this.nums) n.el.remove();
+    this.nums = [];
+    this.peril.style.opacity = '0';
+  }
+  hit(id: number, d: number, hp: number | undefined, end: boolean, crit = false) {
+    const s = this.g.seen(id);
+    if (hp !== undefined) this.last = { id, hp: hp / 100, at: this.t };
+    if (s) this.num(`${d}`, s.x, s.y + 0.8, s.z, crit ? 'crit' : end ? 'kill' : '');
+  }
+  num(m: string, x: number, y: number, z: number, cls = '') {
+    if (!settings.nums) return;
+    const el = h('b', `num ${cls}`, {}, m);
+    this.root.append(el);
+    this.nums.push({ el, x, y, z, t: 0, dx: (Math.random() - 0.5) * 40 });
+    if (this.nums.length > 12) this.nums.shift()!.el.remove();
+  }
+  private pin(id: number, q: Threat): Pin {
+    let p = this.pins.get(id);
+    if (!p) {
+      const l = h('span', 'l sh'),
+        far = h('span', 'fa sh'),
+        hb = h('div', 'hb', {}, h('i')),
+        ar = h('i', 'ar'),
+        d = h('div', 'd');
+      d.innerHTML = `<svg class="h" viewBox="0 0 52 60" aria-hidden="true"><path class="f" d="${HEX}"/></svg>${svg(FOE[q.kind][0])}`;
+      d.append(ar);
+      p = { el: h('div', '', {}, h('div', '', {}, l, hb, d, far)), l, far, hb, ar, cls: '', seen: false };
+      this.pins.set(id, p);
+      this.root.append(p.el);
     }
-    for (const [id, p] of this.pins) if (!p.seen) { p.el.remove(); this.pins.delete(id); }
+    p.seen = true;
+    return p;
+  }
+  update(dt: number, a: Area, hide: boolean) {
+    this.t += dt;
+    const g = this.g,
+      v = g.pred.view,
+      T = g.threats,
+      foe = g.assist.foe;
+    for (const p of this.pins.values()) p.seen = false;
+    let hornets = 0,
+      small = 0,
+      bees = 0;
+    if (!hide)
+      for (const q of T.list) {
+        const lock = q.id === foe?.id,
+          big = BIG.has(q.kind),
+          near = q.id === T.aim?.id;
+        if (q.kind === 'bee' ? ++bees > 5 && !lock : big ? ++hornets > 5 && !q.hot : ++small > 3 && !q.hot) continue;
+        if (q.kind === 'bird' && !q.hot && q.d > 260) continue;
+        if (q.kind === 'frog' && !q.hot && q.d > 90) continue;
+        const w = place(
+          g,
+          a,
+          q.x,
+          q.y + FOE[q.kind][2],
+          q.z,
+          near || q.hot || lock || (q.kind === 'hornet' && q.d < 170) || q.id === g.guide.step?.who,
+        );
+        if (!w) continue;
+        const p = this.pin(q.id, q),
+          hp = this.last.id === q.id && this.t - this.last.at < 1.2 ? this.last.hp : q.hp,
+          wide = q.hot || lock || q.d < 60,
+          bar = hp >= 0 && (lock || hp < 0.995) && w.ang === null && q.d < 60;
+        const cls = `th ${q.kind}${near ? ' aim' : ''}${q.meek ? ' meek' : ''}${q.hot ? ' hot' : ''}${lock ? ' lock' : ''}${wide ? '' : ' far'}`;
+        if (p.cls !== cls) {
+          p.cls = cls;
+          p.el.className = cls;
+        }
+        p.el.style.transform = `translate(${w.x.toFixed(1)}px,${w.y.toFixed(1)}px)`;
+        show(p.ar, w.ang !== null);
+        if (w.ang !== null) p.ar.style.transform = `rotate(${w.ang}rad)`;
+        show(p.hb, bar);
+        if (bar) p.hb.style.setProperty('--v', clamp(hp).toFixed(3));
+        const name = near
+          ? t('stalking')
+          : q.hot && q.kind !== 'crab' && q.kind !== 'ant' && !q.meek
+            ? t('chasing')
+            : q.bot || !q.name
+              ? t(FOE[q.kind][1])
+              : q.name;
+        text(p.l, name);
+        show(p.l, wide && (q.kind !== 'bee' || lock));
+        text(p.far, q.d > 3 ? dist(q.d) : '');
+        show(p.far, q.kind !== 'bee' || lock);
+      }
+    for (const [id, p] of this.pins)
+      if (!p.seen) {
+        p.el.remove();
+        this.pins.delete(id);
+      }
     // peşindekinin geldiği yönden ekranın kenarı kızarır
-    const W = hide ? null : T.worst, k = W ? (() => { const n = clamp(1 - W.d / (W.hot ? 300 : 120)); return n * (W.hot ? 0.9 : 0.42) * (W.hot ? 0.78 + 0.22 * Math.sin(this.t * 9) : 1); })() : 0; if (W && k > 0.01) { const b = bearing(W.x - v.x, W.z - v.z) + g.input.yaw; this.peril.style.transform = `translate(${(a.w / 2 + Math.sin(b) * a.w * 0.54).toFixed(0)}px,${(a.h / 2 - Math.cos(b) * a.h * 0.56).toFixed(0)}px)`; } this.peril.style.opacity = k.toFixed(3);
-    let j = 0; for (const n of this.nums) { n.t += dt; if (n.t > 0.95) { n.el.remove(); continue; } const q = g.project(n.x, n.y, n.z), u = n.t / 0.95; if (q) { n.el.style.transform = `translate(${(q[0] + n.dx * u).toFixed(1)}px,${(q[1] - 14 - 62 * (1 - (1 - u) ** 2)).toFixed(1)}px) scale(${(u < 0.14 ? 0.5 + u * 5 : 1.2 - 0.25 * u).toFixed(3)})`; n.el.style.opacity = clamp((1 - u) * 2.6).toFixed(2); } else n.el.style.opacity = '0'; this.nums[j++] = n; } this.nums.length = j;
+    const W = hide ? null : T.worst,
+      k = W
+        ? (() => {
+            const n = clamp(1 - W.d / (W.hot ? 300 : 120));
+            return n * (W.hot ? 0.9 : 0.42) * (W.hot ? 0.78 + 0.22 * Math.sin(this.t * 9) : 1);
+          })()
+        : 0;
+    if (W && k > 0.01) {
+      const b = bearing(W.x - v.x, W.z - v.z) + g.input.yaw;
+      this.peril.style.transform = `translate(${(a.w / 2 + Math.sin(b) * a.w * 0.54).toFixed(0)}px,${(a.h / 2 - Math.cos(b) * a.h * 0.56).toFixed(0)}px)`;
+    }
+    this.peril.style.opacity = k.toFixed(3);
+    let j = 0;
+    for (const n of this.nums) {
+      n.t += dt;
+      if (n.t > 0.95) {
+        n.el.remove();
+        continue;
+      }
+      const q = g.project(n.x, n.y, n.z),
+        u = n.t / 0.95;
+      if (q) {
+        n.el.style.transform = `translate(${(q[0] + n.dx * u).toFixed(1)}px,${(q[1] - 14 - 62 * (1 - (1 - u) ** 2)).toFixed(1)}px) scale(${(u < 0.14 ? 0.5 + u * 5 : 1.2 - 0.25 * u).toFixed(3)})`;
+        n.el.style.opacity = clamp((1 - u) * 2.6).toFixed(2);
+      } else n.el.style.opacity = '0';
+      this.nums[j++] = n;
+    }
+    this.nums.length = j;
   }
 }

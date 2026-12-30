@@ -14,7 +14,7 @@ on:
     types: [created]
   push:
     branches: [main]
-    paths: ['legal/registry.json', 'legal/config.json', 'CLA.md']
+    paths: ["legal/registry.json", "legal/config.json", "CLA.md"]
   workflow_dispatch:
 
 permissions: {}

@@ -1,25 +1,110 @@
-// "Birebir aynı arı" kanıtı: orijinal dosya ile yeni motoru aynı tarayıcıda çizip piksel farkını ölçer.
+// Guards the look of the bee: draws it with the game's engine and measures the pixel difference
+// against stored frames. The frames in ./reference show the design the bee was modelled on,
+// averaged 2x2 down to 960x540.
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'vite';
-import { mkdirSync } from 'node:fs';
-import { launch, collectErrors } from '../../scripts/browser.ts';
+import { collectErrors, launch } from '../../scripts/browser.ts';
 
-const TIMES = [0, 0.6, 1.2, 1.8], N = 8, SHUTTER = 0.016, MIN_PSNR = 45;
-const vite = await createServer({ configFile: 'vite.config.ts', server: { port: 5199, strictPort: true, host: '127.0.0.1' }, logLevel: 'error' }); await vite.listen();
-const b = await launch(); mkdirSync('.shots', { recursive: true }); let ok = true;
-try {
-  const orig = await b.newPage({ viewport: { width: 1920, height: 1080 } }), mine = await b.newPage({ viewport: { width: 1920, height: 1080 } }), errs = collectErrors(mine);
-  await orig.goto('file://' + process.cwd() + '/ari-saf-webgl.html#capture'); await orig.waitForFunction('window.ready===true', undefined, { timeout: 60000 });
-  await mine.goto('http://127.0.0.1:5199/studio.html?golden');
-  await mine.waitForFunction('window.ready===true', undefined, { timeout: 60000 }).catch(() => { throw new Error('stüdyo açılmadı:\n' + errs.join('\n')); });
-  console.log(await mine.evaluate('window.goldenInfo'));
-  const grab = (fn: string) => `(()=>{window.${fn}(T,${N},${SHUTTER});const c=document.getElementById('c'),g=c.getContext('webgl2'),p=new Uint8Array(1920*1080*4);g.bindFramebuffer(g.FRAMEBUFFER,null);g.readPixels(0,0,1920,1080,g.RGBA,g.UNSIGNED_BYTE,p);let s='';for(let i=0;i<p.length;i+=32768)s+=String.fromCharCode.apply(null,p.subarray(i,i+32768));return btoa(s);})()`;
-  for (const t of TIMES) {
-    const [A, B] = (await Promise.all([orig.evaluate(grab('beeDraw').replace('T', String(t))), mine.evaluate(grab('goldenDraw').replace('T', String(t)))])).map((s) => Buffer.from(s as string, 'base64')) as [Buffer, Buffer];
-    let se = 0, max = 0, diff = 0; for (let i = 0; i < A.length; i++) { if ((i & 3) === 3) continue; const d = Math.abs(A[i]! - B[i]!); se += d * d; if (d > max) max = d; if (d > 8) diff++; }
-    const mse = se / (A.length * 0.75), psnr = mse ? 10 * Math.log10((255 * 255) / mse) : Infinity; if (psnr < MIN_PSNR) ok = false;
-    console.log(`t=${t.toFixed(1)}  PSNR ${psnr.toFixed(2)} dB  en büyük fark ${max}  8 seviyeden farklı kanal: ${diff}`);
+const TIMES = [0, 0.6, 1.2, 1.8];
+const SAMPLES = 8;
+const SHUTTER_S = 0.016;
+const MIN_PSNR_DB = 45;
+const WIDTH = 1920;
+const HEIGHT = 1080;
+const PORT = 5199;
+
+interface Difference {
+  psnr: number;
+  max: number;
+  /** channels that differ by more than 8 levels */
+  visible: number;
+}
+
+/** Runs in the page: draws one frame, averages it 2x2 and compares it with the reference image. */
+const compareInPage = async ([time, samples, shutter, reference]: [
+  number,
+  number,
+  number,
+  string,
+]): Promise<Difference> => {
+  const draw = (window as unknown as { goldenDraw(t: number, n: number, s: number): void }).goldenDraw;
+  draw(time, samples, shutter);
+  const gl = (document.getElementById('c') as HTMLCanvasElement).getContext('webgl2')!;
+  const { width, height } = gl.canvas;
+  const pixels = new Uint8Array(width * height * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+
+  const image = new Image();
+  image.src = reference;
+  await image.decode();
+  const canvas = new OffscreenCanvas(image.width, image.height);
+  const context = canvas.getContext('2d')!;
+  context.drawImage(image, 0, 0);
+  const expected = context.getImageData(0, 0, image.width, image.height).data;
+
+  let squared = 0;
+  let max = 0;
+  let visible = 0;
+  for (let y = 0; y < image.height; y++) {
+    for (let x = 0; x < image.width; x++) {
+      const lower = ((height - 1 - 2 * y) * width + 2 * x) * 4;
+      const upper = lower - width * 4;
+      for (let channel = 0; channel < 3; channel++) {
+        const sum =
+          pixels[lower + channel]! +
+          pixels[lower + 4 + channel]! +
+          pixels[upper + channel]! +
+          pixels[upper + 4 + channel]!;
+        const difference = Math.abs(Math.round(sum / 4) - expected[(y * image.width + x) * 4 + channel]!);
+        squared += difference * difference;
+        max = Math.max(max, difference);
+        if (difference > 8) visible++;
+      }
+    }
   }
-  await mine.evaluate(`window.goldenDraw(0,32,${SHUTTER})`); await mine.screenshot({ path: '.shots/yeni-motor.png' }); await orig.evaluate(`window.beeDraw(0,32,${SHUTTER})`); await orig.screenshot({ path: '.shots/orijinal.png' });
-  if (errs.length) { console.log('konsol:', errs.join('\n')); ok = false; }
-} finally { await b.close(); await vite.close(); }
-console.log(ok ? `GEÇTİ (eşik ${MIN_PSNR} dB)` : 'KALDI'); process.exit(ok ? 0 : 1);
+  const mean = squared / (image.width * image.height * 3);
+  return { psnr: mean ? 10 * Math.log10((255 * 255) / mean) : Infinity, max, visible };
+};
+
+const vite = await createServer({
+  configFile: 'vite.config.ts',
+  server: { port: PORT, strictPort: true, host: '127.0.0.1' },
+  logLevel: 'error',
+});
+await vite.listen();
+const browser = await launch();
+let passed = true;
+try {
+  const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
+  const errors = collectErrors(page);
+  await page.goto(`http://127.0.0.1:${PORT}/studio.html?golden`);
+  await page.waitForFunction('window.ready===true', undefined, { timeout: 60_000 }).catch(() => {
+    throw new Error(`the studio did not open:\n${errors.join('\n')}`);
+  });
+  for (const time of TIMES) {
+    const file = readFileSync(new URL(`./reference/bee-${time.toFixed(1)}.png`, import.meta.url));
+    const reference = `data:image/png;base64,${file.toString('base64')}`;
+    const { psnr, max, visible } = await page.evaluate(compareInPage, [time, SAMPLES, SHUTTER_S, reference] as [
+      number,
+      number,
+      number,
+      string,
+    ]);
+    if (psnr < MIN_PSNR_DB) passed = false;
+    console.log(
+      `t=${time.toFixed(1)}  PSNR ${psnr.toFixed(2)} dB  largest difference ${max}  visibly different channels ${visible}`,
+    );
+  }
+  mkdirSync('.shots', { recursive: true });
+  await page.screenshot({ path: '.shots/golden.png' });
+  if (errors.length) {
+    console.log(`console:\n${errors.join('\n')}`);
+    passed = false;
+  }
+} finally {
+  await browser.close();
+  await vite.close();
+}
+console.log(passed ? `PASSED (threshold ${MIN_PSNR_DB} dB)` : 'FAILED');
+process.exit(passed ? 0 : 1);

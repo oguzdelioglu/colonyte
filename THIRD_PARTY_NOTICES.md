@@ -195,22 +195,22 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 The shaders use some widely published short formulas: noise and hash functions, the Smith-GGX light model, an approximation for environment light, and a tone curve. The source files do not record where each of them was taken from. Two are recognizable by their constants. The following attributions are from general knowledge and still have to be confirmed against the original publications:
 
-| Formula | Where | Probable origin |
-|---|---|---|
+| Formula                                                                | Where                                                                                   | Probable origin                                                 |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | Hash functions with the constants `.1031` and `33.33`, or `1597334673` | `client/src/bee/shaders.ts`, `client/src/engine/light.ts`, `client/src/world/common.ts` | "Hash without Sine", David Hoskins, published on Shadertoy, MIT |
-| Tone curve with the constants 2.51, 0.03, 2.43, 0.59, 0.14 | `client/src/bee/shaders.ts` | ACES approximation, Krzysztof Narkowicz |
+| Tone curve with the constants 2.51, 0.03, 2.43, 0.59, 0.14             | `client/src/bee/shaders.ts`                                                             | ACES approximation, Krzysztof Narkowicz                         |
 
 ## Development tools (not shipped)
 
 These packages are installed by `npm ci` for development and are not part of the published game. The full texts are in the packages themselves.
 
-| License | Packages |
-|---|---|
-| MIT | vite, rolldown and its platform packages, @rolldown/pluginutils, @oxc-project/types, @types/node, @types/ws, fdir, fsevents, nanoid, napi-windows-process-start-time, picomatch, postcss, tinyglobby, undici-types |
-| Apache-2.0 | typescript and its platform packages, playwright-core, detect-libc |
-| MPL-2.0 | lightningcss and its platform packages |
-| ISC | picocolors |
-| BSD-3-Clause | source-map-js |
+| License      | Packages                                                                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| MIT          | vite, rolldown and its platform packages, @rolldown/pluginutils, @oxc-project/types, @types/node, @types/ws, fdir, fsevents, nanoid, napi-windows-process-start-time, picomatch, postcss, tinyglobby, undici-types |
+| Apache-2.0   | typescript and its platform packages, playwright-core, detect-libc                                                                                                                                                 |
+| MPL-2.0      | lightningcss and its platform packages                                                                                                                                                                             |
+| ISC          | picocolors                                                                                                                                                                                                         |
+| BSD-3-Clause | source-map-js                                                                                                                                                                                                      |
 
 The server runs on Node.js (MIT and other licenses, see the Node.js distribution) in the official Node.js container image based on Alpine Linux. Browser tests use an installed Google Chrome. Neither is part of this repository.
 

@@ -39,6 +39,8 @@ float vnoise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(
 float fbm3(vec3 p){return .5*vnoise3(p)+.25*vnoise3(p*2.03+3.1)+.125*vnoise3(p*4.1+7.7)+.0625*vnoise3(p*8.3+1.3);}`;
 
 /** Oyun içi ortam ışığı: gökyüzü atlası + kovan içi amber atlas. */
-export const ENV = ATLAS + `
+export const ENV =
+  ATLAS +
+  `
 uniform sampler2D uEnv,uEnvHive;
 vec3 envAt(vec3 d,float r,float inside){return inside>.5?envRead(uEnvHive,d,r)*uEnvK.y:envRead(uEnv,d,r)*uEnvK.x;}`;

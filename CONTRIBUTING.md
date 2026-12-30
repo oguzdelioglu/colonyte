@@ -9,11 +9,11 @@ Opening a pull request does not transfer any rights.
 
 ## Ways to help
 
-| | Signature needed? |
-|---|---|
-| Report a bug or propose a feature in an [issue](../../issues) | no |
-| Test a pull request, review code, answer questions | no |
-| Report a security problem ([SECURITY.md](SECURITY.md), privately) | no |
+|                                                                                    | Signature needed?   |
+| ---------------------------------------------------------------------------------- | ------------------- |
+| Report a bug or propose a feature in an [issue](../../issues)                      | no                  |
+| Test a pull request, review code, answer questions                                 | no                  |
+| Report a security problem ([SECURITY.md](SECURITY.md), privately)                  | no                  |
 | Code, shaders, balance values, translations, documentation, tests, original assets | yes, before merging |
 
 Please do not paste code, texts or images into issues with the expectation that they will be used. Send them as a pull request, so that the rights are clear.
@@ -64,19 +64,19 @@ npm run build
 
 If you changed something that players see or feel, also run the matching browser test. These tests need an installed Google Chrome. They run without a window and without sound.
 
-| Command | Checks |
-|---|---|
-| `npm run e2e` | the complete game in the browser |
-| `npm run e2e:net` | connection problems and reconnecting |
-| `npm run e2e:camera` | camera |
-| `npm run e2e:duties` | duties and their markers |
-| `npm run e2e:loop` | hunting, evading, traits, events and long trips, played with real keys |
-| `npm run e2e:guide` | game guide and menu links (run `npm run build` first) |
-| `npm run e2e:settings` | every settings tab, live effect and key rebinding |
-| `npm run e2e:solid` | collisions match the visible surfaces |
-| `npm run e2e:audio` | sound (measured, not audible) |
-| `npm run golden` | the original bee still looks the same |
-| `npm run load` | server load with 80 simulated players |
+| Command                | Checks                                                                 |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `npm run e2e`          | the complete game in the browser                                       |
+| `npm run e2e:net`      | connection problems and reconnecting                                   |
+| `npm run e2e:camera`   | camera                                                                 |
+| `npm run e2e:duties`   | duties and their markers                                               |
+| `npm run e2e:loop`     | hunting, evading, traits, events and long trips, played with real keys |
+| `npm run e2e:guide`    | game guide and menu links (run `npm run build` first)                  |
+| `npm run e2e:settings` | every settings tab, live effect and key rebinding                      |
+| `npm run e2e:solid`    | collisions match the visible surfaces                                  |
+| `npm run e2e:audio`    | sound (measured, not audible)                                          |
+| `npm run golden`       | the original bee still looks the same                                  |
+| `npm run load`         | server load with 80 simulated players                                  |
 
 ### 4. Open the pull request and go through review
 

@@ -39,24 +39,159 @@ void main(){clearView(vP);vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=-n
  if(uMisc.x>0.){vec3 b=vPart<1.5?mix(vec3(.10,.05,.16),vec3(.62,.72,1.5),vUv)*(dot(c,vec3(.33))*1.3+.1):vec3(dot(c,vec3(.3,.6,.1)))*vec3(.5,.6,.42);b+=vec3(.95,.75,.10)*vNec*(vPart>.5&&vPart<1.5?1.5:.22*(1.-vUv))*step(vPart,1.5);c=mix(c,b,uMisc.x*.9);}
  o=vec4(applyFog(c,vP),1.);}`;
 
-interface FLod { m: Mesh; ids: Int32Array; n: number; buf: WebGLBuffer }
+interface FLod {
+  m: Mesh;
+  ids: Int32Array;
+  n: number;
+  buf: WebGLBuffer;
+}
 export class Flowers {
-  private p = new Program('flower', VS, FS); private dp = new Program('flower-depth', VS, 'void main(){}', '#define DEPTH\n'); private tex: WebGLTexture; private st: WebGLTexture; private state: Uint8Array; private lods: FLod[][] = []; private world: World; private counts: number[] = []; private px = 0.001; private stT = 0; dirty = true; private season = -9; q: Quality;
+  private p = new Program('flower', VS, FS);
+  private dp = new Program('flower-depth', VS, 'void main(){}', '#define DEPTH\n');
+  private tex: WebGLTexture;
+  private st: WebGLTexture;
+  private state: Uint8Array;
+  private lods: FLod[][] = [];
+  private world: World;
+  private counts: number[] = [];
+  private px = 0.001;
+  private stT = 0;
+  dirty = true;
+  private season = -9;
+  q: Quality;
   constructor(world: World, q: Quality) {
-    this.world = world; this.q = q; const N = world.flowers.length, d = new Float32Array(N * 12); this.state = new Uint8Array(N * 4); world.flowers.forEach((f, i) => { d.set([f.bx, f.by, f.bz, f.sp, f.x, f.y, f.z, f.r, f.nx, f.ny, f.nz, f.seed], i * 12); this.state[i * 4] = 255; this.state[i * 4 + 1] = 255; this.counts[f.sp] = (this.counts[f.sp] ?? 0) + 1; });
-    this.tex = texture(3, N, d, { fmt: gl.RGBA32F, filter: 'nearest' }); this.st = texture(1, N, this.state, { filter: 'nearest' });
-    FLOWERS.forEach((_s, sp) => { const c = this.counts[sp] ?? 0; this.lods.push([0, 1, 2].map((l) => { const g = flowerMesh(sp, l), buf = gl.createBuffer()!; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, c * 4, gl.DYNAMIC_DRAW); return { buf, n: 0, ids: new Int32Array(c), m: mesh({ 0: { data: g.pos, size: 3 }, 1: { data: g.nrm, size: 4, norm: true }, 2: { data: g.col, size: 4, norm: true }, 3: { data: g.par, size: 4 }, 7: { data: buf, size: 1, type: gl.INT, int: true, div: 1 } }, g.ix) }; })); });
+    this.world = world;
+    this.q = q;
+    const N = world.flowers.length,
+      d = new Float32Array(N * 12);
+    this.state = new Uint8Array(N * 4);
+    world.flowers.forEach((f, i) => {
+      d.set([f.bx, f.by, f.bz, f.sp, f.x, f.y, f.z, f.r, f.nx, f.ny, f.nz, f.seed], i * 12);
+      this.state[i * 4] = 255;
+      this.state[i * 4 + 1] = 255;
+      this.counts[f.sp] = (this.counts[f.sp] ?? 0) + 1;
+    });
+    this.tex = texture(3, N, d, { fmt: gl.RGBA32F, filter: 'nearest' });
+    this.st = texture(1, N, this.state, { filter: 'nearest' });
+    FLOWERS.forEach((_s, sp) => {
+      const c = this.counts[sp] ?? 0;
+      this.lods.push(
+        [0, 1, 2].map((l) => {
+          const g = flowerMesh(sp, l),
+            buf = gl.createBuffer()!;
+          gl.bindVertexArray(null);
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, c * 4, gl.DYNAMIC_DRAW);
+          return {
+            buf,
+            n: 0,
+            ids: new Int32Array(c),
+            m: mesh(
+              {
+                0: { data: g.pos, size: 3 },
+                1: { data: g.nrm, size: 4, norm: true },
+                2: { data: g.col, size: 4, norm: true },
+                3: { data: g.par, size: 4 },
+                7: { data: buf, size: 1, type: gl.INT, int: true, div: 1 },
+              },
+              g.ix,
+            ),
+          };
+        }),
+      );
+    });
   }
   /** Sunucudan gelen bayt: alt 4 bit nektar, üst 4 bit polen. */
-  sync(bytes: Uint8Array | null, season: number, dt: number) { this.stT -= dt; if (this.stT > 0 || (!this.dirty && Math.abs(season - this.season) < 0.004)) return; this.stT = 0.25; this.dirty = false; this.season = season; const s = this.state; for (const f of this.world.flowers) { const i = f.id * 4, b = bytes?.[f.id] ?? 255; s[i] = (b & 15) * 17; s[i + 1] = (b >> 4) * 17; s[i + 2] = Math.round(255 * bloomAt(FLOWERS[f.sp]!.bloom, clamp(season + (f.seed - 0.5) * 0.14, 0, 3.999))); } updateTexture(this.st, 0, 0, 1, this.world.flowers.length, s, gl.RGBA8); }
-  /** Çiçeğin görsel salınımı: üstündeki arılar da birlikte kayar. */
-  sway(id: number, time: number, wind: ArrayLike<number>, o: number[]) { if (!this.world.flowers[id]) { o[0] = o[1] = 0; return; } const f = this.world.flowers[id]!, k = FLOWERS[f.sp]!.sway * (f.y - f.by) * SWAY; swayAt(f.bx, f.bz, time % 3600, wind[0]!, wind[2]!, o); o[0]! *= k; o[1]! *= k; }
-  select(cam: Camera, h: number) {
-    const k = h / (2 * Math.tan(cam.fov / 2)), near = this.q.heroLod > 1 ? 1.7 : 1; /* zayıf cihazda ayrıntılı ağ yalnız konulan çiçekte */ this.px = 1 / k; for (const a of this.lods) for (const l of a) l.n = 0; const c = cam.pos;
-    for (const f of this.world.flowers) { const x = f.x - c.x, y = f.y - c.y, z = f.z - c.z, d = Math.sqrt(x * x + y * y + z * z); if (d > 1700 && f.sp !== F.sunflower) continue; if ((f.r * k) / d < 0.9) continue; const hh = f.y - f.by; if (!cam.sees(x, y - hh * 0.5, z, hh * 0.62 + f.r * (f.sp === F.lavender ? 6 : 1.2)) && d > 40) continue; const px = (f.r * k) / Math.max(d, 0.5), l = this.lods[f.sp]![px > (f.sp === F.sunflower ? 90 : 34) * near ? 0 : px > 8 ? 1 : 2]!; l.ids[l.n++] = f.id; }
-    for (const a of this.lods) for (const l of a) if (l.n) { gl.bindBuffer(gl.ARRAY_BUFFER, l.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, l.ids, 0, l.n); }
+  sync(bytes: Uint8Array | null, season: number, dt: number) {
+    this.stT -= dt;
+    if (this.stT > 0 || (!this.dirty && Math.abs(season - this.season) < 0.004)) return;
+    this.stT = 0.25;
+    this.dirty = false;
+    this.season = season;
+    const s = this.state;
+    for (const f of this.world.flowers) {
+      const i = f.id * 4,
+        b = bytes?.[f.id] ?? 255;
+      s[i] = (b & 15) * 17;
+      s[i + 1] = (b >> 4) * 17;
+      s[i + 2] = Math.round(255 * bloomAt(FLOWERS[f.sp]!.bloom, clamp(season + (f.seed - 0.5) * 0.14, 0, 3.999)));
+    }
+    updateTexture(this.st, 0, 0, 1, this.world.flowers.length, s, gl.RGBA8);
   }
-  private each(p: Program, from: number, only = -1) { this.lods.forEach((a, sp) => { if (only >= 0 && sp !== only) return; const s = FLOWERS[sp]!; a.forEach((l, i) => { if (!l.n || i > from) return; p.set({ uSp: [s.sway, sp === F.sunflower ? 1 : 0, sp === F.lavender ? 1 : 0, sp === F.sunflower ? 0.56 : sp === F.daisy ? s.dome * 0.8 : 0] }); drawMesh(l.m, l.n); }); }); }
-  draw(u: Record<string, UniVal>, focus: number[]) { gl.disable(gl.CULL_FACE); this.p.set({ ...u, uFocus: focus, uFl: this.tex, uFs: this.st, uPx: this.px }); this.each(this.p, 2); }
-  shadow(light: ArrayLike<number>, i: number, u: Record<string, UniVal>) { gl.disable(gl.CULL_FACE); this.dp.set({ uFl: this.tex, uFs: this.st, uPx: this.px, uLight: light, uNoise: u.uNoise, uSea: u.uSea, uHeight: u.uHeight, uBiome: u.uBiome }); if (i === 2) this.each(this.dp, 2, F.sunflower); else this.each(this.dp, i === 0 ? 0 : 1); }
+  /** Çiçeğin görsel salınımı: üstündeki arılar da birlikte kayar. */
+  sway(id: number, time: number, wind: ArrayLike<number>, o: number[]) {
+    if (!this.world.flowers[id]) {
+      o[0] = o[1] = 0;
+      return;
+    }
+    const f = this.world.flowers[id]!,
+      k = FLOWERS[f.sp]!.sway * (f.y - f.by) * SWAY;
+    swayAt(f.bx, f.bz, time % 3600, wind[0]!, wind[2]!, o);
+    o[0]! *= k;
+    o[1]! *= k;
+  }
+  select(cam: Camera, h: number) {
+    const k = h / (2 * Math.tan(cam.fov / 2)),
+      near = this.q.heroLod > 1 ? 1.7 : 1; /* zayıf cihazda ayrıntılı ağ yalnız konulan çiçekte */
+    this.px = 1 / k;
+    for (const a of this.lods) for (const l of a) l.n = 0;
+    const c = cam.pos;
+    for (const f of this.world.flowers) {
+      const x = f.x - c.x,
+        y = f.y - c.y,
+        z = f.z - c.z,
+        d = Math.sqrt(x * x + y * y + z * z);
+      if (d > 1700 && f.sp !== F.sunflower) continue;
+      if ((f.r * k) / d < 0.9) continue;
+      const hh = f.y - f.by;
+      if (!cam.sees(x, y - hh * 0.5, z, hh * 0.62 + f.r * (f.sp === F.lavender ? 6 : 1.2)) && d > 40) continue;
+      const px = (f.r * k) / Math.max(d, 0.5),
+        l = this.lods[f.sp]![px > (f.sp === F.sunflower ? 90 : 34) * near ? 0 : px > 8 ? 1 : 2]!;
+      l.ids[l.n++] = f.id;
+    }
+    for (const a of this.lods)
+      for (const l of a)
+        if (l.n) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, l.buf);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, l.ids, 0, l.n);
+        }
+  }
+  private each(p: Program, from: number, only = -1) {
+    this.lods.forEach((a, sp) => {
+      if (only >= 0 && sp !== only) return;
+      const s = FLOWERS[sp]!;
+      a.forEach((l, i) => {
+        if (!l.n || i > from) return;
+        p.set({
+          uSp: [
+            s.sway,
+            sp === F.sunflower ? 1 : 0,
+            sp === F.lavender ? 1 : 0,
+            sp === F.sunflower ? 0.56 : sp === F.daisy ? s.dome * 0.8 : 0,
+          ],
+        });
+        drawMesh(l.m, l.n);
+      });
+    });
+  }
+  draw(u: Record<string, UniVal>, focus: number[]) {
+    gl.disable(gl.CULL_FACE);
+    this.p.set({ ...u, uFocus: focus, uFl: this.tex, uFs: this.st, uPx: this.px });
+    this.each(this.p, 2);
+  }
+  shadow(light: ArrayLike<number>, i: number, u: Record<string, UniVal>) {
+    gl.disable(gl.CULL_FACE);
+    this.dp.set({
+      uFl: this.tex,
+      uFs: this.st,
+      uPx: this.px,
+      uLight: light,
+      uNoise: u.uNoise,
+      uSea: u.uSea,
+      uHeight: u.uHeight,
+      uBiome: u.uBiome,
+    });
+    if (i === 2) this.each(this.dp, 2, F.sunflower);
+    else this.each(this.dp, i === 0 ? 0 : 1);
+  }
 }

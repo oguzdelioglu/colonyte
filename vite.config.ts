@@ -23,6 +23,13 @@ export default defineConfig({
     outDir: resolve(import.meta.dirname, 'dist'),
     emptyOutDir: true,
     target: 'es2022',
-    rollupOptions: { input: { main: resolve(root, 'index.html'), studio: resolve(root, 'studio.html'), rehber: resolve(root, 'rehber/index.html'), guide: resolve(root, 'guide/index.html') } },
+    rollupOptions: {
+      input: {
+        main: resolve(root, 'index.html'),
+        studio: resolve(root, 'studio.html'),
+        rehber: resolve(root, 'rehber/index.html'),
+        guide: resolve(root, 'guide/index.html'),
+      },
+    },
   },
 });

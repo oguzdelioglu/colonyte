@@ -1,4 +1,5 @@
 ---
+
 name: Feature proposal
 about: Suggest an improvement or a new idea for the game
 title: ''

@@ -32,7 +32,9 @@ float shadowAt(vec3 p,vec3 n){vec3 s=vG.xyz/vG.w;s.z-=.002;if(s.x<0.||s.x>1.||s.
  return t/9.;}`;
 const GAME_F = SHADOW + FOG + `\nflat in float vIn;float shadowAt(vec3 p,vec3 n){return vIn>.5?0.:sunShadow(p,n);}`;
 
-export const BODY_V = SKIN + `
+export const BODY_V =
+  SKIN +
+  `
 layout(location=0)in vec3 aPos;layout(location=1)in vec3 aNrm;layout(location=2)in vec2 aUv;layout(location=3)in vec3 aCol;layout(location=4)in uvec4 aSkin;layout(location=7)in int iRow;
 out vec3 vP,vN,vC,vL;out vec2 vU;flat out int vM;flat out int vRow;
 #ifdef GOLDEN
@@ -51,7 +53,11 @@ void main(){vec4 a,b,c;boneAt(iRow,aSkin,a,b,c);vec3 q=aPos;
 #endif
 }`;
 
-export const BODY_F = SKIN + PBR + ATLAS + `
+export const BODY_F =
+  SKIN +
+  PBR +
+  ATLAS +
+  `
 uniform vec4 uMat[12];uniform vec2 uBump[12];uniform sampler2DArray uBumpTex;uniform sampler2D uEnv,uEnvHive;uniform int uDouble,uPollenMat;uniform vec4 uFur;/* rgb ortalama kürk rengi, a uzak LOD'da boyama oranı */
 in vec3 vP,vN,vC,vL;in vec2 vU;flat in int vM;flat in int vRow;layout(location=0)out vec4 o;
 #ifdef GOLDEN
@@ -94,7 +100,9 @@ void main(){float face=gl_FrontFacing?1.:-1.;vec3 N=normalize(vN);if(uDouble==1)
 #endif
  o=vec4(c,1.);}`;
 
-export const HAIR_V = SKIN + `
+export const HAIR_V =
+  SKIN +
+  `
 layout(location=0)in vec3 aT;layout(location=1)in vec3 iP;layout(location=2)in vec3 iN;layout(location=3)in vec3 iD;layout(location=4)in vec3 iB;layout(location=5)in vec3 iC;layout(location=6)in vec4 iS;layout(location=8)in uvec4 iSkin;
 uniform int uRow;uniform float uHairW;
 out vec3 vT,vN,vC,vP;out float vH,vR;
@@ -153,7 +161,9 @@ void main(){vec3 T=normalize(vT),N=normalize(vN),V=-normalize(vP);
 #endif
  o=vec4(c,1.);}`;
 
-export const WING_V = SKIN + `
+export const WING_V =
+  SKIN +
+  `
 layout(location=2)in vec2 aUv;layout(location=7)in ivec4 iW;/* satır, kanat (0..3), alt örnek, örnek sayısı */
 uniform vec3 uWingPos[4];uniform float uJit;uniform vec3 uWingK;/* boy, en, katlanınca en */
 out vec2 vU;out vec3 vN,vP;out float vA;flat out int vHind;flat out float vWear;
@@ -221,7 +231,9 @@ void main(){vec3 t=texture(uWing,vec3(vU,float(vHind))).rgb;float mem=smoothstep
  o=vec4(c,a)*vA;}`;
 
 /** Gölge geçişi: yalnız gövde. */
-export const DEPTH_V = SKIN + `layout(location=0)in vec3 aPos;layout(location=4)in uvec4 aSkin;layout(location=7)in int iRow;uniform mat4 uLight;void main(){vec4 a,b,c;boneAt(iRow,aSkin,a,b,c);gl_Position=uLight*vec4(xp(a,b,c,aPos),1.);}`;
+export const DEPTH_V =
+  SKIN +
+  `layout(location=0)in vec3 aPos;layout(location=4)in uvec4 aSkin;layout(location=7)in int iRow;uniform mat4 uLight;void main(){vec4 a,b,c;boneAt(iRow,aSkin,a,b,c);gl_Position=uLight*vec4(xp(a,b,c,aPos),1.);}`;
 export const DEPTH_F = `void main(){}`;
 
 // ---- açılış sahnesi arka planı ve son birleştirme (orijinal) ----

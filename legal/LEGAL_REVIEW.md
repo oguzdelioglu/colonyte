@@ -4,12 +4,12 @@
 
 ## 1. Information that is still missing
 
-| Placeholder | Meaning |
-|---|---|
+| Placeholder          | Meaning                                                       |
+| -------------------- | ------------------------------------------------------------- |
 | `[OWNER LEGAL NAME]` | full legal name of the person or company that owns the rights |
-| `[CONTACT EMAIL]` | public contact address |
-| `[GOVERNING LAW]` | law that governs the license and the CLA |
-| `[VENUE]` | competent court or arbitration |
+| `[CONTACT EMAIL]`    | public contact address                                        |
+| `[GOVERNING LAW]`    | law that governs the license and the CLA                      |
+| `[VENUE]`            | competent court or arbitration                                |
 
 The Owner's address is entered only in the signed documents. The data-protection notice in CLA.md, section 13, must be completed as well.
 
@@ -17,27 +17,27 @@ The Owner's address is entered only in the signed documents. The data-protection
 
 Source: consolidated texts published at mevzuat.gov.tr, read in December 2026. "Checked" means that the article says this. It does not mean that a court would apply it to this project in the same way.
 
-| Provision | Content used here | Where |
-|---|---|---|
-| Law No. 5846, Arts. 1/B, 2 | computer programs and their preparatory design are protected; ideas and principles are not | LICENSE 5 |
-| Arts. 8 to 10 | the creator is the author; joint works | CLA 2 |
-| Arts. 14 to 16 | disclosure, name, changes; advance waiver of the right to object to harmful disclosure or changes is void | CLA 8 |
-| Art. 18 | rights in works made by employees are exercised by the employer unless agreed otherwise | Annex B |
-| Art. 20 | economic rights are independent of each other | CLA 5 |
-| Arts. 21 to 25 | adaptation, reproduction, distribution, performance, communication to the public | CLA 5, Schedule 3 |
-| Arts. 26, 27 | limited term, generally life plus 70 years | CLA 6 |
-| Art. 38 | certain uses of a lawfully acquired program cannot be prevented by contract | LICENSE 12.1 |
-| Art. 48 | rights can be transferred with or without limits and consideration; dispositions over works that do not exist yet or are still to be completed are void | CLA 4, 6 |
-| Art. 49 | passing on acquired rights needs the author's written consent | CLA 6 |
-| Art. 50 | undertakings for future works are valid; general ones can be ended with one year's notice | CLA 4 |
-| Art. 51 | no transfer of rights that future legislation may grant | CLA 6 |
-| Art. 52 | contracts and dispositions must be in writing and show each right separately | CLA 5, Schedule 3 |
-| Art. 54 | acquiring from someone without authority is not protected, even in good faith | reason for CLA 2 |
-| Art. 55 | unless agreed otherwise, a transfer does not cover translations and other adaptations | CLA 6 |
-| Art. 58 | right of withdrawal, which cannot be waived in advance | CLA 14 |
-| Law No. 5070, Arts. 4, 5, 14 | secure electronic signature, its effect, foreign certificates | CLA 11 |
-| Law No. 6098, Arts. 12 to 15 | consequences of missing written form, changes, signatures | CLA 11 |
-| Law No. 6698, Arts. 5, 10 | legal grounds and content of the data-protection notice | CLA 13 |
+| Provision                    | Content used here                                                                                                                                       | Where             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| Law No. 5846, Arts. 1/B, 2   | computer programs and their preparatory design are protected; ideas and principles are not                                                              | LICENSE 5         |
+| Arts. 8 to 10                | the creator is the author; joint works                                                                                                                  | CLA 2             |
+| Arts. 14 to 16               | disclosure, name, changes; advance waiver of the right to object to harmful disclosure or changes is void                                               | CLA 8             |
+| Art. 18                      | rights in works made by employees are exercised by the employer unless agreed otherwise                                                                 | Annex B           |
+| Art. 20                      | economic rights are independent of each other                                                                                                           | CLA 5             |
+| Arts. 21 to 25               | adaptation, reproduction, distribution, performance, communication to the public                                                                        | CLA 5, Schedule 3 |
+| Arts. 26, 27                 | limited term, generally life plus 70 years                                                                                                              | CLA 6             |
+| Art. 38                      | certain uses of a lawfully acquired program cannot be prevented by contract                                                                             | LICENSE 12.1      |
+| Art. 48                      | rights can be transferred with or without limits and consideration; dispositions over works that do not exist yet or are still to be completed are void | CLA 4, 6          |
+| Art. 49                      | passing on acquired rights needs the author's written consent                                                                                           | CLA 6             |
+| Art. 50                      | undertakings for future works are valid; general ones can be ended with one year's notice                                                               | CLA 4             |
+| Art. 51                      | no transfer of rights that future legislation may grant                                                                                                 | CLA 6             |
+| Art. 52                      | contracts and dispositions must be in writing and show each right separately                                                                            | CLA 5, Schedule 3 |
+| Art. 54                      | acquiring from someone without authority is not protected, even in good faith                                                                           | reason for CLA 2  |
+| Art. 55                      | unless agreed otherwise, a transfer does not cover translations and other adaptations                                                                   | CLA 6             |
+| Art. 58                      | right of withdrawal, which cannot be waived in advance                                                                                                  | CLA 14            |
+| Law No. 5070, Arts. 4, 5, 14 | secure electronic signature, its effect, foreign certificates                                                                                           | CLA 11            |
+| Law No. 6098, Arts. 12 to 15 | consequences of missing written form, changes, signatures                                                                                               | CLA 11            |
+| Law No. 6698, Arts. 5, 10    | legal grounds and content of the data-protection notice                                                                                                 | CLA 13            |
 
 ## 3. Questions for the lawyer
 

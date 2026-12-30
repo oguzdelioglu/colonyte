@@ -6,7 +6,8 @@ import { WIND, WORLD } from './common.ts';
 import type { Camera } from '../engine/pipeline.ts';
 import type { Quality } from '../engine/quality.ts';
 
-const TILE = 16, CAP = 6144;
+const TILE = 16,
+  CAP = 6144;
 const HEAD = `layout(location=0)in vec3 aB;layout(location=1)in vec2 aT;uniform int uK;uniform vec4 uG;/* en çok yaprak, tam yoğunluk uzaklığı, menzil, irtifa² */uniform vec4 uBee;/* kamera göreli arı, itme yarıçapı */uniform vec4 uFocus;/* kameradan arıya açık tutulan hat, yarı genişliği */
 ${WORLD}${WIND}
 uint uh1(uint x){x^=x>>16;x*=0x7feb352dU;x^=x>>15;x*=0x846ca68bU;x^=x>>16;return x;}
@@ -19,7 +20,9 @@ float clearTop(vec3 b,float H,vec2 lean){float R=uFocus.w,l2=max(dot(uFocus.xz,u
  for(int i=0;i<3;i++){float s=.4+.3*float(i);vec2 q=b.xz+lean*(H*s*s);float t=clamp(dot(q,uFocus.xz)/l2,0.,1.),k=smoothstep(.5*R,1.9*R,length(q-uFocus.xz*t)*mix(1.5,1.,t)),room=uFocus.y*(uFocus.y<0.?min(t+d,1.):max(t-d,0.))-.75*R-b.y;f=min(f,mix(1.,max(clamp(room/H,.1,1.),s-.3),(1.-k)*smoothstep(0.,.5*R,H*s-room)));}
  return H*f;}
 `;
-const BLADE_V = HEAD + `
+const BLADE_V =
+  HEAD +
+  `
 out vec3 vP,vN,vC;out float vT;
 #ifdef DEPTH
 uniform mat4 uLight;
@@ -49,7 +52,9 @@ void main(){vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=-normalize(vP),L
  vec3 h=normalize(L+V);c+=uSunCol.rgb*sh*pow(max(dot(N,h),0.),38.)*.045*(1.+2.*uMisc.y);
  if(uMisc.x>0.){float l=dot(c,vec3(.3,.6,.1));c=mix(c,vec3(l*.52,l*.62,l*.42),uMisc.x*.8);}o=vec4(applyFog(c,vP),1.);}`;
 
-const CLOVER_V = HEAD + `
+const CLOVER_V =
+  HEAD +
+  `
 out vec3 vP,vN,vC;out vec2 vU;out float vT;
 void main(){float d,s;int id=gl_InstanceID%uK;vec2 w=scatter(float(id)+uG.x*3.,d,s);d=max(d,1.);{float k=uG.x*min(1.,uG.y/d);s=smoothstep(k,k*.7,float(id))*smoothstep(uG.z,uG.z*.7,d);}gl_Position=vec4(2.,2.,2.,1.);if(s<=.01)return;
  vec4 B=biomeAt(w),cl=textureLod(uNoise,w*.0093+.4,0.);float want=smoothstep(.50,.72,cl.r+.45*smoothstep(.55,.3,B.r))*step(B.g,.45)*step(B.a,.3)*smoothstep(.04,.14,B.r);float r0=rnd(),r1=rnd(),r2=rnd(),r3=rnd();if(r0>want)return;
@@ -63,32 +68,186 @@ void main(){vec3 al=vC;if(vU.x<8.){float y=vU.y,x=abs(vU.x),w=sqrt(clamp(y*1.25,
  vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=-normalize(vP),L=uSunDir.xyz;float sh=sunShadow(vP,vec3(0.,1.,0.)),nl=dot(N,L);vec3 c=uSunCol.rgb*sh/PI*(al*max(nl,0.)+al*vec3(1.3,1.2,.4)*max(-nl,0.)*.8)+uAmb.rgb*al*(.7+.5*N.y)*mix(.4,1.1,vT);
  vec3 h=normalize(L+V);c+=uSunCol.rgb*sh*pow(max(dot(N,h),0.),24.)*.035;if(uMisc.x>0.){float l=dot(c,vec3(.3,.6,.1));c=mix(c,vec3(l*.5,l*.6,l*.42),uMisc.x*.8);}o=vec4(applyFog(c,vP),1.);}`;
 
-interface Lod { K: number; far: number; m: Mesh; buf: WebGLBuffer; n: number; arr: Float32Array }
+interface Lod {
+  K: number;
+  far: number;
+  m: Mesh;
+  buf: WebGLBuffer;
+  n: number;
+  arr: Float32Array;
+}
 export class Grass {
-  private blade = new Program('grass', BLADE_V, BLADE_F); private depth = new Program('grass-depth', BLADE_V, 'void main(){}', '#define DEPTH\n'); private clover = new Program('clover', CLOVER_V, CLOVER_F); private lods: Lod[] = []; private M: number; private d0: number; private range: number; private cl: Lod[] = []; private g4 = [0, 0, 0, 0]; private bee = [0, 0, 0, 0]; private focus = [0, 0, 0, 0]; private on = false;
+  private blade = new Program('grass', BLADE_V, BLADE_F);
+  private depth = new Program('grass-depth', BLADE_V, 'void main(){}', '#define DEPTH\n');
+  private clover = new Program('clover', CLOVER_V, CLOVER_F);
+  private lods: Lod[] = [];
+  private M: number;
+  private d0: number;
+  private range: number;
+  private cl: Lod[] = [];
+  private g4 = [0, 0, 0, 0];
+  private bee = [0, 0, 0, 0];
+  private focus = [0, 0, 0, 0];
+  private on = false;
   constructor(q: Quality) {
-    const M = (this.M = Math.round(1100 * q.grass)); this.d0 = 15; this.range = 950 * q.grassDist; const blade = (seg: number) => { const v: number[] = [], ix: number[] = []; for (let i = 0; i < seg; i++) v.push(-1, i / seg, 0, 1, i / seg, 0); v.push(0, 1, 0); for (let i = 0; i < seg - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } const a = (seg - 1) * 2; ix.push(a, a + 1, a + 2); return { v: new Float32Array(v), ix }; };
-    const mk = (g: { v: Float32Array; ix: number[] }, K: number, far: number): Lod => { const buf = gl.createBuffer()!; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, CAP * 8, gl.DYNAMIC_DRAW); return { K, far, buf, n: 0, arr: new Float32Array(CAP * 2), m: mesh({ 0: { data: g.v, size: 3 }, 1: { data: buf, size: 2, type: gl.FLOAT, div: K } }, g.ix) }; };
-    const need = (d: number) => Math.max(4, Math.ceil(M * Math.min(1, this.d0 / d)) + 1); this.lods = [mk(blade(5), M, 26), mk(blade(4), need(26), 48), mk(blade(3), need(48), 95), mk(blade(2), need(95), 185), mk(blade(1), need(185), 420), mk(blade(1), need(420), 1e9)];
-    const c: number[] = [], ci: number[] = []; for (let l = 0; l < 3; l++) { const o = c.length / 3; c.push(-1, 0, l, 1, 0, l, -1, 0.55, l, 1, 0.55, l, -1, 1.05, l, 1, 1.05, l); ci.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4, o + 3, o + 5, o + 4); } { const o = c.length / 3; c.push(-1, 0, 3, 1, 0, 3, -1, 0.5, 3, 1, 0.5, 3, -1, 1, 3, 1, 1, 3); ci.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4, o + 3, o + 5, o + 4); }
-    const g = { v: new Float32Array(c), ix: ci }, C = Math.round(150 * Math.max(0.35, q.grass)); this.cl = [mk(g, C, 30), mk(g, Math.ceil(C * 0.52) + 1, 62), mk(g, Math.ceil(C * 0.26) + 1, 120)];
+    const M = (this.M = Math.round(1100 * q.grass));
+    this.d0 = 15;
+    this.range = 950 * q.grassDist;
+    const blade = (seg: number) => {
+      const v: number[] = [],
+        ix: number[] = [];
+      for (let i = 0; i < seg; i++) v.push(-1, i / seg, 0, 1, i / seg, 0);
+      v.push(0, 1, 0);
+      for (let i = 0; i < seg - 1; i++) {
+        const a = i * 2;
+        ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+      const a = (seg - 1) * 2;
+      ix.push(a, a + 1, a + 2);
+      return { v: new Float32Array(v), ix };
+    };
+    const mk = (g: { v: Float32Array; ix: number[] }, K: number, far: number): Lod => {
+      const buf = gl.createBuffer()!;
+      gl.bindVertexArray(null);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, CAP * 8, gl.DYNAMIC_DRAW);
+      return {
+        K,
+        far,
+        buf,
+        n: 0,
+        arr: new Float32Array(CAP * 2),
+        m: mesh({ 0: { data: g.v, size: 3 }, 1: { data: buf, size: 2, type: gl.FLOAT, div: K } }, g.ix),
+      };
+    };
+    const need = (d: number) => Math.max(4, Math.ceil(M * Math.min(1, this.d0 / d)) + 1);
+    this.lods = [
+      mk(blade(5), M, 26),
+      mk(blade(4), need(26), 48),
+      mk(blade(3), need(48), 95),
+      mk(blade(2), need(95), 185),
+      mk(blade(1), need(185), 420),
+      mk(blade(1), need(420), 1e9),
+    ];
+    const c: number[] = [],
+      ci: number[] = [];
+    for (let l = 0; l < 3; l++) {
+      const o = c.length / 3;
+      c.push(-1, 0, l, 1, 0, l, -1, 0.55, l, 1, 0.55, l, -1, 1.05, l, 1, 1.05, l);
+      ci.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4, o + 3, o + 5, o + 4);
+    }
+    {
+      const o = c.length / 3;
+      c.push(-1, 0, 3, 1, 0, 3, -1, 0.5, 3, 1, 0.5, 3, -1, 1, 3, 1, 1, 3);
+      ci.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4, o + 3, o + 5, o + 4);
+    }
+    const g = { v: new Float32Array(c), ix: ci },
+      C = Math.round(150 * Math.max(0.35, q.grass));
+    this.cl = [mk(g, C, 30), mk(g, Math.ceil(C * 0.52) + 1, 62), mk(g, Math.ceil(C * 0.26) + 1, 120)];
   }
   /** Görünen karoları kademelere dağıtır. bee: kamera göreli konum. */
   select(cam: Camera, ground: number, bee: [number, number, number], push: number, wide: number) {
-    const alt = Math.max(0, cam.pos.y - ground), R = this.range, a2 = alt * alt; this.g4 = [this.M, this.d0, R, a2]; this.bee = [...bee, push]; this.focus = [...bee, wide]; for (const l of [...this.lods, ...this.cl]) l.n = 0; this.on = alt < R; if (!this.on) return;
-    const r = Math.sqrt(R * R - a2), B = TILE * 4, u0 = Math.floor((cam.pos.x - r) / B), u1 = Math.floor((cam.pos.x + r) / B), v0 = Math.floor((cam.pos.z - r) / B), v1 = Math.floor((cam.pos.z + r) / B), far = this.lods[this.lods.length - 1]!;
-    for (let v = v0; v <= v1; v++) for (let q = u0; q <= u1; q++) { // önce 64'lük bloklar, sonra karolar
-      const bx = (q + 0.5) * B - cam.pos.x, bz = (v + 0.5) * B - cam.pos.z, ex = Math.max(0, Math.abs(bx) - B / 2), ez = Math.max(0, Math.abs(bz) - B / 2), bd = Math.sqrt(ex * ex + ez * ez + a2); if (bd > R) continue; if (!cam.sees(bx, ground - cam.pos.y + 6, bz, 62 + bd * 0.16)) continue;
-      if (bd > 420) { for (let k = 0; k < 16 && far.n < CAP; k++) { far.arr[far.n * 2] = (q * 4 + (k & 3)) * TILE; far.arr[far.n * 2 + 1] = (v * 4 + (k >> 2)) * TILE; far.n++; } continue; }
-      for (let j = v * 4; j < v * 4 + 4; j++) for (let i = q * 4; i < q * 4 + 4; i++) { const x = i * TILE, z = j * TILE, cx = x + TILE / 2 - cam.pos.x, cz = z + TILE / 2 - cam.pos.z, dx = Math.max(0, Math.abs(cx) - TILE / 2), dz = Math.max(0, Math.abs(cz) - TILE / 2), d = Math.sqrt(dx * dx + dz * dz + a2); if (d > R) continue; const slack = 6 + d * 0.16; if (!cam.sees(cx, ground - cam.pos.y + 6, cz, 14 + slack)) continue; put(this.lods, d, x, z); if (d < 120) put(this.cl, d, x, z); }
-    }
-    for (const l of [...this.lods, ...this.cl]) if (l.n) { gl.bindBuffer(gl.ARRAY_BUFFER, l.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, l.arr, 0, l.n * 2); }
+    const alt = Math.max(0, cam.pos.y - ground),
+      R = this.range,
+      a2 = alt * alt;
+    this.g4 = [this.M, this.d0, R, a2];
+    this.bee = [...bee, push];
+    this.focus = [...bee, wide];
+    for (const l of [...this.lods, ...this.cl]) l.n = 0;
+    this.on = alt < R;
+    if (!this.on) return;
+    const r = Math.sqrt(R * R - a2),
+      B = TILE * 4,
+      u0 = Math.floor((cam.pos.x - r) / B),
+      u1 = Math.floor((cam.pos.x + r) / B),
+      v0 = Math.floor((cam.pos.z - r) / B),
+      v1 = Math.floor((cam.pos.z + r) / B),
+      far = this.lods[this.lods.length - 1]!;
+    for (let v = v0; v <= v1; v++)
+      for (let q = u0; q <= u1; q++) {
+        // önce 64'lük bloklar, sonra karolar
+        const bx = (q + 0.5) * B - cam.pos.x,
+          bz = (v + 0.5) * B - cam.pos.z,
+          ex = Math.max(0, Math.abs(bx) - B / 2),
+          ez = Math.max(0, Math.abs(bz) - B / 2),
+          bd = Math.sqrt(ex * ex + ez * ez + a2);
+        if (bd > R) continue;
+        if (!cam.sees(bx, ground - cam.pos.y + 6, bz, 62 + bd * 0.16)) continue;
+        if (bd > 420) {
+          for (let k = 0; k < 16 && far.n < CAP; k++) {
+            far.arr[far.n * 2] = (q * 4 + (k & 3)) * TILE;
+            far.arr[far.n * 2 + 1] = (v * 4 + (k >> 2)) * TILE;
+            far.n++;
+          }
+          continue;
+        }
+        for (let j = v * 4; j < v * 4 + 4; j++)
+          for (let i = q * 4; i < q * 4 + 4; i++) {
+            const x = i * TILE,
+              z = j * TILE,
+              cx = x + TILE / 2 - cam.pos.x,
+              cz = z + TILE / 2 - cam.pos.z,
+              dx = Math.max(0, Math.abs(cx) - TILE / 2),
+              dz = Math.max(0, Math.abs(cz) - TILE / 2),
+              d = Math.sqrt(dx * dx + dz * dz + a2);
+            if (d > R) continue;
+            const slack = 6 + d * 0.16;
+            if (!cam.sees(cx, ground - cam.pos.y + 6, cz, 14 + slack)) continue;
+            put(this.lods, d, x, z);
+            if (d < 120) put(this.cl, d, x, z);
+          }
+      }
+    for (const l of [...this.lods, ...this.cl])
+      if (l.n) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, l.buf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, l.arr, 0, l.n * 2);
+      }
   }
   draw(u: Record<string, UniVal>) {
-    if (!this.on) return; gl.disable(gl.CULL_FACE); this.blade.set({ ...u, uG: this.g4, uBee: this.bee, uFocus: this.focus }); for (const l of this.lods) if (l.n) { this.blade.set({ uK: l.K }); drawMesh(l.m, l.n * l.K); }
-    this.clover.set({ ...u, uG: [this.cl[0]!.K, 16, 120, this.g4[3]!], uBee: this.bee, uFocus: this.focus }); for (const l of this.cl) if (l.n) { this.clover.set({ uK: l.K }); drawMesh(l.m, l.n * l.K); }
+    if (!this.on) return;
+    gl.disable(gl.CULL_FACE);
+    this.blade.set({ ...u, uG: this.g4, uBee: this.bee, uFocus: this.focus });
+    for (const l of this.lods)
+      if (l.n) {
+        this.blade.set({ uK: l.K });
+        drawMesh(l.m, l.n * l.K);
+      }
+    this.clover.set({ ...u, uG: [this.cl[0]!.K, 16, 120, this.g4[3]!], uBee: this.bee, uFocus: this.focus });
+    for (const l of this.cl)
+      if (l.n) {
+        this.clover.set({ uK: l.K });
+        drawMesh(l.m, l.n * l.K);
+      }
   }
   /** Yakın kademelerin gölgesi. */
-  shadow(light: ArrayLike<number>, i: number, u: Record<string, UniVal>) { if (!this.on || i > 1) return; gl.disable(gl.CULL_FACE); this.depth.set({ uNoise: u.uNoise, uHeight: u.uHeight, uBiome: u.uBiome, uSea: u.uSea, uG: this.g4, uBee: this.bee, uFocus: this.focus, uLight: light }); for (const l of this.lods.slice(0, i ? 2 : 1)) if (l.n) { this.depth.set({ uK: l.K }); drawMesh(l.m, l.n * l.K); } }
+  shadow(light: ArrayLike<number>, i: number, u: Record<string, UniVal>) {
+    if (!this.on || i > 1) return;
+    gl.disable(gl.CULL_FACE);
+    this.depth.set({
+      uNoise: u.uNoise,
+      uHeight: u.uHeight,
+      uBiome: u.uBiome,
+      uSea: u.uSea,
+      uG: this.g4,
+      uBee: this.bee,
+      uFocus: this.focus,
+      uLight: light,
+    });
+    for (const l of this.lods.slice(0, i ? 2 : 1))
+      if (l.n) {
+        this.depth.set({ uK: l.K });
+        drawMesh(l.m, l.n * l.K);
+      }
+  }
 }
-function put(ls: Lod[], d: number, x: number, z: number) { for (const l of ls) if (d < l.far) { if (l.n < CAP) { l.arr[l.n * 2] = x; l.arr[l.n * 2 + 1] = z; l.n++; } return; } }
+function put(ls: Lod[], d: number, x: number, z: number) {
+  for (const l of ls)
+    if (d < l.far) {
+      if (l.n < CAP) {
+        l.arr[l.n * 2] = x;
+        l.arr[l.n * 2 + 1] = z;
+        l.n++;
+      }
+      return;
+    }
+}

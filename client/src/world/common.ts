@@ -1,5 +1,16 @@
 // Dünyadaki bütün yüzeylerin paylaştığı dokular (gürültü, yükseklik, bölge örtüsü) ve GLSL parçaları.
-import { FULL, Program, bindTarget, fullscreen, gl, target, texture, editTex, caps, type UniVal } from '../engine/gl.ts';
+import {
+  FULL,
+  Program,
+  bindTarget,
+  fullscreen,
+  gl,
+  target,
+  texture,
+  editTex,
+  caps,
+  type UniVal,
+} from '../engine/gl.ts';
 import { NOISE } from '../engine/light.ts';
 import { clamp, smooth } from '../../../shared/rng.ts';
 import { GARDEN, HIVE, HM_HALF, HM_N, NEST, POND, Surf, type World } from '../../../shared/world.ts';
@@ -20,7 +31,13 @@ export const WIND = `
 vec2 swayAt(vec2 p){float t=uCam.w;vec2 d=uWind.xz;float g=sin(dot(p,vec2(.021,.017))-t*1.9)+.6*sin(dot(p,vec2(-.043,.037))-t*2.7+1.3),f=sin(p.x*.31+t*5.1+p.y*.27)*.35;return d*(.45+.4*g+f*.5)+vec2(-d.y,d.x)*f*.6;}
 `;
 /** swayAt'ın istemci karşılığı: çiçeğe konmuş arılar çiçekle birlikte sallanır. */
-export function swayAt(x: number, z: number, t: number, wx: number, wz: number, o: number[]) { const g = Math.sin(x * 0.021 + z * 0.017 - t * 1.9) + 0.6 * Math.sin(-x * 0.043 + z * 0.037 - t * 2.7 + 1.3), f = Math.sin(x * 0.31 + t * 5.1 + z * 0.27) * 0.35, k = 0.45 + 0.4 * g + f * 0.5; o[0] = wx * k - wz * f * 0.6; o[1] = wz * k + wx * f * 0.6; }
+export function swayAt(x: number, z: number, t: number, wx: number, wz: number, o: number[]) {
+  const g = Math.sin(x * 0.021 + z * 0.017 - t * 1.9) + 0.6 * Math.sin(-x * 0.043 + z * 0.037 - t * 2.7 + 1.3),
+    f = Math.sin(x * 0.31 + t * 5.1 + z * 0.27) * 0.35,
+    k = 0.45 + 0.4 * g + f * 0.5;
+  o[0] = wx * k - wz * f * 0.6;
+  o[1] = wz * k + wx * f * 0.6;
+}
 
 const NOISE_F = `in vec2 u;out vec4 o;
 uint uhh(uvec2 q,uint s){q=q*uvec2(1597334673U,3812015801U);return((q.x^q.y)+s*2654435769U)*1597334673U;}
@@ -45,35 +62,136 @@ void clearView(vec3 p){float t=clamp(dot(p,uFocus.xyz)/max(dot(uFocus.xyz,uFocus
 export const BIO = 512;
 /** Bölge örtüsü: r çimen boyu, g çıplak toprak, b orman altı döküntüsü, a kum/çamur. */
 function biome(world: World): Uint8Array {
-  const o = new Uint8Array(BIO * BIO * 4), S = 4096 / BIO, put = (x: number, z: number, k: number, r: number, v: number, soft = 0.5) => { const R = r * (1 + soft), i0 = Math.floor((x - R + HM_HALF) / S), i1 = Math.ceil((x + R + HM_HALF) / S), j0 = Math.floor((z - R + HM_HALF) / S), j1 = Math.ceil((z + R + HM_HALF) / S); for (let j = Math.max(0, j0); j <= Math.min(BIO - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(BIO - 1, i1); i++) { const d = Math.hypot((i + 0.5) * S - HM_HALF - x, (j + 0.5) * S - HM_HALF - z), a = smooth(R, r * 0.7, d), q = (j * BIO + i) * 4 + k; o[q] = Math.round(o[q]! + (v * 255 - o[q]!) * a); } };
-  for (let j = 0; j < BIO; j++) for (let i = 0; i < BIO; i++) {
-    const x = (i + 0.5) * S - HM_HALF, z = (j + 0.5) * S - HM_HALF, q = (j * BIO + i) * 4; let g = 0.62 + 0.3 * Math.sin(x * 0.0061 + Math.sin(z * 0.004) * 2) * Math.cos(z * 0.0053 + 1), soil = 0, forest = smooth(1500, 2300, x - z) * 0.9, sand = 0;
-    const dh = Math.hypot(x - HIVE.x, z - HIVE.z); forest = Math.max(forest, smooth(210, 90, dh) * 0.85); soil = Math.max(soil, smooth(84, 66, dh) * 0.5);
-    const dc = Math.hypot(x, z + 230); g = g + (0.34 - g) * smooth(480, 330, dc); // yonca düzlüğü kısa ot
-    const u = (x + 780) * 0.94 + (z - 280) * 0.34, v = -(x + 780) * 0.34 + (z - 280) * 0.94, dl = Math.hypot(u, v); if (dl < 430) { const row = Math.abs(((v / 58) % 1 + 1.5) % 1 - 0.5), a = smooth(430, 360, dl); soil = Math.max(soil, a * smooth(0.42, 0.24, row) * 0.85); g = g + (0.26 - g) * a; } // lavanta sıraları
-    const ds = Math.hypot(x + 240, z - 1250); { const a = smooth(400, 300, ds); soil = Math.max(soil, a * 0.72); g = g + (0.3 - g) * a; }
-    const dg = Math.max(Math.abs(x - GARDEN.x), Math.abs(z - GARDEN.z)); g = g + (0.2 - g) * smooth(330, 250, dg); // biçilmiş bahçe
-    const dp = Math.hypot(x - POND.x, z - POND.z), h = world.height(x, z); if (dp < 520) { sand = smooth(POND.level + 9, POND.level + 1.5, h); g *= 1 - smooth(POND.level + 4, POND.level + 0.5, h); g += (0.95 - g) * smooth(POND.level + 5, POND.level + 9, h) * smooth(POND.level + 24, POND.level + 12, h) * 0.7; }
-    g *= 1 - forest * 0.62; g *= 1 - soil * 0.7; o[q] = Math.round(clamp(g) * 255); o[q + 1] = Math.round(clamp(soil) * 255); o[q + 2] = Math.round(clamp(forest) * 255); o[q + 3] = Math.round(clamp(sand) * 255);
+  const o = new Uint8Array(BIO * BIO * 4),
+    S = 4096 / BIO,
+    put = (x: number, z: number, k: number, r: number, v: number, soft = 0.5) => {
+      const R = r * (1 + soft),
+        i0 = Math.floor((x - R + HM_HALF) / S),
+        i1 = Math.ceil((x + R + HM_HALF) / S),
+        j0 = Math.floor((z - R + HM_HALF) / S),
+        j1 = Math.ceil((z + R + HM_HALF) / S);
+      for (let j = Math.max(0, j0); j <= Math.min(BIO - 1, j1); j++)
+        for (let i = Math.max(0, i0); i <= Math.min(BIO - 1, i1); i++) {
+          const d = Math.hypot((i + 0.5) * S - HM_HALF - x, (j + 0.5) * S - HM_HALF - z),
+            a = smooth(R, r * 0.7, d),
+            q = (j * BIO + i) * 4 + k;
+          o[q] = Math.round(o[q]! + (v * 255 - o[q]!) * a);
+        }
+    };
+  for (let j = 0; j < BIO; j++)
+    for (let i = 0; i < BIO; i++) {
+      const x = (i + 0.5) * S - HM_HALF,
+        z = (j + 0.5) * S - HM_HALF,
+        q = (j * BIO + i) * 4;
+      let g = 0.62 + 0.3 * Math.sin(x * 0.0061 + Math.sin(z * 0.004) * 2) * Math.cos(z * 0.0053 + 1),
+        soil = 0,
+        forest = smooth(1500, 2300, x - z) * 0.9,
+        sand = 0;
+      const dh = Math.hypot(x - HIVE.x, z - HIVE.z);
+      forest = Math.max(forest, smooth(210, 90, dh) * 0.85);
+      soil = Math.max(soil, smooth(84, 66, dh) * 0.5);
+      const dc = Math.hypot(x, z + 230);
+      g = g + (0.34 - g) * smooth(480, 330, dc); // yonca düzlüğü kısa ot
+      const u = (x + 780) * 0.94 + (z - 280) * 0.34,
+        v = -(x + 780) * 0.34 + (z - 280) * 0.94,
+        dl = Math.hypot(u, v);
+      if (dl < 430) {
+        const row = Math.abs(((((v / 58) % 1) + 1.5) % 1) - 0.5),
+          a = smooth(430, 360, dl);
+        soil = Math.max(soil, a * smooth(0.42, 0.24, row) * 0.85);
+        g = g + (0.26 - g) * a;
+      } // lavanta sıraları
+      const ds = Math.hypot(x + 240, z - 1250);
+      {
+        const a = smooth(400, 300, ds);
+        soil = Math.max(soil, a * 0.72);
+        g = g + (0.3 - g) * a;
+      }
+      const dg = Math.max(Math.abs(x - GARDEN.x), Math.abs(z - GARDEN.z));
+      g = g + (0.2 - g) * smooth(330, 250, dg); // biçilmiş bahçe
+      const dp = Math.hypot(x - POND.x, z - POND.z),
+        h = world.height(x, z);
+      if (dp < 520) {
+        sand = smooth(POND.level + 9, POND.level + 1.5, h);
+        g *= 1 - smooth(POND.level + 4, POND.level + 0.5, h);
+        g += (0.95 - g) * smooth(POND.level + 5, POND.level + 9, h) * smooth(POND.level + 24, POND.level + 12, h) * 0.7;
+      }
+      g *= 1 - forest * 0.62;
+      g *= 1 - soil * 0.7;
+      o[q] = Math.round(clamp(g) * 255);
+      o[q + 1] = Math.round(clamp(soil) * 255);
+      o[q + 2] = Math.round(clamp(forest) * 255);
+      o[q + 3] = Math.round(clamp(sand) * 255);
+    }
+  for (const t of world.trees) {
+    put(t.x, t.z, 2, t.r * 2.4, 0.9);
+    put(t.x, t.z, 0, t.r * 1.5, 0.05);
   }
-  for (const t of world.trees) { put(t.x, t.z, 2, t.r * 2.4, 0.9); put(t.x, t.z, 0, t.r * 1.5, 0.05); } put(HIVE.x, HIVE.z, 0, 82, 0.02, 0.35); put(NEST.x, NEST.z, 0, 46, 0.25); put(NEST.x, NEST.z, 2, 90, 0.8);
-  for (const p of world.prims) if (p.tag === Surf.stone && p.draw!.type === 'stone') { put(p.draw!.cx, p.draw!.cz, 0, p.draw!.rx * 0.9, 0.12, 0.3); }
+  put(HIVE.x, HIVE.z, 0, 82, 0.02, 0.35);
+  put(NEST.x, NEST.z, 0, 46, 0.25);
+  put(NEST.x, NEST.z, 2, 90, 0.8);
+  for (const p of world.prims)
+    if (p.tag === Surf.stone && p.draw!.type === 'stone') {
+      put(p.draw!.cx, p.draw!.cz, 0, p.draw!.rx * 0.9, 0.12, 0.3);
+    }
   // yuva kütüğünün altı çıplak: ot ve yonca kütüğün içine uzanmaz
-  for (let j = 0; j < BIO; j++) for (let i = 0; i < BIO; i++) { const x = (i + 0.5) * S - HM_HALF - NEST.x, z = (j + 0.5) * S - HM_HALF - NEST.z; if (Math.abs(x) + Math.abs(z) > 240) continue; const u = Math.abs(x * NEST.ax + z * NEST.az), v = Math.abs(z * NEST.ax - x * NEST.az), q = (j * BIO + i) * 4; o[q] = Math.round(o[q]! * (1 - smooth(44, 31, v) * smooth(NEST.half + 26, NEST.half + 12, u))); }
+  for (let j = 0; j < BIO; j++)
+    for (let i = 0; i < BIO; i++) {
+      const x = (i + 0.5) * S - HM_HALF - NEST.x,
+        z = (j + 0.5) * S - HM_HALF - NEST.z;
+      if (Math.abs(x) + Math.abs(z) > 240) continue;
+      const u = Math.abs(x * NEST.ax + z * NEST.az),
+        v = Math.abs(z * NEST.ax - x * NEST.az),
+        q = (j * BIO + i) * 4;
+      o[q] = Math.round(o[q]! * (1 - smooth(44, 31, v) * smooth(NEST.half + 26, NEST.half + 12, u)));
+    }
   return o;
 }
 
 export class Shared {
-  u: Record<string, UniVal> = {}; world: World; private heightT = target(1024, 1024, { fmt: gl.RGBA16F });
+  u: Record<string, UniVal> = {};
+  world: World;
+  private heightT = target(1024, 1024, { fmt: gl.RGBA16F });
   constructor(world: World) {
-    this.world = world; gl.disable(gl.BLEND);
-    const hm = texture(HM_N, HM_N, world.hm, { fmt: gl.R32F, filter: 'nearest' }), pH = new Program('height', FULL, HEIGHT_F); pH.set({ uHm: hm }); fullscreen(pH, this.heightT); gl.deleteTexture(hm); editTex(gl.TEXTURE_2D, this.heightT.tex); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    this.world = world;
+    gl.disable(gl.BLEND);
+    const hm = texture(HM_N, HM_N, world.hm, { fmt: gl.R32F, filter: 'nearest' }),
+      pH = new Program('height', FULL, HEIGHT_F);
+    pH.set({ uHm: hm });
+    fullscreen(pH, this.heightT);
+    gl.deleteTexture(hm);
+    editTex(gl.TEXTURE_2D, this.heightT.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     // döşenebilir gürültü dokusu (mip'li: uzakta titremez)
-    const n = gl.createTexture()!; editTex(gl.TEXTURE_2D, n); gl.texStorage2D(gl.TEXTURE_2D, 10, gl.RGBA8, 512, 512); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (caps.aniso) gl.texParameterf(gl.TEXTURE_2D, 0x84fe, Math.min(4, caps.aniso));
-    const f = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, n, 0); const pN = new Program('noise', FULL, NOISE_F); pN.use(); gl.viewport(0, 0, 512, 512); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); drawFull(); gl.deleteFramebuffer(f); editTex(gl.TEXTURE_2D, n); gl.generateMipmap(gl.TEXTURE_2D);
-    this.u.uNoise = n; this.u.uHeight = this.heightT.tex; this.u.uBiome = texture(BIO, BIO, biome(world), { filter: 'linear' }); this.u.uSea = [1, 0, 0, 0]; bindTarget(null);
+    const n = gl.createTexture()!;
+    editTex(gl.TEXTURE_2D, n);
+    gl.texStorage2D(gl.TEXTURE_2D, 10, gl.RGBA8, 512, 512);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    if (caps.aniso) gl.texParameterf(gl.TEXTURE_2D, 0x84fe, Math.min(4, caps.aniso));
+    const f = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, n, 0);
+    const pN = new Program('noise', FULL, NOISE_F);
+    pN.use();
+    gl.viewport(0, 0, 512, 512);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    drawFull();
+    gl.deleteFramebuffer(f);
+    editTex(gl.TEXTURE_2D, n);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    this.u.uNoise = n;
+    this.u.uHeight = this.heightT.tex;
+    this.u.uBiome = texture(BIO, BIO, biome(world), { filter: 'linear' });
+    this.u.uSea = [1, 0, 0, 0];
+    bindTarget(null);
   }
 }
-function drawFull() { gl.bindVertexArray(fullVao ??= gl.createVertexArray()!); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+function drawFull() {
+  gl.bindVertexArray((fullVao ??= gl.createVertexArray()!));
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
 let fullVao: WebGLVertexArrayObject | null = null;
 void NOISE;

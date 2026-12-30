@@ -1,9 +1,7 @@
 {
   "claVersion": "1.0",
   "statusContext": "cla/assignment",
-  "allow": [
-    { "login": "oguzdelioglu", "id": 7416787 }
-  ],
+  "allow": [{ "login": "oguzdelioglu", "id": 7416787 }],
   "protected": [
     "LICENSE",
     "CLA.md",

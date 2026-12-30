@@ -7,7 +7,9 @@ import type { Camera } from '../engine/pipeline.ts';
 
 const H = COMB.rows * COMB.row;
 const VS = `layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in vec4 aL;/* z,y petek ekseninde; yüz; kenar mı */out vec3 vP,vN;out vec4 vL;void main(){vP=aP-uCam.xyz;vN=aN;vL=aL;gl_Position=uVP*vec4(vP,1.);}`;
-const FS = (blobs: number) => `in vec3 vP,vN;in vec4 vL;out vec4 o;uniform highp usampler2D uComb;uniform sampler2D uNoise;uniform vec4 uBlob[${blobs}];uniform int uSel;uniform vec4 uWant;/* tür, en az ve en çok düzey, en yakın göz (-1 yok) */uniform float uPulse;${NOISE}${PBR}${ENV}
+const FS = (
+  blobs: number,
+) => `in vec3 vP,vN;in vec4 vL;out vec4 o;uniform highp usampler2D uComb;uniform sampler2D uNoise;uniform vec4 uBlob[${blobs}];uniform int uSel;uniform vec4 uWant;/* tür, en az ve en çok düzey, en yakın göz (-1 yok) */uniform float uPulse;${NOISE}${PBR}${ENV}
 const float CW=${COMB.cell.toFixed(1)},RH=${COMB.row.toFixed(4)},WALL=.030;
 /** Düzlem noktasının hücresi: xy hücre (sütun, satır), zw merkez. */
 vec4 cellOf(vec2 p){float v=p.y/RH-.5,u=p.x/CW+29.5;vec4 b=vec4(0.);float bd=9.;for(int k=0;k<2;k++){float r=floor(v)+float(k),off=mod(r,2.)>.5?.25:-.25,c=floor(u-off+.5);vec2 m=vec2((c-29.5+off)*CW,(r+.5)*RH);float d=dot(p-m,p-m);if(d<bd){bd=d;b=vec4(c,r,m);}}return b;}
@@ -52,21 +54,132 @@ void main(){face=int(vL.z+.5);float dist=length(vP);vec3 V=-vP/dist,Ng=normalize
  o=vec4(c,1.);}`;
 
 export class Comb {
-  private p: Program; private m: Mesh; private tex: WebGLTexture; private world: World; private blobs: number; private buf: Float32Array; dirty = true; sel = -1; /** görevin aradığı gözler: tür, en az ve en çok düzey, en yakını */ want: [number, number, number, number] = [-1, 0, 0, -1]; private clock = 0;
+  private p: Program;
+  private m: Mesh;
+  private tex: WebGLTexture;
+  private world: World;
+  private blobs: number;
+  private buf: Float32Array;
+  dirty = true;
+  sel = -1; /** görevin aradığı gözler: tür, en az ve en çok düzey, en yakını */
+  want: [number, number, number, number] = [-1, 0, 0, -1];
+  private clock = 0;
   constructor(world: World, low: boolean) {
-    this.world = world; this.blobs = low ? 8 : 20; this.buf = new Float32Array(this.blobs * 4); this.p = new Program('comb', VS, FS(this.blobs)); this.tex = texture(COMB.cols, COMB.rows * COMB.sides, new Uint8Array(CELLS), { fmt: gl.R8UI, filter: 'nearest' });
-    const pos: number[] = [], nrm: number[] = [], loc: number[] = [], ix: number[] = [], quad = (P: number[][], n: number[], L: number[][]) => { const o = pos.length / 3; P.forEach((v, i) => { pos.push(...v); nrm.push(...n); loc.push(...L[i]!); }); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); }, y0 = world.hiveY + COMB_BOTTOM, hz = COMB.halfZ;
+    this.world = world;
+    this.blobs = low ? 8 : 20;
+    this.buf = new Float32Array(this.blobs * 4);
+    this.p = new Program('comb', VS, FS(this.blobs));
+    this.tex = texture(COMB.cols, COMB.rows * COMB.sides, new Uint8Array(CELLS), { fmt: gl.R8UI, filter: 'nearest' });
+    const pos: number[] = [],
+      nrm: number[] = [],
+      loc: number[] = [],
+      ix: number[] = [],
+      quad = (P: number[][], n: number[], L: number[][]) => {
+        const o = pos.length / 3;
+        P.forEach((v, i) => {
+          pos.push(...v);
+          nrm.push(...n);
+          loc.push(...L[i]!);
+        });
+        ix.push(o, o + 1, o + 2, o, o + 2, o + 3);
+      },
+      y0 = world.hiveY + COMB_BOTTOM,
+      hz = COMB.halfZ;
     for (let c = 0; c < COMB.count; c++) {
-      const X = HIVE.x + (c - 1) * COMB.gap, T = COMB.halfT, z0 = HIVE.z - hz, z1 = HIVE.z + hz, y1 = y0 + H; for (const s of [-1, 1]) { const x = X + s * T, f = c * 2 + (s > 0 ? 1 : 0); quad([[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]], [s, 0, 0], [[-hz, 0, f, 0], [hz, 0, f, 0], [hz, H, f, 0], [-hz, H, f, 0]]); }
-      for (const s of [-1, 1]) { const z = HIVE.z + s * hz; quad([[X - T, y0, z], [X + T, y0, z], [X + T, y1, z], [X - T, y1, z]], [0, 0, s], [[0, 0, c, 1], [2.3, 0, c, 1], [2.3, H, c, 1], [0, H, c, 1]]); } quad([[X - T, y0, z0], [X + T, y0, z0], [X + T, y0, z1], [X - T, y0, z1]], [0, -1, 0], [[0, 0, c, 1], [2.3, 0, c, 1], [2.3, 36, c, 1], [0, 36, c, 1]]);
+      const X = HIVE.x + (c - 1) * COMB.gap,
+        T = COMB.halfT,
+        z0 = HIVE.z - hz,
+        z1 = HIVE.z + hz,
+        y1 = y0 + H;
+      for (const s of [-1, 1]) {
+        const x = X + s * T,
+          f = c * 2 + (s > 0 ? 1 : 0);
+        quad(
+          [
+            [x, y0, z0],
+            [x, y0, z1],
+            [x, y1, z1],
+            [x, y1, z0],
+          ],
+          [s, 0, 0],
+          [
+            [-hz, 0, f, 0],
+            [hz, 0, f, 0],
+            [hz, H, f, 0],
+            [-hz, H, f, 0],
+          ],
+        );
+      }
+      for (const s of [-1, 1]) {
+        const z = HIVE.z + s * hz;
+        quad(
+          [
+            [X - T, y0, z],
+            [X + T, y0, z],
+            [X + T, y1, z],
+            [X - T, y1, z],
+          ],
+          [0, 0, s],
+          [
+            [0, 0, c, 1],
+            [2.3, 0, c, 1],
+            [2.3, H, c, 1],
+            [0, H, c, 1],
+          ],
+        );
+      }
+      quad(
+        [
+          [X - T, y0, z0],
+          [X + T, y0, z0],
+          [X + T, y0, z1],
+          [X - T, y0, z1],
+        ],
+        [0, -1, 0],
+        [
+          [0, 0, c, 1],
+          [2.3, 0, c, 1],
+          [2.3, 36, c, 1],
+          [0, 36, c, 1],
+        ],
+      );
     }
-    this.m = mesh({ 0: { data: new Float32Array(pos), size: 3 }, 1: { data: new Float32Array(nrm), size: 3 }, 2: { data: new Float32Array(loc), size: 4 } }, ix);
+    this.m = mesh(
+      {
+        0: { data: new Float32Array(pos), size: 3 },
+        1: { data: new Float32Array(nrm), size: 3 },
+        2: { data: new Float32Array(loc), size: 4 },
+      },
+      ix,
+    );
   }
   /** Kamera kovanın yakınında mı? */
-  near(cam: Camera) { return Math.hypot(cam.pos.x - HIVE.x, cam.pos.y - this.world.hiveY, cam.pos.z - HIVE.z) < 130 && cam.pos.z < HIVE.z + 120; }
+  near(cam: Camera) {
+    return (
+      Math.hypot(cam.pos.x - HIVE.x, cam.pos.y - this.world.hiveY, cam.pos.z - HIVE.z) < 130 && cam.pos.z < HIVE.z + 120
+    );
+  }
   /** bees: kamera göreli arı konumları (x,y,z,yarıçap). */
   draw(cam: Camera, u: Record<string, UniVal>, bytes: Uint8Array, bees: number[], dt: number) {
-    if (!this.near(cam)) return; if (this.dirty) { this.dirty = false; updateTexture(this.tex, 0, 0, COMB.cols, COMB.rows * COMB.sides, bytes, gl.R8UI); } this.clock += dt; this.buf.fill(0); this.buf.set(bees.slice(0, this.blobs * 4)); gl.disable(gl.CULL_FACE);
-    this.p.set({ uComb: this.tex, uNoise: u.uNoise, uEnv: u.uEnv, uEnvHive: u.uEnvHive, uBlob: this.buf, uSel: this.sel, uWant: this.want, uPulse: this.clock }); drawMesh(this.m);
+    if (!this.near(cam)) return;
+    if (this.dirty) {
+      this.dirty = false;
+      updateTexture(this.tex, 0, 0, COMB.cols, COMB.rows * COMB.sides, bytes, gl.R8UI);
+    }
+    this.clock += dt;
+    this.buf.fill(0);
+    this.buf.set(bees.slice(0, this.blobs * 4));
+    gl.disable(gl.CULL_FACE);
+    this.p.set({
+      uComb: this.tex,
+      uNoise: u.uNoise,
+      uEnv: u.uEnv,
+      uEnvHive: u.uEnvHive,
+      uBlob: this.buf,
+      uSel: this.sel,
+      uWant: this.want,
+      uPulse: this.clock,
+    });
+    drawMesh(this.m);
   }
 }

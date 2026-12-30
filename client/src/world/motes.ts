@@ -27,13 +27,61 @@ void main(){float r=length(vU),a=0.;vec3 c=vec3(1.);float sh=sunShadow(vP,vec3(0
  else if(uKind<4.5){vec4 t=texture(uLeaf,cellUv(vU*.5+.5,3.));a=smoothstep(.4,.6,t.a);c=mix(vec3(.32,.10,.014),vec3(.44,.28,.03),vS.y)*t.r*1.7*(uAmb.rgb*1.2+uSunCol.rgb*sh*.3);}
  else{float g=exp(-r*r*9.)+exp(-r*r*2.2)*.3;a=0.;o=vec4(vec3(.72,1.,.16)*g*1.9*vA*(1.-smoothstep(.85,1.,r)),0.);return;}
  a*=vA;if(a<.003)discard;c=applyFog(c,vP);o=vec4(c*a,a);}`;
-export interface MoteAmounts { pollen: number; seeds: number; rain: number; snow: number; leaves: number; flies: number }
+export interface MoteAmounts {
+  pollen: number;
+  seeds: number;
+  rain: number;
+  snow: number;
+  leaves: number;
+  flies: number;
+}
 export class Motes {
-  private p = new Program('motes', VS, FS); private flow = Array.from({ length: 6 }, () => [0, 0, 0]); private k: number; amt: MoteAmounts = { pollen: 0.6, seeds: 0, rain: 0, snow: 0, leaves: 0, flies: 0 };
-  constructor(q: Quality) { this.k = q.particles; }
-  tick(dt: number, w: ArrayLike<number>) { const v = [[3, 0.15, 3], [9, -1.1, 9], [26, -190, 26], [11, -11, 11], [15, -13, 15], [1, 0, 1]]; for (let i = 0; i < 6; i++) { const f = this.flow[i]!, s = v[i]!; f[0] = (f[0]! + w[0]! * s[0]! * dt) % 4800; f[1] = (f[1]! + s[1]! * dt) % 4800; f[2] = (f[2]! + w[2]! * s[2]! * dt) % 4800; } }
+  private p = new Program('motes', VS, FS);
+  private flow = Array.from({ length: 6 }, () => [0, 0, 0]);
+  private k: number;
+  amt: MoteAmounts = { pollen: 0.6, seeds: 0, rain: 0, snow: 0, leaves: 0, flies: 0 };
+  constructor(q: Quality) {
+    this.k = q.particles;
+  }
+  tick(dt: number, w: ArrayLike<number>) {
+    const v = [
+      [3, 0.15, 3],
+      [9, -1.1, 9],
+      [26, -190, 26],
+      [11, -11, 11],
+      [15, -13, 15],
+      [1, 0, 1],
+    ];
+    for (let i = 0; i < 6; i++) {
+      const f = this.flow[i]!,
+        s = v[i]!;
+      f[0] = (f[0]! + w[0]! * s[0]! * dt) % 4800;
+      f[1] = (f[1]! + s[1]! * dt) % 4800;
+      f[2] = (f[2]! + w[2]! * s[2]! * dt) % 4800;
+    }
+  }
   draw(u: Record<string, UniVal>, leaf: WebGLTexture) {
-    const a = this.amt, L: [number, number, number, number][] = [[0, a.pollen, 30, 420], [1, a.seeds, 130, 60], [2, a.rain, 60, 2600], [3, a.snow, 48, 3200], [4, a.leaves, 260, 220], [5, a.flies, 190, 130]]; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE); this.p.set({ ...u, uLeaf: leaf });
-    for (const [k, amt, box, n] of L) { if (amt < 0.01) continue; const f = this.flow[k]!; this.p.set({ uKind: k, uAmt: amt, uBox: box, uFlow: k === 2 ? [f[0]!, f[1]!, f[2]!] : f, uCount: n }); drawVerts(4, Math.round(n * this.k), gl.TRIANGLE_STRIP); } gl.depthMask(true); gl.disable(gl.BLEND);
+    const a = this.amt,
+      L: [number, number, number, number][] = [
+        [0, a.pollen, 30, 420],
+        [1, a.seeds, 130, 60],
+        [2, a.rain, 60, 2600],
+        [3, a.snow, 48, 3200],
+        [4, a.leaves, 260, 220],
+        [5, a.flies, 190, 130],
+      ];
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.disable(gl.CULL_FACE);
+    this.p.set({ ...u, uLeaf: leaf });
+    for (const [k, amt, box, n] of L) {
+      if (amt < 0.01) continue;
+      const f = this.flow[k]!;
+      this.p.set({ uKind: k, uAmt: amt, uBox: box, uFlow: k === 2 ? [f[0]!, f[1]!, f[2]!] : f, uCount: n });
+      drawVerts(4, Math.round(n * this.k), gl.TRIANGLE_STRIP);
+    }
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
   }
 }

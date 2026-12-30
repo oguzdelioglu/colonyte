@@ -6,7 +6,15 @@ export async function launch(vsync = false, extra: string[] = []): Promise<Brows
   return chromium.launch({
     channel: 'chrome',
     headless: true,
-    args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...(vsync ? [] : ['--disable-frame-rate-limit', '--disable-gpu-vsync']), '--mute-audio', '--allow-file-access-from-files', ...extra],
+    args: [
+      '--use-angle=metal',
+      '--enable-gpu',
+      '--ignore-gpu-blocklist',
+      ...(vsync ? [] : ['--disable-frame-rate-limit', '--disable-gpu-vsync']),
+      '--mute-audio',
+      '--allow-file-access-from-files',
+      ...extra,
+    ],
   });
 }
 
@@ -14,6 +22,8 @@ export async function launch(vsync = false, extra: string[] = []): Promise<Brows
 export function collectErrors(page: Page): string[] {
   const out: string[] = [];
   page.on('pageerror', (e) => out.push('pageerror: ' + e.message + '\n' + (e.stack ?? '')));
-  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') out.push(m.type() + ': ' + m.text()); });
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') out.push(m.type() + ': ' + m.text());
+  });
   return out;
 }

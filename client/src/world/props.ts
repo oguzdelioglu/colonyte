@@ -5,10 +5,39 @@ import { ENV, FOG, NOISE, PBR, SHADOW } from '../engine/light.ts';
 import { WORLD } from './common.ts';
 import type { Camera } from '../engine/pipeline.ts';
 import type { Quality } from '../engine/quality.ts';
-import { GARDEN, HIVE, Hit, NEST, POND, limbR, oakRadius, treeRadius, type Limb, type World } from '../../../shared/world.ts';
+import {
+  GARDEN,
+  HIVE,
+  Hit,
+  NEST,
+  POND,
+  limbR,
+  oakRadius,
+  treeRadius,
+  type Limb,
+  type World,
+} from '../../../shared/world.ts';
 import { Rng, TAU, clamp, hash, lerp, rand, smooth, vnoise } from '../../../shared/rng.ts';
 
-export const Mat = { oak: 0, pine: 1, plank: 2, stone: 3, clay: 4, soil: 5, paper: 6, stem: 7, cap: 8, lily: 9, fungus: 10, hive: 11, rot: 12, log: 13, petal: 14, limb: 15, gate: 16 } as const;
+export const Mat = {
+  oak: 0,
+  pine: 1,
+  plank: 2,
+  stone: 3,
+  clay: 4,
+  soil: 5,
+  paper: 6,
+  stem: 7,
+  cap: 8,
+  lily: 9,
+  fungus: 10,
+  hive: 11,
+  rot: 12,
+  log: 13,
+  petal: 14,
+  limb: 15,
+  gate: 16,
+} as const;
 const VS = `layout(location=0)in vec3 aP;layout(location=1)in vec4 aN;layout(location=2)in vec3 aQ;layout(location=3)in uvec4 aM;/* malzeme, tohum, ton, iç */
 out vec3 vP,vN,vQ;out float vAo;flat out int vM;flat out vec3 vS;
 #ifdef DEPTH
@@ -78,92 +107,1039 @@ void main(){vec3 W=vP+uCam.xyz,N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 N0=N
  if(uMisc.x>0.){float l=dot(c,vec3(.3,.6,.1));c=mix(c,vec3(l*.6,l*.62,l*.66),uMisc.x*.7);}o=vec4(inn>.5?c:applyFog(c,vP),1.);}`;
 
 class Builder {
-  p: number[] = []; n: number[] = []; q: number[] = []; m: number[] = []; ix: number[] = []; x0 = 1e9; x1 = -1e9; y0 = 1e9; y1 = -1e9; z0 = 1e9; z1 = -1e9;
-  v(x: number, y: number, z: number, nx: number, ny: number, nz: number, ao: number, qx: number, qy: number, qz: number, mat: number, seed = 0, tint = 0, w = 0) { this.p.push(x, y, z); const l = Math.hypot(nx, ny, nz) || 1; this.n.push(Math.round((nx / l) * 127), Math.round((ny / l) * 127), Math.round((nz / l) * 127), Math.round(clamp(ao) * 127)); this.q.push(qx, qy, qz); this.m.push(mat, Math.round(seed * 255), Math.round(clamp(tint) * 255), Math.round(clamp(w) * 255)); if (x < this.x0) this.x0 = x; if (x > this.x1) this.x1 = x; if (y < this.y0) this.y0 = y; if (y > this.y1) this.y1 = y; if (z < this.z0) this.z0 = z; if (z > this.z1) this.z1 = z; return this.p.length / 3 - 1; }
-  grid(nu: number, nv: number, f: (i: number, j: number) => number, flip = false) { const o: number[] = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) o.push(f(i, j)); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = o[j * (nu + 1) + i]!, b = o[j * (nu + 1) + i + 1]!, c = o[(j + 1) * (nu + 1) + i]!, d = o[(j + 1) * (nu + 1) + i + 1]!; if (flip) this.ix.push(a, b, c, b, d, c); else this.ix.push(a, c, b, b, c, d); } }
+  p: number[] = [];
+  n: number[] = [];
+  q: number[] = [];
+  m: number[] = [];
+  ix: number[] = [];
+  x0 = 1e9;
+  x1 = -1e9;
+  y0 = 1e9;
+  y1 = -1e9;
+  z0 = 1e9;
+  z1 = -1e9;
+  v(
+    x: number,
+    y: number,
+    z: number,
+    nx: number,
+    ny: number,
+    nz: number,
+    ao: number,
+    qx: number,
+    qy: number,
+    qz: number,
+    mat: number,
+    seed = 0,
+    tint = 0,
+    w = 0,
+  ) {
+    this.p.push(x, y, z);
+    const l = Math.hypot(nx, ny, nz) || 1;
+    this.n.push(
+      Math.round((nx / l) * 127),
+      Math.round((ny / l) * 127),
+      Math.round((nz / l) * 127),
+      Math.round(clamp(ao) * 127),
+    );
+    this.q.push(qx, qy, qz);
+    this.m.push(mat, Math.round(seed * 255), Math.round(clamp(tint) * 255), Math.round(clamp(w) * 255));
+    if (x < this.x0) this.x0 = x;
+    if (x > this.x1) this.x1 = x;
+    if (y < this.y0) this.y0 = y;
+    if (y > this.y1) this.y1 = y;
+    if (z < this.z0) this.z0 = z;
+    if (z > this.z1) this.z1 = z;
+    return this.p.length / 3 - 1;
+  }
+  grid(nu: number, nv: number, f: (i: number, j: number) => number, flip = false) {
+    const o: number[] = [];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) o.push(f(i, j));
+    for (let j = 0; j < nv; j++)
+      for (let i = 0; i < nu; i++) {
+        const a = o[j * (nu + 1) + i]!,
+          b = o[j * (nu + 1) + i + 1]!,
+          c = o[(j + 1) * (nu + 1) + i]!,
+          d = o[(j + 1) * (nu + 1) + i + 1]!;
+        if (flip) this.ix.push(a, b, c, b, d, c);
+        else this.ix.push(a, c, b, b, c, d);
+      }
+  }
   /** Yuvarlatılmış kutu. seg: düz bölümlerin bölünme sayısı. */
-  box(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, r: number, yaw: number, mat: number, seed = 0, tint = 0, seg = 1, grain = 0, inward = false, ao = 1, disp: (x: number, y: number, z: number) => number = () => 0) {
-    const h = [hx, hy, hz], c = Math.cos(yaw), s = Math.sin(yaw), axis = (k: number) => { const e = h[k]!, o = [-e, -e + r * 0.3, -e + r]; for (let i = 1; i < seg; i++) o.push(lerp(-e + r, e - r, i / seg)); o.push(e - r, e - r * 0.3, e); return o; };
-    for (let f = 0; f < 6; f++) { const a = f >> 1, sg = f & 1 ? 1 : -1, u = (a + 1) % 3, w = (a + 2) % 3, U = axis(u), V = axis(w); this.grid(U.length - 1, V.length - 1, (i, j) => { const q = [0, 0, 0]; q[a] = sg * h[a]!; q[u] = U[i]!; q[w] = V[j]!; const inn = q.map((v, k) => clamp(v, -h[k]! + r, h[k]! - r)); let nx = q[0]! - inn[0]!, ny = q[1]! - inn[1]!, nz = q[2]! - inn[2]!; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; const D = disp(q[0]!, q[1]!, q[2]!), x = inn[0]! + nx * (r + D), y = inn[1]! + ny * (r + D), z = inn[2]! + nz * (r + D), k = inward ? -1 : 1; const g = grain === 0 ? [x, y + z * 0.7, z] : grain === 1 ? [y, x + z * 0.7, z] : [z, y + x * 0.7, x]; return this.v(cx + c * x + s * z, cy + y, cz - s * x + c * z, (c * nx + s * nz) * k, ny * k, (-s * nx + c * nz) * k, ao, g[0]!, g[1]!, g[2]!, mat, seed, tint); }, (sg > 0) !== inward); }
+  box(
+    cx: number,
+    cy: number,
+    cz: number,
+    hx: number,
+    hy: number,
+    hz: number,
+    r: number,
+    yaw: number,
+    mat: number,
+    seed = 0,
+    tint = 0,
+    seg = 1,
+    grain = 0,
+    inward = false,
+    ao = 1,
+    disp: (x: number, y: number, z: number) => number = () => 0,
+  ) {
+    const h = [hx, hy, hz],
+      c = Math.cos(yaw),
+      s = Math.sin(yaw),
+      axis = (k: number) => {
+        const e = h[k]!,
+          o = [-e, -e + r * 0.3, -e + r];
+        for (let i = 1; i < seg; i++) o.push(lerp(-e + r, e - r, i / seg));
+        o.push(e - r, e - r * 0.3, e);
+        return o;
+      };
+    for (let f = 0; f < 6; f++) {
+      const a = f >> 1,
+        sg = f & 1 ? 1 : -1,
+        u = (a + 1) % 3,
+        w = (a + 2) % 3,
+        U = axis(u),
+        V = axis(w);
+      this.grid(
+        U.length - 1,
+        V.length - 1,
+        (i, j) => {
+          const q = [0, 0, 0];
+          q[a] = sg * h[a]!;
+          q[u] = U[i]!;
+          q[w] = V[j]!;
+          const inn = q.map((v, k) => clamp(v, -h[k]! + r, h[k]! - r));
+          let nx = q[0]! - inn[0]!,
+            ny = q[1]! - inn[1]!,
+            nz = q[2]! - inn[2]!;
+          const l = Math.hypot(nx, ny, nz) || 1;
+          nx /= l;
+          ny /= l;
+          nz /= l;
+          const D = disp(q[0]!, q[1]!, q[2]!),
+            x = inn[0]! + nx * (r + D),
+            y = inn[1]! + ny * (r + D),
+            z = inn[2]! + nz * (r + D),
+            k = inward ? -1 : 1;
+          const g = grain === 0 ? [x, y + z * 0.7, z] : grain === 1 ? [y, x + z * 0.7, z] : [z, y + x * 0.7, x];
+          return this.v(
+            cx + c * x + s * z,
+            cy + y,
+            cz - s * x + c * z,
+            (c * nx + s * nz) * k,
+            ny * k,
+            (-s * nx + c * nz) * k,
+            ao,
+            g[0]!,
+            g[1]!,
+            g[2]!,
+            mat,
+            seed,
+            tint,
+          );
+        },
+        sg > 0 !== inward,
+      );
+    }
   }
   /** a→b ekseni çevresinde dönel yüzey. prof: [eksen konumu, yarıçap] */
-  lathe(a: [number, number, number], ax: [number, number, number], prof: [number, number][], nu: number, mat: number, seed: number, tint: number, o: { ao?: (i: number) => number; disp?: (ang: number, t: number, r: number) => number; flip?: boolean; w?: number; local?: boolean } = {}) {
-    const h: [number, number, number] = Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], sx = ax[1] * h[2] - ax[2] * h[1], sy = ax[2] * h[0] - ax[0] * h[2], sz = ax[0] * h[1] - ax[1] * h[0], sl = Math.hypot(sx, sy, sz), S = [sx / sl, sy / sl, sz / sl], T = [ax[1] * S[2]! - ax[2] * S[1]!, ax[2] * S[0]! - ax[0] * S[2]!, ax[0] * S[1]! - ax[1] * S[0]!];
-    this.grid(nu, prof.length - 1, (i, j) => { const an = (i / nu) * TAU, c = Math.cos(an), s = Math.sin(an), [t, r0] = prof[j]!, p0 = prof[Math.max(0, j - 1)]!, p1 = prof[Math.min(prof.length - 1, j + 1)]!, dt = p1[0] - p0[0], dr = p1[1] - p0[1], D = o.disp ? o.disp(an, t, r0) : 0, r = r0 - D, k = o.flip ? -1 : 1, rx = S[0]! * c + T[0]! * s, ry = S[1]! * c + T[1]! * s, rz = S[2]! * c + T[2]! * s, l = Math.hypot(dt, dr) || 1; const nr = dt / l, na = -dr / l; return this.v(a[0] + ax[0] * t + rx * r, a[1] + ax[1] * t + ry * r, a[2] + ax[2] * t + rz * r, (rx * nr + ax[0] * na) * k, (ry * nr + ax[1] * na) * k, (rz * nr + ax[2] * na) * k, o.ao ? o.ao(j) * (1 - D * 0.45) : 1 - D * 0.45, o.local ? rx * r : an * Math.max(r0, 1), o.local ? ry * r + ax[1] * t : t, o.local ? rz * r : r, mat, seed, tint, o.w ?? 0); }, !o.flip);
+  lathe(
+    a: [number, number, number],
+    ax: [number, number, number],
+    prof: [number, number][],
+    nu: number,
+    mat: number,
+    seed: number,
+    tint: number,
+    o: {
+      ao?: (i: number) => number;
+      disp?: (ang: number, t: number, r: number) => number;
+      flip?: boolean;
+      w?: number;
+      local?: boolean;
+    } = {},
+  ) {
+    const h: [number, number, number] = Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0],
+      sx = ax[1] * h[2] - ax[2] * h[1],
+      sy = ax[2] * h[0] - ax[0] * h[2],
+      sz = ax[0] * h[1] - ax[1] * h[0],
+      sl = Math.hypot(sx, sy, sz),
+      S = [sx / sl, sy / sl, sz / sl],
+      T = [ax[1] * S[2]! - ax[2] * S[1]!, ax[2] * S[0]! - ax[0] * S[2]!, ax[0] * S[1]! - ax[1] * S[0]!];
+    this.grid(
+      nu,
+      prof.length - 1,
+      (i, j) => {
+        const an = (i / nu) * TAU,
+          c = Math.cos(an),
+          s = Math.sin(an),
+          [t, r0] = prof[j]!,
+          p0 = prof[Math.max(0, j - 1)]!,
+          p1 = prof[Math.min(prof.length - 1, j + 1)]!,
+          dt = p1[0] - p0[0],
+          dr = p1[1] - p0[1],
+          D = o.disp ? o.disp(an, t, r0) : 0,
+          r = r0 - D,
+          k = o.flip ? -1 : 1,
+          rx = S[0]! * c + T[0]! * s,
+          ry = S[1]! * c + T[1]! * s,
+          rz = S[2]! * c + T[2]! * s,
+          l = Math.hypot(dt, dr) || 1;
+        const nr = dt / l,
+          na = -dr / l;
+        return this.v(
+          a[0] + ax[0] * t + rx * r,
+          a[1] + ax[1] * t + ry * r,
+          a[2] + ax[2] * t + rz * r,
+          (rx * nr + ax[0] * na) * k,
+          (ry * nr + ax[1] * na) * k,
+          (rz * nr + ax[2] * na) * k,
+          o.ao ? o.ao(j) * (1 - D * 0.45) : 1 - D * 0.45,
+          o.local ? rx * r : an * Math.max(r0, 1),
+          o.local ? ry * r + ax[1] * t : t,
+          o.local ? rz * r : r,
+          mat,
+          seed,
+          tint,
+          o.w ?? 0,
+        );
+      },
+      !o.flip,
+    );
   }
-  ellipsoid(cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, yaw: number, nu: number, nv: number, mat: number, seed: number, tint: number, disp = 0, ys = cy, low = ry) { const c = Math.cos(yaw), s = Math.sin(yaw), sd = Math.floor(seed * 9999); this.grid(nu, nv, (i, j) => { const u = (i / nu) * TAU, v = (j / nv) * Math.PI, x = Math.cos(u) * Math.sin(v), y = Math.cos(v), z = Math.sin(u) * Math.sin(v), iu = i % nu, D = disp ? disp * (vnoise(Math.cos((iu / nu) * TAU) * 2 + 9, y * 2 + Math.sin((iu / nu) * TAU) * 2 + 9, sd) - 0.7) : 0, k = 1 + D, e = y < 0 ? low : ry, X = x * rx * k, Y = y * e * k, Z = z * rz * k, nx = x / rx, ny = y / e, nz = z / rz; return this.v(cx + c * X + s * Z, cy + Y, cz - s * X + c * Z, c * nx + s * nz, ny, -s * nx + c * nz, 0.55 + 0.45 * smooth(-0.6, 0.4, y), X, ys, Z, mat, seed, tint); }, true); }
+  ellipsoid(
+    cx: number,
+    cy: number,
+    cz: number,
+    rx: number,
+    ry: number,
+    rz: number,
+    yaw: number,
+    nu: number,
+    nv: number,
+    mat: number,
+    seed: number,
+    tint: number,
+    disp = 0,
+    ys = cy,
+    low = ry,
+  ) {
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw),
+      sd = Math.floor(seed * 9999);
+    this.grid(
+      nu,
+      nv,
+      (i, j) => {
+        const u = (i / nu) * TAU,
+          v = (j / nv) * Math.PI,
+          x = Math.cos(u) * Math.sin(v),
+          y = Math.cos(v),
+          z = Math.sin(u) * Math.sin(v),
+          iu = i % nu,
+          D = disp
+            ? disp * (vnoise(Math.cos((iu / nu) * TAU) * 2 + 9, y * 2 + Math.sin((iu / nu) * TAU) * 2 + 9, sd) - 0.7)
+            : 0,
+          k = 1 + D,
+          e = y < 0 ? low : ry,
+          X = x * rx * k,
+          Y = y * e * k,
+          Z = z * rz * k,
+          nx = x / rx,
+          ny = y / e,
+          nz = z / rz;
+        return this.v(
+          cx + c * X + s * Z,
+          cy + Y,
+          cz - s * X + c * Z,
+          c * nx + s * nz,
+          ny,
+          -s * nx + c * nz,
+          0.55 + 0.45 * smooth(-0.6, 0.4, y),
+          X,
+          ys,
+          Z,
+          mat,
+          seed,
+          tint,
+        );
+      },
+      true,
+    );
+  }
   /** Kenarı l'den uzun üçgenleri atar: ışınla taranan ağ, öndeki cismin kenarından arkadakine perde germesin. */
-  cut(l: number) { const p = this.p, far = (a: number, b: number) => Math.hypot(p[a * 3]! - p[b * 3]!, p[a * 3 + 1]! - p[b * 3 + 1]!, p[a * 3 + 2]! - p[b * 3 + 2]!) > l, o: number[] = []; for (let i = 0; i < this.ix.length; i += 3) { const [a, b, c] = [this.ix[i]!, this.ix[i + 1]!, this.ix[i + 2]!]; if (!far(a, b) && !far(b, c) && !far(c, a)) o.push(a, b, c); } this.ix = o; }
-  get empty() { return this.ix.length === 0; }
-  mesh(): Mesh { return mesh({ 0: { data: new Float32Array(this.p), size: 3 }, 1: { data: new Int8Array(this.n), size: 4, norm: true }, 2: { data: new Float32Array(this.q), size: 3 }, 3: { data: new Uint8Array(this.m), size: 4, int: true } }, this.ix); }
+  cut(l: number) {
+    const p = this.p,
+      far = (a: number, b: number) =>
+        Math.hypot(p[a * 3]! - p[b * 3]!, p[a * 3 + 1]! - p[b * 3 + 1]!, p[a * 3 + 2]! - p[b * 3 + 2]!) > l,
+      o: number[] = [];
+    for (let i = 0; i < this.ix.length; i += 3) {
+      const [a, b, c] = [this.ix[i]!, this.ix[i + 1]!, this.ix[i + 2]!];
+      if (!far(a, b) && !far(b, c) && !far(c, a)) o.push(a, b, c);
+    }
+    this.ix = o;
+  }
+  get empty() {
+    return this.ix.length === 0;
+  }
+  mesh(): Mesh {
+    return mesh(
+      {
+        0: { data: new Float32Array(this.p), size: 3 },
+        1: { data: new Int8Array(this.n), size: 4, norm: true },
+        2: { data: new Float32Array(this.q), size: 3 },
+        3: { data: new Uint8Array(this.m), size: 4, int: true },
+      },
+      this.ix,
+    );
+  }
 }
-interface Chunk { m: Mesh; x: number; y: number; z: number; r: number; inside: boolean }
+interface Chunk {
+  m: Mesh;
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  inside: boolean;
+}
 /** Kabuk yarıklarının derinliği: arının ayağı çarpışma yüzeyine basar, daha derin yarıkta ayak boşta kalırdı; kalan derinliği doku verir. */
 const BARK = 0.7;
 
 export class Props {
-  private p = new Program('props', VS, FS); private dp = new Program('props-depth', VS, 'void main(){}', '#define DEPTH\n'); chunks: Chunk[] = []; private vis: Chunk[] = []; private gate: number[]; private nest: number[]; private buf = new Float32Array(32);
+  private p = new Program('props', VS, FS);
+  private dp = new Program('props-depth', VS, 'void main(){}', '#define DEPTH\n');
+  chunks: Chunk[] = [];
+  private vis: Chunk[] = [];
+  private gate: number[];
+  private nest: number[];
+  private buf = new Float32Array(32);
   constructor(world: World, q: Quality) {
-    const D = q.heroLod > 1 ? 0.55 : q.name === 'orta' ? 0.8 : 1, N = (v: number) => Math.max(5, Math.round(v * D)), grid = new Map<string, Builder>(), at = (x: number, z: number) => { const k = `${Math.floor(x / 420)},${Math.floor(z / 420)}`; let b = grid.get(k); if (!b) grid.set(k, (b = new Builder())); return b; }, out: { b: Builder; inside: boolean }[] = [], G0 = world.hiveY - HIVE.chamberY; this.gate = [HIVE.x, world.hiveY + HIVE.mouthY, HIVE.z + 62]; this.nest = [NEST.x, world.nestY, NEST.z, NEST.half];
-    const barkD = (seed: number, k: number, depth: number) => (a: number, y: number, r: number) => { const u = a / TAU, per = Math.round((r * TAU) / (13 * k)), f = (s: number, vy: number) => { const x = u * per, i = Math.floor(x), fr = x - i, w = fr * fr * (3 - 2 * fr); return lerp(vnoise(((i % per) + per) % per, vy, s), vnoise((((i + 1) % per) + per) % per, vy, s), w); }; const n = f(seed, y / (30 * k)), m = f(seed + 5, y / (11 * k)), rg = 1 - Math.abs(n * 1.4 + m * 0.6 - 1); return depth * smooth(0.55, 0.98, rg); };
+    const D = q.heroLod > 1 ? 0.55 : q.name === 'orta' ? 0.8 : 1,
+      N = (v: number) => Math.max(5, Math.round(v * D)),
+      grid = new Map<string, Builder>(),
+      at = (x: number, z: number) => {
+        const k = `${Math.floor(x / 420)},${Math.floor(z / 420)}`;
+        let b = grid.get(k);
+        if (!b) grid.set(k, (b = new Builder()));
+        return b;
+      },
+      out: { b: Builder; inside: boolean }[] = [],
+      G0 = world.hiveY - HIVE.chamberY;
+    this.gate = [HIVE.x, world.hiveY + HIVE.mouthY, HIVE.z + 62];
+    this.nest = [NEST.x, world.nestY, NEST.z, NEST.half];
+    const barkD = (seed: number, k: number, depth: number) => (a: number, y: number, r: number) => {
+      const u = a / TAU,
+        per = Math.round((r * TAU) / (13 * k)),
+        f = (s: number, vy: number) => {
+          const x = u * per,
+            i = Math.floor(x),
+            fr = x - i,
+            w = fr * fr * (3 - 2 * fr);
+          return lerp(vnoise(((i % per) + per) % per, vy, s), vnoise((((i + 1) % per) + per) % per, vy, s), w);
+        };
+      const n = f(seed, y / (30 * k)),
+        m = f(seed + 5, y / (11 * k)),
+        rg = 1 - Math.abs(n * 1.4 + m * 0.6 - 1);
+      return depth * smooth(0.55, 0.98, rg);
+    };
     // ---- kovan ağacı ----
-    { const b = new Builder(), bd = barkD(11, 1, BARK), gy = world.hiveY + HIVE.mouthY, ring = (ys: number[], nu: number) => b.lathe([HIVE.x, G0, HIVE.z], [0, 1, 0], ys.map((y) => [y, oakRadius(y)] as [number, number]), nu, Mat.oak, 0.3, 0, { disp: (a, y, r) => { const d = bd(a, y, r), hx = Math.sin(a) * r, hz = Math.cos(a) * r; void hx; void hz; return d; } }); const ys: number[] = []; for (let y = -26; y < 150; y += (y < 20 ? 2.2 : 3) / D) ys.push(y); ys.push(150); ring(ys, N(230)); const y2: number[] = []; for (let y = 150; y <= HIVE.top; y += 16) y2.push(y); ring(y2, N(72)); void gy; out.push({ b, inside: false }); }
+    {
+      const b = new Builder(),
+        bd = barkD(11, 1, BARK),
+        gy = world.hiveY + HIVE.mouthY,
+        ring = (ys: number[], nu: number) =>
+          b.lathe(
+            [HIVE.x, G0, HIVE.z],
+            [0, 1, 0],
+            ys.map((y) => [y, oakRadius(y)] as [number, number]),
+            nu,
+            Mat.oak,
+            0.3,
+            0,
+            {
+              disp: (a, y, r) => {
+                const d = bd(a, y, r),
+                  hx = Math.sin(a) * r,
+                  hz = Math.cos(a) * r;
+                void hx;
+                void hz;
+                return d;
+              },
+            },
+          );
+      const ys: number[] = [];
+      for (let y = -26; y < 150; y += (y < 20 ? 2.2 : 3) / D) ys.push(y);
+      ys.push(150);
+      ring(ys, N(230));
+      const y2: number[] = [];
+      for (let y = 150; y <= HIVE.top; y += 16) y2.push(y);
+      ring(y2, N(72));
+      void gy;
+      out.push({ b, inside: false });
+    }
     // ---- kovan içi: oda + tünel ----
-    { const b = new Builder(), dn = (x: number, y: number, z: number) => 0.45 * vnoise(x / 7 + 40, y / 9 + z / 8 + 40, 5) + 0.25 * vnoise(x / 2.6 + z / 3 + 40, y / 3 + 40, 6); b.box(HIVE.x, world.hiveY, HIVE.z, HIVE.hx, HIVE.hy, HIVE.hz, HIVE.round, 0, Mat.hive, 0.2, 0, N(16), 0, true, 0.8, dn); out.push({ b, inside: true }); }
+    {
+      const b = new Builder(),
+        dn = (x: number, y: number, z: number) =>
+          0.45 * vnoise(x / 7 + 40, y / 9 + z / 8 + 40, 5) + 0.25 * vnoise(x / 2.6 + z / 3 + 40, y / 3 + 40, 6);
+      b.box(
+        HIVE.x,
+        world.hiveY,
+        HIVE.z,
+        HIVE.hx,
+        HIVE.hy,
+        HIVE.hz,
+        HIVE.round,
+        0,
+        Mat.hive,
+        0.2,
+        0,
+        N(16),
+        0,
+        true,
+        0.8,
+        dn,
+      );
+      out.push({ b, inside: true });
+    }
     // ---- kovan ağzı: dudak, tünel ve odaya açılış. Çarpışma yüzeyinden ışınla çıkarılır: arının bastığı yer görünen yerdir ----
-    { const b = new Builder(), sd = world.prims.find((p) => p.draw?.type === 'oak')!.sd, H = new Hit(), bd = barkD(11, 1, BARK), cy = world.hiveY + HIVE.mouthY, S: [number, number, number][] = [], ray = (n: number, z: number, a0: number, a1: number) => { for (let i = 0; i <= n; i++) S.push([z, lerp(a0, a1, i / n), 0]); };
-      /* halka sıklığı kaliteden bağımsız: seyrekleşirse cut(3) tünelin gerçek duvarını da siler */ ray(12, 26, 1.13, 0.42); for (let z = 38; z < 56; z += 1.75) S.push([z, TAU / 4, 0]); ray(32, 68, Math.PI - 0.38, Math.PI - 0.88); ray(20, 80, Math.PI - 0.44, Math.PI - 0.64); /* dış halka uzaktan taranır: yakından bakan ışın gövdenin yanından kaçar */ S[0]![2] = S[S.length - 1]![2] = 1;
-      b.grid(N(104), S.length - 1, (i, j) => { const an = (i / N(104)) * TAU, [z0, th, sink] = S[j]!, dx = Math.cos(an) * Math.sin(th), dy = Math.sin(an) * Math.sin(th), dz = Math.cos(th); let t = 0; for (let k = 0; k < 120; k++) { sd(HIVE.x + dx * t, cy + dy * t, HIVE.z + z0 + dz * t, H); if (H.d < 0.003 || t > 90) break; t += H.d * 0.9; }
-        const x = dx * t, y = cy + dy * t, z = z0 + dz * t, r = Math.hypot(x, dy * t), T = y - G0, a = Math.PI + Math.atan2(x, z), R0 = oakRadius(T), share = z > 50 ? world.shelfShare(HIVE.x + x, y, HIVE.z + z) : 0, rough = z > 50 ? smooth(9, 11.4, r) * (1 - smooth(0, 0.3, share)) : 0, d = bd(a, T, R0) * rough + (1 - rough) * (1 - smooth(0, 0.4, share)) * 0.16 * vnoise(Math.cos(an) * 3 + 9, Math.sin(an) * 3 + z * 0.4 + 9, 8) + sink * 1.3; return b.v(HIVE.x + x - H.nx * d, y - H.ny * d, HIVE.z + z - H.nz * d, H.nx, H.ny, H.nz, 1 - (d - sink * 1.3) * 0.45, a * R0, T, share, Mat.gate, 0.4); }); b.cut(3); out.push({ b, inside: true }); }
+    {
+      const b = new Builder(),
+        sd = world.prims.find((p) => p.draw?.type === 'oak')!.sd,
+        H = new Hit(),
+        bd = barkD(11, 1, BARK),
+        cy = world.hiveY + HIVE.mouthY,
+        S: [number, number, number][] = [],
+        ray = (n: number, z: number, a0: number, a1: number) => {
+          for (let i = 0; i <= n; i++) S.push([z, lerp(a0, a1, i / n), 0]);
+        };
+      /* halka sıklığı kaliteden bağımsız: seyrekleşirse cut(3) tünelin gerçek duvarını da siler */ ray(
+        12,
+        26,
+        1.13,
+        0.42,
+      );
+      for (let z = 38; z < 56; z += 1.75) S.push([z, TAU / 4, 0]);
+      ray(32, 68, Math.PI - 0.38, Math.PI - 0.88);
+      ray(
+        20,
+        80,
+        Math.PI - 0.44,
+        Math.PI - 0.64,
+      ); /* dış halka uzaktan taranır: yakından bakan ışın gövdenin yanından kaçar */
+      S[0]![2] = S[S.length - 1]![2] = 1;
+      b.grid(N(104), S.length - 1, (i, j) => {
+        const an = (i / N(104)) * TAU,
+          [z0, th, sink] = S[j]!,
+          dx = Math.cos(an) * Math.sin(th),
+          dy = Math.sin(an) * Math.sin(th),
+          dz = Math.cos(th);
+        let t = 0;
+        for (let k = 0; k < 120; k++) {
+          sd(HIVE.x + dx * t, cy + dy * t, HIVE.z + z0 + dz * t, H);
+          if (H.d < 0.003 || t > 90) break;
+          t += H.d * 0.9;
+        }
+        const x = dx * t,
+          y = cy + dy * t,
+          z = z0 + dz * t,
+          r = Math.hypot(x, dy * t),
+          T = y - G0,
+          a = Math.PI + Math.atan2(x, z),
+          R0 = oakRadius(T),
+          share = z > 50 ? world.shelfShare(HIVE.x + x, y, HIVE.z + z) : 0,
+          rough = z > 50 ? smooth(9, 11.4, r) * (1 - smooth(0, 0.3, share)) : 0,
+          d =
+            bd(a, T, R0) * rough +
+            (1 - rough) *
+              (1 - smooth(0, 0.4, share)) *
+              0.16 *
+              vnoise(Math.cos(an) * 3 + 9, Math.sin(an) * 3 + z * 0.4 + 9, 8) +
+            sink * 1.3;
+        return b.v(
+          HIVE.x + x - H.nx * d,
+          y - H.ny * d,
+          HIVE.z + z - H.nz * d,
+          H.nx,
+          H.ny,
+          H.nz,
+          1 - (d - sink * 1.3) * 0.45,
+          a * R0,
+          T,
+          share,
+          Mat.gate,
+          0.4,
+        );
+      });
+      b.cut(3);
+      out.push({ b, inside: true });
+    }
     // ---- eşek arısı kütüğü ----
-    { const b = new Builder(), ax: [number, number, number] = [NEST.ax, NEST.ay, NEST.az], c: [number, number, number] = [NEST.x, world.nestY, NEST.z], h = NEST.half, bd = barkD(23, 0.8, 0.55), P: [number, number][] = [[-h, 0.1], [-h, NEST.R * 0.5], [-h, NEST.R - 2], [-h + 0.6, NEST.R - 0.5]]; for (let t = -h + 2; t <= h - 2; t += 3.5) P.push([t, NEST.R]); P.push([h - 0.6, NEST.R - 0.5], [h, NEST.R - 2], [h, NEST.r]); b.lathe(c, ax, P, N(72), Mat.log, 0.4, 0, { disp: (a, t, r) => (r < NEST.R ? 0 : bd(a, t, r)) }); const I: [number, number][] = [[h, NEST.r]]; for (let t = h - 2; t > -h + 9; t -= 5) I.push([t, NEST.r]); I.push([-h + 6.8, NEST.r - 1], [-h + 6, NEST.r - 3], [-h + 6, 0.1]); b.lathe(c, ax, I, N(44), Mat.rot, 0.2, 0); out.push({ b, inside: false }); }
+    {
+      const b = new Builder(),
+        ax: [number, number, number] = [NEST.ax, NEST.ay, NEST.az],
+        c: [number, number, number] = [NEST.x, world.nestY, NEST.z],
+        h = NEST.half,
+        bd = barkD(23, 0.8, 0.55),
+        P: [number, number][] = [
+          [-h, 0.1],
+          [-h, NEST.R * 0.5],
+          [-h, NEST.R - 2],
+          [-h + 0.6, NEST.R - 0.5],
+        ];
+      for (let t = -h + 2; t <= h - 2; t += 3.5) P.push([t, NEST.R]);
+      P.push([h - 0.6, NEST.R - 0.5], [h, NEST.R - 2], [h, NEST.r]);
+      b.lathe(c, ax, P, N(72), Mat.log, 0.4, 0, { disp: (a, t, r) => (r < NEST.R ? 0 : bd(a, t, r)) });
+      const I: [number, number][] = [[h, NEST.r]];
+      for (let t = h - 2; t > -h + 9; t -= 5) I.push([t, NEST.r]);
+      I.push([-h + 6.8, NEST.r - 1], [-h + 6, NEST.r - 3], [-h + 6, 0.1]);
+      b.lathe(c, ax, I, N(44), Mat.rot, 0.2, 0);
+      out.push({ b, inside: false });
+    }
     // ---- ağaçlar ----
-    world.trees.forEach((t, k) => { const b = at(t.x, t.z), ys: [number, number][] = []; for (let y = -14; y < 60; y += (y > -8 && y < 22 ? 2.6 : 6) / D) ys.push([y, treeRadius(t.r, t.h, y)]); for (let y = 60; y <= t.h; y += (y < 200 ? 18 : 46) / D) ys.push([y, treeRadius(t.r, t.h, y)]); b.lathe([t.x, t.y, t.z], [0, 1, 0], ys, N(34), t.pine ? Mat.pine : Mat.oak, t.seed, 0, { disp: barkD(100 + k, 0.8, Math.min(BARK, t.r * 0.026)) }); });
-    { const own = new Builder(); for (const l of world.limbs) { const t = world.trees[l.tree]; this.branch(t ? at(t.x, t.z) : own, l, N(13)); } out.push({ b: own, inside: false }); }
+    world.trees.forEach((t, k) => {
+      const b = at(t.x, t.z),
+        ys: [number, number][] = [];
+      for (let y = -14; y < 60; y += (y > -8 && y < 22 ? 2.6 : 6) / D) ys.push([y, treeRadius(t.r, t.h, y)]);
+      for (let y = 60; y <= t.h; y += (y < 200 ? 18 : 46) / D) ys.push([y, treeRadius(t.r, t.h, y)]);
+      b.lathe([t.x, t.y, t.z], [0, 1, 0], ys, N(34), t.pine ? Mat.pine : Mat.oak, t.seed, 0, {
+        disp: barkD(100 + k, 0.8, Math.min(BARK, t.r * 0.026)),
+      });
+    });
+    {
+      const own = new Builder();
+      for (const l of world.limbs) {
+        const t = world.trees[l.tree];
+        this.branch(t ? at(t.x, t.z) : own, l, N(13));
+      }
+      out.push({ b: own, inside: false });
+    }
     const R = new Rng(4711);
     // ---- örümcek ağlarının tutunduğu kuru saplar ----
-    for (const w of world.webs) for (const s of [-1, 1]) { const x = w.x - w.nz * s * w.r * 1.5, z = w.z + w.nx * s * w.r * 1.5, y = world.height(x, z) - 3, h = w.y + w.r * R.range(1.05, 1.5) - y, lean = R.range(0.02, 0.07) * s, b = at(x, z), ax: [number, number, number] = [w.nz * lean, 1, -w.nx * lean], P: [number, number][] = []; for (let i = 0; i <= 12; i++) P.push([(h * i) / 12, lerp(0.62, 0.14, i / 12) * (1 + 0.12 * Math.sin(i * 2.7))]); b.lathe([x - w.nz * lean * h * 0.5, y, z + w.nx * lean * h * 0.5], ax, P, 7, Mat.limb, R.next(), 0); for (let k = 0; k < 5; k++) { const t = R.range(0.3, 0.95), a = R.range(0, TAU), up = R.range(0.5, 1.1), L = R.range(5, 13) * (1.2 - t); b.lathe([x + w.nz * lean * h * (t - 0.5), y + h * t, z - w.nx * lean * h * (t - 0.5)], [Math.cos(a) * Math.cos(up), Math.sin(up), Math.sin(a) * Math.cos(up)], [[0, 0.17], [L * 0.35, 0.12], [L * 0.7, 0.08], [L, 0.02]], 6, Mat.limb, R.next(), 0); } }
+    for (const w of world.webs)
+      for (const s of [-1, 1]) {
+        const x = w.x - w.nz * s * w.r * 1.5,
+          z = w.z + w.nx * s * w.r * 1.5,
+          y = world.height(x, z) - 3,
+          h = w.y + w.r * R.range(1.05, 1.5) - y,
+          lean = R.range(0.02, 0.07) * s,
+          b = at(x, z),
+          ax: [number, number, number] = [w.nz * lean, 1, -w.nx * lean],
+          P: [number, number][] = [];
+        for (let i = 0; i <= 12; i++) P.push([(h * i) / 12, lerp(0.62, 0.14, i / 12) * (1 + 0.12 * Math.sin(i * 2.7))]);
+        b.lathe([x - w.nz * lean * h * 0.5, y, z + w.nx * lean * h * 0.5], ax, P, 7, Mat.limb, R.next(), 0);
+        for (let k = 0; k < 5; k++) {
+          const t = R.range(0.3, 0.95),
+            a = R.range(0, TAU),
+            up = R.range(0.5, 1.1),
+            L = R.range(5, 13) * (1.2 - t);
+          b.lathe(
+            [x + w.nz * lean * h * (t - 0.5), y + h * t, z - w.nx * lean * h * (t - 0.5)],
+            [Math.cos(a) * Math.cos(up), Math.sin(up), Math.sin(a) * Math.cos(up)],
+            [
+              [0, 0.17],
+              [L * 0.35, 0.12],
+              [L * 0.7, 0.08],
+              [L, 0.02],
+            ],
+            6,
+            Mat.limb,
+            R.next(),
+            0,
+          );
+        }
+      }
     for (const pr of world.prims) {
-      const d = pr.draw; if (!d || d.type === 'limb') continue; const cx = d.cx ?? (pr.x0 + pr.x1) / 2, cz = d.cz ?? (pr.z0 + pr.z1) / 2, b = at(cx, cz), sd = rand(pr.id, 3, 1);
+      const d = pr.draw;
+      if (!d || d.type === 'limb') continue;
+      const cx = d.cx ?? (pr.x0 + pr.x1) / 2,
+        cz = d.cz ?? (pr.z0 + pr.z1) / 2,
+        b = at(cx, cz),
+        sd = rand(pr.id, 3, 1);
       switch (d.type) {
-        case 'stone': b.ellipsoid(d.cx, d.cy, d.cz, d.rx, d.ry, d.rz, d.yaw, N(d.rx > 16 ? 34 : 22), N(d.rx > 16 ? 20 : 13), Mat.stone, sd, 0, 0.05, world.height(d.cx, d.cz)); break;
-        case 'capsule': { const l = Math.hypot(d.bx - d.ax, d.by - d.ay, d.bz - d.az), ax: [number, number, number] = [(d.bx - d.ax) / l, (d.by - d.ay) / l, (d.bz - d.az) / l], P: [number, number][] = [[-d.ra, 0.05], [-d.ra * 0.86, d.ra * 0.5], [-d.ra * 0.5, d.ra * 0.86]]; for (let t = 0; t <= l; t += 3.5) P.push([t, lerp(d.ra, d.rb, t / l)]); P.push([l + d.rb * 0.5, d.rb * 0.86], [l + d.rb * 0.86, d.rb * 0.5], [l + d.rb, 0.05]); b.lathe([d.ax, d.ay, d.az], ax, P, N(26), Mat.log, sd, 0, { disp: (a, t, r) => 0.4 * smooth(0.5, 0.9, vnoise(((a / TAU) * 14) % 14, t / 9, pr.id)) * (r > 3 ? 1 : 0) }); break; }
-        case 'plank': b.box(d.cx, d.cy, d.cz, d.hx, d.hy, d.hz, Math.min(0.8, d.hy * 0.4, d.hx * 0.4, d.hz * 0.4), d.yaw, Mat.plank, sd, d.cy - world.height(d.cx, d.cz) > 14 ? 0.55 : 0, 2, d.hy > d.hx && d.hy > d.hz ? 1 : d.hz > d.hx ? 2 : 0); break;
-        case 'soil': b.box(d.cx, d.cy, d.cz, d.hx, d.hy, d.hz, 1, 0, Mat.soil, sd, 0, 12, 0, false, 0.9, (_x, y) => (y > 0 ? -0.12 : 0)); break;
-        case 'pot': { const P: [number, number][] = [[-d.hh, 0.1], [-d.hh, d.R * 0.9], [-d.hh + 1.2, d.R - 0.25], [d.hh * 0.55, d.R - 0.1], [d.hh * 0.58, d.R], [d.hh - 1.3, d.R], [d.hh - 0.35, d.R - 0.5], [d.hh, d.R - 1.6], [d.hh - 0.5, d.R - 2.4]]; b.lathe([d.cx, d.cy, d.cz], [0, 1, 0], P, N(48), Mat.clay, d.seed, 0); b.lathe([d.cx, d.cy, d.cz], [0, 1, 0], [[d.hh - 0.5, d.R - 2.4], [d.hh - 0.28, d.R * 0.6], [d.hh - 0.2, 0.05]], N(24), Mat.soil, d.seed, 0, { local: true }); break; }
-        case 'bathstem': b.lathe([d.cx, d.cy, d.cz], [0, 1, 0], [[-d.hh, d.R + 1], [-d.hh + 5, d.R + 0.6], [-d.hh + 6, d.R], [0, d.R - 0.4], [d.hh, d.R]], N(32), Mat.stone, 0.4, 0); break;
-        case 'bath': { const S = (r: number) => (0.12 * r * r) / d.R, P: [number, number][] = []; P.push([-1.4, 0.05]); for (let i = 1; i <= 8; i++) P.push([S((d.R * i) / 8) - 1.4, (d.R * i) / 8]); P.push([S(d.R), d.R + 1.4]); for (let i = 8; i >= 1; i--) P.push([S((d.R * i) / 8) + 1.4, (d.R * i) / 8]); P.push([1.4, 0.05]); b.lathe([d.cx, d.cy, d.cz], [0, 1, 0], P, N(48), Mat.stone, 0.7, 0); break; }
-        case 'shroomstem': b.lathe([d.cx, d.cy, d.cz], [0, 1, 0], [[-1, d.r * 0.27], [0.6, d.r * 0.25], [d.h * 0.5, d.r * 0.2], [d.h * 0.62, d.r * 0.2], [d.h, d.r * 0.18]], N(16), Mat.stem, sd, 0); break;
-        case 'shroomcap': { const red = d.cx > 400 ? 1 : 0; b.ellipsoid(d.cx, d.cy, d.cz, d.r, d.r * 0.55, d.r, 0, N(34), N(18), Mat.cap, d.seed, red, 0, d.cy, d.r * 0.17); break; }
-        case 'lily': { const P: [number, number][] = [[-0.12, 0.05], [-0.12, d.r * 0.6], [0.0, d.r * 0.97], [0.1, d.r], [0.13, d.r * 0.96], [0.1, d.r * 0.5], [0.12, 0.05]]; this.lily(b, d, P, N(44)); break; }
-        case 'lotus': this.lotus(b, d, D >= 1); break;
-        case 'paper': b.lathe([pr.x0 + (pr.x1 - pr.x0) / 2, (pr.y0 + pr.y1) / 2, pr.z0 + (pr.z1 - pr.z0) / 2], [0, 1, 0], ((r: number) => [[-0.8, 0.05], [-0.8, r * 0.5], [-0.8, r], [-0.4, r + 0.7], [0.3, r + 0.75], [0.8, r + 0.1], [0.8, r * 0.5], [0.8, 0.05]] as [number, number][])((pr.x1 - pr.x0) / 2 - 1), N(44), Mat.paper, sd, 0, { local: true, w: (pr.x1 - pr.x0) / 60 }); break;
-        case 'pedicel': { const L = d.y1 - d.y0, r = d.r; b.lathe([d.cx, d.y0, d.cz], [0, 1, 0], [[0, r * 2.6], [0.35, r * 1.9], [1, r * 1.3], [L * 0.3, r], [L * 0.7, r], [L - 1, r * 1.3], [L - 0.35, r * 1.9], [L, r * 2.6]], N(16), Mat.paper, sd, 0, { disp: (a, t) => 0.18 * vnoise(Math.abs(((a / TAU) * 8) % 8), t * 1.3, pr.id) }); break; }
-        case 'fungus': { const r = (pr.x1 - pr.x0) / 2 - 1, board = pr.ref === 0, from = b.p.length / 3, P: [number, number][] = [[-0.9, 0.05], [-0.85, r * 0.6], [-0.7, r], [-0.2, r + 0.75], [0.35, r + 0.7], [0.75, r * 0.95], [0.85, r * 0.5], [0.95, 0.05]], fine: [number, number][] = P.slice(0, 1); if (board) for (let k = 1; k < P.length; k++) { const p = P[k - 1]!, q = P[k]!, n = Math.max(1, Math.round((Math.abs(q[1] - p[1]) / 0.62) * D)); for (let i = 1; i <= n; i++) fine.push([lerp(p[0], q[0], i / n), lerp(p[1], q[1], i / n)]); }
-          b.lathe([(pr.x0 + pr.x1) / 2, (pr.y0 + pr.y1) / 2, (pr.z0 + pr.z1) / 2], d.n, board ? fine : P, N(board ? 112 : 44), Mat.fungus, sd, 0, { local: true, w: r / 30 });
+        case 'stone':
+          b.ellipsoid(
+            d.cx,
+            d.cy,
+            d.cz,
+            d.rx,
+            d.ry,
+            d.rz,
+            d.yaw,
+            N(d.rx > 16 ? 34 : 22),
+            N(d.rx > 16 ? 20 : 13),
+            Mat.stone,
+            sd,
+            0,
+            0.05,
+            world.height(d.cx, d.cz),
+          );
+          break;
+        case 'capsule': {
+          const l = Math.hypot(d.bx - d.ax, d.by - d.ay, d.bz - d.az),
+            ax: [number, number, number] = [(d.bx - d.ax) / l, (d.by - d.ay) / l, (d.bz - d.az) / l],
+            P: [number, number][] = [
+              [-d.ra, 0.05],
+              [-d.ra * 0.86, d.ra * 0.5],
+              [-d.ra * 0.5, d.ra * 0.86],
+            ];
+          for (let t = 0; t <= l; t += 3.5) P.push([t, lerp(d.ra, d.rb, t / l)]);
+          P.push([l + d.rb * 0.5, d.rb * 0.86], [l + d.rb * 0.86, d.rb * 0.5], [l + d.rb, 0.05]);
+          b.lathe([d.ax, d.ay, d.az], ax, P, N(26), Mat.log, sd, 0, {
+            disp: (a, t, r) => 0.4 * smooth(0.5, 0.9, vnoise(((a / TAU) * 14) % 14, t / 9, pr.id)) * (r > 3 ? 1 : 0),
+          });
+          break;
+        }
+        case 'plank':
+          b.box(
+            d.cx,
+            d.cy,
+            d.cz,
+            d.hx,
+            d.hy,
+            d.hz,
+            Math.min(0.8, d.hy * 0.4, d.hx * 0.4, d.hz * 0.4),
+            d.yaw,
+            Mat.plank,
+            sd,
+            d.cy - world.height(d.cx, d.cz) > 14 ? 0.55 : 0,
+            2,
+            d.hy > d.hx && d.hy > d.hz ? 1 : d.hz > d.hx ? 2 : 0,
+          );
+          break;
+        case 'soil':
+          b.box(d.cx, d.cy, d.cz, d.hx, d.hy, d.hz, 1, 0, Mat.soil, sd, 0, 12, 0, false, 0.9, (_x, y) =>
+            y > 0 ? -0.12 : 0,
+          );
+          break;
+        case 'pot': {
+          const P: [number, number][] = [
+            [-d.hh, 0.1],
+            [-d.hh, d.R * 0.9],
+            [-d.hh + 1.2, d.R - 0.25],
+            [d.hh * 0.55, d.R - 0.1],
+            [d.hh * 0.58, d.R],
+            [d.hh - 1.3, d.R],
+            [d.hh - 0.35, d.R - 0.5],
+            [d.hh, d.R - 1.6],
+            [d.hh - 0.5, d.R - 2.4],
+          ];
+          b.lathe([d.cx, d.cy, d.cz], [0, 1, 0], P, N(48), Mat.clay, d.seed, 0);
+          b.lathe(
+            [d.cx, d.cy, d.cz],
+            [0, 1, 0],
+            [
+              [d.hh - 0.5, d.R - 2.4],
+              [d.hh - 0.28, d.R * 0.6],
+              [d.hh - 0.2, 0.05],
+            ],
+            N(24),
+            Mat.soil,
+            d.seed,
+            0,
+            { local: true },
+          );
+          break;
+        }
+        case 'bathstem':
+          b.lathe(
+            [d.cx, d.cy, d.cz],
+            [0, 1, 0],
+            [
+              [-d.hh, d.R + 1],
+              [-d.hh + 5, d.R + 0.6],
+              [-d.hh + 6, d.R],
+              [0, d.R - 0.4],
+              [d.hh, d.R],
+            ],
+            N(32),
+            Mat.stone,
+            0.4,
+            0,
+          );
+          break;
+        case 'bath': {
+          const S = (r: number) => (0.12 * r * r) / d.R,
+            P: [number, number][] = [];
+          P.push([-1.4, 0.05]);
+          for (let i = 1; i <= 8; i++) P.push([S((d.R * i) / 8) - 1.4, (d.R * i) / 8]);
+          P.push([S(d.R), d.R + 1.4]);
+          for (let i = 8; i >= 1; i--) P.push([S((d.R * i) / 8) + 1.4, (d.R * i) / 8]);
+          P.push([1.4, 0.05]);
+          b.lathe([d.cx, d.cy, d.cz], [0, 1, 0], P, N(48), Mat.stone, 0.7, 0);
+          break;
+        }
+        case 'shroomstem':
+          b.lathe(
+            [d.cx, d.cy, d.cz],
+            [0, 1, 0],
+            [
+              [-1, d.r * 0.27],
+              [0.6, d.r * 0.25],
+              [d.h * 0.5, d.r * 0.2],
+              [d.h * 0.62, d.r * 0.2],
+              [d.h, d.r * 0.18],
+            ],
+            N(16),
+            Mat.stem,
+            sd,
+            0,
+          );
+          break;
+        case 'shroomcap': {
+          const red = d.cx > 400 ? 1 : 0;
+          b.ellipsoid(
+            d.cx,
+            d.cy,
+            d.cz,
+            d.r,
+            d.r * 0.55,
+            d.r,
+            0,
+            N(34),
+            N(18),
+            Mat.cap,
+            d.seed,
+            red,
+            0,
+            d.cy,
+            d.r * 0.17,
+          );
+          break;
+        }
+        case 'lily': {
+          const P: [number, number][] = [
+            [-0.12, 0.05],
+            [-0.12, d.r * 0.6],
+            [0.0, d.r * 0.97],
+            [0.1, d.r],
+            [0.13, d.r * 0.96],
+            [0.1, d.r * 0.5],
+            [0.12, 0.05],
+          ];
+          this.lily(b, d, P, N(44));
+          break;
+        }
+        case 'lotus':
+          this.lotus(b, d, D >= 1);
+          break;
+        case 'paper':
+          b.lathe(
+            [pr.x0 + (pr.x1 - pr.x0) / 2, (pr.y0 + pr.y1) / 2, pr.z0 + (pr.z1 - pr.z0) / 2],
+            [0, 1, 0],
+            ((r: number) =>
+              [
+                [-0.8, 0.05],
+                [-0.8, r * 0.5],
+                [-0.8, r],
+                [-0.4, r + 0.7],
+                [0.3, r + 0.75],
+                [0.8, r + 0.1],
+                [0.8, r * 0.5],
+                [0.8, 0.05],
+              ] as [number, number][])((pr.x1 - pr.x0) / 2 - 1),
+            N(44),
+            Mat.paper,
+            sd,
+            0,
+            { local: true, w: (pr.x1 - pr.x0) / 60 },
+          );
+          break;
+        case 'pedicel': {
+          const L = d.y1 - d.y0,
+            r = d.r;
+          b.lathe(
+            [d.cx, d.y0, d.cz],
+            [0, 1, 0],
+            [
+              [0, r * 2.6],
+              [0.35, r * 1.9],
+              [1, r * 1.3],
+              [L * 0.3, r],
+              [L * 0.7, r],
+              [L - 1, r * 1.3],
+              [L - 0.35, r * 1.9],
+              [L, r * 2.6],
+            ],
+            N(16),
+            Mat.paper,
+            sd,
+            0,
+            { disp: (a, t) => 0.18 * vnoise(Math.abs(((a / TAU) * 8) % 8), t * 1.3, pr.id) },
+          );
+          break;
+        }
+        case 'fungus': {
+          const r = (pr.x1 - pr.x0) / 2 - 1,
+            board = pr.ref === 0,
+            from = b.p.length / 3,
+            P: [number, number][] = [
+              [-0.9, 0.05],
+              [-0.85, r * 0.6],
+              [-0.7, r],
+              [-0.2, r + 0.75],
+              [0.35, r + 0.7],
+              [0.75, r * 0.95],
+              [0.85, r * 0.5],
+              [0.95, 0.05],
+            ],
+            fine: [number, number][] = P.slice(0, 1);
+          if (board)
+            for (let k = 1; k < P.length; k++) {
+              const p = P[k - 1]!,
+                q = P[k]!,
+                n = Math.max(1, Math.round((Math.abs(q[1] - p[1]) / 0.62) * D));
+              for (let i = 1; i <= n; i++) fine.push([lerp(p[0], q[0], i / n), lerp(p[1], q[1], i / n)]);
+            }
+          b.lathe(
+            [(pr.x0 + pr.x1) / 2, (pr.y0 + pr.y1) / 2, (pr.z0 + pr.z1) / 2],
+            d.n,
+            board ? fine : P,
+            N(board ? 112 : 44),
+            Mat.fungus,
+            sd,
+            0,
+            { local: true, w: r / 30 },
+          );
           // konma tahtası gövdeyle kaynaşır: köşeler birleşik çarpışma yüzeyine oturtulur, ağacın içinde kalanlar gizlenir
-          const oak = world.prims.find((q) => q.draw?.type === 'oak')!.sd, H = new Hit(); for (let i = from; i < b.p.length / 3; i++) { let [x, y, z] = [b.p[i * 3]!, b.p[i * 3 + 1]!, b.p[i * 3 + 2]!], w = 1; if (board) { oak(x, y, z, H); if (H.d > -1.1) { for (let k = 0; k < 5; k++) { x -= H.nx * H.d; y -= H.ny * H.d; z -= H.nz * H.d; oak(x, y, z, H); } b.p.splice(i * 3, 3, x, y, z); b.n.splice(i * 4, 3, Math.round(H.nx * 127), Math.round(H.ny * 127), Math.round(H.nz * 127)); w = world.shelfShare(x, y, z); } else w = 0; } b.q[i * 3 + 1] = w; } break; }
+          const oak = world.prims.find((q) => q.draw?.type === 'oak')!.sd,
+            H = new Hit();
+          for (let i = from; i < b.p.length / 3; i++) {
+            let [x, y, z] = [b.p[i * 3]!, b.p[i * 3 + 1]!, b.p[i * 3 + 2]!],
+              w = 1;
+            if (board) {
+              oak(x, y, z, H);
+              if (H.d > -1.1) {
+                for (let k = 0; k < 5; k++) {
+                  x -= H.nx * H.d;
+                  y -= H.ny * H.d;
+                  z -= H.nz * H.d;
+                  oak(x, y, z, H);
+                }
+                b.p.splice(i * 3, 3, x, y, z);
+                b.n.splice(i * 4, 3, Math.round(H.nx * 127), Math.round(H.ny * 127), Math.round(H.nz * 127));
+                w = world.shelfShare(x, y, z);
+              } else w = 0;
+            }
+            b.q[i * 3 + 1] = w;
+          }
+          break;
+        }
       }
     }
-    void R; void GARDEN; void POND; void hash; for (const b of grid.values()) out.push({ b, inside: false });
-    for (const { b, inside } of out) if (!b.empty) this.chunks.push({ m: b.mesh(), x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: (b.z0 + b.z1) / 2, r: Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0) / 2, inside });
+    void R;
+    void GARDEN;
+    void POND;
+    void hash;
+    for (const b of grid.values()) out.push({ b, inside: false });
+    for (const { b, inside } of out)
+      if (!b.empty)
+        this.chunks.push({
+          m: b.mesh(),
+          x: (b.x0 + b.x1) / 2,
+          y: (b.y0 + b.y1) / 2,
+          z: (b.z0 + b.z1) / 2,
+          r: Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0) / 2,
+          inside,
+        });
   }
   /** Nilüfer yaprağı (çentikli) ve gerekiyorsa çiçeği. */
-  private lily(b: Builder, d: any, P: [number, number][], nu: number) { const a0 = d.seed * TAU; b.grid(nu, P.length - 1, (i, j) => { const u = i / nu, a = a0 + 0.055 + u * (TAU - 0.11), [y, r] = P[j]!, top = j >= 3; return b.v(d.cx + Math.cos(a) * r, d.cy + y + (top ? 0.05 * Math.sin(a * 7) * (r / d.r) : 0), d.cz + Math.sin(a) * r, j === 3 ? Math.cos(a) : 0, top ? 1 : -1, j === 3 ? Math.sin(a) : 0, 1, Math.cos(a) * r, y, Math.sin(a) * r, Mat.lily, d.seed, 0, d.r / 60); }); }
+  private lily(b: Builder, d: any, P: [number, number][], nu: number) {
+    const a0 = d.seed * TAU;
+    b.grid(nu, P.length - 1, (i, j) => {
+      const u = i / nu,
+        a = a0 + 0.055 + u * (TAU - 0.11),
+        [y, r] = P[j]!,
+        top = j >= 3;
+      return b.v(
+        d.cx + Math.cos(a) * r,
+        d.cy + y + (top ? 0.05 * Math.sin(a * 7) * (r / d.r) : 0),
+        d.cz + Math.sin(a) * r,
+        j === 3 ? Math.cos(a) : 0,
+        top ? 1 : -1,
+        j === 3 ? Math.sin(a) : 0,
+        1,
+        Math.cos(a) * r,
+        y,
+        Math.sin(a) * r,
+        Mat.lily,
+        d.seed,
+        0,
+        d.r / 60,
+      );
+    });
+  }
   /** Nilüfer çiçeği: üç kat, iki yüzlü taç yaprak ve sarı erkek organlar. Orta kat çarpışma çanağını izler. */
   private lotus(b: Builder, d: any, hi: boolean) {
-    const W = [[9, 4.7, 0.16, 0.5, 1.05, 0], [8, 4.35, 0.42, 0.95, 1, 0.4], [6, 3.3, 0.85, 0.75, 0.8, 0.15]] as const, R = new Rng(Math.floor(d.seed * 9999) + 3), nu = hi ? 6 : 4, nv = hi ? 9 : 5;
-    W.forEach(([n, len, up, curl, wid, off], L) => { for (let i = 0; i < n; i++) { const a = ((i + off) / n) * TAU + R.range(-0.07, 0.07), l = len * R.range(0.94, 1.04), u0 = up + R.range(-0.05, 0.05), ca = Math.cos(a), sa = Math.sin(a), path: [number, number][] = [[0.25, L * 0.1]]; for (let j = 1; j <= nv; j++) { const q = path[j - 1]!, el = u0 + curl * ((j - 0.5) / nv); path.push([q[0] + (Math.cos(el) * l) / nv, q[1] + (Math.sin(el) * l) / nv]); }
-      const at = (q: number, j: number): [number, number, number] => { const v = j / nv, w = wid * Math.pow(Math.sin(Math.PI * clamp(0.1 + 0.9 * Math.pow(v, 0.9))), 0.8) * q, [r, y] = path[j]!, cup = q * q * 0.42 * (1 - 0.5 * v) * wid; return [ca * (r - cup * 0.5) - sa * w, y + cup, sa * (r - cup * 0.5) + ca * w]; };
-      for (const flip of [false, true]) b.grid(nu, nv, (i2, j) => { const q = (i2 / nu) * 2 - 1, p = at(q, j), A = at(Math.max(-1, q - 0.2), j), B = at(Math.min(1, q + 0.2), j), C = at(q, Math.max(0, j - 1)), D = at(q, Math.min(nv, j + 1)), ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = D[0] - C[0], vy = D[1] - C[1], vz = D[2] - C[2], k = flip ? 1 : -1, z = j === nv ? 1e-3 : 1, nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; return b.v(d.cx + p[0], d.cy + p[1], d.cz + p[2], nx * k + z * 1e-6, ny * k + 1e-6, nz * k, 0.55 + 0.45 * (j / nv), q, j / nv, L, Mat.petal, d.seed, 0); }, flip); } });
-    for (let i = 0; i < (hi ? 46 : 20); i++) { const q = Math.sqrt((i + 0.5) / 46), a = i * 2.4, r = 0.2 + q * 0.95, h = 1.5 - q * 0.45 + R.range(-0.1, 0.1), lean = 0.12 + q * 0.3; b.lathe([d.cx + Math.cos(a) * r * 0.6, d.cy + 0.15, d.cz + Math.sin(a) * r * 0.6], [Math.cos(a) * lean, 1, Math.sin(a) * lean], [[0, 0.05], [h * 0.7, 0.045], [h * 0.8, 0.09], [h, 0.07], [h + 0.05, 0.005]], 5, Mat.petal, d.seed, 1); }
+    const W = [
+        [9, 4.7, 0.16, 0.5, 1.05, 0],
+        [8, 4.35, 0.42, 0.95, 1, 0.4],
+        [6, 3.3, 0.85, 0.75, 0.8, 0.15],
+      ] as const,
+      R = new Rng(Math.floor(d.seed * 9999) + 3),
+      nu = hi ? 6 : 4,
+      nv = hi ? 9 : 5;
+    W.forEach(([n, len, up, curl, wid, off], L) => {
+      for (let i = 0; i < n; i++) {
+        const a = ((i + off) / n) * TAU + R.range(-0.07, 0.07),
+          l = len * R.range(0.94, 1.04),
+          u0 = up + R.range(-0.05, 0.05),
+          ca = Math.cos(a),
+          sa = Math.sin(a),
+          path: [number, number][] = [[0.25, L * 0.1]];
+        for (let j = 1; j <= nv; j++) {
+          const q = path[j - 1]!,
+            el = u0 + curl * ((j - 0.5) / nv);
+          path.push([q[0] + (Math.cos(el) * l) / nv, q[1] + (Math.sin(el) * l) / nv]);
+        }
+        const at = (q: number, j: number): [number, number, number] => {
+          const v = j / nv,
+            w = wid * Math.pow(Math.sin(Math.PI * clamp(0.1 + 0.9 * Math.pow(v, 0.9))), 0.8) * q,
+            [r, y] = path[j]!,
+            cup = q * q * 0.42 * (1 - 0.5 * v) * wid;
+          return [ca * (r - cup * 0.5) - sa * w, y + cup, sa * (r - cup * 0.5) + ca * w];
+        };
+        for (const flip of [false, true])
+          b.grid(
+            nu,
+            nv,
+            (i2, j) => {
+              const q = (i2 / nu) * 2 - 1,
+                p = at(q, j),
+                A = at(Math.max(-1, q - 0.2), j),
+                B = at(Math.min(1, q + 0.2), j),
+                C = at(q, Math.max(0, j - 1)),
+                D = at(q, Math.min(nv, j + 1)),
+                ux = B[0] - A[0],
+                uy = B[1] - A[1],
+                uz = B[2] - A[2],
+                vx = D[0] - C[0],
+                vy = D[1] - C[1],
+                vz = D[2] - C[2],
+                k = flip ? 1 : -1,
+                z = j === nv ? 1e-3 : 1,
+                nx = uy * vz - uz * vy,
+                ny = uz * vx - ux * vz,
+                nz = ux * vy - uy * vx;
+              return b.v(
+                d.cx + p[0],
+                d.cy + p[1],
+                d.cz + p[2],
+                nx * k + z * 1e-6,
+                ny * k + 1e-6,
+                nz * k,
+                0.55 + 0.45 * (j / nv),
+                q,
+                j / nv,
+                L,
+                Mat.petal,
+                d.seed,
+                0,
+              );
+            },
+            flip,
+          );
+      }
+    });
+    for (let i = 0; i < (hi ? 46 : 20); i++) {
+      const q = Math.sqrt((i + 0.5) / 46),
+        a = i * 2.4,
+        r = 0.2 + q * 0.95,
+        h = 1.5 - q * 0.45 + R.range(-0.1, 0.1),
+        lean = 0.12 + q * 0.3;
+      b.lathe(
+        [d.cx + Math.cos(a) * r * 0.6, d.cy + 0.15, d.cz + Math.sin(a) * r * 0.6],
+        [Math.cos(a) * lean, 1, Math.sin(a) * lean],
+        [
+          [0, 0.05],
+          [h * 0.7, 0.045],
+          [h * 0.8, 0.09],
+          [h, 0.07],
+          [h + 0.05, 0.005],
+        ],
+        5,
+        Mat.petal,
+        d.seed,
+        1,
+      );
+    }
   }
   /** Gövdeden çıkan ana dallar. */
   private branch(b: Builder, l: Limb, sides: number) {
-    const { pts, len, seed } = l, S = pts.length - 1; b.grid(sides, S, (q, j) => { const p = pts[j]!, e = pts[Math.min(S, j + 1)]!, f = pts[Math.max(0, j - 1)]!, dx = e[0] - f[0], dy = e[1] - f[1], dz = e[2] - f[2], L = Math.hypot(dx, dy, dz), sx = -dz, sz = dx, sl = Math.hypot(sx, sz) || 1, ux = (dy * sz) / L / sl, uy = (dz * sx - dx * sz) / L / sl, uz = (-dy * sx) / L / sl, an = (q / sides) * TAU, c = Math.cos(an), s = Math.sin(an), rad = limbR(l, j), nx = (sx / sl) * c + ux * s, ny = uy * s, nz = (sz / sl) * c + uz * s; return b.v(p[0] + nx * rad, p[1] + ny * rad, p[2] + nz * rad, nx, ny, nz, 1, an * rad, (j / S) * len, 0, Mat.limb, seed); }, true);
+    const { pts, len, seed } = l,
+      S = pts.length - 1;
+    b.grid(
+      sides,
+      S,
+      (q, j) => {
+        const p = pts[j]!,
+          e = pts[Math.min(S, j + 1)]!,
+          f = pts[Math.max(0, j - 1)]!,
+          dx = e[0] - f[0],
+          dy = e[1] - f[1],
+          dz = e[2] - f[2],
+          L = Math.hypot(dx, dy, dz),
+          sx = -dz,
+          sz = dx,
+          sl = Math.hypot(sx, sz) || 1,
+          ux = (dy * sz) / L / sl,
+          uy = (dz * sx - dx * sz) / L / sl,
+          uz = (-dy * sx) / L / sl,
+          an = (q / sides) * TAU,
+          c = Math.cos(an),
+          s = Math.sin(an),
+          rad = limbR(l, j),
+          nx = (sx / sl) * c + ux * s,
+          ny = uy * s,
+          nz = (sz / sl) * c + uz * s;
+        return b.v(
+          p[0] + nx * rad,
+          p[1] + ny * rad,
+          p[2] + nz * rad,
+          nx,
+          ny,
+          nz,
+          1,
+          an * rad,
+          (j / S) * len,
+          0,
+          Mat.limb,
+          seed,
+        );
+      },
+      true,
+    );
   }
   /** Görünen parçalar. Kovanın içindeyken dışarısı yalnız ağızdan görünür: ağız kadrajda değilse true döner ve dış dünya hiç çizilmez. */
-  select(cam: Camera, inside: number): boolean { const g = this.gate, shut = inside >= 1 && !cam.seesWorld(g[0]!, g[1]!, g[2]! - 14, 18); this.vis = this.chunks.filter((c) => (c.inside ? Math.hypot(c.x - cam.pos.x, c.y - cam.pos.y, c.z - cam.pos.z) < 420 : !shut) && cam.seesWorld(c.x, c.y, c.z, c.r)); return shut; }
-  draw(u: Record<string, UniVal>, blobs: number[]) { this.buf.fill(0); for (let i = 0; i < Math.min(32, blobs.length); i++) this.buf[i] = blobs[i]!; this.p.set({ ...u, uGate: this.gate, uNest: this.nest, uBlob: this.buf, uNestAx: [NEST.ax, NEST.ay, NEST.az] }); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); for (const c of this.vis) drawMesh(c.m); gl.disable(gl.CULL_FACE); }
-  shadow(light: ArrayLike<number>, i: number, c: { x: number; y: number; z: number }, R: number) { if (!i) return; this.dp.set({ uLight: light }); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); for (const k of this.chunks) { if (k.inside || Math.hypot(k.x - c.x, k.z - c.z) > k.r + R * 1.5 + 60) continue; drawMesh(k.m); } gl.disable(gl.CULL_FACE); }
+  select(cam: Camera, inside: number): boolean {
+    const g = this.gate,
+      shut = inside >= 1 && !cam.seesWorld(g[0]!, g[1]!, g[2]! - 14, 18);
+    this.vis = this.chunks.filter(
+      (c) =>
+        (c.inside ? Math.hypot(c.x - cam.pos.x, c.y - cam.pos.y, c.z - cam.pos.z) < 420 : !shut) &&
+        cam.seesWorld(c.x, c.y, c.z, c.r),
+    );
+    return shut;
+  }
+  draw(u: Record<string, UniVal>, blobs: number[]) {
+    this.buf.fill(0);
+    for (let i = 0; i < Math.min(32, blobs.length); i++) this.buf[i] = blobs[i]!;
+    this.p.set({ ...u, uGate: this.gate, uNest: this.nest, uBlob: this.buf, uNestAx: [NEST.ax, NEST.ay, NEST.az] });
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+    for (const c of this.vis) drawMesh(c.m);
+    gl.disable(gl.CULL_FACE);
+  }
+  shadow(light: ArrayLike<number>, i: number, c: { x: number; y: number; z: number }, R: number) {
+    if (!i) return;
+    this.dp.set({ uLight: light });
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+    for (const k of this.chunks) {
+      if (k.inside || Math.hypot(k.x - c.x, k.z - c.z) > k.r + R * 1.5 + 60) continue;
+      drawMesh(k.m);
+    }
+    gl.disable(gl.CULL_FACE);
+  }
 }

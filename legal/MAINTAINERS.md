@@ -15,7 +15,7 @@ These settings cannot be stored in the repository. An administrator has to make 
 
 - **Ruleset for `main`:** require a pull request with one approval; dismiss approvals when new commits arrive; require the status checks **`cla/assignment`** and **`Typecheck, unit tests, build`**; block force pushes and deletion. A required check can only be selected after it has run once.
 - **The only administrator** can add themselves to the bypass list to commit records directly. Never use the bypass to merge outside work.
-- **Actions → General:** default token permission *read*; require approval for workflows of all outside contributors; allow only the actions that the workflows use.
+- **Actions → General:** default token permission _read_; require approval for workflows of all outside contributors; allow only the actions that the workflows use.
 - **Merging:** allow merge commits or squash. Turn off auto-merge. Do not use the merge queue, because it tests a commit that the check has not seen.
 - **Security:** turn on private vulnerability reporting, secret scanning and push protection.
 - **Releases:** build official releases only from `main`.
@@ -28,19 +28,23 @@ Commits by maintainers must use an e-mail address linked to their GitHub account
 2. **Run the browser tests** that CI cannot run (table in [CONTRIBUTING.md](../CONTRIBUTING.md)). Read outside code before you execute it on your computer.
 3. **Fix the final state.** Tell the contributor the exact head commit and ask them not to push again.
 4. **Create the Schedule:**
+
    ```sh
    npm run cla:record -- schedule --pr 12 > ~/somewhere-private/pr12.md
    ```
+
    It contains the pull request, the commit, the files and the patch hash. Create a PDF from it. For a first contribution, add the Framework Agreement from `CLA.md`, and Annex B if an employer is involved. Each contributor in the pull request gets their own Schedule.
 5. **Have it signed.** The contributor initials every right separately and signs, by hand or with a qualified electronic signature. Check the name, the commit SHA, all five initials, the AI and third-party fields and the signature. Then countersign and send a copy back.
 6. **Store the original** outside the repository and scan it if it is on paper.
 7. **Record it.** The tool reads from GitHub, calculates the hash of the document and writes only to `registry.json`:
+
    ```sh
    npm run cla:record -- agreement --login ada --signed-on 2027-01-31 --method wet-ink --document /private/ada-cla.pdf
    npm run cla:record -- assignment --pr 12 --login ada --head <signed commit SHA> \
      --rights adaptation,reproduction,distribution,performance,communication \
      --signed-on 2027-01-31 --method wet-ink --document /private/pr12-ada.pdf
    ```
+
    Enter only the rights that are really initialled. Commit `registry.json` to `main`. The check runs again for all open pull requests and turns green.
 8. **Merge exactly this commit.** If something was pushed or `main` was merged into the branch, the check turns red and a new Schedule is needed. A conflict with `main` should therefore be resolved before step 3.
 
