@@ -1,0 +1,32 @@
+{
+  "name": "colonyte",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Tarayıcıda çok oyunculu arı yaşamı oyunu",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.ts",
+    "dev:client": "vite",
+    "dev:server": "node --watch server/main.ts",
+    "build": "vite build",
+    "start": "node server/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"tests/unit/*.test.ts\"",
+    "golden": "node tests/golden/golden.ts",
+    "e2e": "node tests/e2e/e2e.ts",
+    "load": "node tests/load/load.ts"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

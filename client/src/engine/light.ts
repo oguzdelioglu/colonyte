@@ -1,0 +1,39 @@
+// Bütün oyun shader'larının paylaştığı ışık parçaları: gölge, sis, gökyüzü ortamı, PBR.
+import { ATLAS } from './pmrem.ts';
+
+/** Kademeli güneş gölgesi. Üç kademe tek atlasta yan yana durur. */
+export const SHADOW = `
+uniform sampler2DShadow uShadowMap;
+float shCas(int i,vec3 p){vec3 s=(uShadow[i]*vec4(p,1.)).xyz;if(s.z>=1.)return 1.;float n=uSplit.w;vec2 tx=vec2(uMisc.w/n,uMisc.w),lo=vec2(float(i)/n,0.)+tx*1.5,hi=vec2(float(i+1)/n,1.)-tx*1.5;float t=0.;
+ t+=texture(uShadowMap,vec3(clamp(s.xy,lo,hi),s.z));t+=texture(uShadowMap,vec3(clamp(s.xy+tx*vec2(1.2,.5),lo,hi),s.z));t+=texture(uShadowMap,vec3(clamp(s.xy+tx*vec2(-.5,1.2),lo,hi),s.z));
+ t+=texture(uShadowMap,vec3(clamp(s.xy+tx*vec2(-1.2,-.5),lo,hi),s.z));t+=texture(uShadowMap,vec3(clamp(s.xy+tx*vec2(.5,-1.2),lo,hi),s.z));return t*.2;}
+bool shIn(int i,vec3 p){vec3 s=(uShadow[i]*vec4(p,1.)).xyz;vec2 q=vec2(s.x*uSplit.w-float(i),s.y);return q.x>.02&&q.x<.98&&q.y>.02&&q.y<.98&&s.z<1.;}
+/** rel: kamera göreli konum, n: dünya normali (kendi gölgesini önleyen kaydırma için) */
+float sunShadow(vec3 rel,vec3 n){int c=int(uSplit.w);for(int i=0;i<3;i++){if(i>=c)break;vec3 p=rel+n*uSplit[i]*1.6;if(shIn(i,p))return shCas(i,p);}return 1.;}`;
+
+export const FOG = `
+vec3 fogColor(vec3 d){float s=pow(max(dot(d,uSunDir.xyz),0.),8.);return uFogCol.rgb+uSunCol.rgb*s*.09;}
+vec3 applyFog(vec3 c,vec3 rel){float l=length(rel);vec3 d=rel/max(l,1e-4);float h=max(uCam.y+rel.y*.5-uFogP.z,0.);float a=1.-exp(-pow(l*uFogP.x,1.35)*mix(.35,1.,exp(-h*uFogP.y)));return mix(c,fogColor(d),clamp(a,0.,uFogP.w));}`;
+
+export const PBR = `
+#define PI 3.141592653589793
+#define sat(a) clamp(a,0.,1.)
+vec3 fresnel(float vh){float f=exp2((-5.55473*vh-6.98316)*vh);return vec3(.04*(1.-f)+f);}
+vec3 ggx(vec3 L,vec3 V,vec3 N,float r){float a=r*r,a2=a*a;vec3 h=normalize(L+V);float nl=sat(dot(N,L)),nv=sat(dot(N,V)),nh=sat(dot(N,h)),vh=sat(dot(V,h));
+ float vis=.5/max(nl*sqrt(a2+(1.-a2)*nv*nv)+nv*sqrt(a2+(1.-a2)*nl*nl),1e-6),q=nh*nh*(a2-1.)+1.;return fresnel(vh)*(vis*a2/(PI*q*q));}
+vec2 dfg(vec3 N,vec3 V,float r){float nv=sat(dot(N,V));vec4 k=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);float a=min(k.x*k.x,exp2(-9.28*nv))*k.x+k.y;return vec2(-1.04,1.04)*a+k.zw;}`;
+
+export const NOISE = `
+uint uh(uvec2 q){q*=uvec2(1597334673U,3812015801U);return(q.x^q.y)*1597334673U;}
+float hash2(vec2 p){return float(uh(uvec2(ivec2(floor(p)))))*(1./4294967295.);}
+vec2 hash22(vec2 p){uint n=uh(uvec2(ivec2(floor(p))));return vec2(float(n),float(n*48271U))*(1./4294967295.);}
+float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+vec2(1,1)),f.x),f.y);}
+float fbm2(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vnoise(p);p=p*2.03+17.1;a*=.5;}return s;}
+float hash3(vec3 p){uvec3 q=uvec3(ivec3(floor(p)))*uvec3(1597334673U,3812015801U,2798796415U);uint n=(q.x^q.y^q.z)*1597334673U;return float(n)*(1./4294967295.);}
+float vnoise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm3(vec3 p){return .5*vnoise3(p)+.25*vnoise3(p*2.03+3.1)+.125*vnoise3(p*4.1+7.7)+.0625*vnoise3(p*8.3+1.3);}`;
+
+/** Oyun içi ortam ışığı: gökyüzü atlası + kovan içi amber atlas. */
+export const ENV = ATLAS + `
+uniform sampler2D uEnv,uEnvHive;
+vec3 envAt(vec3 d,float r,float inside){return inside>.5?envRead(uEnvHive,d,r)*uEnvK.y:envRead(uEnv,d,r)*uEnvK.x;}`;

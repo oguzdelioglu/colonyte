@@ -1,0 +1,23 @@
+import { defineConfig } from 'vite';
+import { resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, 'client');
+const serverPort = Number(process.env.PORT ?? 8787);
+
+export default defineConfig({
+  root,
+  publicDir: resolve(root, 'public'),
+  server: {
+    port: 5173,
+    host: true,
+    fs: { allow: [import.meta.dirname] },
+    proxy: { '/ws': { target: `ws://127.0.0.1:${serverPort}`, ws: true }, '/api': `http://127.0.0.1:${serverPort}` },
+  },
+  worker: { format: 'es' },
+  build: {
+    outDir: resolve(import.meta.dirname, 'dist'),
+    emptyOutDir: true,
+    target: 'es2022',
+    rollupOptions: { input: { main: resolve(root, 'index.html'), studio: resolve(root, 'studio.html') } },
+  },
+});
