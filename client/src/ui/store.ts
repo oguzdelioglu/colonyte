@@ -28,7 +28,7 @@ export const GROUPS = {
   control: ['keys', 'runLock', 'tap2', 'aidLand', 'aidFoe', 'buzz', 'pad', 'padA', 'lefty'], sound: ['vol', 'vFx', 'vWing', 'vAmb', 'vUi'], hud: ['hud', 'names', 'nums', 'marks', 'compass', 'tips', 'cb', 'calm'],
 } as const satisfies Record<string, readonly (keyof Settings)[]>;
 /** Sürgülerin sınırları. Kamera uzaklığı: arının dibi ile rahat bir kuş bakışı arası. */
-export const DIST = [0.6, 2.2] as const, FOV = [0.8, 1.25] as const;
+export const DIST = [0.55, 1.9] as const, FOV = [0.8, 1.25] as const;
 export const RANGE: Partial<Record<keyof Settings, readonly [number, number]>> = { res: [0.5, 1], shadow: [0, 1], grass: [0.2, 1], hair: [0.2, 1], bloom: [0, 1.6], light: [0.7, 1.4], fps: [0, 240], dist: DIST, fov: FOV, height: [-1, 1], side: [-1, 1], soft: [0, 1], follow: [0, 1], shakeK: [0, 1.5], rush: [0, 1.5], bank: [0, 1.5], sens: [0.3, 2.5], sensY: [0.4, 1.6], sensT: [0.4, 2], sensP: [0.4, 2], pad: [0.8, 1.35], padA: [0.35, 1], vol: [0, 1], vFx: [0, 1], vWing: [0, 1], vAmb: [0, 1], vUi: [0, 1], hud: [0.8, 1.35] };
 /** Depodaki bozuk ya da eski değerleri ayıklar: her alan kendi türünde ve sınırında olmalı. */
 export function clean(o: unknown): Partial<Settings> {
@@ -36,7 +36,9 @@ export function clean(o: unknown): Partial<Settings> {
     const v = q[k], b = BASE[k]; if (typeof v !== typeof b || v === null) continue; if (typeof v === 'number') { if (!Number.isFinite(v)) continue; const l = RANGE[k]; r[k] = l ? Math.min(l[1], Math.max(l[0], v)) : v; } else if (k === 'keys') r[k] = Array.isArray(v) ? {} : Object.fromEntries(Object.entries(v as object).filter(([, c]) => typeof c === 'string' && c.length < 24)); else if (k === 'quality') { if (['', 'high', 'mid', 'low'].includes(v as string)) r[k] = v; } else r[k] = v;
   } return r as Partial<Settings>;
 }
-export const settings: Settings = { ...BASE, ...((): Partial<Settings> => { try { return clean(JSON.parse(load('settings') || '{}')); } catch { return {}; } })() };
+/** Kameranın temel uzaklığı değişince eski uzaklık seçimi anlamını yitirir: bir kez bırakılır. */
+const CAM = '2', stored = (): Partial<Settings> => { try { const s = clean(JSON.parse(load('settings') || '{}')); if (load('cam') !== CAM) { delete s.dist; save('cam', CAM); } return s; } catch { return {}; } };
+export const settings: Settings = { ...BASE, ...stored() };
 /** Geliştirme adresinde (5173) ses kapalı başlar; ayarlardan açılırsa o tercih ayrıca hatırlanır. */
 const DEV = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV || (typeof location !== 'undefined' && location.port === '5173'); if (DEV) settings.vol = Number(load('vol.dev') || 0);
 const subs: (() => void)[] = []; export const onSettings = (f: () => void) => { subs.push(f); f(); };

@@ -5,6 +5,7 @@ import type { Page } from 'playwright-core';
 import { collectErrors, launch } from '../../scripts/browser.ts';
 import { offsetFor, stage } from '../../scripts/stage.ts';
 import { Mode } from '../../shared/actions.ts';
+import { Kind } from '../../shared/constants.ts';
 
 setTimeout(() => { console.log('SÜRE AŞILDI'); process.exit(2); }, 90000).unref(); const T0 = Date.now();
 const [S, b] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor(1.35, 0.4)) }), launch(true)]), errs: string[][] = []; let failed = 0;
@@ -20,7 +21,7 @@ const hunt = async (p: Page, k: string, need = 1) => {
 const out = async (p: Page, x = 300, z = 100) => { const y = await ev<number>(p, `game.world.height(${x},${z})+40`); await near(p, x, y, z); await until(p, `Math.abs(game.self.x-(${x}))<8&&Math.abs(game.self.z-(${z}))<8`); };
 
 const work = async (p: Page) => {
-  await step('çöp: kirli gözden alınır, ağızdan çıkıp uzağa bırakılır', p, async () => { await dev(p, { cell: 17130, duty: 'trash', set: fit }); await until(p, `game.guide.duty.k==='trash'`); await p.keyboard.down('KeyE'); await until(p, 'game.self.flags&32768', 14000).finally(() => p.keyboard.up('KeyE')); const g = await ev<number[]>(p, 'game.world.gate(95)'), n = await ev<number>(p, 'game.guide.duty.n'); await near(p, g[0]!, g[1]! + 5, g[2]! + 30); await until(p, `game.guide.duty.k!=='trash'||game.guide.duty.n>${n}`, 6000); assert.equal(await ev<number>(p, 'game.self.flags&32768'), 0); });
+  await step('çöp: kirli gözden alınır, ağızdan çıkıp uzağa bırakılır', p, async () => { await dev(p, { cell: 17130, duty: 'trash', set: fit }); await until(p, `game.guide.duty.k==='trash'&&game.guide.step&&game.guide.step.cell!==undefined`); await dev(p, { cell: await ev<number>(p, 'game.guide.step.cell') }); await until(p, 'game.guide.far<3'); await p.keyboard.down('KeyE'); await until(p, 'game.self.flags&32768', 14000).finally(() => p.keyboard.up('KeyE')); const g = await ev<number[]>(p, 'game.world.gate(95)'), n = await ev<number>(p, 'game.guide.duty.n'); await near(p, g[0]!, g[1]! + 5, g[2]! + 30); await until(p, `game.guide.duty.k!=='trash'||game.guide.duty.n>${n}`, 6000); assert.equal(await ev<number>(p, 'game.self.flags&32768'), 0); });
   await step('yetenek: düzey atlayınca üç seçenekten biri alınır ve göstergeye eklenir', p, async () => { await dev(p, { perk: 1 }); await until(p, `document.querySelectorAll('.choice.perk .cc').length===3`); await p.keyboard.press('Digit1'); await until(p, `game.perks.length===1&&document.querySelectorAll('.pk .iw').length===1&&document.querySelector('.choice').hidden`); });
   await step('yarış: ilk halkadan sonra süre işler', p, async () => { const g = await ev<number[]>(p, 'game.world.gate(60)'); await near(p, g[0]!, g[1]! + 8, g[2]!); await dev(p, { duty: 'race' }); await until(p, `game.guide.duty.k==='race'&&game.guide.rings().length>0`); const r = await ev<number[]>(p, 'game.guide.rings()[0]'); await dev(p, { tp: r.slice(0, 3) }); await until(p, `document.querySelector('.duty .n').textContent.startsWith('1/6 · ')`, 5000); });
   await step('koloni olayı: duyurulur ve şeritte sayılır', p, async () => { await dev(p, { event: 'flow' }); await until(p, `document.querySelector('.fest.f-event')&&!document.querySelector('.evt').hidden&&document.querySelector('.evt .n').textContent.includes('/')`, 12000); });
@@ -28,6 +29,10 @@ const work = async (p: Page) => {
 const prey = async (p: Page) => {
   await out(p, 100, -300);
   for (const [k, n, need] of [['ant', 'karınca', 1], ['lizard', 'kertenkele', 2], ['crab', 'yengeç örümceği', 1]] as const) await step(`av: ${n} bulunur ve vurulur`, p, () => hunt(p, k, need));
+  await step('a kill never covers the screen', p, async () => { // the kill marks once shared a class with the death screen
+    await out(p, 100, -300); await ev(p, `(()=>{window.__big=[];window.__end=0;game.net.listen('hit',m=>{if(m.end)window.__end++});const look=()=>{for(const e of document.querySelectorAll('.tick,.num')){const r=e.getBoundingClientRect(),s=getComputedStyle(e);if(s.position==='fixed'||r.width>innerWidth*.3||r.height>innerHeight*.3)window.__big.push(e.className)}requestAnimationFrame(look)};look()})()`);
+    await dev(p, { beast: Kind.ant, at: [0, -3, -5] }); await p.waitForTimeout(500); await dev(p, { slay: Kind.ant }); await until(p, `window.__end>0&&document.querySelector('.num.kill')`, 5000); await p.waitForTimeout(600); assert.deepEqual(await ev(p, 'window.__big'), []);
+  });
 };
 /** Görevdeki avcının burnunun dibinde durur. */
 const beside = async (p: Page) => { const q = await ev<number[] | null>(p, `(()=>{const S=game.guide.step,s=S&&S.who!==undefined&&game.seen(S.who);return s?[s.x+s.hx*2.4,s.y+1.8,s.z+s.hz*2.4]:S&&S.p?[S.p[0],S.p[1]+3,S.p[2]+4]:null})()`); if (q) await dev(p, { tp: q, set: { hp: 100, energy: 90 } }); };
@@ -42,7 +47,9 @@ const far = async (p: Page) => {
   await out(p, -200, 200);
   await step('çam balı: gövdeye konup içilir', p, async () => { await dev(p, { duty: 'dew', set: { ...fit, nectar: 0, water: 0 } }); await until(p, `game.guide.duty.k==='dew'&&game.guide.step&&game.guide.step.p`); const a = await ev<number[]>(p, 'game.guide.duty.at'), T = await ev<number[]>(p, `(()=>{const [x,y,z]=game.guide.duty.at,t=game.world.trees.filter(t=>t.pine).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];return [t.x,t.z]})()`), dx = a[0]! - T[0]!, dz = a[2]! - T[1]!, l = Math.hypot(dx, dz) || 1; await dev(p, { tp: [a[0]! + (dx / l) * 9, a[1], a[2]! + (dz / l) * 9] }); await p.waitForTimeout(250); await aimAt(p); await p.keyboard.down('KeyE'); await until(p, `game.guide.duty.k!=='dew'||game.guide.duty.n>0.05`, 12000).finally(() => p.keyboard.up('KeyE')); });
   await step('sefer: uzak tarlada yük alınır, eve dönünce biter', p, async () => { await dev(p, { duty: 'trip', set: { ...fit, nectar: 0 } }); await until(p, `game.guide.duty.k==='trip'&&game.guide.duty.at`); const a = await ev<number[]>(p, 'game.guide.duty.at'); await dev(p, { tp: [a[0], a[1]! + 10, a[2]] }); await until(p, 'game.guide.duty.n>=1&&game.guide.step.flower!==undefined', 6000);
-    await aimAt(p); await p.keyboard.down('KeyE'); await until(p, 'game.guide.duty.n>=2', 24000).finally(() => p.keyboard.up('KeyE')); /* yalnız E: çiçek boşalınca arı sıradakine kendisi geçer */
+    for (let k = 0; k < 14 && (await ev<number>(p, 'game.guide.duty.n')) < 2; k++) { // every flower: fly there, land, drink, let go
+      const id = await ev<number>(p, 'game.guide.step.flower'), f = await ev<number[]>(p, `(()=>{const f=game.world.flowers[${id}];return [f.x,f.y,f.z]})()`); await dev(p, { tp: [f[0]!, f[1]! + 6, f[2]! + 6], set: { energy: 90, hp: 100 } }); await p.waitForTimeout(200); await aimAt(p); await p.keyboard.down('KeyE'); await until(p, `game.self.mode===${Mode.walk}&&game.self.hint>1`, 6000).then(() => until(p, 'game.guide.duty.n>=2||game.self.hint===0', 6000)).catch(() => {}).finally(() => p.keyboard.up('KeyE'));
+    } assert.ok((await ev<number>(p, 'game.guide.duty.n')) >= 2, 'load not collected');
     await dev(p, { cell: 17130 }); await until(p, `document.querySelector('.fest.f-done')||game.guide.duty.k!=='trip'`, 6000); });
 };
 const D = { width: 960, height: 540 }, pages = await Promise.all([open(D), open(D), open(D), open(D)]); await Promise.all([work(pages[0]!), prey(pages[1]!), duel(pages[2]!), far(pages[3]!)]);

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import { collectErrors, launch } from '../../scripts/browser.ts';
 import { offsetFor, stage } from '../../scripts/stage.ts';
-import { Mode } from '../../shared/actions.ts';
+import { Hint, Mode } from '../../shared/actions.ts';
 
 setTimeout(() => { console.log('SÜRE AŞILDI'); process.exit(2); }, 90000).unref(); const T0 = Date.now();
 const [S, b] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor(1.35, 0.4)) }), launch(true)]), errs: string[][] = []; let failed = 0;
@@ -13,9 +13,15 @@ const ev = <T>(p: Page, js: string) => p.evaluate(js) as Promise<T>, until = (p:
 const open = async (o: { width: number; height: number; touch?: boolean }) => { const c = await b.newContext({ viewport: { width: o.width, height: o.height }, locale: 'tr-TR', hasTouch: !!o.touch, isMobile: !!o.touch }), p = await c.newPage(); errs.push(collectErrors(p)); await p.goto(`${S.url}/?auto=Deneme&q=low`); await until(p, 'window.ready===true&&game.joined&&game.self', 30000); await dev(p, { set: fit }); await until(p, `!document.getElementById('veil').classList.contains('on')`); return p; };
 const flower = `(()=>{const F=game.net.flowers,W=game.world,f=W.flowers.find(f=>W.open[f.sp]&&f.sp===2&&f.y<60&&(F[f.id]>>4)>8);return f&&[f.id,f.x,f.y,f.z]})()`;
 
+/** One well-timed press: holds E and lets go when the ring says so. */
+const press = async (p: Page) => { await p.keyboard.down('KeyE'); try { await until(p, `document.querySelector('.prompt.now')`, 9000); } finally { await p.keyboard.up('KeyE'); } };
 const land = async (p: Page) => {
-  await step('konma: otuz santim öteden bakıp E basılı tutmak yeter', p, async () => { await until(p, 'game.net.flowers'); const f = await ev<number[]>(p, flower); assert.ok(f, 'açık gelincik yok'); await dev(p, { tp: [f[1]! + 4, f[2]! + 9, f[3]! + 30], set: fit }); await ev(p, `game.input.yaw=0.1;game.input.pitch=-0.25`); await until(p, 'game.assist.spot&&game.assist.spot.id>=0'); const id = await ev<number>(p, 'game.assist.spot.id'); await until(p, `document.querySelector('.prompt').textContent.includes('Kon')`); await p.keyboard.down('KeyE'); await until(p, `game.self.mode===${Mode.walk}`, 6000); await p.keyboard.up('KeyE'); const d = await ev<number>(p, `(()=>{const f=game.world.flowers[${id}],s=game.self;return Math.hypot(f.x-s.x,f.y-s.y,f.z-s.z)})()`); assert.ok(d < 5, `seçilen çiçeğe değil, ${d.toFixed(1)} uzağa kondu`); });
-  await step('petek: E basılıyken yanıp sönen göze yürür ve işi yapar', p, async () => { await dev(p, { cell: 17130, duty: 'clean', set: fit }); await until(p, 'game.guide.step&&game.guide.step.cell!==undefined&&game.guide.far<26'); const n = await ev<number>(p, 'game.guide.duty.n'); await p.keyboard.down('KeyE'); await until(p, `game.guide.duty.k!=='clean'||game.guide.duty.n>${n}`, 14000).finally(() => p.keyboard.up('KeyE')); });
+  await step('konma: yakındaki çiçeğe bakıp E basılı tutmak yeter', p, async () => { await until(p, 'game.net.flowers'); const f = await ev<number[]>(p, flower); assert.ok(f, 'açık gelincik yok'); await dev(p, { tp: [f[1]! + 4, f[2]! + 7, f[3]! + 15], set: fit }); await ev(p, `game.input.yaw=0.1;game.input.pitch=-0.25`); await until(p, 'game.assist.spot&&game.assist.spot.id>=0'); const id = await ev<number>(p, 'game.assist.spot.id'); await until(p, `document.querySelector('.prompt').textContent.includes('Kon')`); await p.keyboard.down('KeyE'); await until(p, `game.self.mode===${Mode.walk}`, 6000); await p.keyboard.up('KeyE'); const d = await ev<number>(p, `(()=>{const f=game.world.flowers[${id}],s=game.self;return Math.hypot(f.x-s.x,f.y-s.y,f.z-s.z)})()`); assert.ok(d < 5, `seçilen çiçeğe değil, ${d.toFixed(1)} uzağa kondu`); });
+  await step('comb: each cell needs its own press, a release in the bright zone pays more', p, async () => {
+    await dev(p, { cell: 17130, duty: 'clean', set: fit }); await until(p, 'game.guide.duty.k==="clean"&&game.guide.step&&game.guide.step.cell!==undefined'); await ev(p, `(()=>{window.__q=[];game.net.listen('work',m=>window.__q.push(m.q))})()`); const go = async () => { await dev(p, { cell: await ev<number>(p, 'game.guide.step.cell') }); await until(p, 'game.guide.far<3&&game.self.hint===' + Hint.clean); };
+    await go(); await press(p); await until(p, 'game.guide.duty.n>=1', 3000); assert.deepEqual(await ev(p, 'window.__q'), [2]); await until(p, `document.querySelector('.grade.g2')`, 2000); if (process.env.SHOT) await p.screenshot({ path: '.shots/work-fine.png' });
+    await p.waitForTimeout(500); await go(); await p.keyboard.down('KeyE'); await until(p, 'game.guide.duty.n>=2', 9000); await p.waitForTimeout(3500); assert.equal(await ev(p, 'game.guide.duty.n'), 2, 'holding E went on to another cell'); assert.ok(await ev(p, `!!document.querySelector('.prompt.spent')||game.self.hint===0`)); await p.keyboard.up('KeyE'); assert.deepEqual(await ev(p, 'window.__q'), [2, 1]);
+  });
   await step('açlık: bal yokken peteğe tutunup dinlenmek enerjiyi geri getirir', p, async () => { await dev(p, { cell: 17130, set: { ...fit, energy: 9 } }); await until(p, 'game.self.energy<12'); await p.keyboard.down('KeyE'); await until(p, 'game.self.energy>13', 12000).finally(() => p.keyboard.up('KeyE')); });
 };
 const fight = async (p: Page) => {

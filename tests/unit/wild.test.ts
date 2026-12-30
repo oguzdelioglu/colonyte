@@ -1,7 +1,7 @@
 // Yaban: her canlının davranışı, uyarı süresi, atılışla kaçınma ve karşı vuruş, avın payı, yeni görevler, seçenekler, yetenekler, dünya olayları.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Player, run, world } from './helpers.ts';
+import { Player, run, work, world } from './helpers.ts';
 import { Btn, DASH, Kind } from '../../shared/constants.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
@@ -47,9 +47,9 @@ test('mum güvesi peteği kirletir, iğneyle ölür', () => {
   const { g, p, e } = adult({ day: 0 }), b = g.wild.spawn(Kind.moth, 8)!; assert.ok(b); g.stand(e, g.world.cell(100)); const n = g.colony.count[Cell.dirty]!; run(g, 45, [p]); assert.ok(g.colony.count[Cell.dirty]! !== n || b.e.gone); assert.ok(b.e.alive); g.combat.hurt(b.e, 30, e, 'sting'); assert.equal(e.stat.moth, 1);
 });
 test('çöp atma, halka yarışı, tarla ve sefer görevleri baştan sona yapılabilir', () => {
-  const { g, p, e } = adult(); const W = g.world; force(g, e, 'trash'); for (let k = 0; k < 2; k++) { const i = g.colony.pick(Cell.dirty, 20, () => g.rng.next()); e.hint = Hint.take; e.hintRef = i; g.stand(e, W.cell(i)); e.input.btn = Btn.use; for (let t = 0; t < 70 && !e.cargo; t++) { e.hint = Hint.take; e.hintRef = i; e.input.btn = Btn.use; g.acts.run(e, 1 / 30); } assert.equal(e.cargo, 1); const o = W.gate(80); put(e, o[0], o[1], o[2]); run(g, 0.2, [p]); assert.equal(e.cargo, 0); } assert.equal(p.last('done').k, 'trash');
+  const { g, p, e } = adult(); const W = g.world; force(g, e, 'trash'); for (let k = 0; k < 2; k++) { const i = g.colony.pick(Cell.dirty, 20, () => g.rng.next()); e.hint = Hint.take; e.hintRef = i; g.stand(e, W.cell(i)); work(g, e, Hint.take, i, () => e.cargo > 0); assert.equal(e.cargo, 1); const o = W.gate(80); put(e, o[0], o[1], o[2]); run(g, 0.2, [p]); assert.equal(e.cargo, 0); } assert.equal(p.last('done').k, 'trash');
   force(g, e, 'race'); for (let i = 0; i < 6; i++) { const r = ringAt(W, 'race', i); put(e, r[0], r[1], r[2]); run(g, 0.1, [p]); } run(g, 0.1, [p]); assert.equal(p.last('done').k, 'race'); force(g, e, 'race'); { const r = ringAt(W, 'race', 0); put(e, r[0], r[1], r[2]); run(g, 1, [p]); assert.equal(e.duty!.n, 1); assert.ok(e.duty!.ttl! > 20); put(e, 0, 200, 900); run(g, 32, [p], () => !!p.last('late')); assert.equal(e.duty!.n, 0); }
-  force(g, e, 'field'); const z = e.duty!.zone!; for (const f of blooms(W, z).slice(0, 6)) { e.lastFlower = -1; e.hint = Hint.pollen; e.pollen = 0; e.hintRef = f.id; e.body.mode = Mode.walk; g.flora.pollen[f.id] = 1; e.input.btn = Btn.use; g.acts.run(e, 0.1); } run(g, 0.1, [p]); assert.equal(p.last('done').k, 'field');
+  force(g, e, 'field'); const z = e.duty!.zone!; for (const f of blooms(W, z).slice(0, 6)) { e.lastFlower = -1; e.hint = Hint.pollen; e.pollen = 0; e.hintRef = f.id; e.body.mode = Mode.walk; g.flora.pollen[f.id] = 1; for (const btn of [0, Btn.use]) { e.input.btn = btn; g.acts.run(e, 0.1); } } run(g, 0.1, [p]); assert.equal(p.last('done').k, 'field');
   force(g, e, 'trip'); const A = AREAS[e.duty!.zone!]!; put(e, A.x, W.height(A.x, A.z) + 30, A.z); run(g, 0.2, [p]); assert.equal(e.duty!.n, 1); g.count(e, 'sip', 4.1); assert.equal(e.duty!.n, 2); g.stand(e, W.cell(100)); run(g, 0.2, [p]); assert.equal(p.last('done').k, 'trip');
   force(g, e, 'trip'); const B = AREAS[e.duty!.zone!]!; e.pollen = 0; put(e, B.x, W.height(B.x, B.z) + 30, B.z); run(g, 0.2, [p]); assert.equal(e.duty!.n, 1); e.pollen = 1; put(e, B.x, W.height(B.x, B.z) + 30, B.z); run(g, 0.2, [p]); assert.equal(e.duty!.n, 2, 'dolu sepet yeter: yalnız polen veren tarlada takılmaz');
 });
@@ -67,5 +67,5 @@ test('dünya olayları: başlar, ilerler, katkı yapan ödül alır, süre dolun
   g.events.start('ants'); const honey = g.colony.honey + g.colony.nectar; run(g, 100, [p]); assert.ok(g.wild.alive(Kind.ant) > 0); assert.ok((g.events.cur?.lost ?? 0) > 0, 'karıncalar ağza varamadı'); run(g, 70, [p], () => !!p.last('evend') && p.last('evend').ok === 0); assert.equal(p.last('evend').k, 'ants'); void honey;
 });
 test('eşek arısı: tırtıl avı yuvaya besin olur, petekten bal çalınır', () => {
-  const { g, p, e } = adult({ bees: 8 }, 1); const b = g.wild.spawn(Kind.grub, 0)!; force(g, e, 'grub'); g.combat.hurt(b.e, 60, e, 'hornet'); run(g, 0.1, [p]); assert.equal(e.prey, 1); assert.equal(p.last('done').k, 'grub'); e.prey = 0; const i = g.colony.pick(Cell.honey, 30, (c) => g.colony.level(c)); g.stand(e, g.world.cell(i)); e.body.hy = 1; force(g, e, 'loot'); e.input.btn = Btn.use; for (let k = 0; k < 3; k++) { e.hint = Hint.loot; e.hintRef = g.colony.pick(Cell.honey, 30, (c) => g.colony.level(c)); for (let t = 0; t < 100; t++) { const n = e.stat.loot ?? 0; e.hint = Hint.loot; e.input.btn = Btn.use; g.acts.run(e, 1 / 30); if ((e.stat.loot ?? 0) > n) break; } } run(g, 0.1, [p]); assert.equal(p.last('done').k, 'loot');
+  const { g, p, e } = adult({ bees: 8 }, 1); const b = g.wild.spawn(Kind.grub, 0)!; force(g, e, 'grub'); g.combat.hurt(b.e, 60, e, 'hornet'); run(g, 0.1, [p]); assert.equal(e.prey, 1); assert.equal(p.last('done').k, 'grub'); e.prey = 0; const i = g.colony.pick(Cell.honey, 30, (c) => g.colony.level(c)); g.stand(e, g.world.cell(i)); e.body.hy = 1; force(g, e, 'loot'); for (let k = 0; k < 3; k++) { const n = e.stat.loot ?? 0; work(g, e, Hint.loot, g.colony.pick(Cell.honey, 30, (c) => g.colony.level(c)), () => (e.stat.loot ?? 0) > n); } run(g, 0.1, [p]); assert.equal(p.last('done').k, 'loot');
 });

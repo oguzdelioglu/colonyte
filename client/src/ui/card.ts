@@ -33,7 +33,7 @@ export class EndScreen {
     const bs = list.map((k, i) => { const b = h('button', `trait${own.includes(k) ? ' own' : ''}`, { type: 'button', role: 'radio', 'aria-checked': String(i === 0), onclick: () => { this.onUi(); trait = k; bs.forEach((x) => x.setAttribute('aria-checked', String(x === b))); } }, icon(PERK[k]![2]), h('b', '', {}, t(PERK[k]![0])), h('span', '', {}, t(PERK[k]![1]))); return b; });
     const sh = h('div', 'row', {}, ...(touch() && typeof navigator.share === 'function' ? [h('button', 'btn', { type: 'button', onclick: share }, icon('share'), t('share'))] : []), h('button', 'btn', { type: 'button', onclick: save }, icon('save'), t('saveImg'))), again = (k: number) => { this.onUi(); this.s.reborn(trait, k); };
     const side = missed ? [h('h2', '', {}, t('nMissed')), h('p', '', {}, cause(c.cause)), sh, h('button', 'btn go', { type: 'button', onclick: () => { this.onUi(); this.hide(); done(); } }, t('onward'))] : [h('h2', '', {}, t('inherit')), h('p', '', {}, t(own.length ? 'inheritP' : 'inheritD')), h('div', `traits${list.length > 5 ? ' many' : ''}`, { role: 'radiogroup', 'aria-label': t('inherit') }, ...bs), h('button', 'btn go', { type: 'button', onclick: () => again(c.kind) }, t(c.kind === 1 ? 'playHornet' : 'again')), sh, h('button', 'link', { type: 'button', onclick: () => again(c.kind === 1 ? 0 : 1) }, c.kind === 1 ? t('bee') : t('againHornet'))];
-    this.root = h('div', 'end', { role: 'dialog', 'aria-label': t('shareTitle') }, card, h('div', 'side2', {}, ...side)); document.body.append(this.root);
+    this.root = h('div', 'finale', { role: 'dialog', 'aria-label': t('shareTitle') }, card, h('div', 'side2', {}, ...side)); document.body.append(this.root);
   }
   hide() { this.root?.remove(); this.root = null; }
 }

@@ -30,7 +30,7 @@ class Rig {
     const bx = v.x + (v.mode === Mode.cell ? Math.sign(v.hx) * 0.9 : 0), p = c.pos, r = [p.x - bx, p.y - v.y, p.z - v.z], far = Math.hypot(...r), step = Math.min(Math.hypot(...r.map((q, a) => q - this.rel[a]!)), Math.max(0, Math.hypot(p.x - this.at[0]!, p.y - this.at[1]!, p.z - this.at[2]!) - Math.hypot(v.vx, v.vy, v.vz) * dt)); this.rel = r; this.at = [p.x, p.y, p.z]; if (this.first || this.t < 0.6) { this.first = false; return; }
     this.n++; const s = c.project(bx, v.y, v.z, 2, 2), nx = s ? s[0] - 1 : 9, ny = s ? 1 - s[1] : 9; this.path.push([nx, ny]); if (!this.cam.hide && Math.max(Math.abs(nx), Math.abs(ny)) > 0.95) this.out++; if (far < 1.4 * k) this.close++;
     const o = [bx + v.nx * 0.3 * k, v.y + v.ny * 0.3 * k, v.z + v.nz * 0.3 * k], e = [p.x - o[0]!, p.y - o[1]!, p.z - o[2]!], L = Math.hypot(...e) || 1; if (W.march(o[0]!, o[1]!, o[2]!, e[0]! / L, e[1]! / L, e[2]! / L, L, 0.03, undefined, Surf.flower) < L - 0.2) this.hid++;
-    W.nearest(p.x, p.y, p.z, hit, Surf.flower); if (hit.d < 0.08 || p.y < W.water(p.x, p.z) + 0.1) this.inside++; const max = (0.45 + 14 * dt) * k * Math.max(1, this.o.reach) + turned * far * 1.3; this.worst = Math.max(this.worst, step / max); if (step > max) this.jump++;
+    W.nearest(p.x, p.y, p.z, hit, Surf.flower); if (hit.d < 0.08 || p.y < W.water(p.x, p.z) + 0.1) this.inside++; const /* göze görünen, sıçramanın uzaklığa oranıdır */ max = (0.085 * Math.max(far / k, 3.5) + 14 * dt) * k * Math.max(1, this.o.reach * 0.8) + turned * far * 1.3; this.worst = Math.max(this.worst, step / max); if (step > max) this.jump++;
   }
   /** Kare süresi gerçekte olduğu gibi oynar, arada bir kare atlanır. */
   run(sec: number, f: (t: number, dt: number) => void = () => {}) { const t0 = this.t; while (this.t < t0 + sec) { const dt = (0.75 + 0.5 * this.rnd()) * (this.rnd() < 0.02 ? 2 : 1) / this.o.fps; f(this.t - t0, dt); this.frame(dt); } return this; }
@@ -56,7 +56,7 @@ const SCENES: Record<string, (r: Rig) => void> = {
 };
 /** Sırtını dayayacak yer kalmayınca kamera kaçınılmaz olarak yaklaşır. */
 const TIGHT = new Set(['gövdeye sırt dönük konuş', 'gövde dibinde dönüş', 'mantar altı']);
-for (const [name, setup] of Object.entries<Setup>({ masaüstü: {}, 'dik telefon': { aspect: 0.46 }, 'en uzak kamera': { reach: 2.2 }, 'en yakın kamera': { reach: 0.6 }, 'eşek arısı': { kind: 1 }, '30 kare/sn': { fps: 30 } })) {
+for (const [name, setup] of Object.entries<Setup>({ masaüstü: {}, 'dik telefon': { aspect: 0.46 }, 'en uzak kamera': { reach: 1.9 }, 'en yakın kamera': { reach: 0.55 }, 'eşek arısı': { kind: 1 }, '30 kare/sn': { fps: 30 } })) {
   test(`kamera (${name}): arı kadrajda, görüş açık, sıçrama yok`, () => {
     const bad: string[] = [], pc = (a: number, n: number) => (100 * a) / n; for (const [s, f] of Object.entries(SCENES)) { const r = new Rig(setup); f(r); const o = pc(r.out, r.n), h = pc(r.hid, r.n), c = pc(r.close, r.n); if (o > 2.5 || h > 0.5 || r.inside || r.jump || c > (TIGHT.has(s) ? 30 : 1)) bad.push(`${s}: kadraj dışı %${o.toFixed(1)}, örtülü %${h.toFixed(1)}, cismin içinde ${r.inside} kare, sıçrama ${r.jump} (en büyük ${r.worst.toFixed(2)}×), yapışık %${c.toFixed(1)}`); }
     assert.deepEqual(bad, []);
@@ -72,4 +72,8 @@ test('kamera: taşınırken sunucunun seyrek konumları görüntüyü titretmez'
   const pred = new Predictor(W), cam = new ChaseCam(), look = { yaw: 0.3, pitch: -0.2 }, at = (t: number) => ({ x: 200 + 45 * t, y: 130 + 4 * Math.sin(t), z: 300 + 14 * Math.sin(t * 0.8) }), px: number[] = []; let t = 0, next = 0;
   while (t < 5) { const dt = (0.8 + 0.4 * ((px.length * 0.618) % 1)) / 60; t += dt; if (t >= next) { pred.reconcile({ ...at(next), vx: 0, vy: 0, vz: 0, kind: 0, mode: Mode.held, nx: 0, ny: 1, nz: 0, hx: 0, hy: 0, hz: 1, air: 1, swim: 0, speed: 1, windX: 0, windZ: 0, flags: 1, ack: 0 } as SelfState); next += 1 / 15; } pred.update(dt, () => ({ wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 }), () => {}); const v = pred.view; cam.update(v, look, dt, W, 0.4, 0, 16 / 9); cam.cam.aspect = 16 / 9; cam.cam.update(); px.push(cam.cam.project(v.x, v.y, v.z, 1920, 1080)![0]); }
   const q = px.slice(120), a = q.slice(2).map((x, i) => Math.abs(x - 2 * q[i + 1]! + q[i]!)), rms = Math.sqrt(a.reduce((s, x) => s + x * x, 0) / a.length); assert.ok(rms < 3, `${rms.toFixed(1)} piksel`);
+});
+test('kamera: açılıştaki uzaklık çevreyi gösterir; çimende yukarıdan bakar', () => {
+  const far = (r: Rig) => { const p = r.cam.cam.pos, v = r.pred.view; return Math.hypot(p.x - v.x, p.y - v.y, p.z - v.z); }, fly = new Rig({}).put(...air(300, 100, 90)).look(0.4).run(2), comb0 = new Rig({}).put(...comb(2400), Mode.walk).look().run(2), ground = new Rig({}).put(210, W.height(210, 120) + 0.4, 120, Mode.walk).look(0.4).run(3);
+  assert.ok(far(fly) > 7.5 && far(fly) < 10, `uçuş ${far(fly)}`); assert.ok(far(comb0) > 6 && far(comb0) < 9, `petek ${far(comb0)}`); assert.ok(ground.cam.cam.pos.y - ground.pred.view.y > 3.4, `yerde yükseklik ${ground.cam.cam.pos.y - ground.pred.view.y}`); assert.ok(Math.abs(ground.in.pitch + 0.12) < 0.02, 'yerdeki eğim oyuncunun bakışını değiştirmez');
 });

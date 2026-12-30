@@ -26,7 +26,7 @@ const HORNET: Lesson[] = [['exit', 1, ''], ['prey', 1, ''], ['nestfood', 1, ''],
 export const HORNET_STEP = 20, PLAIN = 99;
 /** Tek seferde bitecek ölçüde işler: bir kursak, bir sepet, bir duraklık çalışma. */
 const POOL: Record<Job, [string, number][]> = {
-  cleaner: [['clean', 4], ['groom', 2], ['trash', 2], ['moth', 1]], nurse: [['feed', 4], ['queen', 0.25], ['give', 0.25]], builder: [['build', 2], ['honey', 2]], guard: [['guard', 20], ['patrol', 5], ['resin', 0.5], ['ant', 3], ['crab', 1], ['dodge', 2]],
+  cleaner: [['clean', 4], ['groom', 2], ['trash', 2], ['moth', 1]], nurse: [['feed', 4], ['queen', 0.36], ['give', 0.3]], builder: [['build', 2], ['honey', 2]], guard: [['guard', 20], ['patrol', 5], ['resin', 0.5], ['ant', 3], ['crab', 1], ['dodge', 2]],
   forager: [['nectar', 24], ['pollen', 14], ['flowers', 5], ['taste', 3], ['visit', 1], ['dance', 1], ['follow', 1], ['water', 0.5], ['field', 6], ['race', 6], ['dew', 0.5], ['trip', 3]],
 };
 /** Yalnız seçilince verilen ölümcül işler. */

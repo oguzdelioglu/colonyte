@@ -46,8 +46,8 @@ test('yardım çağıran yaralı oyuncuya yakındaki bot arı gelir', () => {
 test('kraliçeyi besleme: sırtı dönükken ve hücreler arasındayken de E hep kraliçeye gider, kraliçe bekler', () => {
   const g = world({ bees: 10 }), p = new Player(g).join(); run(g, 0.2, [p]); const e = p.ent, q = g.ents.find((x) => x.kind === Kind.queen)!; g.emerge(e); e.age = 6; e.jelly = 0.6; run(g, 1, [p]);
   Object.assign(e.body, { mode: Mode.walk, x: q.body.x, y: q.body.y - 3.4, z: q.body.z, nx: q.body.nx, ny: 0, nz: 0, hx: 0, hy: -1, hz: 0, tag: q.body.tag, ref: q.body.ref }); force(g, e, 'queen'); q.energy = 97;
-  const other = new Set<number>(), at = { x: q.body.x, y: q.body.y, z: q.body.z }; run(g, 0.3, [p]); p.input.btn = Btn.use; const T = run(g, 8, [p], () => { if (e.duty?.k === 'queen') other.add(e.hint); return e.duty?.k !== 'queen'; });
-  assert.deepEqual([...other], [Hint.feedQueen], 'başka iş araya girdi'); assert.ok(T < 4, `uzun sürdü: ${T}`); assert.ok(q.dist2(at) < 9, 'kraliçe beklemedi');
+  const other = new Set<number>(), at = { x: q.body.x, y: q.body.y, z: q.body.z }; run(g, 0.3, [p]); p.input.btn = Btn.use; const T = run(g, 10, [p], () => { if (e.duty?.k === 'queen') other.add(e.hint); return e.duty?.k !== 'queen'; });
+  assert.deepEqual([...other], [Hint.feedQueen], 'başka iş araya girdi'); assert.ok(T > 3 && T < 7, `uzun sürdü: ${T}`); assert.ok(q.dist2(at) < 9, 'kraliçe beklemedi');
 });
 test('kraliçe yürürken yanındaki bakıcıyı bekler: arı ona yetişir', () => {
   const g = world({ bees: 10 }), p = new Player(g).join(); run(g, 0.2, [p]); const e = p.ent, q = g.ents.find((x) => x.kind === Kind.queen)!; g.emerge(e); e.age = 6; e.jelly = 0.6; force(g, e, 'queen');
