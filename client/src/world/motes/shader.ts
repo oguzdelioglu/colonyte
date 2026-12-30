@@ -4,7 +4,7 @@ import { WIND, WORLD } from '../common/glsl.ts';
 import { ATLAS_CELL } from '../foliage/shader.ts';
 
 export const MOTES_VERTEX = `
-uniform float uKind, uBox, uAmt, uCount;
+uniform float uKind, uBox, uAmt;
 uniform vec3 uFlow;
 ${WORLD}
 ${WIND}

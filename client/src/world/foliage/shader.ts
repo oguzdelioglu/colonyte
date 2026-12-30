@@ -28,9 +28,7 @@ uniform vec3 uSide, uTop;
 
 void main() {
   vec3 c = iP.xyz - uCam.xyz;
-  float sd = iN.w,
-    dec = step(iK.x, .5),
-    grow = mix(1., smoothstep(-.02, .30, uSea.w > -1. ? 1. : 1.), dec);
+  float sd = iN.w;
   vec2 sw = swayAt(iP.xz + iP.y * .3) * iP.w * .055;
   c += vec3(sw.x, sw.x * .25, sw.y);
   vec3 X,
@@ -57,7 +55,7 @@ void main() {
   float a = iK.y + (iK.x < .5 ? sin(uCam.w * .9 + sd * 30.) * .03 : 0.),
     co = cos(a),
     si = sin(a);
-  vec2 q = mat2(co, si, -si, co) * aC * iP.w * grow;
+  vec2 q = mat2(co, si, -si, co) * aC * iP.w;
   if (iK.x > .5 && iK.x < 1.5) q = aC * iP.w * vec2(1., -1.);
   vec3 p = c + X * q.x + Y * q.y;
   vP = p;

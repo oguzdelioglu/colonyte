@@ -23,7 +23,7 @@ ${SKY_GLSL}
 
 vec3 sky(vec3 d) {
   vec3 S = uSky[3].xyz,
-    c = skyBase(vec3(d.x, abs(d.y) * .9 + .02, d.z) * 1.);
+    c = skyBase(vec3(d.x, abs(d.y) * .9 + .02, d.z));
   float day = 1. - uSky[3].w;
   // ground, trees and sky blend into each other around the horizon
   vec3 low = uSky[2].rgb,

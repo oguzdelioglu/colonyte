@@ -72,7 +72,6 @@ void main() {
       float a2 = sd * 17.;
       q.xz = mat2(cos(a2), sin(a2), -sin(a2), cos(a2)) * q.xz;
       nn.xz = mat2(cos(a2), sin(a2), -sin(a2), cos(a2)) * nn.xz;
-      q.y -= dot(sw, sw) * 0.;
       p = c + q * (1. - .85 * uSea.z);
       N = nn;
     }
@@ -92,7 +91,7 @@ void main() {
       nn.xz += e * (nr * ct - nn.y * st - nr);
       nn.y = nr * st + nn.y * ct;
     }
-    float k = mix(1., .42, gone) * (1. + .0 * uPx);
+    float k = mix(1., .42, gone);
     // withered heads shrink, distant ones grow a little to stay visible
     float g2 = max(1., 1.1 * dist * uPx / max(r * 2., .01) * .5);
     S *= k * min(g2, 2.2);

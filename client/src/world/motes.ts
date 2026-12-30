@@ -72,7 +72,6 @@ export class Motes {
         uAmt: amount,
         uBox: kind.boxSize,
         uFlow: this.flows[number]!,
-        uCount: kind.count,
       });
       drawVerts(4, Math.round(kind.count * this.density), gl.TRIANGLE_STRIP);
     }
