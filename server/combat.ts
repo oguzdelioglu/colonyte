@@ -1,5 +1,7 @@
 // Dövüş: arı iğnesi, eşek arısı çenesi, yakalama ve kurtulma, ısı topu, alarm feromonu.
-import { BALL, Btn, Kind } from '../shared/constants.ts';
+import { BALL, Btn, Kind, MOVE } from '../shared/constants.ts';
+import { WILD } from '../shared/wild.ts';
+import { dodged, evading } from './wild.ts';
 import { Act, Mode } from '../shared/actions.ts';
 import { takeoff } from '../shared/move.ts';
 import type { Ent } from './ent.ts';
@@ -8,6 +10,9 @@ import type { Game } from './game.ts';
 const dot3 = (e: Ent, x: number, y: number, z: number) => { const b = e.body; if (b.mode === Mode.fly) { const c = Math.cos(e.input.pitch), fx = -Math.sin(e.input.yaw) * c, fy = Math.sin(e.input.pitch), fz = -Math.cos(e.input.yaw) * c; return x * fx + y * fy + z * fz; } return x * b.hx + y * b.hy + z * b.hz; };
 /** Oyuncu vuruşlarına tanınan ek menzil: parmak ve ağ gecikmesi payı. */
 export const HAND = 0.9;
+/** Arının iğnesiyle vurabildikleri; eşek arısı yabanın hepsine saldırır. Tırtıl arının işi değildir. */
+const PREY = new Set<number>([Kind.hornet, Kind.spider, Kind.crab, Kind.mantis, Kind.dragonfly, Kind.lizard, Kind.moth, Kind.ant]);
+const game = (o: Ent) => o.up && o.kind > Kind.bird;
 export class Combat {
   g: Game; private lastAlarm = -99; alarms: { x: number; y: number; z: number; t: number }[] = [];
   constructor(g: Game) { this.g = g; }
@@ -20,27 +25,27 @@ export class Combat {
     else if (e.isBee) { if (atk && e.cool <= 0) this.sting(e); if (e.holding) { this.haul(e); return; } if (e.pressed(Btn.guard) && !e.bot) { const o = this.target(e, 2.6, (q) => q.isBee && q.hp <= 0 && q.body.mode === Mode.down && !q.holder); if (o) { o.holder = e; e.holding = o; o.body.mode = Mode.held; e.setAct(Act.carry); return; } } if (grab) { const h = this.target(e, 3.2, (o) => o.isHornet && o.up); if (h && h.clingers.size < BALL.max) { this.cling(e, h); return; } if (b.mode === Mode.walk && (e.act === Act.none || e.act === Act.guard)) { e.setAct(Act.guard); this.g.count(e, 'guard', dt); if ((this.g.tick & 31) === 0) this.g.gain(e, 'guard', 0.12); } } else if (e.act === Act.guard && !e.bot) e.setAct(Act.none); }
   }
   /** Oyuncunun önünde, vurabileceği uzaklıkta düşman. */
-  private foe(e: Ent) { return e.isHornet ? (e.clingers.size ? e : this.target(e, 3, (q) => (q.isBee || q.kind === Kind.queen) && q.up)) : this.target(e, 2.9, (o) => (o.isHornet || o.kind === Kind.spider) && o.up); }
+  private foe(e: Ent) { return e.isHornet ? (e.clingers.size ? e : this.target(e, 3, (q) => (q.isBee || q.kind === Kind.queen || game(q)) && q.up)) : this.target(e, 2.9, (o) => PREY.has(o.kind) && o.up); }
   /** Öndeki en yakın uygun hedef; vuruş anı istemcinin gördüğü ana geri sarılır. Oyuncunun menzili ve açısı bottan geniştir. */
   private target(e: Ent, reach: number, ok: (o: Ent) => boolean): Ent | null {
     const g = this.g, cone = e.client ? -0.4 : -0.1; if (e.client) reach += HAND; const back = e.client ? Math.min(8, Math.round((e.client.rtt / 2 + 105) / 33.3)) : 0, b = e.body; let best: Ent | null = null, bs = 1e9;
-    for (const o of g.ents) { if (o === e || !ok(o)) continue; const p = back ? o.at(g.tick - back, g.tick) : [o.body.x, o.body.y, o.body.z] as const, x = p[0] - b.x, y = p[1] - b.y, z = p[2] - b.z, d = Math.sqrt(x * x + y * y + z * z); if (d > reach || (d > 1.2 && dot3(e, x, y, z) / d < cone)) continue; if (d < bs) { bs = d; best = o; } } return best;
+    for (const o of g.ents) { if (o === e || !ok(o)) continue; const near = o.kind > Kind.bird ? reach + MOVE[o.kind]!.stand * 1.3 : reach; const p = back ? o.at(g.tick - back, g.tick) : [o.body.x, o.body.y, o.body.z] as const, x = p[0] - b.x, y = p[1] - b.y, z = p[2] - b.z, d = Math.sqrt(x * x + y * y + z * z); if (d > near || (d > 1.2 && dot3(e, x, y, z) / d < cone)) continue; if (d < bs) { bs = d; best = o; } } return best;
   }
   private sting(e: Ent) {
-    const h = this.target(e, 2.9, (o) => (o.isHornet && o.up) || (o.kind === Kind.spider && o.up)); e.setAct(Act.sting, 0.62); e.cool = h ? 1.05 : 0.7; e.energy = Math.max(0, e.energy - 0.8); if (!h) return;
-    this.hurt(h, (h.isHornet ? 5.5 : 20) * (0.9 + 0.12 * e.level('guard')) * (e.trait === 'sting' ? 1.3 : 1) * (e.age >= 15 && e.age <= 24 ? 1.15 : 1), e, 'sting'); h.venom = Math.min(1, h.venom + 0.3); this.g.gain(e, 'guard', 3); this.g.count(e, 'sting', 1); this.alarm(e.body.x, e.body.y, e.body.z, e);
+    const h = this.target(e, 2.9, (o) => PREY.has(o.kind) && o.up), sharp = e.riposte > this.g.time; e.setAct(Act.sting, 0.62); e.cool = h ? 1.05 : 0.7; e.energy = Math.max(0, e.energy - 0.8); if (!h) return;
+    this.hurt(h, (h.isHornet ? 5.5 : 20) * (0.9 + 0.12 * e.level('guard')) * (e.has('sting') ? 1.3 : 1) * (sharp ? 1.6 : 1) * (e.age >= 15 && e.age <= 24 ? 1.15 : 1), e, 'sting', sharp); if (sharp) { e.riposte = -1; this.g.count(e, 'riposte', 1); } h.venom = Math.min(1, h.venom + 0.3); this.g.gain(e, 'guard', 3); this.g.count(e, 'sting', 1); if (!h.isHornet) return; this.alarm(e.body.x, e.body.y, e.body.z, e);
   }
   private bite(e: Ent) {
     e.setAct(Act.bite, 0.34); const n = e.clingers.size; e.cool = n >= BALL.ground ? 1.5 : 0.75;
     if (n) { const o = [...e.clingers][this.g.rng.int(n)]!; this.hurt(o, n >= BALL.ground ? 17 : 30, e, 'hornet'); if (o.body.mode === Mode.cling) { if (this.g.rng.chance(n >= BALL.ground ? 0.25 : 0.6)) this.release(o); } return; }
-    const o = this.target(e, 3, (q) => (q.isBee || q.kind === Kind.queen) && q.up); if (!o) return; const guard = o.act === Act.guard ? 0.6 : 1; this.hurt(o, 34 * guard * (0.95 + 0.08 * e.level('guard')), e, 'hornet'); o.body.vx += (o.body.x - e.body.x) * 9; o.body.vz += (o.body.z - e.body.z) * 9; this.g.gain(e, 'guard', 1.5); this.g.count(e, 'bite', 1); this.alarm(o.body.x, o.body.y, o.body.z, o);
+    const o = this.target(e, 3, (q) => (q.isBee || q.kind === Kind.queen || game(q)) && q.up); if (!o) return; if (o.isBee && evading(o)) { dodged(this.g, o, e); return; } const guard = o.act === Act.guard ? 0.6 : 1; this.hurt(o, 34 * guard * (0.95 + 0.08 * e.level('guard')), e, 'hornet'); o.body.vx += (o.body.x - e.body.x) * 9; o.body.vz += (o.body.z - e.body.z) * 9; this.g.gain(e, 'guard', 1.5); if (!o.isBee && o.kind !== Kind.queen) return; this.g.count(e, 'bite', 1); this.alarm(o.body.x, o.body.y, o.body.z, o);
   }
-  hurt(o: Ent, dmg: number, by: Ent | null, cause: string) {
-    if (!o.alive) return; o.hp -= dmg; o.lastHurt = this.g.time; o.cause = cause; o.lastBy = by; const B = by?.body ?? o.body, r1 = (v: number) => Math.round(v * 10) / 10; o.client?.event({ t: 'hurt', d: Math.round(dmg), c: cause, x: r1(B.x), y: r1(B.y), z: r1(B.z), id: by?.id ?? 0 }); by?.client?.event({ t: 'hit', id: o.id, d: Math.round(dmg), hp: Math.max(0, Math.round((o.hp / (o.kind === Kind.spider ? 60 : o.kind === Kind.queen ? 260 : 100)) * 100)), end: o.hp <= 0 ? 1 : undefined }); if (o.bot) o.bot.onHurt(by); if (o.hp <= 0) this.g.fall(o, by);
+  hurt(o: Ent, dmg: number, by: Ent | null, cause: string, crit = false) {
+    if (!o.alive) return; if (o.has('armor')) dmg *= 0.85; if (by && o.kind > Kind.bird) { o.hitters.set(by, this.g.time); this.g.count(by, `hit:${WILD[o.kind]!.key}`, 1); } o.hp -= dmg; o.lastHurt = this.g.time; o.cause = cause; o.lastBy = by; const B = by?.body ?? o.body, r1 = (v: number) => Math.round(v * 10) / 10; o.client?.event({ t: 'hurt', d: Math.round(dmg), c: cause, x: r1(B.x), y: r1(B.y), z: r1(B.z), id: by?.id ?? 0 }); by?.client?.event({ t: 'hit', id: o.id, d: Math.round(dmg), hp: Math.max(0, Math.round((o.hp / o.maxHp) * 100)), end: o.hp <= 0 ? 1 : undefined, k: o.kind || undefined, crit: crit ? 1 : undefined }); if (o.kind > Kind.bird) this.g.wild.onHurt(o, by); if (o.bot) o.bot.onHurt(by); if (o.hp <= 0) this.g.fall(o, by);
   }
 
   // ---- yakalama ----
-  private grab(e: Ent) { const o = this.target(e, 2.9, (q) => q.isBee && q.alive && !q.holder && q.body.mode !== Mode.cell && q.body.mode !== Mode.cling); if (!o) return; e.setAct(Act.bite, 0.34); const easy = o.body.mode === Mode.down || o.hp < 50; if (!easy && this.g.rng.chance(0.45)) { this.hurt(o, 12, e, 'hornet'); return; } o.holder = e; e.holding = o; o.struggle = 0; o.heldT = 0; o.body.mode = Mode.held; o.body.vx = o.body.vy = o.body.vz = 0; o.setAct(Act.struggle); this.alarm(o.body.x, o.body.y, o.body.z, o); o.client?.event({ t: 'grabbed' }); }
+  private grab(e: Ent) { const o = this.target(e, 2.9, (q) => q.isBee && q.alive && !q.holder && q.body.mode !== Mode.cell && q.body.mode !== Mode.cling); if (!o) return; if (evading(o)) { dodged(this.g, o, e); return; } e.setAct(Act.bite, 0.34); const easy = o.body.mode === Mode.down || o.hp < 50; if (!easy && this.g.rng.chance(0.45)) { this.hurt(o, 12, e, 'hornet'); return; } o.holder = e; e.holding = o; o.struggle = 0; o.heldT = 0; o.body.mode = Mode.held; o.body.vx = o.body.vy = o.body.vz = 0; o.setAct(Act.struggle); this.alarm(o.body.x, o.body.y, o.body.z, o); o.client?.event({ t: 'grabbed' }); }
   private carry(e: Ent, dt: number) { const o = e.holding!; if (!o.alive || o.gone) { e.holding = null; return; } if (e.act === Act.none) e.setAct(Act.carry); o.heldT += dt; if (o.heldT > (o.hp <= 0 ? 3 : 10)) { e.holding = null; o.holder = null; o.cause = 'hornet'; this.g.die(o, e); e.prey = 1; e.preyId = o.id; this.g.gain(e, 'guard', 5); this.g.count(e, 'prey', 1); } }
   /** Yaralı arıyı taşıma: kovanda bırakılınca iyileşir. */
   private haul(e: Ent) { const o = e.holding!; if (!o.alive || o.gone) { this.drop(e, false); return; } if (e.act === Act.none) e.setAct(Act.carry); if (e.inside > 0.6 && e.body.mode === Mode.walk) { this.drop(e, true); this.g.revive(o, e); } else if (e.pressed(Btn.guard)) this.drop(e, true); }

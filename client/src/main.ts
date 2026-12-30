@@ -1,14 +1,16 @@
 // Uygulama akışı: açılış ekranı → doğum → oyun → Yaşam Kartı. Motor ve dünya, isim yazılırken hazırlanır.
 import './ui/ui.css';
 import { checkPrograms, initGL, programs, stats } from './engine/gl.ts';
-import { detectQuality } from './engine/quality.ts';
+import { detectQuality, tune } from './engine/quality.ts';
 import { Crew } from './bee/crew.ts';
 import { World } from '../../shared/world.ts';
 import { Mode } from '../../shared/actions.ts';
 import { Net } from './net/net.ts';
 import { GameClient } from './game/game.ts';
 import { buzz } from './game/haptics.ts';
+import { actionOf } from './game/keys.ts';
 import { Session, type Card } from './game/session.ts';
+import { palette } from './world/effects.ts';
 import { Sound } from './audio/engine.ts';
 import { Backdrop, meadowOnly } from './ui/backdrop.ts';
 import { EndScreen } from './ui/card.ts';
@@ -23,25 +25,33 @@ import { Wheel } from './ui/wheel.ts';
 
 type State = 'menu' | 'joining' | 'play' | 'dead';
 const q = new URLSearchParams(location.search), canvas = document.getElementById('c') as HTMLCanvasElement, pause = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
-const veil = h('div', '', { id: 'veil' }, h('p')), cover = (on: boolean, m = '') => { text(veil.firstElementChild as HTMLElement, m); veil.classList.toggle('on', on); };
+const meter = h('div', 'fpsm', { 'aria-hidden': 'true' }), veil = h('div', '', { id: 'veil' }, h('p')), cover = (on: boolean, m = '') => { text(veil.firstElementChild as HTMLElement, m); veil.classList.toggle('on', on); };
 
 async function boot() {
-  const t0 = performance.now(), auto = q.get('auto'), manual = q.has('manual'); document.documentElement.lang = lang; document.body.append(veil); if (auto !== null) cover(true, t('loading'));
+  const t0 = performance.now(), auto = q.get('auto'), manual = q.has('manual'); document.documentElement.lang = lang; document.body.append(veil, meter); show(meter, false); if (auto !== null) cover(true, t('loading'));
   const setTouch = (v: boolean) => document.documentElement.classList.toggle('touch', v); setTouch(matchMedia('(pointer:coarse)').matches);
   if (!initGL(canvas)) { cover(true, t('noWebgl')); return; }
-  const quality = detectQuality(q.get('q') ?? (settings.quality || null), load('strain') === '1'), net = new Net(Number(q.get('lag') ?? 0)), sound = new Sound(); let world: World | null = null, game: GameClient | null = null, hud: Hud | null = null, pad: TouchPad | null = null, state: State = 'menu', back: Backdrop | null = null, covered = 0;
+  const tier = detectQuality(q.get('q') ?? (settings.quality || null), load('strain') === '1'), quality = tune(tier, settings), net = new Net(Number(q.get('lag') ?? 0)), sound = new Sound(); let world: World | null = null, game: GameClient | null = null, hud: Hud | null = null, pad: TouchPad | null = null, state: State = 'menu', back: Backdrop | null = null, covered = 0;
   const session = new Session(net, `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, () => world?.digest ?? null), menu = new Menu(session), wheel = new Wheel((k) => { session.signal(k); if (game?.self) sound.cue('sig', k); });
   if (auto === null) meadowOnly(); else menu.close(); session.connect();
 
   // ---- modeller ve dünya: menü açıkken parça parça ----
   await pause(); const crew = await Crew.load(quality, (d, n) => menu.progress((d / n) * 0.72)); back = new Backdrop(crew, quality); back.pick(menu.side); menu.onSide = (k) => back!.pick(k);
-  let last = performance.now(); const loop = (now: number) => { requestAnimationFrame(loop); const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now; if (manual) return; frame(dt, raw * 1000); }; requestAnimationFrame(loop);
+  let last = performance.now(); const loop = (now: number) => { requestAnimationFrame(loop); if (settings.fps && now - last < 1000 / settings.fps - 2) return; const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now; if (manual) return; frame(dt, raw * 1000); }; requestAnimationFrame(loop);
   await pause(); world = new World(); menu.progress(0.82); await pause(); const G = (game = new GameClient(canvas, quality, crew, world, net)), end = new EndScreen(back, session); const I = G.input;
   if (q.has('day')) G.scene.force.day = Number(q.get('day')); if (q.has('season')) G.scene.force.season = Number(q.get('season'));
   if (auto === null) for (let i = 0; i < programs.length; i++) { programs[i]!.use(); if (i % 5 === 4) { menu.progress(0.84 + 0.15 * (i / programs.length)); await pause(); } }
-  const H = (hud = new Hud(G, session)), P = (pad = new TouchPad(I)); H.onCue = (n, v) => { sound.cue(n, v); buzz(n === 'end2' ? 'end' : n, v); }; G.onBeat = (k) => { sound.cue('beat', k); buzz('beat', k); }; H.onSkip = () => { sound.cue('tap'); net.send({ t: 'skip' }); };
-  onSettings(() => { I.sens = settings.sens; I.invert = settings.invert; G.shakeOn = G.cam.lively = settings.shake; G.cam.reach = settings.dist; G.cam.wide = settings.fov; }); I.onZoom = (k) => change({ dist: k ? Math.min(DIST[1], Math.max(DIST[0], settings.dist * k)) : [0.75, 1, 1.5, 2.1].find((d) => d > settings.dist + 0.05) ?? 0.75 }); onLang(() => { document.documentElement.lang = lang; menu.build(); });
+  const H = (hud = new Hud(G, session)), P = (pad = new TouchPad(I)); H.onCue = (n, v) => { sound.cue(n, v); buzz(n === 'end2' ? 'end' : n, v); }; G.onBeat = (k) => { sound.cue('beat', k); buzz('beat', k); }; H.choice.onTake = (i) => { sound.cue('tap'); net.send({ t: 'take', i }); }; H.choice.onPick = (k) => { sound.cue('perk'); net.send({ t: 'pick', k }); }; H.onSkip = () => { sound.cue('tap'); net.send({ t: 'skip' }); };
+  G.onDash = () => { sound.cue('dash'); buzz('dash'); };
+  onSettings(() => {
+    const S = settings, C = G.cam, on = S.shake && !S.calm; G.shakeOn = on; C.force = S.shakeK; C.reach = S.dist; C.wide = S.fov; C.high = S.height; C.aside = S.side; C.soft = S.soft; C.rush = S.calm ? 0 : S.rush; C.bank = on ? S.bank : 0;
+    G.res = S.res; G.fx.bloom = S.bloom; G.fx.light = S.light; palette(S.cb); if (!S.auto) G.gov.scale = 1; G.gov.target = S.fps ? Math.max(16.7, 1000 / S.fps) : 16.7; show(meter, S.meter);
+    const n = tune(tier, S); if (n.dof !== quality.dof || n.cascades !== quality.cascades || n.shadow !== quality.shadow) { quality.dof = n.dof; quality.cascades = n.cascades; quality.shadow = n.shadow; G.pipe.setQuality(quality); }
+  }); I.onZoom = (k) => change({ dist: k ? Math.min(DIST[1], Math.max(DIST[0], settings.dist * k)) : [0.75, 1, 1.5, 2.1].find((d) => d > settings.dist + 0.05) ?? 0.75 }); onLang(() => { document.documentElement.lang = lang; menu.build(); });
   const lockTip = h('div', 'tip sh', { style: 'bottom:auto;top:58%' }); H.root.append(lockTip); show(lockTip, false);
+
+  // Ölçer: kare hızı, kare süresi, ağ gecikmesi.
+  let mN = 0, mT = 0; const measure = (ms: number) => { if (!settings.meter || !ms) return; mN++; mT += ms; if (mT < 500) return; const a = mT / mN; text(meter, `${Math.round(1000 / a)} fps · ${a.toFixed(1)} ms · ${Math.round(net.rtt)} ms ${t('ping')} · ${G.canvas.width}×${G.canvas.height}`); mN = mT = 0; };
 
   // ---- durumlar ----
   const playing = () => state === 'play', live = () => playing() && !sheetOpen() && !end.open;
@@ -60,9 +70,9 @@ async function boot() {
   I.onLock = (on) => { if (!on && live() && I.enabled && !wheel.open) stop(); }; I.onTouch = (v) => { setTouch(v); if (state === 'play') P.show(v && !sheetOpen()); };
   let giving = 0; I.onKey = (code, down) => {
     if (sheetOpen() || end.open || state !== 'play') return false; const s = net.self;
-    if (code === 'KeyT') { if (down) { wheel.show(false); I.capture = (x, y) => wheel.move(x, y); } else { I.capture = null; wheel.release(); } return true; } if (!down) { if (code === 'KeyX') clearTimeout(giving); return false; }
-    if (/^Digit[1-6]$/.test(code)) { wheel.fire(Number(code[5]) - 1); wheel.hide(); I.capture = null; return true; } if (code === 'KeyN') { H.onSkip(); return true; } if (code === 'KeyQ') { G.visionOn = !G.visionOn; sound.cue('tap'); return true; } if (code === 'Tab') { H.toggleColony(); return true; } if (code === 'Escape' || code === 'KeyP') { if (wheel.open) { I.capture = null; wheel.hide(); } else stop(); return true; }
-    if (s && s.hp <= 0 && s.mode !== Mode.dead) { if (code === 'KeyE') { H.help(); return true; } if (code === 'KeyX') { giving = window.setTimeout(() => session.giveUp(), 900); return true; } } return false;
+    const act = actionOf(code); if (act === 'wheel') { if (down) { wheel.show(false); I.capture = (x, y) => wheel.move(x, y); } else { I.capture = null; wheel.release(); } return true; } if (!down) { if (act === 'give') clearTimeout(giving); return false; }
+    if (/^Digit[1-3]$/.test(code) && !wheel.open && H.choice.take(Number(code[5]) - 1)) return true; if (/^Digit[1-6]$/.test(code)) { wheel.fire(Number(code[5]) - 1); wheel.hide(); I.capture = null; return true; } if (act === 'skip') { H.onSkip(); return true; } if (act === 'vision') { G.visionOn = !G.visionOn; sound.cue('tap'); return true; } if (act === 'colony') { H.toggleColony(); return true; } if (act === 'pause') { if (wheel.open) { I.capture = null; wheel.hide(); } else stop(); return true; }
+    if (s && s.hp <= 0 && s.mode !== Mode.dead) { if (act === 'use') { H.help(); return true; } if (act === 'give') { giving = window.setTimeout(() => session.giveUp(), 900); return true; } } return false;
   };
   P.onPause = stop; P.onVision = () => { G.visionOn = !G.visionOn; sound.cue('tap'); }; P.onWheel = () => { if (wheel.open) wheel.hide(); else wheel.show(true); }; P.onColony = () => H.toggleColony();
   // Kovan dışında sekme yanlışlıkla kapanmasın (geliştirmede sormaz).
@@ -71,8 +81,8 @@ async function boot() {
   // ---- kare ----
   function frame(dt: number, rawMs: number) {
     if (state === 'menu' || state === 'joining') { if (!sheetOpen() || dt < 0.05) back!.draw(dt); sound.update(dt, null); return; } if (!game) return; const G = game;
-    G.frame(dt); if (rawMs && G.gov.tick(rawMs) === false && G.gov.strain === 7 && !settings.quality) save('strain', '1'); hud!.update(dt); sound.update(dt, G); if (covered > 0 && net.combReady && G.net.self && (covered -= dt) <= 0) cover(false);
-    const s = net.self; show(lockTip, live() && !I.touch && !I.locked && auto === null); if (!lockTip.hidden) text(lockTip, t('clickLook')); if (s && I.touch && playing()) { let hurt = false; for (const [id] of net.remotes) { const p = G.seen(id); if (p && p.mode === Mode.down && Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z) < 5) hurt = true; } pad!.update(s, G.assist.foe !== null, hurt, hud!.canLand, G.visionOn, hud!.lift, G.guide.duty?.k === 'warm'); }
+    G.frame(dt); measure(rawMs); if (rawMs && settings.auto && G.gov.tick(rawMs) === false && G.gov.strain === 7 && !settings.quality) save('strain', '1'); hud!.update(dt); sound.update(dt, G); if (covered > 0 && net.combReady && G.net.self && (covered -= dt) <= 0) cover(false);
+    const s = net.self; show(lockTip, live() && !I.touch && !I.locked && auto === null); if (!lockTip.hidden) text(lockTip, t('clickLook')); if (s && I.touch && playing()) { let hurt = false; for (const [id] of net.remotes) { const p = G.seen(id); if (p && p.mode === Mode.down && Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z) < 5) hurt = true; } pad!.update(s, G.assist.foe !== null, hurt, hud!.canLand, G.visionOn, hud!.lift, G.guide.duty?.k === 'warm', G.threats.aim !== null, G.pred.body.dash); }
   }
   back.draw(0.016); menu.setReady(); const again = session.again(); if (auto !== null) session.play(auto || 'Misafir', Number(q.get('kind') ?? 0)); else if (again !== null) { state = 'joining'; session.play(session.name, again); }
   Object.assign(window, { game: G, hud: H, session, sound, menu, end, back, step: (dt: number) => frame(dt, 0), stats, checkPrograms, bootMs: performance.now() - t0, ready: true });

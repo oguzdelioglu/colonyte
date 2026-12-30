@@ -1,6 +1,6 @@
 // Hareket simülasyonu: sunucu ile istemci öngörüsü aynı kodu çalıştırır.
 // Yürüyüş, SDF'nin "ayakta durma" yükseklik eğrisi üzerinde yapılır; kenar ve köşeler kendiliğinden dönülür.
-import { Btn, MOVE, WORLD_HALF } from './constants.ts';
+import { Btn, DASH, MOVE, WORLD_HALF } from './constants.ts';
 import { clamp, lerp, smooth } from './rng.ts';
 import { Mode } from './actions.ts';
 import { Hit, Surf, type World } from './world.ts';
@@ -8,12 +8,12 @@ import { Hit, Surf, type World } from './world.ts';
 export interface Body {
   kind: number; mode: number; x: number; y: number; z: number; vx: number; vy: number; vz: number;
   /** yüzey normali (uçarken yukarı) */ nx: number; ny: number; nz: number; /** bakış/yürüyüş yönü */ hx: number; hy: number; hz: number;
-  /** kalkıştan beri süre */ air: number; /** sudan kurtulma sayacı; 0 = kuru */ swim: number; prim: number; tag: number; ref: number;
+  /** kalkıştan beri süre */ air: number; /** sudan kurtulma sayacı; 0 = kuru */ swim: number; /** atılış: kalan bekleme; başta en yüksektir */ dash: number; prim: number; tag: number; ref: number;
 }
 export interface MoveInput { wx: number; wy: number; wz: number; yaw: number; pitch: number; btn: number }
-export interface MoveEnv { world: World; /** hız çarpanı (yük, yıpranma, ıslaklık) */ speed: number; windX: number; windZ: number; canFly: boolean }
+export interface MoveEnv { world: World; /** hız çarpanı (yük, yıpranma, ıslaklık) */ speed: number; windX: number; windZ: number; canFly: boolean; /** atılışın bekleme süresi; 0 = atılamaz */ dash: number }
 
-export const newBody = (kind = 0): Body => ({ kind, mode: Mode.fly, x: 0, y: 60, z: 0, vx: 0, vy: 0, vz: 0, nx: 0, ny: 1, nz: 0, hx: 0, hy: 0, hz: -1, air: 1, swim: 0, prim: -1, tag: 0, ref: -1 });
+export const newBody = (kind = 0): Body => ({ kind, mode: Mode.fly, x: 0, y: 60, z: 0, vx: 0, vy: 0, vz: 0, nx: 0, ny: 1, nz: 0, hx: 0, hy: 0, hz: -1, air: 1, swim: 0, dash: 0, prim: -1, tag: 0, ref: -1 });
 export const copyBody = (a: Body, b: Body) => Object.assign(a, b);
 /** Bakış yönü: yaw 0 kuzey (-z), pitch yukarı artı. */
 export const lookDir = (yaw: number, pitch: number, o: number[] = []) => { const c = Math.cos(pitch); o[0] = -Math.sin(yaw) * c; o[1] = Math.sin(pitch); o[2] = -Math.cos(yaw) * c; return o; };
@@ -38,18 +38,24 @@ export function stepMove(b: Body, i: MoveInput, e: MoveEnv, dt: number) {
   const s = MOVE[b.kind]!, W = e.world; let wx = i.wx, wy = i.wy, wz = i.wz; const wl = Math.sqrt(wx * wx + wy * wy + wz * wz); if (wl > 1) { wx /= wl; wy /= wl; wz /= wl; }
   if (b.mode === Mode.held || b.mode === Mode.cell || b.mode === Mode.cling) return;
   if (b.mode === Mode.dance) { stepDance(b, dt); return; }
-  b.air = Math.min(b.air + dt, 9);
+  b.air = Math.min(b.air + dt, 9); b.dash = Math.max(0, b.dash - dt);
   if (b.mode === Mode.down || b.mode === Mode.dead) { stepLimp(b, wx, wy, wz, e, dt); return; }
   const inside = Math.max(W.inHive(b.x, b.y, b.z), W.inNest(b.x, b.y, b.z));
 
+  // ---- atılış: istek yönüne, istek yoksa ileri; yürürken havalanarak ----
+  if (i.btn & Btn.dash && b.dash <= 0 && e.dash > 0 && e.canFly && inside < 0.4 && b.swim <= 0) {
+    if (b.mode === Mode.walk) takeoff(b, 0.5); b.dash = e.dash; let x = wx, y = wy, z = wz; if (wl < 0.15) { x = -Math.sin(i.yaw); y = 0.1; z = -Math.cos(i.yaw); } const l = Math.sqrt(x * x + y * y + z * z) || 1, v = s.sprint * DASH.speed * e.speed; b.vx = (x / l) * v; b.vy = (y / l) * v * 0.8; b.vz = (z / l) * v; b.air = Math.max(b.air, 0.05);
+  }
+  const burst = e.dash > 0 && b.dash > e.dash - DASH.time;
   if (flies(b.mode)) {
     const fast = (i.btn & Btn.sprint) !== 0, top = lerp(fast ? s.sprint : s.cruise, s.hop, inside) * e.speed; let tx = wx * top, ty = wy * top * 0.8, tz = wz * top, k = s.accel * (wl > 0.05 ? 1 : 0.85) + inside * 4;
     const lift = smooth(2, 40, b.y - W.height(b.x, b.z)) * (1 - inside); tx += e.windX * lift; tz += e.windZ * lift;
     if (!e.canFly) { ty = -16; tx *= 0.5; tz *= 0.5; k = 2.4; }
+    if (burst) { const v = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz) || 1, q = (s.sprint * DASH.speed * e.speed) / v; tx = b.vx * q; ty = b.vy * q; tz = b.vz * q; k = 10; }
     // dünyanın sınırı: rüzgâr içeri iter
     const lim = WORLD_HALF - 60; tx -= Math.sign(b.x) * Math.max(0, Math.abs(b.x) - lim) * 1.6; tz -= Math.sign(b.z) * Math.max(0, Math.abs(b.z) - lim) * 1.6; const roof = b.y - 640; if (roof > 0) ty -= roof;
     // "Kon": yakındaki yüzeye (öncelik çiçekte) kılavuzlu iniş
-    if (i.btn & Btn.use && b.air > 0.35) {
+    if (i.btn & Btn.use && b.air > 0.35 && !burst) {
       W.nearest(b.x, b.y, b.z, hit2); if (hit2.d < 10 && hit2.d > s.radius * 0.6) {
         let gx = -hit2.nx, gy = -hit2.ny, gz = -hit2.nz, d = hit2.d; if (hit2.tag === Surf.flower) { const f = W.flowers[hit2.ref]!, px = f.x + f.nx * s.stand - b.x, py = f.y + f.ny * s.stand - b.y, pz = f.z + f.nz * s.stand - b.z, up = b.x * f.nx + b.y * f.ny + b.z * f.nz - (f.x * f.nx + f.y * f.ny + f.z * f.nz), lift2 = up < s.stand + 0.4 ? 3 : 0; gx = px + f.nx * lift2; gy = py + f.ny * lift2; gz = pz + f.nz * lift2; d = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1e-6; gx /= d; gy /= d; gz /= d; }
         const v = clamp(d * 5 + 4, 6, 34); tx = gx * v; ty = gy * v; tz = gz * v; k = 9;
@@ -62,7 +68,7 @@ export function stepMove(b: Body, i: MoveInput, e: MoveEnv, dt: number) {
     if (b.swim > 0) { const c = Math.exp(-5 * dt); b.vx = b.vx * c + wx * 4 * (1 - c); b.vz = b.vz * c + wz * 4 * (1 - c); b.vy = 0; b.y = Math.max(b.y, wat + 0.3); if (b.y > wat + 1) b.swim = 0; else { b.y = wat + 0.3; if (i.btn & Btn.up || wy > 0.5) { b.swim -= dt; if (b.swim <= 0) { b.swim = 0; b.vy = 24; b.y += 0.4; } } else b.swim = Math.min(1.3, b.swim + dt * 0.5); } }
     for (let n = 0; n < 2; n++) {
       W.nearest(b.x, b.y, b.z, hit); if (hit.d >= s.radius) break; const vn = b.vx * hit.nx + b.vy * hit.ny + b.vz * hit.nz, toward = -(wx * hit.nx + wy * hit.ny + wz * hit.nz);
-      if (b.air > 0.3 && !(fast && vn < -58) && (toward > 0.12 || wl < 0.1 || i.btn & (Btn.use | Btn.down | Btn.attack) || !e.canFly) && !(i.btn & Btn.up)) { b.swim = 0; land(b, hit, s.stand); return; }
+      if (b.air > 0.3 && !burst && !(fast && vn < -58) && (toward > 0.12 || wl < 0.1 || i.btn & (Btn.use | Btn.down | Btn.attack) || !e.canFly) && !(i.btn & Btn.up)) { b.swim = 0; land(b, hit, s.stand); return; }
       const push = s.radius - hit.d; b.x += hit.nx * push; b.y += hit.ny * push; b.z += hit.nz * push; if (vn < 0) { b.vx -= hit.nx * vn * 1.15; b.vy -= hit.ny * vn * 1.15; b.vz -= hit.nz * vn * 1.15; }
     }
     return;

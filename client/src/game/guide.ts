@@ -3,31 +3,33 @@ import { Kind } from '../../../shared/constants.ts';
 import { Mode } from '../../../shared/actions.ts';
 import { Cell, neighbors } from '../../../shared/comb.ts';
 import { RINGS, ringAt } from '../../../shared/rings.ts';
+import { KIND_OF, QUARRY, type ThreatKind } from './threat.ts';
 import { CELLS_PER_SIDE, FLOWERS, HIVE, NEST, POND, Surf, type World } from '../../../shared/world.ts';
 import type { Net, Remote } from '../net/net.ts';
 import type { Body } from '../../../shared/move.ts';
 import { t, type Key } from '../ui/i18n.ts';
 
-export type MarkKind = 'goal' | 'hive' | 'nest' | 'exit' | 'site' | 'food' | 'dance' | 'alarm' | 'sos' | 'signal' | 'friend';
+export type MarkKind = 'goal' | 'hive' | 'nest' | 'exit' | 'site' | 'food' | 'dance' | 'alarm' | 'sos' | 'signal' | 'friend' | 'event';
 export interface Mark { key: string; kind: MarkKind; x: number; y: number; z: number; label: string; until: number; /** dünya üzerinde de göster */ world: boolean; id?: number; icon?: string }
 /** Sunucudan gelen görev. at: [x, y, z, yarıçap]. */
-export interface Duty { k: string; n: number; goal: number; job: string; step: number; at?: [number, number, number, number]; zone?: number; seen?: number[]; who?: number; ttl?: number }
+export interface Duty { k: string; n: number; goal: number; job: string; step: number; at?: [number, number, number, number]; zone?: number; seen?: number[]; who?: number; ttl?: number; risk?: 1 | 2 | 3 }
 type V = [number, number, number];
 /** Görevin şu anki adımı: ne yapılacak (say), nerede (p), hangi bölge (r), hangi arı (who), hangi petek gözleri (want). */
-export interface Step { say: Key; p: V | null; r: number; who?: number; want?: [number, number, number, number]; flower?: number; cell?: number; /** renk: 0 bal, 1 acil, 2 su */ tone?: number }
-interface Me { kind: number; nectar: number; pollen: number; water: number; resin: number; jelly: number; prey: boolean; canFly: boolean; energy: number; mode: number }
+export interface Step { say: Key; p: V | null; r: number; who?: number; want?: [number, number, number, number]; flower?: number; cell?: number; /** renk: 0 bal, 1 acil, 2 su */ tone?: number; /** aranan canlı */ foe?: ThreatKind }
+interface Me { kind: number; nectar: number; pollen: number; water: number; resin: number; jelly: number; prey: boolean; canFly: boolean; energy: number; mode: number; cargo: boolean }
 export class Guide {
   marks = new Map<string, Mark>(); duty: Duty | null = null; step: Step | null = null; site: { x: number; z: number; sp: number } | null = null; /** gidilecek yere uzaklık */ far = 0; /** görev ilerlemeden geçen süre */ idle = 0; private world: World; private net: Net; private at = 0; private flower = -1; private nb: number[] = []; private time = 0; private hungry = false; private been: number[] = []; private last = '';
   constructor(world: World, net: Net) {
     this.world = world; this.net = net; const put = (key: string, kind: MarkKind, x: number, y: number, z: number, label: string, sec: number, id?: number, icon?: string) => this.marks.set(key, { key, kind, x, y, z, label, until: this.time + sec, world: true, id, icon });
     net.listen('welcome', () => { this.marks.clear(); this.duty = this.step = null; this.site = null; this.flower = -1; this.been = []; }); net.listen('duty', (m) => { const s = `${m.k}|${m.step}|${m.n}`; if (s !== this.last) this.idle = 0; this.last = s; if (this.duty?.k !== m.k) this.been = []; this.duty = m; this.at = 0; }); net.listen('me', (m) => { this.site = m.site || null; });
-    net.listen('dance', (m) => put('dance', 'dance', m.x, world.height(m.x, m.z) + 34, m.z, t('danced', { n: m.by || t('bee') }), 260)); net.listen('alarm', (m) => put('alarm', 'alarm', m.x, m.y + 3, m.z, t('alarmM'), 10));
+    net.listen('event', (m) => { const [x, y, z] = m.at; put('event', 'event', x, m.zone === 8 ? y : y + 14, z, '', m.s, undefined, m.k); }); net.listen('evend', () => this.marks.delete('event')); net.listen('dance', (m) => put('dance', 'dance', m.x, world.height(m.x, m.z) + 34, m.z, t('danced', { n: m.by || t('bee') }), 260)); net.listen('alarm', (m) => put('alarm', 'alarm', m.x, m.y + 3, m.z, t('alarmM'), 10));
     net.listen('sos', (m) => put('sos' + m.id, 'sos', m.x, m.y + 2, m.z, t('sosM', { n: m.by }), 60, m.id)); net.listen('rescued', () => { for (const k of this.marks.keys()) if (k.startsWith('sos')) this.marks.delete(k); }); net.listen('sig', (m) => { if (m.id !== net.self?.id) put('sig' + m.id, 'signal', m.x, m.y + 3, m.z, '', m.k === 2 ? 14 : 9, m.id, String(m.k)); }); net.listen('friend', (m) => put('friend', 'friend', 0, -9999, 0, t('friend', { n: m.by }), 1e9, m.id));
   }
   /** En yakın uygun hücre; aynı yüzdekiler önceliklidir. */
   private cell(b: Body, ok: (byte: number, id: number) => number): number { const C = this.net.comb, W = this.world, side = b.tag === Surf.comb && b.mode !== Mode.fly ? b.ref * 2 + (b.nx > 0 ? 1 : 0) : -1; let best = -1, bs = 1e9; const o: number[] = []; for (let i = 0; i < C.length; i++) { const v = ok(C[i]!, i); if (v <= 0) continue; W.cell(i, o); const s = Math.floor(i / CELLS_PER_SIDE), d = Math.hypot(o[1]! - b.y, o[2]! - b.z) + (side < 0 ? Math.abs(o[0]! + o[3]! * 4 - b.x) * 0.8 : s === side ? 0 : 30) - v * 3; if (d < bs) { bs = d; best = i; } } return best; }
   /** En yakın uygun çiçek. skip: gidilmiş çiçek ya da tadılmış türler. */
-  private bloom(b: Body, want: 'nectar' | 'pollen' | 'any', skip: (id: number, sp: number) => boolean = () => false): number { const F = this.net.flowers, W = this.world; let best = -1, bs = 1e9; for (const f of W.flowers) { const s = FLOWERS[f.sp]!, B = F ? F[f.id]! : 255, n = s.nectar ? B & 15 : 0, p = s.pollen ? B >> 4 : 0, v = want === 'nectar' ? n : want === 'pollen' ? p : Math.max(n, p); if (v < 5 || !W.open[f.sp] || f.y > 90 || skip(f.id, f.sp)) continue; const d = Math.hypot(f.x - b.x, f.y - b.y, f.z - b.z) * (want === 'any' ? 1 : 1.25 - 0.25 * Math.min(1.5, s[want])) * (f.id === this.flower ? 0.6 : 1); if (d < bs) { bs = d; best = f.id; } } return best; }
+  /** Yük yeri olan ürünler: dolu sepetle polen, dolu kursakla nektar gösterilmez. */ private room = { n: true, p: true };
+  private bloom(b: Body, want: 'nectar' | 'pollen' | 'any', skip: (id: number, sp: number) => boolean = () => false): number { const F = this.net.flowers, W = this.world; let best = -1, bs = 1e9; for (const f of W.flowers) { const s = FLOWERS[f.sp]!, B = F ? F[f.id]! : 255, n = s.nectar ? B & 15 : 0, p = s.pollen ? B >> 4 : 0, v = want === 'nectar' ? n : want === 'pollen' ? p : Math.max(this.room.n ? n : 0, this.room.p ? p : 0); if (v < 5 || !W.open[f.sp] || f.y > 90 || skip(f.id, f.sp)) continue; const d = Math.hypot(f.x - b.x, f.y - b.y, f.z - b.z) * (want === 'any' ? 1 : 1.25 - 0.25 * Math.min(1.5, s[want])) * (f.id === this.flower ? 0.6 : 1); if (d < bs) { bs = d; best = f.id; } } return best; }
   /** En yakın uygun arı ya da başka varlık. */
   private near(b: Body, ok: (o: Remote, id: number, p: Remote['buf'][0]) => boolean): [number, V] | null { let bd = 1e9, r: [number, V] | null = null; for (const [id, o] of this.net.remotes) { const p = o.buf[o.buf.length - 1]; if (!p || p.mode === Mode.dead || !ok(o, id, p)) continue; const d = Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z) * (id === this.step?.who ? 0.6 : 1); if (d < bd) { bd = d; r = [id, [p.x + p.nx * 0.6, p.y + p.ny * 0.6, p.z + p.nz * 0.6]]; } } return r; }
   private nest(): V { return [NEST.x + NEST.ax * NEST.half, this.world.nestY + NEST.ay * NEST.half, NEST.z + NEST.az * NEST.half]; }
@@ -55,6 +57,13 @@ export class Guide {
       case 'follow': { if (!inside) return home; const q = this.near(b, (o, _i, p) => o.net.kind === Kind.bee && p.mode === Mode.dance); return { say: q ? 'sFollow' : 'sFollowW', p: q?.[1] ?? null, r: 0, who: q?.[0] }; }
       case 'prey': case 'bite': { const q = this.near(b, (o, _i, p) => o.net.kind === Kind.bee && p.mode !== Mode.cell && p.mode !== Mode.held && W.inHive(p.x, p.y, p.z) < 0.5 && Math.hypot(p.x - b.x, p.z - b.z) < 170); if (q) return { say: k === 'prey' ? 'sPrey' : 'sBite', p: q[1], r: 0, who: q[0], tone: 1 }; return inside ? { say: 'sOutNest', p: this.nest(), r: 0 } : { ...home, p: W.gate(24) as V, r: 30 }; }
       case 'nestfood': return { say: inside ? 'sFeedNest' : 'sNest', p: this.nest(), r: inside ? 0 : 24 }; case 'sap': return inside ? { say: 'sSap', p: null, r: 0 } : { say: 'sNest', p: this.nest(), r: 24 };
+      case 'trash': return s.cargo ? (inside ? { ...out, say: 'sDump0' } : at('sDump')) : inside ? cell('sTake', this.cell(b, (v) => ((v & 15) === Cell.dirty ? 1 : 0)), Cell.dirty) : home;
+      case 'crab': case 'mantis': case 'lizard': case 'dragonfly': case 'ant': case 'moth': case 'grub': case 'dodge': {
+        const nest = s.kind === Kind.hornet, want = QUARRY[k]!; if (k === 'moth' ? !inside : inside) return k === 'moth' ? home : nest ? { say: 'sOutNest', p: this.nest(), r: 0 } : out; const q = this.near(b, (o) => want.includes(KIND_OF[o.net.kind]!)), foe = (q && KIND_OF[this.net.remotes.get(q[0])!.net.kind]) || want[0]!; return q ? { say: k === 'dodge' ? 'sDodge' : 'sHunt', p: q[1], r: 0, who: q[0], tone: 1, foe } : { ...at('sSeek', 1), foe };
+      }
+      case 'field': return inside ? out : W.zone(b.x, b.z) !== d.zone ? at('sVisit') : flower('any', (id) => W.flowers[id]!.zone !== d.zone || this.been.includes(id));
+      case 'trip': return d.n >= 2 ? (inside ? null : home) : inside ? out : W.zone(b.x, b.z) !== d.zone || d.n < 1 ? at('sVisit') : flower('any', (id) => W.flowers[id]!.zone !== d.zone);
+      case 'race': return inside ? out : at('sRace'); case 'dew': return inside ? out : at('sDew'); case 'loot': return W.inHive(b.x, b.y, b.z) > 0.5 ? cell('sLoot', this.cell(b, (v) => ((v & 15) === Cell.honey && v >> 4 >= 3 ? 1 : 0)), Cell.honey, 3) : inside ? { say: 'sOutNest', p: this.nest(), r: 0 } : home;
       case 'warm': return !inside ? home : { say: 'sWarm', p: Math.hypot(b.y - W.hiveY - 8, b.z - HIVE.z) > 7 ? [b.x, W.hiveY + 8, HIVE.z] : null, r: 0 };
       case 'rescue': case 'defend': { const o = d.who === undefined ? undefined : this.net.remotes.get(d.who), p = o?.buf[o.buf.length - 1], say: Key = k === 'rescue' ? 'sRescue' : 'sDefend'; if (p) return { say, p: [p.x, p.y + 0.6, p.z], r: k === 'rescue' ? 9 : 0, who: d.who, tone: 1 }; return at(say, 1); }
     } return null;
@@ -70,7 +79,7 @@ export class Guide {
     let r: V | null = null, bd = 1e9; const put = (x: number, y: number, z: number, k = 1) => { const d = Math.hypot(x - b.x, y - b.y, z - b.z) * k; if (d < bd) { bd = d; r = [x, y, z]; } }, f = W.flowers[this.bloom(b, 'nectar')]; if (f) put(f.x, f.y + f.r * 0.3 + 1.5, f.z); if (hornet) { for (const s of W.resins) put(s.x + s.nx * 1.5, s.y, s.z + s.nz * 1.5); put(...this.nest(), 0.8); } else if (!f) put(...(W.gate(10) as V)); return r;
   }
   update(dt: number, b: Body, inside: boolean, self: Me) {
-    this.time += dt; if (self.mode !== Mode.dead) this.idle += dt; const M = this.marks, set = (key: string, kind: MarkKind, p: V | null, label: string, world = true) => { if (!p) { M.delete(key); return; } const o = M.get(key); if (o) { o.x = p[0]; o.y = p[1]; o.z = p[2]; o.label = label; o.world = world; } else M.set(key, { key, kind, x: p[0], y: p[1], z: p[2], label, until: 1e12, world }); };
+    this.time += dt; this.room.n = self.nectar + self.water < 0.97; this.room.p = self.pollen < 0.97 && self.resin <= 0; if (self.mode !== Mode.dead) this.idle += dt; const M = this.marks, set = (key: string, kind: MarkKind, p: V | null, label: string, world = true) => { if (!p) { M.delete(key); return; } const o = M.get(key); if (o) { o.x = p[0]; o.y = p[1]; o.z = p[2]; o.label = label; o.world = world; } else M.set(key, { key, kind, x: p[0], y: p[1], z: p[2], label, until: 1e12, world }); };
     for (const [k, m] of M) { if (m.until < this.time) { M.delete(k); continue; } if (m.id !== undefined) { const o = this.net.remotes.get(m.id), p = o?.buf[o.buf.length - 1]; if (p) { m.x = p.x; m.y = p.y + 1.6; m.z = p.z; if (m.kind === 'sos' && p.mode !== Mode.down && p.mode !== Mode.held) M.delete(k); } else if (m.kind === 'friend') m.y = -9999; } if (m.kind === 'dance' && Math.hypot(m.x - b.x, m.z - b.z) < 70) M.delete(k); }
     if (b.mode === Mode.walk && b.tag === Surf.flower && b.ref >= 0 && !this.been.includes(b.ref) && (self.pollen > 0.02 || self.nectar > 0.02)) { this.been.push(b.ref); if (this.been.length > 24) this.been.shift(); }
     // hareketli hedef her karede izlenir

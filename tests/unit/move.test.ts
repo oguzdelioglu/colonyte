@@ -6,7 +6,7 @@ import { Btn, DT, MOVE } from '../../shared/constants.ts';
 import { Mode } from '../../shared/actions.ts';
 import { Rng } from '../../shared/rng.ts';
 
-const world = new World(), env = { world, speed: 1, windX: 0, windZ: 0, canFly: true }, idle = (): MoveInput => ({ wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 });
+const world = new World(), env = { world, speed: 1, windX: 0, windZ: 0, canFly: true, dash: 0 }, idle = (): MoveInput => ({ wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 });
 
 test('dünya her kuruluşta aynıdır', () => { const b = new World(); assert.equal(b.digest, world.digest); assert.equal(b.flowers.length, world.flowers.length); });
 

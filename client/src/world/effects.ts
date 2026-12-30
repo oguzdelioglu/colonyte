@@ -6,6 +6,8 @@ import type { Camera } from '../engine/pipeline.ts';
 
 type RGB = readonly [number, number, number];
 export const GOLD: RGB = [1, 0.62, 0.13], RED: RGB = [1, 0.17, 0.05], BLUE: RGB = [0.3, 0.72, 1], GREEN: RGB = [0.62, 0.9, 0.25], CREAM: RGB = [1, 0.9, 0.66];
+/** Renk körlüğü: kızıl tehlike mora, yeşil maviye döner. Diziler yerinde değişir, kullananlar aynı kalır. */
+export function palette(cb: boolean) { Object.assign(RED, cb ? [0.85, 0.12, 1] : [1, 0.17, 0.05]); Object.assign(GREEN, cb ? [0.25, 0.65, 1] : [0.62, 0.9, 0.25]); }
 const BLOOD: RGB = [0.62, 0.27, 0.03], FLUFF: RGB = [0.5, 0.32, 0.1];
 /** Biçimler. 0-9 kameraya döner, 10-19 yönü boyunca uzar, 20+ yüzeye yatar. */
 const K = { fluff: 1, flash: 2, wave: 3, glow: 4, hex: 5, dust: 6, halo: 7, drop: 10, streak: 11, arrow: 12, beam: 13, ring: 20, aim: 21 } as const;

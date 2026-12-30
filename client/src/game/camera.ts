@@ -18,13 +18,13 @@ const SWING: readonly (readonly [number, number])[] = [[0, 0], [0.17, 0], [-0.17
 const RADIUS = 0.28, hit = new Hit(), UP = new V3(0, 1, 0);
 
 export class ChaseCam {
-  cam = new Camera(); /** sarsıntı (0..2) */ shake = 0; /** oyuncunun seçtiği uzaklık ve görüş açısı çarpanları */ reach = 1; wide = 1; /** hareket duyarlılığı: kapalıyken yana yatma yok */ lively = true; /** kamera bedenin içinde: kendi arın çizilmez */ hide = false;
+  cam = new Camera(); /** sarsıntı (0..2) */ shake = 0; /** oyuncunun seçtiği uzaklık ve görüş açısı çarpanları */ reach = 1; wide = 1; /** yükseklik ve omuz kayması (-1..1), takip yumuşaklığı (0..1) */ high = 0; aside = 0; soft = 0.5; /** hızlanınca açılma, dönüşte yatma ve darbe payı; 0 kapatır */ rush = 1; bank = 1; force = 1; /** kamera bedenin içinde: kendi arın çizilmez */ hide = false;
   private first = true; private t = 0; private last = new V3(); private lag = new V3(); private n = new V3(0, 1, 0); private side = new V3(1, 0, 0); private psi = 0; private steep = 0; private walk = 0; private far = 6; private dist = 6; private room = 1; private zoom = 1; private fov = 1; private a = 0; private e = 0; private pick = 0; private hold = 0; private eye = 0; private roll = 0; private nest = 0; private yaw = 0; private rate = 0; private pitch = 0; private tip = 0; private back = new V3(0, 0, 1); private pivot = new V3();
   /** Arıdan kameraya açık uzaklık. İz arının yanında ince başlar: dar yerde yanındaki duvar engel sayılmaz. Çiçekler görüş hattında zaten açılır. */
   private trace(world: World, o: V3, d: V3, max: number) { let t = 0; for (let i = 0; i < 36 && t < max; i++) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; world.nearest(x, y, z, hit, Surf.flower); const free = Math.min(hit.d, y - world.water(x, z) + 0.3) - Math.min(RADIUS, 0.05 + t * 0.3); if (free < 0.015) return t; t += clamp(free * 0.77, 0.02, 7); } return Math.min(t, max); }
   private kick = [0, 0, 0]; private kv = [0, 0, 0];
   /** Darbe: görüntü yana ve yukarı savrulur, z öne doğru dürter. Yayla geri döner. */
-  punch(x: number, y: number, z = 0) { this.kv[0]! += x; this.kv[1]! += y; this.kv[2]! += z; }
+  punch(x: number, y: number, z = 0) { const k = this.force; this.kv[0]! += x * k; this.kv[1]! += y * k; this.kv[2]! += z * k; }
   /** Sonraki kare yeni bir yerden başlar (doğum, sıçrama). */
   snap() { this.first = true; }
 
@@ -34,7 +34,7 @@ export class ChaseCam {
     if (fresh) { this.first = false; this.last.copy(P); this.lag.set(0, 0, 0); n.copy(to); this.walk = fly ? 0 : 1; this.nest = cell ? 1 : 0; this.a = this.e = this.eye = this.rate = this.roll = 0; this.yaw = look.yaw; this.pitch = look.pitch; this.tip = 0; this.psi = Math.atan2(n.x, n.z); this.steep = Math.hypot(n.x, n.z); }
 
     // ---- takip: hedef kare boyunca düz gidiyor sayılır; gecikme kare süresi oynayınca titremez ----
-    const r = b.mode === Mode.dance ? 2.2 : lerp(30, 18, this.walk), q = Math.exp(-r * dt), g = dt > 1e-5 ? (1 - q) / (r * dt) : 1; this.lag.scale(q).addScaled(P.clone().sub(this.last), -g); this.last.copy(P);
+    const r = b.mode === Mode.dance ? 2.2 : lerp(30, 18, this.walk) * Math.pow(2.6, 1 - 2 * this.soft), q = Math.exp(-r * dt), g = dt > 1e-5 ? (1 - q) / (r * dt) : 1; this.lag.scale(q).addScaled(P.clone().sub(this.last), -g); this.last.copy(P);
     this.walk += ((fly ? 0 : 1) - this.walk) * damp(8, dt); this.nest += ((cell ? 1 : 0) - this.nest) * damp(cell ? 12 : 4, dt); const m0 = this.nest; if (n.dot(to) < -0.9) n.addScaled(this.side, 0.35); { const ang = Math.acos(clamp(n.dot(to), -1, 1)); n.lerp(to, Math.min(damp(cell ? 20 : 9, dt), petal && ang > 1e-3 ? (2.4 * dt) / ang : 1)).normalize(); } const w = smooth(0, 1, this.walk), steep = Math.hypot(n.x, n.z);
 
     // ---- dik yüzeyin çevresinde yürürken bakış yüzeyle birlikte döner ----
@@ -52,13 +52,13 @@ export class ChaseCam {
 
     // ---- istenen yer: arkada ve biraz yukarıda; yüzeyde alçalınca yüzey boyunca kayar ----
     const s = -f.dot(n), el = Math.asin(clamp(s, -1, 1)), ez = (el - low) / 0.07, up = ez > 20 ? el : low + 0.07 * Math.log1p(Math.exp(ez)), lift = Math.max(0, up - el) * Math.max(0, n.dot(U)), T = new V3(-f.x - n.x * s, -f.y - n.y * s, -f.z - n.z * s), tl = T.length(); if (tl > 0.06) T.scale(1 / tl); else { T.copy(this.back).addScaled(n, -this.back.dot(n)); T.normalize(); }
-    const back = new V3().addScaled(T, Math.cos(up)).addScaled(n, Math.sin(up)).normalize(), tilt = lerp(lerp(0.112 + 0.03 * smooth(30, 80, sp), 0.1, w), 0, m0) * (1 - smooth(0, 0.28, lift));
-    this.room += ((ROOM[b.mode] ?? 1) - this.room) * damp(3, dt); this.zoom += (this.reach - this.zoom) * damp(10, dt); const want = lerp(lerp(lerp(5.1 + 0.9 * smooth(20, 85, sp), still ? 5.4 : 4.3, w), 3.7, inside), 2.7, m0) * k * this.room * this.zoom * (1 + tall * lerp(0.2, 0.4, w)); this.far = fresh ? want : this.far + (want - this.far) * damp(5, dt);
+    const back = new V3().addScaled(T, Math.cos(up)).addScaled(n, Math.sin(up)).normalize(), tilt = lerp(lerp(0.112 + 0.03 * smooth(30, 80, sp), 0.1, w) + 0.11 * this.high * clamp(halfV / 0.5, 0.6, 1.2), 0, m0) * (1 - smooth(0, 0.28, lift));
+    this.room += ((ROOM[b.mode] ?? 1) - this.room) * damp(3, dt); this.zoom += (this.reach - this.zoom) * damp(10, dt); const want = lerp(lerp(lerp(5.1 + 0.9 * this.rush * smooth(20, 85, sp), still ? 5.4 : 4.3, w), 3.7, inside), 2.7, m0) * k * this.room * this.zoom * (1 + tall * lerp(0.2, 0.4, w)); this.far = fresh ? want : this.far + (want - this.far) * damp(5, dt);
     // yana doğru gecikme kadrajın kenarına yaklaştıkça sıkışır
     const lg = this.lag.clone(), lf = lg.dot(f); lg.addScaled(f, -lf); const ll = lg.length(), lm = Math.min(0.17, 0.3 * Math.tan(halfH)) * this.far; if (ll > 1e-4) lg.scale((lm * Math.tanh(ll / lm)) / ll); lg.addScaled(f, k * Math.tanh(lf / k)); const A = P.clone().add(lg), V = this.pivot.copy(A).addScaled(n, 0.3 * k * w); { const v = V.clone().sub(P), l = v.length(); if (l > 1e-3) { const free = this.trace(world, P, v.scale(1 / l), l); if (free < l) V.copy(P).addScaled(v, free); } }
 
     // ---- engeller ----
-    const dir = (x: number, y: number) => back.clone().addScaled(U, Math.tan(tilt) + Math.tan(y)).addScaled(R, Math.tan(x)).normalize(), probe = (d: V3) => this.trace(world, V, d, this.far);
+    const shoulder = -this.aside * 0.34 * halfH * (1 - m0) * (1 - this.eye), dir = (x: number, y: number) => back.clone().addScaled(U, Math.tan(tilt) + Math.tan(y)).addScaled(R, Math.tan(x + shoulder)).normalize(), probe = (d: V3) => this.trace(world, V, d, this.far);
     let ax = 0, ay = 0; if (Math.abs(this.a) + Math.abs(this.e) > 0.004 || probe(dir(0, 0)) < this.far * 0.9) { // arkası kapalı: en az saparak en çok açılan yön
       let best = -9, at = 0; SWING.forEach(([x, y], i) => { const g = dir(x, y), z = -g.dot(f); if (i && (z < 0.2 || Math.abs(Math.atan(g.dot(R) / z)) > 0.72 * halfH || Math.abs(Math.atan(g.dot(U) / z)) > 0.78 * halfV)) return; const u = probe(g) / this.far - 1.9 * (x * x + y * y) + (i === this.pick ? 0.07 : 0); if (u > best) { best = u; at = i; ax = x; ay = y; } }); this.pick = at;
     } else this.pick = 0;
@@ -73,8 +73,8 @@ export class ChaseCam {
     const gx = P.x - c.pos.x, gy = P.y - c.pos.y, gz = P.z - c.pos.z, gd = Math.hypot(gx, gy, gz); this.hide = !cell && gd < (this.hide ? 1.05 : 0.9) * k;
 
     // ---- mercek, yana yatma, sarsıntı ----
-    const fov = lerp(0.98 + 0.18 * smooth(46, 82, sp), lerp(0.86, 0.78, m0) + 0.42 * smooth(0, 0.28, lift), w) * this.wide; this.fov = fresh ? fov : this.fov + (fov - this.fov) * damp(5, dt); c.fov = clamp(this.fov * (1 + tall * lerp(0.32, 0.5, w)), 0.4, 1.9); c.near = 0.06; c.focus = Math.max(0.5 * k, gx * f.x + gy * f.y + gz * f.z + 0.25 * k); c.aperture = lerp(lerp(lerp(0.24, 0.12, smooth(5, 45, sp)), 0.42, w), 0.4, inside) * clamp((gd / k - 0.6) / 2.6, 0.12, 1); /* burnunun dibindeyken gövde bulanmasın */
-    const turn = dt > 1e-5 ? clamp(wrapPi(look.yaw - this.yaw) / dt, -6, 6) : 0; this.yaw = look.yaw; this.rate += (turn - this.rate) * damp(6, dt); this.tip += ((dt > 1e-5 ? clamp((look.pitch - this.pitch) / dt, -6, 6) : 0) - this.tip) * damp(6, dt); this.pitch = look.pitch; const bank = this.lively && fly ? clamp(((b.vx * R.x + b.vz * R.z) / 80) * 0.028 - this.rate * 0.01 * smooth(12, 60, sp), -0.04, 0.04) * (1 - inside) : 0; this.roll += (bank - this.roll) * damp(4, dt); c.up.set(0, 1, 0).addScaled(R, this.roll);
+    const fov = lerp(0.98 + 0.18 * this.rush * smooth(46, 82, sp), lerp(0.86, 0.78, m0) + 0.42 * smooth(0, 0.28, lift), w) * this.wide; this.fov = fresh ? fov : this.fov + (fov - this.fov) * damp(5, dt); c.fov = clamp(this.fov * (1 + tall * lerp(0.32, 0.5, w)), 0.4, 1.9); c.near = 0.06; c.focus = Math.max(0.5 * k, gx * f.x + gy * f.y + gz * f.z + 0.25 * k); c.aperture = lerp(lerp(lerp(0.24, 0.12, smooth(5, 45, sp)), 0.42, w), 0.4, inside) * clamp((gd / k - 0.6) / 2.6, 0.12, 1); /* burnunun dibindeyken gövde bulanmasın */
+    const turn = dt > 1e-5 ? clamp(wrapPi(look.yaw - this.yaw) / dt, -6, 6) : 0; this.yaw = look.yaw; this.rate += (turn - this.rate) * damp(6, dt); this.tip += ((dt > 1e-5 ? clamp((look.pitch - this.pitch) / dt, -6, 6) : 0) - this.tip) * damp(6, dt); this.pitch = look.pitch; const bank = this.bank && fly ? this.bank * clamp(((b.vx * R.x + b.vz * R.z) / 80) * 0.028 - this.rate * 0.01 * smooth(12, 60, sp), -0.04, 0.04) * (1 - inside) : 0; this.roll += (bank - this.roll) * damp(4, dt); c.up.set(0, 1, 0).addScaled(R, this.roll);
     const K = this.kick, V2 = this.kv; if (Math.abs(K[0]!) + Math.abs(K[1]!) + Math.abs(K[2]!) + Math.abs(V2[0]!) + Math.abs(V2[1]!) + Math.abs(V2[2]!) > 1e-3) { const n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n; for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) { V2[a]! += (-210 * K[a]! - 19 * V2[a]!) * h; K[a]! += V2[a]! * h; } f.addScaled(R, K[0]!).addScaled(U, K[1]!).normalize(); c.fov *= 1 - clamp(K[2]!, -0.12, 0.12); c.up.addScaled(R, K[0]! * 0.55); }
     if (this.shake > 0.001) { const s = this.shake, m = s * s * 0.011 + s * 0.007, w = (a: number, b: number) => Math.sin(this.t * a + b) * 0.6 + Math.sin(this.t * a * 1.73 + b * 2.1) * 0.4; f.addScaled(R, w(61, 0) * m).addScaled(U, w(73, 1) * m).normalize(); c.up.addScaled(R, w(49, 4) * m * 1.4); c.pos.addScaled(U, w(57, 2) * s * 0.05 * k); this.shake *= Math.exp(-6.2 * dt); }
   }

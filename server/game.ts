@@ -1,5 +1,5 @@
 // Oyunun yetkili dünyası: 30 Hz tik, girdiler, varlıklar, doğum, ölüm, kota, kayıt ve anlık görüntüler.
-import { Btn, DOWN_BOT_S, DOWN_S, DT, HORNET_RATIO, JOBS, Kind, LIFE_DAYS, MAX_PLAYERS, MIN_BEES, MOVE, SIGNALS, SNAP_EVERY, TICK, TRAITS, hornetCap, type Job } from '../shared/constants.ts';
+import { Btn, DOWN_BOT_S, DOWN_S, DT, HORNET_RATIO, JOBS, Kind, LIFE_DAYS, MAX_PLAYERS, MIN_BEES, MOVE, SIGNALS, SNAP_EVERY, TICK, DASH, PERKS, TRAITS, hornetCap, type Job } from '../shared/constants.ts';
 import { COMB, COMB_BOTTOM, CELLS_PER_SIDE, FLOWERS, HIVE, Hit, NEST, Surf, World } from '../shared/world.ts';
 import { DANCE, stepMove, type MoveEnv } from '../shared/move.ts';
 import { bearing, calendar, sunDir } from '../shared/seasons.ts';
@@ -17,23 +17,27 @@ import { live } from './life.ts';
 import { Colony } from './colony.ts';
 import { Combat } from './combat.ts';
 import { Hazards } from './hazards.ts';
-import { call, firstDuty, force, nextDuty, progress, reach, review, send, skip } from './duty.ts';
+import { Wild } from './wild.ts';
+import { Events, type EventKind } from './events.ts';
+import { earn, pick, propose } from './perks.ts';
+import { WILD } from '../shared/wild.ts';
+import { call, firstDuty, force, nextDuty, offer, progress, reach, review, send, skip, take } from './duty.ts';
 import { cleanName } from './names.ts';
 import { Store, type Profile } from './persist.ts';
 
-export interface GameOptions { store?: Store; seed?: number; /** başlangıç epoch saniyesi */ epoch?: number; bees?: number; hornets?: boolean }
+export interface GameOptions { store?: Store; seed?: number; /** başlangıç epoch saniyesi */ epoch?: number; bees?: number; hornets?: boolean; /** yaban canlıları; yazılmazsa hornets ile aynı */ wild?: boolean }
 /** Doğmamış arının hücre içindeki yeri: yüzü kapağa dayalı. */
 const CRADLE = -0.56;
 const SHARE: [Role, number][] = [['forager', 0.46], ['nurse', 0.18], ['guard', 0.16], ['builder', 0.11], ['cleaner', 0.09]], hit = new Hit();
 /** Sunucu yenilenince oyuncunun yerinin saklandığı süre, sn. */
 const STAY = 120;
 export class Game {
-  world = new World(); tick = 0; ents: Ent[] = []; byId = new Map<number, Ent>(); clients = new Set<Client>(); rng: Rng; private nextId = 1; private env: MoveEnv = { world: this.world, speed: 1, windX: 0, windZ: 0, canFly: true }; tickMs = new Float32Array(600); private timer: NodeJS.Timeout | null = null;
+  world = new World(); tick = 0; ents: Ent[] = []; byId = new Map<number, Ent>(); clients = new Set<Client>(); rng: Rng; private nextId = 1; private env: MoveEnv = { world: this.world, speed: 1, windX: 0, windZ: 0, canFly: true, dash: 0 }; tickMs = new Float32Array(600); private timer: NodeJS.Timeout | null = null;
   /** Oyunun saati: başlangıç epoch'u + işleyen süre. Gerçek döngü duvar saatine eşler, testler hızlı ilerletir. */
   time = 0; private epoch: number; offset = Number(process.env.TIME_OFFSET ?? 0); now() { return this.epoch + this.time + this.offset; }
-  flora: Flora; sky: Sky; acts: Acts; colony: Colony; combat: Combat; hazards: Hazards; store: Store; nest = { sugar: 60, larvae: 12, fed: 0 }; minBees: number; private wild: boolean; private bonds = new Map<number, { e: Ent; n: number }>(); /** anahtar → dünyadaki arısı */ owned = new Map<string, Ent>();
+  flora: Flora; sky: Sky; acts: Acts; colony: Colony; combat: Combat; hazards: Hazards; store: Store; nest = { sugar: 60, larvae: 12, fed: 0 }; minBees: number; wild: Wild; events: Events; private hornets: boolean; private bonds = new Map<number, { e: Ent; n: number }>(); /** anahtar → dünyadaki arısı */ owned = new Map<string, Ent>();
   constructor(o: GameOptions = {}) {
-    this.rng = new Rng(o.seed ?? Date.now()); this.epoch = o.epoch ?? Date.now() / 1000; this.minBees = o.bees ?? MIN_BEES; this.wild = o.hornets ?? true; this.store = o.store ?? new Store(':memory:'); this.flora = new Flora(this.world); this.sky = new Sky(this.rng, this.now()); this.world.setSeason(this.sky.cal.season); this.acts = new Acts(this); this.colony = new Colony(this.rng); this.combat = new Combat(this); this.hazards = new Hazards(this);
+    this.rng = new Rng(o.seed ?? Date.now()); this.epoch = o.epoch ?? Date.now() / 1000; this.minBees = o.bees ?? MIN_BEES; this.hornets = o.hornets ?? true; this.store = o.store ?? new Store(':memory:'); this.flora = new Flora(this.world); this.sky = new Sky(this.rng, this.now()); this.world.setSeason(this.sky.cal.season); this.acts = new Acts(this); this.colony = new Colony(this.rng); this.combat = new Combat(this); this.hazards = new Hazards(this); this.wild = new Wild(this, o.wild ?? o.hornets ?? true); this.events = new Events(this);
     const w = this.store.world('colony'); if (w) { try { this.colony.load(w.colony); this.nest = w.nest; } catch (e) { console.error('koloni kaydı okunamadı, yeni koloni kuruldu', e); this.colony = new Colony(this.rng); } }
     this.colony.onEvent = (e) => { this.broadcast({ t: 'colony', e }); if (e === 'collapse') for (const q of this.ents) if (q.kind === Kind.queen) this.remove(q); this.fill(true); }; this.fill(true);
   }
@@ -67,7 +71,7 @@ export class Game {
     const want = Math.max(this.minBees, this.hornetPlayers * HORNET_RATIO); let bees = this.count2(Kind.bee); while (bees < want) { this.spawnBot(Kind.bee, undefined, all); bees++; if (!all) break; }
     if (bees > want) { const seen = (e: Ent) => { for (const c of this.clients) if (c.ent && c.ent.dist2(e.body) < 70 * 70) return true; return false; }, e = this.ents.find((x) => x.bot && x.isBee && !x.owner && !x.holder && !x.cling && x.up && !seen(x)) ?? (bees > want + 6 ? this.ents.find((x) => x.bot && x.isBee && !x.owner && x.up) : undefined); if (e) this.remove(e); }
     if (this.colony.queenless <= 0 && !this.ents.some((e) => e.kind === Kind.queen && e.alive)) this.spawnBot(Kind.queen);
-    const s = this.sky.cal.season, wild = this.wild ? Math.max(0, Math.min(s > 0.9 && s < 2.8 ? 2 : 0, hornetCap(Math.max(bees, this.minBees))) - this.hornetPlayers) : 0, have = this.count2(Kind.hornet, (e) => !e.owner); if (have < wild) this.spawnBot(Kind.hornet); else if (have > wild) { const e = this.ents.find((x) => x.isHornet && x.bot && !x.owner && x.inside > 0.5 && !x.clingers.size); if (e) this.remove(e); }
+    const s = this.sky.cal.season, wild = this.hornets ? Math.max(0, Math.min(s > 0.9 && s < 2.8 ? 2 : 0, hornetCap(Math.max(bees, this.minBees))) - this.hornetPlayers) : 0, have = this.count2(Kind.hornet, (e) => !e.owner); if (have < wild) this.spawnBot(Kind.hornet); else if (have > wild) { const e = this.ents.find((x) => x.isHornet && x.bot && !x.owner && x.inside > 0.5 && !x.clingers.size); if (e) this.remove(e); }
   }
 
   // ---- giriş, dönüş, ayrılış ----
@@ -80,8 +84,8 @@ export class Game {
     if (!p) { token = this.store.token(); p = { name: '', bee: null, hornet: null, meta: { lives: 0, best: 0, heir: null, trait: '', seen: 0, inv: this.store.invite(), card: null } }; } p.name = cleanName(String(m.name ?? ''), p.name || (c.lang === 'en' ? 'Bee' : 'Arı')); p.meta.seen = Math.round(Date.now() / 1000);
     if (e) { e.bot = null; e.orphan = 0; e.queue = []; e.prevBtn = e.lastBtn = 0; }
     else { e = this.spawn(kind); e.owner = { token, profile: p }; this.owned.set(token, e); this.enter(e, typeof m.with === 'string' ? m.with : ''); }
-    e.name = p.name; e.client = c; c.ent = e; c.known.clear(); this.save(e); if (e.isBee) this.fill();
-    c.raw({ t: 'welcome', id: e.id, token, inv: p.meta.inv, protocol: PROTOCOL, digest: this.world.digest, tick: this.tick, now: this.now(), kind, yaw: this.viewYaw(e), lives: p.meta.lives }); c.raw(this.sky.message()); c.raw(this.hazards.state()); c.raw({ t: 'col', ...this.summary() }); c.bin(this.flora.all()); c.bin(this.colony.all()); if (e.duty) send(this, e); e.tellMe();
+    e.name = p.name; e.client = c; c.ent = e; c.known.clear(); e.dash = 0; this.save(e); if (e.isBee) this.fill();
+    c.raw({ t: 'welcome', id: e.id, token, inv: p.meta.inv, protocol: PROTOCOL, digest: this.world.digest, tick: this.tick, now: this.now(), kind, yaw: this.viewYaw(e), lives: p.meta.lives }); c.raw(this.sky.message()); c.raw(this.hazards.state()); c.raw({ t: 'col', ...this.summary() }); c.bin(this.flora.all()); c.bin(this.colony.all()); if (e.duty) send(this, e); e.tellMe(); propose(this, e); { const v = e.isBee ? this.events.state() : null; if (v) c.raw(v); }
     if (p.meta.card) { c.raw({ t: 'missed', card: p.meta.card }); p.meta.card = null; }
   }
   private viewYaw(e: Ent) { const b = e.body; return b.mode === Mode.cell || b.tag === Surf.comb ? Math.asin(clamp(b.mode === Mode.cell ? b.hx : b.nx, -1, 1)) : Math.atan2(-b.hx, -b.hz); }
@@ -113,10 +117,12 @@ export class Game {
   message(c: Client, m: Record<string, unknown>) {
     const e = c.ent; switch (m.t) {
       case 'join': this.join(c, m); break;
-      case 'reborn': if (e && !e.alive && e.owner) { const p = e.owner.profile, tr = String(m.trait ?? ''); p.meta.trait = (TRAITS as readonly string[]).includes(tr) ? tr : ''; const token = e.owner.token; e.owner = null; e.client = null; c.ent = null; this.owned.delete(token); this.store.put(token, p); this.join(c, { token, name: p.name, kind: m.kind === 1 ? 1 : 0, lang: c.lang }); } break;
+      case 'reborn': if (e && !e.alive && e.owner) { const p = e.owner.profile, tr = String(m.trait ?? ''); p.meta.trait = (TRAITS as readonly string[]).includes(tr) || ((PERKS as readonly string[]).includes(tr) && e.perks.includes(tr)) ? tr : ''; const token = e.owner.token; e.owner = null; e.client = null; c.ent = null; this.owned.delete(token); this.store.put(token, p); this.join(c, { token, name: p.name, kind: m.kind === 1 ? 1 : 0, lang: c.lang }); } break;
       case 'sig': if (e && e.up) { const k = Number(m.k), now = this.time; if (!(k >= 0 && k < SIGNALS.length) || now - c.sigAt < 1.2) return; c.sigAt = now; this.signal(e, SIGNALS[k]!, k); } break;
       case 'giveup': if (e && e.alive && e.hp <= 0) this.die(e, e.lastBy); break;
       case 'skip': if (e && this.time - c.skipAt > 4 && skip(this, e)) c.skipAt = this.time; break;
+      case 'take': if (e && Number.isInteger(m.i)) take(this, e, m.i as number); break;
+      case 'pick': if (e && typeof m.k === 'string') pick(this, e, m.k); break;
       case 'help': if (e && e.alive && e.hp <= 0 && this.time - c.helpAt > 8) { c.helpAt = this.time; this.sos(e); this.aid(e); } break;
       case 'code': if (e?.owner && this.time - c.codeAt > 5) { c.codeAt = this.time; this.save(e); c.raw({ t: 'code', code: this.store.code(e.owner.token) }); } break;
       case 'recover': { if (Date.now() - c.recoverAt < 1500) return; c.recoverAt = Date.now(); const t = this.store.recover(String(m.code ?? '')); c.raw({ t: 'recovered', token: t }); if (!t) c.strikes += 3; break; }
@@ -130,7 +136,7 @@ export class Game {
     if (name === 'danger') this.combat.alarm(b.x, b.y, b.z, e); if (name === 'food' || name === 'come') { let n = 0; for (const o of this.near(b.x, b.y, b.z, 220)) if (o.bot?.role === 'forager' && n++ < 5) { o.bot.tip = name === 'food' && e.site ? e.site : { x: b.x, z: b.z, sp: e.site?.sp ?? 0, q: 5 }; o.bot.visits = 0; if (o.bot.state === 'go') o.bot.state = 'seek'; } }
   }
   /** Yalnız DEV=1 iken: testler için ışınlanma ve durum değiştirme. */
-  private dev(e: Ent, m: Record<string, any>) { if (m.tp) { Object.assign(e.body, { x: m.tp[0], y: m.tp[1], z: m.tp[2], vx: 0, vy: 0, vz: 0, mode: m.mode ?? Mode.fly, air: 1, swim: 0 }); } if (m.set) Object.assign(e, m.set); if (m.offset !== undefined) this.offset = Number(m.offset); if (m.wx !== undefined) this.sky.force = m.wx as string; if (m.cell !== undefined) this.stand(e, this.world.cell(Number(m.cell))); if (m.kill) { e.cause = m.kill; e.lastBy = null; this.die(e, null); } if (m.hurt) this.combat.hurt(e, m.hurt, null, 'hornet'); if (typeof m.duty === 'string') force(this, e, m.duty); else if (m.duty) nextDuty(this, e); if (m.hornet) { const h = this.spawnBot(Kind.hornet); Object.assign(h.body, { x: e.body.x + m.hornet[0], y: e.body.y + m.hornet[1], z: e.body.z + m.hornet[2], mode: Mode.fly, air: 1 }); if (m.still) h.bot!.role = 'idle'; if (m.chase) h.bot!.hunt(e, Number(m.chase)); } if (m.spray) { this.hazards.spray = { on: true, warn: this.time + 1, until: this.time + 60, day: this.sky.cal.dayIndex }; this.broadcast({ t: 'spray', on: 1, s: 1 }); } }
+  private dev(e: Ent, m: Record<string, any>) { if (m.tp) { Object.assign(e.body, { x: m.tp[0], y: m.tp[1], z: m.tp[2], vx: 0, vy: 0, vz: 0, mode: m.mode ?? Mode.fly, air: 1, swim: 0 }); } if (m.set) Object.assign(e, m.set); if (m.offset !== undefined) this.offset = Number(m.offset); if (m.wx !== undefined) this.sky.force = m.wx as string; if (m.cell !== undefined) this.stand(e, this.world.cell(Number(m.cell))); if (m.kill) { e.cause = m.kill; e.lastBy = null; this.die(e, null); } if (m.hurt) this.combat.hurt(e, m.hurt, null, 'hornet'); if (m.offer) offer(this, e); if (m.perk) earn(this, e); if (m.event) this.events.start(m.event as EventKind); if (m.beast) { const w = this.wild.spawn(Number(m.beast), Number(m.zone ?? 0), true); if (w && m.at) { Object.assign(w.e.body, { x: e.body.x + m.at[0], y: e.body.y + m.at[1], z: e.body.z + m.at[2] }); w.hx = w.e.body.x; w.hy = w.e.body.y; w.hz = w.e.body.z; w.ref = m.ref ?? w.ref; } } if (typeof m.duty === 'string') force(this, e, m.duty); else if (m.duty) nextDuty(this, e); if (m.hornet) { const h = this.spawnBot(Kind.hornet); Object.assign(h.body, { x: e.body.x + m.hornet[0], y: e.body.y + m.hornet[1], z: e.body.z + m.hornet[2], mode: Mode.fly, air: 1 }); if (m.still) h.bot!.role = 'idle'; if (m.chase) h.bot!.hunt(e, Number(m.chase)); } if (m.spray) { this.hazards.spray = { on: true, warn: this.time + 1, until: this.time + 60, day: this.sky.cal.dayIndex }; this.broadcast({ t: 'spray', on: 1, s: 1 }); } }
 
   // ---- çevre ----
   /** Yağmurdan korunaklı mı: ağaç tacının altı. */
@@ -139,7 +145,7 @@ export class Game {
   homeTemp(e: Ent) { if (e.isHornet) return e.inside > 0.5 && Math.abs(e.body.x - NEST.x) < 90 ? 30 : this.colony.temp - 1; const c = this.colony.temp - 1, k = clamp((12 - this.sky.temp) / 10); if (k <= 0) return c; const b = e.body, d = Math.hypot(b.x - HIVE.x, b.y - this.world.hiveY - 8, b.z - HIVE.z); return lerp(c, Math.max(this.sky.temp + 7, c - Math.max(0, d - 5) * 1.15), k); }
 
   // ---- ilerleme ----
-  gain(e: Ent, j: Job, v: number) { if (e.trait === 'wise') v *= 1.15; const a = e.level(j); e.xp[j] += v; const b = e.level(j); if (b > a) e.client?.event({ t: 'level', job: j, lv: b }); }
+  gain(e: Ent, j: Job, v: number) { if (e.has('wise')) v *= 1.15; const a = e.level(j); e.xp[j] += v; const b = e.level(j); if (b > a) { e.client?.event({ t: 'level', job: j, lv: b }); if (!e.bot) for (let i = a; i < b; i++) earn(this, e); } }
   count(e: Ent, k: string, v: number) { e.stat[k] = (e.stat[k] ?? 0) + v; if (e.duty) progress(this, e, k, v); }
   /** Larvayı besleyen, ondan doğacak oyuncuyla bağ kurar. */
   bond(e: Ent, cell: number) { if (e.bot) return; const o = this.bonds.get(cell); this.bonds.set(cell, { e, n: (o?.e === e ? o.n : 0) + 1 }); if (this.bonds.size > 600) this.bonds.delete(this.bonds.keys().next().value!); }
@@ -147,7 +153,7 @@ export class Game {
 
   // ---- yaralanma, kurtarma, ölüm ----
   fall(o: Ent, by: Ent | null) {
-    if (!o.alive) return; o.hp = 0; this.combat.drop(o, true); this.combat.release(o); for (const c of [...o.clingers]) this.combat.release(c); if (o.kind !== Kind.bee || o.cause === 'age') { this.die(o, by); return; }
+    if (!o.alive) return; o.hp = 0; o.streak = 0; o.offers = []; o.cargo = 0; this.combat.drop(o, true); this.combat.release(o); for (const c of [...o.clingers]) this.combat.release(c); if (o.kind !== Kind.bee || o.cause === 'age') { this.die(o, by); return; }
     o.downT = o.owner ? DOWN_S : DOWN_BOT_S; o.setAct(Act.none); o.web = -1; o.prog = 0; if (!o.holder) o.body.mode = Mode.down; o.client?.event({ t: 'down', c: o.cause, s: o.downT }); if (o.owner) this.sos(o);
   }
   /** Yaralı oyuncunun yardım çağrısı: çevredeki arı oyunculara işaret düşer. */
@@ -158,12 +164,16 @@ export class Game {
   }
   revive(o: Ent, by: Ent) { if (!o.alive || o.hp > 0) return; o.hp = 45; o.energy = Math.max(o.energy, 40); o.heat = Math.max(o.heat, 33); o.wet *= 0.4; o.body.mode = Mode.walk; o.setAct(Act.none); o.lastHurt = this.time; this.gain(by, 'nurse', 14); this.count(by, 'rescue', 1); o.client?.event({ t: 'saved', by: by.name }); by.client?.event({ t: 'rescued', by: o.name }); }
   die(o: Ent, by: Ent | null) {
-    if (!o.alive) return; this.combat.drop(o, true); if (o.holder) { o.holder.holding = null; o.holder = null; } this.combat.release(o); for (const c of [...o.clingers]) this.combat.release(c); o.body.mode = Mode.dead; o.hp = 0; o.web = -1; o.setAct(Act.none); o.downT = 22; if (o.isBee) this.colony.lose(1); if (by && by !== o) this.count(by, 'kill', 1);
+    if (!o.alive) return; this.combat.drop(o, true); if (o.holder) { o.holder.holding = null; o.holder = null; } this.combat.release(o); for (const c of [...o.clingers]) this.combat.release(c); o.body.mode = Mode.dead; o.hp = 0; o.web = -1; o.setAct(Act.none); o.downT = 22; if (o.isBee) this.colony.lose(1); if (o.kind > Kind.bird) this.slain(o, by); else if (by && by !== o) this.count(by, 'kill', 1);
     if (o.kind === Kind.queen) { this.colony.queenless = 480; this.broadcast({ t: 'colony', e: 'queendead' }); } if (!o.owner) return; const p = o.owner.profile, card = this.card(o, by); p.meta.lives++; p.meta.best = Math.max(p.meta.best, o.age); p.meta.heir = Object.fromEntries(JOBS.map((j) => [j, Math.round(o.xp[j] * 0.25 * 10) / 10])); if (o.isBee) p.bee = null; else p.hornet = null;
     if (o.client) o.client.event({ t: 'death', card }); else { p.meta.card = card; } this.store.put(o.owner.token, p); if (!o.client) { this.owned.delete(o.owner.token); o.owner = null; }
   }
+  /** Avlanan canlı: son 25 saniyede vuran herkes payını alır. */
+  private slain(o: Ent, by: Ent | null) {
+    const s = WILD[o.kind]!; for (const [e, t] of o.hitters) { if (e.gone || !e.alive || this.time - t > 25) continue; this.count(e, s.key, 1); this.count(e, 'hunt', 1); this.gain(e, 'guard', s.xp); e.energy = Math.min(100, e.energy + (e.isHornet ? 14 : 6)); this.events.did(e, 'kill', o.kind, 1); if (o.kind === Kind.grub && e === by && e.isHornet && !e.holding) { e.prey = 1; e.preyId = o.id; } e.client?.event({ t: 'slain', k: o.kind, xp: s.xp, own: e === by ? 1 : 0 }); } o.hitters.clear();
+  }
   /** Yaşam Kartı verisi. */
-  card(o: Ent, by: Ent | null = null) { const s = o.stat, r = (k: string, d = 0) => +(s[k] ?? 0).toFixed(d), top = JOBS.reduce((a, b) => (o.xp[b] > o.xp[a] ? b : a)); return { name: o.name, kind: o.kind, cause: o.cause || 'age', by: by?.name ?? '', age: +o.age.toFixed(1), full: o.age >= LIFE_DAYS, gen: this.colony.generation, job: top, lv: JOBS.map((j) => o.level(j)), flowers: r('flowers'), nectar: r('nectar'), pollen: r('pollen'), fed: r('feed'), clean: r('clean'), built: r('build'), honey: r('honey'), dances: r('dance'), rescues: r('rescue'), balls: r('ball'), prey: r('prey'), km: +((s.dist ?? 0) / 1000).toFixed(2), trait: o.trait, life: (o.owner?.profile.meta.lives ?? 0) + 1, date: Math.round(Date.now() / 1000) }; }
+  card(o: Ent, by: Ent | null = null) { const s = o.stat, r = (k: string, d = 0) => +(s[k] ?? 0).toFixed(d), top = JOBS.reduce((a, b) => (o.xp[b] > o.xp[a] ? b : a)); return { name: o.name, kind: o.kind, cause: o.cause || 'age', by: by?.name ?? '', age: +o.age.toFixed(1), full: o.age >= LIFE_DAYS, gen: this.colony.generation, job: top, lv: JOBS.map((j) => o.level(j)), flowers: r('flowers'), nectar: r('nectar'), pollen: r('pollen'), fed: r('feed'), clean: r('clean'), built: r('build'), honey: r('honey'), dances: r('dance'), rescues: r('rescue'), balls: r('ball'), prey: r('prey'), km: +((s.dist ?? 0) / 1000).toFixed(2), trait: o.trait, perks: o.perks, hunts: r('hunt'), life: (o.owner?.profile.meta.lives ?? 0) + 1, date: Math.round(Date.now() / 1000) }; }
 
   // ---- sallanma dansı ----
   private startDance(e: Ent) { const b = e.body, W = this.world, s = e.site; if (!s || b.tag !== Surf.comb || b.mode !== Mode.walk || Math.abs(b.nx) < 0.8) { if (e.pressed(Btn.dance)) e.client?.notify('nodance', e); return; } const y = b.y - W.hiveY; if (y > COMB.top - 4.5 || y < COMB_BOTTOM + 4.5 || Math.abs(b.z - HIVE.z) > COMB.halfZ - 4.5) { e.client?.notify('danceroom', e); return; } const sun = sunDir(this.sky.cal.day); b.mode = Mode.dance; b.vx = bearing(s.x - HIVE.x, s.z - HIVE.z) - bearing(sun[0], sun[2]); b.vy = 0; b.vz = DANCE.dur(Math.hypot(s.x - HIVE.x, s.z - HIVE.z)); e.circuits = 0; e.setAct(Act.waggle); }
@@ -176,7 +186,7 @@ export class Game {
   // ---- döngü ----
   broadcast(o: unknown) { for (const c of this.clients) if (c.ent) c.event(o); }
   summary() { const top = this.ents.filter((e) => e.owner && e.isBee && e.alive).sort((a, b) => b.score - a.score).slice(0, 5).map((e) => ({ id: e.id, n: e.name, s: Math.round(e.score) })); return { ...this.colony.summary(), bees: this.count2(Kind.bee), hornets: this.count2(Kind.hornet), players: [...this.clients].filter((c) => c.ent).length, nest: Math.round(this.nest.sugar), top }; }
-  private move(e: Ent, i: NetInput) { e.prevBtn = e.lastBtn; e.lastBtn = i.btn; e.input = i; if (e.kind > Kind.queen) return; const v = this.env; v.speed = e.speed; v.canFly = e.canFly; v.windX = this.sky.windX; v.windZ = this.sky.windZ; stepMove(e.body, i, v, DT); }
+  private move(e: Ent, i: NetInput) { e.prevBtn = e.lastBtn; e.lastBtn = i.btn; e.input = i; if (e.kind > Kind.queen) return; const v = this.env; v.speed = e.speed; v.canFly = e.canFly; v.windX = this.sky.windX; v.windZ = this.sky.windZ; v.dash = e.dash; const d = e.body.dash; stepMove(e.body, i, v, DT); if (e.body.dash > d) { e.energy = Math.max(0, e.energy - DASH.energy); this.count(e, 'dash', 1); } }
   /** Bir girdi adımına bağlı işler: dans, dövüş. Düğme basışı girdiyle birlikte değerlendirilir. */
   private buttons(e: Ent, dt: number) { const b = e.body; if (b.mode === Mode.dance) this.dancing(e); else if (e.isBee && e.pressed(Btn.dance) && b.mode === Mode.walk) this.startDance(e); this.combat.step(e, dt); }
   step() {
@@ -191,13 +201,13 @@ export class Game {
       if (b.mode === Mode.cell) { const c = this.world.cell(e.cell); b.x = c[0]! + c[3]! * (CRADLE + 0.72 * clamp(e.work)); } if (e.kind <= Kind.hornet) { if ((this.tick + e.id) % 3 === 0) this.acts.resolve(e); this.acts.run(e, DT); }
       e.actT += DT; if (e.actUntil > 0 && e.actT > e.actUntil) e.setAct(Act.none); const was = e.inside; e.inside = Math.max(this.world.inHive(b.x, b.y, b.z), this.world.inNest(b.x, b.y, b.z)); if (was > 0.3 && e.inside <= 0.3 && !e.bot) this.count(e, 'exit', 1); if (e.client) reach(this, e); e.record(this.tick);
     }
-    this.hazards.step(DT); if (S.changed || this.tick % 240 === 0) { S.changed = false; this.broadcast(S.message()); }
+    this.hazards.step(DT); this.wild.step(DT); if (this.tick % 30 === 22) this.events.step(); if (S.changed || this.tick % 240 === 0) { S.changed = false; this.broadcast(S.message()); }
     if (this.tick % 10 === 0) { this.colony.step(1 / 3, { season: S.cal.season, night: S.night, rain: S.rain, air: S.temp }); this.nest.sugar = Math.max(0, Math.min(200, this.nest.sugar + 0.03 - this.nest.sugar * 0.0002)); if (this.clients.size) { const d = this.flora.delta(), q = this.colony.delta(); for (const c of this.clients) if (c.ent) { if (d) c.bin(d); if (q) c.bin(q); } } else { this.flora.delta(); this.colony.dirtySet.clear(); } }
     if (this.tick % 30 === 15) { this.fill(); for (const c of this.clients) if (c.ent) { c.ent.tellMe(); review(this, c.ent); } } if (this.tick % 60 === 20 && this.clients.size) this.broadcast({ t: 'col', ...this.summary() }); if (this.tick % 900 === 450) this.saveAll();
     if (this.clients.size) { for (const e of this.ents) e.refresh(); for (const c of this.clients) if ((this.tick + c.phase) % SNAP_EVERY === 0) c.snapshot(this.ents); } // istemciler tiklere bölünür: yazma yükü tek tikte toplanmaz
   }
   selfState(e: Ent): SelfState {
-    const b = e.body, f = (e.canFly ? Flag.canFly : 0) | (e.inside > 0.5 ? Flag.inside : 0) | (e.sheltered ? Flag.sheltered : 0) | (e.site && b.tag === Surf.comb && b.mode === Mode.walk ? Flag.danceReady : 0) | (this.combat.alarms.some((a) => this.time - a.t < 8) ? Flag.alarm : 0) | (e.prey > 0 ? Flag.prey : 0) | (e.holding ? Flag.holding : 0) | (e.holder ? Flag.held : 0) | (e.web >= 0 ? Flag.web : 0);
+    const b = e.body, f = (e.canFly ? Flag.canFly : 0) | (e.inside > 0.5 ? Flag.inside : 0) | (e.sheltered ? Flag.sheltered : 0) | (e.site && b.tag === Surf.comb && b.mode === Mode.walk ? Flag.danceReady : 0) | (this.combat.alarms.some((a) => this.time - a.t < 8) ? Flag.alarm : 0) | (e.prey > 0 ? Flag.prey : 0) | (e.holding ? Flag.holding : 0) | (e.holder ? Flag.held : 0) | (e.web >= 0 ? Flag.web : 0) | (e.dash > 0 ? Flag.dash : 0) | (e.has('quick') ? Flag.quick : 0) | (e.cargo > 0 ? Flag.cargo : 0);
     return { ...b, ack: e.ack, id: e.id, act: e.act, actAge: Math.min(e.actT, 16), speed: e.speed, windX: this.sky.windX, windZ: this.sky.windZ, flags: f, energy: e.energy, heat: e.heat, hp: Math.min(100, e.hp), wear: e.wear, nectar: e.nectar, pollen: e.pollen, pollenSp: e.pollenSp, water: e.water, resin: e.resin, wax: e.wax, jelly: e.jelly, wet: e.wet, age: e.age, hint: e.hint, hintRef: e.hintRef, prog: e.hp <= 0 ? clamp(e.downT / DOWN_S) : e.prog, meter: e.meter, clingers: e.clingers.size } as SelfState;
   }
   stats() { const a = [...this.tickMs].sort((p, q) => p - q); return { players: [...this.clients].filter((c) => c.ent).length, ents: this.ents.length, tickAvg: a.reduce((p, q) => p + q, 0) / a.length, tickP99: a[Math.floor(a.length * 0.99)]!, calendar: calendar(this.now()), colony: this.colony.summary() }; }

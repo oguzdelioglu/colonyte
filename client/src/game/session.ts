@@ -6,7 +6,7 @@ import { lang } from '../ui/i18n.ts';
 
 export interface Colony { pop: number; honey: number; nectar: number; pollen: number; brood: number; larva: number; dirty: number; clean: number; built: number; temp: number; gate: number; gen: number; queen: number | boolean; bees: number; hornets: number; players: number; nest: number; top: { id: number; n: string; s: number }[] }
 export interface Peek { me: { name: string; bee: { age: number; hp: number } | null; hornet: { age: number; hp: number } | null; lives: number } | null; quota: { cap: number; have: number }; players: number; now: number; col: Colony }
-export interface Card { name: string; kind: number; cause: string; by: string; age: number; full: boolean; gen: number; job: string; lv: number[]; flowers: number; nectar: number; pollen: number; fed: number; clean: number; built: number; honey: number; dances: number; rescues: number; balls: number; prey: number; km: number; trait: string; life: number; date: number }
+export interface Card { name: string; kind: number; cause: string; by: string; age: number; full: boolean; gen: number; job: string; lv: number[]; flowers: number; nectar: number; pollen: number; fed: number; clean: number; built: number; honey: number; dances: number; rescues: number; balls: number; prey: number; km: number; trait: string; /** ömür boyu kazanılan yetenekler ve avlanan hayvan sayısı */ perks?: string[]; hunts?: number; life: number; date: number }
 export interface Welcome { id: number; token: string; inv: string; protocol: number; digest: number | string; now: number; kind: number; yaw: number; lives: number }
 export type Status = 'connecting' | 'online' | 'offline' | 'other' | 'version';
 const BACKOFF = [0.5, 1, 2, 4, 8];

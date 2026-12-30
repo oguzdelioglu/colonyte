@@ -2,6 +2,7 @@
   "name": "colonyte",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "description": "Tarayıcıda çok oyunculu arı yaşamı oyunu",
   "engines": {
@@ -24,8 +25,12 @@
     "e2e:camera": "node tests/e2e/camera.ts",
     "e2e:audio": "node tests/e2e/audio.ts",
     "e2e:duties": "node tests/e2e/duties.ts",
-    "e2e:solid": "node tests/e2e/solid.ts",
+    "e2e:loop": "node tests/e2e/loop.ts",
+    "e2e:settings": "node tests/e2e/settings.ts",
+    "e2e:solid": "Q=high node tests/e2e/solid.ts && Q=mid node tests/e2e/solid.ts && Q=low node tests/e2e/solid.ts",
     "e2e:update": "node tests/e2e/update.ts",
+    "licenses": "node scripts/licenses.ts",
+    "cla:record": "node scripts/cla-record.ts",
     "deploy": "node deploy/deploy.ts"
   },
   "dependencies": {

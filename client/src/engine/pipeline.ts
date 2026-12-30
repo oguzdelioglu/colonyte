@@ -48,7 +48,7 @@ void main(){vec2 v=u-.5,q=u;vec3 c;float dl=dot(v,v),fk=0.,cell=0.;
 
 const NONE: [number, number, number, number] = [0, 0, 0, 0];
 export interface SceneDraw { shadow(lightVP: Mat4, cascade: number, center: V3, radius: number): void; opaque(): void; background(): void; transparent(): void }
-export interface PostFx { vision: number; hurt: number; sat: number; vignette: number; tint: [number, number, number]; interior: number; bloom: number; /** darbenin ekrandaki yönü ve gücü, düşük can nabzı */ hit?: [number, number, number, number]; /** görev bölgesi: dünya konumu, yarıçap; renk, güç */ goal?: [number, number, number, number]; goalC?: [number, number, number, number] }
+export interface PostFx { vision: number; hurt: number; sat: number; vignette: number; tint: [number, number, number]; interior: number; bloom: number; /** oyuncunun parlaklık ayarı */ light?: number; /** darbenin ekrandaki yönü ve gücü, düşük can nabzı */ hit?: [number, number, number, number]; /** görev bölgesi: dünya konumu, yarıçap; renk, güç */ goal?: [number, number, number, number]; goalC?: [number, number, number, number] }
 
 export class Pipeline {
   hdr!: Target; w = 0; h = 0; q: Quality; shadowTex!: WebGLTexture; private shadowFbo!: WebGLFramebuffer; radii = [4.5, 34, 260]; private half: Target | null = null; private dofT: Target | null = null; private comp: Target | null = null; private compFbo: WebGLFramebuffer | null = null; private bloom: Target[] = []; private shaftT: Target | null = null;
@@ -70,7 +70,7 @@ export class Pipeline {
     this.bloom = []; let bw = hw, bh = hh; for (let i = 0; i < 5; i++) { bw = Math.max(1, bw >> 1); bh = Math.max(1, bh >> 1); this.bloom.push(target(bw, bh, { fmt: gl.R11F_G11F_B10F, filter: 'linear' })); }
   }
   render(cam: Camera, at: Atmosphere, focus: V3, time: number, wind: [number, number, number, number], sc: SceneDraw, fx: PostFx, wet = 0) {
-    cam.aspect = this.w / this.h; cam.update(); const n = this.q.cascades, size = this.q.shadow, L = at.light, split = [0, 0, 0, n];
+    cam.aspect = this.w / this.h; cam.update(); const expo = at.exposure * (fx.light ?? 1), n = this.q.cascades, size = this.q.shadow, L = at.light, split = [0, 0, 0, n];
     // ---- gölge kademeleri: odak çevresinde, teksele oturtulmuş küreler ----
     const right = new V3().crossVectors(new V3(0, 1, 0), L).normalize(), up = new V3().crossVectors(L, right); const outside = fx.interior < 0.999;
     for (let i = 0; i < n; i++) {
@@ -80,7 +80,7 @@ export class Pipeline {
     }
     const rim = new V3(-L.x, 0, -L.z).normalize().addScaled(cam.fwd, 0.9).add(new V3(0, 0.72, 0)).normalize();
     frame.set('uView', cam.view); frame.set('uProj', cam.proj); frame.set('uVP', cam.vp); frame.set('uCam', [cam.pos.x, cam.pos.y, cam.pos.z, time % 3600]); frame.set('uSunDir', [L.x, L.y, L.z, at.night]); frame.set('uSunCol', [...at.sunCol, at.sky[3]!]); frame.set('uRimDir', [rim.x, rim.y, rim.z, 0]); frame.set('uRimCol', [...at.rimCol, 0]);
-    frame.set('uFogCol', [...at.fog, 0]); frame.set('uFogP', [at.fogDensity, 0.012, 30, 0.97]); frame.set('uWind', wind); frame.set('uMisc', [fx.vision, wet, 0.42, 1 / size]); frame.set('uSplit', split); frame.set('uAmb', [...at.amb, 0]); frame.set('uEnvK', [at.envK, 0.26 + 0.74 * fx.interior, at.exposure, 0]); frame.set('uGoal', fx.goal ?? NONE); frame.set('uGoalC', fx.goalC ?? NONE); /* dışarıdaki göz kovanın içini karanlık görür */ frame.upload();
+    frame.set('uFogCol', [...at.fog, 0]); frame.set('uFogP', [at.fogDensity, 0.012, 30, 0.97]); frame.set('uWind', wind); frame.set('uMisc', [fx.vision, wet, 0.42, 1 / size]); frame.set('uSplit', split); frame.set('uAmb', [...at.amb, 0]); frame.set('uEnvK', [at.envK, 0.26 + 0.74 * fx.interior, expo, 0]); frame.set('uGoal', fx.goal ?? NONE); frame.set('uGoalC', fx.goalC ?? NONE); /* dışarıdaki göz kovanın içini karanlık görür */ frame.upload();
     if (outside) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFbo); gl.viewport(0, 0, size * n, size); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, 3);
       for (let i = 0; i < n; i++) { gl.viewport(i * size, 0, size, size); sc.shadow(this.lightMats[i]!, i, this.anchors[i]!, this.radii[n === 1 ? 1 : i]!); } gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -96,6 +96,6 @@ export class Pipeline {
     }
     const sp = cam.project(cam.pos.x + at.sun.x * 1000, cam.pos.y + at.sun.y * 1000, cam.pos.z + at.sun.z * 1000, 1, 1); let shaft = 0;
     if (sp && outside && this.q.dof && at.night < 0.5) { const e = Math.max(Math.abs(sp[0] - 0.5), Math.abs(sp[1] - 0.5)); shaft = clamp(1.6 - e * 1.6) * (1 - fx.interior); if (shaft > 0.01) { this.pShaft.set({ uD: this.hdr.depth!, uSunUv: [sp[0], 1 - sp[1], 1], uAsp: cam.aspect }); fullscreen(this.pShaft, this.shaftT); } else shaft = 0; }
-    this.pFinal.set({ uC: dof ? this.comp!.tex : this.hdr.tex, uBloom: this.q.bloom ? this.bloom[0]!.tex : this.black, uShaft: shaft ? this.shaftT!.tex : this.black, uK: [0, 0.055 * fx.bloom, shaft * 0.09, at.exposure], uShaftCol: at.sunCol, uTint: fx.tint, uFx: [fx.vision, fx.hurt, fx.sat, time], uHit: fx.hit ?? NONE, uVig: [fx.vignette, this.w / this.h] }); fullscreen(this.pFinal, null); void canvas; void invert;
+    this.pFinal.set({ uC: dof ? this.comp!.tex : this.hdr.tex, uBloom: this.q.bloom ? this.bloom[0]!.tex : this.black, uShaft: shaft ? this.shaftT!.tex : this.black, uK: [0, 0.055 * fx.bloom, shaft * 0.09, expo], uShaftCol: at.sunCol, uTint: fx.tint, uFx: [fx.vision, fx.hurt, fx.sat, time], uHit: fx.hit ?? NONE, uVig: [fx.vignette, this.w / this.h] }); fullscreen(this.pFinal, null); void canvas; void invert;
   }
 }

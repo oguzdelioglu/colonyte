@@ -3,11 +3,12 @@ import { Kind } from '../shared/constants.ts';
 import { Act, Mode } from '../shared/actions.ts';
 import { GARDEN, POND } from '../shared/world.ts';
 import { clamp } from '../shared/rng.ts';
+import { dodged, evading } from './wild.ts';
 import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
 
 interface Frog { e: Ent; aim: number; target: Ent | null; cool: number; hop: number; tx: number; ty: number; tz: number; strike: number }
-interface Bird { e: Ent; target: Ent; t: number; hit: boolean; vx: number; vy: number; vz: number }
+interface Bird { e: Ent; target: Ent; t: number; hit: boolean; warn?: boolean; vx: number; vy: number; vz: number }
 export class Hazards {
   g: Game; broken: number[]; spiders: Ent[] = []; frogs: Frog[] = []; birds: Bird[] = []; spray = { on: false, warn: 0, until: 0, day: -1 }; private high = new Map<Ent, number>();
   constructor(g: Game) {
@@ -31,9 +32,9 @@ export class Hazards {
   // ---- kurbağa ----
   private frog(dt: number) {
     const g = this.g, sleep = g.sky.cal.season > 2.9 || g.sky.cal.season < 0.15; for (const f of this.frogs) {
-      const b = f.e.body; f.cool -= dt; if (f.strike > 0) { f.strike -= dt; if (f.strike <= 0) { const t = f.target; f.e.setAct(Act.none); f.cool = 5; f.aim = 0; f.target = null; if (t && t.up && Math.hypot(t.body.x - f.tx, t.body.y - f.ty, t.body.z - f.tz) < 3.4) { g.combat.hurt(t, 72, f.e, 'frog'); t.wet = Math.min(1, t.wet + 0.4); } else t?.client?.event({ t: 'dodge' }); } continue; }
+      const b = f.e.body; f.cool -= dt; if (f.strike > 0) { f.strike -= dt; if (f.strike <= 0) { const t = f.target; f.e.setAct(Act.none); f.cool = 5; f.aim = 0; f.target = null; if (t && t.up && !evading(t) && Math.hypot(t.body.x - f.tx, t.body.y - f.ty, t.body.z - f.tz) < 3.4) { g.combat.hurt(t, 72, f.e, 'frog'); t.wet = Math.min(1, t.wet + 0.4); } else if (t) dodged(g, t, f.e); } continue; }
       if (sleep) continue; let best: Ent | null = null, bd = 17 * 17; if (f.cool <= 0) for (const e of g.ents) { if ((!e.isBee && !e.isHornet) || !e.up || e.inside > 0.3) continue; const d = e.dist2(b); if (d < bd && e.body.y < b.y + 15) { bd = d; best = e; } }
-      if (best) { if (best !== f.target) { f.target = best; f.aim = 0; } const x = best.body.x - b.x, z = best.body.z - b.z, l = Math.hypot(x, z) || 1, k = 1 - Math.exp(-3 * dt); b.hx += (x / l - b.hx) * k; b.hz += (z / l - b.hz) * k; const q = Math.hypot(b.hx, b.hz) || 1; b.hx /= q; b.hz /= q; const v = Math.hypot(best.body.vx, best.body.vy, best.body.vz); f.aim += dt * (v < 12 ? 0.75 : v < 34 ? 0.5 : 0.12); f.e.setAct(Act.guard); if (f.aim > 0.35 && !best.warned) { best.warned = true; best.client?.event({ t: 'frog', id: f.e.id }); } if (f.aim >= 1) { f.tx = best.body.x + best.body.vx * 0.16; f.ty = best.body.y + best.body.vy * 0.16; f.tz = best.body.z + best.body.vz * 0.16; f.strike = 0.2; f.e.setAct(Act.bite); f.e.meter = Math.min(1, Math.sqrt(bd) / 20); best.warned = false; } }
+      if (best) { if (best !== f.target) { f.target = best; f.aim = 0; } const x = best.body.x - b.x, z = best.body.z - b.z, l = Math.hypot(x, z) || 1, k = 1 - Math.exp(-3 * dt); b.hx += (x / l - b.hx) * k; b.hz += (z / l - b.hz) * k; const q = Math.hypot(b.hx, b.hz) || 1; b.hx /= q; b.hz /= q; const v = Math.hypot(best.body.vx, best.body.vy, best.body.vz); f.aim += dt * (v < 12 ? 0.75 : v < 34 ? 0.5 : 0.12); f.e.setAct(Act.guard); if (f.aim > 0.35 && !best.warned) { best.warned = true; best.client?.event({ t: 'frog', id: f.e.id }); best.client?.event({ t: 'aim', id: f.e.id, k: Kind.frog, s: 0.9 }); } if (f.aim >= 1) { f.tx = best.body.x + best.body.vx * 0.16; f.ty = best.body.y + best.body.vy * 0.16; f.tz = best.body.z + best.body.vz * 0.16; f.strike = 0.2; f.e.setAct(Act.bite); f.e.meter = Math.min(1, Math.sqrt(bd) / 20); best.warned = false; } }
       else { if (f.target) f.target.warned = false; f.target = null; f.aim = 0; if (f.e.act === Act.guard) f.e.setAct(Act.none); f.hop -= dt; if (f.hop <= 0) { f.hop = g.rng.range(35, 90); this.perch(f); } }
     }
   }
@@ -43,7 +44,8 @@ export class Hazards {
     for (const e of g.ents) { if ((!e.isBee && !e.isHornet) || e.body.mode !== Mode.fly) { this.high.delete(e); continue; } const alt = e.body.y - g.world.height(e.body.x, e.body.z); let t = this.high.get(e) ?? 0; t = active && alt > 235 ? t + dt * (1 + (alt - 235) / 160) : Math.max(0, t - dt * 1.5); if (t > 3 && t - dt * 2 <= 3) e.client?.event({ t: 'bird', w: 1 }); if (t > 6 && this.birds.length < 3 && !this.birds.some((b) => b.target === e)) { t = -25; const a = g.rng.range(0, 6.28), q = g.spawn(Kind.bird); Object.assign(q.body, { x: clamp(e.body.x + Math.cos(a) * 260, -2040, 2040), y: Math.min(e.body.y + 90, 700), z: clamp(e.body.z + Math.sin(a) * 260, -2040, 2040), mode: Mode.fly }); this.birds.push({ e: q, target: e, t: 0, hit: false, vx: 0, vy: 0, vz: 0 }); e.client?.event({ t: 'bird', w: 2, id: q.id }); } this.high.set(e, t); }
     for (let i = this.birds.length - 1; i >= 0; i--) {
       const b = this.birds[i]!, p = b.e.body, t = b.target; b.t += dt; const chase = !b.hit && b.t < 9 && t.up && !t.gone && t.inside < 0.3 && t.body.y > g.world.height(t.body.x, t.body.z) + 25, tx = chase ? t.body.x + t.body.vx * 0.25 : p.x + b.vx, ty = chase ? t.body.y : p.y + 40, tz = chase ? t.body.z + t.body.vz * 0.25 : p.z + b.vz, dx = tx - p.x, dy = ty - p.y, dz = tz - p.z, d = Math.hypot(dx, dy, dz) || 1, v = 118, k = 1 - Math.exp(-2.4 * dt); b.vx += ((dx / d) * v - b.vx) * k; b.vy += ((dy / d) * v - b.vy) * k; b.vz += ((dz / d) * v - b.vz) * k; p.x = clamp(p.x + b.vx * dt, -2045, 2045); p.y = Math.max(g.world.height(p.x, p.z) + 20, Math.min(1500, p.y + b.vy * dt)); p.z = clamp(p.z + b.vz * dt, -2045, 2045); const l = Math.hypot(b.vx, b.vz) || 1; p.hx = b.vx / l; p.hz = b.vz / l; p.vx = b.vx; p.vy = b.vy; p.vz = b.vz;
-      if (chase && t.dist2(p) < 7.5 * 7.5) { b.hit = true; b.e.setAct(Act.bite); const v2 = Math.hypot(t.body.vx, t.body.vy, t.body.vz); if (v2 > 66 && g.rng.chance(0.55)) t.client?.event({ t: 'dodge' }); else g.combat.hurt(t, 78, b.e, 'bird'); } if (b.t > 16) { g.remove(b.e); this.birds.splice(i, 1); }
+      if (chase && !b.warn && t.dist2(p) < 95 * 95) { b.warn = true; t.client?.event({ t: 'aim', id: b.e.id, k: Kind.bird, s: 0.9 }); }
+      if (chase && t.dist2(p) < 7.5 * 7.5) { b.hit = true; b.e.setAct(Act.bite); const v2 = Math.hypot(t.body.vx, t.body.vy, t.body.vz); if (evading(t) || (v2 > 66 && g.rng.chance(0.55))) dodged(g, t, b.e); else g.combat.hurt(t, 78, b.e, 'bird'); } if (b.t > 16) { g.remove(b.e); this.birds.splice(i, 1); }
     }
   }
   // ---- ilaçlama ----

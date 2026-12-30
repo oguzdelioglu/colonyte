@@ -22,6 +22,12 @@ export function detectQuality(force?: string | null, lower = false): Quality {
   return mem <= 4 ? { ...LOW } : { ...MID };
 }
 
+/** Oyuncunun ayarları kademenin üstüne biner: çimen ve kıl kurulurken, gölge ve alan derinliği çalışırken değişebilir. */
+export interface Tune { grass: number; hair: number; shadow: number; dof: boolean }
+export function tune(base: Quality, s: Tune): Quality {
+  const q = { ...base }; q.grass *= s.grass; q.grassDist *= 0.7 + 0.3 * s.grass; q.heroHair = Math.round(q.heroHair * s.hair); q.nearHair = Math.round(q.nearHair * s.hair); if (!s.dof) q.dof = 0; if (s.shadow < 1) { q.cascades = 1; q.shadow = Math.min(q.shadow, 1024); } return q;
+}
+
 /** Hedef kare süresini tutmak için çözünürlük çarpanını 0,6-1,0 arasında gezdirir. */
 export class Governor {
   scale = 1; private acc = 0; private n = 0; private cool = 0; /** 0,6'da bile yetişilmiyorsa artar */ strain = 0; target: number;

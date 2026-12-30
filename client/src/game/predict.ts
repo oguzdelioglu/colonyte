@@ -1,5 +1,5 @@
 // Kendi arın için öngörü ve uzlaştırma: girdi anında uygulanır, sunucu düzeltmesi görünmez biçimde eritilir.
-import { DT, SNAP_EVERY } from '../../../shared/constants.ts';
+import { DASH, DT, SNAP_EVERY } from '../../../shared/constants.ts';
 import { copyBody, newBody, stepMove, type Body, type MoveEnv } from '../../../shared/move.ts';
 import { Flag, quantInput, type NetInput, type SelfState } from '../../../shared/protocol.ts';
 import type { World } from '../../../shared/world.ts';
@@ -10,7 +10,7 @@ export class Predictor {
   /** Taşınırken ve toptayken yer yalnız sunucudan gelir (saniyede 15 kez): aradaki kareler son hızla doldurulur, kamera basamak basamak sarsılmaz. */
   private drift: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number } | null = null;
   /** Ölçüm: son düzeltmelerin en büyüğü (birim). */ worst = 0; corrections = 0; frozen = false;
-  constructor(world: World) { this.env = { world, speed: 1, windX: 0, windZ: 0, canFly: true }; }
+  constructor(world: World) { this.env = { world, speed: 1, windX: 0, windZ: 0, canFly: true, dash: 0 }; }
   reset() { this.pending = []; this.ready = false; this.ex = this.ey = this.ez = 0; this.drift = null; }
   /** Bir kare ilerler; tamamlanan her tik için gönderilecek girdiyi üretir. */
   update(dt: number, read: () => Omit<NetInput, 'seq'>, send: (i: NetInput) => void) {
@@ -23,7 +23,7 @@ export class Predictor {
     this.env.speed = s.speed; this.env.windX = s.windX; this.env.windZ = s.windZ; this.env.canFly = (s.flags & Flag.canFly) !== 0; const b = this.body, ox = b.x, oy = b.y, oz = b.z, was = this.ready;
     if (!this.ready) { this.seq = s.ack; this.pending = []; this.ready = true; }
     while (this.pending.length && ((s.ack - this.pending[0]!.seq) & 65535) < 32768) this.pending.shift();
-    b.kind = s.kind; b.mode = s.mode; b.x = s.x; b.y = s.y; b.z = s.z; b.vx = s.vx; b.vy = s.vy; b.vz = s.vz; b.nx = s.nx; b.ny = s.ny; b.nz = s.nz; b.hx = s.hx; b.hy = s.hy; b.hz = s.hz; b.air = s.air; b.swim = s.swim; if (s.mode === Mode.held || s.mode === Mode.cling) { const D = this.drift, far = D ? Math.hypot(s.x - D.x, s.y - D.y, s.z - D.z) : 99, q = far < 12 ? 0.6 : 1, r = 1 / (SNAP_EVERY * DT); this.drift = { x: s.x, y: s.y, z: s.z, age: 0, vx: D && far < 12 ? D.vx + ((s.x - D.x) * r - D.vx) * q : 0, vy: D && far < 12 ? D.vy + ((s.y - D.y) * r - D.vy) * q : 0, vz: D && far < 12 ? D.vz + ((s.z - D.z) * r - D.vz) * q : 0 }; } else this.drift = null; for (const i of this.pending) stepMove(b, i, this.env, DT);
+    b.kind = s.kind; b.mode = s.mode; b.x = s.x; b.y = s.y; b.z = s.z; b.vx = s.vx; b.vy = s.vy; b.vz = s.vz; b.nx = s.nx; b.ny = s.ny; b.nz = s.nz; b.hx = s.hx; b.hy = s.hy; b.hz = s.hz; b.air = s.air; b.swim = s.swim; b.dash = s.dash; this.env.dash = s.flags & Flag.dash ? (s.flags & Flag.quick ? DASH.quick : DASH.cool) : 0; if (s.mode === Mode.held || s.mode === Mode.cling) { const D = this.drift, far = D ? Math.hypot(s.x - D.x, s.y - D.y, s.z - D.z) : 99, q = far < 12 ? 0.6 : 1, r = 1 / (SNAP_EVERY * DT); this.drift = { x: s.x, y: s.y, z: s.z, age: 0, vx: D && far < 12 ? D.vx + ((s.x - D.x) * r - D.vx) * q : 0, vy: D && far < 12 ? D.vy + ((s.y - D.y) * r - D.vy) * q : 0, vz: D && far < 12 ? D.vz + ((s.z - D.z) * r - D.vz) * q : 0 }; } else this.drift = null; for (const i of this.pending) stepMove(b, i, this.env, DT);
     if (!was) { copyBody(this.view, b); return; } const dx = ox - b.x, dy = oy - b.y, dz = oz - b.z, e = Math.hypot(dx, dy, dz); if (e > 1e-4) this.corrections++; this.worst = Math.max(this.worst, e); if (e > 14) { this.ex = this.ey = this.ez = 0; return; } this.ex += dx; this.ey += dy; this.ez += dz;
   }
 }

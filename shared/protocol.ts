@@ -1,7 +1,7 @@
 // İkili ağ protokolü. Sık giden her şey (girdi, anlık görüntü) ikilidir; seyrek olaylar JSON metin çerçevesidir.
 import { Mode } from './actions.ts';
 
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 export const Msg = { input: 1, snapshot: 2, flowers: 3, flowerDelta: 4, comb: 5, combDelta: 6 } as const;
 
 export class Writer {
@@ -47,18 +47,18 @@ export const INPUT_BYTES = 12;
 type T = 'u8' | 'i8' | 'u16' | 'f32';
 /** [alan, tür, ölçek] */
 const SELF: [string, T, number][] = [
-  ['ack', 'u16', 1], ['id', 'u16', 1], ['kind', 'u8', 1], ['mode', 'u8', 1], ['act', 'u8', 1], ['actAge', 'u8', 15], ['x', 'f32', 1], ['y', 'f32', 1], ['z', 'f32', 1], ['vx', 'f32', 1], ['vy', 'f32', 1], ['vz', 'f32', 1], ['nx', 'f32', 1], ['ny', 'f32', 1], ['nz', 'f32', 1], ['hx', 'f32', 1], ['hy', 'f32', 1], ['hz', 'f32', 1], ['air', 'f32', 1], ['swim', 'f32', 1],
+  ['ack', 'u16', 1], ['id', 'u16', 1], ['kind', 'u8', 1], ['mode', 'u8', 1], ['act', 'u8', 1], ['actAge', 'u8', 15], ['x', 'f32', 1], ['y', 'f32', 1], ['z', 'f32', 1], ['vx', 'f32', 1], ['vy', 'f32', 1], ['vz', 'f32', 1], ['nx', 'f32', 1], ['ny', 'f32', 1], ['nz', 'f32', 1], ['hx', 'f32', 1], ['hy', 'f32', 1], ['hz', 'f32', 1], ['air', 'f32', 1], ['swim', 'f32', 1], ['dash', 'f32', 1],
   ['speed', 'u8', 160], ['windX', 'i8', 4], ['windZ', 'i8', 4], ['flags', 'u16', 1], ['energy', 'u8', 2.5], ['heat', 'u8', 4], ['hp', 'u8', 2.5], ['wear', 'u8', 250], ['nectar', 'u8', 250], ['pollen', 'u8', 250], ['pollenSp', 'u8', 1], ['water', 'u8', 250], ['resin', 'u8', 250], ['wax', 'u8', 250], ['jelly', 'u8', 250], ['wet', 'u8', 250], ['age', 'u16', 1000], ['hint', 'u8', 1], ['hintRef', 'u16', 1], ['prog', 'u8', 250], ['meter', 'u8', 250], ['clingers', 'u8', 1],
 ];
-export interface SelfState { ack: number; id: number; kind: number; mode: number; act: number; actAge: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; nx: number; ny: number; nz: number; hx: number; hy: number; hz: number; air: number; swim: number; speed: number; windX: number; windZ: number; flags: number; energy: number; heat: number; hp: number; wear: number; nectar: number; pollen: number; pollenSp: number; water: number; resin: number; wax: number; jelly: number; wet: number; age: number; hint: number; hintRef: number; prog: number; meter: number; clingers: number }
-export const Flag = { canFly: 1, inside: 2, sheltered: 4, cold: 8, tired: 16, alarm: 32, oldAge: 64, guard: 128, danceReady: 256, prey: 512, holding: 1024, held: 2048, web: 4096 } as const;
+export interface SelfState { ack: number; id: number; kind: number; mode: number; act: number; actAge: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; nx: number; ny: number; nz: number; hx: number; hy: number; hz: number; air: number; swim: number; dash: number; speed: number; windX: number; windZ: number; flags: number; energy: number; heat: number; hp: number; wear: number; nectar: number; pollen: number; pollenSp: number; water: number; resin: number; wax: number; jelly: number; wet: number; age: number; hint: number; hintRef: number; prog: number; meter: number; clingers: number }
+export const Flag = { canFly: 1, inside: 2, sheltered: 4, cold: 8, tired: 16, alarm: 32, oldAge: 64, guard: 128, danceReady: 256, prey: 512, holding: 1024, held: 2048, web: 4096, /** atılabilir */ dash: 8192, quick: 16384, cargo: 32768 } as const;
 const LIM: Record<T, [number, number]> = { u8: [0, 255], i8: [-128, 127], u16: [0, 65535], f32: [-1e9, 1e9] };
 export function writeSelf(w: Writer, s: SelfState) { for (const [k, t, m] of SELF) { const v = (s as any)[k] * m; if (t === 'f32') w.f32(v); else { const l = LIM[t]; w[t](Math.max(l[0], Math.min(l[1], Math.round(v)))); } } }
 export function readSelf(r: Reader): SelfState { const o: any = {}; for (const [k, t, m] of SELF) o[k] = r[t]() / m; return o; }
 
 // ---- öteki varlıklar (fark kodlaması) ----
 export interface NetEnt { id: number; kind: number; name: string; look2: number; /** 1/256 birim, kaydırılmış tamsayı */ px: number; py: number; pz: number; mode: number; act: number; actAge: number; /** uçuş: yaw; yürüyüş: normal + yön */ o0: number; o1: number; o2: number; look: number; hp: number; flags: number }
-export const EntFlag = { bot: 1, alarm: 2, friend: 4, carrying: 8, king: 16, hungry: 32 } as const;
+export const EntFlag = { bot: 1, alarm: 2, friend: 4, carrying: 8, king: 16, hungry: 32, cargo: 64 } as const;
 export const posQ = (v: number) => Math.max(0, Math.min(0xffffff, Math.round((v + 2048) * 256))), posD = (q: number) => q / 256 - 2048;
 export const octEnc = (x: number, y: number, z: number): [number, number] => { const s = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1; let a = x / s, b = z / s; if (y < 0) { const t = a; a = (1 - Math.abs(b)) * (a < 0 ? -1 : 1); b = (1 - Math.abs(t)) * (b < 0 ? -1 : 1); } return [Math.round(a * 127), Math.round(b * 127)]; };
 export const octDec = (p: number, q: number): [number, number, number] => { let a = p / 127, b = q / 127; const y = 1 - Math.abs(a) - Math.abs(b); if (y < 0) { const t = a; a = (1 - Math.abs(b)) * (a < 0 ? -1 : 1); b = (1 - Math.abs(t)) * (b < 0 ? -1 : 1); } const l = Math.sqrt(a * a + y * y + b * b) || 1; return [a / l, y / l, b / l]; };

@@ -44,7 +44,7 @@ export class Scene {
     this.flowers.select(cam, h); this.foliage.select(cam, this.at.light); this.grass.select(cam, this.world.height(cam.pos.x, cam.pos.z), this.focus.slice(0, 3) as [number, number, number], push, wide);
   }
   shadow(m: Mat4, i: number, c: V3, R: number) { if (this.shut) return; this.grass.shadow(m, i, this.u); this.flowers.shadow(m, i, this.u); this.props.shadow(m, i, c, R); this.foliage.shadow(m, i, this.u); this.critters.shadow(m, i, c, R); }
-  opaque(cam: Camera) { if (this.combBytes) this.comb.draw(cam, this.u, this.combBytes, this.blobs, this.dt); this.props.draw(this.u, this.blobs); if (this.shut) return; this.flowers.draw(this.u, this.focus); this.grass.draw(this.u); this.terrain.draw(cam, this.u); this.foliage.draw(this.u, this.focus); this.critters.opaque(this.u); }
+  opaque(cam: Camera) { if (this.combBytes) this.comb.draw(cam, this.u, this.combBytes, this.blobs, this.dt); this.props.draw(this.u, this.blobs); if (this.shut) { this.critters.opaque(this.u, true); return; } this.flowers.draw(this.u, this.focus); this.grass.draw(this.u); this.terrain.draw(cam, this.u); this.foliage.draw(this.u, this.focus); this.critters.opaque(this.u); }
   background(cam: Camera) { if (this.shut) return; this.sky.draw(this.at, cam.rays()); this.water.draw(cam, this.u); }
   transparent(cam: Camera) { if (this.inside > 0.7) return; this.critters.transparent(cam, this.u, this.cal.day); this.motes.draw(this.u, this.foliage.atlas); }
 }

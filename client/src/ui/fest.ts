@@ -1,10 +1,10 @@
 // Duyuru sahnesi: biten görev, yeni görev, acil görev, ilk kez görülen düşman, yeni ustalık düzeyi.
 // Sırayla gösterilir, üst üste binmez. Yeni görev küçülerek görev kartına uçar: göz nereye bakacağını öğrenir.
 import { HEX, h, svg, type IconName } from './dom.ts';
+import { calm } from './store.ts';
 
-export type FestKind = 'done' | 'duty' | 'urgent' | 'enemy' | 'level';
+export type FestKind = 'done' | 'duty' | 'urgent' | 'enemy' | 'level' | 'event';
 export interface Fest { kind: FestKind; small: string; title: string; /** hazır HTML (tuş kutuları için) */ sub: string; icon: IconName; sec: number; /** kapanırken uçacağı yer */ to?: () => DOMRect | null }
-const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const HUES = ['#f5b335', '#ffd76a', '#fff4d9', '#c97a12', '#b9d66b'];
 export class FestStage {
   root = h('div', 'fests', { role: 'status', 'aria-live': 'polite' }); private q: Fest[] = []; private cur: Fest | null = null; private el: HTMLElement | null = null; private t = 0; /** tehlike anı: yalnız acil görev ve düşman tanıtımı gösterilir, ötekiler bekler */ hold = false; /** sahnede bir duyuru var ya da yok */ onBusy: (on: boolean) => void = () => {}; /** duyuru görünürken */ onShow: (f: Fest) => void = () => {};
@@ -15,7 +15,7 @@ export class FestStage {
   }
   clear() { this.q = []; this.cur = null; this.root.replaceChildren(); this.el = null; this.onBusy(false); }
   private open(f: Fest) {
-    const e = (this.el = h('div', `fest f-${f.kind}`)), big = f.kind === 'done' || f.kind === 'level'; e.innerHTML = `<div class="fh"><svg class="h" viewBox="0 0 52 60" aria-hidden="true"><path class="g" d="${HEX}"/><path class="f" d="${HEX}"/>${f.kind === 'done' ? '<path class="ck" pathLength="1" d="M15.500 31 23 38.500 37 22.500"/>' : ''}</svg>${f.kind === 'done' ? '' : svg(f.icon)}</div><div class="ft"><small></small><h2></h2><p>${f.sub}</p></div>`;
+    const e = (this.el = h('div', `fest f-${f.kind}`)), big = f.kind === 'done' || f.kind === 'level' || (f.kind === 'event' && f.icon === 'star'); e.innerHTML = `<div class="fh"><svg class="h" viewBox="0 0 52 60" aria-hidden="true"><path class="g" d="${HEX}"/><path class="f" d="${HEX}"/>${f.kind === 'done' ? '<path class="ck" pathLength="1" d="M15.500 31 23 38.500 37 22.500"/>' : ''}</svg>${f.kind === 'done' ? '' : svg(f.icon)}</div><div class="ft"><small></small><h2></h2><p>${f.sub}</p></div>`;
     e.querySelector('small')!.textContent = f.small; e.querySelector('h2')!.textContent = f.title; if (big && !calm()) for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2 + Math.random() * 0.3, d = 70 + Math.random() * 90; e.firstElementChild!.append(h('i', 'cf', { style: `--x:${(Math.cos(a) * d * 1.35).toFixed(0)}px;--y:${(Math.sin(a) * d - 26).toFixed(0)}px;--r:${Math.round(Math.random() * 540 - 270)}deg;--s:${(7 + Math.random() * 8).toFixed(1)}px;--k:${HUES[i % HUES.length]};--l:${(0.8 + Math.random() * 0.6).toFixed(2)}s` })); }
     this.root.replaceChildren(e); this.cur = f; this.t = f.sec; this.onBusy(true); this.onShow(f);
   }
