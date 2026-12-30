@@ -1,4 +1,4 @@
-// Ağır üretim ana iş parçacığını kilitlemesin diye Web Worker'da yapılır.
+// Web worker that generates models and textures, so that the heavy work does not block the page.
 import { type BuildOpt, buildBee } from './anatomy.ts';
 import type { BeeModel } from './builder.ts';
 import { buildHornet } from './hornet.ts';
@@ -8,35 +8,38 @@ export type Job =
   | { id: number; kind: 'bee' | 'hornet' | 'queen'; opts: BuildOpt }
   | { id: number; kind: 'wing'; hind: boolean; w: number; h: number; exact: boolean }
   | { id: number; kind: 'bump' };
-const buffers = (m: BeeModel): ArrayBuffer[] =>
-  [
-    m.mesh.pos,
-    m.mesh.nrm,
-    m.mesh.uv,
-    m.mesh.col,
-    m.mesh.skin,
-    m.mesh.index,
-    ...(m.hair ? [m.hair.a, m.hair.skin] : []),
-  ].map((a) => a.buffer as ArrayBuffer);
 
-self.onmessage = (e: MessageEvent<Job>) => {
-  const j = e.data;
-  const post = (self as unknown as Worker).postMessage.bind(self) as (m: unknown, t: Transferable[]) => void;
+interface Result {
+  data: unknown;
+  /** memory that is handed over to the page instead of being copied */
+  transfer: ArrayBuffer[];
+}
+
+const bufferOf = (array: ArrayBufferView) => array.buffer as ArrayBuffer;
+
+const modelBuffers = ({ mesh, hair }: BeeModel): ArrayBuffer[] =>
+  [mesh.pos, mesh.nrm, mesh.uv, mesh.col, mesh.skin, mesh.index, ...(hair ? [hair.a, hair.skin] : [])].map(bufferOf);
+
+function run(job: Job): Result {
+  if (job.kind === 'wing') {
+    const data = wingTexture(job.hind, job.w, job.h, job.exact);
+    return { data, transfer: [bufferOf(data)] };
+  }
+  if (job.kind === 'bump') {
+    const data = bumpLayers();
+    return { data, transfer: data.map(bufferOf) };
+  }
+  const data = job.kind === 'hornet' ? buildHornet(job.opts) : buildBee({ ...job.opts, queen: job.kind === 'queen' });
+  return { data, transfer: modelBuffers(data) };
+}
+
+self.onmessage = (event: MessageEvent<Job>) => {
+  const job = event.data;
+  const page = self as unknown as Worker;
   try {
-    if (j.kind === 'wing') {
-      const d = wingTexture(j.hind, j.w, j.h, j.exact);
-      post({ id: j.id, data: d }, [d.buffer as ArrayBuffer]);
-    } else if (j.kind === 'bump') {
-      const d = bumpLayers();
-      post(
-        { id: j.id, data: d },
-        d.map((x) => x.buffer as ArrayBuffer),
-      );
-    } else {
-      const m = j.kind === 'hornet' ? buildHornet(j.opts) : buildBee({ ...j.opts, queen: j.kind === 'queen' });
-      post({ id: j.id, data: m }, buffers(m));
-    }
-  } catch (err) {
-    post({ id: j.id, error: String((err as Error).stack ?? err) }, []);
+    const { data, transfer } = run(job);
+    page.postMessage({ id: job.id, data }, transfer);
+  } catch (error) {
+    page.postMessage({ id: job.id, error: String((error as Error).stack ?? error) }, []);
   }
 };

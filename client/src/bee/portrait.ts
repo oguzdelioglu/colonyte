@@ -1,9 +1,9 @@
-// Mercek birikimli "fotoğraf" çizimi: orijinal draw(t, N, obturator). Açılış ekranı ve Yaşam Kartı bunu kullanır.
+// A "photo" of one animal: many pictures through different points of the lens are added up, as in the original bee
+// scene. The start screen and the life card use it.
 import {
   bindTarget,
   caps,
   drawVerts,
-  editTex,
   FULL,
   frame,
   fullscreen,
@@ -12,6 +12,7 @@ import {
   resolveTarget,
   type Target,
   target,
+  texture,
 } from '../engine/gl.ts';
 import { Color, frustum, lookMat, mul, ortho, TAU, V3 } from '../engine/math.ts';
 import { EnvMap } from '../engine/pmrem.ts';
@@ -20,41 +21,59 @@ import type { BeeRenderer } from './renderer.ts';
 import { PARAM, Pose, ROW } from './rig.ts';
 import { ACCUM_F, FINAL_F, MEADOW_F, STUDIO_SKY } from './shaders.ts';
 
-const KEY = new V3(-3.2, 6.2, 4.2);
-const RIM = new V3(5, 5.2, -5.5);
-const halton = (i: number, b: number) => {
-  let f = 1;
-  let r = 0;
-  while (i > 0) {
-    f /= b;
-    r += f * (i % b);
-    i = Math.floor(i / b);
-  }
-  return r;
-};
+/** Main light and the light from behind: position and colour. */
+const KEY_LIGHT = new V3(-3.2, 6.2, 4.2);
+const RIM_LIGHT = new V3(5, 5.2, -5.5);
+const KEY_COLOR = new Color(0xfff0d8).scale(3.3);
+const RIM_COLOR = new Color(0xffd089).scale(4.3);
+const SHADOW_SIZE = 2048;
+const NEAR = 1;
+const FAR = 60;
 const ORIGIN = new V3();
 
-/** Bulanık çayır 16:9 için çizilmiştir: başka oranlarda esnetilmez, sağ tarafı ağırlıklı kırpılır. */
+/** From clip space (-1..1) to texture space (0..1). */
+const CLIP_TO_TEXTURE = [0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0.5, 0.5, 0.5, 1];
+
+/** Number `index` (from 1) of the Halton sequence, which fills 0..1 evenly. */
+function halton(index: number, base: number): number {
+  let fraction = 1;
+  let result = 0;
+  for (let i = index; i > 0; i = Math.floor(i / base)) {
+    fraction /= base;
+    result += fraction * (i % base);
+  }
+  return result;
+}
+
+/**
+ * The blurred meadow is made for 16:9. With other proportions it is not stretched but cropped, mostly on the right.
+ */
 export function drawMeadow(p: Program, t: Target) {
-  const a = t.w / t.h;
-  const k = 16 / 9;
-  if (Math.abs(a - k) < 0.01) {
+  const aspect = t.w / t.h;
+  const madeFor = 16 / 9;
+  if (Math.abs(aspect - madeFor) < 0.01) {
     fullscreen(p, t);
     return;
   }
-  const w = a < k ? Math.round(t.h * k) : t.w;
-  const h = a < k ? t.h : Math.round(t.w / k);
+  const isNarrow = aspect < madeFor;
+  const width = isNarrow ? Math.round(t.h * madeFor) : t.w;
+  const height = isNarrow ? t.h : Math.round(t.w / madeFor);
   p.use();
-  bindTarget(t, -Math.round((w - t.w) * 0.74), -Math.round((h - t.h) * 0.5), w, h);
+  bindTarget(t, -Math.round((width - t.w) * 0.74), -Math.round((height - t.h) * 0.5), width, height);
   gl.disable(gl.DEPTH_TEST);
   gl.disable(gl.CULL_FACE);
   drawVerts(3);
 }
+
 export interface Shot {
+  /** point in the middle of the picture */
   target: V3;
   camera: V3;
+  /** vertical field of view in degrees */
   fov: number;
+  /** radius of the lens; larger: more blur */
   lens: number;
+  /** a point that is sharp */
   focus: V3;
 }
 export const HERO_SHOT: Shot = {
@@ -65,6 +84,24 @@ export const HERO_SHOT: Shot = {
   focus: new V3(-0.35, 0, 0.35),
 };
 
+/** Axes and dimensions of a shot. */
+interface View {
+  forward: V3;
+  right: V3;
+  up: V3;
+  /** half the height of the picture at distance 1 and in the focal plane */
+  halfHeight: number;
+  focalHalfHeight: number;
+}
+
+function viewOf({ target: middle, camera, fov, focus }: Shot): View {
+  const forward = middle.clone().sub(camera).normalize();
+  const right = new V3().crossVectors(forward, new V3(0, 1, 0)).normalize();
+  const up = new V3().crossVectors(right, forward);
+  const halfHeight = Math.tan((fov * Math.PI) / 360);
+  return { forward, right, up, halfHeight, focalHalfHeight: halfHeight * focus.clone().sub(camera).dot(forward) };
+}
+
 export class Portrait {
   W: number;
   H: number;
@@ -74,6 +111,7 @@ export class Portrait {
   lod = 0;
   species = 0;
   pose = new Pose();
+  private r: BeeRenderer;
   private env: EnvMap;
   private meadow: Program;
   private final: Program;
@@ -82,15 +120,16 @@ export class Portrait {
   private scene: Target;
   private sum: Target;
   private shadow: { fbo: WebGLFramebuffer; tex: WebGLTexture };
-  private r: BeeRenderer;
-  private lightVP: number[];
-  private lightTex: number[];
-  /** Pozu değiştirmek için: varsayılan orijinal asılı kalma. Kök matrisi döndürür. */
+  /** matrices of the main light: to clip space and to the shadow texture */
+  private lightClip: number[];
+  private lightTexture: number[];
+  /** Sets the pose and returns the matrix of the body; by default the hovering of the original scene. */
   poser: (t: number, cam: V3, pose: Pose, data: Float32Array, off: number) => ArrayLike<number> = (t, cam, pose) => {
     hoverBones(t, pose);
     return hoverMatrix(t, cam);
   };
   phase = hoverPhase;
+
   constructor(r: BeeRenderer, W: number, H: number, samples = 4) {
     this.r = r;
     this.W = W;
@@ -103,100 +142,63 @@ export class Portrait {
     this.back = target(W, H);
     this.scene = target(W, H, { depth: 'buffer', samples });
     this.sum = target(W, H, { fmt: caps.floatColor && caps.floatBlend ? gl.RGBA32F : gl.RGBA16F });
-    const t = gl.createTexture()!;
-    editTex(gl.TEXTURE_2D, t);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT32F, 2048, 2048);
-    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
-    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
-    const f = gl.createFramebuffer()!;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0);
-    gl.drawBuffers([gl.NONE]);
-    this.shadow = { fbo: f, tex: t };
-    this.lightVP = mul(ortho(-3, 3, 3, -3, 1, 16), lookMat(KEY, KEY.clone().scale(-1))) as number[];
-    this.lightTex = mul([0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0.5, 0.5, 0.5, 1], this.lightVP) as number[];
+    this.shadow = this.createShadow();
+    const lightView = lookMat(KEY_LIGHT, KEY_LIGHT.clone().scale(-1));
+    this.lightClip = mul(ortho(-3, 3, 3, -3, 1, 16), lightView) as number[];
+    this.lightTexture = mul(CLIP_TO_TEXTURE, this.lightClip) as number[];
     gl.disable(gl.BLEND);
     drawMeadow(this.meadow, this.back);
   }
-  private place(t: number, cam: V3, side = 1) {
-    const r = this.r;
-    const sp = r.species[this.species]!;
-    const d = r.data;
-    d.fill(0, 0, ROW.width * 4);
-    const root = this.poser(t, cam, this.pose, d, 0);
-    this.pose.solve(sp.sk, root, 1, d, 0);
-    const P = (ROW.params + PARAM.wing) * 4;
-    d[P] = this.phase(t);
-    d[P + 3] = 1;
+
+  private createShadow() {
+    const tex = texture(SHADOW_SIZE, SHADOW_SIZE, null, { fmt: gl.DEPTH_COMPONENT32F, filter: 'nearest' });
+    const fbo = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0);
+    gl.drawBuffers([gl.NONE]);
+    return { fbo, tex };
+  }
+
+  /** Calculates the pose at time t, seen from a camera position, and makes it the only animal of the renderer. */
+  private place(t: number, cam: V3) {
+    const { r } = this;
+    const { data } = r;
+    const species = r.species[this.species]!;
+    data.fill(0, 0, ROW.width * 4);
+    const root = this.poser(t, cam, this.pose, data, 0);
+    this.pose.solve(species.sk, root, 1, data, 0);
+    const wing = (ROW.params + PARAM.wing) * 4;
+    data[wing] = this.phase(t);
+    data[wing + 3] = 1;
     r.begin();
     r.submit({
       row: 0,
       sp: this.species,
       lod: this.lod,
-      hairs: Math.min(this.hairs, sp.hair?.count ?? 0),
+      hairs: Math.min(this.hairs, species.hair?.count ?? 0),
       hairW: this.hairW,
       wings: 1,
-      side,
+      side: 1,
       dist: 1,
       shadow: true,
     });
     r.upload();
   }
+
+  /**
+   * Draws the picture at time t with N samples. `shutter`: exposure time in seconds.
+   * Without `out` it goes to the canvas.
+   */
   draw(t: number, N: number, shutter: number, out: Target | null = null) {
-    const { W, H, shot, r } = this;
-    const kr = new Color(0xfff0d8).scale(3.3);
-    const rr = new Color(0xffd089).scale(4.3);
     this.place(t, ORIGIN);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadow.fbo);
-    gl.viewport(0, 0, 2048, 2048);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthMask(true);
-    gl.disable(gl.BLEND);
-    gl.clearDepth(1);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    r.drawDepth(this.lightVP);
+    this.drawShadow();
     bindTarget(this.sum);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    const D = shot.target.clone().sub(shot.camera).normalize();
-    const R = new V3().crossVectors(D, new V3(0, 1, 0)).normalize();
-    const U = new V3().crossVectors(R, D);
-    const th = Math.tan((shot.fov * Math.PI) / 360);
-    const hh = th * shot.focus.clone().sub(shot.camera).dot(D);
+    const view = viewOf(this.shot);
     for (let i = 0; i < N; i++) {
-      const rad = shot.lens * Math.sqrt(halton(i + 1, 2));
-      const an = TAU * halton(i + 1, 3);
-      const lx = rad * Math.cos(an);
-      const ly = rad * Math.sin(an);
-      const eye = shot.camera.clone().addScaled(R, lx).addScaled(U, ly);
-      const ox = ((-lx / hh) * H) / 2 + halton(i + 1, 5) - 0.5;
-      const oy = ((ly / hh) * H) / 2 + halton(i + 1, 7) - 0.5;
-      const top = th - (oy * 2 * th) / H;
-      const left = (-th * W) / H + (ox * 2 * th) / H;
-      this.place(t + ((i + 0.5) / N - 0.5) * shutter, eye);
-      const view = lookMat(ORIGIN, D);
-      const proj = frustum(left, left + (2 * th * W) / H, top, top - 2 * th, 1, 60);
-      frame.set('uView', view);
-      frame.set('uProj', proj);
-      frame.set('uVP', mul(proj, view));
-      frame.set('uShadow', mul(this.lightTex, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, eye.x, eye.y, eye.z, 1]));
-      frame.set('uCam', [eye.x, eye.y, eye.z, t]);
-      frame.set('uSunDir', KEY.clone().normalize().arr());
-      frame.set('uSunCol', kr.arr());
-      frame.set('uRimDir', RIM.clone().normalize().arr());
-      frame.set('uRimCol', rr.arr());
-      frame.upload();
-      bindTarget(this.scene);
-      gl.enable(gl.DEPTH_TEST);
-      gl.depthMask(true);
-      gl.disable(gl.BLEND);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      const u = { uGolden: this.shadow.tex, uEnv: this.env.tex, uEnvHive: this.env.tex };
-      r.drawBodies(u);
-      r.drawHairs(u);
-      r.drawWings(u);
-      resolveTarget(this.scene);
+      this.placeCamera(view, i, t, t + ((i + 0.5) / N - 0.5) * shutter);
+      this.drawScene();
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
       this.accum.set({ t: this.scene.tex, k: 1 / N });
@@ -206,6 +208,63 @@ export class Portrait {
     this.final.set({ a: this.sum.tex, b: this.back.tex });
     fullscreen(this.final, out);
   }
+
+  private drawShadow() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadow.fbo);
+    gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.clearDepth(1);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    this.r.drawDepth(this.lightClip);
+  }
+
+  /** Sets the camera to a point of the lens and places the animal at the time of this sample. */
+  private placeCamera(view: View, sample: number, time: number, sampleTime: number) {
+    const { W, H, shot } = this;
+    const { forward, right, up, halfHeight, focalHalfHeight } = view;
+    const radius = shot.lens * Math.sqrt(halton(sample + 1, 2));
+    const angle = TAU * halton(sample + 1, 3);
+    const lensX = radius * Math.cos(angle);
+    const lensY = radius * Math.sin(angle);
+    const eye = shot.camera.clone().addScaled(right, lensX).addScaled(up, lensY);
+    // Shift of the picture in pixels: the focal plane stays in place, plus a random part of a pixel for smooth edges.
+    const shiftX = ((-lensX / focalHalfHeight) * H) / 2 + halton(sample + 1, 5) - 0.5;
+    const shiftY = ((lensY / focalHalfHeight) * H) / 2 + halton(sample + 1, 7) - 0.5;
+    const top = halfHeight - (shiftY * 2 * halfHeight) / H;
+    const left = (-halfHeight * W) / H + (shiftX * 2 * halfHeight) / H;
+    this.place(sampleTime, eye);
+    const viewMatrix = lookMat(ORIGIN, forward);
+    const projection = frustum(left, left + (2 * halfHeight * W) / H, top, top - 2 * halfHeight, NEAR, FAR);
+    const fromCamera = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, eye.x, eye.y, eye.z, 1];
+    frame.set('uView', viewMatrix);
+    frame.set('uProj', projection);
+    frame.set('uVP', mul(projection, viewMatrix));
+    frame.set('uShadow', mul(this.lightTexture, fromCamera));
+    frame.set('uCam', [eye.x, eye.y, eye.z, time]);
+    frame.set('uSunDir', KEY_LIGHT.clone().normalize().arr());
+    frame.set('uSunCol', KEY_COLOR.arr());
+    frame.set('uRimDir', RIM_LIGHT.clone().normalize().arr());
+    frame.set('uRimCol', RIM_COLOR.arr());
+    frame.upload();
+  }
+
+  private drawScene() {
+    const { r } = this;
+    bindTarget(this.scene);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const uniforms = { uGolden: this.shadow.tex, uEnv: this.env.tex, uEnvHive: this.env.tex };
+    r.drawBodies(uniforms);
+    r.drawHairs(uniforms);
+    r.drawWings(uniforms);
+    resolveTarget(this.scene);
+  }
+
   free() {
     this.back.free();
     this.scene.free();

@@ -1,10 +1,7 @@
-// Oyunun kare hattı: gölge kademeleri → HDR sahne (MSAA) → alan derinliği → bloom → renk.
-
-import { TONE } from '../bee/shaders.ts';
+// The steps of a frame: shadow cascades, HDR scene (MSAA), depth of field, bloom, light shafts, final colours.
 import type { Atmosphere } from '../world/sky.ts';
 import {
   bindTarget,
-  canvas,
   editTex,
   FULL,
   frame,
@@ -16,114 +13,80 @@ import {
   target,
   texture,
 } from './gl.ts';
-import { clamp, invert, lookMat, type Mat4, mul, ortho, perspective, V3 } from './math.ts';
+import { clamp, lookMat, type Mat4, mul, ortho, V3 } from './math.ts';
+import type { Camera } from './pipeline/camera.ts';
+import * as shaders from './pipeline/shaders.ts';
 import type { Quality } from './quality.ts';
 
-export class Camera {
-  pos = new V3();
-  fwd = new V3(0, 0, -1);
-  up = new V3(0, 1, 0);
-  fov = 0.95;
-  near = 0.08;
-  far = 5200;
-  aspect = 1;
-  focus = 5; /** diyafram: 0 kapalı */
-  aperture = 1;
-  view: Mat4 = [];
-  proj: Mat4 = [];
-  vp: Mat4 = [];
-  private pl = new Float32Array(24);
-  update() {
-    this.view = lookMat(new V3(), this.fwd, this.up);
-    this.proj = perspective(this.fov, this.aspect, this.near, this.far);
-    this.vp = mul(this.proj, this.view);
-    const m = this.vp;
-    const p = this.pl;
-    for (let i = 0; i < 6; i++) {
-      const s = i & 1 ? -1 : 1;
-      const r = i >> 1;
-      const a = [0, 1, 2, 3].map((k) => m[k * 4 + 3]! + s * m[k * 4 + r]!);
-      const l = 1 / Math.hypot(a[0]!, a[1]!, a[2]!);
-      for (let k = 0; k < 4; k++) p[i * 4 + k] = a[k]! * l;
-    }
-  }
-  /** Kamera göreli küre görünür mü? */
-  sees(x: number, y: number, z: number, r: number) {
-    const p = this.pl;
-    for (let i = 0; i < 24; i += 4) if (p[i]! * x + p[i + 1]! * y + p[i + 2]! * z + p[i + 3]! < -r) return false;
-    return true;
-  }
-  seesWorld(x: number, y: number, z: number, r: number) {
-    return this.sees(x - this.pos.x, y - this.pos.y, z - this.pos.z, r);
-  }
-  /** Ekran koordinatından (u: 0..1) dünya yönüne 3x3 matris. */
-  rays(): number[] {
-    const t = Math.tan(this.fov / 2);
-    const v = this.view;
-    const ax = t * this.aspect;
-    return [v[0]! * ax, v[4]! * ax, v[8]! * ax, v[1]! * t, v[5]! * t, v[9]! * t, -v[2]!, -v[6]!, -v[10]!];
-  }
-  /** Dünya noktasını piksele izdüşürür; arkadaysa null. */
-  project(x: number, y: number, z: number, w: number, h: number): [number, number, number] | null {
-    const m = this.vp;
-    const a = x - this.pos.x;
-    const b = y - this.pos.y;
-    const c = z - this.pos.z;
-    const W = m[3]! * a + m[7]! * b + m[11]! * c + m[15]!;
-    if (W <= 0.01) return null;
-    return [
-      (((m[0]! * a + m[4]! * b + m[8]! * c + m[12]!) / W) * 0.5 + 0.5) * w,
-      (0.5 - ((m[1]! * a + m[5]! * b + m[9]! * c + m[13]!) / W) * 0.5) * h,
-      W,
-    ];
-  }
-}
+export { Camera } from './pipeline/camera.ts';
 
-const DOWN_F = `in vec2 u;layout(location=0)out vec4 o;uniform sampler2D uC,uD;uniform vec4 uP;/* odak, güç, yakın, uzak */uniform vec2 uPx;
-float lin(float z){return 2.*uP.z*uP.w/(uP.w+uP.z-(z*2.-1.)*(uP.w-uP.z));}
-float coc(float d){return clamp((d-uP.x)/d*uP.y,-1.,1.);}
-void main(){vec3 c=vec3(0.);float m=0.,wS=0.;for(int i=0;i<4;i++){vec2 q=u+(vec2(i&1,i>>1)-.5)*uPx;vec3 s=min(texture(uC,q).rgb,vec3(14.));float k=coc(lin(texture(uD,q).r));float w=1./(1.+max(s.r,max(s.g,s.b))*.4);c+=s*w;wS+=w;m=abs(k)>abs(m)?k:m;}o=vec4(c/wS,m);}`;
-const BOKEH_F = `in vec2 u;out vec4 o;uniform sampler2D uC;uniform vec2 uPx;uniform float uR;uniform int uN;
-void main(){vec4 c=texture(uC,u);float own=c.a;vec3 s=c.rgb;float t=1.;float fg=0.;const float G=2.39996323;float seed=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)*.9;
- for(int i=1;i<=uN;i++){float r=sqrt(float(i)/float(uN)),a=float(i)*G+seed;vec4 q=texture(uC,u+vec2(cos(a),sin(a))*r*uR*uPx);float k=abs(q.a);
-  /* arka plan odaktaki nesnenin üstüne taşmaz, ön plan taşar */ float lim=q.a>0.?min(k,max(own,0.)+.02):k;float w=smoothstep(r-.12,r+.02,lim);w*=1.+2.2*smoothstep(1.2,5.,dot(q.rgb,vec3(.3,.5,.2)));s+=q.rgb*w;t+=w;if(q.a<0.)fg+=w;}
- o=vec4(s/t,max(smoothstep(.06,.24,abs(own)),clamp(fg/float(uN)*3.2,0.,1.)));}`;
-const COMP_F = `in vec2 u;out vec4 o;uniform sampler2D uC,uDof;void main(){vec4 d=texture(uDof,u);o=vec4(mix(texture(uC,u).rgb,d.rgb,d.a),1.);}`;
-const BLOOM_D = `in vec2 u;out vec4 o;uniform sampler2D t;uniform vec2 uPx;uniform float uFirst;vec3 g(vec2 q){vec3 c=texture(t,q).rgb;return uFirst>.5?min(c,vec3(12.))*smoothstep(.75,2.2,max(c.r,max(c.g,c.b))):c;}
-void main(){vec3 c=g(u)*4.;c+=g(u+uPx*vec2(-1.,-1.))+g(u+uPx*vec2(1.,-1.))+g(u+uPx*vec2(-1.,1.))+g(u+uPx*vec2(1.,1.));o=vec4(c/8.,1.);}`;
-const BLOOM_U = `in vec2 u;out vec4 o;uniform sampler2D t;uniform vec2 uPx;void main(){vec3 c=texture(t,u).rgb*4.;c+=(texture(t,u+uPx*vec2(-1.,0.)).rgb+texture(t,u+uPx*vec2(1.,0.)).rgb+texture(t,u+uPx*vec2(0.,-1.)).rgb+texture(t,u+uPx*vec2(0.,1.)).rgb)*2.;c+=texture(t,u+uPx).rgb+texture(t,u-uPx).rgb+texture(t,u+uPx*vec2(1.,-1.)).rgb+texture(t,u+uPx*vec2(-1.,1.)).rgb;o=vec4(c/16.,1.);}`;
-const SHAFT_F = `in vec2 u;out vec4 o;uniform sampler2D uD;uniform vec3 uSunUv;uniform float uAsp;void main(){vec2 d=(uSunUv.xy-u)/22.;vec2 q=u;float s=0.,w=1.;float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);q+=d*j;for(int i=0;i<22;i++){float z=texture(uD,q).r;s+=step(.99999,z)*w;w*=.94;q+=d;}vec2 k=(u-uSunUv.xy)*vec2(uAsp,1.);o=vec4(vec3(s/13.)*exp(-dot(k,k)*1.6)*uSunUv.z,1.);}`;
-const FINAL_F = `in vec2 u;out vec4 o;uniform sampler2D uC,uBloom,uShaft;uniform vec4 uK;/* -, bloom, shaft, exposure */uniform vec3 uShaftCol,uTint;uniform vec4 uFx;/* arı görüşü, acı, doygunluk, zaman */uniform vec4 uHit;/* darbenin geldiği yön (ekran), gücü, düşük can nabzı */uniform vec2 uVig;/* karartma, en-boy */${TONE}
-/** Petek gözünün merkezi: ağır darbede görüş, bileşik gözün gözlerine ayrılır. */
-vec2 facet(vec2 p){const vec2 s=vec2(1.,1.7320508);vec4 h=floor(vec4(p,p-vec2(.5,1.))/s.xyxy)+.5,d=vec4(p-h.xy*s,p-(h.zw+.5)*s);return dot(d.xy,d.xy)<dot(d.zw,d.zw)?h.xy*s:(h.zw+.5)*s;}
-float hexE(vec2 p){p=abs(p);return max(dot(p,vec2(.5,.8660254)),p.x);}
-void main(){vec2 v=u-.5,q=u;vec3 c;float dl=dot(v,v),fk=0.,cell=0.;
- if(uHit.z+uHit.w>0.){vec2 as=vec2(uVig.y,1.);vec2 n=normalize(v*as+1e-5);float rim=smoothstep(.10,.46,dl),side=smoothstep(-.15,.95,dot(n,uHit.xy));fk=clamp(rim*(uHit.z*(.25+1.2*side)+uHit.w*.75),0.,1.);vec2 g=u*as*15.,f=facet(g);cell=smoothstep(.40,.5,hexE(g-f));q=mix(u,f/15./as,fk*.8);q-=uHit.xy/as*uHit.z*.010*(1.-dl*2.);}
- if(uFx.y>0.){vec2 e=v*uFx.y*.014+uHit.xy*uHit.z*.004;c=vec3(texture(uC,q+e).r,texture(uC,q).g,texture(uC,q-e).b);}else c=texture(uC,q).rgb;c*=1.-fk*cell*.75;
- c+=texture(uBloom,u).rgb*uK.y;c+=uShaftCol*texture(uShaft,u).r*uK.z;c*=uK.w*uTint;
- if(uFx.x>0.){/* arı üçrenkli görüşü: morötesi→mavi, mavi→yeşil, yeşil→kırmızı */float l=dot(c,vec3(.2,.7,.1));vec3 b=vec3(c.g*1.05+c.b*.1,c.b*.95+c.g*.25,c.b*.75+c.r*.12+l*.1);c=mix(c,b*vec3(.92,1.02,1.32),uFx.x*.82);}
- c=aces(c*1.05);float l=dot(c,vec3(.25,.65,.1));c=mix(vec3(l),c,uFx.z);c*=1.-uVig.x*dl*1.5;c=mix(c,vec3(.45,.02,.0)*l*1.6,uFx.y*smoothstep(.12,.62,dl*2.)*.75);c+=fk*(1.-cell)*vec3(.30,.045,.012)*(.35+l);c=srgb(clamp(c,0.,1.));c+=(grain(gl_FragCoord.xy+fract(uFx.w)*61.)-.5)/170.;o=vec4(c,1.);}`;
+// ---- shadow ----
+
+/** Room for objects between the sun and the area that a cascade covers. */
+const SHADOW_DEPTH_MARGIN = 220;
+/** With a single cascade the middle one is used, a little smaller. */
+const SINGLE_CASCADE_INDEX = 1;
+const SINGLE_CASCADE_SCALE = 0.7;
+/** The outer cascades are moved forward, where the camera looks. */
+const CASCADE_FORWARD_SHARE = 0.55;
+
+// ---- fog and light ----
+
+const FOG_HEIGHT_FALLOFF = 0.012;
+const FOG_BASE_HEIGHT = 30;
+const FOG_MAX = 0.97;
+/** An eye outside sees the inside of the hive dark; this is what remains of its light. */
+const HIVE_LIGHT_FROM_OUTSIDE = 0.26;
+/** Strength of the rim light on bees inside the hive. */
+const HIVE_RIM_LIGHT = 0.42;
+/** Clock of the shaders: starts again every hour, so that it stays exact. */
+const SHADER_CLOCK_PERIOD_SECONDS = 3600;
+
+// ---- effects ----
+
+/** Largest radius of the blur as a share of the picture height. */
+const BOKEH_RADIUS = 0.0135;
+const BLOOM_LEVELS = 5;
+const BLOOM_STRENGTH = 0.055;
+const SHAFT_STRENGTH = 0.09;
+const MIN_SHAFT = 0.01;
+/** Distance of the point that stands for the sun when it is projected. */
+const SUN_DISTANCE = 1000;
 
 const NONE: [number, number, number, number] = [0, 0, 0, 0];
+
+/** Draws the contents of the scene; the pipeline calls the parts at the right time. */
 export interface SceneDraw {
   shadow(lightVP: Mat4, cascade: number, center: V3, radius: number): void;
   opaque(): void;
   background(): void;
   transparent(): void;
 }
+
+/** Effects of the state of the player on the picture. */
 export interface PostFx {
+  /** colours as a bee sees them, 0..1 */
   vision: number;
   hurt: number;
+  /** saturation */
   sat: number;
   vignette: number;
   tint: [number, number, number];
+  /** 1: the camera is inside the hive */
   interior: number;
-  bloom: number /** oyuncunun parlaklık ayarı */;
-  light?: number /** darbenin ekrandaki yönü ve gücü, düşük can nabzı */;
-  hit?: [number, number, number, number] /** görev bölgesi: dünya konumu, yarıçap; renk, güç */;
+  bloom: number;
+  /** brightness setting of the player */
+  light?: number;
+  /** direction of a hit on the screen (x, y), its strength, heartbeat at low health */
+  hit?: [number, number, number, number];
+  /** area of the task: position in the world and radius */
   goal?: [number, number, number, number];
+  /** colour and strength of its highlight */
   goalC?: [number, number, number, number];
 }
+
+const half = (pixels: number) => Math.max(1, pixels >> 1);
+const pixelSize = (t: Target) => [1 / t.w, 1 / t.h];
 
 export class Pipeline {
   hdr!: Target;
@@ -131,251 +94,323 @@ export class Pipeline {
   h = 0;
   q: Quality;
   shadowTex!: WebGLTexture;
-  private shadowFbo!: WebGLFramebuffer;
+  /** radius that each cascade covers */
   radii = [4.5, 34, 260];
-  private half: Target | null = null;
-  private dofT: Target | null = null;
-  private comp: Target | null = null;
-  private compFbo: WebGLFramebuffer | null = null;
-  private bloom: Target[] = [];
-  private shaftT: Target | null = null;
-  private pDown = new Program('dof-down', FULL, DOWN_F);
-  private pBokeh = new Program('bokeh', FULL, BOKEH_F);
-  private pComp = new Program('dof-comp', FULL, COMP_F);
-  private pBD = new Program('bloom-d', FULL, BLOOM_D);
-  private pBU = new Program('bloom-u', FULL, BLOOM_U);
-  private pShaft = new Program('shaft', FULL, SHAFT_F);
-  private pFinal = new Program('final', FULL, FINAL_F);
-  private black = texture(1, 1, new Uint8Array([0, 0, 0, 255]));
-  private anchors = [new V3(), new V3(), new V3()];
   lightMats: Mat4[] = [[], [], []];
+  private shadowFramebuffer!: WebGLFramebuffer;
+  private cascadeCenters = [new V3(), new V3(), new V3()];
+
+  /** Halved scene with the circle of confusion; also the source of the bloom. */
+  private halfScene: Target | null = null;
+  private blurredScene: Target | null = null;
+  /** Scene with depth of field. Transparent objects are drawn on top, with the depth of the scene. */
+  private composite: Target | null = null;
+  private compositeFramebuffer: WebGLFramebuffer | null = null;
+  private bloomLevels: Target[] = [];
+  private shafts: Target | null = null;
+
+  private downsampleProgram = new Program('dof-down', FULL, shaders.DOF_DOWNSAMPLE);
+  private bokehProgram = new Program('bokeh', FULL, shaders.DOF_BOKEH);
+  private compositeProgram = new Program('dof-comp', FULL, shaders.DOF_COMPOSITE);
+  private bloomDownProgram = new Program('bloom-d', FULL, shaders.BLOOM_DOWN);
+  private bloomUpProgram = new Program('bloom-u', FULL, shaders.BLOOM_UP);
+  private shaftProgram = new Program('shaft', FULL, shaders.LIGHT_SHAFTS);
+  private finalProgram = new Program('final', FULL, shaders.FINAL);
+  private black = texture(1, 1, new Uint8Array([0, 0, 0, 255]));
+
   constructor(q: Quality) {
     this.q = q;
-    this.makeShadow();
+    this.createShadowMap();
   }
-  private makeShadow() {
-    const n = this.q.cascades;
-    const s = this.q.shadow;
+
+  private createShadowMap() {
+    const { cascades, shadow: size } = this.q;
     if (this.shadowTex) {
       gl.deleteTexture(this.shadowTex);
-      gl.deleteFramebuffer(this.shadowFbo);
+      gl.deleteFramebuffer(this.shadowFramebuffer);
     }
-    const t = gl.createTexture()!;
-    editTex(gl.TEXTURE_2D, t);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, s * n, s);
+    this.shadowTex = gl.createTexture()!;
+    editTex(gl.TEXTURE_2D, this.shadowTex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size * cascades, size);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
-    const f = gl.createFramebuffer()!;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0);
+    this.shadowFramebuffer = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFramebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadowTex, 0);
     gl.drawBuffers([gl.NONE]);
-    this.shadowTex = t;
-    this.shadowFbo = f;
   }
+
+  /** Takes effect with the next `resize`. */
   setQuality(q: Quality) {
     this.q = q;
-    this.makeShadow();
+    this.createShadowMap();
     this.w = 0;
   }
-  resize(w: number, h: number) {
-    w = Math.max(2, w | 0);
-    h = Math.max(2, h | 0);
+
+  /** Creates the render targets again if the size of the picture has changed. */
+  resize(width: number, height: number) {
+    const w = Math.max(2, width | 0);
+    const h = Math.max(2, height | 0);
     if (w === this.w && h === this.h) return;
     this.w = w;
     this.h = h;
-    this.hdr?.free();
-    this.half?.free();
-    this.dofT?.free();
-    this.comp?.free();
-    if (this.compFbo) {
-      gl.deleteFramebuffer(this.compFbo);
-      this.compFbo = null;
-    }
-    this.shaftT?.free();
-    this.bloom.forEach((b) => b.free());
+    this.freeTargets();
     this.hdr = target(w, h, { samples: this.q.msaa, depth: 'texture', filter: 'linear' });
-    const hw = Math.max(1, w >> 1);
-    const hh = Math.max(1, h >> 1);
-    this.half = target(hw, hh, { filter: 'linear' });
-    this.dofT = this.q.dof ? target(hw, hh, { filter: 'linear' }) : null;
-    this.shaftT = target(Math.max(1, w >> 2), Math.max(1, h >> 2), { fmt: gl.R16F, filter: 'linear' });
-    this.comp = null;
-    if (this.q.dof) {
-      this.comp = target(w, h, { filter: 'linear' });
-      this.compFbo = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.compFbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.comp.tex, 0);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.hdr.depth!, 0);
-    }
-    this.bloom = [];
-    let bw = hw;
-    let bh = hh;
-    for (let i = 0; i < 5; i++) {
-      bw = Math.max(1, bw >> 1);
-      bh = Math.max(1, bh >> 1);
-      this.bloom.push(target(bw, bh, { fmt: gl.R11F_G11F_B10F, filter: 'linear' }));
+    this.halfScene = target(half(w), half(h), { filter: 'linear' });
+    this.blurredScene = this.q.dof ? target(half(w), half(h), { filter: 'linear' }) : null;
+    this.shafts = target(Math.max(1, w >> 2), Math.max(1, h >> 2), { fmt: gl.R16F, filter: 'linear' });
+    this.composite = null;
+    if (this.q.dof) this.createComposite(w, h);
+    this.bloomLevels = [];
+    let bloomWidth = half(w);
+    let bloomHeight = half(h);
+    for (let i = 0; i < BLOOM_LEVELS; i++) {
+      bloomWidth = half(bloomWidth);
+      bloomHeight = half(bloomHeight);
+      this.bloomLevels.push(target(bloomWidth, bloomHeight, { fmt: gl.R11F_G11F_B10F, filter: 'linear' }));
     }
   }
+
+  private freeTargets() {
+    this.hdr?.free();
+    this.halfScene?.free();
+    this.blurredScene?.free();
+    this.composite?.free();
+    if (this.compositeFramebuffer) {
+      gl.deleteFramebuffer(this.compositeFramebuffer);
+      this.compositeFramebuffer = null;
+    }
+    this.shafts?.free();
+    for (const level of this.bloomLevels) level.free();
+  }
+
+  private createComposite(w: number, h: number) {
+    this.composite = target(w, h, { filter: 'linear' });
+    this.compositeFramebuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.compositeFramebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.composite.tex, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.hdr.depth!, 0);
+  }
+
   render(
     cam: Camera,
-    at: Atmosphere,
+    atmosphere: Atmosphere,
     focus: V3,
     time: number,
     wind: [number, number, number, number],
-    sc: SceneDraw,
+    scene: SceneDraw,
     fx: PostFx,
-    wet = 0,
+    wetness = 0,
   ) {
     cam.aspect = this.w / this.h;
     cam.update();
-    const expo = at.exposure * (fx.light ?? 1);
-    const n = this.q.cascades;
-    const size = this.q.shadow;
-    const L = at.light;
-    const split = [0, 0, 0, n];
-    // ---- gölge kademeleri: odak çevresinde, teksele oturtulmuş küreler ----
-    const right = new V3().crossVectors(new V3(0, 1, 0), L).normalize();
-    const up = new V3().crossVectors(L, right);
-    const outside = fx.interior < 0.999;
-    for (let i = 0; i < n; i++) {
-      const R = this.radii[n === 1 ? 1 : i]! * (n === 1 ? 0.7 : 1);
-      const tex = (2 * R) / size;
-      const c = focus.clone().addScaled(cam.fwd, i ? R * 0.55 : 0);
-      const a = Math.round(c.dot(right) / tex) * tex;
-      const b = Math.round(c.dot(up) / tex) * tex;
-      const d = c.dot(L);
-      split[i] = tex;
-      const center = right.clone().scale(a).addScaled(up, b).addScaled(L, d);
-      this.anchors[i]!.copy(center);
-      const depth = R * 2 + 220;
+    const exposure = atmosphere.exposure * (fx.light ?? 1);
+    const isOutside = fx.interior < 0.999;
+    const texelSizes = this.placeCascades(cam, atmosphere.light, focus);
+    this.uploadFrame(cam, atmosphere, time, wind, fx, wetness, exposure, texelSizes);
+    if (isOutside) this.drawShadows(scene);
+
+    const hasDepthOfField = this.composite !== null && cam.aperture > 0;
+    this.drawScene(scene, hasDepthOfField);
+    gl.disable(gl.BLEND);
+    this.downsample(cam, hasDepthOfField ? cam.aperture : 0);
+    if (hasDepthOfField) this.applyDepthOfField(scene);
+    if (this.q.bloom) this.drawBloom();
+    const shaftStrength = isOutside ? this.drawShafts(cam, atmosphere, fx.interior) : 0;
+
+    this.finalProgram.set({
+      uC: hasDepthOfField ? this.composite!.tex : this.hdr.tex,
+      uBloom: this.q.bloom ? this.bloomLevels[0]!.tex : this.black,
+      uShaft: shaftStrength ? this.shafts!.tex : this.black,
+      uK: [0, BLOOM_STRENGTH * fx.bloom, shaftStrength * SHAFT_STRENGTH, exposure],
+      uShaftCol: atmosphere.sunCol,
+      uTint: fx.tint,
+      uFx: [fx.vision, fx.hurt, fx.sat, time],
+      uHit: fx.hit ?? NONE,
+      uVig: [fx.vignette, this.w / this.h],
+    });
+    fullscreen(this.finalProgram, null);
+  }
+
+  /** Radius that is drawn into cascade i. */
+  private cascadeRadius(i: number): number {
+    return this.radii[this.q.cascades === 1 ? SINGLE_CASCADE_INDEX : i]!;
+  }
+
+  /**
+   * Places the cascades around the focus. Their centres snap to whole texels, so that shadows do not shimmer when
+   * the camera moves. Returns the value of uSplit: the size of a texel for each cascade, and their number.
+   */
+  private placeCascades(cam: Camera, light: V3, focus: V3): number[] {
+    const count = this.q.cascades;
+    const texelSizes = [0, 0, 0, count];
+    const right = new V3().crossVectors(new V3(0, 1, 0), light).normalize();
+    const up = new V3().crossVectors(light, right);
+    for (let i = 0; i < count; i++) {
+      const radius = this.cascadeRadius(i) * (count === 1 ? SINGLE_CASCADE_SCALE : 1);
+      const texel = (2 * radius) / this.q.shadow;
+      const wanted = focus.clone().addScaled(cam.fwd, i ? radius * CASCADE_FORWARD_SHARE : 0);
+      const alongRight = Math.round(wanted.dot(right) / texel) * texel;
+      const alongUp = Math.round(wanted.dot(up) / texel) * texel;
+      const alongLight = wanted.dot(light);
+      texelSizes[i] = texel;
+      const center = right.clone().scale(alongRight).addScaled(up, alongUp).addScaled(light, alongLight);
+      this.cascadeCenters[i]!.copy(center);
+      const depth = radius * 2 + SHADOW_DEPTH_MARGIN;
       const eye = center
         .clone()
         .sub(cam.pos)
-        .addScaled(L, depth * 0.5);
-      const m = mul(ortho(-R, R, R, -R, 0, depth), lookMat(eye, L.clone().scale(-1), up));
-      this.lightMats[i] = m;
-      frame.set('uShadow', mul([0.5 / n, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, (i + 0.5) / n, 0.5, 0.5, 1], m), i * 16);
+        .addScaled(light, depth * 0.5);
+      const lightMatrix = mul(
+        ortho(-radius, radius, radius, -radius, 0, depth),
+        lookMat(eye, light.clone().scale(-1), up),
+      );
+      this.lightMats[i] = lightMatrix;
+      // from clip space to the part of the atlas that belongs to this cascade
+      const toAtlas = [0.5 / count, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, (i + 0.5) / count, 0.5, 0.5, 1];
+      frame.set('uShadow', mul(toAtlas, lightMatrix), i * 16);
     }
-    const rim = new V3(-L.x, 0, -L.z)
+    return texelSizes;
+  }
+
+  private uploadFrame(
+    cam: Camera,
+    atmosphere: Atmosphere,
+    time: number,
+    wind: number[],
+    fx: PostFx,
+    wetness: number,
+    exposure: number,
+    texelSizes: number[],
+  ) {
+    const { light } = atmosphere;
+    // a second light from behind, opposite to the sun, that lines the edges of the bees
+    const rim = new V3(-light.x, 0, -light.z)
       .normalize()
       .addScaled(cam.fwd, 0.9)
       .add(new V3(0, 0.72, 0))
       .normalize();
+    const hiveLight = HIVE_LIGHT_FROM_OUTSIDE + 0.74 * fx.interior;
     frame.set('uView', cam.view);
     frame.set('uProj', cam.proj);
     frame.set('uVP', cam.vp);
-    frame.set('uCam', [cam.pos.x, cam.pos.y, cam.pos.z, time % 3600]);
-    frame.set('uSunDir', [L.x, L.y, L.z, at.night]);
-    frame.set('uSunCol', [...at.sunCol, at.sky[3]!]);
+    frame.set('uCam', [cam.pos.x, cam.pos.y, cam.pos.z, time % SHADER_CLOCK_PERIOD_SECONDS]);
+    frame.set('uSunDir', [light.x, light.y, light.z, atmosphere.night]);
+    frame.set('uSunCol', [...atmosphere.sunCol, atmosphere.sky[3]!]);
     frame.set('uRimDir', [rim.x, rim.y, rim.z, 0]);
-    frame.set('uRimCol', [...at.rimCol, 0]);
-    frame.set('uFogCol', [...at.fog, 0]);
-    frame.set('uFogP', [at.fogDensity, 0.012, 30, 0.97]);
+    frame.set('uRimCol', [...atmosphere.rimCol, 0]);
+    frame.set('uFogCol', [...atmosphere.fog, 0]);
+    frame.set('uFogP', [atmosphere.fogDensity, FOG_HEIGHT_FALLOFF, FOG_BASE_HEIGHT, FOG_MAX]);
     frame.set('uWind', wind);
-    frame.set('uMisc', [fx.vision, wet, 0.42, 1 / size]);
-    frame.set('uSplit', split);
-    frame.set('uAmb', [...at.amb, 0]);
-    frame.set('uEnvK', [at.envK, 0.26 + 0.74 * fx.interior, expo, 0]);
+    frame.set('uMisc', [fx.vision, wetness, HIVE_RIM_LIGHT, 1 / this.q.shadow]);
+    frame.set('uSplit', texelSizes);
+    frame.set('uAmb', [...atmosphere.amb, 0]);
+    frame.set('uEnvK', [atmosphere.envK, hiveLight, exposure, 0]);
     frame.set('uGoal', fx.goal ?? NONE);
-    frame.set('uGoalC', fx.goalC ?? NONE); /* dışarıdaki göz kovanın içini karanlık görür */
+    frame.set('uGoalC', fx.goalC ?? NONE);
     frame.upload();
-    if (outside) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFbo);
-      gl.viewport(0, 0, size * n, size);
-      gl.enable(gl.DEPTH_TEST);
-      gl.depthMask(true);
-      gl.disable(gl.BLEND);
-      gl.clearDepth(1);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.enable(gl.POLYGON_OFFSET_FILL);
-      gl.polygonOffset(1.6, 3);
-      for (let i = 0; i < n; i++) {
-        gl.viewport(i * size, 0, size, size);
-        sc.shadow(this.lightMats[i]!, i, this.anchors[i]!, this.radii[n === 1 ? 1 : i]!);
-      }
-      gl.disable(gl.POLYGON_OFFSET_FILL);
+  }
+
+  private drawShadows(scene: SceneDraw) {
+    const { cascades, shadow: size } = this.q;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFramebuffer);
+    gl.viewport(0, 0, size * cascades, size);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.clearDepth(1);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(1.6, 3);
+    for (let i = 0; i < cascades; i++) {
+      gl.viewport(i * size, 0, size, size);
+      scene.shadow(this.lightMats[i]!, i, this.cascadeCenters[i]!, this.cascadeRadius(i));
     }
-    // ---- sahne ----
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+  }
+
+  private drawScene(scene: SceneDraw, hasDepthOfField: boolean) {
     bindTarget(this.hdr);
     gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const dof = this.comp && cam.aperture > 0;
-    sc.opaque();
-    sc.background();
-    if (!dof) sc.transparent();
+    scene.opaque();
+    scene.background();
+    if (!hasDepthOfField) scene.transparent();
     resolveTarget(this.hdr);
-    // ---- son işlem ----
-    gl.disable(gl.BLEND);
-    this.pDown.set({
+  }
+
+  private downsample(cam: Camera, aperture: number) {
+    this.downsampleProgram.set({
       uC: this.hdr.tex,
       uD: this.hdr.depth!,
-      uP: [cam.focus, dof ? cam.aperture : 0, cam.near, cam.far],
+      uP: [cam.focus, aperture, cam.near, cam.far],
       uPx: [1 / this.w, 1 / this.h],
     });
-    fullscreen(this.pDown, this.half);
-    if (dof) {
-      this.pBokeh.set({
-        uC: this.half!.tex,
-        uPx: [1 / this.half!.w, 1 / this.half!.h],
-        uR: this.h * 0.0135,
-        uN: this.q.dof === 2 ? 40 : 18,
-      });
-      fullscreen(this.pBokeh, this.dofT);
-      this.pComp.set({ uC: this.hdr.tex, uDof: this.dofT!.tex });
-      fullscreen(this.pComp, this.comp); /* saydamlar bulanıklıktan sonra: kanatlar arka planla birlikte bulanmaz */
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.compFbo);
-      gl.viewport(0, 0, this.w, this.h);
-      gl.enable(gl.DEPTH_TEST);
-      sc.transparent();
-      gl.disable(gl.BLEND);
-      gl.depthMask(true);
-    }
-    if (this.q.bloom) {
-      let src = this.half!;
-      this.bloom.forEach((b, i) => {
-        this.pBD.set({ t: src.tex, uPx: [1 / src.w, 1 / src.h], uFirst: i ? 0 : 1 });
-        fullscreen(this.pBD, b);
-        src = b;
-      });
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE);
-      for (let i = this.bloom.length - 1; i > 0; i--) {
-        const s = this.bloom[i]!;
-        this.pBU.set({ t: s.tex, uPx: [1 / s.w, 1 / s.h] });
-        fullscreen(this.pBU, this.bloom[i - 1]!);
-      }
-      gl.disable(gl.BLEND);
-    }
-    const sp = cam.project(cam.pos.x + at.sun.x * 1000, cam.pos.y + at.sun.y * 1000, cam.pos.z + at.sun.z * 1000, 1, 1);
-    let shaft = 0;
-    if (sp && outside && this.q.dof && at.night < 0.5) {
-      const e = Math.max(Math.abs(sp[0] - 0.5), Math.abs(sp[1] - 0.5));
-      shaft = clamp(1.6 - e * 1.6) * (1 - fx.interior);
-      if (shaft > 0.01) {
-        this.pShaft.set({ uD: this.hdr.depth!, uSunUv: [sp[0], 1 - sp[1], 1], uAsp: cam.aspect });
-        fullscreen(this.pShaft, this.shaftT);
-      } else shaft = 0;
-    }
-    this.pFinal.set({
-      uC: dof ? this.comp!.tex : this.hdr.tex,
-      uBloom: this.q.bloom ? this.bloom[0]!.tex : this.black,
-      uShaft: shaft ? this.shaftT!.tex : this.black,
-      uK: [0, 0.055 * fx.bloom, shaft * 0.09, expo],
-      uShaftCol: at.sunCol,
-      uTint: fx.tint,
-      uFx: [fx.vision, fx.hurt, fx.sat, time],
-      uHit: fx.hit ?? NONE,
-      uVig: [fx.vignette, this.w / this.h],
+    fullscreen(this.downsampleProgram, this.halfScene);
+  }
+
+  private applyDepthOfField(scene: SceneDraw) {
+    this.bokehProgram.set({
+      uC: this.halfScene!.tex,
+      uPx: pixelSize(this.halfScene!),
+      uR: this.h * BOKEH_RADIUS,
+      uN: this.q.dof === 2 ? 40 : 18,
     });
-    fullscreen(this.pFinal, null);
-    void canvas;
-    void invert;
+    fullscreen(this.bokehProgram, this.blurredScene);
+    this.compositeProgram.set({ uC: this.hdr.tex, uDof: this.blurredScene!.tex });
+    fullscreen(this.compositeProgram, this.composite);
+    // Transparent objects come after the blur: wings do not get blurred together with the background.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.compositeFramebuffer);
+    gl.viewport(0, 0, this.w, this.h);
+    gl.enable(gl.DEPTH_TEST);
+    scene.transparent();
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+  }
+
+  /** Shrinks the bright parts step by step, then adds every level to the next larger one. */
+  private drawBloom() {
+    const levels = this.bloomLevels;
+    let source = this.halfScene!;
+    for (let i = 0; i < levels.length; i++) {
+      this.bloomDownProgram.set({ t: source.tex, uPx: pixelSize(source), uFirst: i ? 0 : 1 });
+      fullscreen(this.bloomDownProgram, levels[i]!);
+      source = levels[i]!;
+    }
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    for (let i = levels.length - 1; i > 0; i--) {
+      const smaller = levels[i]!;
+      this.bloomUpProgram.set({ t: smaller.tex, uPx: pixelSize(smaller) });
+      fullscreen(this.bloomUpProgram, levels[i - 1]!);
+    }
+    gl.disable(gl.BLEND);
+  }
+
+  /** Draws light shafts if the sun is near the view by day. Returns their strength, 0 if there are none. */
+  private drawShafts(cam: Camera, atmosphere: Atmosphere, interior: number): number {
+    const { sun } = atmosphere;
+    const sunOnScreen = cam.project(
+      cam.pos.x + sun.x * SUN_DISTANCE,
+      cam.pos.y + sun.y * SUN_DISTANCE,
+      cam.pos.z + sun.z * SUN_DISTANCE,
+      1,
+      1,
+    );
+    if (!sunOnScreen || !this.q.dof || atmosphere.night >= 0.5) return 0;
+    const [x, y] = sunOnScreen;
+    const fromCenter = Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5));
+    const strength = clamp(1.6 - fromCenter * 1.6) * (1 - interior);
+    if (strength <= MIN_SHAFT) return 0;
+    this.shaftProgram.set({ uD: this.hdr.depth!, uSunUv: [x, 1 - y, 1], uAsp: cam.aspect });
+    fullscreen(this.shaftProgram, this.shafts);
+    return strength;
   }
 }

@@ -8,7 +8,7 @@ import { collectErrors, launch } from './browser.ts';
 const PORT = 5198;
 const DEFAULT_STEPS = '40';
 /** Value of the studio setting `view` that shows 40 bees at once. */
-const CROWD_VIEW = 'kalabalik';
+const CROWD_VIEW = 'crowd';
 
 const args = process.argv.slice(2);
 const viewport = { width: Number(process.env.W ?? 1280), height: Number(process.env.H ?? 720) };

@@ -1,173 +1,245 @@
-// Bacak ters kinematiği. Beş parça: koksa, uyluk, baldır, bazitarsus, tarsus.
-// Ayak ucu verilen noktaya basar; tarsus yüzeye yatar, diz yukarı ve dışa bakar.
-
+// Inverse kinematics of the legs. A leg has five parts: coxa, femur, tibia, basitarsus, tarsus.
+// The tip stands on the given point, the tarsus lies on the surface, and the knee points up and outwards.
 import { type Quat, qBasis } from '../engine/math.ts';
-import type { Skeleton } from './rig.ts';
+import { LEG_JOINTS, type Skeleton } from './rig.ts';
 
-type V = [number, number, number];
-const sub = (a: ArrayLike<number>, b: ArrayLike<number>): V => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
-const dot = (a: ArrayLike<number>, b: ArrayLike<number>) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
-const cross = (a: ArrayLike<number>, b: ArrayLike<number>): V => [
+type Vec = [number, number, number];
+type List = ArrayLike<number>;
+
+// ---- vectors ----
+
+const sub = (a: List, b: List): Vec => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
+const dot = (a: List, b: List) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+const cross = (a: List, b: List): Vec => [
   a[1]! * b[2]! - a[2]! * b[1]!,
   a[2]! * b[0]! - a[0]! * b[2]!,
   a[0]! * b[1]! - a[1]! * b[0]!,
 ];
-const norm = (a: V): V => {
-  const l = 1 / (Math.hypot(a[0], a[1], a[2]) || 1);
-  a[0] *= l;
-  a[1] *= l;
-  a[2] *= l;
-  return a;
-};
-const mad = (a: ArrayLike<number>, b: ArrayLike<number>, s: number): V => [
-  a[0]! + b[0]! * s,
-  a[1]! + b[1]! * s,
-  a[2]! + b[2]! * s,
+const addScaled = (a: List, b: List, factor: number): Vec => [
+  a[0]! + b[0]! * factor,
+  a[1]! + b[1]! * factor,
+  a[2]! + b[2]! * factor,
 ];
+const distance = (a: List, b: List) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
 
+/** Normalizes in place. */
+const normalize = (v: Vec): Vec => {
+  const scale = 1 / (Math.hypot(v[0], v[1], v[2]) || 1);
+  v[0] *= scale;
+  v[1] *= scale;
+  v[2] *= scale;
+  return v;
+};
+const negate = (v: Vec) => {
+  v[0] *= -1;
+  v[1] *= -1;
+  v[2] *= -1;
+};
+/** The unit part of v that is perpendicular to the unit vector `axis`. */
+const perpendicular = (v: Vec, axis: Vec): Vec => normalize(removeAlong(v, axis));
+const removeAlong = (v: Vec, axis: List): Vec => {
+  const along = dot(v, axis);
+  return [v[0] - axis[0]! * along, v[1] - axis[1]! * along, v[2] - axis[2]! * along];
+};
+
+// ---- rotations ----
+
+/** Rotation whose x axis follows a part of the leg, with y as close as possible to the normal of the leg plane. */
+const partRotation = (direction: Vec, plane: Vec): Quat => {
+  const y = perpendicular(plane, direction);
+  const z = cross(direction, y);
+  return qBasis(direction[0], direction[1], direction[2], y[0], y[1], y[2], z[0], z[1], z[2]);
+};
+const conjugate = (q: Quat): Quat => [-q[0], -q[1], -q[2], q[3]];
+
+const writeProduct = (a: Quat, b: Quat, out: Float32Array, offset: number) => {
+  out[offset] = a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1];
+  out[offset + 1] = a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0];
+  out[offset + 2] = a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3];
+  out[offset + 3] = a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2];
+};
+
+// ---- the leg at rest ----
+
+/** Dimensions of a leg, taken from the skeleton at rest. */
 export interface LegRest {
-  hip: V;
+  hip: Vec;
+  /** length and direction of the five parts */
   len: number[];
-  dir: V[];
-  plane: V;
+  dir: Vec[];
+  /** normal of the plane that contains the leg */
+  plane: Vec;
+  /** inverse rotation of the parts at rest */
   restBasis: Quat[];
-  bend: V;
+  /** axis of the knee */
+  bend: Vec;
+  /** length of the stretched leg */
   reach: number;
-  out: V;
+  /** direction away from the body */
+  out: Vec;
 }
 
-const basisQ = (x: V, plane: V): Quat => {
-  const d = dot(x, plane);
-  const y = norm([plane[0] - x[0] * d, plane[1] - x[1] * d, plane[2] - x[2] * d]);
-  const z = cross(x, y);
-  return qBasis(x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]);
-};
-const conj = (q: Quat): Quat => [-q[0], -q[1], -q[2], q[3]];
-const qm = (a: Quat, b: Quat, o: Float32Array, i: number) => {
-  o[i] = a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1];
-  o[i + 1] = a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0];
-  o[i + 2] = a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3];
-  o[i + 3] = a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2];
-};
-
-export function legRest(sk: Skeleton): LegRest[] {
-  return sk.legs.map((J, i) => {
-    const dir: V[] = [];
+export function legRest(skeleton: Skeleton): LegRest[] {
+  return skeleton.legs.map((joints, leg) => {
+    const dir: Vec[] = [];
     const len: number[] = [];
-    for (let k = 0; k < 5; k++) {
-      const d = sub(J[k + 1]!, J[k]!);
-      len.push(Math.hypot(...d));
-      dir.push(norm(d));
+    for (let part = 0; part < LEG_JOINTS; part++) {
+      const along = sub(joints[part + 1]!, joints[part]!);
+      len.push(Math.hypot(...along));
+      dir.push(normalize(along));
     }
-    const side = i < 3 ? 1 : -1;
-    const bend = norm(cross(dir[1]!, dir[2]!));
-    if (bend[2] * side < 0) {
-      bend[0] *= -1;
-      bend[1] *= -1;
-      bend[2] *= -1;
-    }
-    // Ayakta duruşta düzlem normali e × n yönündedir; dinlenme düzlemi ona en yakın işaretle seçilir.
-    const plane: V = [...bend];
-    const foot = J[5]!;
-    const hip = J[0]!;
-    const e = norm([foot[0]! - hip[0]!, 0, foot[2]! - hip[2]!]);
-    const stand = cross(e, [0, 1, 0]);
-    if (dot(plane, stand) < 0) {
-      plane[0] *= -1;
-      plane[1] *= -1;
-      plane[2] *= -1;
-    }
+    const side = leg < 3 ? 1 : -1;
+    const bend = normalize(cross(dir[1]!, dir[2]!));
+    if (bend[2] * side < 0) negate(bend);
+    // On the ground the normal of the leg plane points along outwards x up. The plane at rest gets the closest sign.
+    const plane: Vec = [...bend];
+    const hip = joints[0]!;
+    const foot = joints[LEG_JOINTS]!;
+    const outwards = normalize([foot[0]! - hip[0]!, 0, foot[2]! - hip[2]!]);
+    const standingPlane = cross(outwards, [0, 1, 0]);
+    if (dot(plane, standingPlane) < 0) negate(plane);
     return {
       hip: [hip[0]!, hip[1]!, hip[2]!],
       len,
       dir,
       plane,
-      restBasis: dir.map((d) => conj(basisQ(d, plane))),
+      restBasis: dir.map((direction) => conjugate(partRotation(direction, plane))),
       bend,
-      reach: len.reduce((a, b) => a + b, 0),
-      out: norm([dir[0]![0] * 0.6, 0, side * 0.8]),
+      reach: len.reduce((sum, length) => sum + length, 0),
+      out: normalize([dir[0]![0] * 0.6, 0, side * 0.8]),
     };
   });
 }
 
+// ---- solving ----
+
+/** The leg never stretches completely. */
+const MAX_STRETCH = 0.97;
+/** A foot closer to the hip than this (across the surface) gets the direction of the leg at rest. */
+const MIN_SPREAD = 0.05;
+/** Differences in length that are left as they are. */
+const LENGTH_TOLERANCE = 1e-3;
+const TIP_TOLERANCE = 5e-4;
+const FABRIK_TOLERANCE = 1e-3;
+const FABRIK_ROUNDS = 24;
+
 /**
- * foot ve n gövde uzayındadır. Beş parçanın mutlak dönüşünü out[o..o+20] içine yazar.
- * flat: tarsusun yüzeye yatma oranı (0 havada, 1 yerde).
+ * The joint between two parts of lengths `a` and `b` that connect a point with another one at the given distance along
+ * `axis`. The joint bends towards `side`, a unit vector perpendicular to the axis.
  */
-/** Döndürdüğü değer: kalça-ayak uzaklığının erişime oranı (1'e yaklaşınca ayak kaldırılmalıdır). */
+function middleJoint(from: Vec, axis: Vec, distanceAlong: number, side: Vec, a: number, b: number): Vec {
+  const along = (a * a - b * b + distanceAlong * distanceAlong) / (2 * distanceAlong);
+  const height = Math.sqrt(Math.max(0, a * a - along * along));
+  return addScaled(addScaled(from, axis, along), side, height);
+}
+
+/** Closes the chain between hip and foot (FABRIK), so that a foot on the ground does not slip. */
+function closeChain(joints: Vec[], lengths: number[], foot: Vec) {
+  const hip = joints[0]!;
+  for (let round = 0; round < FABRIK_ROUNDS; round++) {
+    joints[5] = foot;
+    for (let k = 4; k > 0; k--)
+      joints[k] = addScaled(joints[k + 1]!, normalize(sub(joints[k]!, joints[k + 1]!)), lengths[k]!);
+    joints[0] = hip;
+    for (let k = 0; k < 5; k++)
+      joints[k + 1] = addScaled(joints[k]!, normalize(sub(joints[k + 1]!, joints[k]!)), lengths[k]!);
+    if (distance(joints[5]!, foot) < FABRIK_TOLERANCE) break;
+  }
+}
+
+/**
+ * Finds the pose of a leg for a foot position and a surface normal in body space. Writes the absolute rotations of the
+ * five parts to out[offset .. offset + 20].
+ * flat: how much the tarsus lies on the surface (0 in the air, 1 on the ground).
+ * Returns the distance from hip to foot as a share of the reach. Near 1 the foot has to be lifted.
+ */
 export function solveLeg(
-  r: LegRest,
-  foot: ArrayLike<number>,
-  n: ArrayLike<number>,
+  rest: LegRest,
+  foot: List,
+  normal: List,
   flat: number,
   out: Float32Array,
-  o: number,
+  offset: number,
 ): number {
-  const L = r.len as [number, number, number, number, number];
-  const h = r.hip;
-  let d = sub(foot, h);
-  const far = Math.hypot(...d);
-  const max = r.reach * 0.97;
-  const F: V = far > max ? mad(h, d, max / far) : [foot[0]!, foot[1]!, foot[2]!];
-  d = sub(F, h);
-  const dn = dot(d, n);
-  let e: V = [d[0] - n[0]! * dn, d[1] - n[1]! * dn, d[2] - n[2]! * dn];
-  const el = Math.hypot(...e);
-  e = el < 0.05 ? norm(mad(e, r.out, 0.05)) : norm(e);
-  // Yakın ayakta tarsus dikleşir, uzakta yatar.
-  const spread = Math.min(1, el / (r.reach * 0.62));
-  const a = (0.95 - 0.55 * spread) * (1 - flat) + (0.5 - 0.22 * spread) * flat;
-  const b = 1.25 - 0.45 * spread;
-  const p4 = mad(mad(F, e, -L[4] * Math.cos(a)), n, L[4] * Math.sin(a));
-  let p3 = mad(mad(p4, e, -L[3] * Math.cos(b)), n, L[3] * Math.sin(b));
-  const c0 = r.dir[0]!;
-  const cd = norm([
-    c0[0] * 0.55 + e[0] * 0.6 - n[0]! * 0.18,
-    c0[1] * 0.55 + e[1] * 0.6 - n[1]! * 0.18,
-    c0[2] * 0.55 + e[2] * 0.6 - n[2]! * 0.18,
+  const lengths = rest.len as [number, number, number, number, number];
+  const [coxa, femur, tibia, basitarsus, tarsus] = lengths;
+  const { hip, reach } = rest;
+
+  // foot within reach
+  const hipToFoot = sub(foot, hip);
+  const wantedDistance = Math.hypot(...hipToFoot);
+  const maxDistance = reach * MAX_STRETCH;
+  const tip: Vec =
+    wantedDistance > maxDistance
+      ? addScaled(hip, hipToFoot, maxDistance / wantedDistance)
+      : [foot[0]!, foot[1]!, foot[2]!];
+
+  // direction away from the hip along the surface
+  const alongSurface = removeAlong(sub(tip, hip), normal);
+  const surfaceDistance = Math.hypot(...alongSurface);
+  const outwards = normalize(
+    surfaceDistance < MIN_SPREAD ? addScaled(alongSurface, rest.out, MIN_SPREAD) : alongSurface,
+  );
+
+  // Tarsus and basitarsus rise from the foot: steeply if it is close, flat if it is far away.
+  const spread = Math.min(1, surfaceDistance / (reach * 0.62));
+  const tarsusAngle = (0.95 - 0.55 * spread) * (1 - flat) + (0.5 - 0.22 * spread) * flat;
+  const basitarsusAngle = 1.25 - 0.45 * spread;
+  const wantedHeel = addScaled(
+    addScaled(tip, outwards, -tarsus * Math.cos(tarsusAngle)),
+    normal,
+    tarsus * Math.sin(tarsusAngle),
+  );
+  let ankle = addScaled(
+    addScaled(wantedHeel, outwards, -basitarsus * Math.cos(basitarsusAngle)),
+    normal,
+    basitarsus * Math.sin(basitarsusAngle),
+  );
+
+  // The coxa turns only a little towards the foot.
+  const coxaAtRest = rest.dir[0]!;
+  const coxaDirection = normalize([
+    coxaAtRest[0] * 0.55 + outwards[0] * 0.6 - normal[0]! * 0.18,
+    coxaAtRest[1] * 0.55 + outwards[1] * 0.6 - normal[1]! * 0.18,
+    coxaAtRest[2] * 0.55 + outwards[2] * 0.6 - normal[2]! * 0.18,
   ]);
-  const p1 = mad(h, cd, L[0]);
-  let w = sub(p3, p1);
-  let D = Math.hypot(...w);
-  const lim = (L[1] + L[2]) * 0.995;
-  const low = Math.abs(L[1] - L[2]) + 0.02;
-  if (D > lim || D < low) {
-    const t = Math.min(lim, Math.max(low, D));
-    p3 = mad(p1, w, t / D);
-    w = sub(p3, p1);
-    D = t;
+  const femurRoot = addScaled(hip, coxaDirection, coxa);
+
+  // Femur and tibia: the ankle moves if they cannot reach it.
+  let toAnkle = sub(ankle, femurRoot);
+  let ankleDistance = Math.hypot(...toAnkle);
+  const longest = (femur + tibia) * 0.995;
+  const shortest = Math.abs(femur - tibia) + 0.02;
+  if (ankleDistance > longest || ankleDistance < shortest) {
+    const possible = Math.min(longest, Math.max(shortest, ankleDistance));
+    ankle = addScaled(femurRoot, toAnkle, possible / ankleDistance);
+    toAnkle = sub(ankle, femurRoot);
+    ankleDistance = possible;
   }
-  w = norm(w);
-  const A = (L[1] * L[1] - L[2] * L[2] + D * D) / (2 * D);
-  const H = Math.sqrt(Math.max(0, L[1] * L[1] - A * A));
-  const pole: V = [n[0]! + e[0] * 0.3, n[1]! + e[1] * 0.3, n[2]! + e[2] * 0.3];
-  const pd = dot(pole, w);
-  const pp = norm([pole[0] - w[0] * pd, pole[1] - w[1] * pd, pole[2] - w[2] * pd]);
-  const p2 = mad(mad(p1, w, A), pp, H);
-  // p3 kaydıysa bazitarsus ve tarsusu ayağa yeniden bağla (iki kemik daha).
-  let q4 = p4;
-  const g = sub(F, p3);
-  const G = Math.hypot(...g);
-  const gl = L[3] + L[4];
-  if (Math.abs(Math.hypot(...sub(p4, p3)) - L[3]) > 1e-3) {
-    const T = Math.min(gl * 0.999, Math.max(Math.abs(L[3] - L[4]) + 0.01, G));
-    const u = norm(g);
-    const x = (L[3] * L[3] - L[4] * L[4] + T * T) / (2 * T);
-    const y = Math.sqrt(Math.max(0, L[3] * L[3] - x * x));
-    const q: V = [n[0]! - e[0] * 0.4, n[1]! - e[1] * 0.4, n[2]! - e[2] * 0.4];
-    const z = dot(q, u);
-    q4 = mad(mad(p3, u, x), norm([q[0] - u[0] * z, q[1] - u[1] * z, q[2] - u[2] * z]), y);
+  normalize(toAnkle);
+  const kneeSide = perpendicular(addScaled(normal, outwards, 0.3), toAnkle);
+  const knee = middleJoint(femurRoot, toAnkle, ankleDistance, kneeSide, femur, tibia);
+
+  // If the ankle has moved, basitarsus and tarsus are connected to the foot again.
+  let heel = wantedHeel;
+  if (Math.abs(distance(wantedHeel, ankle) - basitarsus) > LENGTH_TOLERANCE) {
+    const toTip = sub(tip, ankle);
+    const tipDistance = Math.min(
+      (basitarsus + tarsus) * 0.999,
+      Math.max(Math.abs(basitarsus - tarsus) + 0.01, Math.hypot(...toTip)),
+    );
+    normalize(toTip);
+    const heelSide = perpendicular(addScaled(normal, outwards, -0.4), toTip);
+    heel = middleJoint(ankle, toTip, tipDistance, heelSide, basitarsus, tarsus);
   }
-  const P: V[] = [h, p1, p2, p3, q4, F];
-  const pl = norm(cross(e, n));
-  // Sezgisel duruş ayağa tam yetişmediyse (uçta ya da çok yakında) zinciri FABRIK ile kapat: basan ayak kaymaz.
-  if (Math.abs(Math.hypot(...sub(F, q4)) - L[4]) > 5e-4)
-    for (let it = 0; it < 24; it++) {
-      P[5] = F;
-      for (let k = 4; k > 0; k--) P[k] = mad(P[k + 1]!, norm(sub(P[k]!, P[k + 1]!)), L[k]!);
-      for (let k = 0; k < 5; k++) P[k + 1] = mad(P[k]!, norm(sub(P[k + 1]!, P[k]!)), L[k]!);
-      if (Math.hypot(...sub(P[5]!, F)) < 1e-3) break;
-    }
-  for (let k = 0; k < 5; k++) qm(basisQ(norm(sub(P[k + 1]!, P[k]!)), pl), r.restBasis[k]!, out, o + k * 4);
-  return far / r.reach;
+
+  const joints: Vec[] = [hip, femurRoot, knee, ankle, heel, tip];
+  if (Math.abs(distance(tip, heel) - tarsus) > TIP_TOLERANCE) closeChain(joints, lengths, tip);
+
+  const plane = normalize(cross(outwards, normal));
+  for (let part = 0; part < LEG_JOINTS; part++) {
+    const direction = normalize(sub(joints[part + 1]!, joints[part]!));
+    writeProduct(partRotation(direction, plane), rest.restBasis[part]!, out, offset + part * 4);
+  }
+  return wantedDistance / reach;
 }
