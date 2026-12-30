@@ -1,12 +1,17 @@
 // Açılış ekranı: arkada orijinal makro sahne, solda isim, taraf ve başlama düğmesi. Üyelik yok.
 import { h, icon, logo, text, show } from './dom.ts';
-import { job, lang, num, setLang, stage, t, type Key } from './i18n.ts';
+import { amount, jobName, language, languageInfo, setLanguage, t, type MessageKey } from '../i18n/index.ts';
+import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
+import { jobForAge } from '../../../shared/constants.ts';
 import { calendar } from '../../../shared/seasons.ts';
-import { PATHS, REPO } from '../links.ts';
+import { REPO } from '../links.ts';
 import { recoverSheet, settingsSheet } from './panels.ts';
 import type { Session } from '../game/session.ts';
 
-export const SEASONS: Key[] = ['spring', 'summer', 'autumn', 'winter'];
+/** The language button steps through all languages. */
+const nextLanguage = () => LANGUAGE_CODES[(LANGUAGE_CODES.indexOf(language()) + 1) % LANGUAGE_CODES.length]!;
+
+export const SEASONS: MessageKey[] = ['seasons.spring', 'seasons.summer', 'seasons.autumn', 'seasons.winter'];
 const SEASON_ICON = ['flower', 'sun', 'empty', 'snow'] as const;
 export class Menu {
   root = h('div', '', { id: 'menu' });
@@ -47,7 +52,7 @@ export class Menu {
   }
   /** Dil değişince de yeniden kurulur. */
   build() {
-    const pick = (k: number, a: Key, d: Key, extra: Node | null) => {
+    const pick = (k: number, a: MessageKey, d: MessageKey, extra: Node | null) => {
       const b = h(
         'button',
         'side',
@@ -59,7 +64,7 @@ export class Menu {
       this.sides[k] = b;
       return b;
     };
-    this.name.placeholder = t('namePh');
+    this.name.placeholder = t('menu.namePlaceholder');
     this.mark = h('h1', '', {});
     this.mark.innerHTML = logo();
     const form = h(
@@ -71,13 +76,13 @@ export class Menu {
           this.submit();
         },
       },
-      h('label', 'field', {}, h('span', '', {}, t('name')), this.name),
+      h('label', 'field', {}, h('span', '', {}, t('menu.nameLabel')), this.name),
       h(
         'div',
         'pick',
-        { role: 'radiogroup', 'aria-label': t('sides') },
-        pick(0, 'bee', 'beeD', null),
-        pick(1, 'hornet', 'hornetD', this.quota),
+        { role: 'radiogroup', 'aria-label': t('menu.chooseSide') },
+        pick(0, 'menu.bee', 'menu.beeNote', null),
+        pick(1, 'menu.hornet', 'menu.hornetNote', this.quota),
       ),
       this.note,
       h('div', 'm-go', {}, this.go, this.saved),
@@ -92,20 +97,20 @@ export class Menu {
           'btn quiet',
           {
             type: 'button',
-            'aria-label': t('lang'),
+            'aria-label': t('pause.language'),
             onclick: () => {
               this.onTap();
-              setLang(lang === 'tr' ? 'en' : 'tr');
+              setLanguage(nextLanguage());
             },
           },
-          lang === 'tr' ? 'English' : 'Türkçe',
+          LANGUAGES[nextLanguage()].name,
         ),
         h(
           'button',
           'btn quiet',
           {
             type: 'button',
-            'aria-label': t('settings'),
+            'aria-label': t('pause.settings'),
             onclick: () => {
               this.onTap();
               settingsSheet();
@@ -119,15 +124,15 @@ export class Menu {
         'm-main',
         {},
         this.mark,
-        h('p', 'm-tag', {}, t('tagline')),
-        h('p', 'm-intro', {}, t('intro')),
+        h('p', 'm-tag', {}, t('menu.tagline')),
+        h('p', 'm-intro', {}, t('menu.intro')),
         form,
         h(
           'a',
           'm-guide',
-          { href: PATHS[lang] },
+          { href: languageInfo().guidePath },
           icon('book'),
-          h('span', '', {}, h('b', '', {}, t('guideAll')), h('small', '', {}, t('guideD'))),
+          h('span', '', {}, h('b', '', {}, t('menu.guide')), h('small', '', {}, t('menu.guideNote'))),
         ),
       ),
       h(
@@ -135,7 +140,7 @@ export class Menu {
         'm-foot',
         {},
         this.now,
-        h('a', 'link src', { href: REPO, target: '_blank', rel: 'noopener' }, icon('github'), t('srcL')),
+        h('a', 'link src', { href: REPO, target: '_blank', rel: 'noopener' }, icon('github'), t('menu.source')),
         h(
           'button',
           'link',
@@ -146,7 +151,7 @@ export class Menu {
               recoverSheet(this.s);
             },
           },
-          t('recoverT'),
+          t('pause.recover'),
         ),
       ),
     );
@@ -178,12 +183,12 @@ export class Menu {
     text(
       this.go,
       this.busy
-        ? t('connecting')
+        ? t('menu.connecting')
         : !this.ready
-          ? t('loadingP', { p: Math.round(this.p * 100) })
+          ? t('app.loadingPercent', { percent: Math.round(this.p * 100) })
           : this.side === 1
-            ? t('playHornet')
-            : t(me?.bee ? 'resume' : 'play'),
+            ? t('menu.playHornet')
+            : t(me?.bee ? 'menu.wakeUp' : 'menu.play'),
     );
   }
   setReady() {
@@ -203,12 +208,12 @@ export class Menu {
       f.classList.remove('bad');
       void (f as HTMLElement).offsetWidth;
       f.classList.add('bad');
-      this.say(t('needName'), true);
+      this.say(t('menu.nameMissing'), true);
       this.name.focus();
       return;
     }
     if (this.side === 1 && this.full()) {
-      this.say(t('quotaFull'), true);
+      this.say(t('menu.hornetsFull'), true);
       return;
     }
     this.onTap();
@@ -231,17 +236,17 @@ export class Menu {
     const p = this.s.peek,
       me = p?.me;
     if (me?.name && !this.touched && !this.name.value) this.name.value = me.name;
-    this.quota.textContent = p ? t('quota', { n: p.quota.have, c: p.quota.cap }) : '';
+    this.quota.textContent = p ? t('menu.hornetSpots', { taken: p.quota.have, places: p.quota.cap }) : '';
     this.sides[1]?.setAttribute('aria-disabled', String(this.full()));
     const s =
       this.side === 1
         ? me?.hornet
-          ? t('savedHornet')
+          ? t('menu.savedHornet')
           : ''
         : me?.bee
-          ? t('savedBee', { d: Math.floor(me.bee.age) + 1, j: job(stage(me.bee.age)) })
+          ? t('menu.savedBee', { day: Math.floor(me.bee.age) + 1, job: jobName(jobForAge(me.bee.age)) })
           : me && me.lives > 0
-            ? t('livesN', { n: me.lives + 1 })
+            ? t('lifeCard.life', { n: me.lives + 1 })
             : '';
     this.saved.textContent = s;
     show(this.saved, !!s);
@@ -254,12 +259,12 @@ export class Menu {
           'span',
           '',
           {},
-          `${t(SEASONS[k]!)} · ${t('popN', { n: num(p.col.pop) })} · ${p.players ? t('players', { n: p.players }) : t('playersNone')}`,
+          `${t(SEASONS[k]!)} · ${t('status.bees', { n: p.col.pop })} · ${p.players ? t('menu.playersOnline', { n: p.players }) : t('menu.onlyBots')}`,
         ),
       );
     }
-    if (this.s.status === 'offline') this.say(t('serverDown'), true);
-    else if (this.note.textContent === t('serverDown')) this.say('');
+    if (this.s.status === 'offline') this.say(t('menu.serverUnreachable'), true);
+    else if (this.note.textContent === t('menu.serverUnreachable')) this.say('');
     this.label();
   }
   open() {

@@ -1,0 +1,121 @@
+// Texts of the game in the language of the player. See locales/en for the source texts.
+import { HINT_NAMES } from '../../../shared/actions.ts';
+import { ZONE_KEYS } from '../../../shared/world.ts';
+import { load, save } from '../ui/store.ts';
+import { findMessage, formatMessage, formatNumber, formatPercent } from './format.ts';
+import { isLanguage, LANGUAGES, type Language, matchLanguage } from './languages.ts';
+import type { Message, MessageKey, Messages, MessageValues } from './types.ts';
+
+export type { MessageKey } from './types.ts';
+
+/** Share of a cell level: 15 levels hold 0.35 g of honey or 0.2 g of pollen. */
+const CELL_LEVELS = 15;
+export const HONEY_GRAMS = 0.35;
+export const POLLEN_GRAMS = 0.2;
+
+const SAVED_AS = 'lang';
+
+function startLanguage(): Language {
+  const saved = load(SAVED_AS);
+  return isLanguage(saved) ? saved : matchLanguage(navigator.languages ?? [navigator.language ?? '']);
+}
+
+let current = startLanguage();
+const listeners: (() => void)[] = [];
+
+export const language = (): Language => current;
+export const languageInfo = () => LANGUAGES[current];
+const messages = (): Messages => LANGUAGES[current].messages;
+
+export function setLanguage(next: Language) {
+  if (next === current) return;
+  current = next;
+  save(SAVED_AS, next);
+  document.documentElement.lang = next;
+  for (const listener of listeners) listener();
+}
+
+/** Calls the listener after every change of language. */
+export const onLanguageChange = (listener: () => void) => {
+  listeners.push(listener);
+};
+
+const format = (message: Message, values?: MessageValues) => formatMessage(languageInfo(), message, values);
+
+/** The text of a message, for example t('status.day', { d: 3 }). */
+export const t = (key: MessageKey, values?: MessageValues): string => format(findMessage(messages(), key), values);
+
+/** Looks a name up that comes from the server, where an unknown one must not break the page. */
+function lookup<Table extends object>(table: Table, name: string | undefined): Table[keyof Table] | undefined {
+  return name !== undefined && Object.hasOwn(table, name) ? table[name as keyof Table] : undefined;
+}
+
+// ---- names ----
+
+export const jobName = (job: string) => format(lookup(messages().jobs, job) ?? '');
+export const zoneName = (zone: number) => format(lookup(messages().places, ZONE_KEYS[zone]) ?? '');
+export const flowerName = (key: string | undefined) => format(lookup(messages().flowers, key) ?? '');
+export const causeOfDeath = (cause: string) => format(lookup(messages().causes, cause) ?? messages().causes.age);
+export const compassDirections = () => messages().compass.directions.map((direction) => format(direction));
+
+/** What the work key does right now. `name` is the bee it would act on. */
+export function workLabel(hint: number, name = ''): string {
+  const label = lookup(messages().work, HINT_NAMES[hint]) ?? '';
+  return format(label, { name: name || t('work.someone') });
+}
+
+// ---- tasks and events ----
+
+export interface TitledText {
+  title: string;
+  text: string;
+}
+const ANYWHERE = ZONE_KEYS.length - 1;
+/** Lessons of a hornet are numbered from here. */
+const HORNET_LESSONS_FROM = 20;
+/** Step of a task that is not a lesson. */
+export const NO_LESSON = 99;
+
+const titled = (entry: { title: Message; text: Message }, zone: number): TitledText => {
+  const values = { place: zoneName(zone) };
+  return { title: format(entry.title, values), text: format(entry.text, values) };
+};
+
+export function taskText(duty: string, step: number, zone = ANYWHERE): TitledText {
+  const { lessons, hornetLessons, duties } = messages().tasks;
+  const entry = lessons[step] ?? hornetLessons[step - HORNET_LESSONS_FROM] ?? lookup(duties, duty) ?? duties.free;
+  return titled(entry, zone);
+}
+
+/** Position in the lessons, counted from 1, or null for an ordinary task. */
+export function lessonProgress(step: number): { n: number; total: number } | null {
+  const { lessons, hornetLessons } = messages().tasks;
+  if (step < lessons.length) return { n: step + 1, total: lessons.length };
+  const hornetStep = step - HORNET_LESSONS_FROM;
+  if (hornetStep >= 0 && hornetStep < hornetLessons.length) return { n: hornetStep + 1, total: hornetLessons.length };
+  return null;
+}
+
+export function eventText(event: string, zone = ANYWHERE): TitledText {
+  const { events } = messages().tasks;
+  return titled(lookup(events, event) ?? events.flow, zone);
+}
+
+// ---- numbers and units ----
+
+export const amount = (value: number, decimals = 0) => formatNumber(languageInfo(), value, decimals);
+export const percent = (share: number) => formatPercent(languageInfo(), share);
+
+/** Kilograms in a number of cell levels. */
+export const kilograms = (levels: number, gramsPerCell = HONEY_GRAMS) =>
+  amount(((levels / CELL_LEVELS) * gramsPerCell) / 1000, 2);
+
+/** A distance in world units, which are centimetres. */
+export function distance(centimetres: number): string {
+  if (centimetres < 95) return `${Math.max(1, Math.round(centimetres / 5) * 5)} cm`;
+  return `${amount(centimetres / 100, centimetres < 950 ? 1 : 0)} m`;
+}
+
+export const lowerCase = (text: string) => text.toLocaleLowerCase(languageInfo().locale);
+export const longDate = (date: Date) =>
+  date.toLocaleDateString(languageInfo().locale, { day: 'numeric', month: 'long', year: 'numeric' });

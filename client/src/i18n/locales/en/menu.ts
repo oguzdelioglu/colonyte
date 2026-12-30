@@ -1,0 +1,31 @@
+/** The start screen. */
+export const menu = {
+  tagline: 'Live the life of a bee',
+  intro:
+    'Wake in your cell, feed the larvae, fly to the flowers, dance the way home. Anyone in the hive may be a real player.',
+  guide: 'Game guide',
+  guideNote: 'Tasks, controls, creatures and places',
+  source: 'Source available · GitHub',
+  chooseSide: 'Which side are you on?',
+  bee: 'Honey bee',
+  beeNote: 'Belong to the colony',
+  hornet: 'Hornet',
+  hornetNote: 'Strong, fast, alone',
+  hornetSpots: 'Hornet spots: {taken}/{places}',
+  hornetsFull: 'No spot right now. There is 1 hornet for every 7 bees.',
+  nameLabel: 'Name your bee',
+  namePlaceholder: 'Type a name',
+  nameMissing: 'Give your bee a name first',
+  play: 'Be born',
+  wakeUp: 'Wake up',
+  playHornet: 'Hunt',
+  connecting: 'Connecting…',
+  savedBee: 'Day {day} · {job}',
+  savedHornet: 'Your hornet waits in the nest',
+  playersOnline: {
+    one: '{n} player in the hive',
+    other: '{n} players in the hive',
+  },
+  onlyBots: 'Bots are tending the hive',
+  serverUnreachable: 'Cannot reach the server. Retrying…',
+};

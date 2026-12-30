@@ -1,10 +1,11 @@
 // Oyun içi gösterge: beden, görev, pusula, dünya işaretleri, bağlam düğmesi, bildirimler ve tehlike anları.
-import { Btn, DASH, DT, Kind, LIFE_DAYS, MOVE } from '../../../shared/constants.ts';
+import { Btn, DASH, DT, jobForAge, Kind, LIFE_DAYS, MOVE } from '../../../shared/constants.ts';
 import { Hint, Mode } from '../../../shared/actions.ts';
 import { EntFlag, Flag, type SelfState } from '../../../shared/protocol.ts';
 import { bearing, calendar, sunDir } from '../../../shared/seasons.ts';
 import { FLOWERS, GARDEN } from '../../../shared/world.ts';
 import { clamp, wrapPi } from '../engine/math.ts';
+import { RISK_KEYS } from '../i18n/keys.ts';
 import type { GameClient } from '../game/game.ts';
 import type { Mark, MarkKind } from '../game/guide.ts';
 import type { ThreatKind } from '../game/threat.ts';
@@ -14,22 +15,23 @@ import { RINGS } from '../../../shared/rings.ts';
 import { FestStage } from './fest.ts';
 import { FOE, FoeMarks } from './foes.ts';
 import {
-  LESSONS,
-  dist,
-  duty,
-  event,
-  fill,
-  hint,
-  job,
-  kg,
-  lang,
-  num,
-  onLang,
-  stage,
+  amount,
+  compassDirections,
+  distance,
+  eventText,
+  flowerName,
+  jobName,
+  kilograms,
+  lessonProgress,
+  lowerCase,
+  onLanguageChange,
+  POLLEN_GRAMS,
   t,
-  zone,
-  type Key,
-} from './i18n.ts';
+  taskText,
+  workLabel,
+  zoneName,
+  type MessageKey,
+} from '../i18n/index.ts';
 import { area, place, type Area, type Box } from './place.ts';
 import { load, onSettings, save, settings } from './store.ts';
 import { Choice, perkRow, pips } from './choice.ts';
@@ -84,13 +86,13 @@ const MARK: Record<MarkKind, IconName> = {
   event: 'star',
 };
 const EVENT_ICON: Record<string, IconName> = { flow: 'flower', ants: 'ant', moths: 'moth', swarm: 'dragonfly' };
-export const SIG: [Key, IconName][] = [
-  ['sigCome', 'come'],
-  ['sigFood', 'flower'],
-  ['sigDanger', 'alarm'],
-  ['sigEmpty', 'empty'],
-  ['sigThanks', 'thanks'],
-  ['sigFollow', 'follow'],
+export const SIG: [MessageKey, IconName][] = [
+  ['signals.come', 'come'],
+  ['signals.food', 'flower'],
+  ['signals.danger', 'alarm'],
+  ['signals.empty', 'empty'],
+  ['signals.thanks', 'thanks'],
+  ['signals.follow', 'follow'],
 ];
 const COLOR: Record<MarkKind, string> = {
   goal: '#f5b335',
@@ -153,17 +155,17 @@ export const DUTY_ICON: Record<string, IconName> = {
   rescue: 'sos',
 };
 /** Düşman türünün ilk görüldüğünde anlatılan kartı. */
-const MEET: Partial<Record<ThreatKind, [Key, Key, IconName, number]>> = {
-  hornet: ['enHornet', 'enHornetD', 'hornet', 190],
-  web: ['enWeb', 'enWebD', 'web', 60],
-  spider: ['enWeb', 'enWebD', 'web', 50],
-  frog: ['enFrog', 'enFrogD', 'frog', 120],
-  bird: ['enBird', 'enBirdD', 'bird', 300],
-  crab: ['enCrab', 'enCrabD', 'crab', 20],
-  mantis: ['enMantis', 'enMantisD', 'mantis', 60],
-  dragonfly: ['enDragonfly', 'enDragonflyD', 'dragonfly', 150],
-  lizard: ['enLizard', 'enLizardD', 'lizard', 75],
-  ant: ['enAnt', 'enAntD', 'ant', 24],
+const MEET: Partial<Record<ThreatKind, [MessageKey, MessageKey, IconName, number]>> = {
+  hornet: ['creatures.hornet', 'creatures.hornetNote', 'hornet', 190],
+  web: ['creatures.spiderWeb', 'creatures.webNote', 'web', 60],
+  spider: ['creatures.spiderWeb', 'creatures.webNote', 'web', 50],
+  frog: ['creatures.frog', 'creatures.frogNote', 'frog', 120],
+  bird: ['creatures.bird', 'creatures.birdNote', 'bird', 300],
+  crab: ['creatures.crab', 'creatures.crabNote', 'crab', 20],
+  mantis: ['creatures.mantis', 'creatures.mantisNote', 'mantis', 60],
+  dragonfly: ['creatures.dragonfly', 'creatures.dragonflyNote', 'dragonfly', 150],
+  lizard: ['creatures.lizard', 'creatures.lizardNote', 'lizard', 75],
+  ant: ['creatures.raidingAnt', 'creatures.antNote', 'ant', 24],
 };
 const path = new Map<IconName, Path2D>(),
   p2 = (n: IconName) => {
@@ -279,7 +281,7 @@ export class Hud {
     this.choice.onOpen = (k) => this.onCue(k);
     this.build();
     document.body.append(this.root);
-    onLang(() => {
+    onLanguageChange(() => {
       this.build();
       this.colony(this.s.col);
     });
@@ -301,18 +303,18 @@ export class Hud {
   }
   private build() {
     const L = 0,
-      G = (ic: IconName, c: string, i: number, row: number, k: Key) =>
+      G = (ic: IconName, c: string, i: number, row: number, k: MessageKey) =>
         new Gauge(ic, c, L + i * 55 + (row ? 0 : 27.5), row ? 50 : 1, t(k));
     this.gz = {
-      energy: G('bolt', '#f5b335', 0, 1, 'energy'),
-      hp: G('heart', '#e8654a', 1, 1, 'hp'),
-      heat: G('therm', '#f08a3c', 2, 1, 'heat'),
-      nectar: G('flower', '#e9a02a', 0, 0, 'nectar'),
-      pollen: G('pollen', '#ffd76a', 1, 0, 'pollen'),
-      water: G('water', '#5fb9dc', 2, 0, 'water'),
-      resin: G('resin', '#a3502a', 3, 0, 'resin'),
-      jelly: G('queen', '#e8dcb8', 3, 1, 'jelly'),
-      dash: G('dash', '#ffe9b0', 4, 1, 'dashL'),
+      energy: G('bolt', '#f5b335', 0, 1, 'status.energy'),
+      hp: G('heart', '#e8654a', 1, 1, 'status.health'),
+      heat: G('therm', '#f08a3c', 2, 1, 'status.heat'),
+      nectar: G('flower', '#e9a02a', 0, 0, 'status.nectar'),
+      pollen: G('pollen', '#ffd76a', 1, 0, 'status.pollen'),
+      water: G('water', '#5fb9dc', 2, 0, 'status.water'),
+      resin: G('resin', '#a3502a', 3, 0, 'status.resin'),
+      jelly: G('queen', '#e8dcb8', 3, 1, 'status.royalJelly'),
+      dash: G('dash', '#ffe9b0', 4, 1, 'actions.dash'),
     };
     const cells = (this.cellsEl = h('div', 'cells', {}, ...Object.values(this.gz).map((x) => x.el)));
     const def = h('div');
@@ -335,10 +337,10 @@ export class Hud {
     const sk = h('button', 'skip', {
       type: 'button',
       tabindex: -1,
-      'aria-label': t('kSkip'),
+      'aria-label': t('controls.skip'),
       onclick: () => this.onSkip(),
     });
-    sk.innerHTML = `<span class="kb">${keycap('skip')} ${t('another')}</span><span class="ti">${svg('skip')}</span>`;
+    sk.innerHTML = `<span class="kb">${keycap('skip')} ${t('play.anotherTask')}</span><span class="ti">${svg('skip')}</span>`;
     this.card = h(
       'section',
       'duty',
@@ -374,9 +376,9 @@ export class Hud {
           this.press();
         },
       },
-      t('mash'),
+      t('actions.breakFree'),
     );
-    this.mash = h('div', 'mash', {}, h('h2', 'sh', {}, t('mash')), this.mashT, this.mashM, mb);
+    this.mash = h('div', 'mash', {}, h('h2', 'sh', {}, t('actions.breakFree')), this.mashT, this.mashM, mb);
     (this.mash as any)._b = mb;
     this.downN = h('span');
     const c = h('div', 'count');
@@ -393,15 +395,18 @@ export class Hud {
         onpointerleave: () => clearTimeout(hold),
       }),
       call = h('button', 'btn hot', { type: 'button', tabindex: -1, onclick: () => this.help() });
-    html(call, `${touch() ? svg('sos') : keycap('use')} ${t('callHelp')}`);
-    html(give, `${touch() ? '' : keycap('give')} ${t('giveUp')} <small style="opacity:.7">(${t('hold')})</small>`);
+    html(call, `${touch() ? svg('sos') : keycap('use')} ${t('actions.callHelp')}`);
+    html(
+      give,
+      `${touch() ? '' : keycap('give')} ${t('actions.giveUp')} <small style="opacity:.7">(${t('actions.hold')})</small>`,
+    );
     this.down = h(
       'div',
       'down',
       {},
-      h('h2', 'sh', {}, t('down')),
+      h('h2', 'sh', {}, t('play.down')),
       c,
-      h('p', 'sh', {}, t('downD')),
+      h('p', 'sh', {}, t('play.downNote')),
       h('div', 'row', {}, call, give),
     );
     (this.down as any)._c = c;
@@ -450,14 +455,14 @@ export class Hud {
   private events() {
     const N = this.g.net,
       on = (k: string, f: (m: any) => void) => N.listen(k, f),
-      nm = (m: any) => m.by || (lang === 'tr' ? 'Bir arı' : 'A bee');
+      nm = (m: any) => m.by || t('work.aBee');
     on('offer', (m) => {
       if (this.shown) this.choice.offer(m.l, m.cur, m.s);
     });
     on('perk', (m) => this.choice.perk(m.l, m.n));
     on('perked', () => this.choice.picked());
     on('late', () => {
-      this.toast(t('nLate'), 'flag', 'bad', 4, 'late');
+      this.toast(t('notices.ringsRestart'), 'flag', 'bad', 4, 'late');
       this.onCue('late');
     });
     on('aim', () => {
@@ -468,7 +473,8 @@ export class Hud {
       const k = KIND_OF[m.k];
       if (k)
         this.toast(
-          t(m.own ? 'nSlain' : 'nShare', { f: t(FOE[k][1]) }) + (m.xp ? `  +${m.xp}` : ''),
+          t(m.own ? 'notices.defeated' : 'notices.defeatedTogether', { animal: t(FOE[k][1]) }) +
+            (m.xp ? `  +${m.xp}` : ''),
           FOE[k][0],
           'good',
           4,
@@ -479,10 +485,10 @@ export class Hud {
       this.evl = { k: m.k, n: m.n, goal: m.goal, until: this.t + m.s };
       this.event();
       if (m.fresh && this.shown) {
-        const [a, b] = event(m.k, m.zone);
+        const { title: a, text: b } = eventText(m.k, m.zone);
         this.fest.push({
           kind: 'event',
-          small: t('evNow'),
+          small: t('play.eventStarted'),
           title: a,
           sub: rich(b),
           icon: EVENT_ICON[m.k] ?? 'star',
@@ -495,20 +501,20 @@ export class Hud {
       this.evl = null;
       this.event();
       if (!this.shown) return;
-      const [a] = event(m.k);
+      const { title: a } = eventText(m.k);
       if (m.ok) {
         this.fest.push({
           kind: 'event',
           small: a,
-          title: t('evOk'),
-          sub: rich(t(m.mine ? 'evOkD' : 'evOkN')),
+          title: t('play.eventWon'),
+          sub: rich(t(m.mine ? 'play.eventWonReward' : 'play.eventWonOthers')),
           icon: 'star',
           sec: 3.4,
         });
         this.onCue('level');
       } else
         this.toast(
-          m.lost ? t('evLost', { n: Math.round(m.lost) }) : t('evLate'),
+          m.lost ? t('play.eventHoneyLost', { n: Math.round(m.lost) }) : t('play.eventLate'),
           EVENT_ICON[m.k] ?? 'star',
           'bad',
           6,
@@ -530,33 +536,33 @@ export class Hud {
       if (!this.shown) return;
       this.doneUntil = this.t + 1.6;
       this.card.classList.add('ok');
-      text(this.cw, t('nDone'));
+      text(this.cw, t('notices.done'));
       text(this.cf, '');
       text(this.cn, '');
       this.cb.style.setProperty('--v', '1');
       this.onCue('done');
-      const [a] = duty(m.k, m.step, m.zone),
+      const { title: a } = taskText(m.k, m.step, m.zone),
         rw = [
-          m.e > 0 ? t('rewE', { n: m.e }) : '',
-          m.xp > 0 ? t('rewX', { n: m.xp, j: job(m.job) }) : '',
-          m.total % 5 === 0 ? t('totalN', { n: m.total }) : '',
+          m.e > 0 ? t('play.rewardEnergy', { n: m.e }) : '',
+          m.xp > 0 ? t('play.rewardSkill', { n: m.xp, job: jobName(m.job) }) : '',
+          m.total % 5 === 0 ? t('play.taskNumber', { n: m.total }) : '',
         ].filter(Boolean);
       this.fest.push({
         kind: 'done',
-        small: t('doneT'),
+        small: t('play.taskDone'),
         title: a,
         sub: rw.map((x) => `<span>${x}</span>`).join(''),
         icon: 'check',
         sec: 2,
       });
     });
-    on('calm', () => this.toast(t('calm'), 'check', 'good', 4, 'calm'));
+    on('calm', () => this.toast(t('play.calm'), 'check', 'good', 4, 'calm'));
     on('level', (m) => {
       this.fest.push({
         kind: 'level',
-        small: job(m.job),
-        title: t('levelT', { j: job(m.job), l: m.lv }),
-        sub: `<span>${t('levelD')}</span>`,
+        small: jobName(m.job),
+        title: t('play.levelUp', { job: jobName(m.job), level: m.lv }),
+        sub: `<span>${t('play.levelUpNote')}</span>`,
         icon: 'star',
         sec: 2.4,
       });
@@ -578,24 +584,30 @@ export class Hud {
     });
     on('alarm', () => {
       if (!this.has('hunt') && !this.card.classList.contains('hot'))
-        this.toast(t('nAlarm'), 'alarm', 'bad', 5, 'alarm');
+        this.toast(t('notices.alarm'), 'alarm', 'bad', 5, 'alarm');
       this.onCue('alarm');
     });
     on('frog', () => {
-      this.toast(t('nFrog'), 'frog', 'bad', 4, 'frog');
+      this.toast(t('notices.frogWatching'), 'frog', 'bad', 4, 'frog');
       this.onCue('warn');
     });
     on('hunt', () => {
       this.drop('alarm');
-      this.toast(t('nHunt'), 'sting', 'bad', 4, 'hunt');
+      this.toast(t('notices.hunted'), 'sting', 'bad', 4, 'hunt');
       this.onCue('warn');
     });
     on('coming', (m) => {
-      this.toast(m.n ? t('nComing', { n: m.n }) : t('nAlone'), m.n ? 'thanks' : 'sos', m.n ? 'good' : '', 6, 'coming');
+      this.toast(
+        m.n ? t('notices.helpComing', { n: m.n }) : t('notices.helpAlone'),
+        m.n ? 'thanks' : 'sos',
+        m.n ? 'good' : '',
+        6,
+        'coming',
+      );
       if (m.n) this.onCue('soft');
     });
     on('bird', (m) => {
-      this.toast(t(m.w === 2 ? 'nBird2' : 'nBird1'), 'bird', 'bad', 5, 'bird');
+      this.toast(t(m.w === 2 ? 'notices.birdAttack' : 'notices.tooHigh'), 'bird', 'bad', 5, 'bird');
       this.onCue(m.w === 2 ? 'screech' : 'warn');
     });
     on('dodge', () => {
@@ -610,22 +622,28 @@ export class Hud {
     });
     on('spray', (m) => {
       if (!m.on) {
-        if (this.spray) this.toast(t('nSprayEnd'), 'check', '', 5);
+        if (this.spray) this.toast(t('notices.sprayEnded'), 'check', '', 5);
         this.spray = 0;
         return;
       }
       this.spray = this.t + (m.s ?? 0);
-      this.toast(m.s > 0 ? t('nSpray', { s: m.s }) : t('nSpray0'), 'alarm', 'bad', 8, 'spray');
+      this.toast(
+        m.s > 0 ? t('notices.sprayWarning', { seconds: m.s }) : t('notices.sprayStarted'),
+        'alarm',
+        'bad',
+        8,
+        'spray',
+      );
       this.onCue('warn');
     });
     on('colony', (m) => {
       const k = (
         {
-          queendead: ['nQueenDead', 'queen', 'bad'],
-          newqueen: ['nNewQueen', 'queen', 'good'],
-          swarm: ['nSwarm', 'hex', 'good'],
-          collapse: ['nCollapse', 'hex', 'bad'],
-        } as Record<string, [Key, IconName, string]>
+          queendead: ['notices.queenDied', 'queen', 'bad'],
+          newqueen: ['notices.queenNew', 'queen', 'good'],
+          swarm: ['notices.swarmed', 'hex', 'good'],
+          collapse: ['notices.collapsed', 'hex', 'bad'],
+        } as Record<string, [MessageKey, IconName, string]>
       )[m.e];
       if (k) {
         this.toast(t(k[0]), k[1], k[2], 8);
@@ -633,27 +651,27 @@ export class Hud {
       }
     });
     on('groomed', (m) => {
-      this.toast(t('nGroomed', { n: nm(m) }), 'thanks', 'good', 4, 'groomed');
+      this.toast(t('notices.groomedYou', { name: nm(m) }), 'thanks', 'good', 4, 'groomed');
       this.onCue('soft');
     });
     on('grabbed', () => this.onCue('grabbed'));
     on('fed', (m) => {
-      this.toast(t('nFed', { n: nm(m) }), 'drop', 'good', 4, 'fed');
+      this.toast(t('notices.fedYou', { name: nm(m) }), 'drop', 'good', 4, 'fed');
       this.onCue('soft');
     });
     on('ask', (m) => {
-      this.toast(t('nAsk', { n: nm(m) }), 'drop', '', 6, 'ask' + m.id);
+      this.toast(t('notices.asksFood', { name: nm(m) }), 'drop', '', 6, 'ask' + m.id);
       this.onCue('soft');
     });
-    on('nodance', () => this.toast(t('nNoDance'), 'dance', '', 5, 'dance0'));
-    on('danceroom', () => this.toast(t('nDanceRoom'), 'dance', '', 5, 'dance0'));
+    on('nodance', () => this.toast(t('notices.danceNeedsPatch'), 'dance', '', 5, 'dance0'));
+    on('danceroom', () => this.toast(t('notices.danceNeedsRoom'), 'dance', '', 5, 'dance0'));
     on('dance', (m) => {
       const f = FLOWERS[m.sp];
       this.toast(
-        t('nDance', {
-          n: nm(m),
-          f: f ? (lang === 'tr' ? f.tr : f.en) : '',
-          d: dist(Math.hypot(m.x - this.g.world.gate(0)[0], m.z - this.g.world.gate(0)[2])),
+        t('notices.danceSeen', {
+          name: nm(m),
+          flower: flowerName(f?.key),
+          distance: distance(Math.hypot(m.x - this.g.world.gate(0)[0], m.z - this.g.world.gate(0)[2])),
         }),
         'dance',
         'good',
@@ -665,32 +683,32 @@ export class Hud {
     on('followers', (m) => {
       if (this.t - this.followT > 5) {
         this.followT = this.t;
-        this.toast(t('nFollow', { n: m.n }), 'dance', 'good', 4, 'follow');
+        this.toast(t('notices.danceFollowers', { n: m.n }), 'dance', 'good', 4, 'follow');
       }
     });
     on('sos', (m) => {
-      this.toast(t('nSos', { n: nm(m) }), 'sos', 'bad', 6, 'sos' + m.id);
+      this.toast(t('notices.callsHelp', { name: nm(m) }), 'sos', 'bad', 6, 'sos' + m.id);
       this.onCue('warn');
     });
     on('saved', (m) => {
-      this.toast(t('nSaved', { n: nm(m) }), 'thanks', 'good', 6);
+      this.toast(t('notices.savedYou', { name: nm(m) }), 'thanks', 'good', 6);
       this.onCue('level');
     });
     on('rescued', (m) => {
-      this.toast(t('nRescued', { n: nm(m) }), 'thanks', 'good', 6);
+      this.toast(t('notices.youSaved', { name: nm(m) }), 'thanks', 'good', 6);
       this.onCue('level');
     });
     on('bornfrom', (m) => {
-      this.toast(t('nBorn', { n: nm(m) }), 'thanks', 'good', 7);
+      this.toast(t('notices.larvaBorn', { name: nm(m) }), 'thanks', 'good', 7);
       this.onCue('level');
     });
-    on('raised', (m) => this.toast(t('nRaised', { n: nm(m) }), 'thanks', 'good', 7));
+    on('raised', (m) => this.toast(t('notices.raisedYou', { name: nm(m) }), 'thanks', 'good', 7));
     on('friend', (m) => {
-      this.toast(t('nFriend', { n: nm(m) }), 'friend', 'good', 7);
+      this.toast(t('notices.friendNear', { name: nm(m) }), 'friend', 'good', 7);
       this.onCue('level');
     });
     on('ballkill', () => {
-      this.toast(t('nBallkill'), 'warm', 'good', 7);
+      this.toast(t('notices.ballKilled'), 'warm', 'good', 7);
       this.onCue('level');
     });
     on('sig', (m) => {
@@ -738,7 +756,8 @@ export class Hud {
     show(this.net, !!m);
     if (m) {
       this.net.append(m);
-      if (here) this.net.append(h('button', 'btn go', { type: 'button', onclick: () => this.onHere() }, t('here')));
+      if (here)
+        this.net.append(h('button', 'btn go', { type: 'button', onclick: () => this.onHere() }, t('app.continueHere')));
     }
   }
   private flash(e: HTMLElement) {
@@ -803,7 +822,7 @@ export class Hud {
     if (live.length > 3) live[0]!.remove();
   }
   /** once: yalnız ilk kez oynayana. */
-  private tip(k: Key, once = false, sec = 6.5, v?: Record<string, string>) {
+  private tip(k: MessageKey, once = false, sec = 6.5, v?: Record<string, string>) {
     if (
       !settings.tips ||
       this.tipT > 0 ||
@@ -829,26 +848,26 @@ export class Hud {
       step = G.guide.duty?.step ?? 99;
     if (s.mode === Mode.cell || s.hp <= 0 || s.mode === Mode.held) return;
     if (s.heat < 31 && s.mode === Mode.walk)
-      this.tip(bee && G.scene.cal.season >= 3 && inside ? 'tipWinter' : 'tipCold');
-    if (s.heat > 41.5 && !s.clingers && s.mode !== Mode.cling) this.tip('tipHot');
-    if (s.energy < 28) this.tip(bee ? 'tipTired' : 'tipTiredH');
-    if (step >= 1 && s.mode === Mode.walk) this.tip(touch() ? 'tipMoveT' : 'tipMove', true);
-    if (fly) this.tip('tipAir', true, 8);
+      this.tip(bee && G.scene.cal.season >= 3 && inside ? 'tips.winter' : 'tips.cold');
+    if (s.heat > 41.5 && !s.clingers && s.mode !== Mode.cling) this.tip('tips.hot');
+    if (s.energy < 28) this.tip(bee ? 'tips.tired' : 'tips.tiredHornet');
+    if (step >= 1 && s.mode === Mode.walk) this.tip(touch() ? 'controls.touchMove' : 'tips.move', true);
+    if (fly) this.tip('tips.air', true, 8);
     if (!bee) {
-      if (s.flags & Flag.holding) this.tip('tipCarry', true, 8);
-      if (!inside && G.scene.at.night > 0.62) this.tip('tipNightH');
+      if (s.flags & Flag.holding) this.tip('tips.carry', true, 8);
+      if (!inside && G.scene.at.night > 0.62) this.tip('tips.nightHornet');
       return;
     }
-    if (!inside && fly && step === 7) this.tip('tipLand', true);
-    if (G.assist.foe && G.assist.foe.d < 30 && s.mode === Mode.fly && !this.fest.busy) this.tip('tipAttack', true, 7);
-    if (inside && s.mode === Mode.walk && step >= 3 && G.guide.step?.cell !== undefined) this.tip('tipWalk', true, 7);
-    if (G.guide.idle > 95 && s.mode !== Mode.cling) this.tip(touch() ? 'tipSkipT' : 'tipSkip');
-    if (!inside && G.scene.wx.rain > 0.3 && !(s.flags & Flag.sheltered)) this.tip('tipRain');
-    if (!inside && G.scene.at.night > 0.62) this.tip('tipNight');
-    if (!inside && (s.nectar > 0.95 || s.pollen > 0.97)) this.tip('tipFull');
-    if (!inside && fly && step > 7) this.tip('tipVision', true, 8);
-    if (s.age > 38) this.tip('tipOld');
-    if ((this.s.col?.players ?? 0) > 1 && step > 7) this.tip('tipWheel', true, 8);
+    if (!inside && fly && step === 7) this.tip('tips.land', true);
+    if (G.assist.foe && G.assist.foe.d < 30 && s.mode === Mode.fly && !this.fest.busy) this.tip('tips.attack', true, 7);
+    if (inside && s.mode === Mode.walk && step >= 3 && G.guide.step?.cell !== undefined) this.tip('tips.walk', true, 7);
+    if (G.guide.idle > 95 && s.mode !== Mode.cling) this.tip(touch() ? 'tips.skipTouch' : 'tips.skip');
+    if (!inside && G.scene.wx.rain > 0.3 && !(s.flags & Flag.sheltered)) this.tip('tips.rain');
+    if (!inside && G.scene.at.night > 0.62) this.tip('tips.night');
+    if (!inside && (s.nectar > 0.95 || s.pollen > 0.97)) this.tip('tips.full');
+    if (!inside && fly && step > 7) this.tip('tips.vision', true, 8);
+    if (s.age > 38) this.tip('tips.old');
+    if ((this.s.col?.players ?? 0) > 1 && step > 7) this.tip('tips.wheel', true, 8);
   }
 
   // ---- görev kartı ----
@@ -856,31 +875,26 @@ export class Hud {
     const d = this.g.guide.duty;
     show(this.card, !!d);
     if (!d) return;
-    const [a, b] = duty(d.k, d.step, d.zone),
+    const { title: a, text: b } = taskText(d.k, d.step, d.zone),
       hot = d.who !== undefined,
       ic = DUTY_ICON[d.k] ?? 'come',
-      L =
-        d.step < LESSONS[0]
-          ? [d.step + 1, LESSONS[0]]
-          : d.step >= 20 && d.step < 20 + LESSONS[1]
-            ? [d.step - 19, LESSONS[1]]
-            : null,
+      lesson = lessonProgress(d.step),
       key = d.k + d.step + (d.zone ?? '') + (d.who ?? '');
     text(this.ct, a);
     this.why = b;
     html(this.ci, `${hexSvg(`<path class="f" d="${HEX}"/>`)}${svg(ic)}`);
     {
-      const risk = !L && !hot ? (d.risk ?? 1) : 0,
-        st = !L && !hot && this.g.streak > 1;
+      const risk = !lesson && !hot ? (d.risk ?? 1) : 1,
+        st = !lesson && !hot && this.g.streak > 1;
       html(
         this.cl,
-        L
-          ? t('lesson', { n: L[0]!, t: L[1]! })
+        lesson
+          ? t('play.lesson', lesson)
           : hot
-            ? t('urgent')
-            : `${risk > 1 ? pips(risk) : ''}${st ? `<span>${t('streakN', { n: this.g.streak })}</span>` : ''}`,
+            ? t('play.urgentTask')
+            : `${risk > 1 ? pips(risk) : ''}${st ? `<span>${t('play.streak', { n: this.g.streak })}</span>` : ''}`,
       );
-      show(this.cl, !!L || hot || risk > 1 || st);
+      show(this.cl, !!lesson || hot || risk > 1 || st);
     }
     this.card.classList.remove('ok');
     this.card.classList.toggle('hot', hot);
@@ -893,7 +907,7 @@ export class Hud {
       else if (this.shown)
         this.fest.push({
           kind: hot ? 'urgent' : 'duty',
-          small: hot ? t('urgent') : L ? t('lesson', { n: L[0]!, t: L[1]! }) : t('newDuty'),
+          small: hot ? t('play.urgentTask') : lesson ? t('play.lesson', lesson) : t('play.newTask'),
           title: a,
           sub: rich(b),
           icon: ic,
@@ -910,13 +924,13 @@ export class Hud {
     const one = d.goal <= 1 || !Number.isFinite(d.goal),
       pct = d.k === 'water' || d.k === 'resin' || d.k === 'dew' || d.k === 'trip' || d.goal <= 1;
     if (d.k === 'race' && d.ttl !== undefined && this.ttl > 0) {
-      text(this.cn, `${Math.floor(d.n)}/${d.goal} · ${t('secs', { n: Math.ceil(this.ttl) })}`);
+      text(this.cn, `${Math.floor(d.n)}/${d.goal} · ${t('actions.seconds', { n: Math.ceil(this.ttl) })}`);
       this.cn.classList.toggle('rush', this.ttl < 8);
     } else
       text(
         this.cn,
         d.who !== undefined
-          ? t('secs', { n: Math.max(0, Math.ceil(this.ttl)) })
+          ? t('actions.seconds', { n: Math.max(0, Math.ceil(this.ttl)) })
           : one
             ? ''
             : pct
@@ -934,14 +948,10 @@ export class Hud {
     if (!d || this.doneUntil) return;
     html(
       this.cw,
-      rich(
-        S
-          ? fill(t(S.say), { z: zone(d.zone ?? 9), f: S.foe ? t(FOE[S.foe][1]).toLocaleLowerCase(lang) : '' })
-          : this.why,
-      ),
+      rich(S ? t(S.say, { place: zoneName(d.zone ?? 9), animal: S.foe ? lowerCase(t(FOE[S.foe][1])) : '' }) : this.why),
     );
-    text(this.cf, S?.p && G.far > 4 ? dist(G.far) : '');
-    this.card.classList.toggle('rest', S?.say === 'sRest');
+    text(this.cf, S?.p && G.far > 4 ? distance(G.far) : '');
+    this.card.classList.toggle('rest', S?.say === 'steps.rest');
   }
   /** Koloni olayının şeridi. */
   private event() {
@@ -958,7 +968,7 @@ export class Hud {
         s = h('span', 's');
       this.ev.replaceChildren(
         icon(EVENT_ICON[e.k] ?? 'star'),
-        h('span', 'a', {}, event(e.k)[0]),
+        h('span', 'a', {}, eventText(e.k).title),
         n,
         s,
         h('div', 'bar', {}, h('i')),
@@ -1004,8 +1014,8 @@ export class Hud {
       who = [...new Set(DWELLERS[z] ?? [])]
         .map((k) => KIND_OF[k])
         .filter((k) => !!k && !(s.kind === Kind.hornet && k === 'hornet'));
-    this.ground.innerHTML = `<h3 class="sh"></h3><p class="sh">${pips(g.risk)}<span>${t(`risk${g.risk}` as Key)}</span>${who.map((k) => svg(FOE[k!][0])).join('')}</p>`;
-    this.ground.firstElementChild!.textContent = zone(z);
+    this.ground.innerHTML = `<h3 class="sh"></h3><p class="sh">${pips(g.risk)}<span>${t(RISK_KEYS[g.risk])}</span>${who.map((k) => svg(FOE[k!][0])).join('')}</p>`;
+    this.ground.firstElementChild!.textContent = zoneName(z);
     this.ground.classList.remove('bye');
     show(this.ground, true);
   }
@@ -1029,10 +1039,10 @@ export class Hud {
         can = !!(s.flags & Flag.dash) && this.g.pred.body.dash <= 0;
       this.evade.className = `evade${left < DASH.safe ? ' now' : ''}${can ? '' : ' no'}`;
       this.evR.style.setProperty('--z', (2.7 - 1.7 * u).toFixed(3));
-      html(this.evT, can ? `${keycap('dash')} ${t('evade')}` : t('evadeNo'));
+      html(this.evT, can ? `${keycap('dash')} ${t('actions.evade')}` : t('actions.getAway'));
     } else {
       this.evade.className = 'evade slip';
-      html(this.evT, t('slipped'));
+      html(this.evT, t('play.dodged'));
     }
   }
   /** Bir düşman türü ilk kez yaklaşınca ne olduğu ve ne yapılacağı anlatılır. */
@@ -1045,7 +1055,7 @@ export class Hud {
       save('tips', [...this.seenTips].join(','));
       this.fest.push({
         kind: 'enemy',
-        small: t('sigDanger'),
+        small: t('signals.danger'),
         title: t(m[0]),
         sub: rich(t(m[1])),
         icon: m[2],
@@ -1071,8 +1081,8 @@ export class Hud {
         '',
         {},
         `${t(SEASONS[k]!)} · ${String(H).padStart(2, '0')}:${String(M).padStart(2, '0')}`,
-        h('small', '', {}, `${t('popN', { n: num(c.pop) })} · ${t('honeyKg', { n: kg(c.honey) })}`),
-        ...(c.hornets ? [h('small', 'hn', {}, t('hornetsN', { n: c.hornets }))] : []),
+        h('small', '', {}, `${t('status.bees', { n: c.pop })} · ${t('status.honeyKg', { n: kilograms(c.honey) })}`),
+        ...(c.hornets ? [h('small', 'hn', {}, t('status.hornets', { n: c.hornets }))] : []),
       ),
       icon(ic),
     );
@@ -1085,7 +1095,7 @@ export class Hud {
       this.panel = null;
       return;
     }
-    this.panel = h('aside', 'panel', { 'aria-label': t('colony'), onclick: () => this.toggleColony() });
+    this.panel = h('aside', 'panel', { 'aria-label': t('pause.colony'), onclick: () => this.toggleColony() });
     this.fillPanel();
     this.root.append(this.panel);
   }
@@ -1093,7 +1103,7 @@ export class Hud {
     const c = this.s.col,
       p = this.panel;
     if (!c || !p) return;
-    const row = (k: Key, v: string, bar = -1, color = '') => {
+    const row = (k: MessageKey, v: string, bar = -1, color = '') => {
         const l = h('li', '', {}, h('span', '', {}, t(k)), h('b', '', {}, v));
         if (bar >= 0) {
           const b = h('div', 'mb', {}, h('i'));
@@ -1108,23 +1118,28 @@ export class Hud {
       me = this.g.net.self?.id,
       short = c.pop * 5.8 - c.honey - c.nectar * 0.6; /* ölçülen kış tüketimi: arı başına 5,8 düzey */
     p.replaceChildren(
-      h('h2', '', {}, t('colony'), h('small', '', {}, t('genN', { n: c.gen }))),
+      h('h2', '', {}, t('pause.colony'), h('small', '', {}, t('status.generation', { n: c.gen }))),
       h(
         'ul',
         'rows',
         {},
-        row('pop', num(c.pop), c.pop / 6000),
-        row('honey', `${kg(c.honey)} kg`, c.honey / 45000),
-        row('pollen', `${kg(c.pollen, 0.2)} kg`, c.pollen / 15000, '#ffd76a'),
-        row('brood', num(c.brood), c.brood / 2400, '#e8dcb8'),
-        row('temp', `${num(c.temp, 1)} °C`, (c.temp - 10) / 28, '#f08a3c'),
-        row('gate', `%${Math.round(c.gate * 100)}`, c.gate, '#a3502a'),
+        row('status.population', amount(c.pop), c.pop / 6000),
+        row('status.honey', `${kilograms(c.honey)} kg`, c.honey / 45000),
+        row('status.pollen', `${kilograms(c.pollen, POLLEN_GRAMS)} kg`, c.pollen / 15000, '#ffd76a'),
+        row('status.brood', amount(c.brood), c.brood / 2400, '#e8dcb8'),
+        row('status.hiveTemperature', `${amount(c.temp, 1)} °C`, (c.temp - 10) / 28, '#f08a3c'),
+        row('status.entranceSeal', `%${Math.round(c.gate * 100)}`, c.gate, '#a3502a'),
       ),
-      h('p', c.queen ? '' : 'warn', {}, t(c.queen ? 'queenOk' : 'queenNo')),
-      h('p', short > 0 ? 'warn' : '', {}, short > 0 ? t('winterNo', { g: num((short / 15) * 0.35) }) : t('winterOk')),
+      h('p', c.queen ? '' : 'warn', {}, t(c.queen ? 'status.queenAlive' : 'status.queenDead')),
+      h(
+        'p',
+        short > 0 ? 'warn' : '',
+        {},
+        short > 0 ? t('status.winterShort', { grams: amount((short / 15) * 0.35) }) : t('status.winterReady'),
+      ),
       ...(c.top.length
         ? [
-            h('h3', '', {}, t('topT')),
+            h('h3', '', {}, t('status.hardestWorkers')),
             h(
               'ul',
               'rows',
@@ -1135,7 +1150,7 @@ export class Hud {
                   '',
                   {},
                   h('span', '', x.id === me ? { style: 'color:var(--pollen);font-weight:600' } : {}, x.n),
-                  h('b', '', {}, num(x.s)),
+                  h('b', '', {}, amount(x.s)),
                 ),
               ),
             ),
@@ -1145,7 +1160,7 @@ export class Hud {
         'p',
         '',
         { style: 'color:var(--soft);font-size:13.5px' },
-        `${t('playersN', { n: c.players })} · ${t('seasonLeft', { m: Math.max(1, Math.round(cal.left / 60)), s: t(SEASONS[(k + 1) % 4]!) })}`,
+        `${t('status.players', { n: c.players })} · ${t('status.season', { minutes: Math.max(1, Math.round(cal.left / 60)), season: t(SEASONS[(k + 1) % 4]!) })}`,
       ),
     );
   }
@@ -1175,8 +1190,7 @@ export class Hud {
     x.textBaseline = 'middle';
     x.shadowColor = 'rgba(0,0,0,.75)';
     x.shadowBlur = 4;
-    const dirs =
-      lang === 'tr' ? ['K', 'KD', 'D', 'GD', 'G', 'GB', 'B', 'KB'] : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    const dirs = compassDirections();
     for (let i = 0; i < 24; i++) {
       const p = X((i * Math.PI) / 12);
       if (p === null) continue;
@@ -1316,10 +1330,10 @@ export class Hud {
           m.kind === 'signal'
             ? t(SIG[Number(m.icon)]?.[0] ?? 'sigCome')
             : m.kind === 'event'
-              ? event(m.icon ?? '')[0]
+              ? eventText(m.icon ?? '').title
               : m.label,
         );
-        text(p.far, D > 3 ? dist(D) : '');
+        text(p.far, D > 3 ? distance(D) : '');
       }
     for (const [k, p] of this.pins)
       if (!seen.has(k)) {
@@ -1370,13 +1384,16 @@ export class Hud {
   private grade(q: number, n: number) {
     this.dull = q === 1 ? this.dull + 1 : q === 2 ? 0 : this.dull;
     if (q === 2) this.onCue('fine');
-    text(this.gr, q === 2 ? `${t('gFine')}${n > 1 ? ` ×${n}` : ''}` : t(q ? 'gSlow' : 'gEarly'));
+    text(
+      this.gr,
+      q === 2 ? `${t('actions.gradeFine')}${n > 1 ? ` ×${n}` : ''}` : t(q ? 'actions.gradeSlow' : 'actions.gradeEarly'),
+    );
     this.gr.className = 'grade sh';
     void this.gr.offsetWidth;
     this.gr.className = `grade sh go g${q}`;
     if (this.dull >= 3) {
       this.dull = 0;
-      this.tip('tipZone');
+      this.tip('tips.timing');
     }
   }
   private hurtNear(s: SelfState) {
@@ -1407,7 +1424,7 @@ export class Hud {
         s.mode !== Mode.dance &&
         s.mode !== Mode.cling
       ) {
-        label = hint(s.hint, who());
+        label = workLabel(s.hint, who());
         v = s.prog;
         if (s.pace) {
           let n = 0;
@@ -1419,7 +1436,7 @@ export class Hud {
         if (q && (q.d < 34 || G.assist.busy === 'land')) {
           this.canLand = true;
           const f = q.id >= 0 ? FLOWERS[G.world.flowers[q.id]!.sp] : null;
-          label = f ? t('tLandF', { f: lang === 'tr' ? f.tr : f.en }) : t('tLand');
+          label = f ? t('actions.landOn', { flower: flowerName(f.key) }) : t('actions.land');
         }
       }
     }
@@ -1428,9 +1445,9 @@ export class Hud {
       spent = !!label && !!s.spent;
     if (now && !this.inZone) this.onCue('zone');
     this.inZone = now;
-    if (now) label = t('gNow');
-    else if (spent) label = t('gSpent');
-    if (work) this.tip('tipZone', true, 9);
+    if (now) label = t('actions.releaseNow');
+    else if (spent) label = t('actions.releaseFirst');
+    if (work) this.tip('tips.timing', true, 9);
     this.prompt.classList.toggle('work', work);
     this.prompt.classList.toggle('now', now);
     this.prompt.classList.toggle('spent', spent);
@@ -1453,23 +1470,24 @@ export class Hud {
       near = !!foe && foe.d < 26,
       hurt = this.hurtNear(s),
       c: [string, string][] = [];
-    if (free && s.mode === Mode.cling) c.push(['warm', t('tShiver')], ['up', t('tLet')]);
+    if (free && s.mode === Mode.cling) c.push(['warm', t('actions.shiverBall')], ['up', t('actions.letGo')]);
     else if (free) {
-      if (s.mode === Mode.dance) c.push(['dance', t('tStop')]);
-      else if (s.flags & Flag.danceReady) c.push(['dance', t('tDance')]);
+      if (s.mode === Mode.dance) c.push(['dance', t('actions.stop')]);
+      else if (s.flags & Flag.danceReady) c.push(['dance', t('actions.dance')]);
       if (bee) {
-        if (near) c.push(['attack', t('tAttack')]);
-        if (near && foe!.kind === 'hornet') c.push(['guard', t('tClingH')]);
-        if (near && !foe!.meek && s.flags & Flag.dash) c.push(['dash', t('kDash')]);
-        if (s.flags & Flag.holding) c.push(['guard', t('tDrop')]);
-        else if (hurt && !near) c.push(['guard', t('tCarry')]);
+        if (near) c.push(['attack', t('actions.attack')]);
+        if (near && foe!.kind === 'hornet') c.push(['guard', t('actions.cling')]);
+        if (near && !foe!.meek && s.flags & Flag.dash) c.push(['dash', t('controls.dash')]);
+        if (s.flags & Flag.holding) c.push(['guard', t('actions.drop')]);
+        else if (hurt && !near) c.push(['guard', t('actions.carry')]);
       } else {
-        if (s.flags & Flag.holding) c.push(['guard', t('tDrop')]);
-        else if (near && !(s.flags & Flag.prey)) c.push(['guard', t('tGrabH')], ['attack', t('tBite')]);
-        else if (hurt && !(s.flags & Flag.prey)) c.push(['guard', t('tGrab')]);
+        if (s.flags & Flag.holding) c.push(['guard', t('actions.drop')]);
+        else if (near && !(s.flags & Flag.prey))
+          c.push(['guard', t('actions.grabHold')], ['attack', t('actions.bite')]);
+        else if (hurt && !(s.flags & Flag.prey)) c.push(['guard', t('actions.grab')]);
       }
-      if ((s.heat < 33 || G.guide.duty?.k === 'warm') && s.mode === Mode.walk) c.push(['warm', t('tWarm')]);
-      if (up && (!label || s.hint === Hint.rest || !bee || !inside || step === 5)) c.push(['up', t('tFly')]);
+      if ((s.heat < 33 || G.guide.duty?.k === 'warm') && s.mode === Mode.walk) c.push(['warm', t('actions.warm')]);
+      if (up && (!label || s.hint === Hint.rest || !bee || !inside || step === 5)) c.push(['up', t('actions.takeOff')]);
     }
     const k = c.map((q) => q.join()).join('|') + inside;
     if (k !== this.chipKey) {
@@ -1494,7 +1512,10 @@ export class Hud {
         tch = touch();
       show(b, tch);
       show(this.mash.firstElementChild as HTMLElement, !tch);
-      html(this.mashT, `${rich(t(w ? 'inWeb' : 'held'))}. ${tch ? t('mashT') : rich(t('mashD'))}`);
+      html(
+        this.mashT,
+        `${rich(t(w ? 'play.caughtInWeb' : 'play.heldByHornet'))}. ${tch ? t('actions.breakFreeTouch') : rich(t('actions.breakFreeKeys'))}`,
+      );
       this.mashM.style.setProperty('--v', s.prog.toFixed(3));
     }
     show(this.down, dn);
@@ -1516,9 +1537,12 @@ export class Hud {
             n++;
         }
       }
-      text(this.ballB, cl ? `${t('ballT')}: ${num(33 + s.meter * 13, 1)} °C` : t('ballOn', { n }));
+      text(
+        this.ballB,
+        cl ? `${t('play.heatBall')}: ${amount(33 + s.meter * 13, 1)} °C` : t('play.beesClinging', { n }),
+      );
       this.ballM.style.setProperty('--v', s.meter.toFixed(3));
-      text(this.ballS, cl ? t('ballD', { n }) : t('ballShake'));
+      text(this.ballS, cl ? t('play.heatBallBees', { n }) : t('play.shakeOff'));
     }
   }
 
@@ -1595,12 +1619,12 @@ export class Hud {
         all = s.flags & Flag.quick ? DASH.quick : DASH.cool;
       g.dash!.set(1 - c / all, '', !(s.flags & Flag.dash) && c <= 0 ? 'gone' : c > 0 ? 'wait' : '');
     }
-    const st = stage(s.age);
+    const st = jobForAge(s.age);
     text(
       this.lifeT,
       bee
-        ? `${t('day', { d: Math.floor(s.age) + 1 })} · ${job(st)}`
-        : `${t('hornet')} · ${t('nestSugar')} ${this.s.col?.nest ?? 0}`,
+        ? `${t('status.day', { day: Math.floor(s.age) + 1 })} · ${jobName(st)}`
+        : `${t('menu.hornet')} · ${t('status.nestSecretion')} ${this.s.col?.nest ?? 0}`,
     );
     (this.life.lastElementChild as HTMLElement).style.setProperty('--v', clamp(s.age / LIFE_DAYS).toFixed(3));
     if (!this.doneUntil) {
@@ -1617,7 +1641,7 @@ export class Hud {
       this.t > this.sprayT
     ) {
       this.sprayT = this.t + 5;
-      this.toast(t('nSprayIn'), 'alarm', 'bad', 4.5, 'spray');
+      this.toast(t('notices.sprayInside'), 'alarm', 'bad', 4.5, 'spray');
       this.onCue('warn');
     }
     if (settings.compass) this.compass(s, inside);

@@ -6,7 +6,7 @@ import { Mode } from '../shared/actions.ts';
 import { Cell } from '../shared/comb.ts';
 import { ringAt } from '../shared/rings.ts';
 import { HIVE, POND, Surf } from '../shared/world.ts';
-import { Kind, type Job } from '../shared/constants.ts';
+import { jobForAge, Kind, type Job } from '../shared/constants.ts';
 import { AREAS, GROUNDS, blooms, dewSpots } from '../shared/wild.ts';
 import { DUTY_RISK, REWARD, REWARDS } from '../shared/rules.ts';
 import type { Ent } from './ent.ts';
@@ -391,7 +391,7 @@ function plain(g: Game, e: Ent, prev = ''): Duty {
   const C = g.colony,
     a = e.age,
     out = outdoors(g),
-    own: Job = a < 3 ? 'cleaner' : a < 12 ? 'nurse' : a < 18 ? 'builder' : a < 21 ? 'guard' : 'forager',
+    own: Job = jobForAge(a),
     u = r.next();
   let job = own;
   if (u > 0.78) job = r.pick(JOBS);

@@ -1,0 +1,90 @@
+/** Abilities a bee can learn or inherit. */
+export const abilities = {
+  armor: 'Hard shell',
+  armorNote: 'Take 15% less damage',
+  quick: 'Nimble',
+  quickNote: 'Dash recharges a third faster',
+  thrift: 'Thrifty',
+  thriftNote: 'Energy drains 15% slower',
+  scout: 'Keen eye',
+  scoutNote: 'Spot hidden animals from afar',
+  healer: 'Healer',
+  healerNote: 'Revive twice as fast and heal faster in the hive',
+  swift: 'Tailwind',
+  swiftNote: 'Fly 6% faster',
+  wings: 'Strong wings',
+  wingsNote: 'Wings wear 25% slower',
+  sting: 'Sharp sting',
+  stingNote: '30% more damage',
+  crop: 'Large crop',
+  cropNote: '20% more nectar',
+  warm: 'Winter coat',
+  warmNote: 'Resists cold and rain',
+  wise: 'Fast learner',
+  wiseNote: 'Skills grow 15% faster',
+};
+
+/** Jobs of a worker bee. */
+export const jobs = {
+  cleaner: 'Cleaner',
+  nurse: 'Nurse',
+  builder: 'Builder',
+  guard: 'Guard',
+  forager: 'Forager',
+};
+
+/** How a life ended. */
+export const causes = {
+  hornet: 'Fell to a hornet',
+  sting: 'Killed by bee stings',
+  ball: 'Cooked inside a heat ball',
+  spider: 'Never left the spider web',
+  frog: 'Caught by a frog',
+  bird: 'Caught by a bee-eater',
+  poison: 'Poisoned by garden spray',
+  hunger: 'Starved',
+  cold: 'Froze in the cold',
+  heat: 'Overheated',
+  crab: 'Ambushed by a crab spider',
+  mantis: 'Caught by a mantis',
+  lizard: 'Eaten by a lizard',
+  dragonfly: 'Fell to a dragonfly',
+  ant: 'Overrun by ants',
+  age: 'Died of old age, work done',
+};
+
+/** The card shown when a life ends. */
+export const lifeCard = {
+  title: 'Life Card',
+  shareText: {
+    one: '{name} lived {n} day. Be a bee too:',
+    other: '{name} lived {n} days. Be a bee too:',
+  },
+  life: 'Life {n}',
+  generation: 'Generation {n}',
+  fullLife: 'Lived a full life',
+  livedDays: {
+    one: 'Lived {n} day',
+    other: 'Lived {n} days',
+  },
+  saveImage: 'Save image',
+  bornAgain: 'Be born again',
+  asHornet: 'As a hornet',
+  inherit: 'What will you pass on?',
+  inheritAbility: 'A quarter of your skill and one ability from this life carry over.',
+  inheritTrait: 'A quarter of your skill and one trait carry over.',
+  continue: 'Continue',
+  flowers: 'flowers',
+  nectar: 'nectar',
+  pollen: 'pollen',
+  larvaeFed: 'larvae fed',
+  cellsCleaned: 'cells cleaned',
+  cellsBuilt: 'cells built',
+  honeyRipened: 'honey ripened',
+  dances: 'dances',
+  rescues: 'bees saved',
+  heatBalls: 'heat balls',
+  prey: 'prey',
+  huntersBeaten: 'hunters beaten',
+  flown: 'flown',
+};

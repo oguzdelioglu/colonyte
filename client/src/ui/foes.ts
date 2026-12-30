@@ -5,25 +5,25 @@ import { clamp } from '../engine/math.ts';
 import type { GameClient } from '../game/game.ts';
 import type { Threat, ThreatKind } from '../game/threat.ts';
 import { HEX, h, show, svg, text, type IconName } from './dom.ts';
-import { dist, t, type Key } from './i18n.ts';
+import { distance, t, type MessageKey } from '../i18n/index.ts';
 import { place, type Area } from './place.ts';
 import { settings } from './store.ts';
 
-export const FOE: Record<ThreatKind, [IconName, Key, number]> = {
-  hornet: ['hornet', 'thHornet', 2.2],
-  spider: ['web', 'thSpider', 1.6],
-  frog: ['frog', 'thFrog', 5],
-  bird: ['bird', 'thBird', 5],
-  web: ['web', 'thWeb', 3],
-  bee: ['sting', 'thBee', 1.1],
-  queen: ['queen', 'thQueen', 1.4],
-  crab: ['crab', 'thCrab', 1.2],
-  mantis: ['mantis', 'thMantis', 3.4],
-  dragonfly: ['dragonfly', 'thDragonfly', 2.4],
-  lizard: ['lizard', 'thLizard', 3.2],
-  moth: ['moth', 'thMoth', 1],
-  ant: ['ant', 'thAnt', 0.9],
-  grub: ['grub', 'thGrub', 1.1],
+export const FOE: Record<ThreatKind, [IconName, MessageKey, number]> = {
+  hornet: ['hornet', 'creatures.hornet', 2.2],
+  spider: ['web', 'creatures.spider', 1.6],
+  frog: ['frog', 'creatures.frog', 5],
+  bird: ['bird', 'creatures.bird', 5],
+  web: ['web', 'creatures.web', 3],
+  bee: ['sting', 'creatures.bee', 1.1],
+  queen: ['queen', 'creatures.queen', 1.4],
+  crab: ['crab', 'creatures.crab', 1.2],
+  mantis: ['mantis', 'creatures.mantis', 3.4],
+  dragonfly: ['dragonfly', 'creatures.dragonfly', 2.4],
+  lizard: ['lizard', 'creatures.lizard', 3.2],
+  moth: ['moth', 'creatures.moth', 1],
+  ant: ['ant', 'creatures.ant', 0.9],
+  grub: ['grub', 'creatures.grub', 1.1],
 };
 const BIG = new Set<ThreatKind>(['hornet', 'bird', 'mantis', 'lizard', 'dragonfly']);
 interface Pin {
@@ -133,15 +133,15 @@ export class FoeMarks {
         show(p.hb, bar);
         if (bar) p.hb.style.setProperty('--v', clamp(hp).toFixed(3));
         const name = near
-          ? t('stalking')
+          ? t('creatures.stalking')
           : q.hot && q.kind !== 'crab' && q.kind !== 'ant' && !q.meek
-            ? t('chasing')
+            ? t('creatures.hunting')
             : q.bot || !q.name
               ? t(FOE[q.kind][1])
               : q.name;
         text(p.l, name);
         show(p.l, wide && (q.kind !== 'bee' || lock));
-        text(p.far, q.d > 3 ? dist(q.d) : '');
+        text(p.far, q.d > 3 ? distance(q.d) : '');
         show(p.far, q.kind !== 'bee' || lock);
       }
     for (const [id, p] of this.pins)

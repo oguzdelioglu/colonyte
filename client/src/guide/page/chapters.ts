@@ -1,0 +1,370 @@
+// The chapters of the guide. Numbers come from the rules of the game, words from the locales.
+import {
+  BALL,
+  BEE_DAY_S,
+  DASH,
+  DAY_S,
+  DOWN_S,
+  HEAT,
+  HORNET_RATIO,
+  LIFE_DAYS,
+  MAX_PERKS,
+  MAX_PLAYERS,
+  MIN_BEES,
+  WORLD_HALF,
+  YEAR_S,
+} from '../../../../shared/constants.ts';
+import { BROOD } from '../../../../shared/comb.ts';
+import { REST } from '../../../../shared/rules.ts';
+import { GROUNDS } from '../../../../shared/wild.ts';
+import { ZONE_KEYS } from '../../../../shared/world.ts';
+import type { MessageKey } from '../../i18n/types.ts';
+import { REPO } from '../../links.ts';
+import type { IconName } from '../../ui/dom.ts';
+import { bloomCalendar, lifeBar, yearBar } from './charts.ts';
+import { controlTable, screenTour } from './controls.ts';
+import { creatureCards } from './creatures.ts';
+import { figure, heading, icon, image, list, note, paragraphs, steps, table, terms } from './html.ts';
+import { map, ZONES_ON_MAP } from './map.ts';
+import { abilityList, eventTable, rewardTable, taskTables } from './tasks.ts';
+import type { Text } from './text.ts';
+
+/** `id` is part of public links: keep it when a title changes. */
+export interface Section {
+  readonly id: string;
+  readonly title: string;
+  readonly body: string;
+}
+export interface Chapter {
+  readonly title: string;
+  readonly sections: readonly Section[];
+}
+
+/** Rest on any surface gives full `REST` energy after about this many seconds. */
+const REST_SECONDS = 25;
+const STREAK_BONUS = 0.1;
+const LEVEL_BONUS = 0.1;
+const GUARD_PROTECTION = 0.4;
+const COUNTER_DAMAGE = 1.6;
+const COUNTER_SECONDS = 2.4;
+/** Skill needed for each level of a job. */
+const LEVEL_SKILL = [1, 2, 3, 4, 5].map((level) => 12 * level * level);
+const UNITS_PER_METRE = 100;
+const SECONDS_PER_HOUR = 3600;
+
+function gettingStarted(text: Text): Chapter {
+  const { g, t, game, number, rich } = text;
+  const lessons = game.tasks.lessons.map((lesson) => ({ title: rich(lesson.title), text: rich(lesson.text) }));
+  const symptoms = [
+    [`${t('status.energy')} ↓`, g('survive.energyWhy'), g('survive.energyDo', { limit: REST, seconds: REST_SECONDS })],
+    [
+      g('survive.cold'),
+      g('survive.coldWhy', { takeoff: HEAT.takeoff, sustain: number(HEAT.sustain, 1) }),
+      g('survive.coldDo'),
+    ],
+    [g('survive.hot'), g('survive.hotWhy'), g('survive.hotDo')],
+    [g('survive.wet'), g('survive.wetWhy'), g('survive.wetDo')],
+    [`${t('status.health')} ↓`, g('survive.healthWhy'), g('survive.healthDo')],
+    [g('survive.wings'), g('survive.wingsWhy'), g('survive.wingsDo')],
+  ];
+  const symptomColumns = [g('survive.symptom'), g('survive.why'), g('labels.whatToDo')];
+  return {
+    title: g('chapters.start'),
+    sections: [
+      {
+        id: 'start',
+        title: g('sections.start'),
+        body: paragraphs(g('start.intro')) + steps(lessons) + note(g('start.work')),
+      },
+      {
+        id: 'controls',
+        title: t('pause.controls'),
+        body: controlTable(text) + paragraphs(g('controls.note')),
+      },
+      { id: 'screen', title: g('sections.screen'), body: screenTour(text) },
+      {
+        id: 'survive',
+        title: g('sections.survive'),
+        body: paragraphs(g('survive.intro')) + table(symptomColumns, symptoms, 'sym') + note(g('survive.hungerNote')),
+      },
+    ],
+  };
+}
+
+function cellTable({ g, t, minutes }: Text): string {
+  return table(
+    [g('cells.cell'), g('cells.looks'), g('cells.use')],
+    [
+      [g('cells.clean'), g('cells.cleanLooks'), g('cells.cleanUse')],
+      [g('cells.dirty'), g('cells.dirtyLooks'), g('cells.dirtyUse')],
+      [g('cells.egg'), g('cells.eggLooks'), g('cells.eggUse', { time: minutes(BROOD.egg) })],
+      [g('cells.larva'), g('cells.larvaLooks'), g('cells.larvaUse', { time: minutes(BROOD.larva) })],
+      [g('cells.capped'), g('cells.cappedLooks'), g('cells.cappedUse', { time: minutes(BROOD.pupa) })],
+      [t('status.pollen'), g('cells.pollenLooks'), g('cells.pollenUse')],
+      [t('status.nectar'), g('cells.nectarLooks'), g('cells.nectarUse')],
+      [t('status.honey'), g('cells.honeyLooks'), g('cells.honeyUse')],
+    ],
+  );
+}
+
+function danceDiagram({ g }: Text): string {
+  const diagram = [
+    '<path class="loop" d="M120 160C60 160 40 40 120 40M120 160c60 0 80-120 0-120"/>',
+    '<path class="run" d="M120 160q8-10 0-20t0-20 0-20 0-20 0-20 0-20"/>',
+    '<path class="arr" d="M120 24l10 18h-20z"/>',
+    `<text x="120" y="190">${g('dance.up')}</text>`,
+  ].join('');
+  const rules = list(g('dance.find'), g('dance.begin'), g('dance.read'), g('dance.follow'));
+  return `<div class="split"><svg class="wag" viewBox="0 0 240 200" role="img" aria-label="${g('dance.diagram')}">${diagram}</svg><div>${rules}</div></div>`;
+}
+
+function signalList({ t }: Text): string {
+  const signals: [IconName, MessageKey][] = [
+    ['come', 'signals.come'],
+    ['flower', 'signals.food'],
+    ['alarm', 'signals.danger'],
+    ['empty', 'signals.empty'],
+    ['thanks', 'signals.thanks'],
+    ['follow', 'signals.follow'],
+  ];
+  return `<ul class="sig">${signals.map(([symbol, name]) => `<li>${icon(symbol)}<b>${t(name)}</b></li>`).join('')}</ul>`;
+}
+
+function theHive(text: Text): Chapter {
+  const { g, t, minutes } = text;
+  return {
+    title: g('chapters.hive'),
+    sections: [
+      {
+        id: 'life',
+        title: g('sections.life'),
+        body:
+          paragraphs(g('hive.life', { day: minutes(BEE_DAY_S), n: LIFE_DAYS, total: minutes(LIFE_DAYS * BEE_DAY_S) })) +
+          lifeBar(text) +
+          paragraphs(g('hive.age')),
+      },
+      {
+        id: 'cells',
+        title: g('sections.cells'),
+        body: figure(image('cells', g('cells.alt'), 960, 600), g('cells.caption')) + cellTable(text),
+      },
+      {
+        id: 'queen',
+        title: g('sections.queen'),
+        body:
+          figure(image('queen', g('queen.alt'), 960, 600), g('queen.caption')) +
+          list(
+            g('queen.hunger'),
+            g('queen.death'),
+            g('queen.warmth'),
+            g('queen.raised'),
+            g('queen.swarm'),
+            g('queen.winter'),
+          ) +
+          paragraphs(g('queen.panel')),
+      },
+      {
+        id: 'dance',
+        title: g('sections.dance'),
+        body:
+          paragraphs(g('dance.intro')) +
+          heading('waggle', t('controls.dance')) +
+          danceDiagram(text) +
+          heading('wheel', t('controls.wheel')) +
+          paragraphs(g('dance.wheel')) +
+          signalList(text),
+      },
+    ],
+  };
+}
+
+function zoneArticles({ g, zone, risk }: Text): string {
+  const articles = ZONE_KEYS.slice(0, ZONES_ON_MAP).map((key, index) => {
+    const name = zone(index);
+    const picture = image(`zone${index}`, name, 800, 500);
+    const description = g(`zones.${key}` as 'zones.clover');
+    return `<article id="zone-${index}">${picture}<h3>${name} ${risk(GROUNDS[index]!.risk)}</h3><p>${description}</p></article>`;
+  });
+  return `<div class="zones wide">${articles.join('')}</div>`;
+}
+
+function theMeadow(text: Text): Chapter {
+  const { g, minutes } = text;
+  return {
+    title: g('chapters.meadow'),
+    sections: [
+      {
+        id: 'map',
+        title: g('sections.map'),
+        body: map(text) + zoneArticles(text) + paragraphs(g('map.size', { size: (WORLD_HALF * 2) / UNITS_PER_METRE })),
+      },
+      {
+        id: 'flowers',
+        title: g('sections.flowers'),
+        body: paragraphs(g('flowers.intro')) + bloomCalendar(text),
+      },
+      {
+        id: 'seasons',
+        title: g('sections.seasons'),
+        body:
+          paragraphs(g('seasons.length', { day: minutes(DAY_S), n: YEAR_S / SECONDS_PER_HOUR })) +
+          yearBar(text) +
+          list(g('seasons.night'), g('seasons.rain'), g('seasons.winter')),
+      },
+    ],
+  };
+}
+
+function tasksAndGrowth(text: Text): Chapter {
+  const { g, percent } = text;
+  const levels = { levels: LEVEL_SKILL.join(', '), share: percent(LEVEL_BONUS), n: MAX_PERKS };
+  return {
+    title: g('chapters.tasks'),
+    sections: [
+      {
+        id: 'duties',
+        title: g('sections.tasks'),
+        body:
+          paragraphs(g('tasks.intro')) +
+          rewardTable(text) +
+          paragraphs(g('tasks.streak', { share: percent(STREAK_BONUS) })) +
+          taskTables(text),
+      },
+      { id: 'perks', title: g('sections.abilities'), body: paragraphs(g('tasks.levels', levels)) + abilityList(text) },
+      { id: 'events', title: g('sections.events'), body: paragraphs(g('events.intro')) + eventTable(text) },
+    ],
+  };
+}
+
+function dangers(text: Text): Chapter {
+  const { g, t, number, percent, seconds } = text;
+  const combatFacts = terms([
+    [g('combat.safe'), seconds(DASH.safe, 2)],
+    [g('combat.cooldown'), seconds(DASH.cool)],
+    [g('combat.counter'), `×${number(COUNTER_DAMAGE, 1)}`],
+    [g('combat.counterWindow'), seconds(COUNTER_SECONDS)],
+  ]);
+  return {
+    title: g('chapters.danger'),
+    sections: [
+      {
+        id: 'foes',
+        title: g('sections.creatures'),
+        body:
+          paragraphs(g('creatures.intro')) +
+          `<div class="beasts wide">${creatureCards(text)}</div>` +
+          heading('spray', g('creatures.spray')) +
+          paragraphs(g('creatures.sprayNote')),
+      },
+      {
+        id: 'combat',
+        title: g('sections.combat'),
+        body:
+          `<dl class="facts">${combatFacts}</dl>` +
+          list(
+            g('combat.attack'),
+            g('combat.dodge'),
+            g('combat.guard', { share: percent(GUARD_PROTECTION) }),
+            g('combat.breakFree'),
+          ) +
+          heading('ball', t('play.heatBall')) +
+          paragraphs(g('combat.ball', { degrees: BALL.lethal })),
+      },
+      {
+        id: 'death',
+        title: g('sections.death'),
+        body: list(
+          g('death.down', { n: DOWN_S }),
+          g('death.call'),
+          g('death.end'),
+          g('death.reborn'),
+          g('death.disconnect'),
+        ),
+      },
+    ],
+  };
+}
+
+function theHornet({ g }: Text): Chapter {
+  const hunt = [
+    { title: g('hornet.hunt'), text: g('hornet.huntNote') },
+    { title: g('hornet.hold'), text: g('hornet.holdNote') },
+    { title: g('hornet.feed'), text: g('hornet.feedNote') },
+    { title: g('hornet.steal'), text: g('hornet.stealNote') },
+  ];
+  return {
+    title: g('chapters.hornet'),
+    sections: [
+      {
+        id: 'hornet',
+        title: g('sections.hornet'),
+        body:
+          paragraphs(g('hornet.intro', { n: HORNET_RATIO })) +
+          figure(image('nest', g('hornet.nestAlt'), 800, 500), g('hornet.nestCaption')) +
+          steps(hunt) +
+          list(g('hornet.clinging'), g('hornet.resin'), g('hornet.energy')),
+      },
+    ],
+  };
+}
+
+function questions({ g }: Text): string {
+  const answers = [
+    [g('questions.account'), g('questions.accountAnswer')],
+    [g('questions.friend'), g('questions.friendAnswer')],
+    [g('questions.players'), g('questions.playersAnswer', { n: MAX_PLAYERS, bees: MIN_BEES })],
+    [g('questions.slow'), g('questions.slowAnswer')],
+    [g('questions.lost'), g('questions.lostAnswer')],
+    [g('questions.browsers'), g('questions.browsersAnswer')],
+  ];
+  return answers
+    .map(([question, answer]) => `<details><summary>${question}</summary><p>${answer}</p></details>`)
+    .join('');
+}
+
+function sourceLinks({ g }: Text): string {
+  const links = [
+    `<a class="btn" href="${REPO}">${icon('github')}GitHub</a>`,
+    `<a class="link" href="${REPO}/blob/main/LICENSE">${g('source.licenseLink')}</a>`,
+    `<a class="link" href="${REPO}/blob/main/CONTRIBUTING.md">${g('source.contribute')}</a>`,
+    `<a class="link" href="/licenses.txt">${g('source.notices')}</a>`,
+  ];
+  return `<p class="acts">${links.join('')}</p>`;
+}
+
+function more(text: Text): Chapter {
+  const { g, t } = text;
+  const tabs = [
+    [t('settings.tabCamera'), g('settings.camera')],
+    [t('settings.tabGraphics'), g('settings.graphics')],
+    [t('settings.tabControls'), g('settings.controls')],
+    [t('settings.tabSound'), g('settings.sound')],
+    [t('settings.tabInterface'), g('settings.interface')],
+  ];
+  return {
+    title: g('chapters.more'),
+    sections: [
+      {
+        id: 'settings',
+        title: t('pause.settings'),
+        body: paragraphs(g('settings.intro')) + table([g('settings.tab'), g('settings.what')], tabs),
+      },
+      { id: 'faq', title: g('sections.questions'), body: questions(text) },
+      {
+        id: 'source',
+        title: g('sections.source'),
+        body: paragraphs(g('source.public'), g('source.license')) + sourceLinks(text),
+      },
+    ],
+  };
+}
+
+export const chapters = (text: Text): Chapter[] => [
+  gettingStarted(text),
+  theHive(text),
+  theMeadow(text),
+  tasksAndGrowth(text),
+  dangers(text),
+  theHornet(text),
+  more(text),
+];

@@ -1,8 +1,8 @@
 {
   "name": "COLONYTE",
   "short_name": "COLONYTE",
-  "description": "Tarayıcıda çok oyunculu arı yaşamı",
-  "lang": "tr",
+  "description": "A multiplayer bee life in your browser",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "fullscreen",

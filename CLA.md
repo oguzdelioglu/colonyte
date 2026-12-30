@@ -4,10 +4,10 @@
 
 This document explains and governs how rights in community contributions pass to the Owner of COLONYTE. It has two parts that do different things:
 
-| Part                                                                                        | What it is                                                                                                                                                                | When it is signed                           |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| **Framework Agreement** (sections 1 to 15)                                                  | Your statements about your work, and your undertaking to assign the economic rights in contributions that are accepted. **It does not transfer any copyright by itself.** | Once, with your first accepted pull request |
-| **Contribution Assignment Schedule** ([Annex A](#annex-a-contribution-assignment-schedule)) | The document that actually assigns the rights. It identifies one finished contribution and lists each right separately.                                                   | Once **for every** accepted pull request    |
+| Part | What it is | When it is signed |
+|---|---|---|
+| **Framework Agreement** (sections 1 to 15) | Your statements about your work, and your undertaking to assign the economic rights in contributions that are accepted. **It does not transfer any copyright by itself.** | Once, with your first accepted pull request |
+| **Contribution Assignment Schedule** ([Annex A](#annex-a-contribution-assignment-schedule)) | The document that actually assigns the rights. It identifies one finished contribution and lists each right separately. | Once **for every** accepted pull request |
 
 Please note:
 
@@ -29,7 +29,7 @@ Between **[OWNER LEGAL NAME]** (the "**Owner**"), contact: [CONTACT EMAIL], and 
 - **Accepted Contribution**: a Contribution in the exact state that the Owner has declared ready to merge, identified by pull request number, head commit SHA, file list and patch hash.
 - **Schedule**: a completed and signed Contribution Assignment Schedule in the form of Annex A.
 - **Economic Rights**: the rights listed one by one in section 5.
-- **Law No. 5846**: the Turkish Law on Intellectual and Artistic Works (_Fikir ve Sanat Eserleri Kanunu_).
+- **Law No. 5846**: the Turkish Law on Intellectual and Artistic Works (*Fikir ve Sanat Eserleri Kanunu*).
 
 ## 2. What you confirm about your work
 
@@ -68,13 +68,13 @@ You assign only rights that you own. This agreement does not cover, and the Owne
 
 Each Schedule lists the following Economic Rights **separately**, and you initial **each of them** (Law No. 5846, Art. 52). Initialling one right does not include another (Art. 20).
 
-| Right                           | Law No. 5846 | What it covers for a Contribution                                                                                                                                                                                                                      |
-| ------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Adaptation**                  | Art. 21      | changing, extending, porting, translating (including into other human or programming languages), arranging and combining the Contribution, and creating new works from it                                                                              |
-| **Reproduction**                | Art. 22      | copying it in whole or in part, by any means and in any form, temporarily or permanently, including loading, displaying, running, transmitting and storing it                                                                                          |
-| **Distribution**                | Art. 23      | selling, renting, lending, importing and otherwise distributing the original or copies                                                                                                                                                                 |
-| **Performance**                 | Art. 24      | showing or performing it, directly or by technical means, in public places, and transmitting such a performance                                                                                                                                        |
-| **Communication to the public** | Art. 25      | transmitting it by devices that carry signs, sounds or images, including digital transmission, re-transmitting it, and making it available so that people can access it at a place and time they choose, for example in a browser game or an app store |
+| Right | Law No. 5846 | What it covers for a Contribution |
+|---|---|---|
+| **Adaptation** | Art. 21 | changing, extending, porting, translating (including into other human or programming languages), arranging and combining the Contribution, and creating new works from it |
+| **Reproduction** | Art. 22 | copying it in whole or in part, by any means and in any form, temporarily or permanently, including loading, displaying, running, transmitting and storing it |
+| **Distribution** | Art. 23 | selling, renting, lending, importing and otherwise distributing the original or copies |
+| **Performance** | Art. 24 | showing or performing it, directly or by technical means, in public places, and transmitting such a performance |
+| **Communication to the public** | Art. 25 | transmitting it by devices that carry signs, sounds or images, including digital transmission, re-transmitting it, and making it available so that people can access it at a place and time they choose, for example in a browser game or an app store |
 
 Where another country's law applies, each line refers to the corresponding right under that law.
 
@@ -158,15 +158,15 @@ Nothing in this agreement excludes rights that cannot be waived in advance, such
 
 ### Signatures: Framework Agreement, version 1.0
 
-|                                                   | Contributor                    | Owner                          |
-| ------------------------------------------------- | ------------------------------ | ------------------------------ |
-| Full legal name                                   | ______________________________ | [OWNER LEGAL NAME]             |
-| Address                                           | ______________________________ | ______________________________ |
-| E-mail                                            | ______________________________ | [CONTACT EMAIL]                |
-| GitHub login and numeric ID                       | ______________________________ | n/a                            |
-| Place and date                                    | ______________________________ | ______________________________ |
-| Signature                                         | ______________________________ | ______________________________ |
-| Legal representative, if needed (name, signature) | ______________________________ | n/a                            |
+| | Contributor | Owner |
+|---|---|---|
+| Full legal name | ______________________________ | [OWNER LEGAL NAME] |
+| Address | ______________________________ | ______________________________ |
+| E-mail | ______________________________ | [CONTACT EMAIL] |
+| GitHub login and numeric ID | ______________________________ | n/a |
+| Place and date | ______________________________ | ______________________________ |
+| Signature | ______________________________ | ______________________________ |
+| Legal representative, if needed (name, signature) | ______________________________ | n/a |
 
 ---
 
@@ -187,14 +187,14 @@ to the COLONYTE Contributor License Agreement, version {{CLA_VERSION}} (the "CLA
 
 ### 2. The contribution
 
-|                 |                  |
-| --------------- | ---------------- |
-| Repository      | {{REPOSITORY}}   |
-| Pull request    | #{{PR_NUMBER}}   |
-| Title           | {{PR_TITLE}}     |
-| Head commit SHA | `{{HEAD_SHA}}`   |
-| Patch hash      | `{{PATCH_HASH}}` |
-| Changed files   | {{FILE_COUNT}}   |
+| | |
+|---|---|
+| Repository | {{REPOSITORY}} |
+| Pull request | #{{PR_NUMBER}} |
+| Title | {{PR_TITLE}} |
+| Head commit SHA | `{{HEAD_SHA}}` |
+| Patch hash | `{{PATCH_HASH}}` |
+| Changed files | {{FILE_COUNT}} |
 
 Files (A = added, M = modified, D = deleted):
 
@@ -204,23 +204,23 @@ The contribution is complete. This Schedule covers only the parts that the Assig
 
 Parts of the contribution that the Assignor did not create (third-party material, other authors), with source and license, or "none":
 
----
+______________________________________________________________
 
 AI tools used and for which parts, or "none":
 
----
+______________________________________________________________
 
 ### 3. Economic rights assigned
 
 The Assignor assigns to the Assignee each of the following economic rights in the contribution that is marked with the Assignor's initials. Each right is assigned separately (Law No. 5846, Arts. 20 and 52).
 
-| No. | Right                                                                                                                                                   | Law No. 5846 | Initials   |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ---------- |
-| 1   | Right of **adaptation**                                                                                                                                 | Art. 21      | __________ |
-| 2   | Right of **reproduction**                                                                                                                               | Art. 22      | __________ |
-| 3   | Right of **distribution**                                                                                                                               | Art. 23      | __________ |
-| 4   | Right of **performance**                                                                                                                                | Art. 24      | __________ |
-| 5   | Right of **communication to the public** by devices transmitting signs, sounds or images, including digital transmission and making available on demand | Art. 25      | __________ |
+| No. | Right | Law No. 5846 | Initials |
+|---|---|---|---|
+| 1 | Right of **adaptation** | Art. 21 | __________ |
+| 2 | Right of **reproduction** | Art. 22 | __________ |
+| 3 | Right of **distribution** | Art. 23 | __________ |
+| 4 | Right of **performance** | Art. 24 | __________ |
+| 5 | Right of **communication to the public** by devices transmitting signs, sounds or images, including digital transmission and making available on demand | Art. 25 | __________ |
 
 For each right that is initialled:
 
@@ -250,12 +250,12 @@ The Assignor confirms the statements in section 2 of the CLA for this contributi
 
 Signed by hand or with a secure electronic signature based on a qualified certificate (Law No. 5070, Arts. 4 and 5).
 
-|                                                   | Assignor                       | Assignee                       |
-| ------------------------------------------------- | ------------------------------ | ------------------------------ |
-| Name                                              | ______________________________ | [OWNER LEGAL NAME]             |
-| Place and date                                    | ______________________________ | ______________________________ |
-| Signature                                         | ______________________________ | ______________________________ |
-| Legal representative, if needed (name, signature) | ______________________________ | n/a                            |
+| | Assignor | Assignee |
+|---|---|---|
+| Name | ______________________________ | [OWNER LEGAL NAME] |
+| Place and date | ______________________________ | ______________________________ |
+| Signature | ______________________________ | ______________________________ |
+| Legal representative, if needed (name, signature) | ______________________________ | n/a |
 
 <!-- schedule:end -->
 
@@ -270,11 +270,11 @@ The undersigned organization confirms that it knows the contribution identified 
 - ( ) has no rights in it, or
 - ( ) assigns to [OWNER LEGAL NAME] the economic rights that it holds in it, to the extent and with the content described in the attached Contribution Assignment Schedule, which it also initials right by right and signs.
 
-|                                                   |                                |
-| ------------------------------------------------- | ------------------------------ |
+| | |
+|---|---|
 | Schedule number, pull request and head commit SHA | ______________________________ |
-| Contributor                                       | ______________________________ |
-| Organization, address, registration number        | ______________________________ |
-| Name and function of the authorized signatory     | ______________________________ |
-| Place and date                                    | ______________________________ |
-| Signature                                         | ______________________________ |
+| Contributor | ______________________________ |
+| Organization, address, registration number | ______________________________ |
+| Name and function of the authorized signatory | ______________________________ |
+| Place and date | ______________________________ |
+| Signature | ______________________________ |

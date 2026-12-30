@@ -76,7 +76,7 @@ export class Backdrop {
     const k = Math.min(devicePixelRatio, 2) * this.cap,
       w = innerWidth * k,
       h = innerHeight * k,
-      m = Math.min(1, (this.q.name === 'yüksek' ? 1440 : this.q.name === 'orta' ? 1080 : 900) / Math.min(w, h));
+      m = Math.min(1, (this.q.name === 'high' ? 1440 : this.q.name === 'mid' ? 1080 : 900) / Math.min(w, h));
     return [Math.max(2, Math.round(w * m)), Math.max(2, Math.round(h * m))] as const;
   }
   private setup(p: Portrait) {
@@ -142,7 +142,7 @@ export class Backdrop {
       target: tall ? new V3(-0.2, -1.12, 0) : new V3(-0.28, 0.02, 0),
       fov: tall ? (kind === 1 ? 32 : 27.5) : kind === 1 ? 21 : 18.2,
     };
-    p.draw(0.72, this.q.name === 'yüksek' ? 32 : 12, 0.012, out);
+    p.draw(0.72, this.q.name === 'high' ? 32 : 12, 0.012, out);
     const px = new Uint8Array(w * h * 4);
     bindTarget(out);
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);

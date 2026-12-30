@@ -6,7 +6,7 @@ import { Btn, DASH, Kind } from '../../shared/constants.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
 import { AREAS, GROUNDS, WILD, blooms, dewSpots } from '../../shared/wild.ts';
-import { ZONES, World } from '../../shared/world.ts';
+import { ZONE_KEYS, World } from '../../shared/world.ts';
 import { ringAt } from '../../shared/rings.ts';
 import { force, offer, possible, take } from '../../server/duty.ts';
 import type { Ent } from '../../server/ent.ts';
@@ -30,16 +30,16 @@ const beside = (e: Ent, b: Beast, dx: number, dy: number, dz: number) =>
 
 test('avlaklar: her bölgenin sakini yerleşir, adlar ve merkezler tutar', () => {
   const W = new World();
-  assert.equal(GROUNDS.length, ZONES.length);
-  assert.equal(AREAS.length, ZONES.length);
-  for (let z = 0; z < 8; z++) assert.equal(W.zone(AREAS[z]!.x, AREAS[z]!.z), z, ZONES[z]![0]);
+  assert.equal(GROUNDS.length, ZONE_KEYS.length);
+  assert.equal(AREAS.length, ZONE_KEYS.length);
+  for (let z = 0; z < 8; z++) assert.equal(W.zone(AREAS[z]!.x, AREAS[z]!.z), z, ZONE_KEYS[z]);
   assert.equal(dewSpots(W).length, 5);
   for (const d of dewSpots(W)) assert.equal(W.zone(d.x, d.z), 7);
   const { g } = adult({ wild: true, season: 1.2 });
   run(g, 30);
   GROUNDS.forEach((G, z) => {
     for (const [k, n] of G.foes)
-      assert.ok(g.wild.alive(k, z) === n, `${ZONES[z]![0]}: ${WILD[k]!.key} ${g.wild.alive(k, z)}/${n}`);
+      assert.ok(g.wild.alive(k, z) === n, `${ZONE_KEYS[z]}: ${WILD[k]!.key} ${g.wild.alive(k, z)}/${n}`);
   });
   for (const b of g.wild.list) {
     const p = b.e.body;

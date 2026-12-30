@@ -415,7 +415,7 @@ export class Props {
   private nest: number[];
   private buf = new Float32Array(32);
   constructor(world: World, q: Quality) {
-    const D = q.heroLod > 1 ? 0.55 : q.name === 'orta' ? 0.8 : 1,
+    const D = q.heroLod > 1 ? 0.55 : q.name === 'mid' ? 0.8 : 1,
       N = (v: number) => Math.max(5, Math.round(v * D)),
       grid = new Map<string, Builder>(),
       at = (x: number, z: number) => {

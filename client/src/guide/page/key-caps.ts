@@ -1,0 +1,47 @@
+// Keys as the guide shows them: a key cap with a keyboard, the icon of the button on a touch screen.
+import type { Action } from '../../game/keys.ts';
+import type { IconName } from '../../ui/dom.ts';
+import { icon } from './html.ts';
+
+export const MOVE_KEYS = 'WASD';
+
+const KEY_LABELS: Readonly<Record<string, string>> = {
+  Space: 'Space',
+  ShiftLeft: 'Shift',
+  ShiftRight: 'Shift',
+  ControlLeft: 'Ctrl',
+  Tab: 'Tab',
+  Escape: 'Esc',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+};
+
+/** Icon of the touch button for each action that has one. */
+export const ACTION_ICON: Partial<Record<Action, IconName>> = {
+  use: 'use',
+  up: 'up',
+  down: 'down',
+  attack: 'sting',
+  guard: 'guard',
+  warm: 'warm',
+  dance: 'dance',
+  dash: 'dash',
+  vision: 'eye',
+  wheel: 'wheel',
+  sprint: 'sprint',
+  colony: 'hex',
+  skip: 'skip',
+};
+
+/** What is written on a key. `mouseButtons` holds the names of the left, middle and right button. */
+export function keyLabel(code: string, mouseButtons: readonly string[]): string {
+  if (code.startsWith('Mouse')) return mouseButtons[Number(code.slice('Mouse'.length))]!;
+  return KEY_LABELS[code] ?? code.replace('Key', '');
+}
+
+export function keyCap(label: string, touchIcon?: IconName): string {
+  const button = touchIcon ? `<i class="tk" role="img" aria-label="${label}">${icon(touchIcon)}</i>` : '';
+  return `<span class="k"><kbd>${label}</kbd>${button}</span>`;
+}

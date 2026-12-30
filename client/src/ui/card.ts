@@ -5,7 +5,7 @@ import type { Card, Session } from '../game/session.ts';
 import type { Backdrop } from './backdrop.ts';
 import { PERK } from './choice.ts';
 import { drawLogo, h, icon, touch } from './dom.ts';
-import { cause, dist, job, lang, num, t, type Key } from './i18n.ts';
+import { causeOfDeath, distance, jobName, language, amount, longDate, t, type MessageKey } from '../i18n/index.ts';
 
 const W = 1080,
   H = 1350,
@@ -20,35 +20,39 @@ const hexPath = (x: CanvasRenderingContext2D, cx: number, cy: number, r: number)
 };
 /** Kartta gösterilecek en anlamlı beş iz. */
 function facts(c: Card): [string, string, number][] {
-  const all: [Key, number][] =
+  const all: [MessageKey, number][] =
     c.kind === 1
       ? [
-          ['cPrey', c.prey],
-          ['cHunts', c.hunts ?? 0],
-          ['cFed', c.fed],
+          ['lifeCard.prey', c.prey],
+          ['lifeCard.huntersBeaten', c.hunts ?? 0],
+          ['lifeCard.larvaeFed', c.fed],
         ]
       : [
-          ['cRescues', c.rescues],
-          ['cBalls', c.balls],
-          ['cHunts', c.hunts ?? 0],
-          ['cFlowers', c.flowers],
-          ['cFed', c.fed],
-          ['cBuilt', c.built],
-          ['cDances', c.dances],
-          ['cHoney', c.honey],
-          ['cClean', c.clean],
-          ['cPollen', c.pollen],
-          ['cNectar', c.nectar],
-          ['cPrey', c.prey],
+          ['lifeCard.rescues', c.rescues],
+          ['lifeCard.heatBalls', c.balls],
+          ['lifeCard.huntersBeaten', c.hunts ?? 0],
+          ['lifeCard.flowers', c.flowers],
+          ['lifeCard.larvaeFed', c.fed],
+          ['lifeCard.cellsBuilt', c.built],
+          ['lifeCard.dances', c.dances],
+          ['lifeCard.honeyRipened', c.honey],
+          ['lifeCard.cellsCleaned', c.clean],
+          ['lifeCard.pollen', c.pollen],
+          ['lifeCard.nectar', c.nectar],
+          ['lifeCard.prey', c.prey],
         ];
   const l = all
     .filter(([, v]) => v >= 0.5)
     .slice(0, 4)
-    .map(([k, v]): [string, string, number] => [num(Math.round(v)), t(k), clamp(Math.log10(v + 1) / 2.8, 0.12, 0.92)]);
+    .map(([k, v]): [string, string, number] => [
+      amount(Math.round(v)),
+      t(k),
+      clamp(Math.log10(v + 1) / 2.8, 0.12, 0.92),
+    ]);
   const cm = c.km * 100000;
   l.push([
-    cm < 95000 ? dist(Math.max(cm, 5)) : `${num(c.km, 1)} km`,
-    t('cDist'),
+    cm < 95000 ? distance(Math.max(cm, 5)) : `${amount(c.km, 1)} km`,
+    t('lifeCard.flown'),
     clamp(Math.log10(c.km * 1000 + 1) / 4.2, 0.12, 0.92),
   ]);
   return l;
@@ -80,15 +84,13 @@ export function drawCard(photo: HTMLCanvasElement, c: Card): HTMLCanvasElement {
   x.fillText(c.name, L - 4, 862);
   const days = c.age < 1 ? 1 : Math.floor(c.age),
     top =
-      c.lv.length && c.kind !== 1
-        ? `${job(c.job)} · ${t('lvl', { j: t('cardGen', { n: c.gen }), l: '' }).trim()}`
-        : t('hornet');
+      c.lv.length && c.kind !== 1 ? `${jobName(c.job)} · ${t('lifeCard.generation', { n: c.gen })}` : t('menu.hornet');
   x.fillStyle = '#ffd76a';
   x.font = '600 46px Rubik,sans-serif';
-  x.fillText(c.full ? t('cardFull') : t('cardLived', { d: days }), L, 930);
+  x.fillText(c.full ? t('lifeCard.fullLife') : t('lifeCard.livedDays', { n: days }), L, 930);
   x.fillStyle = 'rgba(255,244,217,.86)';
   x.font = '400 32px Rubik,sans-serif';
-  const why = c.full && c.cause === 'age' ? top : `${cause(c.cause)}${c.by ? ` (${c.by})` : ''} · ${top}`;
+  const why = c.full && c.cause === 'age' ? top : `${causeOfDeath(c.cause)}${c.by ? ` (${c.by})` : ''} · ${top}`;
   fit(x, why, R - L, 32, 400);
   x.fillText(why, L, 980);
   const F = facts(c),
@@ -135,11 +137,7 @@ export function drawCard(photo: HTMLCanvasElement, c: Card): HTMLCanvasElement {
   x.textAlign = 'right';
   x.fillStyle = 'rgba(255,244,217,.8)';
   x.font = '400 28px Rubik,sans-serif';
-  x.fillText(
-    `${t('livesN', { n: c.life })} · ${new Date(c.date * 1000).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`,
-    R,
-    1293,
-  );
+  x.fillText(`${t('lifeCard.life', { n: c.life })} · ${longDate(new Date(c.date * 1000))}`, R, 1293);
   return cv;
 }
 export class EndScreen {
@@ -161,7 +159,7 @@ export class EndScreen {
     const card = drawCard(this.back.photo(c.kind, W, H), c);
     card.className = 'photo';
     card.setAttribute('role', 'img');
-    card.setAttribute('aria-label', `${c.name}: ${cause(c.cause)}`);
+    card.setAttribute('aria-label', `${c.name}: ${causeOfDeath(c.cause)}`);
     const own = [...new Set(c.perks ?? [])].filter((k) => PERK[k]),
       list = [...own, ...TRAITS.filter((k) => !own.includes(k))]; /* kazanılan yetenekler önce gelir */
     let trait: string = list[0]!;
@@ -179,7 +177,7 @@ export class EndScreen {
         const f = new File([await blob()], file, { type: 'image/png' }),
           d = {
             files: [f],
-            text: `${t('shareText', { n: c.name, d: Math.max(1, Math.floor(c.age)) })} ${this.s.invite}`,
+            text: `${t('lifeCard.shareText', { name: c.name, n: Math.max(1, Math.floor(c.age)) })} ${this.s.invite}`,
           };
         if (navigator.canShare?.(d)) {
           try {
@@ -214,9 +212,9 @@ export class EndScreen {
         'row',
         {},
         ...(touch() && typeof navigator.share === 'function'
-          ? [h('button', 'btn', { type: 'button', onclick: share }, icon('share'), t('share'))]
+          ? [h('button', 'btn', { type: 'button', onclick: share }, icon('share'), t('pause.share'))]
           : []),
-        h('button', 'btn', { type: 'button', onclick: save }, icon('save'), t('saveImg')),
+        h('button', 'btn', { type: 'button', onclick: save }, icon('save'), t('lifeCard.saveImage')),
       ),
       again = (k: number) => {
         this.onUi();
@@ -224,8 +222,8 @@ export class EndScreen {
       };
     const side = missed
       ? [
-          h('h2', '', {}, t('nMissed')),
-          h('p', '', {}, cause(c.cause)),
+          h('h2', '', {}, t('notices.diedAway')),
+          h('p', '', {}, causeOfDeath(c.cause)),
           sh,
           h(
             'button',
@@ -238,36 +236,36 @@ export class EndScreen {
                 done();
               },
             },
-            t('onward'),
+            t('lifeCard.continue'),
           ),
         ]
       : [
-          h('h2', '', {}, t('inherit')),
-          h('p', '', {}, t(own.length ? 'inheritP' : 'inheritD')),
+          h('h2', '', {}, t('lifeCard.inherit')),
+          h('p', '', {}, t(own.length ? 'lifeCard.inheritAbility' : 'lifeCard.inheritTrait')),
           h(
             'div',
             `traits${list.length > 5 ? ' many' : ''}`,
-            { role: 'radiogroup', 'aria-label': t('inherit') },
+            { role: 'radiogroup', 'aria-label': t('lifeCard.inherit') },
             ...bs,
           ),
           h(
             'button',
             'btn go',
             { type: 'button', onclick: () => again(c.kind) },
-            t(c.kind === 1 ? 'playHornet' : 'again'),
+            t(c.kind === 1 ? 'menu.playHornet' : 'lifeCard.bornAgain'),
           ),
           sh,
           h(
             'button',
             'link',
             { type: 'button', onclick: () => again(c.kind === 1 ? 0 : 1) },
-            c.kind === 1 ? t('bee') : t('againHornet'),
+            c.kind === 1 ? t('menu.bee') : t('lifeCard.asHornet'),
           ),
         ];
     this.root = h(
       'div',
       'finale',
-      { role: 'dialog', 'aria-label': t('shareTitle') },
+      { role: 'dialog', 'aria-label': t('lifeCard.title') },
       card,
       h('div', 'side2', {}, ...side),
     );

@@ -1,0 +1,42 @@
+/** What each key does, and the names of mouse buttons. */
+export const controls = {
+  move: 'Fly / walk',
+  look: 'Look',
+  zoom: 'Zoom in, zoom out',
+  forward: 'Forward',
+  backward: 'Back',
+  left: 'Left',
+  right: 'Right',
+  up: 'Rise, take off',
+  down: 'Descend',
+  sprint: 'Sprint',
+  dash: 'Dash, dodge',
+  use: 'Do the task at hand',
+  attack: 'Sting / bite',
+  guard: 'Guard, cling, grab, carry',
+  warm: 'Shiver to warm up',
+  dance: 'Waggle dance',
+  vision: 'Bee vision',
+  wheel: 'Pheromone wheel',
+  colony: 'Colony',
+  pause: 'Pause',
+  skip: 'Ask for another task',
+  giveUp: 'Give up when down (hold)',
+  mouse: 'Mouse',
+  scroll: 'Wheel',
+  leftClick: 'Left click',
+  rightClick: 'Right click',
+  middleClick: 'Middle click',
+  touchMove: 'Your left thumb walks, your right thumb looks',
+  touchZoom: 'Pinch on the right half of the screen to zoom',
+};
+
+/** The pheromone wheel. */
+export const signals = {
+  come: 'Come here',
+  food: 'Food here',
+  danger: 'Danger!',
+  empty: 'Nothing here',
+  thanks: 'Thank you',
+  follow: 'Follow me',
+};

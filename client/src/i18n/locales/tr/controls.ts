@@ -1,0 +1,42 @@
+import type { Messages } from '../../types.ts';
+
+export const controls: Messages['controls'] = {
+  move: 'Uç / yürü',
+  look: 'Bak',
+  zoom: 'Yakınlaş, uzaklaş',
+  forward: 'İleri',
+  backward: 'Geri',
+  left: 'Sola',
+  right: 'Sağa',
+  up: 'Yüksel, havalan',
+  down: 'Alçal',
+  sprint: 'Hızlan',
+  dash: 'Atıl, sıyrıl',
+  use: 'Bağlama göre iş yap',
+  attack: 'Sok / ısır',
+  guard: 'Nöbet, sarıl, yakala, taşı',
+  warm: 'Titreyip ısın',
+  dance: 'Salınım dansı',
+  vision: 'Arı görüşü',
+  wheel: 'Feromon çarkı',
+  colony: 'Koloni',
+  pause: 'Mola',
+  skip: 'Başka görev iste',
+  giveUp: 'Yaralıyken vazgeç (basılı)',
+  mouse: 'Fare',
+  scroll: 'Tekerlek',
+  leftClick: 'Sol tık',
+  rightClick: 'Sağ tık',
+  middleClick: 'Orta tık',
+  touchMove: 'Sol başparmağın yürütür, sağ başparmağın baktırır',
+  touchZoom: 'Sağ yarıda iki parmağını açıp kapatarak yakınlaşır, uzaklaşırsın',
+};
+
+export const signals: Messages['signals'] = {
+  come: 'Buraya gelin',
+  food: 'Burada besin var',
+  danger: 'Tehlike!',
+  empty: 'Burası boş',
+  thanks: 'Teşekkürler',
+  follow: 'Beni izle',
+};

@@ -1,0 +1,28 @@
+import type { Messages } from '../../types.ts';
+
+export const menu: Messages['menu'] = {
+  tagline: 'Bir arının ömrünü yaşa',
+  intro: 'Hücrende uyan, larvaları besle, çiçeklere uç, dansla yol göster. Kovanda herkes gerçek bir oyuncu olabilir.',
+  guide: 'Oyun rehberi',
+  guideNote: 'Görevler, tuşlar, canlılar ve yerler',
+  source: 'Kaynak kodu açık · GitHub',
+  chooseSide: 'Hangi tarafta doğacaksın?',
+  bee: 'Bal arısı',
+  beeNote: 'Koloninin parçası ol',
+  hornet: 'Eşek arısı',
+  hornetNote: 'Güçlü, hızlı, yalnız',
+  hornetSpots: 'Eşek arısı yeri: {taken}/{places}',
+  hornetsFull: 'Şu an yer yok. Her 7 arıya 1 eşek arısı düşer.',
+  nameLabel: 'Arının adı',
+  namePlaceholder: 'Bir ad yaz',
+  nameMissing: 'Önce arına bir ad ver',
+  play: 'Doğ',
+  wakeUp: 'Uyan',
+  playHornet: 'Avlan',
+  connecting: 'Bağlanıyor…',
+  savedBee: '{day}. gün · {job}',
+  savedHornet: 'Eşek arın yuvada bekliyor',
+  playersOnline: '{n} oyuncu kovanda',
+  onlyBots: 'Kovanda botlar çalışıyor',
+  serverUnreachable: 'Sunucuya ulaşılamıyor. Yeniden deneniyor…',
+};

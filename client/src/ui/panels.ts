@@ -1,7 +1,16 @@
 // Pencereler: mola, ayarlar, kontroller, davet, kurtarma kodu. <dialog> odağı ve Esc'yi kendisi yönetir.
 import { h, icon, moveKeys, show, text, touch, type IconName } from './dom.ts';
-import { lang, num, onLang, setLang, t, type Key } from './i18n.ts';
-import { PATHS } from '../links.ts';
+import {
+  amount,
+  language,
+  languageInfo,
+  onLanguageChange,
+  percent,
+  setLanguage,
+  t,
+  type MessageKey,
+} from '../i18n/index.ts';
+import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
 import { BASE, GROUPS, RANGE, change, reset, settings, type Settings } from './store.ts';
 import { ACTIONS, DEFAULTS, actionOf, bind, keyName, primary, type Action } from '../game/keys.ts';
 import { qrSvg } from './qr.ts';
@@ -41,14 +50,14 @@ export function closeSheet(silent = false) {
   c.el.remove();
   if (!silent) c.done();
 }
-onLang(() => {
+onLanguageChange(() => {
   if (cur) cur.el.firstElementChild!.replaceChildren(...cur.build());
 });
 
 // Tıklama olayı işleve geçirilmez: closeSheet onu 'silent' sanıp önceki pencereye dönmeyi atlardı.
-const back = () => h('button', 'btn', { type: 'button', onclick: () => closeSheet() }, t('back')),
+const back = () => h('button', 'btn', { type: 'button', onclick: () => closeSheet() }, t('pause.back')),
   line = () => h('div', 'hr');
-const item = (ic: IconName, k: Key, f: () => void, cls = 'btn') =>
+const item = (ic: IconName, k: MessageKey, f: () => void, cls = 'btn') =>
   h('button', cls, { type: 'button', onclick: () => f() }, icon(ic), t(k));
 /** Yerel ağ adresi http olduğundan pano arayüzü yoktur; o zaman gizli bir alandan kopyalanır. */
 const copy = async (s: string) => {
@@ -75,12 +84,12 @@ const copy = async (s: string) => {
 };
 
 type Tab = keyof typeof GROUPS;
-const TABS: [Tab, IconName, Key][] = [
-  ['camera', 'camera', 'tabCam'],
-  ['view', 'screen', 'tabView'],
-  ['control', 'keys', 'tabCtl'],
-  ['sound', 'note', 'tabSnd'],
-  ['hud', 'layers', 'tabHud'],
+const TABS: [Tab, IconName, MessageKey][] = [
+  ['camera', 'camera', 'settings.tabCamera'],
+  ['view', 'screen', 'settings.tabGraphics'],
+  ['control', 'keys', 'settings.tabControls'],
+  ['sound', 'note', 'settings.tabSound'],
+  ['hud', 'layers', 'settings.tabInterface'],
 ];
 /** Yenilenince geçerli olan ayarlar: sayfa açılırkenki değerleriyle karşılaştırılır. */
 const BOOT = { quality: settings.quality, grass: settings.grass, hair: settings.hair },
@@ -90,18 +99,25 @@ const BOOT = { quality: settings.quality, grass: settings.grass, hair: settings.
     Math.abs(settings.hair - BOOT.hair) > 0.02;
 type Num = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings];
 type Bool = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
-const pct = (v: number) => (lang === 'tr' ? `%${Math.round(v * 100)}` : `${Math.round(v * 100)}%`),
-  times = (v: number) => `${num(v, 2)}×`,
+const pct = (v: number) => percent(v),
+  times = (v: number) => `${amount(v, 2)}×`,
   signed = (v: number) => (Math.abs(v) < 0.005 ? '0' : `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}`);
 let tab: Tab = 'camera',
   stopBind: (() => void) | null = null;
 /** live: oyun arkada sürüyor. Pencere kenara yanaşır ve arka plan kararmaz; değişen ayar anında görülür. */
 export function settingsSheet(ret: () => void = () => {}, live = false) {
-  const re = h('button', 'btn', { type: 'button', onclick: () => location.reload() }, icon('reset'), t('reload')),
-    reBox = h('div', 'reload', {}, h('p', '', {}, t('qNote')), re),
+  const re = h(
+      'button',
+      'btn',
+      { type: 'button', onclick: () => location.reload() },
+      icon('reset'),
+      t('settings.reload'),
+    ),
+    reBox = h('div', 'reload', {}, h('p', '', {}, t('settings.qualityNote')), re),
     sync = () => show(reBox, stale());
-  const label = (k: Key, note?: Key) => h('span', '', {}, t(k), note ? h('small', '', {}, t(note)) : null);
-  const slide = (k: Key, key: Num, f: (v: number) => string, note?: Key) => {
+  const label = (k: MessageKey, note?: MessageKey) =>
+    h('span', '', {}, t(k), note ? h('small', '', {}, t(note)) : null);
+  const slide = (k: MessageKey, key: Num, f: (v: number) => string, note?: MessageKey) => {
     const [lo, hi] = RANGE[key]!,
       two = lo < 0;
     const out = h('output', '', {}, f(settings[key])),
@@ -131,7 +147,7 @@ export function settingsSheet(ret: () => void = () => {}, live = false) {
     paint(settings[key]);
     return h('div', 'set sl', {}, label(k, note), out, e);
   };
-  const sw = (k: Key, key: Bool, note?: Key, f: () => void = () => {}) => {
+  const sw = (k: MessageKey, key: Bool, note?: MessageKey, f: () => void = () => {}) => {
     const e = h('button', 'sw', {
       type: 'button',
       role: 'switch',
@@ -146,7 +162,13 @@ export function settingsSheet(ret: () => void = () => {}, live = false) {
     });
     return h('div', 'set', {}, label(k, note), e);
   };
-  const seg = <T extends string | number>(k: Key, v: T, o: [T, string][], f: (v: T) => void, note?: Key) => {
+  const seg = <T extends string | number>(
+    k: MessageKey,
+    v: T,
+    o: [T, string][],
+    f: (v: T) => void,
+    note?: MessageKey,
+  ) => {
     const bs = o.map(([id, n]) =>
       h(
         'button',
@@ -171,7 +193,7 @@ export function settingsSheet(ret: () => void = () => {}, live = false) {
       h('div', 'seg', { role: 'radiogroup', 'aria-label': t(k) }, ...bs),
     );
   };
-  const head = (k: Key) => h('h3', '', {}, t(k));
+  const head = (k: MessageKey) => h('h3', '', {}, t(k));
   /** Tuş atama satırı: düğmeye basılır, ardından yeni tuşa ya da fare düğmesine. Esc vazgeçer. */
   const binder = (): HTMLElement => {
     const dl = h('div', 'binds'),
@@ -190,7 +212,7 @@ export function settingsSheet(ret: () => void = () => {}, live = false) {
     const listen = (a: Action, b: HTMLButtonElement) => {
       stopBind?.();
       b.classList.add('wait');
-      text(b, t('bindWait'));
+      text(b, t('settings.keyWaiting'));
       const done = () => {
           removeEventListener('keydown', key, true);
           removeEventListener('mousedown', mouse, true);
@@ -236,54 +258,54 @@ export function settingsSheet(ret: () => void = () => {}, live = false) {
   const root = document.documentElement;
   const page: Record<Tab, () => (HTMLElement | null)[]> = {
     camera: () => [
-      slide('camDist', 'dist', times),
-      slide('camFov', 'fov', times),
-      slide('camHigh', 'height', signed),
-      slide('camSide', 'side', signed, 'camSideD'),
-      slide('camSoft', 'soft', pct, 'camSoftD'),
-      slide('camFollow', 'follow', pct, 'camFollowD'),
-      head('hLook'),
-      slide('sens', 'sens', times),
-      slide('sensY', 'sensY', times),
-      touch() ? slide('sensT', 'sensT', times) : slide('sensP', 'sensP', times),
-      sw('invert', 'invert'),
-      sw('invertX', 'invertX'),
-      head('hMotion'),
-      sw('shakeL', 'shake', 'shakeD'),
-      slide('shakeK', 'shakeK', pct),
-      slide('rushL', 'rush', pct, 'rushD'),
-      slide('bankL', 'bank', pct),
+      slide('settings.distance', 'dist', times),
+      slide('settings.fieldOfView', 'fov', times),
+      slide('settings.height', 'height', signed),
+      slide('settings.shoulder', 'side', signed, 'settings.shoulderNote'),
+      slide('settings.smoothness', 'soft', pct, 'settings.smoothnessNote'),
+      slide('settings.follow', 'follow', pct, 'settings.followNote'),
+      head('settings.lookHeading'),
+      slide('settings.lookSpeed', 'sens', times),
+      slide('settings.lookSpeedVertical', 'sensY', times),
+      touch() ? slide('settings.lookSpeedTouch', 'sensT', times) : slide('settings.lookSpeedGamepad', 'sensP', times),
+      sw('settings.invertVertical', 'invert'),
+      sw('settings.invertHorizontal', 'invertX'),
+      head('settings.motionHeading'),
+      sw('settings.cameraMotion', 'shake', 'settings.cameraMotionNote'),
+      slide('settings.shakeStrength', 'shakeK', pct),
+      slide('settings.speedEffect', 'rush', pct, 'settings.speedEffectNote'),
+      slide('settings.banking', 'bank', pct),
     ],
     view: () => [
       seg(
-        'quality',
+        'settings.quality',
         settings.quality,
         [
-          ['', t('qAuto')],
-          ['high', t('qHigh')],
-          ['mid', t('qMid')],
-          ['low', t('qLow')],
+          ['', t('settings.qualityAuto')],
+          ['high', t('settings.qualityHigh')],
+          ['mid', t('settings.qualityMedium')],
+          ['low', t('settings.qualityLow')],
         ],
         (quality) => {
           change({ quality });
           sync();
         },
       ),
-      slide('resL', 'res', pct),
-      sw('autoL', 'auto', 'autoD'),
-      slide('lightL', 'light', pct),
-      slide('bloomL', 'bloom', pct),
-      sw('dofL', 'dof', 'dofD'),
+      slide('settings.resolution', 'res', pct),
+      sw('settings.adaptive', 'auto', 'settings.adaptiveNote'),
+      slide('settings.brightness', 'light', pct),
+      slide('settings.bloom', 'bloom', pct),
+      sw('settings.depthOfField', 'dof', 'settings.depthOfFieldNote'),
       h(
         'div',
         'set',
         {},
-        label('shadowL', 'shadowD'),
+        label('settings.shadows', 'settings.shadowsNote'),
         ((): HTMLElement => {
           const e = h('button', 'sw', {
             type: 'button',
             role: 'switch',
-            'aria-label': t('shadowL'),
+            'aria-label': t('settings.shadows'),
             'aria-checked': String(settings.shadow >= 1),
             onclick: () => {
               const v = settings.shadow < 1;
@@ -294,62 +316,64 @@ export function settingsSheet(ret: () => void = () => {}, live = false) {
           return e;
         })(),
       ),
-      slide('grassL', 'grass', pct),
-      slide('hairL', 'hair', pct),
-      head('hFlow'),
+      slide('settings.grass', 'grass', pct),
+      slide('settings.fur', 'hair', pct),
+      head('settings.performanceHeading'),
       seg(
-        'fpsL',
+        'settings.frameLimit',
         settings.fps,
         [
-          [0, t('fpsFree')],
+          [0, t('settings.frameLimitNone')],
           [30, '30'],
           [60, '60'],
           [120, '120'],
         ],
         (fps) => change({ fps }),
       ),
-      sw('meterL', 'meter', 'meterD'),
+      sw('settings.meter', 'meter', 'settings.meterNote'),
     ],
     control: () => [
-      sw('aidLand', 'aidLand', 'aidLandD'),
-      sw('aidFoe', 'aidFoe', 'aidFoeD'),
-      sw('buzzL', 'buzz', 'buzzD'),
+      sw('settings.landingAssist', 'aidLand', 'settings.landingAssistNote'),
+      sw('settings.attackAssist', 'aidFoe', 'settings.attackAssistNote'),
+      sw('settings.vibration', 'buzz', 'settings.vibrationNote'),
       ...(touch()
-        ? [head('hTouch'), slide('padL', 'pad', pct), slide('padAL', 'padA', pct), sw('leftyL', 'lefty', 'leftyD')]
+        ? [
+            head('settings.touchHeading'),
+            slide('settings.buttonSize', 'pad', pct),
+            slide('settings.buttonOpacity', 'padA', pct),
+            sw('settings.leftHanded', 'lefty', 'settings.leftHandedNote'),
+          ]
         : [
-            sw('runLock', 'runLock', 'runLockD'),
-            sw('tap2', 'tap2', 'tap2D'),
-            head('hKeys'),
-            h('p', '', {}, t('bindD')),
+            sw('settings.sprintLock', 'runLock', 'settings.sprintLockNote'),
+            sw('settings.doubleTapDash', 'tap2', 'settings.doubleTapDashNote'),
+            head('settings.keysHeading'),
+            h('p', '', {}, t('settings.keysNote')),
             binder(),
           ]),
     ],
     sound: () => [
-      slide('sound', 'vol', pct),
-      slide('vFx', 'vFx', pct),
-      slide('vWing', 'vWing', pct),
-      slide('vAmb', 'vAmb', pct),
-      slide('vUi', 'vUi', pct),
+      slide('settings.volume', 'vol', pct),
+      slide('settings.volumeEffects', 'vFx', pct),
+      slide('settings.volumeWings', 'vWing', pct),
+      slide('settings.volumeNature', 'vAmb', pct),
+      slide('settings.volumeInterface', 'vUi', pct),
     ],
     hud: () => [
       seg(
-        'lang',
-        lang,
-        [
-          ['tr', 'Türkçe'],
-          ['en', 'English'],
-        ],
-        (l) => setLang(l),
+        'pause.language',
+        language(),
+        LANGUAGE_CODES.map((code) => [code, LANGUAGES[code].name]),
+        setLanguage,
       ),
-      slide('hudL', 'hud', pct),
-      sw('marksL', 'marks', 'marksD'),
-      sw('namesL', 'names'),
-      sw('numsL', 'nums'),
-      sw('compL', 'compass'),
-      sw('tipsL', 'tips'),
-      head('hAccess'),
-      sw('cbL', 'cb', 'cbD'),
-      sw('calmL', 'calm', 'calmD'),
+      slide('settings.displaySize', 'hud', pct),
+      sw('settings.markers', 'marks', 'settings.markersNote'),
+      sw('settings.playerNames', 'names'),
+      sw('settings.damageNumbers', 'nums'),
+      sw('settings.compass', 'compass'),
+      sw('settings.tips', 'tips'),
+      head('settings.accessibilityHeading'),
+      sw('settings.colourBlind', 'cb', 'settings.colourBlindNote'),
+      sw('settings.reducedMotion', 'calm', 'settings.reducedMotionNote'),
     ],
   };
   const build = () => {
@@ -397,7 +421,7 @@ export function settingsSheet(ret: () => void = () => {}, live = false) {
     open(tab);
     sync();
     return [
-      h('h2', '', {}, t('settings')),
+      h('h2', '', {}, t('pause.settings')),
       bar,
       body,
       reBox,
@@ -417,7 +441,7 @@ export function settingsSheet(ret: () => void = () => {}, live = false) {
             },
           },
           icon('reset'),
-          t('defaults'),
+          t('settings.reset'),
         ),
         back(),
       ),
@@ -426,46 +450,46 @@ export function settingsSheet(ret: () => void = () => {}, live = false) {
   sheet(build, ret, `sets${live ? ' dock' : ''}`);
   root.classList.toggle('docked', live);
 }
-const ACT: Record<Action, Key> = {
-  fwd: 'kFwd',
-  back: 'kBack',
-  left: 'kLeft',
-  right: 'kRight',
-  up: 'kUp',
-  down: 'kDown',
-  sprint: 'kSprint',
-  dash: 'kDash',
-  use: 'kUse',
-  attack: 'kAttack',
-  guard: 'kGuard',
-  warm: 'kWarm',
-  dance: 'kDance',
-  vision: 'kVision',
-  wheel: 'kWheel',
-  skip: 'kSkip',
-  colony: 'kColony',
-  give: 'kGive',
-  pause: 'kPause',
+const ACT: Record<Action, MessageKey> = {
+  fwd: 'controls.forward',
+  back: 'controls.backward',
+  left: 'controls.left',
+  right: 'controls.right',
+  up: 'controls.up',
+  down: 'controls.down',
+  sprint: 'controls.sprint',
+  dash: 'controls.dash',
+  use: 'controls.use',
+  attack: 'controls.attack',
+  guard: 'controls.guard',
+  warm: 'controls.warm',
+  dance: 'controls.dance',
+  vision: 'controls.vision',
+  wheel: 'controls.wheel',
+  skip: 'controls.skip',
+  colony: 'controls.colony',
+  give: 'controls.giveUp',
+  pause: 'controls.pause',
 };
-const TOUCH: [IconName, Key][] = [
-  ['use', 'kUse'],
-  ['up', 'kUp'],
-  ['down', 'kDown'],
-  ['sprint', 'kSprint'],
-  ['dash', 'kDash'],
-  ['sting', 'kAttack'],
-  ['guard', 'kGuard'],
-  ['warm', 'kWarm'],
-  ['dance', 'kDance'],
-  ['eye', 'kVision'],
-  ['wheel', 'kWheel'],
-  ['hex', 'kColony'],
+const TOUCH: [IconName, MessageKey][] = [
+  ['use', 'controls.use'],
+  ['up', 'controls.up'],
+  ['down', 'controls.down'],
+  ['sprint', 'controls.sprint'],
+  ['dash', 'controls.dash'],
+  ['sting', 'controls.attack'],
+  ['guard', 'controls.guard'],
+  ['warm', 'controls.warm'],
+  ['dance', 'controls.dance'],
+  ['eye', 'controls.vision'],
+  ['wheel', 'controls.wheel'],
+  ['hex', 'controls.colony'],
 ];
 /** Kısa başvuru: şu anki tuş düzeniyle. */
 export function controlsSheet(ret: () => void = () => {}) {
   sheet(() => {
     const dl = h('dl', 'keys'),
-      row = (ks: string[], k: Key) =>
+      row = (ks: string[], k: MessageKey) =>
         dl.append(h('dt', '', {}, ...ks.map((x) => h('kbd', '', {}, x))), h('dd', '', {}, t(k)));
     if (touch())
       for (const [i, k] of TOUCH) {
@@ -474,9 +498,9 @@ export function controlsSheet(ret: () => void = () => {}) {
         dl.append(d, h('dd', '', {}, t(k)));
       }
     else {
-      row([moveKeys()], 'kMove');
-      row([t('mouse')], 'kLook');
-      row([t('scroll')], 'kZoom');
+      row([moveKeys()], 'controls.move');
+      row([t('controls.mouse')], 'controls.look');
+      row([t('controls.scroll')], 'controls.zoom');
       for (const a of ACTIONS.slice(4))
         row(
           a === 'wheel'
@@ -494,8 +518,8 @@ export function controlsSheet(ret: () => void = () => {}) {
         );
     }
     return [
-      h('h2', '', {}, t('controls')),
-      ...(touch() ? [h('p', '', {}, t('tipMoveT')), h('p', '', {}, t('tipZoomT'))] : []),
+      h('h2', '', {}, t('pause.controls')),
+      ...(touch() ? [h('p', '', {}, t('controls.touchMove')), h('p', '', {}, t('controls.touchZoom'))] : []),
       dl,
       line(),
       h(
@@ -509,7 +533,7 @@ export function controlsSheet(ret: () => void = () => {}) {
           },
         },
         icon('gear'),
-        t('change'),
+        t('settings.changeKeys'),
       ),
       back(),
     ];
@@ -517,16 +541,16 @@ export function controlsSheet(ret: () => void = () => {}) {
 }
 /** Arkadaş bağlantısı: telefonda paylaşım menüsü, masaüstünde pano. localhost başkasında açılmaz; sunucudan ağ adresleri alınır. */
 export function inviteSheet(s: Session, ret: () => void) {
-  let links: [Key | null, string][] = [[null, s.invite]];
+  let links: [MessageKey | null, string][] = [[null, s.invite]];
   const share = touch() && 'share' in navigator;
   const build = () => [
-    h('h2', '', {}, t('invite')),
-    h('p', '', {}, t('inviteD')),
+    h('h2', '', {}, t('pause.invite')),
+    h('p', '', {}, t('pause.inviteNote')),
     ...links.map(([k, url]) => {
       const i = h('input', 'inp', {
           readonly: true,
           value: url,
-          'aria-label': t(k ?? 'invite'),
+          'aria-label': t(k ?? 'pause.invite'),
           onfocus: () => i.select(),
         }),
         b = h(
@@ -537,16 +561,16 @@ export function inviteSheet(s: Session, ret: () => void) {
             onclick: async () => {
               if (share) {
                 try {
-                  await navigator.share({ title: 'COLONYTE', text: t('tagline'), url });
+                  await navigator.share({ title: 'COLONYTE', text: t('menu.tagline'), url });
                 } catch {
                   /* vazgeçti */
                 }
                 return;
               }
-              text(b, (await copy(url)) ? t('copied') : url);
+              text(b, (await copy(url)) ? t('pause.linkCopied') : url);
             },
           },
-          share ? t('share') : t('copyL'),
+          share ? t('pause.share') : t('pause.copyLink'),
         );
       const q = h('div', 'qr');
       q.innerHTML = qrSvg(url);
@@ -561,7 +585,10 @@ export function inviteSheet(s: Session, ret: () => void) {
       .then((r) => r.json())
       .then((l: { net: string; url: string }[]) => {
         if (!l.length || cur !== mine || !mine) return;
-        links = l.map((a) => [a.net === 'tailscale' ? 'invTail' : 'invLan', `${a.url}/?with=${s.inv}`]);
+        links = l.map((a) => [
+          a.net === 'tailscale' ? 'pause.inviteTailnet' : 'pause.inviteLan',
+          `${a.url}/?with=${s.inv}`,
+        ]);
         mine.el.firstElementChild!.replaceChildren(...build());
       })
       .catch(() => {});
@@ -577,7 +604,7 @@ export function codeSheet(s: Session, ret: () => void) {
   sheet(
     () => {
       if (code) text(e, code);
-      return [h('h2', '', {}, t('code')), h('p', '', {}, t('codeD')), e, back()];
+      return [h('h2', '', {}, t('pause.recoveryCode')), h('p', '', {}, t('pause.recoveryCodeNote')), e, back()];
     },
     () => {
       s.onCode = () => {};
@@ -591,18 +618,18 @@ export function recoverSheet(s: Session) {
       autocomplete: 'off',
       autocapitalize: 'characters',
       spellcheck: 'false',
-      placeholder: t('recoverPh'),
-      'aria-label': t('recoverPh'),
+      placeholder: t('pause.recoverPlaceholder'),
+      'aria-label': t('pause.recoverPlaceholder'),
     }),
     note = h('p', 'm-note', { role: 'status' });
   s.onRecover = (ok) => {
     note.className = `m-note${ok ? '' : ' err'}`;
-    text(note, t(ok ? 'recoverOk' : 'recoverBad'));
+    text(note, t(ok ? 'pause.recoverDone' : 'pause.recoverFailed'));
     if (ok) setTimeout(() => closeSheet(), 900);
   };
   sheet(
     () => [
-      h('h2', '', {}, t('recoverT')),
+      h('h2', '', {}, t('pause.recover')),
       h(
         'form',
         'm-form',
@@ -614,7 +641,7 @@ export function recoverSheet(s: Session) {
         },
         i,
         note,
-        h('button', 'btn go', { type: 'submit' }, t('recoverGo')),
+        h('button', 'btn go', { type: 'submit' }, t('pause.recoverSubmit')),
       ),
       back(),
     ],
@@ -631,31 +658,37 @@ export function pauseSheet(s: Session, resume: () => void, quit: () => void) {
     const full =
       document.fullscreenEnabled && !document.fullscreenElement
         ? [
-            item('exit', 'fuller', () => {
+            item('exit', 'pause.fullScreen', () => {
               void document.documentElement.requestFullscreen().catch(() => {});
               closeSheet();
             }),
           ]
         : [];
     return [
-      h('h2', '', {}, t('paused')),
+      h('h2', '', {}, t('pause.title')),
       h(
         'div',
         'list',
         {},
-        item('play', 'cont', () => closeSheet(), 'btn go'),
-        item('friend', 'invite', () => inviteSheet(s, again)),
-        item('gear', 'settings', () => settingsSheet(again, true)),
-        item('hex', 'controls', () => controlsSheet(again)),
-        item('key', 'code', () => codeSheet(s, again)),
-        h('a', 'btn', { href: PATHS[lang], target: '_blank', rel: 'noopener' }, icon('book'), t('guideAll')),
+        item('play', 'pause.resume', () => closeSheet(), 'btn go'),
+        item('friend', 'pause.invite', () => inviteSheet(s, again)),
+        item('gear', 'pause.settings', () => settingsSheet(again, true)),
+        item('hex', 'pause.controls', () => controlsSheet(again)),
+        item('key', 'pause.recoveryCode', () => codeSheet(s, again)),
+        h(
+          'a',
+          'btn',
+          { href: languageInfo().guidePath, target: '_blank', rel: 'noopener' },
+          icon('book'),
+          t('menu.guide'),
+        ),
         ...full,
-        item('home', 'quit', () => {
+        item('home', 'pause.leave', () => {
           closeSheet(true);
           quit();
         }),
       ),
-      h('p', '', {}, t('quitD')),
+      h('p', '', {}, t('pause.leaveNote')),
     ];
   }, resume);
 }

@@ -1,7 +1,7 @@
 // Tuş düzeni: her işin bir ana tuşu (ayarlardan değişir) ve varsa yedekleri. Göstergelerdeki tuş kutuları da buradan okur.
 import { Btn } from '../../../shared/constants.ts';
 import { change, settings } from '../ui/store.ts';
-import { t } from '../ui/i18n.ts';
+import { t } from '../i18n/index.ts';
 
 export type Action =
   | 'fwd'
@@ -112,7 +112,7 @@ const NAMES: Record<string, string> = {
   ArrowRight: '→',
   Escape: 'Esc',
 };
-const MOUSE = ['lmb', 'mmb', 'rmb'] as const;
+const MOUSE = ['controls.leftClick', 'controls.middleClick', 'controls.rightClick'] as const;
 /** Tuşun klavyede yazan adı. */
 export const keyName = (code: string): string =>
   (code.startsWith('Mouse')

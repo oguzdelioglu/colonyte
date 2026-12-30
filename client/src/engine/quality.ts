@@ -3,7 +3,7 @@ import { caps } from './gl.ts';
 import { clamp } from './math.ts';
 
 export interface Quality {
-  name: 'yüksek' | 'orta' | 'düşük';
+  name: 'high' | 'mid' | 'low';
   msaa: number;
   dpr: number;
   heroHair: number;
@@ -23,7 +23,7 @@ export interface Quality {
   portraitN: number;
 }
 export const HIGH: Quality = {
-  name: 'yüksek',
+  name: 'high',
   msaa: 4,
   dpr: 2,
   heroHair: 57000,
@@ -43,7 +43,7 @@ export const HIGH: Quality = {
   portraitN: 8,
 };
 export const MID: Quality = {
-  name: 'orta',
+  name: 'mid',
   msaa: 2,
   dpr: 1.25,
   heroHair: 24000,
@@ -63,7 +63,7 @@ export const MID: Quality = {
   portraitN: 8,
 };
 export const LOW: Quality = {
-  name: 'düşük',
+  name: 'low',
   msaa: 2,
   dpr: 1,
   heroHair: 9000,
@@ -85,7 +85,7 @@ export const LOW: Quality = {
 
 /** lower: önceki oturumda en düşük çözünürlükte bile yetişilemediyse bir kademe aşağıdan başlar. */
 export function detectQuality(force?: string | null, lower = false): Quality {
-  if (!force && lower) return detectQuality().name === 'yüksek' ? { ...MID } : { ...LOW };
+  if (!force && lower) return detectQuality().name === 'high' ? { ...MID } : { ...LOW };
   if (force === 'high') return { ...HIGH };
   if (force === 'mid') return { ...MID };
   if (force === 'low') return { ...LOW };

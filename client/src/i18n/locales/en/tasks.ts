@@ -1,0 +1,338 @@
+/** Lessons, tasks and colony events. Lessons are in playing order. */
+export const tasks = {
+  lessons: [
+    {
+      title: 'Leave your cell',
+      text: 'Hold {use} to chew through the wax cap.',
+    },
+    {
+      title: 'Your first meal',
+      text: 'You are hungry. Face the nurse coming to you and hold {use}.',
+    },
+    {
+      title: 'Clean your cradle',
+      text: 'Hold {use} over the cell you came from and release it in the bright part of the ring.',
+    },
+    {
+      title: 'Two more cells',
+      text: 'Cells with a dark floor are dirty. Walk to the marked one.',
+    },
+    {
+      title: 'Hungry larvae',
+      text: 'Walk to the curled white larvae. Press again for each one and release in the bright part.',
+    },
+    {
+      title: 'First flight',
+      text: 'Take off with {up} and fly out through the marked exit.',
+    },
+    {
+      title: 'Orientation flight',
+      text: 'This is how young bees learn where home is. Fly through the glowing rings in order.',
+    },
+    {
+      title: 'First nectar',
+      text: 'Fly close to a flower, look at it and hold {use}. Your bee lands and starts to drink.',
+    },
+    {
+      title: 'Bring it home',
+      text: 'Return to the hive, land on the comb and unload with {use}.',
+    },
+  ],
+  hornetLessons: [
+    {
+      title: 'Take wing',
+      text: 'Hold {up} to take off, then fly out of the hollow log.',
+    },
+    {
+      title: 'First hunt',
+      text: 'Fly to the hive. Look at a bee and hold {guard}: you catch up and grab it. Do not let go.',
+    },
+    {
+      title: 'Feed your nest',
+      text: 'Carry your prey home. Hold {use} to land and feed the larvae.',
+    },
+    {
+      title: 'Your reward',
+      text: "Drink the larvae's sweet secretion with {use}. This is how you refuel.",
+    },
+  ],
+  duties: {
+    clean: {
+      title: 'Clean cells',
+      text: 'Polish cells for new brood.',
+    },
+    feed: {
+      title: 'Feed larvae',
+      text: 'Give royal jelly to hungry larvae.',
+    },
+    queen: {
+      title: 'Feed the queen',
+      text: 'Find the queen on the middle comb.',
+    },
+    build: {
+      title: 'Build comb',
+      text: 'Add new cells at the lower edge of the comb.',
+    },
+    honey: {
+      title: 'Ripen honey',
+      text: 'Fan your wings over a nectar cell.',
+    },
+    guard: {
+      title: 'Stand guard',
+      text: 'Hold {guard} at the entrance.',
+    },
+    resin: {
+      title: 'Seal the entrance',
+      text: 'Bring tree resin to the entrance. It slows hornets.',
+    },
+    nectar: {
+      title: 'Bring nectar',
+      text: 'Collect from flowers and unload on the comb.',
+    },
+    pollen: {
+      title: 'Bring pollen',
+      text: 'Fill your baskets and store it around the brood.',
+    },
+    dance: {
+      title: 'Share your find',
+      text: 'Find a good patch, then dance on the comb with {dance}.',
+    },
+    water: {
+      title: 'Bring water',
+      text: 'Take water from the pond or bird bath and spread it on the comb.',
+    },
+    warm: {
+      title: 'Warm the cluster',
+      text: 'Hold {warm} near the middle of the comb and shiver to keep the colony warm.',
+    },
+    groom: {
+      title: 'Groom your sisters',
+      text: 'Clean two different bees. Grooming heals them.',
+    },
+    give: {
+      title: 'Share your nectar',
+      text: 'Pass the nectar in your crop to bees in the hive.',
+    },
+    patrol: {
+      title: 'Patrol the tree',
+      text: 'Fly through the five rings around the hive tree.',
+    },
+    flowers: {
+      title: 'Visit five flowers',
+      text: 'Land on five different flowers. Each visit pollinates one.',
+    },
+    taste: {
+      title: 'Three flavours',
+      text: 'Gather from three different kinds of flowers.',
+    },
+    visit: {
+      title: 'Scout: {place}',
+      text: 'Fly to the beam of light and get to know the place.',
+    },
+    follow: {
+      title: 'Follow a dance',
+      text: 'The dancing bee tells where food is. Walk behind it.',
+    },
+    orient: {
+      title: 'Orientation flight',
+      text: 'Fly through the glowing rings in order.',
+    },
+    defend: {
+      title: 'Defend the hive!',
+      text: 'A hornet is at the entrance. Sting it twice, or cling to it.',
+    },
+    rescue: {
+      title: 'A bee is down!',
+      text: 'Reach it in time and feed it back to life.',
+    },
+    bite: {
+      title: 'Wear them down',
+      text: 'Bite bees near the hive three times. Hurt bees are easy to grab.',
+    },
+    trash: {
+      title: 'Take out the waste',
+      text: 'Pick debris from a dirty cell and drop it away from the hive.',
+    },
+    moth: {
+      title: 'Moth hunt',
+      text: 'Wax moths chew the comb. Find one and sting it.',
+    },
+    ant: {
+      title: 'Ant raid',
+      text: 'Stop three ants that are after the honey.',
+    },
+    crab: {
+      title: 'Ambush in the flower',
+      text: 'Defeat the crab spider hiding in the colour of a flower.',
+    },
+    dodge: {
+      title: 'Outwit a hunter',
+      text: 'Get close to a hunter and dodge its strike twice.',
+    },
+    field: {
+      title: 'Field round: {place}',
+      text: 'Pollinate six different flowers in this field.',
+    },
+    race: {
+      title: 'Ring race',
+      text: 'Clear six rings in 28 seconds.',
+    },
+    dew: {
+      title: 'Pine honeydew',
+      text: 'Collect sweet dew from the pine trunks at the forest edge.',
+    },
+    trip: {
+      title: 'Expedition: {place}',
+      text: 'Fly to a distant field, load up and return safely.',
+    },
+    mantis: {
+      title: 'Mantis hunt',
+      text: 'Hit it four times or kill it. Stay out of its reach.',
+    },
+    lizard: {
+      title: 'Lizard hunt',
+      text: 'Hit it three times or kill it. Dodge its leap.',
+    },
+    dragonfly: {
+      title: 'Dragonfly duel',
+      text: 'Hit it twice in the air or kill it.',
+    },
+    grub: {
+      title: 'Caterpillar hunt',
+      text: 'Bite a caterpillar on the flowers and bring meat home.',
+    },
+    loot: {
+      title: 'Honey raid',
+      text: 'Enter the beehive and steal honey from three cells.',
+    },
+    prey: {
+      title: 'Hunt',
+      text: 'Grab a bee at the hive entrance: {guard}.',
+    },
+    nestfood: {
+      title: 'Feed the nest',
+      text: 'Bring prey to the paper nest and hold {use}.',
+    },
+    emerge: {
+      title: 'Reborn',
+      text: 'Hold {use} to chew through the wax cap.',
+    },
+    free: {
+      title: 'Free time',
+      text: 'Explore.',
+    },
+    ask: {
+      title: 'Get fed',
+      text: 'Ask a nurse for food with {use}.',
+    },
+    exit: {
+      title: 'Fly out',
+      text: 'Fly out through the exit.',
+    },
+    sip: {
+      title: 'Find nectar',
+      text: 'Land on a flower and hold {use}.',
+    },
+  },
+  events: {
+    flow: {
+      title: 'Nectar flow',
+      text: '{place} is overflowing. Every sip you take there counts.',
+    },
+    ants: {
+      title: 'Ant invasion',
+      text: 'Ants are stealing honey. Stop them at the entrance.',
+    },
+    moths: {
+      title: 'Night of the moths',
+      text: 'Wax moths are on the comb. Clear them all.',
+    },
+    swarm: {
+      title: 'Dragonfly swarm',
+      text: 'Dragonflies hunt over the {place}. Strike or dodge them.',
+    },
+  },
+};
+
+/** The next step of the current task, shown on the task card. */
+export const steps = {
+  leaveHive: 'Leave the hive through the glowing entrance',
+  goHome: 'Go home through the glowing entrance',
+  goToHive: 'Fly to the beehive',
+  emerge: 'Hold {use} and chew through the cap',
+  flower: 'Fly to the blinking flower and hold {use} when close',
+  flowerPollen: 'Fly to the pollen flower and hold {use} when close',
+  tasteNew: 'Land on a species you have not tasted: hold {use}',
+  findFlower: 'Find a good flower: land and drink nectar',
+  store: 'Unload into the blinking cell: hold {use}',
+  cell: 'Walk to the blinking cell and hold {use}',
+  build: 'Walk to the blinking edge of the comb and hold {use}',
+  larva: 'Walk to the blinking hungry larva and hold {use}',
+  needJelly: 'You are out of royal jelly. First eat pollen from the blinking cell',
+  queen: 'Walk to the queen and hold {use}',
+  nurse: 'Walk to the glowing nurse and hold {use}',
+  groom: 'Walk to the glowing bee and hold {use}',
+  give: 'Walk to the glowing bee and share with {use}',
+  guard: 'Land at the entrance and hold {guard}',
+  ring: 'Fly through the bright ring',
+  visit: 'Fly to the beam of light: {place}',
+  water: 'Land by the water and hold {use}',
+  spreadWater: 'Spread the water on the blinking cells: {use}',
+  resin: 'Land on the resin and hold {use}',
+  seal: 'Land at the entrance and apply the resin with {use}',
+  dance: 'Start dancing with {dance} in the middle of the comb',
+  followDance: 'Walk behind the dancing bee',
+  waitDance: 'Wait, a bee will start dancing soon',
+  warm: 'Hold {warm} in the middle of the comb',
+  prey: 'Look at a bee and hold {guard}: you chase and grab it',
+  bite: 'Look at a bee and hold {attack}',
+  goToNest: 'Fly to your nest, the hollow log in the trees',
+  feedNest: 'Land on the comb and hold {use}',
+  secretion: 'Hold {use} on the comb and drink the secretion',
+  leaveNest: 'Fly out through the end of the log',
+  rescue: 'Land next to the hurt bee and hold {use}',
+  defend: 'Look at the hornet and hold {attack}',
+  rest: 'Too weak to fly. Hold {use} to sip dew and rest',
+  takeWaste: 'Hold {use} at the blinking dirty cell to pick up the waste',
+  carryWaste: 'Carry the waste out through the glowing entrance',
+  dropWaste: 'Fly to the beam of light, the waste drops by itself',
+  hunt: 'Glowing {animal}: look at it and hold {attack}',
+  seek: 'Fly to the beam of light, the {animal} is there',
+  dodge: 'Press {dash} to slip aside when the {animal} strikes',
+  race: 'Beat the clock through the rings, {dash} gives a burst',
+  honeydew: 'Land on the glowing pine trunk and hold {use}',
+  loot: 'Hold {use} at the blinking honey cell',
+};
+
+/** What the work key does right now. Keys follow `Hint` in shared/actions.ts. */
+export const work = {
+  nectar: 'Drink nectar',
+  pollen: 'Gather pollen',
+  water: 'Collect water',
+  resin: 'Collect resin',
+  eat: 'Eat honey',
+  storeNectar: 'Store nectar',
+  storePollen: 'Store pollen',
+  clean: 'Clean the cell',
+  feedLarva: 'Feed the larva',
+  build: 'Build comb',
+  ripen: 'Ripen honey',
+  give: 'Feed {name}',
+  ask: 'Ask for food',
+  rescue: 'Revive',
+  propolis: 'Seal the entrance',
+  feedQueen: 'Feed the queen',
+  groom: 'Groom {name}',
+  feedNest: 'Feed the larvae',
+  secretion: 'Drink larval secretion',
+  cool: 'Spread water on the comb',
+  eatPollen: 'Eat pollen',
+  emerge: 'Chew through the cap',
+  drinkSap: 'Drink sap',
+  rest: 'Sip dew and rest',
+  dew: 'Lick pine honeydew',
+  take: 'Pick up the waste',
+  loot: 'Steal honey',
+  someone: 'this bee',
+  aBee: 'A bee',
+};

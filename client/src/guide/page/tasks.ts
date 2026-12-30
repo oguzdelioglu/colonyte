@@ -1,0 +1,113 @@
+// Tables of tasks, abilities and colony events.
+import { DOWN_S, JOBS, type Job, PERKS } from '../../../../shared/constants.ts';
+import { DUTY_RISK, REWARDS } from '../../../../shared/rules.ts';
+import type { MessageKey } from '../../i18n/types.ts';
+import type { IconName } from '../../ui/dom.ts';
+import { heading, icon, type Row, table } from './html.ts';
+import type { Text } from './text.ts';
+
+type TaskName = keyof Text['game']['tasks']['duties'];
+type EventName = keyof Text['game']['tasks']['events'];
+type Perk = (typeof PERKS)[number];
+
+const TASKS_OF_JOB: Record<Job, readonly TaskName[]> = {
+  cleaner: ['clean', 'groom', 'trash', 'moth'],
+  nurse: ['feed', 'queen', 'give', 'warm'],
+  builder: ['build', 'honey'],
+  guard: ['guard', 'patrol', 'resin', 'ant', 'crab', 'dodge', 'mantis', 'lizard', 'dragonfly'],
+  forager: [
+    'nectar',
+    'pollen',
+    'flowers',
+    'taste',
+    'visit',
+    'field',
+    'trip',
+    'race',
+    'dew',
+    'dance',
+    'follow',
+    'water',
+  ],
+};
+const URGENT_TASKS: readonly TaskName[] = ['defend', 'rescue'];
+const EVENT_SECONDS: readonly (readonly [EventName, number])[] = [
+  ['flow', 180],
+  ['ants', 160],
+  ['moths', 150],
+  ['swarm', 130],
+];
+const PERK_ICON: Record<Perk, IconName> = {
+  wings: 'wing',
+  sting: 'sting',
+  crop: 'drop',
+  warm: 'warm',
+  wise: 'book',
+  armor: 'guard',
+  quick: 'dash',
+  thrift: 'bolt',
+  scout: 'eye',
+  healer: 'heart',
+  swift: 'sprint',
+};
+
+function dangerOf(task: TaskName, { g, risk }: Text): string {
+  if (task === 'field' || task === 'visit') return g('tasks.byZone');
+  if (task === 'trip') return `${risk(2)} ${risk(3)}`;
+  return risk(DUTY_RISK[task] ?? 1);
+}
+
+function taskRow(task: TaskName, text: Text): Row {
+  const { g, game, guide, rich } = text;
+  const values = { place: g('tasks.farZone') };
+  const { title, text: description } = game.tasks.duties[task];
+  const advice = task in guide.howTo ? guide.howTo[task as keyof typeof guide.howTo] : '';
+  const howTo = advice ? `<span class="how">${rich(advice, { n: DOWN_S })}</span>` : '';
+  return [`<b>${rich(title, values)}</b>`, `${rich(description, values)} ${howTo}`, dangerOf(task, text)];
+}
+
+export function taskTables(text: Text): string {
+  const { g, t, game, rich } = text;
+  const columns = [g('labels.task'), g('labels.whatToDo'), g('labels.danger')];
+  const section = (id: string, title: string, tasks: readonly TaskName[]) =>
+    heading(id, title) +
+    table(
+      columns,
+      tasks.map((task) => taskRow(task, text)),
+      'duties',
+    );
+  const byJob = JOBS.map((job) => section(`duty-${job}`, rich(game.jobs[job]), TASKS_OF_JOB[job]));
+  return byJob.join('') + section('duty-urgent', t('play.urgentTask'), URGENT_TASKS);
+}
+
+export function rewardTable({ g, t, risk }: Text): string {
+  const rows = ([1, 2, 3] as const).map((level) => {
+    const { energy, hp, xp } = REWARDS[level];
+    return [risk(level), `+${energy}`, `+${hp}`, `+${xp}`];
+  });
+  return table([g('labels.danger'), t('status.energy'), t('status.health'), g('labels.skill')], rows, 'num');
+}
+
+export function abilityList({ t }: Text): string {
+  const items = PERKS.map((perk) => {
+    const name = t(`abilities.${perk}` as MessageKey);
+    const description = t(`abilities.${perk}Note` as MessageKey);
+    return `<li>${icon(PERK_ICON[perk])}<b>${name}</b><span>${description}</span></li>`;
+  });
+  return `<ul class="perks wide">${items.join('')}</ul>`;
+}
+
+export function eventTable({ g, game, rich, seconds }: Text): string {
+  /** In the game two of the texts name the place; the guide speaks of any field. */
+  const description = (event: EventName) => {
+    if (event === 'flow') return g('events.flow');
+    if (event === 'swarm') return g('events.swarm');
+    return rich(game.tasks.events[event].text);
+  };
+  const rows = EVENT_SECONDS.map(([event, duration]) => [
+    `<b>${rich(game.tasks.events[event].title)}</b>`,
+    description(event),
+    seconds(duration, 0),
+  ]);
+  return table([g('events.event'), g('events.what'), g('events.time')], rows);
+}

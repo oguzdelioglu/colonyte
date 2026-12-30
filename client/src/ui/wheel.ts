@@ -1,6 +1,6 @@
 // Feromon çarkı: altı hazır koku iletisi. Masaüstünde T basılı tutulur, fareyle seçilir, bırakınca salınır.
 import { h, icon } from './dom.ts';
-import { t } from './i18n.ts';
+import { t } from '../i18n/index.ts';
 import { SIG } from './hud.ts';
 
 const KEYS = ['1', '2', '3', '4', '5', '6'];

@@ -9,7 +9,7 @@
     "url": "git+https://github.com/oguzdelioglu/colonyte.git"
   },
   "type": "module",
-  "description": "Tarayıcıda çok oyunculu arı yaşamı oyunu",
+  "description": "A multiplayer open-world bee life game for the browser",
   "engines": {
     "node": ">=24"
   },

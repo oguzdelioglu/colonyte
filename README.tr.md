@@ -54,15 +54,15 @@ npm run dev
 
 Oyun kendi WebGL 2 motorunu kullanır ve **tek çalışma zamanı bağımlılığı** vardır: [`ws`](https://github.com/websockets/ws). Model, doku ya da ses dosyası yoktur. Arılar, çiçekler, petek, ağaç kabuğu, kanatlar ve vızıltı oyun açılırken kodla üretilir.
 
-| Parça      | Nasıl çalışır                                                                                                                                                          |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Arılar     | Tür başına tek iskeletli gövde: eklemli bacaklar, her yüzeye basan ters kinematik, tek tek kıllar, ayrıntı düzeyleri. Aynı düzeydeki bütün arılar tek çağrıda çizilir. |
-| Petek      | Gözler parça gölgelendiricisinde ışınla bulunur; maliyet göz sayısına bağlı değildir.                                                                                  |
-| Dünya      | 40 × 40 metrelik çayır, 1 birim = 1 cm. İstemci ve sunucu aynı koddan kurar, bağlanırken özetler karşılaştırılır.                                                      |
-| Sunucu     | Saniyede 30 adımlı, son sözü söyleyen Node.js simülasyonu. İstemci yalnız girdi yollar. Durum saniyede 15 kez, yalnız yakındakileri içeren ikili iletilerle gider.     |
-| Kendi arın | Sunucunun hareket koduyla yerelde öngörülür ve uzlaştırılır; yavaş bağlantıda bile hemen tepki verir.                                                                  |
-| Botlar     | Oyuncularla aynı girdi arayüzünü kullanır. Kovanı doldurur, insanlar geldikçe çekilir.                                                                                 |
-| Kayıt      | `node:sqlite` ile SQLite. Arının anahtarı senin tarayıcında durur.                                                                                                     |
+| Parça | Nasıl çalışır |
+|---|---|
+| Arılar | Tür başına tek iskeletli gövde: eklemli bacaklar, her yüzeye basan ters kinematik, tek tek kıllar, ayrıntı düzeyleri. Aynı düzeydeki bütün arılar tek çağrıda çizilir. |
+| Petek | Gözler parça gölgelendiricisinde ışınla bulunur; maliyet göz sayısına bağlı değildir. |
+| Dünya | 40 × 40 metrelik çayır, 1 birim = 1 cm. İstemci ve sunucu aynı koddan kurar, bağlanırken özetler karşılaştırılır. |
+| Sunucu | Saniyede 30 adımlı, son sözü söyleyen Node.js simülasyonu. İstemci yalnız girdi yollar. Durum saniyede 15 kez, yalnız yakındakileri içeren ikili iletilerle gider. |
+| Kendi arın | Sunucunun hareket koduyla yerelde öngörülür ve uzlaştırılır; yavaş bağlantıda bile hemen tepki verir. |
+| Botlar | Oyuncularla aynı girdi arayüzünü kullanır. Kovanı doldurur, insanlar geldikçe çekilir. |
+| Kayıt | `node:sqlite` ile SQLite. Arının anahtarı senin tarayıcında durur. |
 
 Apple M3 Max üzerinde 80 sahte oyuncuyla bir sunucu adımı ortalama 2,4 ms sürdü, adımların %99'u 9,7 ms'nin altında kaldı. İstemci başına saniyede yaklaşık 5 KB gitti.
 
@@ -93,11 +93,11 @@ Kod göndermeden önce [CONTRIBUTING.md](CONTRIBUTING.md) ve [CLA.md](CLA.md) do
 
 COLONYTE'nin **kaynak kodu açıktır, kullanımı ticari olmayan amaçlarla sınırlıdır**. OSI tanımıyla "open source" değildir, çünkü [LICENSE](LICENSE) kodla yapılabilecekleri kısıtlar.
 
-| Yapabilirsin                                           | Yazılı izin olmadan yapamazsın                                  |
-| ------------------------------------------------------ | --------------------------------------------------------------- |
-| kodu okumak ve incelemek                               | oyunu ya da parçalarını satmak, kiralamak, gelir için kullanmak |
-| kendin için, kendi ağındaki arkadaşlarınla çalıştırmak | kopyasını, adı değiştirilmiş hâlini ya da türevini yayımlamak   |
-| kendin için ve denemek için değiştirmek                | herkese açık sunucu kurmak, değiştirilmiş sürüm dağıtmak        |
-| iyileştirmeleri pull request olarak göndermek          | görselleri, sesleri, adı ya da logoyu başka yerde kullanmak     |
+| Yapabilirsin | Yazılı izin olmadan yapamazsın |
+|---|---|
+| kodu okumak ve incelemek | oyunu ya da parçalarını satmak, kiralamak, gelir için kullanmak |
+| kendin için, kendi ağındaki arkadaşlarınla çalıştırmak | kopyasını, adı değiştirilmiş hâlini ya da türevini yayımlamak |
+| kendin için ve denemek için değiştirmek | herkese açık sunucu kurmak, değiştirilmiş sürüm dağıtmak |
+| iyileştirmeleri pull request olarak göndermek | görselleri, sesleri, adı ya da logoyu başka yerde kullanmak |
 
 Bu tablo özettir, geçerli olan LICENSE metnidir. Korunan malzeme [ASSETS.md](ASSETS.md) içinde. Üçüncü taraf bileşenler kendi lisanslarıyla kalır: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

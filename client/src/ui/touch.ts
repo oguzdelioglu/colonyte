@@ -4,7 +4,7 @@ import { Mode } from '../../../shared/actions.ts';
 import { Flag, type SelfState } from '../../../shared/protocol.ts';
 import type { Input } from '../game/input.ts';
 import { HEX, h, show, svg, type IconName } from './dom.ts';
-import { t, type Key } from './i18n.ts';
+import { t, type MessageKey } from '../i18n/index.ts';
 import { onSettings, settings } from './store.ts';
 
 interface Def {
@@ -13,18 +13,18 @@ interface Def {
   bit: number /** petek konumu: sağdan sütun, alttan satır */;
   x: number;
   y: number;
-  label: Key;
+  label: MessageKey;
 }
 const DEFS: Def[] = [
-  { k: 'down', ic: 'down', bit: Btn.down, x: 0, y: 0, label: 'kDown' },
-  { k: 'use', ic: 'use', bit: Btn.use, x: 1, y: 0, label: 'kUse' },
-  { k: 'up', ic: 'up', bit: Btn.up, x: 0.5, y: 1, label: 'kUp' },
-  { k: 'sprint', ic: 'sprint', bit: Btn.sprint, x: 0, y: 2, label: 'kSprint' },
-  { k: 'attack', ic: 'sting', bit: Btn.attack, x: 1.5, y: 1, label: 'kAttack' },
-  { k: 'guard', ic: 'guard', bit: Btn.guard, x: 2, y: 0, label: 'kGuard' },
-  { k: 'dash', ic: 'dash', bit: Btn.dash, x: 1, y: 2, label: 'kDash' },
-  { k: 'dance', ic: 'dance', bit: Btn.dance, x: 2, y: 2, label: 'kDance' },
-  { k: 'warm', ic: 'warm', bit: Btn.warm, x: 2, y: 2, label: 'kWarm' },
+  { k: 'down', ic: 'down', bit: Btn.down, x: 0, y: 0, label: 'controls.down' },
+  { k: 'use', ic: 'use', bit: Btn.use, x: 1, y: 0, label: 'controls.use' },
+  { k: 'up', ic: 'up', bit: Btn.up, x: 0.5, y: 1, label: 'controls.up' },
+  { k: 'sprint', ic: 'sprint', bit: Btn.sprint, x: 0, y: 2, label: 'controls.sprint' },
+  { k: 'attack', ic: 'sting', bit: Btn.attack, x: 1.5, y: 1, label: 'controls.attack' },
+  { k: 'guard', ic: 'guard', bit: Btn.guard, x: 2, y: 0, label: 'controls.guard' },
+  { k: 'dash', ic: 'dash', bit: Btn.dash, x: 1, y: 2, label: 'controls.dash' },
+  { k: 'dance', ic: 'dance', bit: Btn.dance, x: 2, y: 2, label: 'controls.dance' },
+  { k: 'warm', ic: 'warm', bit: Btn.warm, x: 2, y: 2, label: 'controls.warm' },
 ];
 const hex = `<svg class="h" viewBox="0 0 52 60" aria-hidden="true"><path class="f" d="${HEX}"/></svg>`;
 export class TouchPad {
@@ -79,7 +79,7 @@ export class TouchPad {
       e.addEventListener('lostpointercapture', up);
       this.b.set(d.k, e);
     }
-    const small = (k: string, ic: IconName, i: number, label: Key, f: () => void) => {
+    const small = (k: string, ic: IconName, i: number, label: MessageKey, f: () => void) => {
       const e = this.button(ic, `--i:${i + 1};--s:44px`, t(label));
       e.classList.add('sm');
       e.addEventListener('pointerdown', (ev) => {
@@ -88,10 +88,10 @@ export class TouchPad {
       });
       this.b.set(k, e);
     };
-    small('wheel', 'wheel', 0, 'kWheel', () => this.onWheel());
-    small('vision', 'eye', 1, 'kVision', () => this.onVision());
-    small('colony', 'hex', 2, 'kColony', () => this.onColony());
-    const p = this.button('pause', '--i:0;--s:44px', t('kPause'));
+    small('wheel', 'wheel', 0, 'controls.wheel', () => this.onWheel());
+    small('vision', 'eye', 1, 'controls.vision', () => this.onVision());
+    small('colony', 'hex', 2, 'controls.colony', () => this.onColony());
+    const p = this.button('pause', '--i:0;--s:44px', t('controls.pause'));
     p.classList.add('sm');
     p.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();

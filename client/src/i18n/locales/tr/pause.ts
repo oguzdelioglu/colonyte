@@ -1,0 +1,28 @@
+import type { Messages } from '../../types.ts';
+
+export const pause: Messages['pause'] = {
+  title: 'Mola',
+  resume: 'Oyuna dön',
+  leave: 'Hücrene çekil ve çık',
+  leaveNote: 'Kovandaysan arın hücresinde uyur, yaşlanmaz. Dışarıdaysan 60 saniye içinde kendisi eve döner.',
+  settings: 'Ayarlar',
+  controls: 'Kontroller',
+  colony: 'Koloni',
+  back: 'Geri',
+  fullScreen: 'Tam ekran',
+  language: 'Dil',
+  invite: 'Arkadaş çağır',
+  inviteNote: 'Bu bağlantıyla gelen, komşu hücrende doğar. Yanındaki kişi kodu telefon kamerasıyla okutabilir.',
+  inviteLan: 'Aynı ağdakiler için',
+  inviteTailnet: 'Tailscale kullananlar için',
+  copyLink: 'Bağlantıyı kopyala',
+  linkCopied: 'Bağlantı kopyalandı',
+  recover: 'Başka cihazdan devam et',
+  recoverPlaceholder: 'Kurtarma kodu',
+  recoverSubmit: 'Arımı getir',
+  recoverFailed: 'Bu kod geçersiz ya da kullanılmış.',
+  recoverDone: 'Arın bulundu.',
+  recoveryCode: 'Kurtarma kodu al',
+  recoveryCodeNote: 'Başka bir cihazda aynı arıyla devam etmek için. Bir kez kullanılır.',
+  share: 'Paylaş',
+};

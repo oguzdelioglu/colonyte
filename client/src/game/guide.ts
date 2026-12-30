@@ -7,7 +7,7 @@ import { KIND_OF, QUARRY, type ThreatKind } from './threat.ts';
 import { CELLS_PER_SIDE, FLOWERS, HIVE, NEST, POND, Surf, type World } from '../../../shared/world.ts';
 import type { Net, Remote } from '../net/net.ts';
 import type { Body } from '../../../shared/move.ts';
-import { t, type Key } from '../ui/i18n.ts';
+import { t, type MessageKey } from '../i18n/index.ts';
 
 export type MarkKind =
   'goal' | 'hive' | 'nest' | 'exit' | 'site' | 'food' | 'dance' | 'alarm' | 'sos' | 'signal' | 'friend' | 'event';
@@ -40,7 +40,7 @@ export interface Duty {
 type V = [number, number, number];
 /** Görevin şu anki adımı: ne yapılacak (say), nerede (p), hangi bölge (r), hangi arı (who), hangi petek gözleri (want). */
 export interface Step {
-  say: Key;
+  say: MessageKey;
   p: V | null;
   r: number;
   who?: number;
@@ -117,10 +117,18 @@ export class Guide {
     });
     net.listen('evend', () => this.marks.delete('event'));
     net.listen('dance', (m) =>
-      put('dance', 'dance', m.x, world.height(m.x, m.z) + 34, m.z, t('danced', { n: m.by || t('bee') }), 260),
+      put(
+        'dance',
+        'dance',
+        m.x,
+        world.height(m.x, m.z) + 34,
+        m.z,
+        t('markers.dance', { name: m.by || t('menu.bee') }),
+        260,
+      ),
     );
-    net.listen('alarm', (m) => put('alarm', 'alarm', m.x, m.y + 3, m.z, t('alarmM'), 10));
-    net.listen('sos', (m) => put('sos' + m.id, 'sos', m.x, m.y + 2, m.z, t('sosM', { n: m.by }), 60, m.id));
+    net.listen('alarm', (m) => put('alarm', 'alarm', m.x, m.y + 3, m.z, t('markers.alarm'), 10));
+    net.listen('sos', (m) => put('sos' + m.id, 'sos', m.x, m.y + 2, m.z, t('markers.hurt', { name: m.by }), 60, m.id));
     net.listen('rescued', () => {
       for (const k of this.marks.keys()) if (k.startsWith('sos')) this.marks.delete(k);
     });
@@ -128,7 +136,7 @@ export class Guide {
       if (m.id !== net.self?.id)
         put('sig' + m.id, 'signal', m.x, m.y + 3, m.z, '', m.k === 2 ? 14 : 9, m.id, String(m.k));
     });
-    net.listen('friend', (m) => put('friend', 'friend', 0, -9999, 0, t('friend', { n: m.by }), 1e9, m.id));
+    net.listen('friend', (m) => put('friend', 'friend', 0, -9999, 0, t('status.friend', { name: m.by }), 1e9, m.id));
   }
   /** En yakın uygun hücre; aynı yüzdekiler önceliklidir. */
   private cell(b: Body, ok: (byte: number, id: number) => number): number {
@@ -211,16 +219,16 @@ export class Guide {
     if (!d) return null;
     const W = this.world,
       k = d.k,
-      out: Step = { say: 'sOut', p: W.gate(-8) as V, r: 0 },
-      home: Step = { say: s.kind === Kind.hornet ? 'sGoHive' : 'sHome', p: W.gate(10) as V, r: 15 };
-    if (s.mode === Mode.cell) return { say: 'sEmerge', p: null, r: 0 };
-    const cell = (say: Key, i: number, type: number, lo = 0, hi = 15): Step => {
+      out: Step = { say: 'steps.leaveHive', p: W.gate(-8) as V, r: 0 },
+      home: Step = { say: s.kind === Kind.hornet ? 'steps.goToHive' : 'steps.goHome', p: W.gate(10) as V, r: 15 };
+    if (s.mode === Mode.cell) return { say: 'steps.emerge', p: null, r: 0 };
+    const cell = (say: MessageKey, i: number, type: number, lo = 0, hi = 15): Step => {
         const c = i < 0 ? null : W.cell(i);
         return { say, p: c && [c[0]! + c[3]! * 0.7, c[1]!, c[2]!], r: 0, want: [type, lo, hi, i], cell: i };
       },
       flower = (w: 'nectar' | 'pollen' | 'any', skip?: (id: number, sp: number) => boolean): Step => {
         const f = W.flowers[(this.flower = this.bloom(b, w, skip))];
-        return { say: 'sFlower', p: f ? [f.x, f.y + f.r * 0.3 + 1.2, f.z] : null, r: f ? 20 : 0, flower: f?.id };
+        return { say: 'steps.flower', p: f ? [f.x, f.y + f.r * 0.3 + 1.2, f.z] : null, r: f ? 20 : 0, flower: f?.id };
       };
     const store = (type: number): Step => {
         const i = this.cell(b, (v) => {
@@ -235,9 +243,9 @@ export class Guide {
                 : 0;
         });
         const q = i < 0 ? type : this.net.comb[i]! & 15;
-        return cell('sStore', i, q, 0, q === Cell.clean ? 15 : 14);
+        return cell('steps.store', i, q, 0, q === Cell.clean ? 15 : 14);
       },
-      at = (say: Key, tone = 0): Step => ({
+      at = (say: MessageKey, tone = 0): Step => ({
         say,
         p: d.at ? [d.at[0], d.at[1], d.at[2]] : null,
         r: d.at?.[3] ?? 0,
@@ -248,7 +256,7 @@ export class Guide {
       s.jelly >= need
         ? null
         : cell(
-            'sJelly',
+            'steps.needJelly',
             this.cell(b, (v) => ((v & 15) === Cell.pollen && v >> 4 > 0 ? 1 : 0)),
             Cell.pollen,
             1,
@@ -257,7 +265,7 @@ export class Guide {
       case 'clean':
         return inside
           ? cell(
-              'sCell',
+              'steps.cell',
               this.cell(b, (v) => ((v & 15) === Cell.dirty ? 1 : 0)),
               Cell.dirty,
             )
@@ -267,7 +275,7 @@ export class Guide {
           ? home
           : (jelly(0.1) ??
               cell(
-                'sLarva',
+                'steps.larva',
                 this.cell(b, (v) => ((v & 15) === Cell.larva && v >> 4 <= 11 ? 1 + (11 - (v >> 4)) * 0.4 : 0)),
                 Cell.larva,
                 0,
@@ -276,7 +284,7 @@ export class Guide {
       case 'honey':
         return inside
           ? cell(
-              'sCell',
+              'steps.cell',
               this.cell(b, (v) => ((v & 15) === Cell.nectar && v >> 4 >= 8 ? 1 : 0)),
               Cell.nectar,
               8,
@@ -285,7 +293,7 @@ export class Guide {
       case 'build':
         return inside
           ? cell(
-              'sBuild',
+              'steps.build',
               this.cell(b, (v, i) => {
                 if ((v & 15) !== Cell.none) return 0;
                 for (const n of neighbors(i, this.nb))
@@ -302,12 +310,12 @@ export class Guide {
         const j = jelly(0.05);
         if (j) return j;
         const q = this.near(b, (o) => o.net.kind === Kind.queen);
-        return { say: 'sQueen', p: q?.[1] ?? null, r: 0, who: q?.[0] };
+        return { say: 'steps.queen', p: q?.[1] ?? null, r: 0, who: q?.[0] };
       }
       case 'ask': {
         if (!inside) return home;
         const q = this.near(b, (o, _i, p) => o.net.kind === Kind.bee && !!(o.net.flags & 1) && p.mode === Mode.walk);
-        return { say: 'sNurse', p: q?.[1] ?? null, r: 0, who: q?.[0] };
+        return { say: 'steps.nurse', p: q?.[1] ?? null, r: 0, who: q?.[0] };
       }
       case 'groom':
       case 'give': {
@@ -322,15 +330,19 @@ export class Guide {
             !d.seen?.includes(id) &&
             (k === 'groom' || !!(o.net.flags & 1)),
         );
-        return { say: k === 'groom' ? 'sGroom' : 'sGive', p: q?.[1] ?? null, r: 0, who: q?.[0] };
+        return { say: k === 'groom' ? 'steps.groom' : 'steps.give', p: q?.[1] ?? null, r: 0, who: q?.[0] };
       }
       case 'exit':
-        return s.kind === Kind.hornet ? { say: 'sOutNest', p: this.nest(), r: 0 } : out;
+        return s.kind === Kind.hornet ? { say: 'steps.leaveNest', p: this.nest(), r: 0 } : out;
       case 'orient':
       case 'patrol':
-        return inside ? out : at('sRing');
+        return inside ? out : at('steps.ring');
       case 'visit':
-        return inside ? (s.kind === Kind.hornet ? { say: 'sOutNest', p: this.nest(), r: 0 } : out) : at('sVisit');
+        return inside
+          ? s.kind === Kind.hornet
+            ? { say: 'steps.leaveNest', p: this.nest(), r: 0 }
+            : out
+          : at('steps.visit');
       case 'sip':
         return inside ? out : flower('nectar');
       case 'nectar':
@@ -339,16 +351,16 @@ export class Guide {
         return inside ? out : flower('nectar');
       case 'pollen':
         if (s.pollen > 0.92 || (inside && s.pollen > 0.05)) return inside ? store(Cell.pollen) : home;
-        return inside ? out : { ...flower('pollen'), say: 'sFlowerP' };
+        return inside ? out : { ...flower('pollen'), say: 'steps.flowerPollen' };
       case 'flowers':
         return inside ? out : flower('any', (id) => this.been.includes(id));
       case 'taste':
-        return inside ? out : { ...flower('any', (_i, sp) => !!d.seen?.includes(sp)), say: 'sTaste' };
+        return inside ? out : { ...flower('any', (_i, sp) => !!d.seen?.includes(sp)), say: 'steps.tasteNew' };
       case 'water': {
         if (s.water > 0.9 || (inside && s.water > 0.08))
           return inside
             ? cell(
-                'sSpread',
+                'steps.spreadWater',
                 this.cell(b, (v) => ((v & 15) === Cell.larva || (v & 15) === Cell.brood ? 1 : 0)),
                 Cell.brood,
               )
@@ -357,11 +369,11 @@ export class Guide {
         const q = W.birdbath,
           dp = Math.hypot(b.x - POND.x, b.z - POND.z) - POND.r,
           dq = Math.hypot(b.x - q[0], b.z - q[2]);
-        if (dq < dp) return { say: 'sWater', p: [q[0], q[1] + 1, q[2]], r: q[3] + 5, tone: 2 };
+        if (dq < dp) return { say: 'steps.water', p: [q[0], q[1] + 1, q[2]], r: q[3] + 5, tone: 2 };
         const a = Math.atan2(b.z - POND.z, b.x - POND.x),
           e = POND.r * 0.92;
         return {
-          say: 'sWater',
+          say: 'steps.water',
           p: [POND.x + Math.cos(a) * e, POND.level + 1, POND.z + Math.sin(a) * e],
           r: 26,
           tone: 2,
@@ -369,7 +381,7 @@ export class Guide {
       }
       case 'resin': {
         if (s.resin > 0.9 || (inside && s.resin > 0.1))
-          return inside ? out : { say: 'sSeal', p: W.gate(6) as V, r: 13 };
+          return inside ? out : { say: 'steps.seal', p: W.gate(6) as V, r: 13 };
         if (inside) return out;
         let bd = 1e9,
           r: V | null = null;
@@ -380,15 +392,15 @@ export class Guide {
             r = [q.x + q.nx * 1.5, q.y, q.z + q.nz * 1.5];
           }
         }
-        return { say: 'sResin', p: r, r: 9 };
+        return { say: 'steps.resin', p: r, r: 9 };
       }
       case 'guard':
-        return inside && b.z < HIVE.z + 34 ? out : { say: 'sGuard', p: W.gate(4) as V, r: 14 };
+        return inside && b.z < HIVE.z + 34 ? out : { say: 'steps.guard', p: W.gate(4) as V, r: 14 };
       case 'dance':
-        if (!this.site) return inside ? out : { ...flower('nectar'), say: 'sFind' };
+        if (!this.site) return inside ? out : { ...flower('nectar'), say: 'steps.findFlower' };
         return inside
           ? {
-              say: 'sDance',
+              say: 'steps.dance',
               p: Math.hypot(b.y - W.hiveY - 4, b.z - HIVE.z) > 9 ? [b.x, W.hiveY + 4, HIVE.z] : null,
               r: 0,
             }
@@ -396,7 +408,7 @@ export class Guide {
       case 'follow': {
         if (!inside) return home;
         const q = this.near(b, (o, _i, p) => o.net.kind === Kind.bee && p.mode === Mode.dance);
-        return { say: q ? 'sFollow' : 'sFollowW', p: q?.[1] ?? null, r: 0, who: q?.[0] };
+        return { say: q ? 'steps.followDance' : 'steps.waitDance', p: q?.[1] ?? null, r: 0, who: q?.[0] };
       }
       case 'prey':
       case 'bite': {
@@ -409,21 +421,21 @@ export class Guide {
             W.inHive(p.x, p.y, p.z) < 0.5 &&
             Math.hypot(p.x - b.x, p.z - b.z) < 170,
         );
-        if (q) return { say: k === 'prey' ? 'sPrey' : 'sBite', p: q[1], r: 0, who: q[0], tone: 1 };
-        return inside ? { say: 'sOutNest', p: this.nest(), r: 0 } : { ...home, p: W.gate(24) as V, r: 30 };
+        if (q) return { say: k === 'prey' ? 'steps.prey' : 'steps.bite', p: q[1], r: 0, who: q[0], tone: 1 };
+        return inside ? { say: 'steps.leaveNest', p: this.nest(), r: 0 } : { ...home, p: W.gate(24) as V, r: 30 };
       }
       case 'nestfood':
-        return { say: inside ? 'sFeedNest' : 'sNest', p: this.nest(), r: inside ? 0 : 24 };
+        return { say: inside ? 'steps.feedNest' : 'steps.goToNest', p: this.nest(), r: inside ? 0 : 24 };
       case 'sap':
-        return inside ? { say: 'sSap', p: null, r: 0 } : { say: 'sNest', p: this.nest(), r: 24 };
+        return inside ? { say: 'steps.secretion', p: null, r: 0 } : { say: 'steps.goToNest', p: this.nest(), r: 24 };
       case 'trash':
         return s.cargo
           ? inside
-            ? { ...out, say: 'sDump0' }
-            : at('sDump')
+            ? { ...out, say: 'steps.carryWaste' }
+            : at('steps.dropWaste')
           : inside
             ? cell(
-                'sTake',
+                'steps.takeWaste',
                 this.cell(b, (v) => ((v & 15) === Cell.dirty ? 1 : 0)),
                 Cell.dirty,
               )
@@ -439,18 +451,18 @@ export class Guide {
         const nest = s.kind === Kind.hornet,
           want = QUARRY[k]!;
         if (k === 'moth' ? !inside : inside)
-          return k === 'moth' ? home : nest ? { say: 'sOutNest', p: this.nest(), r: 0 } : out;
+          return k === 'moth' ? home : nest ? { say: 'steps.leaveNest', p: this.nest(), r: 0 } : out;
         const q = this.near(b, (o) => want.includes(KIND_OF[o.net.kind]!)),
           foe = (q && KIND_OF[this.net.remotes.get(q[0])!.net.kind]) || want[0]!;
         return q
-          ? { say: k === 'dodge' ? 'sDodge' : 'sHunt', p: q[1], r: 0, who: q[0], tone: 1, foe }
-          : { ...at('sSeek', 1), foe };
+          ? { say: k === 'dodge' ? 'steps.dodge' : 'steps.hunt', p: q[1], r: 0, who: q[0], tone: 1, foe }
+          : { ...at('steps.seek', 1), foe };
       }
       case 'field':
         return inside
           ? out
           : W.zone(b.x, b.z) !== d.zone
-            ? at('sVisit')
+            ? at('steps.visit')
             : flower('any', (id) => W.flowers[id]!.zone !== d.zone || this.been.includes(id));
       case 'trip':
         return d.n >= 2
@@ -460,28 +472,28 @@ export class Guide {
           : inside
             ? out
             : W.zone(b.x, b.z) !== d.zone || d.n < 1
-              ? at('sVisit')
+              ? at('steps.visit')
               : flower('any', (id) => W.flowers[id]!.zone !== d.zone);
       case 'race':
-        return inside ? out : at('sRace');
+        return inside ? out : at('steps.race');
       case 'dew':
-        return inside ? out : at('sDew');
+        return inside ? out : at('steps.honeydew');
       case 'loot':
         return W.inHive(b.x, b.y, b.z) > 0.5
           ? cell(
-              'sLoot',
+              'steps.loot',
               this.cell(b, (v) => ((v & 15) === Cell.honey && v >> 4 >= 3 ? 1 : 0)),
               Cell.honey,
               3,
             )
           : inside
-            ? { say: 'sOutNest', p: this.nest(), r: 0 }
+            ? { say: 'steps.leaveNest', p: this.nest(), r: 0 }
             : home;
       case 'warm':
         return !inside
           ? home
           : {
-              say: 'sWarm',
+              say: 'steps.warm',
               p: Math.hypot(b.y - W.hiveY - 8, b.z - HIVE.z) > 7 ? [b.x, W.hiveY + 8, HIVE.z] : null,
               r: 0,
             };
@@ -489,7 +501,7 @@ export class Guide {
       case 'defend': {
         const o = d.who === undefined ? undefined : this.net.remotes.get(d.who),
           p = o?.buf[o.buf.length - 1],
-          say: Key = k === 'rescue' ? 'sRescue' : 'sDefend';
+          say: MessageKey = k === 'rescue' ? 'steps.rescue' : 'steps.defend';
         if (p) return { say, p: [p.x, p.y + 0.6, p.z], r: k === 'rescue' ? 9 : 0, who: d.who, tone: 1 };
         return at(say, 1);
       }
@@ -609,23 +621,23 @@ export class Guide {
       g = this.world.gate(10),
       dh = Math.hypot(b.x - g[0], b.z - g[2]);
     if (hornet) {
-      set('nest', 'nest', inside ? null : this.nest(), t('nest'), dh > 0);
-      set('hive', 'hive', inside && dh > 200 ? null : (g as V), t('hive'), dh > 60);
+      set('nest', 'nest', inside ? null : this.nest(), t('status.nest'), dh > 0);
+      set('hive', 'hive', inside && dh > 200 ? null : (g as V), t('status.hive'), dh > 60);
     } else {
-      set('hive', 'hive', inside ? null : (g as V), t('hive'), dh > 45);
+      set('hive', 'hive', inside ? null : (g as V), t('status.hive'), dh > 45);
       set(
         'site',
         'site',
         this.site && !inside && Math.hypot(this.site.x - b.x, this.site.z - b.z) > 160
           ? [this.site.x, this.world.height(this.site.x, this.site.z) + 30, this.site.z]
           : null,
-        t('site'),
+        t('markers.yourPatch'),
       );
     }
     this.step = this.plan(b, inside, self);
     if (this.step && !self.canFly && b.mode !== Mode.fly && !inside && self.energy < 12 && self.mode === Mode.walk)
-      this.step = { say: 'sRest', p: null, r: 0 };
-    set('goal', 'goal', this.step?.p ?? null, t('goalM')); /* hedefle aynı yeri gösteren işaret kalkar */
+      this.step = { say: 'steps.rest', p: null, r: 0 };
+    set('goal', 'goal', this.step?.p ?? null, t('markers.task')); /* hedefle aynı yeri gösteren işaret kalkar */
     const G = M.get('goal'),
       join = (key: string, d: number) => {
         const o = M.get(key);
@@ -635,10 +647,10 @@ export class Guide {
     join('nest', 6);
     if (this.step?.who !== undefined) M.delete('sos' + this.step.who);
     this.hungry = self.energy < (this.hungry ? 45 : 30);
-    set('food', 'food', this.hungry ? this.food(b, inside, hornet) : null, t('foodM'));
+    set('food', 'food', this.hungry ? this.food(b, inside, hornet) : null, t('markers.food'));
     join('food', 6);
     if (inside && !hornet && !M.has('goal') && b.mode === Mode.fly)
-      set('exit', 'exit', [...this.world.gate(-8)] as V, t('exit'));
+      set('exit', 'exit', [...this.world.gate(-8)] as V, t('status.exit'));
     else M.delete('exit');
   }
 }

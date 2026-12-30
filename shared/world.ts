@@ -68,8 +68,6 @@ export type Surf = (typeof Surf)[keyof typeof Surf];
 export type Shape = 'ball' | 'spike' | 'dish';
 export interface FlowerSpec {
   key: string;
-  tr: string;
-  en: string;
   shape: Shape;
   h: [number, number];
   r: [number, number] /** çanak eğriliği (k·r) */;
@@ -89,8 +87,6 @@ export interface FlowerSpec {
 export const FLOWERS: FlowerSpec[] = [
   {
     key: 'clover',
-    tr: 'Yonca',
-    en: 'Clover',
     shape: 'ball',
     h: [9, 17],
     r: [1.55, 2.05],
@@ -108,8 +104,6 @@ export const FLOWERS: FlowerSpec[] = [
   },
   {
     key: 'daisy',
-    tr: 'Papatya',
-    en: 'Daisy',
     shape: 'dish',
     h: [16, 30],
     r: [4.1, 5.2],
@@ -127,8 +121,6 @@ export const FLOWERS: FlowerSpec[] = [
   },
   {
     key: 'lavender',
-    tr: 'Lavanta',
-    en: 'Lavender',
     shape: 'spike',
     h: [32, 48],
     r: [1.25, 1.55],
@@ -146,8 +138,6 @@ export const FLOWERS: FlowerSpec[] = [
   },
   {
     key: 'poppy',
-    tr: 'Gelincik',
-    en: 'Poppy',
     shape: 'dish',
     h: [28, 46],
     r: [5.4, 7],
@@ -165,8 +155,6 @@ export const FLOWERS: FlowerSpec[] = [
   },
   {
     key: 'sunflower',
-    tr: 'Ayçiçeği',
-    en: 'Sunflower',
     shape: 'dish',
     h: [112, 150],
     r: [15, 19],
@@ -184,8 +172,6 @@ export const FLOWERS: FlowerSpec[] = [
   },
   {
     key: 'dandelion',
-    tr: 'Karahindiba',
-    en: 'Dandelion',
     shape: 'dish',
     h: [8, 18],
     r: [2.5, 3.1],
@@ -203,8 +189,6 @@ export const FLOWERS: FlowerSpec[] = [
   },
   {
     key: 'crocus',
-    tr: 'Çiğdem',
-    en: 'Crocus',
     shape: 'dish',
     h: [6, 10],
     r: [2.4, 3.1],
@@ -222,8 +206,6 @@ export const FLOWERS: FlowerSpec[] = [
   },
   {
     key: 'geranium',
-    tr: 'Sardunya',
-    en: 'Geranium',
     shape: 'ball',
     h: [22, 34],
     r: [3.4, 4.4],
@@ -241,8 +223,6 @@ export const FLOWERS: FlowerSpec[] = [
   },
   {
     key: 'ivy',
-    tr: 'Sarmaşık',
-    en: 'Ivy',
     shape: 'ball',
     h: [3, 5],
     r: [1.6, 2.1],
@@ -287,17 +267,18 @@ export interface Flower {
   zone: number;
 }
 
-export const ZONES = [
-  ['Yonca düzlüğü', 'Clover flats'],
-  ['Lavanta tarlası', 'Lavender field'],
-  ['Gelincikli yamaç', 'Poppy slope'],
-  ['Ayçiçekleri', 'Sunflowers'],
-  ['Papatyalık', 'Daisy patch'],
-  ['İnsan bahçesi', 'Human garden'],
-  ['Gölet', 'Pond'],
-  ['Orman kenarı', 'Forest edge'],
-  ['Kovan ağacı', 'Hive tree'],
-  ['Çayır', 'Meadow'],
+/** Zones of the world, in the order of their numbers. The names shown to players are in the client's locales. */
+export const ZONE_KEYS = [
+  'clover',
+  'lavender',
+  'poppy',
+  'sunflower',
+  'daisy',
+  'garden',
+  'pond',
+  'forest',
+  'hive',
+  'meadow',
 ] as const;
 
 export class Hit {

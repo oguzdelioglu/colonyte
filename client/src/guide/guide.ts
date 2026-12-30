@@ -10,7 +10,7 @@ const plain = (s: string) =>
     .toLocaleLowerCase(document.documentElement.lang)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replaceAll('ı', 'i');
+    .replaceAll('\u0131', 'i');
 
 // ---- içindekiler ----
 const links = new Map([...toc.querySelectorAll('a')].map((a) => [a.hash.slice(1), a])),

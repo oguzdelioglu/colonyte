@@ -2,7 +2,7 @@
 import { PROTOCOL } from '../../../shared/protocol.ts';
 import type { Net } from '../net/net.ts';
 import { load, save } from '../ui/store.ts';
-import { lang } from '../ui/i18n.ts';
+import { language } from '../i18n/index.ts';
 
 export interface Colony {
   pop: number;
@@ -223,7 +223,7 @@ export class Session {
       name: this.name,
       kind: this.kind,
       token: this.token,
-      lang,
+      lang: language(),
       ...(this.friend ? { with: this.friend } : {}),
     });
   }

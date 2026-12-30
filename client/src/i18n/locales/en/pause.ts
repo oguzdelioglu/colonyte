@@ -1,0 +1,28 @@
+/** Pause menu, invitations and moving to another device. */
+export const pause = {
+  title: 'Paused',
+  resume: 'Back to the game',
+  leave: 'Go to sleep and leave',
+  leaveNote: 'Inside the hive your bee sleeps and does not age. Outside, it flies home by itself within 60 seconds.',
+  settings: 'Settings',
+  controls: 'Controls',
+  colony: 'Colony',
+  back: 'Back',
+  fullScreen: 'Full screen',
+  language: 'Language',
+  invite: 'Invite a friend',
+  inviteNote:
+    'Whoever opens this link is born in the cell next to yours. Someone beside you can scan the code with a phone.',
+  inviteLan: 'For people on your network',
+  inviteTailnet: 'For people on your tailnet',
+  copyLink: 'Copy the link',
+  linkCopied: 'Link copied',
+  recover: 'Continue from another device',
+  recoverPlaceholder: 'Recovery code',
+  recoverSubmit: 'Bring my bee',
+  recoverFailed: 'That code is invalid or already used.',
+  recoverDone: 'Your bee is here.',
+  recoveryCode: 'Get a recovery code',
+  recoveryCodeNote: 'To continue with the same bee on another device. Works once.',
+  share: 'Share',
+};

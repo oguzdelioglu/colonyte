@@ -23,13 +23,14 @@ export function shipped(md = read('THIRD_PARTY_NOTICES.md')): string {
 /** Kilit dosyasında olup listede adı ya da lisansı doğru satırda geçmeyen paketler. */
 export function missing(md = read('THIRD_PARTY_NOTICES.md'), lock = JSON.parse(read('package-lock.json'))): string[] {
   const rows = new Map(
-      [...md.matchAll(/^\| (MIT|Apache-2\.0|MPL-2\.0|ISC|BSD-3-Clause) \| (.+) \|$/gm)].map((m) => [m[1]!, m[2]!]),
+      [...md.matchAll(/^\| (MIT|MIT OR Apache-2\.0|Apache-2\.0|MPL-2\.0|ISC|BSD-3-Clause) \| (.+) \|$/gm)].map((m) => [m[1]!, m[2]!]),
     ),
     out: string[] = [];
   for (const [path, p] of Object.entries<any>(lock.packages)) {
     const name = path.split('node_modules/').pop()!;
     if (!path) continue;
     const base = name
+        .replace(/^@biomejs\/cli-.*/, '@biomejs/biome')
         .replace(/^@typescript\/.*/, 'typescript')
         .replace(/^@rolldown\/binding-.*/, 'rolldown')
         .replace(/^lightningcss-.*/, 'lightningcss'),

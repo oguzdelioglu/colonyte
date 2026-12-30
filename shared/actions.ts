@@ -74,3 +74,5 @@ export const Hint = {
   /** eşek arısı: petekten bal çalma */ loot: 32,
 } as const;
 export type Hint = (typeof Hint)[keyof typeof Hint];
+/** Name of each hint, by its number. */
+export const HINT_NAMES = Object.keys(Hint) as (keyof typeof Hint)[];

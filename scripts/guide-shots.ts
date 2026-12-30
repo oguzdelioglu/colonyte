@@ -54,7 +54,7 @@ const SHOTS: Shot[] = [
     wait: 1600,
   },
   {
-    name: 'hud',
+    name: 'hud-tr',
     w: 1600,
     h: 900,
     tp: [150, 40, -170],

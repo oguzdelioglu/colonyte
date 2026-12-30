@@ -236,7 +236,7 @@ export class Foliage {
   constructor(world: World, q: Quality) {
     this.atlas = leafAtlas(q.heroLod > 1 ? 512 : 1024);
     const d: number[] = [],
-      K = q.heroLod > 1 ? 0.45 : q.name === 'orta' ? 0.7 : 1;
+      K = q.heroLod > 1 ? 0.45 : q.name === 'mid' ? 0.7 : 1;
     const group = (x: number, y: number, z: number, r: number, f: () => void) => {
         const o = d.length / 12;
         f();

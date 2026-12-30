@@ -1,7 +1,9 @@
 // Seçim kartları: biten işin ardından sıradaki iş, düzey atlayınca yeni yetenek. Oyunu durdurmaz.
 // Klavyede 1-3, dokunmatikte dokunuş. İş seçenekleri süresi dolunca kapanır, yetenek seçilene kadar bekler.
 import { HEX, h, icon, show, svg, text, touch, type IconName } from './dom.ts';
-import { duty, job, onLang, t, type Key } from './i18n.ts';
+import type { Risk } from '../../../shared/rules.ts';
+import { RISK_KEYS } from '../i18n/keys.ts';
+import { taskText, jobName, onLanguageChange, t, type MessageKey, NO_LESSON } from '../i18n/index.ts';
 import { DUTY_ICON } from './hud.ts';
 
 export interface Offer {
@@ -13,22 +15,22 @@ export interface Offer {
   xp: number;
   e: number;
 }
-export const PERK: Record<string, [Key, Key, IconName]> = {
-  wings: ['trWings', 'trWingsD', 'wing'],
-  sting: ['trSting', 'trStingD', 'sting'],
-  crop: ['trCrop', 'trCropD', 'drop'],
-  warm: ['trWarm', 'trWarmD', 'warm'],
-  wise: ['trWise', 'trWiseD', 'book'],
-  armor: ['trArmor', 'trArmorD', 'guard'],
-  quick: ['trQuick', 'trQuickD', 'dash'],
-  thrift: ['trThrift', 'trThriftD', 'bolt'],
-  scout: ['trScout', 'trScoutD', 'eye'],
-  healer: ['trHealer', 'trHealerD', 'heart'],
-  swift: ['trSwift', 'trSwiftD', 'sprint'],
+export const PERK: Record<string, [MessageKey, MessageKey, IconName]> = {
+  wings: ['abilities.wings', 'abilities.wingsNote', 'wing'],
+  sting: ['abilities.sting', 'abilities.stingNote', 'sting'],
+  crop: ['abilities.crop', 'abilities.cropNote', 'drop'],
+  warm: ['abilities.warm', 'abilities.warmNote', 'warm'],
+  wise: ['abilities.wise', 'abilities.wiseNote', 'book'],
+  armor: ['abilities.armor', 'abilities.armorNote', 'guard'],
+  quick: ['abilities.quick', 'abilities.quickNote', 'dash'],
+  thrift: ['abilities.thrift', 'abilities.thriftNote', 'bolt'],
+  scout: ['abilities.scout', 'abilities.scoutNote', 'eye'],
+  healer: ['abilities.healer', 'abilities.healerNote', 'heart'],
+  swift: ['abilities.swift', 'abilities.swiftNote', 'sprint'],
 };
 /** Tehlike petekleri: 1 sakin, 2 riskli, 3 ölümcül. */
-export const pips = (n: number) =>
-  `<span class="pips r${n}" role="img" aria-label="${t(`risk${n}` as Key)}">${`<svg viewBox="0 0 52 60"><path d="${HEX}"/></svg>`.repeat(3)}</span>`;
+export const pips = (n: Risk) =>
+  `<span class="pips r${n}" role="img" aria-label="${t(RISK_KEYS[n])}">${`<svg viewBox="0 0 52 60"><path d="${HEX}"/></svg>`.repeat(3)}</span>`;
 export class Choice {
   root = h('section', 'choice', { 'aria-live': 'polite' });
   private head = h('h3');
@@ -49,7 +51,7 @@ export class Choice {
   constructor() {
     this.root.append(h('div', 'ch', {}, this.head, this.sub), this.bar, this.list);
     show(this.root, false);
-    onLang(() => this.draw());
+    onLanguageChange(() => this.draw());
   }
   get open() {
     return this.mode;
@@ -130,7 +132,7 @@ export class Choice {
     this.root.className = `choice ${this.mode}`;
     show(this.bar, this.mode === 'offer');
     if (this.mode === 'offer') {
-      text(this.head, t('offerT'));
+      text(this.head, t('play.chooseTask'));
       text(this.sub, '');
       this.list.replaceChildren(
         ...this.offers.map((o, i) => {
@@ -138,8 +140,12 @@ export class Choice {
           return this.card(
             i,
             DUTY_ICON[o.k] ?? 'come',
-            duty(o.k, 99, o.zone)[0],
-            [now ? t('offerNow') : '', t('rewE', { n: o.e }), o.xp ? `+${o.xp} ${job(o.job)}` : '']
+            taskText(o.k, NO_LESSON, o.zone).title,
+            [
+              now ? t('play.chooseTaskCurrent') : '',
+              t('play.rewardEnergy', { n: o.e }),
+              o.xp ? `+${o.xp} ${jobName(o.job)}` : '',
+            ]
               .filter(Boolean)
               .join(' · '),
             pips(o.risk ?? 1),
@@ -148,8 +154,8 @@ export class Choice {
         }),
       );
     } else if (this.mode === 'perk') {
-      text(this.head, t('perkT'));
-      text(this.sub, this.n > 1 ? t('perkMore', { n: this.n }) : '');
+      text(this.head, t('play.chooseAbility'));
+      text(this.sub, this.n > 1 ? t('play.choicesLeft', { n: this.n }) : '');
       this.list.replaceChildren(
         ...this.perks.map((k, i) => {
           const p = PERK[k] ?? PERK.wings!;

@@ -133,6 +133,8 @@ export const JOB_AGE: Record<Job, [number, number]> = {
   guard: [18, 21],
   forager: [21, 60],
 };
+/** The job that comes with an age. */
+export const jobForAge = (age: number): Job => JOBS.find((job) => age < JOB_AGE[job][1]) ?? 'forager';
 
 // ---- nüfus ----
 export const MIN_BEES = 28,

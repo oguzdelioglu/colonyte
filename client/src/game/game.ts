@@ -143,7 +143,7 @@ export class GameClient {
     this.threats = new Threats(this);
     this.assist = new Assist(this);
     this.effects = new Effects(q.heroLod > 1);
-    const many = q.name === 'yüksek' ? 60 : q.name === 'orta' ? 40 : 18;
+    const many = q.name === 'high' ? 60 : q.name === 'mid' ? 40 : 18;
     this.ambient = new Ambient(crew, world, many, Math.round(many / 4));
     net.onSelf = (s) => {
       if (s.act !== this.act) {

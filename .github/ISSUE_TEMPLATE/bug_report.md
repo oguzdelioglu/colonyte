@@ -1,5 +1,4 @@
 ---
-
 name: Bug report
 about: Something in the game does not work as it should
 title: ''

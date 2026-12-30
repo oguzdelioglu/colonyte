@@ -16,7 +16,7 @@ import { Backdrop, meadowOnly } from './ui/backdrop.ts';
 import { EndScreen } from './ui/card.ts';
 import { h, show, text } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
-import { lang, onLang, t } from './ui/i18n.ts';
+import { language, onLanguageChange, t } from './i18n/index.ts';
 import { Menu } from './ui/menu.ts';
 import { closeSheet, pauseSheet, sheetOpen } from './ui/panels.ts';
 import { DIST, change, load, onSettings, save, settings } from './ui/store.ts';
@@ -34,18 +34,24 @@ const meter = h('div', 'fpsm', { 'aria-hidden': 'true' }),
     veil.classList.toggle('on', on);
   };
 
+/** Language and title of the page. */
+function labelPage() {
+  document.documentElement.lang = language();
+  document.title = `COLONYTE: ${t('menu.tagline')}`;
+}
+
 async function boot() {
   const t0 = performance.now(),
     auto = q.get('auto'),
     manual = q.has('manual');
-  document.documentElement.lang = lang;
+  labelPage();
   document.body.append(veil, meter);
   show(meter, false);
-  if (auto !== null) cover(true, t('loading'));
+  if (auto !== null) cover(true, t('app.loading'));
   const setTouch = (v: boolean) => document.documentElement.classList.toggle('touch', v);
   setTouch(matchMedia('(pointer:coarse)').matches);
   if (!initGL(canvas)) {
-    cover(true, t('noWebgl'));
+    cover(true, t('app.noWebgl'));
     return;
   }
   const tier = detectQuality(q.get('q') ?? (settings.quality || null), load('strain') === '1'),
@@ -167,8 +173,8 @@ async function boot() {
         ? Math.min(DIST[1], Math.max(DIST[0], settings.dist * k))
         : ([0.7, 1, 1.35, 1.8].find((d) => d > settings.dist + 0.05) ?? 0.7),
     });
-  onLang(() => {
-    document.documentElement.lang = lang;
+  onLanguageChange(() => {
+    labelPage();
     menu.build();
   });
   const lockTip = h('div', 'tip sh', { style: 'bottom:auto;top:58%' });
@@ -186,7 +192,7 @@ async function boot() {
     const a = mT / mN;
     text(
       meter,
-      `${Math.round(1000 / a)} fps · ${a.toFixed(1)} ms · ${Math.round(net.rtt)} ms ${t('ping')} · ${G.canvas.width}×${G.canvas.height}`,
+      `${Math.round(1000 / a)} fps · ${a.toFixed(1)} ms · ${Math.round(net.rtt)} ms ${t('settings.latency')} · ${G.canvas.width}×${G.canvas.height}`,
     );
     mN = mT = 0;
   };
@@ -257,23 +263,23 @@ async function boot() {
   session.onPeek = () => menu.refresh();
   session.onRefused = (why) => {
     toMenu();
-    menu.say(t(why === 'full' ? 'serverFull' : 'quotaFull'), true);
+    menu.say(t(why === 'full' ? 'app.serverFull' : 'menu.hornetsFull'), true);
   };
   session.onStatus = (s) => {
     menu.refresh();
     if (s === 'version') {
-      cover(true, t('version'));
+      cover(true, t('app.updated'));
       return;
     }
     if (state === 'menu') return;
     if (s === 'offline') {
-      H.status(t('lost'));
+      H.status(t('app.connectionLost'));
       wheel.hide();
     } else if (s === 'other') {
       I.release();
       I.enabled = false;
       P.show(false);
-      H.status(t('other'), true);
+      H.status(t('app.openedElsewhere'), true);
     } else if (s === 'online') H.status('');
   };
   session.onWelcome = (m) => {
@@ -418,7 +424,7 @@ async function boot() {
     if (covered > 0 && net.combReady && G.net.self && (covered -= dt) <= 0) cover(false);
     const s = net.self;
     show(lockTip, live() && !I.touch && !I.locked && !I.free && auto === null);
-    if (!lockTip.hidden) text(lockTip, t('clickLook'));
+    if (!lockTip.hidden) text(lockTip, t('app.clickToLook'));
     if (s && I.touch && playing()) {
       let hurt = false;
       for (const [id] of net.remotes) {
