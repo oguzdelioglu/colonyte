@@ -1,5 +1,9 @@
-// İsim temizliği: görünmez karakterler atılır, uzunluk sınırlanır, küfürlü isim varsayılana döner.
-const BAD = [
+// Cleans player names: removes invisible characters, limits the length and replaces a name that contains a swear word.
+
+const MAX_NAME_LENGTH = 16;
+
+/** Swear words that a name must not contain, in Turkish and English. */
+const BLOCKED_WORDS = [
   'orospu',
   'pezevenk',
   'yarrak',
@@ -31,7 +35,9 @@ const BAD = [
   'pussy',
   'porn',
 ];
-const MAP: Record<string, string> = {
+
+/** Characters that are used in place of a letter to get around the filter. */
+const LOOKALIKES: Record<string, string> = {
   '0': 'o',
   '1': 'i',
   '3': 'e',
@@ -42,22 +48,27 @@ const MAP: Record<string, string> = {
   $: 's',
   '!': 'i',
 };
+
+const collapseRepeats = (text: string) => text.replace(/(.)\1+/gu, '$1');
+
+function isOffensive(name: string): boolean {
+  const letters = [...name.toLocaleLowerCase('tr')]
+    .map((character) => LOOKALIKES[character] ?? character)
+    .join('')
+    .replace(/[^\p{L}]/gu, '');
+  const flattened = collapseRepeats(letters);
+  return BLOCKED_WORDS.some((word) => flattened.includes(collapseRepeats(word)));
+}
+
+/** The name as others may see it, or the fallback when nothing usable is left. */
 export function cleanName(raw: string, fallback: string): string {
-  const s = [
-    ...raw
-      .normalize('NFC')
-      .replace(/[\p{C}\p{Zl}\p{Zp}<>]/gu, '')
-      .replace(/\s+/g, ' ')
-      .trim(),
-  ]
-    .slice(0, 16)
-    .join('')
+  const visible = raw
+    .normalize('NFC')
+    .replace(/[\p{C}\p{Zl}\p{Zp}<>]/gu, '')
+    .replace(/\s+/g, ' ')
     .trim();
-  if (!s) return fallback;
-  const flat = [...s.toLocaleLowerCase('tr')]
-    .map((c) => MAP[c] ?? c)
-    .join('')
-    .replace(/[^\p{L}]/gu, '')
-    .replace(/(.)\1+/gu, '$1');
-  return BAD.some((w) => flat.includes(w.replace(/(.)\1+/gu, '$1'))) ? fallback : s;
+  // the spread counts whole characters, so that an emoji is never cut in half
+  const name = [...visible].slice(0, MAX_NAME_LENGTH).join('').trim();
+  if (!name || isOffensive(name)) return fallback;
+  return name;
 }

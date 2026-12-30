@@ -1,5 +1,5 @@
-// Oyun sunucusu: WebSocket + üretimde derlenmiş istemcinin statik dosyaları.
-import { createServer, type IncomingMessage } from 'node:http';
+// The game server: WebSocket connections and, in production, the static files of the built client.
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
@@ -9,123 +9,168 @@ import { addresses, isLocal, isLoopback } from './net.ts';
 import { Store } from './persist.ts';
 import { serveStatic } from './static.ts';
 
-/** Birden çok kapı virgülle verilir; ilki asıl adrestir. */
+/** Several ports are separated by commas. The first one is the main address. */
 const PORTS = (process.env.PORT ?? '8787').split(',').map(Number);
 const HOST = process.env.HOST ?? '127.0.0.1';
 const DIST = resolve(import.meta.dirname, '../dist');
+const DATABASE = process.env.DB ?? resolve(import.meta.dirname, '../data/colonyte.db');
 const MAX_PER_IP = Number(process.env.MAX_PER_IP ?? 12);
-/** önümüzdeki güvenilir vekil sayısı; adres listenin sonundan okunur, istemci başa sahte adres ekleyemez */
-const HOPS = Number(process.env.TRUST_PROXY ?? 0);
-/** LAN=1: yalnız bu bilgisayar, yerel ağ ve Tailscale bağlanabilir */
-const LAN = process.env.LAN === '1';
-const store = new Store(process.env.DB ?? resolve(import.meta.dirname, '../data/colonyte.db'));
+/** Number of trusted proxies in front of us. The address is read from the end of the list, where a client cannot add a false one. */
+const TRUSTED_PROXIES = Number(process.env.TRUST_PROXY ?? 0);
+/** LAN=1: only this computer, the local network and Tailscale can connect. */
+const IS_LAN_ONLY = process.env.LAN === '1';
+const MAX_MESSAGE_BYTES = 2048;
+const PING_INTERVAL_MS = 15000;
+const FIRST_BACKUP_MS = 600_000;
+const BACKUP_INTERVAL_MS = 6 * 3600_000;
+/** Time for the closing messages to reach the players. */
+const SHUTDOWN_DELAY_MS = 300;
+
+const store = new Store(DATABASE);
 store.prune();
 const game = new Game({ store });
 game.start();
-const files = serveStatic(DIST);
-const json = (o: unknown) => JSON.stringify(o);
-const wss = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false });
-const perIp = new Map<string, number>();
-/** Tarayıcılar yalnız oyunun kendi sayfasından bağlanabilir. */
-const ours = (req: IncomingMessage) => {
-  const o = req.headers.origin;
-  if (!o) return true;
+
+// ---- connections ----
+
+const webSockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES, perMessageDeflate: false });
+const connectionsPerIp = new Map<string, number>();
+
+/** Browsers may connect only from the game's own page. Other programs send no origin. */
+function hasOwnOrigin(request: IncomingMessage): boolean {
+  const { origin, host } = request.headers;
+  if (!origin) return true;
   try {
-    return new URL(o).host === req.headers.host;
+    return new URL(origin).host === host;
   } catch {
     return false;
   }
-};
-const upgrade = (req: IncomingMessage, sock: Duplex, head: Buffer) => {
-  const ip =
-    (HOPS &&
-      String(req.headers['x-forwarded-for'] ?? '')
-        .split(',')
-        .at(-HOPS)
-        ?.trim()) ||
-    req.socket.remoteAddress ||
-    '?';
-  const n = perIp.get(ip) ?? 0;
-  if ((req.url ?? '').split('?')[0] !== '/ws' || !ours(req) || (n >= MAX_PER_IP && !isLoopback(ip))) {
-    sock.destroy();
+}
+
+function forwardedAddress(request: IncomingMessage): string | undefined {
+  return String(request.headers['x-forwarded-for'] ?? '')
+    .split(',')
+    .at(-TRUSTED_PROXIES)
+    ?.trim();
+}
+
+const addressOf = (request: IncomingMessage) =>
+  (TRUSTED_PROXIES && forwardedAddress(request)) || request.socket.remoteAddress || '?';
+
+function countDisconnect(ip: string) {
+  const remaining = (connectionsPerIp.get(ip) ?? 1) - 1;
+  if (remaining) connectionsPerIp.set(ip, remaining);
+  else connectionsPerIp.delete(ip);
+}
+
+function acceptWebSocket(request: IncomingMessage, socket: Duplex, head: Buffer) {
+  const ip = addressOf(request);
+  const connections = connectionsPerIp.get(ip) ?? 0;
+  const path = (request.url ?? '').split('?')[0];
+  const isOverLimit = connections >= MAX_PER_IP && !isLoopback(ip);
+  if (path !== '/ws' || !hasOwnOrigin(request) || isOverLimit) {
+    socket.destroy();
     return;
   }
-  wss.handleUpgrade(req, sock, head, (ws) => {
-    perIp.set(ip, n + 1);
-    ws.on('close', () => {
-      const k = (perIp.get(ip) ?? 1) - 1;
-      if (k) perIp.set(ip, k);
-      else perIp.delete(ip);
-    });
-    game.clients.add(new Client(ws, game, ip));
+  webSockets.handleUpgrade(request, socket, head, (webSocket) => {
+    connectionsPerIp.set(ip, connections + 1);
+    webSocket.on('close', () => countDisconnect(ip));
+    game.clients.add(new Client(webSocket, game, ip));
   });
-};
-const servers = PORTS.map((port, i) => {
-  const http = createServer((req, res) => {
-    if (req.url === '/api/health' || req.url === '/api/addr') {
-      res.setHeader('content-type', 'application/json');
-      res.end(
-        req.url === '/api/health'
-          ? json({ ok: true, ...game.stats() })
-          : json(
-              LAN && isLoopback(req.socket.remoteAddress ?? '')
-                ? addresses().map((a) => ({ net: a.net, url: `http://${a.ip}:${PORTS[0]}` }))
-                : [],
-            ),
-      );
-      return;
-    }
-    files(req, res).catch(() => {
-      if (!res.headersSent) res.statusCode = 500;
-      res.end();
-    });
+}
+
+// ---- pages ----
+
+const serveFile = serveStatic(DIST);
+
+function sendJson(response: ServerResponse, value: unknown) {
+  response.setHeader('content-type', 'application/json');
+  response.end(JSON.stringify(value));
+}
+
+/** Addresses for others in the network. Shown only on the computer that runs the server. */
+function shareableAddresses(request: IncomingMessage) {
+  if (!IS_LAN_ONLY || !isLoopback(request.socket.remoteAddress ?? '')) return [];
+  return addresses().map(({ net, ip }) => ({ net, url: `http://${ip}:${PORTS[0]}` }));
+}
+
+function handleRequest(request: IncomingMessage, response: ServerResponse) {
+  if (request.url === '/api/health') {
+    sendJson(response, { ok: true, ...game.stats() });
+    return;
+  }
+  if (request.url === '/api/addr') {
+    sendJson(response, shareableAddresses(request));
+    return;
+  }
+  serveFile(request, response).catch(() => {
+    if (!response.headersSent) response.statusCode = 500;
+    response.end();
   });
-  if (LAN)
-    http.on('connection', (s) => {
-      if (!isLocal(s.remoteAddress ?? '')) s.destroy();
+}
+
+function listen(port: number, isMainPort: boolean) {
+  const server = createServer(handleRequest);
+  if (IS_LAN_ONLY) {
+    server.on('connection', (socket) => {
+      if (!isLocal(socket.remoteAddress ?? '')) socket.destroy();
     });
-  http.on('upgrade', upgrade);
-  http.on('error', (e) => {
-    console.log(`kapı ${port} açılamadı: ${e.message}`);
-    if (!i) process.exit(1);
-  }); // yan kapı doluysa oyun yine açılır
-  http.listen(port, HOST, () => console.log(`COLONYTE sunucusu hazır: ${HOST}:${port}`));
-  return http;
-});
-setInterval(() => {
-  for (const c of game.clients) {
-    if (!c.alive) {
-      c.ws.terminate();
+  }
+  server.on('upgrade', acceptWebSocket);
+  server.on('error', (error) => {
+    console.log(`could not open port ${port}: ${error.message}`);
+    // the game still runs when only a side port is taken
+    if (isMainPort) process.exit(1);
+  });
+  // scripts/stage.ts and tests/e2e/update.ts wait for the word "hazır" in this line
+  server.listen(port, HOST, () => console.log(`COLONYTE sunucusu hazır: ${HOST}:${port}`));
+  return server;
+}
+
+const servers = PORTS.map((port, index) => listen(port, index === 0));
+
+// ---- regular work ----
+
+/** Drops connections that did not answer the previous ping. */
+function pingClients() {
+  for (const client of game.clients) {
+    if (!client.alive) {
+      client.ws.terminate();
       continue;
     }
-    c.alive = false;
-    c.ws.ping();
+    client.alive = false;
+    client.ws.ping();
   }
-}, 15000).unref();
-/** Yedek: açılıştan 10 dakika sonra ve her 6 saatte bir. */
-if (process.env.BACKUP_DIR) {
-  const save = () => {
-    try {
-      store.backup(process.env.BACKUP_DIR!);
-    } catch (e) {
-      console.error('yedek alınamadı:', (e as Error).message);
-    }
-  };
-  setTimeout(save, 600_000).unref();
-  setInterval(save, 6 * 3600_000).unref();
 }
-let quitting = false;
-const quit = () => {
-  if (quitting) return;
-  quitting = true;
+setInterval(pingClients, PING_INTERVAL_MS).unref();
+
+function backUp(directory: string) {
+  try {
+    store.backup(directory);
+  } catch (error) {
+    console.error('backup failed:', (error as Error).message);
+  }
+}
+const backupDirectory = process.env.BACKUP_DIR;
+if (backupDirectory) {
+  setTimeout(backUp, FIRST_BACKUP_MS, backupDirectory).unref();
+  setInterval(backUp, BACKUP_INTERVAL_MS, backupDirectory).unref();
+}
+
+// ---- shutdown ----
+
+let isShuttingDown = false;
+function shutDown() {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
   game.stop();
   game.saveAll(true);
-  for (const c of game.clients) c.ws.close(1001, 'sunucu yeniden başlıyor');
-  for (const h of servers) h.close();
+  for (const client of game.clients) client.ws.close(1001, 'the server is restarting');
+  for (const server of servers) server.close();
   setTimeout(() => {
     store.close();
     process.exit(0);
-  }, 300);
-};
-process.on('SIGINT', quit);
-process.on('SIGTERM', quit);
+  }, SHUTDOWN_DELAY_MS);
+}
+process.on('SIGINT', shutDown);
+process.on('SIGTERM', shutDown);

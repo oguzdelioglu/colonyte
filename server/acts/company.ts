@@ -1,0 +1,157 @@
+// Work with another bee: rescuing, feeding, grooming, asking for food and looking after the queen.
+import { Hint, Mode } from '../../shared/actions.ts';
+import { Kind } from '../../shared/constants.ts';
+import { Surf } from '../../shared/world.ts';
+import type { Ent } from '../ent.ts';
+import type { Game } from '../game.ts';
+import { offerCombWork } from './comb-choice.ts';
+import { setHint } from './hints.ts';
+
+/** From this far away the use key reaches the bee a duty is about, in cm. */
+const PARTNER_REACH = 4.2;
+/** The partner chosen before keeps this advantage over nearer ones, in cm. */
+const PARTNER_PREFERENCE = 1.5;
+/** Work with a bee that is not part of a duty happens face to face, in cm. */
+const SEARCH_RADIUS = 3.2;
+const FACE_TO_FACE = 2.6;
+/** Least cosine between the direction of the head and the direction to the other bee. */
+const MIN_FACING = 0.25;
+/** Asking for food with a score below this can wait for work in the cells. */
+const URGENT_SCORE = 100;
+
+interface PartnerWork {
+  hint: number;
+  /** Whether the bee has what the work takes. */
+  isReady: (ent: Ent) => boolean;
+}
+
+/** Duties that are about another bee. */
+const PARTNER_DUTIES: Record<string, PartnerWork> = {
+  queen: { hint: Hint.feedQueen, isReady: (ent) => ent.jelly > 0.04 },
+  groom: { hint: Hint.groom, isReady: () => true },
+  give: { hint: Hint.give, isReady: (ent) => ent.nectar > 0.03 },
+  ask: { hint: Hint.ask, isReady: (ent) => ent.energy < 97 },
+};
+
+/**
+ * Selects the bee a duty is about. Cells do not get in the way then: a near bee is chosen without facing it,
+ * and a bot waits for the player. True when no other work may be offered.
+ */
+export function offerPartnerWork(game: Game, ent: Ent): boolean {
+  const duty = ent.duty?.k;
+  const work = duty === undefined ? undefined : PARTNER_DUTIES[duty];
+  if (!work || ent.bot || !work.isReady(ent)) return false;
+  const { body } = ent;
+  const previousId = ent.hint === work.hint ? ent.hintRef : -1;
+  let nearest: Ent | null = null;
+  let nearestDistance = 1e9;
+  for (const other of game.near(body.x, body.y, body.z, PARTNER_REACH * 2)) {
+    if (!isPossiblePartner(ent, other)) continue;
+    const distance = Math.sqrt(other.dist2(body)) - (other.id === previousId ? PARTNER_PREFERENCE : 0);
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearest = other;
+    }
+  }
+  if (!nearest) return false;
+  if (nearest.bot) nearest.bot.pause(1, ent);
+  // on the way to the queen no work in the cells is offered
+  if (nearestDistance > PARTNER_REACH) return duty === 'queen';
+  setHint(ent, work.hint, nearest.id);
+  return true;
+}
+
+function isPossiblePartner(ent: Ent, other: Ent): boolean {
+  const duty = ent.duty!;
+  if (other === ent || other.kind !== (duty.k === 'queen' ? Kind.queen : Kind.bee)) return false;
+  if (other.body.mode !== Mode.walk || !isOnSameSide(ent, other)) return false;
+  if (duty.k === 'queen') return true;
+  if (duty.k === 'groom') return !duty.seen?.includes(other.id);
+  return !!other.bot;
+}
+
+function isOnSameSide(ent: Ent, other: Ent): boolean {
+  const a = ent.body;
+  const b = other.body;
+  return b.tag === a.tag && b.nx * a.nx + b.ny * a.ny + b.nz * a.nz >= 0.3;
+}
+
+/** Offers work with the bee in front. True when something was selected. */
+export function offerSocialWork(game: Game, ent: Ent): boolean {
+  if (ent.bot && !ent.bot.social) return false;
+  const { body } = ent;
+  let best: Ent | null = null;
+  let bestScore = 0;
+  let bestHint = 0;
+  for (const other of game.near(body.x, body.y, body.z, SEARCH_RADIUS)) {
+    if (other === ent || other.isHornet || other.body.mode === Mode.dead || other.kind > Kind.queen) continue;
+    const x = other.body.x - body.x;
+    const y = other.body.y - body.y;
+    const z = other.body.z - body.z;
+    const distance = Math.sqrt(x * x + y * y + z * z);
+    const facing = distance > 0.01 ? (x * body.hx + y * body.hy + z * body.hz) / distance : 0;
+    const isFaceToFace = distance < FACE_TO_FACE && facing > MIN_FACING;
+    const hint = chooseSocialHint(ent, other, isFaceToFace);
+    const score = socialScore(ent, hint, distance);
+    if (score > bestScore) {
+      bestScore = score;
+      best = other;
+      bestHint = hint;
+    }
+  }
+  if (!best) return false;
+  const canWait = bestHint === Hint.ask && bestScore < URGENT_SCORE && ent.duty?.k !== 'ask';
+  if (canWait && body.tag === Surf.comb) {
+    offerCombWork(game, ent);
+    if (isRealWork(ent.hint)) return true;
+  }
+  setHint(ent, bestHint, best.id);
+  return true;
+}
+
+/** Work in a cell that is preferred to asking for food. */
+const isRealWork = (hint: number) =>
+  hint !== Hint.none && hint !== Hint.eat && hint !== Hint.ripen && hint !== Hint.eatPollen;
+
+function chooseSocialHint(ent: Ent, other: Ent, isFaceToFace: boolean): number {
+  if (other.body.mode === Mode.down) return Hint.rescue;
+  if (!isFaceToFace || other.body.mode !== Mode.walk) return Hint.none;
+  if (other.kind === Kind.queen) return ent.jelly > 0.15 && other.energy < 92 ? Hint.feedQueen : Hint.none;
+  if (canGive(ent, other)) return Hint.give;
+  if (canGroom(ent, other)) return Hint.groom;
+  if (canAsk(ent, other)) return Hint.ask;
+  return Hint.none;
+}
+
+function canGive(ent: Ent, other: Ent): boolean {
+  const isHungryPlayer = other.energy < 55 && !other.bot;
+  const isPartOfDuty = ent.duty?.k === 'give' && !!other.bot;
+  return ent.nectar > 0.05 && (isHungryPlayer || isPartOfDuty);
+}
+
+function canGroom(ent: Ent, other: Ent): boolean {
+  if (ent.duty?.k === 'groom') return !ent.duty.seen?.includes(other.id);
+  return !ent.bot && other.hp < 60 && other.inside > 0.5;
+}
+
+function canAsk(ent: Ent, other: Ent): boolean {
+  const isHungry = ent.energy < (ent.duty?.k === 'ask' ? 96 : 70) && ent.nectar < 0.05;
+  return isHungry && (other.bot ? other.inside > 0.5 : other.nectar > 0.1);
+}
+
+function socialScore(ent: Ent, hint: number, distance: number): number {
+  switch (hint) {
+    case Hint.rescue:
+      return 200 - distance;
+    case Hint.feedQueen:
+      return 120;
+    case Hint.groom:
+      return 112 - distance;
+    case Hint.give:
+      return 110 - distance;
+    case Hint.ask:
+      return 85 + (ent.energy < 40 ? 20 : 0) - distance;
+    default:
+      return 0;
+  }
+}

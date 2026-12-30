@@ -1,0 +1,127 @@
+// Chooses the most sensible work at the place where a bee or a hornet stands.
+import { Hint, Mode } from '../../shared/actions.ts';
+import { REST } from '../../shared/rules.ts';
+import { nearDew } from '../../shared/wild.ts';
+import { FLOWERS, HIVE, POND, Surf } from '../../shared/world.ts';
+import type { Ent } from '../ent.ts';
+import type { Game } from '../game.ts';
+import { offerCombWork, offerHoneyToRob } from './comb-choice.ts';
+import { offerPartnerWork, offerSocialWork } from './company.ts';
+import { setHint } from './hints.ts';
+
+/** A flower with less than this is empty. */
+const MIN_FLOWER_CONTENT = 0.03;
+/** The crop is full above this share. */
+const FULL_CROP = 0.98;
+/** A hornet with more energy does not eat. */
+const HORNET_FULL_ENERGY = 96;
+/** Squared reach of a drop of resin, in cm. */
+const RESIN_REACH_SQUARED = 36;
+/** Target of a hornet that drinks at a tree instead of a flower. */
+const TREE_SAP = 65535;
+
+export function offerWork(game: Game, ent: Ent) {
+  const { mode } = ent.body;
+  if (mode === Mode.cell) {
+    setHint(ent, Hint.emerge, 0);
+    return;
+  }
+  setHint(ent, Hint.none, 0);
+  if (mode !== Mode.walk) return;
+  if (ent.isHornet) offerHornetWork(game, ent);
+  else if (ent.isBee) offerBeeWork(game, ent);
+}
+
+// ---- bees ----
+
+function offerBeeWork(game: Game, bee: Ent) {
+  const { tag } = bee.body;
+  if (tag === Surf.flower) {
+    offerFlower(game, bee);
+    if (bee.hint) return;
+  }
+  if (offerPartnerWork(game, bee) || offerSocialWork(game, bee)) return;
+  if (tag === Surf.comb) {
+    offerCombWork(game, bee);
+    return;
+  }
+  if (canNarrowEntrance(game, bee)) {
+    setHint(bee, Hint.propolis, 0);
+    return;
+  }
+  const isThirsty = bee.water + bee.nectar < FULL_CROP || (!bee.bot && bee.energy < REST);
+  if (isThirsty && isAtWater(game, bee)) {
+    setHint(bee, Hint.water, 0);
+    return;
+  }
+  if (tag === Surf.wood) offerTree(game, bee);
+}
+
+function offerFlower({ world, flora }: Game, bee: Ent) {
+  const flower = bee.body.ref;
+  const species = FLOWERS[world.flowers[flower]!.sp]!;
+  const hasNectar = species.nectar && flora.nectar[flower]! > MIN_FLOWER_CONTENT;
+  const hasPollen = species.pollen && flora.pollen[flower]! > MIN_FLOWER_CONTENT;
+  if (hasNectar && bee.nectar + bee.water < 1) setHint(bee, Hint.nectar, flower);
+  // resin sticks to the baskets, so there is no room for pollen
+  else if (hasPollen && bee.pollen < 1 && bee.resin <= 0) setHint(bee, Hint.pollen, flower);
+}
+
+/** Resin becomes propolis at the entrance of the hive, until the entrance is as narrow as it gets. */
+function canNarrowEntrance({ colony, world }: Game, bee: Ent): boolean {
+  if (bee.resin <= 0.08 || colony.gate >= FULL_CROP) return false;
+  const { x, y, z } = bee.body;
+  const distanceToMouth = Math.hypot(x - HIVE.x, y - world.hiveY - HIVE.mouthY);
+  return distanceToMouth < 13 && z > HIVE.z + 26 && z < HIVE.z + 90;
+}
+
+/** The shore of the pond or the bird bath. */
+export function isAtWater({ world }: Game, { body }: Ent): boolean {
+  const pondDistanceSquared = (body.x - POND.x) ** 2 + (body.z - POND.z) ** 2;
+  if (pondDistanceSquared < 440 * 440 && body.y < POND.level + 1.7) return true;
+  const [x, y, z, radius] = world.birdbath;
+  return (body.x - x) ** 2 + (body.z - z) ** 2 < (radius + 5) ** 2 && Math.abs(body.y - y) < 2.4;
+}
+
+/** Honeydew for the crop, otherwise resin for the baskets. */
+function offerTree(game: Game, bee: Ent) {
+  const { world, sky } = game;
+  const { x, y, z } = bee.body;
+  const { season } = sky.cal;
+  const isDewSeason = season < 2.9 && season > 0.15;
+  if (isDewSeason && bee.nectar + bee.water < FULL_CROP && bee.duty?.k !== 'resin') {
+    const dew = nearDew(world, x, y, z);
+    if (dew >= 0) {
+      setHint(bee, Hint.dew, dew);
+      return;
+    }
+  }
+  if (bee.resin >= 1 || bee.pollen >= 0.05) return;
+  const resin = findResin(game, bee);
+  if (resin >= 0) setHint(bee, Hint.resin, resin);
+}
+
+/** Index of the drop of resin within reach, or -1. */
+const findResin = ({ world }: Game, { body }: Ent) =>
+  world.resins.findIndex(
+    ({ x, y, z }) => (x - body.x) ** 2 + (y - body.y) ** 2 + (z - body.z) ** 2 < RESIN_REACH_SQUARED,
+  );
+
+// ---- hornets ----
+
+function offerHornetWork(game: Game, hornet: Ent) {
+  const { tag, ref } = hornet.body;
+  if (tag === Surf.comb) {
+    offerHoneyToRob(game, hornet);
+    return;
+  }
+  const isHungry = hornet.energy < HORNET_FULL_ENERGY;
+  if (tag === Surf.paper || tag === Surf.nest) {
+    if (hornet.prey > 0) setHint(hornet, Hint.feedNest, 0);
+    else if (isHungry && game.nest.sugar > 2) setHint(hornet, Hint.secretion, 0);
+    return;
+  }
+  if (!isHungry) return;
+  if (tag === Surf.flower && game.flora.nectar[ref]! > MIN_FLOWER_CONTENT) setHint(hornet, Hint.drinkSap, ref);
+  else if (tag === Surf.wood && findResin(game, hornet) >= 0) setHint(hornet, Hint.drinkSap, TREE_SAP);
+}

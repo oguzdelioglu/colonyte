@@ -1,0 +1,107 @@
+// Where a duty takes place: the next ring of a flight, a zone to explore, an animal or a bee.
+import { Kind } from '../../shared/constants.ts';
+import { ringAt } from '../../shared/rings.ts';
+import { AREAS, dewSpots } from '../../shared/wild.ts';
+import { POND } from '../../shared/world.ts';
+import type { Ent } from '../ent.ts';
+import type { Game } from '../game.ts';
+import { Zone } from '../zones.ts';
+import { TARGET_ANIMAL } from './catalog.ts';
+import { type At, type Duty, stepsDone } from './types.ts';
+
+interface Landmark {
+  x: number;
+  z: number;
+  /** height above the ground */
+  height: number;
+  radius: number;
+}
+
+/** Where to fly to explore a zone. The garden, the pond and the hive have rules of their own. */
+const LANDMARKS: Record<number, Landmark> = {
+  [Zone.clover]: { x: 0, z: -230, height: 16, radius: 44 },
+  [Zone.lavender]: { x: -780, z: 280, height: 40, radius: 52 },
+  [Zone.poppy]: { x: 720, z: -160, height: 40, radius: 50 },
+  [Zone.sunflower]: { x: -240, z: 1250, height: 120, radius: 60 },
+  [Zone.daisy]: { x: 330, z: 560, height: 24, radius: 46 },
+  [Zone.forest]: { x: 900, z: -900, height: 30, radius: 56 },
+};
+
+/** Radius of the target around an animal. */
+const ANIMAL_RADIUS: Record<string, number> = { moth: 5, ant: 16, dragonfly: 40 };
+const DEFAULT_ANIMAL_RADIUS = 26;
+const DODGE_RADIUS = 34;
+
+export function placeOfZone({ world }: Game, zone: number): At {
+  switch (zone) {
+    case Zone.garden: {
+      const [x, y, z] = world.birdbath;
+      return [x, y + 6, z, 42];
+    }
+    case Zone.pond:
+      return [POND.x, POND.level + 12, POND.z, 70];
+    case Zone.hive:
+      return [...world.gate(70), 42];
+    default: {
+      const { x, z, height, radius } = LANDMARKS[zone]!;
+      return [x, world.height(x, z) + height, z, radius];
+    }
+  }
+}
+
+const around = ({ body }: Ent, radius: number): At => [body.x, body.y, body.z, radius];
+
+function nearestAnimal({ wild }: Game, kind: number | number[], ent: Ent, radius: number): At | undefined {
+  const animal = wild.nearest(kind, ent);
+  return animal ? around(animal, radius) : undefined;
+}
+
+function nearestDew({ world }: Game, ent: Ent): At {
+  const spots = dewSpots(world);
+  const { x, y, z } = spots.reduce((best, spot) => (ent.dist2(spot) < ent.dist2(best) ? spot : best), spots[0]!);
+  return [x, y, z, 9];
+}
+
+function fieldPlace({ world }: Game, zone: number): At {
+  const { x, z, r } = AREAS[zone]!;
+  return [x, world.height(x, z) + 20, z, r * 0.62];
+}
+
+/** Brings the place of a duty up to date. Work without a fixed place keeps what it has. */
+export function aim(game: Game, duty: Duty, ent: Ent) {
+  const { world, byId } = game;
+  switch (duty.k) {
+    case 'race':
+    case 'orient':
+    case 'patrol':
+      duty.at = ringAt(world, duty.k, stepsDone(duty));
+      return;
+    case 'visit':
+      duty.at = placeOfZone(game, duty.zone ?? 0);
+      return;
+    case 'field':
+      duty.at = fieldPlace(game, duty.zone!);
+      return;
+    case 'trip':
+      // the way out, then the way home
+      duty.at = duty.n >= 2 ? [...world.gate(30), 26] : placeOfZone(game, duty.zone!);
+      return;
+    case 'dew':
+      duty.at = nearestDew(game, ent);
+      return;
+    case 'trash':
+      duty.at = ent.cargo > 0 ? [...world.gate(95), 40] : undefined;
+      return;
+    case 'dodge':
+      duty.at = nearestAnimal(game, [Kind.mantis, Kind.lizard, Kind.dragonfly], ent, DODGE_RADIUS);
+      return;
+  }
+  const animal = TARGET_ANIMAL[duty.k];
+  if (animal !== undefined) {
+    duty.at = nearestAnimal(game, animal, ent, ANIMAL_RADIUS[duty.k] ?? DEFAULT_ANIMAL_RADIUS);
+    return;
+  }
+  if (duty.who === undefined) return;
+  const target = byId.get(duty.who);
+  if (target) duty.at = around(target, duty.k === 'rescue' ? 9 : 26);
+}

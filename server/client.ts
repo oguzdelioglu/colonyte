@@ -1,4 +1,4 @@
-// Bağlı bir oyuncu: ileti çözme, hız sınırı ve kişiye özel anlık görüntü.
+// A connected player: decodes messages, limits their rate and sends a snapshot of the surroundings.
 import type { WebSocket } from 'ws';
 import {
   INPUT_BYTES,
@@ -15,52 +15,83 @@ import { HIVE } from '../shared/world.ts';
 import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
 
-let joined = 0;
-const NEAR2 = 70 * 70;
-const MID2 = 170 * 170;
-const FAR2 = 430 * 430;
-const MAX_ENTS = 72;
+// ---- view: squared distances in cm ----
+/** Up to here others are sent in every snapshot, up to MIDDLE in every second one, beyond that in every fourth. */
+const NEAR_SQUARED = 70 * 70;
+const MIDDLE_SQUARED = 170 * 170;
+const VIEW_SQUARED = 430 * 430;
+/** How far one can see through the entrance of the hive. */
+const DOORWAY_SQUARED = 90 * 90;
+const MAX_VISIBLE = 72;
+const MAX_REMOVED_PER_SNAPSHOT = 255;
+
+// ---- rate limit: a bucket of tokens ----
+const TOKENS_PER_SECOND = 45;
+const MAX_TOKENS = 90;
+const INPUT_COST = 1;
+const TEXT_COST = 3;
+
+// ---- strikes before the connection is closed ----
+const MAX_STRIKES_FOR_RATE = 200;
+const MAX_STRIKES_FOR_BAD_MESSAGES = 20;
+
+const MAX_INPUTS_PER_MESSAGE = 8;
+const MAX_QUEUED_INPUTS = 24;
+const MAX_TEXT_BYTES = 1024;
+const MAX_QUEUED_EVENTS = 80;
+const NOTICE_INTERVAL_MS = 6000;
+/** Nothing more is sent to a client that is this far behind. */
+const MAX_UNSENT_BYTES = 200_000;
+const SOCKET_OPEN = 1;
+
+interface VisibleEnt {
+  distanceSquared: number;
+  ent: Ent;
+}
+
+let connectionCount = 0;
+
 export class Client {
   ws: WebSocket;
   game: Game;
   ent: Ent | null = null;
+  /** what the client was last told about each being */
   known = new Map<number, NetEnt>();
   lang: 'tr' | 'en' = 'tr';
   token = '';
   ip: string;
+  /** round trip time, ms */
   rtt = 60;
-  private tokens = 80;
-  private last = Date.now();
-  private w = new Writer(8192);
-  private snapN = 0;
+  /** bytes sent */
   sent = 0;
-  private outbox: unknown[] = [];
+
+  // ---- when each request was last granted ----
   sigAt = 0;
   codeAt = -99;
   recoverAt = 0;
   helpAt = -99;
   skipAt = -99;
+
+  /** answered the last ping */
   alive = true;
   mutedUntil = 0;
-  strikes = 0; /** anlık görüntünün hangi tikte yazılacağı */
-  phase = joined++;
+  strikes = 0;
+  /** decides in which tick the snapshot is written, so that the work is spread */
+  phase = connectionCount++;
+
+  private messageTokens = 80;
+  private tokensUpdatedAt = Date.now();
+  private writer = new Writer(8192);
+  private snapshotCount = 0;
+  private queuedEvents: unknown[] = [];
+  private noticeSentAt = new Map<string, number>();
+
   constructor(ws: WebSocket, game: Game, ip: string) {
     this.ws = ws;
     this.game = game;
     this.ip = ip;
     ws.binaryType = 'nodebuffer';
-    ws.on('message', (d: Buffer, bin: boolean) => {
-      if (!this.take(bin ? 1 : 3)) {
-        if (++this.strikes > 200) ws.close(1008, 'hız sınırı');
-        return;
-      }
-      try {
-        if (bin) this.binary(d);
-        else this.text(d);
-      } catch {
-        if (++this.strikes > 20) ws.close(1007, 'bozuk ileti');
-      }
-    });
+    ws.on('message', (data: Buffer, isBinary: boolean) => this.receive(data, isBinary));
     ws.on('close', () => {
       this.alive = false;
       game.leave(this);
@@ -70,112 +101,156 @@ export class Client {
       this.alive = true;
     });
   }
-  /** Jeton kovası: saniyede 45 girdi, kısa patlamalara izin. */
-  private take(n: number) {
-    const now = Date.now();
-    this.tokens = Math.min(90, this.tokens + ((now - this.last) / 1000) * 45);
-    this.last = now;
-    if (this.tokens < n) return false;
-    this.tokens -= n;
-    return true;
-  }
-  private binary(d: Buffer) {
-    if (d.length % INPUT_BYTES !== 0 || d.length > INPUT_BYTES * 8) throw new Error('boyut');
-    const r = new Reader(d);
-    while (r.left) {
-      if (r.u8() !== Msg.input) throw new Error('tür');
-      const i = readInput(r);
-      const e = this.ent;
-      if (!e) continue;
-      if (e.queue.length < 24) e.queue.push(i);
-    }
-  }
-  private text(d: Buffer) {
-    if (d.length > 1024) throw new Error('uzun');
-    const m = JSON.parse(d.toString()) as Record<string, unknown>;
-    if (m.t === 'ping') {
-      this.rtt = Math.min(500, Math.max(0, Number(m.rtt) || 0));
-      this.raw({ t: 'pong', c: m.c, s: this.game.now() });
+
+  // ---- receiving ----
+  private receive(data: Buffer, isBinary: boolean) {
+    if (!this.spendTokens(isBinary ? INPUT_COST : TEXT_COST)) {
+      this.strikes++;
+      if (this.strikes > MAX_STRIKES_FOR_RATE) this.ws.close(1008, 'rate limit');
       return;
     }
-    this.game.message(this, m);
+    try {
+      if (isBinary) this.receiveInputs(data);
+      else this.receiveText(data);
+    } catch {
+      this.strikes++;
+      if (this.strikes > MAX_STRIKES_FOR_BAD_MESSAGES) this.ws.close(1007, 'malformed message');
+    }
   }
-  raw(o: unknown) {
-    if (this.ws.readyState !== 1) return;
-    const s = JSON.stringify(o);
-    this.sent += s.length;
-    this.ws.send(s);
-  }
-  /** Olaylar bir sonraki anlık görüntüyle toplu gider. */
-  event(o: unknown) {
-    if (this.outbox.length < 80) this.outbox.push(o);
-  }
-  private noted = new Map<string, number>();
-  /** Aynı türden bildirimi en çok 6 saniyede bir gönderir. */
-  notify(k: string, by: Ent) {
+  /** False when the client sends faster than its bucket fills. Short bursts are allowed. */
+  private spendTokens(cost: number) {
     const now = Date.now();
-    if (now - (this.noted.get(k) ?? 0) < 6000) return;
-    this.noted.set(k, now);
-    this.event({ t: k, id: by.id, by: by.name });
+    const earned = ((now - this.tokensUpdatedAt) / 1000) * TOKENS_PER_SECOND;
+    this.messageTokens = Math.min(MAX_TOKENS, this.messageTokens + earned);
+    this.tokensUpdatedAt = now;
+    if (this.messageTokens < cost) return false;
+    this.messageTokens -= cost;
+    return true;
   }
-  bin(b: Uint8Array) {
-    if (this.ws.readyState !== 1) return;
-    this.sent += b.length;
-    this.ws.send(b);
+  private receiveInputs(data: Buffer) {
+    if (data.length % INPUT_BYTES !== 0 || data.length > INPUT_BYTES * MAX_INPUTS_PER_MESSAGE) {
+      throw new Error('wrong size');
+    }
+    const reader = new Reader(data);
+    while (reader.left) {
+      if (reader.u8() !== Msg.input) throw new Error('wrong type');
+      const input = readInput(reader);
+      if (this.ent && this.ent.queue.length < MAX_QUEUED_INPUTS) this.ent.queue.push(input);
+    }
+  }
+  private receiveText(data: Buffer) {
+    if (data.length > MAX_TEXT_BYTES) throw new Error('too long');
+    const message = JSON.parse(data.toString()) as Record<string, unknown>;
+    if (message.t === 'ping') {
+      this.rtt = Math.min(500, Math.max(0, Number(message.rtt) || 0));
+      this.raw({ t: 'pong', c: message.c, s: this.game.now() });
+      return;
+    }
+    this.game.message(this, message);
   }
 
-  snapshot(ents: Ent[]) {
-    const e = this.ent;
-    if (this.outbox.length) {
-      this.raw({ t: 'ev', l: this.outbox });
-      this.outbox = [];
-    }
-    if (!e || this.ws.readyState !== 1) return;
-    if (this.ws.bufferedAmount > 200_000) return; // geride kalan istemciye yığma
-    const k = this.snapN++;
-    const w = this.w.reset();
-    const g = this.game;
-    const b = e.body;
-    w.u8(Msg.snapshot).u32(g.tick);
-    writeSelf(w, g.selfState(e) as SelfState);
-    const at = w.n;
-    w.u8(0).u8(0);
-    let n = 0;
-    let gone = 0;
-    const inside = e.inside > 0.5;
-    const near: [number, Ent][] = [];
-    for (const o of ents) {
-      if (o === e) continue;
-      const d = o.dist2(b);
-      let see = d < FAR2;
-      if (see && o.inside > 0.5 !== inside && !(o.holder === e || o === e.holder)) {
-        const q = inside ? o.body : b;
-        see = d < 90 * 90 && q.z > HIVE.z + 20;
-      }
-      if (see) near.push([d, o]);
-    }
-    if (near.length > MAX_ENTS) {
-      near.sort((p, q) => p[0] - q[0]);
-      near.length = MAX_ENTS;
-    }
-    const seen = new Set<number>();
-    for (const [d, o] of near) {
-      seen.add(o.id);
-      const base = this.known.get(o.id);
-      if (base && d > NEAR2 && (d > MID2 ? (k + o.id) % 4 : (k + o.id) % 2) !== 0) continue;
-      if (writeEnt(w, o.net, base)) n++;
-      if (!base) this.known.set(o.id, { ...o.net });
-    }
-    for (const id of this.known.keys())
-      if (!seen.has(id)) {
-        this.known.delete(id);
-        if (gone < 255) {
-          w.u16(id);
-          gone++;
-        }
-      }
-    w.view.setUint8(at, n);
-    w.view.setUint8(at + 1, gone);
-    this.bin(w.done());
+  // ---- sending ----
+  /** Sends a message at once. */
+  raw(message: unknown) {
+    if (this.ws.readyState !== SOCKET_OPEN) return;
+    const text = JSON.stringify(message);
+    this.sent += text.length;
+    this.ws.send(text);
   }
+  /** Sends an event together with the next snapshot. */
+  event(message: unknown) {
+    if (this.queuedEvents.length < MAX_QUEUED_EVENTS) this.queuedEvents.push(message);
+  }
+  /** Sends a notice about another bee, but the same kind only once in a while. */
+  notify(kind: string, by: Ent) {
+    const now = Date.now();
+    if (now - (this.noticeSentAt.get(kind) ?? 0) < NOTICE_INTERVAL_MS) return;
+    this.noticeSentAt.set(kind, now);
+    this.event({ t: kind, id: by.id, by: by.name });
+  }
+  bin(bytes: Uint8Array) {
+    if (this.ws.readyState !== SOCKET_OPEN) return;
+    this.sent += bytes.length;
+    this.ws.send(bytes);
+  }
+
+  // ---- snapshot ----
+  /** Sends the queued events, the player's own state and what has changed in the surroundings. */
+  snapshot(ents: Ent[]) {
+    const player = this.ent;
+    if (this.queuedEvents.length) {
+      this.raw({ t: 'ev', l: this.queuedEvents });
+      this.queuedEvents = [];
+    }
+    if (!player || this.ws.readyState !== SOCKET_OPEN) return;
+    if (this.ws.bufferedAmount > MAX_UNSENT_BYTES) return;
+    const snapshotNumber = this.snapshotCount++;
+    const writer = this.writer.reset();
+    writer.u8(Msg.snapshot).u32(this.game.tick);
+    writeSelf(writer, this.game.selfState(player) as SelfState);
+    // the two counts are filled in once they are known
+    const countsAt = writer.n;
+    writer.u8(0).u8(0);
+    const visible = this.visibleFrom(player, ents);
+    const updatedCount = this.writeVisible(writer, visible, snapshotNumber);
+    const removedCount = this.writeRemoved(writer, visible);
+    writer.view.setUint8(countsAt, updatedCount);
+    writer.view.setUint8(countsAt + 1, removedCount);
+    this.bin(writer.done());
+  }
+  private visibleFrom(player: Ent, ents: Ent[]): VisibleEnt[] {
+    const visible: VisibleEnt[] = [];
+    for (const ent of ents) {
+      if (ent === player) continue;
+      const distanceSquared = ent.dist2(player.body);
+      if (canSee(player, ent, distanceSquared)) visible.push({ distanceSquared, ent });
+    }
+    if (visible.length > MAX_VISIBLE) {
+      visible.sort((a, b) => a.distanceSquared - b.distanceSquared);
+      visible.length = MAX_VISIBLE;
+    }
+    return visible;
+  }
+  /** Writes the changes of those in view and returns their number. */
+  private writeVisible(writer: Writer, visible: VisibleEnt[], snapshotNumber: number): number {
+    let count = 0;
+    for (const { distanceSquared, ent } of visible) {
+      const before = this.known.get(ent.id);
+      if (before && !isDue(snapshotNumber + ent.id, distanceSquared)) continue;
+      if (writeEnt(writer, ent.net, before)) count++;
+      if (!before) this.known.set(ent.id, { ...ent.net });
+    }
+    return count;
+  }
+  /** Writes who has gone out of view and returns their number. */
+  private writeRemoved(writer: Writer, visible: VisibleEnt[]): number {
+    const visibleIds = new Set<number>();
+    for (const { ent } of visible) visibleIds.add(ent.id);
+    let count = 0;
+    for (const id of this.known.keys()) {
+      if (visibleIds.has(id)) continue;
+      this.known.delete(id);
+      if (count < MAX_REMOVED_PER_SNAPSHOT) {
+        writer.u16(id);
+        count++;
+      }
+    }
+    return count;
+  }
+}
+
+/** Walls hide those on the other side, except close to the entrance or while one holds the other. */
+function canSee(player: Ent, other: Ent, distanceSquared: number): boolean {
+  if (distanceSquared >= VIEW_SQUARED) return false;
+  const isPlayerInside = player.inside > 0.5;
+  const isOtherInside = other.inside > 0.5;
+  if (isOtherInside === isPlayerInside || other.holder === player || other === player.holder) return true;
+  const outsideBody = isPlayerInside ? other.body : player.body;
+  return distanceSquared < DOORWAY_SQUARED && outsideBody.z > HIVE.z + 20;
+}
+
+/** Whether a being at this distance is part of the snapshot. The turn is shifted by its id. */
+function isDue(turn: number, distanceSquared: number): boolean {
+  if (distanceSquared <= NEAR_SQUARED) return true;
+  return turn % (distanceSquared > MIDDLE_SQUARED ? 4 : 2) === 0;
 }

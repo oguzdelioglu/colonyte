@@ -1,0 +1,61 @@
+import { Act, Hint } from '../../shared/actions.ts';
+import type { Ent } from '../ent.ts';
+
+/** Levels of a cell that a full crop and a full pollen basket fill. */
+export const CROP_LV = 30;
+export const BASKET_LV = 20;
+
+/** The animation of each kind of work. */
+export const HINT_ACT: Record<number, number> = {
+  [Hint.nectar]: Act.drink,
+  [Hint.pollen]: Act.pollen,
+  [Hint.water]: Act.drink,
+  [Hint.resin]: Act.build,
+  [Hint.eat]: Act.drink,
+  [Hint.storeNectar]: Act.nurse,
+  [Hint.storePollen]: Act.pack,
+  [Hint.clean]: Act.clean,
+  [Hint.feedLarva]: Act.nurse,
+  [Hint.build]: Act.build,
+  [Hint.ripen]: Act.fan,
+  [Hint.give]: Act.feed,
+  [Hint.ask]: Act.feed,
+  [Hint.rescue]: Act.feed,
+  [Hint.propolis]: Act.build,
+  [Hint.feedQueen]: Act.feed,
+  [Hint.feedNest]: Act.nurse,
+  [Hint.secretion]: Act.feed,
+  [Hint.cool]: Act.nurse,
+  [Hint.eatPollen]: Act.drink,
+  [Hint.emerge]: Act.emerge,
+  [Hint.drinkSap]: Act.drink,
+  [Hint.groom]: Act.clean,
+  [Hint.rest]: Act.drink,
+  [Hint.dew]: Act.drink,
+  [Hint.take]: Act.clean,
+  [Hint.loot]: Act.drink,
+};
+
+/** The work of the current duty is preferred, so that the player sees it when a place offers several things to do. */
+export const DUTY_HINT: Record<string, number> = {
+  ask: Hint.ask,
+  clean: Hint.clean,
+  feed: Hint.feedLarva,
+  queen: Hint.feedQueen,
+  build: Hint.build,
+  honey: Hint.ripen,
+  nectar: Hint.storeNectar,
+  pollen: Hint.storePollen,
+  water: Hint.cool,
+  give: Hint.give,
+  groom: Hint.groom,
+};
+
+export const isFlowerWork = (hint: number) => hint === Hint.nectar || hint === Hint.pollen;
+
+/** Offers a kind of work on a target: a cell, a flower, a place or another bee. */
+export function setHint(ent: Ent, hint: number, target: number) {
+  ent.hint = hint;
+  // the target travels as 16 bits
+  ent.hintRef = target & 65535;
+}

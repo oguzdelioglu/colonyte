@@ -1,0 +1,90 @@
+// All duties with their goals and their danger.
+import { type Job, Kind } from '../../shared/constants.ts';
+import { DUTY_RISK } from '../../shared/rules.ts';
+import { GROUNDS } from '../../shared/wild.ts';
+import type { Risk } from './types.ts';
+
+/** Name and goal of a duty. */
+export type Task = readonly [name: string, goal: number];
+
+/** The work of each job, sized to be done in one go: one crop, one basket, one stop of work. */
+export const JOB_TASKS: Record<Job, readonly Task[]> = {
+  cleaner: [
+    ['clean', 4],
+    ['groom', 2],
+    ['trash', 2],
+    ['moth', 1],
+  ],
+  nurse: [
+    ['feed', 4],
+    ['queen', 0.36],
+    ['give', 0.3],
+  ],
+  builder: [
+    ['build', 2],
+    ['honey', 2],
+  ],
+  guard: [
+    ['guard', 20],
+    ['patrol', 5],
+    ['resin', 0.5],
+    ['ant', 3],
+    ['crab', 1],
+    ['dodge', 2],
+  ],
+  forager: [
+    ['nectar', 24],
+    ['pollen', 14],
+    ['flowers', 5],
+    ['taste', 3],
+    ['visit', 1],
+    ['dance', 1],
+    ['follow', 1],
+    ['water', 0.5],
+    ['field', 6],
+    ['race', 6],
+    ['dew', 0.5],
+    ['trip', 3],
+  ],
+};
+
+/** Deadly work, which is given only to those who choose it. All of it belongs to the guard. */
+export const DEADLY_TASKS: readonly Task[] = [
+  ['mantis', 4],
+  ['lizard', 3],
+  ['dragonfly', 2],
+];
+
+/** Prey that takes several strikes: every hit counts, and killing it finishes the duty. */
+export const TOUGH_PREY = new Set(['mantis', 'lizard', 'dragonfly']);
+
+/** The animal a duty is about. */
+export const TARGET_ANIMAL: Record<string, number> = {
+  crab: Kind.crab,
+  mantis: Kind.mantis,
+  lizard: Kind.lizard,
+  dragonfly: Kind.dragonfly,
+  ant: Kind.ant,
+  moth: Kind.moth,
+  grub: Kind.grub,
+};
+
+/** Work of a hornet. Hunting bees is listed twice because it is twice as likely. */
+export const HORNET_TASKS: readonly Task[] = [
+  ['prey', 1],
+  ['prey', 1],
+  ['bite', 3],
+  ['visit', 1],
+  ['grub', 1],
+  ['loot', 3],
+  ['dragonfly', 3],
+];
+
+/** Danger of a duty: 1 calm, 2 risky, 3 deadly. In the fields it depends on the zone. */
+export function riskOf(name: string, zone?: number): Risk {
+  if (zone !== undefined) {
+    if (name === 'field' || name === 'visit') return GROUNDS[zone]!.risk;
+    if (name === 'trip') return Math.max(2, GROUNDS[zone]!.risk) as Risk;
+  }
+  return DUTY_RISK[name] ?? 1;
+}

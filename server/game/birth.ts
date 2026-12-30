@@ -1,0 +1,129 @@
+// The birth of a player: from a closed cell of the brood, fed by those who cared for it.
+import { Act } from '../../shared/actions.ts';
+import { Cell, CORE_ROW, cCol, cRow, cSide } from '../../shared/comb.ts';
+import { JOBS } from '../../shared/constants.ts';
+import { clamp } from '../../shared/rng.ts';
+import { CELLS_PER_SIDE, COMB } from '../../shared/world.ts';
+import type { Ent } from '../ent.ts';
+import type { Game } from '../game.ts';
+import { placeInCell, standOnCell } from './placement.ts';
+
+/** Who fed a larva, and how often. */
+export interface NursingBond {
+  nurse: Ent;
+  feedings: number;
+}
+
+const MAX_BONDS = 600;
+/** Cells that are compared to find a good one. */
+const CELL_SAMPLES = 160;
+/** Score of a cell that is out of the question. */
+const UNSUITABLE = -1e9;
+/** The combs in the middle of the hive. */
+const INNER_SIDES = [2, 3];
+/** Used when the hive has no cell to be born in. */
+const FALLBACK_CELL = 2 * CELLS_PER_SIDE + CORE_ROW * COMB.cols + 30;
+/** Where a friend is assumed to be when it does not have a cell. */
+const FRIEND_FALLBACK_CELL = 2 * CELLS_PER_SIDE + 2000;
+/** Experience for the nurse whose larva became a player. */
+const NURSE_XP = 6;
+
+/** Whoever feeds a larva forms a bond with the player who is born from it. */
+export function rememberNurse(game: Game, nurse: Ent, cell: number) {
+  if (nurse.bot) return;
+  const { bonds } = game;
+  const previous = bonds.get(cell);
+  bonds.set(cell, { nurse, feedings: (previous?.nurse === nurse ? previous.feedings : 0) + 1 });
+  if (bonds.size > MAX_BONDS) bonds.delete(bonds.keys().next().value!);
+}
+
+/** Wakes up in a closed cell. One who comes through the link of a friend is born next to the friend. */
+export function beBorn(game: Game, bee: Ent, friendCode: string) {
+  const { colony, bonds } = game;
+  const friend = friendCode ? findFriend(game, bee, friendCode) : undefined;
+  const cell = chooseBirthCell(game, friend);
+  colony.set(cell, Cell.brood, 0);
+  const care = colony.care[cell]!;
+  placeInCell(game, bee, cell);
+  bee.energy = 52 + care * 3;
+  bee.heat = 34;
+  bee.jelly = 0.25;
+  bee.wax = 0.1;
+  for (const job of JOBS) bee.xp[job] += care * 0.6;
+  const bond = bonds.get(cell);
+  if (bond) thankNurse(game, bee, bond);
+  bonds.delete(cell);
+  if (friend) introduceFriends(bee, friend);
+  sendNurse(game, bee, cell);
+}
+
+const findFriend = (game: Game, bee: Ent, code: string) =>
+  game.ents.find((ent) => ent.owner?.profile.meta.inv === code && ent !== bee && ent.isBee);
+
+function chooseBirthCell(game: Game, friend: Ent | undefined): number {
+  const { colony } = game;
+  const score = friend ? closenessTo(game, friend) : (cell: number) => comfortOf(game, cell);
+  const brood = colony.pick(Cell.brood, CELL_SAMPLES, score);
+  if (brood >= 0) return brood;
+  const clean = colony.pick(Cell.clean, CELL_SAMPLES, score);
+  return clean >= 0 ? clean : FALLBACK_CELL;
+}
+
+/** Scores cells by how near they are to the friend. */
+function closenessTo({ world }: Game, friend: Ent): (cell: number) => number {
+  const hasCell = friend.cell >= 0;
+  const [, homeY, homeZ] = world.cell(hasCell ? friend.cell : FRIEND_FALLBACK_CELL);
+  return (cell) => {
+    if (hasCell && cSide(cell) !== cSide(friend.cell)) return UNSUITABLE;
+    const [, y, z] = world.cell(cell);
+    return -Math.hypot(y! - homeY!, z! - homeZ!);
+  };
+}
+
+/** Prefers larvae that a player has fed, then well cared ones in the middle of the brood. */
+function comfortOf({ colony, bonds, rng }: Game, cell: number): number {
+  if (!INNER_SIDES.includes(cSide(cell))) return UNSUITABLE;
+  return (bonds.has(cell) ? 6 : 0) + colony.care[cell]! * 0.4 - colony.zone[cell]! * 2 + rng.next();
+}
+
+function thankNurse(game: Game, bee: Ent, { nurse, feedings }: NursingBond) {
+  if (nurse.gone || !nurse.client) return;
+  nurse.client.event({ t: 'bornfrom', by: bee.owner?.profile.name ?? '', n: feedings });
+  game.gain(nurse, 'nurse', NURSE_XP);
+  // the new player has no connection yet: join() sets it after the birth
+  queueMicrotask(() => bee.client?.event({ t: 'raised', by: nurse.name }));
+}
+
+function introduceFriends(bee: Ent, friend: Ent) {
+  bee.friend = friend;
+  queueMicrotask(() => {
+    bee.client?.event({ t: 'friend', id: friend.id, by: friend.name });
+    friend.client?.event({ t: 'friend', id: bee.id, by: bee.name });
+  });
+}
+
+/** Brings a nurse close to the cell, who will give the new bee its first food. */
+function sendNurse(game: Game, bee: Ent, cell: number) {
+  const nurse = game.ents.find((ent) => ent.bot && ent.isBee && ent.up && ent.bot.role === 'nurse' && !ent.bot.greet);
+  if (!nurse?.bot) return;
+  const side = cSide(cell);
+  const row = cRow(cell);
+  const column = cCol(cell);
+  const nearbyRow = clamp(row + (row > 45 ? -9 : 9), 4, 76);
+  const nearbyColumn = clamp(column + (column > 30 ? -8 : 8), 4, 55);
+  standOnCell(nurse, game.world.cell(side * CELLS_PER_SIDE + nearbyRow * COMB.cols + nearbyColumn));
+  nurse.bot.side = side;
+  nurse.bot.greet = bee;
+}
+
+/** Leaves the cell, which has to be cleaned afterwards. */
+export function emerge(game: Game, bee: Ent) {
+  const { colony, world } = game;
+  const cell = world.cell(bee.cell);
+  if (bee.cell >= 0 && colony.type(bee.cell) === Cell.brood) colony.set(bee.cell, Cell.dirty, 0);
+  standOnCell(bee, cell);
+  bee.setAct(Act.none);
+  bee.busy = 0;
+  bee.age = Math.max(bee.age, 0.01);
+  game.count(bee, 'emerge', 1);
+}

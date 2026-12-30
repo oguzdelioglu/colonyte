@@ -1,7 +1,7 @@
-// Sunucudaki tek bir canlı: oyuncu, bot, kraliçe ya da avcı.
+// A single living being on the server: a player, a bot, the queen or a predator.
 
-import { Act, Mode } from '../shared/actions.ts';
-import { DASH, JOB_AGE, type Job, Kind } from '../shared/constants.ts';
+import { Mode } from '../shared/actions.ts';
+import { DASH, JOB_AGE, type Job, Kind, LIFE_DAYS } from '../shared/constants.ts';
 import { type Body, newBody } from '../shared/move.ts';
 import { angQ, EntFlag, type NetEnt, type NetInput, octEnc, packLook, posQ, surfBasis } from '../shared/protocol.ts';
 import { clamp } from '../shared/rng.ts';
@@ -11,22 +11,29 @@ import type { Client } from './client.ts';
 import { adopt, type Duty } from './duty.ts';
 import type { Profile } from './persist.ts';
 
-/** En son verimli besin yeri: dansla anlatılır. */
+/** The last productive source of food, which a dance describes. */
 export interface Site {
   x: number;
   z: number;
+  /** species of the flower */
   sp: number;
+  /** how much was gathered there */
   q: number;
 }
-export const neutral = (): NetInput => ({ seq: 0, wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 });
-export const HIST = 32;
-/** Oyuncunun kalıcı kimliği; bağlantı kopsa da arıda kalır. */
+
+/** The lasting identity of a player. It stays with the bee when the connection is lost. */
 export interface Owner {
   token: string;
   profile: Profile;
 }
-/** Kaydedilen beden alanları. */
-const KEEP = [
+
+export const neutral = (): NetInput => ({ seq: 0, wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 });
+
+/** Number of past ticks whose positions are kept. */
+export const HIST = 32;
+
+/** Fields that are stored with the life of a player. */
+const SAVED_FIELDS = [
   'energy',
   'heat',
   'hp',
@@ -48,33 +55,69 @@ const KEEP = [
   'perks',
   'picks',
 ] as const;
-/** Türlerin tam canı; yazılmayan 100'dür. */
+type SavedField = (typeof SAVED_FIELDS)[number];
+
+/** A life in the database. Older entries may lack fields. */
+export type SavedLife = Partial<Pick<Ent, SavedField | 'stat' | 'duty'>> & { xp?: Partial<Record<Job, number>> };
+
+/** Full health of each kind. Those not listed have 100. */
 export const MAX_HP: Record<number, number> = {
   [Kind.queen]: 260,
   [Kind.spider]: 60,
-  ...Object.fromEntries(Object.entries(WILD).map(([k, s]) => [k, s.hp])),
+  ...Object.fromEntries(Object.entries(WILD).map(([kind, spec]) => [kind, spec.hp])),
 };
+
+/** A new player is left alone by bot hornets up to this age, in bee days. */
+const ROOKIE_DAYS = 3;
+const MAX_JOB_LEVEL = 5;
+/** Experience for the first level. Level n needs n² times as much. */
+const FIRST_LEVEL_XP = 12;
+const SPEEDUP_PER_LEVEL = 0.1;
+/** Work rate outside the natural age of a job. */
+const UNSUITED_AGE_RATE = 0.72;
+/** A bee that was fed for this long hears by whom. */
+const FED_NOTICE_SECONDS = 0.6;
+/** Distance is added to the statistics in portions of this size, in cm. */
+const TRAVEL_PORTION = 500;
+/** Food gathered at a site before it is worth a dance. */
+export const MIN_SITE_YIELD = 1.5;
+const HUNGRY_ENERGY = 28;
+
+function restoreField<Field extends SavedField>(ent: Ent, saved: SavedLife, field: Field) {
+  const value = saved[field];
+  if (value !== undefined) ent[field] = value as Ent[Field];
+}
 
 export class Ent {
   id: number;
   kind: number;
   name = '';
+  /** seed of the individual looks */
   look2 = 0;
   body: Body;
   client: Client | null = null;
   bot: Brain | null = null;
+  /** removed from the world */
   gone = false;
+
+  // ---- input ----
   input: NetInput = neutral();
   prevBtn = 0;
   lastBtn = 0;
   queue: NetInput[] = [];
+  /** number of the last input that was applied */
   ack = 0;
+  /** input steps the player may still take, which prevents speed cheats */
   budget = 4;
+  /** seconds without input */
   idle = 0;
+
+  // ---- current action ----
   act = 0;
   actT = 0;
   actUntil = 0;
-  // ---- yaşamsal değerler ----
+
+  // ---- vital values ----
   energy = 85;
   heat = 36;
   hp = 100;
@@ -83,9 +126,11 @@ export class Ent {
   age = 0;
   speed = 1;
   canFly = true;
+  /** 0 outside … 1 inside the hive or the nest */
   inside = 0;
   sheltered = false;
-  // ---- yükler (0..1) ----
+
+  // ---- loads (0..1) ----
   nectar = 0;
   pollen = 0;
   pollenSp = 0;
@@ -94,79 +139,112 @@ export class Ent {
   wax = 0;
   jelly = 0;
   dust = 0;
+
+  // ---- display ----
   hint = 0;
   hintRef = 0;
   prog = 0;
   meter = 0;
   alarm = 0;
   flags = 0;
-  // ---- etkileşim ----
+
+  // ---- interaction ----
   holder: Ent | null = null;
   holding: Ent | null = null;
   cling: Ent | null = null;
   clingers = new Set<Ent>();
   struggle = 0;
+  /** seconds left while wounded, or until the body disappears */
   downT = 0;
   lastHurt = -99;
   cool = 0;
   stun = 0;
+  /** temperature in the middle of a heat ball, °C */
   core = 33;
   prey = 0;
   preyId = 0;
   venom = 0;
   lastBy: Ent | null = null;
+  /** number of the web that holds it, or -1 */
   web = -1;
-  warned = false; /** bot avcının peşine düştüğü son an */
+  warned = false;
+  /** the last time a bot hunter went after it */
   hunted = -1e9;
   heldT = 0;
   clingT = 0;
   off: number[] = [0, 0, 0];
-  // ---- atılış, karşı vuruş, yetenek ----
-  /** atılışın bekleme süresi; 0 = şu an atılamaz */ dash = 0; /** bu ana dek vuruş güçlüdür */
+
+  // ---- dash, counter strike, perks ----
+  /** cooldown of the dash; 0: cannot dash now */
+  dash = 0;
+  /** strikes are powerful until this time */
   riposte = -1;
-  perks: string[] = []; /** seçilmeyi bekleyen yetenek sayısı ve sunulanlar */
+  perks: string[] = [];
+  /** perks still to be chosen */
   picks = 0;
-  choice: string[] = []; /** görev serisi */
+  /** perks on offer */
+  choice: string[] = [];
+
+  // ---- duties ----
+  /** duties finished in a row */
   streak = 0;
   offers: Duty[] = [];
   offerT = 0;
-  cargo = 0; /** vuranlar: avın payı */
+  cargo = 0;
+  /** who hit it and when: they share the reward of the hunt */
   hitters = new Map<Ent, number>();
-  // ---- iş, görev ve kimlik ----
-  /** timed work: start and width of the bright zone, ring speed, well-timed releases in a row; the key has to be released before the next unit; what the current press is working on and for how long: hint, target, s */ sweet = 0;
+
+  // ---- timed work ----
+  /** start of the bright zone; 0: no timed work */
+  sweet = 0;
+  /** width of the bright zone */
   wide = 0;
+  /** speed of the ring, per second */
   pace = 0;
+  /** well-timed releases in a row */
   fine = 0;
+  /** the key has to be released before the next unit */
   spent = false;
+  /** what the current press is working on and for how long: hint, target, seconds */
   doing: [number, number, number] | null = null;
   work = 0;
   flow = 0;
+
+  // ---- work, duty and identity ----
   lastFlower = -1;
   stat: Record<string, number> = {};
-  duty: Duty | null = null; /** görevin koşulsuz kaldığı süre, sn */
-  wait = 0; /** son verilen işler, son keşif yeri, acil çağrıların anı */
+  duty: Duty | null = null;
+  /** how long the duty has been impossible, in seconds */
+  wait = 0;
+  /** the last duties that were given, newest first */
   past: string[] = [];
+  /** the last zone a duty led to */
   lastZone = -1;
+  /** when each kind of urgent duty was last given */
   called: Record<string, number> = {};
   trait = '';
-  owner: Owner | null = null; /** bağlantısı kopan oyuncu için geri sayım */
+  owner: Owner | null = null;
+  /** seconds a bee without connection stays in the world */
   orphan = 0;
   cell = -1;
   friend: Ent | null = null;
   circuits = 0;
-  private fedT = 0;
-  private fedWho = -1;
-  private meSent = '';
-  private meters = 0;
-  busy = 0; /** bitkin oyuncu: petekte başka iş önerilmez, yalnız yemek ya da dinlenmek */
+  private fedSeconds = 0;
+  private fedById = -1;
+  private lastSummary = '';
+  private untoldDistance = 0;
+  /** animation that belongs to the current work */
+  busy = 0;
+  /** an exhausted player: the comb offers nothing but food and rest */
   weak = false;
   cause = '';
   site: Site | null = null;
   xp: Record<Job, number> = { cleaner: 0, nurse: 0, builder: 0, guard: 0, forager: 0 };
+  /** positions of the last ticks: x, y, z */
   hist = new Float32Array(HIST * 3);
-  private look = 0;
   net: NetEnt;
   born = Date.now();
+
   constructor(id: number, kind: number) {
     this.id = id;
     this.kind = kind;
@@ -191,6 +269,8 @@ export class Ent {
       flags: 0,
     };
   }
+
+  // ---- state ----
   get isBee() {
     return this.kind === Kind.bee;
   }
@@ -200,28 +280,18 @@ export class Ent {
   get alive() {
     return this.body.mode !== Mode.dead;
   }
+  /** Alive and not wounded. */
   get up() {
     return this.body.mode !== Mode.dead && this.body.mode !== Mode.down;
   }
-  /** İlk ömrünün ilk günlerindeki oyuncu: iğnesini kullanmadıkça bot eşek arıları ona dokunmaz. */
+  /** A player in the first days of the first life. Bot hornets leave such a bee alone until it uses its sting. */
   get rookie() {
-    return !!this.owner && this.owner.profile.meta.lives === 0 && this.age < 3 && !this.stat.sting;
-  }
-  /** Yeni basılan düğmeler. */
-  pressed(b: number) {
-    return (this.input.btn & b) !== 0 && (this.prevBtn & b) === 0;
-  }
-  held(b: number) {
-    return (this.input.btn & b) !== 0;
-  }
-  /** Doğuştan gelen ya da seçilen yetenek. */
-  has(p: string) {
-    return this.trait === p || this.perks.includes(p);
+    return !!this.owner && this.owner.profile.meta.lives === 0 && this.age < ROOKIE_DAYS && !this.stat.sting;
   }
   get maxHp() {
     return MAX_HP[this.kind] ?? 100;
   }
-  /** Kursak çarpanı. */
+  /** Factor on the size of the crop. */
   get cap() {
     return this.has('crop') ? 1.2 : 1;
   }
@@ -229,137 +299,161 @@ export class Ent {
     return this.has('quick') ? DASH.quick : DASH.cool;
   }
   get score() {
-    const x = this.xp;
-    return x.cleaner + x.nurse + x.builder + x.guard + x.forager;
+    const { cleaner, nurse, builder, guard, forager } = this.xp;
+    return cleaner + nurse + builder + guard + forager;
   }
-  /** Ağızdan beslenme: kimin beslediği bir kez bildirilir. */
-  fedBy(e: Ent, dt: number) {
-    this.fedT += dt;
-    if (this.fedT > 0.6 && this.fedWho !== e.id) {
-      this.fedWho = e.id;
-      this.fedT = 0;
-      this.client?.event({ t: 'fed', by: e.name });
+
+  /** Whether a button was pressed in this step. */
+  pressed(button: number) {
+    return (this.input.btn & button) !== 0 && (this.prevBtn & button) === 0;
+  }
+  held(button: number) {
+    return (this.input.btn & button) !== 0;
+  }
+  /** Whether it was born with the perk or has chosen it. */
+  has(perk: string) {
+    return this.trait === perk || this.perks.includes(perk);
+  }
+
+  // ---- progress ----
+  /** Counts food from another mouth. Who gives it is told once. */
+  fedBy(feeder: Ent, dt: number) {
+    this.fedSeconds += dt;
+    if (this.fedSeconds > FED_NOTICE_SECONDS && this.fedById !== feeder.id) {
+      this.fedById = feeder.id;
+      this.fedSeconds = 0;
+      this.client?.event({ t: 'fed', by: feeder.name });
     }
   }
-  /** Katedilen yol (cm). */
+  /** Adds the way covered to the statistics, which are kept in metres. */
   travel(dt: number) {
-    const b = this.body;
-    this.meters += Math.hypot(b.vx, b.vy, b.vz) * dt;
-    if (this.meters > 500) {
-      this.stat.dist = (this.stat.dist ?? 0) + this.meters / 100;
-      this.meters = 0;
+    const { vx, vy, vz } = this.body;
+    this.untoldDistance += Math.hypot(vx, vy, vz) * dt;
+    if (this.untoldDistance > TRAVEL_PORTION) {
+      this.stat.dist = (this.stat.dist ?? 0) + this.untoldDistance / 100;
+      this.untoldDistance = 0;
     }
   }
-  save() {
-    const o: Record<string, unknown> = { xp: this.xp, stat: this.stat, duty: this.duty };
-    for (const k of KEEP) o[k] = this[k];
-    return o;
+  /** Mastery of a job, 0..5. */
+  level(job: Job) {
+    return Math.min(MAX_JOB_LEVEL, Math.floor(Math.sqrt(this.xp[job] / FIRST_LEVEL_XP)));
   }
-  load(o: any) {
-    for (const k of KEEP) if (o[k] !== undefined) (this as any)[k] = o[k];
-    this.xp = { ...this.xp, ...o.xp };
-    this.stat = { ...o.stat };
-    this.duty = o.duty ?? null;
+  /** Work rate: a job that suits the age goes faster, and so does mastery. */
+  skill(job: Job) {
+    const [from, to] = JOB_AGE[job];
+    const suitability = this.age >= from - 0.5 && this.age <= to + 0.5 ? 1 : UNSUITED_AGE_RATE;
+    return suitability * (1 + SPEEDUP_PER_LEVEL * this.level(job));
+  }
+
+  // ---- storage ----
+  /** The life as it is stored. The names of the fields are those in the database. */
+  save(): SavedLife {
+    const saved: Record<string, unknown> = { xp: this.xp, stat: this.stat, duty: this.duty };
+    for (const field of SAVED_FIELDS) saved[field] = this[field];
+    return saved;
+  }
+  load(saved: SavedLife) {
+    for (const field of SAVED_FIELDS) restoreField(this, saved, field);
+    this.xp = { ...this.xp, ...saved.xp };
+    this.stat = { ...saved.stat };
+    this.duty = saved.duty ?? null;
     adopt(this);
   }
-  /** Saniyede bir: ustalık, besin yeri ve görev özeti (yalnız değiştiyse). */
+
+  // ---- messages ----
+  /** Once per second: tells the player about mastery, food site and streak when something has changed. */
   tellMe() {
-    const c = this.client;
-    if (!c) return;
-    const m = {
+    if (!this.client) return;
+    const { site } = this;
+    const message = {
       t: 'me',
-      xp: Object.values(this.xp).map((v) => Math.round(v)),
+      xp: Object.values(this.xp).map((points) => Math.round(points)),
       trait: this.trait,
       perks: this.perks,
       picks: this.picks,
       streak: this.streak,
-      site:
-        this.site && this.site.q > 1.5
-          ? { x: Math.round(this.site.x), z: Math.round(this.site.z), sp: this.site.sp }
-          : 0,
+      site: site && site.q > MIN_SITE_YIELD ? { x: Math.round(site.x), z: Math.round(site.z), sp: site.sp } : 0,
     };
-    const s = JSON.stringify(m);
-    if (s === this.meSent) return;
-    this.meSent = s;
-    c.event(m);
+    const summary = JSON.stringify(message);
+    if (summary === this.lastSummary) return;
+    this.lastSummary = summary;
+    this.client.event(message);
   }
-  /** Ustalık düzeyi 0..5 (kare kök eğrisi). */
-  level(j: Job) {
-    return Math.min(5, Math.floor(Math.sqrt(this.xp[j] / 12)));
-  }
-  /** İş hızı: yaşına uygun iş daha verimli, ustalık hızlandırır. */
-  skill(j: Job) {
-    const r = JOB_AGE[j];
-    const fit = this.age >= r[0] - 0.5 && this.age <= r[1] + 0.5 ? 1 : 0.72;
-    return fit * (1 + 0.1 * this.level(j));
-  }
-  setAct(a: number, until = 0) {
-    if (this.act !== a) {
-      this.act = a;
+
+  // ---- movement ----
+  setAct(act: number, until = 0) {
+    if (this.act !== act) {
+      this.act = act;
       this.actT = 0;
     }
     this.actUntil = until;
   }
-  dist2(o: { x: number; y: number; z: number }) {
-    const b = this.body;
-    const x = b.x - o.x;
-    const y = b.y - o.y;
-    const z = b.z - o.z;
+  /** Squared distance to a point. */
+  dist2(point: { x: number; y: number; z: number }) {
+    const x = this.body.x - point.x;
+    const y = this.body.y - point.y;
+    const z = this.body.z - point.z;
     return x * x + y * y + z * z;
   }
   record(tick: number) {
-    const i = (tick % HIST) * 3;
-    const b = this.body;
-    this.hist[i] = b.x;
-    this.hist[i + 1] = b.y;
-    this.hist[i + 2] = b.z;
+    const offset = (tick % HIST) * 3;
+    this.hist[offset] = this.body.x;
+    this.hist[offset + 1] = this.body.y;
+    this.hist[offset + 2] = this.body.z;
   }
-  /** Gecikme telafisi: verilen tikteki konum. */
+  /** Lag compensation: the position at an earlier tick. */
   at(tick: number, now: number): [number, number, number] {
-    const i = (Math.max(now - HIST + 1, Math.min(now, Math.round(tick))) % HIST) * 3;
-    return [this.hist[i]!, this.hist[i + 1]!, this.hist[i + 2]!];
+    const recorded = Math.max(now - HIST + 1, Math.min(now, Math.round(tick)));
+    const offset = (recorded % HIST) * 3;
+    return [this.hist[offset]!, this.hist[offset + 1]!, this.hist[offset + 2]!];
   }
 
-  /** Ağ görünümünü tazeler (anlık görüntü başına bir kez). */
+  // ---- network view ----
+  /** Refreshes what other players see, once per snapshot. */
   refresh() {
-    const n = this.net;
-    const b = this.body;
-    n.name = this.name;
-    n.look2 = this.look2;
-    n.px = posQ(b.x);
-    n.py = posQ(b.y);
-    n.pz = posQ(b.z);
-    n.mode = b.mode;
-    n.act = this.act;
-    n.actAge = Math.min(255, Math.round(this.actT * 15));
-    if (b.mode === Mode.fly) {
-      n.o0 = angQ(Math.atan2(-b.hx, -b.hz));
-      n.o1 = n.o2 = 0;
-    } else {
-      const [p, q] = octEnc(b.nx, b.ny, b.nz);
-      const t = surfBasis(b.nx, b.ny, b.nz);
-      n.o0 = angQ(Math.atan2(b.hx * t[3] + b.hy * t[4] + b.hz * t[5], b.hx * t[0] + b.hy * t[1] + b.hz * t[2]));
-      n.o1 = p & 255;
-      n.o2 = q & 255;
-    }
-    this.look = packLook(
+    const { net, body } = this;
+    net.name = this.name;
+    net.look2 = this.look2;
+    net.px = posQ(body.x);
+    net.py = posQ(body.y);
+    net.pz = posQ(body.z);
+    net.mode = body.mode;
+    net.act = this.act;
+    net.actAge = Math.min(255, Math.round(this.actT * 15));
+    this.refreshOrientation();
+    net.look = packLook(
       this.pollen,
       this.pollenSp,
       this.nectar,
-      clamp(this.age / 42),
+      clamp(this.age / LIFE_DAYS),
       this.wet,
       this.kind === Kind.hornet ? clamp((this.core - 34) / 12) : clamp((this.heat - 38) / 6),
       this.dust,
       this.wear,
     );
-    n.look = this.look;
-    n.hp = Math.round(clamp(this.hp / this.maxHp) * 250);
-    n.flags =
+    net.hp = Math.round(clamp(this.hp / this.maxHp) * 250);
+    net.flags =
       (this.bot ? EntFlag.bot : 0) |
       (this.alarm > 0 ? EntFlag.alarm : 0) |
       (this.holding || this.prey > 0 ? EntFlag.carrying : 0) |
-      (this.energy < 28 && this.isBee ? EntFlag.hungry : 0) |
+      (this.energy < HUNGRY_ENERGY && this.isBee ? EntFlag.hungry : 0) |
       (this.cargo > 0 ? EntFlag.cargo : 0);
   }
+  /** In flight only the yaw is sent, on a surface its normal and the direction on it. */
+  private refreshOrientation() {
+    const { net, body } = this;
+    if (body.mode === Mode.fly) {
+      net.o0 = angQ(Math.atan2(-body.hx, -body.hz));
+      net.o1 = 0;
+      net.o2 = 0;
+      return;
+    }
+    const [normalU, normalV] = octEnc(body.nx, body.ny, body.nz);
+    const [ux, uy, uz, vx, vy, vz] = surfBasis(body.nx, body.ny, body.nz);
+    const alongU = body.hx * ux + body.hy * uy + body.hz * uz;
+    const alongV = body.hx * vx + body.hy * vy + body.hz * vz;
+    net.o0 = angQ(Math.atan2(alongV, alongU));
+    net.o1 = normalU & 255;
+    net.o2 = normalV & 255;
+  }
 }
-void Act;

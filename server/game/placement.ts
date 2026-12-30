@@ -1,0 +1,102 @@
+// Puts a being at a place in the world: on the comb, in a cell or in the nest of the hornets.
+import { Mode } from '../../shared/actions.ts';
+import { cSide } from '../../shared/comb.ts';
+import { Kind, MOVE } from '../../shared/constants.ts';
+import { clamp } from '../../shared/rng.ts';
+import { CELLS_PER_SIDE, COMB, HIVE, Hit, NEST, Surf } from '../../shared/world.ts';
+import type { Ent } from '../ent.ts';
+import type { Game } from '../game.ts';
+
+/** Position of an unborn bee along the axis of its cell: its face touches the cap. */
+const CRADLE_DEPTH = -0.56;
+/** Way from there to the opening of the cell, in cm. */
+const CRADLE_TRAVEL = 0.72;
+/** Sides of the combs in the middle of the hive, with the inner ones twice. */
+const COMMON_SIDES = [1, 2, 2, 3, 3, 4];
+
+const ground = new Hit();
+
+/** Stands a being on the surface of the comb. `cell`: x, y, z and the direction of the opening, from world.cell. */
+export function standOnCell(ent: Ent, cell: number[]) {
+  const [x, y, z, outward] = cell as [number, number, number, number];
+  Object.assign(ent.body, {
+    mode: Mode.walk,
+    x: x + outward * MOVE[ent.kind]!.stand,
+    y,
+    z,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    nx: outward,
+    ny: 0,
+    nz: 0,
+    hx: 0,
+    hy: 1,
+    hz: 0,
+    tag: Surf.comb,
+    ref: Math.round((x - outward * COMB.halfT - HIVE.x) / COMB.gap) + 1,
+    air: 0,
+    swim: 0,
+  });
+  ent.inside = 1;
+}
+
+/** Stands a being on a random cell, away from the edges of the comb. */
+export function placeOnComb({ rng, world }: Game, ent: Ent, side = rng.pick(COMMON_SIDES)) {
+  const row = 24 + rng.int(48);
+  const column = 8 + rng.int(44);
+  standOnCell(ent, world.cell(side * CELLS_PER_SIDE + row * COMB.cols + column));
+}
+
+/** Puts an unborn bee into its cell. */
+export function placeInCell({ world }: Game, bee: Ent, cell: number) {
+  const [x, y, z, outward] = world.cell(cell) as [number, number, number, number];
+  bee.cell = cell;
+  Object.assign(bee.body, {
+    mode: Mode.cell,
+    x: x + outward * CRADLE_DEPTH,
+    y,
+    z,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    nx: 0,
+    ny: 1,
+    nz: 0,
+    hx: outward,
+    hy: 0,
+    hz: 0,
+    tag: Surf.comb,
+    ref: cSide(cell) >> 1,
+  });
+  bee.inside = 1;
+}
+
+/** Moves a bee that is opening its cell towards the opening. */
+export function slideOutOfCell({ world }: Game, bee: Ent) {
+  const [x, , , outward] = world.cell(bee.cell) as [number, number, number, number];
+  bee.body.x = x + outward * (CRADLE_DEPTH + CRADLE_TRAVEL * clamp(bee.work));
+}
+
+export function placeInNest({ rng, world }: Game, hornet: Ent) {
+  const { body } = hornet;
+  Object.assign(body, {
+    mode: Mode.walk,
+    x: NEST.x + NEST.ax * -14 + rng.range(-5, 5),
+    z: NEST.z + NEST.az * -14 + rng.range(-4, 4),
+    y: world.nestY + 11,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    nx: 0,
+    ny: 1,
+    nz: 0,
+    hx: NEST.ax,
+    hy: 0,
+    hz: NEST.az,
+    air: 0,
+  });
+  world.nearest(body.x, body.y, body.z, ground);
+  body.y += MOVE[Kind.hornet]!.stand - ground.d;
+  hornet.inside = 1;
+}

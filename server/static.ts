@@ -1,4 +1,4 @@
-// Derlenmiş istemciyi sunar. Metin dosyaları bir kez sıkıştırılıp bellekte tutulur; ilk açılış bu yüzden hızlıdır.
+// Serves the built client. Text files are compressed once and kept in memory, which makes the first visit fast.
 
 import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -6,7 +6,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { brotliCompress, constants, gzip } from 'node:zlib';
 
-const TYPES: Record<string, string> = {
+const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -19,124 +19,160 @@ const TYPES: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
 };
-const TEXT = new Set(['.html', '.js', '.css', '.svg', '.webmanifest', '.txt']);
-const br = promisify(brotliCompress);
-const gz = promisify(gzip);
-/** Yalnız kendi kaynağımızdan yükleme; sayfa başka siteye gömülemez. */
-const CSP =
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.svg', '.webmanifest', '.txt']);
+/** Smaller files are not worth compressing. */
+const MIN_COMPRESSED_BYTES = 900;
+/** Files are compressed once, so they get more effort than pages, which are compressed for every request. */
+const FILE_BROTLI_QUALITY = 10;
+const PAGE_BROTLI_QUALITY = 5;
+const HSTS = 'max-age=15552000';
+/** Loads only from our own origin, and no other site can embed the page. */
+const CONTENT_SECURITY_POLICY =
   "default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
-interface Entry {
+
+const brotli = promisify(brotliCompress);
+const gzipped = promisify(gzip);
+const brotliWith = (content: Buffer, quality: number) =>
+  brotli(content, { params: { [constants.BROTLI_PARAM_QUALITY]: quality } });
+
+interface CachedFile {
   tag: string;
   raw: Buffer;
   br?: Buffer;
   gz?: Buffer;
 }
 
+async function loadFile(file: string, tag: string): Promise<CachedFile> {
+  const raw = await readFile(file);
+  if (!COMPRESSIBLE.has(extname(file)) || raw.length < MIN_COMPRESSED_BYTES) return { tag, raw };
+  const [br, gz] = await Promise.all([brotliWith(raw, FILE_BROTLI_QUALITY), gzipped(raw, { level: 9 })]);
+  return { tag, raw, br, gz };
+}
+
+const statOrNull = (file: string) => stat(file).catch(() => null);
+
+function sendText(response: ServerResponse, status: number, text: string) {
+  response.statusCode = status;
+  response.setHeader('content-type', 'text/plain; charset=utf-8');
+  response.end(text);
+}
+
+function sendBody(request: IncomingMessage, response: ServerResponse, body: Buffer) {
+  response.setHeader('content-length', body.length);
+  response.end(request.method === 'HEAD' ? undefined : body);
+}
+
+/** The path of the requested address, or null when the address is malformed. */
+function requestedPath(request: IncomingMessage): string | null {
+  try {
+    return decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname);
+  } catch {
+    return null;
+  }
+}
+
+function cacheControl(path: string, isPage: boolean): string {
+  // the names of built files contain a hash, so they never change
+  if (path.startsWith('/assets/')) return 'public, max-age=31536000, immutable';
+  // no-transform: a proxy must not add a script of its own to the page
+  if (isPage) return 'no-cache, no-transform';
+  return 'public, max-age=3600';
+}
+
+/** The preview of a shared link needs a complete address. */
+function withAbsolutePreviewImage(page: Buffer, protocol: string, host: string): Buffer {
+  if (!/^[\w.:-]+$/.test(host) || !/^https?$/.test(protocol)) return page;
+  return Buffer.from(page.toString('utf8').replaceAll('content="/og.jpg"', `content="${protocol}://${host}/og.jpg"`));
+}
+
+async function sendPage(request: IncomingMessage, response: ServerResponse, page: Buffer) {
+  response.setHeader('content-security-policy', CONTENT_SECURITY_POLICY);
+  const host = request.headers.host ?? '';
+  const protocol = String(request.headers['x-forwarded-proto'] ?? 'http')
+    .split(',')[0]!
+    .trim();
+  if (protocol === 'https') response.setHeader('strict-transport-security', HSTS);
+  let body = withAbsolutePreviewImage(page, protocol, host);
+  const accepted = String(request.headers['accept-encoding'] ?? '');
+  if (/\bbr\b/.test(accepted)) {
+    body = await brotliWith(body, PAGE_BROTLI_QUALITY);
+    response.setHeader('content-encoding', 'br');
+  } else if (/\bgzip\b/.test(accepted)) {
+    body = await gzipped(body);
+    response.setHeader('content-encoding', 'gzip');
+  }
+  response.setHeader('vary', 'accept-encoding');
+  sendBody(request, response, body);
+}
+
+function sendFile(request: IncomingMessage, response: ServerResponse, file: CachedFile) {
+  response.setHeader('etag', file.tag);
+  if (file.br) response.setHeader('vary', 'accept-encoding');
+  if (request.headers['if-none-match'] === file.tag) {
+    response.statusCode = 304;
+    response.end();
+    return;
+  }
+  let body = file.raw;
+  const accepted = String(request.headers['accept-encoding'] ?? '');
+  if (file.br && /\bbr\b/.test(accepted)) {
+    body = file.br;
+    response.setHeader('content-encoding', 'br');
+  } else if (file.gz && /\bgzip\b/.test(accepted)) {
+    body = file.gz;
+    response.setHeader('content-encoding', 'gzip');
+  }
+  sendBody(request, response, body);
+}
+
+/** A request handler for the files below `root`. */
 export function serveStatic(root: string) {
-  const cache = new Map<string, Promise<Entry>>();
-  const load = async (p: string, tag: string): Promise<Entry> => {
-    const raw = await readFile(p);
-    if (!TEXT.has(extname(p)) || raw.length < 900) return { tag, raw };
-    const [b, g] = await Promise.all([
-      br(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 10 } }),
-      gz(raw, { level: 9 }),
-    ]);
-    return { tag, raw, br: b, gz: g };
+  const cache = new Map<string, Promise<CachedFile>>();
+
+  const cachedFile = async (file: string, tag: string): Promise<CachedFile> => {
+    let entry = cache.get(file);
+    if (!entry || (await entry).tag !== tag) {
+      entry = loadFile(file, tag);
+      cache.set(file, entry);
+      entry.catch(() => cache.delete(file));
+    }
+    return entry;
   };
-  return async (req: IncomingMessage, res: ServerResponse) => {
-    const end = (code: number, text: string) => {
-      res.statusCode = code;
-      res.setHeader('content-type', 'text/plain; charset=utf-8');
-      res.end(text);
-    };
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
-      end(405, 'yöntem yok');
+
+  return async (request: IncomingMessage, response: ServerResponse) => {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      sendText(response, 405, 'method not allowed');
       return;
     }
-    let path: string;
-    try {
-      path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
-    } catch {
-      end(400, 'bozuk adres');
+    const path = requestedPath(request);
+    if (path === null) {
+      sendText(response, 400, 'malformed address');
       return;
     }
-    let p = normalize(join(root, path));
-    if (p !== root && !p.startsWith(root + sep)) {
-      end(403, 'yasak');
+    let file = normalize(join(root, path));
+    if (file !== root && !file.startsWith(root + sep)) {
+      sendText(response, 403, 'forbidden');
       return;
     }
-    let s = await stat(p).catch(() => null);
-    if (s?.isDirectory()) {
-      p = join(p, 'index.html');
-      s = await stat(p).catch(() => null);
+    let info = await statOrNull(file);
+    if (info?.isDirectory()) {
+      file = join(file, 'index.html');
+      info = await statOrNull(file);
     }
-    if (!s) {
-      end(404, 'bulunamadı');
+    if (!info) {
+      sendText(response, 404, 'not found');
       return;
     }
-    const ext = extname(p);
-    const page = ext === '.html';
-    const tag = `"${s.size.toString(36)}-${Math.floor(s.mtimeMs).toString(36)}"`;
-    let q = cache.get(p);
-    if (!q || (await q).tag !== tag) {
-      q = load(p, tag);
-      cache.set(p, q);
-      q.catch(() => cache.delete(p));
-    }
-    const e = await q;
-    let body = e.raw;
-    res.setHeader('content-type', TYPES[ext] ?? 'application/octet-stream');
-    res.setHeader('x-content-type-options', 'nosniff');
-    res.setHeader('referrer-policy', 'same-origin');
-    res.setHeader(
-      'cache-control',
-      path.startsWith('/assets/')
-        ? 'public, max-age=31536000, immutable'
-        : page
-          ? 'no-cache, no-transform'
-          : 'public, max-age=3600',
-    );
-    if (page) {
-      // paylaşım önizlemesi tam adres ister; no-transform: vekil sayfaya kendi betiğini eklemesin
-      res.setHeader('content-security-policy', CSP);
-      const host = req.headers.host ?? '';
-      const proto = String(req.headers['x-forwarded-proto'] ?? 'http')
-        .split(',')[0]!
-        .trim();
-      if (proto === 'https') res.setHeader('strict-transport-security', 'max-age=15552000');
-      if (/^[\w.:-]+$/.test(host) && /^https?$/.test(proto))
-        body = Buffer.from(
-          body.toString('utf8').replaceAll('content="/og.jpg"', `content="${proto}://${host}/og.jpg"`),
-        );
-      const ae = String(req.headers['accept-encoding'] ?? '');
-      if (/\bbr\b/.test(ae)) {
-        body = await br(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } });
-        res.setHeader('content-encoding', 'br');
-      } else if (/\bgzip\b/.test(ae)) {
-        body = await gz(body);
-        res.setHeader('content-encoding', 'gzip');
-      }
-      res.setHeader('vary', 'accept-encoding');
-      res.setHeader('content-length', body.length);
-      res.end(req.method === 'HEAD' ? undefined : body);
-      return;
-    }
-    res.setHeader('etag', tag);
-    if (e.br) res.setHeader('vary', 'accept-encoding');
-    if (req.headers['if-none-match'] === tag) {
-      res.statusCode = 304;
-      res.end();
-      return;
-    }
-    const ae = String(req.headers['accept-encoding'] ?? '');
-    if (e.br && /\bbr\b/.test(ae)) {
-      body = e.br;
-      res.setHeader('content-encoding', 'br');
-    } else if (e.gz && /\bgzip\b/.test(ae)) {
-      body = e.gz;
-      res.setHeader('content-encoding', 'gzip');
-    }
-    res.setHeader('content-length', body.length);
-    res.end(req.method === 'HEAD' ? undefined : body);
+
+    const extension = extname(file);
+    const isPage = extension === '.html';
+    const tag = `"${info.size.toString(36)}-${Math.floor(info.mtimeMs).toString(36)}"`;
+    const content = await cachedFile(file, tag);
+    response.setHeader('content-type', CONTENT_TYPES[extension] ?? 'application/octet-stream');
+    response.setHeader('x-content-type-options', 'nosniff');
+    response.setHeader('referrer-policy', 'same-origin');
+    response.setHeader('cache-control', cacheControl(path, isPage));
+    if (isPage) await sendPage(request, response, content.raw);
+    else sendFile(request, response, content);
   };
 }

@@ -1,35 +1,48 @@
-// Yetenekler: ustalık düzeyi atlayan oyuncu üç yetenekten birini seçer. Ömür boyu kalır, ölünce biri yavruya geçebilir.
+// Perks: a player who gains a level in a job chooses one of three. It stays for life, and one may pass on to the offspring.
 import { MAX_PERKS, PERKS } from '../shared/constants.ts';
 import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
 
-const NOT_HORNET = ['crop', 'healer'];
-/** Yeni seçim hakkı. */
-export function earn(g: Game, e: Ent) {
-  if (e.bot || !e.owner || e.perks.length + e.picks >= MAX_PERKS) return;
-  e.picks++;
-  propose(g, e);
+const CHOICES_PER_PICK = 3;
+/** Perks that are of no use to a hornet. */
+const BEE_ONLY = ['crop', 'healer'];
+
+/** Grants the right to choose one more perk. */
+export function earn(game: Game, player: Ent) {
+  if (player.bot || !player.owner || player.perks.length + player.picks >= MAX_PERKS) return;
+  player.picks++;
+  propose(game, player);
 }
-/** Seçenekleri sunar; seçilmeden bağlantı koptuysa yeniden sunulur. */
-export function propose(g: Game, e: Ent) {
-  if (e.picks <= 0) return;
-  if (!e.choice.length) {
-    const L = PERKS.filter((p) => !e.has(p) && !(e.isHornet && NOT_HORNET.includes(p)));
-    while (e.choice.length < 3 && L.length) e.choice.push(L.splice(g.rng.int(L.length), 1)[0]!);
-    if (!e.choice.length) {
-      e.picks = 0;
+
+/** Presents the choices. They stay the same when the connection was lost before one was chosen. */
+export function propose(game: Game, player: Ent) {
+  if (player.picks <= 0) return;
+  if (!player.choice.length) {
+    drawChoices(game, player);
+    if (!player.choice.length) {
+      player.picks = 0;
       return;
     }
   }
-  e.client?.event({ t: 'perk', l: e.choice, n: e.picks });
+  player.client?.event({ t: 'perk', l: player.choice, n: player.picks });
 }
-export function pick(g: Game, e: Ent, k: string) {
-  if (e.picks <= 0 || !e.choice.includes(k)) return false;
-  e.perks.push(k);
-  e.picks--;
-  e.choice = [];
-  e.client?.event({ t: 'perked', k });
-  e.tellMe();
-  propose(g, e);
+
+function drawChoices(game: Game, player: Ent) {
+  const available = PERKS.filter((perk) => !player.has(perk) && !(player.isHornet && BEE_ONLY.includes(perk)));
+  while (player.choice.length < CHOICES_PER_PICK && available.length) {
+    const [drawn] = available.splice(game.rng.int(available.length), 1);
+    player.choice.push(drawn!);
+  }
+}
+
+/** Takes the perk the player chose. False when it was not offered. */
+export function pick(game: Game, player: Ent, perk: string) {
+  if (player.picks <= 0 || !player.choice.includes(perk)) return false;
+  player.perks.push(perk);
+  player.picks--;
+  player.choice = [];
+  player.client?.event({ t: 'perked', k: perk });
+  player.tellMe();
+  propose(game, player);
   return true;
 }
