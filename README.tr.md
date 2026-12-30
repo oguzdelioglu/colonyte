@@ -71,7 +71,7 @@ Klasör düzeni [İngilizce README](README.md#how-it-is-built) içinde.
 ## Testler
 
 ```sh
-npm run typecheck
+npm run check       # biçim, kod kuralları ve türler
 npm test            # birim testleri
 npm run e2e         # gerçek tarayıcıda oyunun tamamı
 npm run load        # 80 sahte oyuncu

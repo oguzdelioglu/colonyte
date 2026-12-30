@@ -1,7 +1,11 @@
-// Petek hücrelerinin durumu: tek bayt (alt 4 bit tür, üst 4 bit düzey) ve yuvanın yerleşim düzeni.
+// State of the comb cells, one byte each (low 4 bits: content, high 4 bits: level), and the layout of the brood nest.
 import { CELLS, CELLS_PER_SIDE, COMB } from './world.ts';
 
-/** none: örülmemiş (düzey = örülme ilerlemesi). larva: düzey = tokluk. pollen/nectar/honey: düzey = doluluk; honey 15 = sırlı. */
+/**
+ * Content of a cell. The level means:
+ * none (not built yet): progress of the building; larva: how well fed it is;
+ * pollen, nectar and honey: how full the cell is, where honey at 15 is capped.
+ */
 export const Cell = {
   none: 0,
   clean: 1,
@@ -15,41 +19,54 @@ export const Cell = {
   queen: 10,
 } as const;
 export type Cell = (typeof Cell)[keyof typeof Cell];
-export const cType = (b: number) => b & 15,
-  cLevel = (b: number) => b >> 4,
-  cPack = (t: number, l = 0) => (t & 15) | (Math.max(0, Math.min(15, l)) << 4);
-export const cSide = (id: number) => Math.floor(id / CELLS_PER_SIDE),
-  cRow = (id: number) => Math.floor((id % CELLS_PER_SIDE) / COMB.cols),
-  cCol = (id: number) => id % COMB.cols;
-/** Kuluçka merkezinin satırı. */
+
+export const cType = (cell: number) => cell & 15;
+export const cLevel = (cell: number) => cell >> 4;
+export const cPack = (type: number, level = 0) => (type & 15) | (Math.max(0, Math.min(15, level)) << 4);
+
+export const cSide = (id: number) => Math.floor(id / CELLS_PER_SIDE);
+export const cRow = (id: number) => Math.floor((id % CELLS_PER_SIDE) / COMB.cols);
+export const cCol = (id: number) => id % COMB.cols;
+
+/** Row in the middle of the brood nest. */
 export const CORE_ROW = 47;
-/** Yuva düzeni: 0 kuluçka merkezi, ~1 polen halkası, büyükse bal kuşağı. */
+const CORE_COLUMN = 29.5;
+/** Half width and half heights of the brood nest, in cells. */
+const NEST_COLUMNS = 24;
+const NEST_ROWS_UP = 17;
+const NEST_ROWS_DOWN = 24;
+/** The brood nest is smaller on the outer sides: added to the zone, by side. */
+const SIDE_OFFSET = [0.55, 0.2, 0, 0, 0.2, 0.55] as const;
+
+/** Layout of the nest: 0 is the middle of the brood, about 1 the ring of pollen, more is the belt of honey. */
 export function nestZone(id: number): number {
-  const r = cRow(id);
-  const c = cCol(id);
-  const s = cSide(id);
-  const out = s === 0 || s === 5 ? 0.55 : s === 1 || s === 4 ? 0.2 : 0;
-  const dy = (r - CORE_ROW) / (r > CORE_ROW ? 17 : 24);
-  return Math.sqrt(((c - 29.5) / 24) ** 2 + dy * dy) + out;
+  const row = cRow(id);
+  const column = cCol(id);
+  const sideOffset = SIDE_OFFSET[cSide(id)] ?? 0;
+  const dy = (row - CORE_ROW) / (row > CORE_ROW ? NEST_ROWS_UP : NEST_ROWS_DOWN);
+  return Math.sqrt(((column - CORE_COLUMN) / NEST_COLUMNS) ** 2 + dy * dy) + sideOffset;
 }
-/** Hücrenin altı komşusu (aynı yüzde). */
-export function neighbors(id: number, o: number[] = []): number[] {
-  o.length = 0;
-  const r = cRow(id);
-  const c = cCol(id);
-  const b = cSide(id) * CELLS_PER_SIDE;
-  const add = (rr: number, cc: number) => {
-    if (rr >= 0 && rr < COMB.rows && cc >= 0 && cc < COMB.cols) o.push(b + rr * COMB.cols + cc);
+
+/** The up to six neighbours of a cell on the same side. */
+export function neighbors(id: number, out: number[] = []): number[] {
+  out.length = 0;
+  const row = cRow(id);
+  const column = cCol(id);
+  const firstOfSide = cSide(id) * CELLS_PER_SIDE;
+  const addCell = (r: number, c: number) => {
+    if (r >= 0 && r < COMB.rows && c >= 0 && c < COMB.cols) out.push(firstOfSide + r * COMB.cols + c);
   };
-  const k = r & 1 ? 1 : 0;
-  add(r, c - 1);
-  add(r, c + 1);
-  add(r + 1, c - 1 + k);
-  add(r + 1, c + k);
-  add(r - 1, c - 1 + k);
-  add(r - 1, c + k);
-  return o;
+  // Odd rows are shifted by half a cell.
+  const shift = row & 1 ? 1 : 0;
+  addCell(row, column - 1);
+  addCell(row, column + 1);
+  addCell(row + 1, column - 1 + shift);
+  addCell(row + 1, column + shift);
+  addCell(row - 1, column - 1 + shift);
+  addCell(row - 1, column + shift);
+  return out;
 }
-/** Evre süreleri (sn). */
+
+/** Length of the stages of the brood, in seconds. */
 export const BROOD = { egg: 360, larva: 720, pupa: 1440 } as const;
 export { CELLS };

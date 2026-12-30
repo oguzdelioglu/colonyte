@@ -1,68 +1,129 @@
-// Oyunu gerçek sunucuyla başsız Chrome'da açar, senaryoyu yürütür ve ekran görüntüsü alır.
-// node scripts/play-shots.ts isim '<js>' kare_sayısı [isim js kare ...]   (URLQ ek sorgu, W/H boyut)
-// MENU=1: açılış ekranında başlar. SEASON (0..4) ve DAY (0..1): sunucu saati. Kareler elle ilerletilir (sınırsız kare hızı GPU'yu boğmasın diye). Kapılar otomatik seçilir.
+// Opens the game with a real server in headless Chrome, plays a scenario and takes screenshots.
+// node scripts/play-shots.ts <name> '<js>' <milliseconds> …   (name '-': no screenshot)
+//   The expressions can use run, tp, avg and near, see `installHelpers`.
+// Environment: W, H (size), Q (quality), URLQ (more of the query), TOUCH=1, MENU=1 (stays in the menu),
+//   SEASON (0..4), DAY (0..1), DB (database file), LIMIT (seconds)
+// The frames are advanced by the script, because an unlimited frame rate would choke the graphics card.
 import { mkdirSync } from 'node:fs';
 import { collectErrors, launch } from './browser.ts';
 import { offsetFor, stage } from './stage.ts';
+import { exitAfter } from './timeout.ts';
 
-const [, , ...args] = process.argv;
-const W = Number(process.env.W ?? 1280);
-const H = Number(process.env.H ?? 720);
+const { env } = process;
+const DEFAULT_RUN_MS = 350;
+
+/** Runs in the page: adds the helpers for the expressions of the scenario. */
+function installHelpers() {
+  const page = window as any;
+  const { game } = page;
+
+  /** Lets the game run. */
+  page.run = async (milliseconds: number) => {
+    const start = performance.now();
+    let last = start;
+    do {
+      const now = performance.now();
+      page.step(Math.min(0.1, Math.max(0.008, (now - last) / 1000)));
+      last = now;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    } while (performance.now() - start < milliseconds);
+  };
+
+  /** Moves the player and, if given, turns the view. */
+  page.tp = (x: number, y: number, z: number, yaw?: number, pitch?: number) => {
+    game.net.send({ t: 'dev', tp: [x, y, z] });
+    if (yaw !== undefined) game.input.yaw = yaw;
+    if (pitch !== undefined) game.input.pitch = pitch;
+    setTimeout(() => game.cam.snap(), 60);
+  };
+
+  /** Average color of a part of the picture (0..1 from the upper left corner) and the deviation of its green. */
+  page.avg = (x0: number, y0: number, x1: number, y1: number) => {
+    const gl = (document.getElementById('c') as HTMLCanvasElement).getContext('webgl2')!;
+    game.frame(0.016);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const width = Math.round((x1 - x0) * gl.drawingBufferWidth);
+    const height = Math.round((y1 - y0) * gl.drawingBufferHeight);
+    const left = Math.round(x0 * gl.drawingBufferWidth);
+    const bottom = Math.round((1 - y1) * gl.drawingBufferHeight);
+    const pixels = new Uint8Array(width * height * 4);
+    gl.readPixels(left, bottom, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    let red = 0;
+    let green = 0;
+    let blue = 0;
+    let greenSquared = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      red += pixels[i]!;
+      green += pixels[i + 1]!;
+      blue += pixels[i + 2]!;
+      greenSquared += pixels[i + 1]! * pixels[i + 1]!;
+    }
+    const count = width * height;
+    const deviation = Math.sqrt(Math.max(0, greenSquared / count - (green / count) ** 2));
+    return [red / count, green / count, blue / count, deviation].map((value) => Number(value.toFixed(1)));
+  };
+
+  /** Goes to a flower of a species, at an offset from its head. */
+  page.near = (
+    species: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    yaw?: number,
+    pitch?: number,
+    season = 1.3,
+    index = 7,
+  ) => {
+    const flower = game.world.flowers.filter((candidate: any) => candidate.sp === species)[index];
+    game.scene.force = { day: 0.42, season };
+    page.tp(flower.x + dx, flower.y + dy, flower.z + dz, yaw, pitch);
+    return [flower.x, flower.y, flower.z, flower.r].map((value) => Number(value.toFixed(1)));
+  };
+}
+
+const args = process.argv.slice(2);
+const isMenu = !!env.MENU;
 mkdirSync('.shots', { recursive: true });
-setTimeout(
-  () => {
-    console.log('SÜRE AŞILDI');
-    process.exit(2);
-  },
-  Number(process.env.LIMIT ?? 55) * 1000,
-).unref(); // takılırsa kendini ve sunucusunu kapatır
-const [S, b] = await Promise.all([
+exitAfter(Number(env.LIMIT ?? 55) * 1000);
+const [game, browser] = await Promise.all([
   stage({
-    ...(process.env.DB ? { DB: process.env.DB } : {}),
-    TIME_OFFSET: String(offsetFor(Number(process.env.SEASON ?? 1.3), Number(process.env.DAY ?? 0.42))),
+    ...(env.DB ? { DB: env.DB } : {}),
+    TIME_OFFSET: String(offsetFor(Number(env.SEASON ?? 1.3), Number(env.DAY ?? 0.42))),
   }),
   launch(),
 ]);
 try {
-  const p = await b.newPage({
-    viewport: { width: W, height: H },
-    hasTouch: !!process.env.TOUCH,
-    isMobile: !!process.env.TOUCH,
+  const page = await browser.newPage({
+    viewport: { width: Number(env.W ?? 1280), height: Number(env.H ?? 720) },
+    hasTouch: !!env.TOUCH,
+    isMobile: !!env.TOUCH,
   });
-  const errs = collectErrors(p);
-  await p.goto(
-    `${S.url}/?${process.env.MENU ? '' : 'auto=Deneme&'}manual&q=${process.env.Q ?? 'high'}${process.env.URLQ ? `&${process.env.URLQ}` : ''}`,
-  );
-  await p
-    .waitForFunction(
-      process.env.MENU ? 'window.ready===true' : 'window.ready===true&&game.joined&&game.net.self',
-      undefined,
-      { timeout: 30000 },
-    )
-    .catch(() => {
-      throw new Error(`açılmadı:\n${errs.join('\n')}`);
-    });
-  const bad = (await p.evaluate('checkPrograms()')) as string[];
-  if (bad.length) {
-    throw new Error(`SHADER HATASI:\n${bad.join('\n---\n')}`);
-  }
-  console.log('açılış', Math.round((await p.evaluate('bootMs')) as number), 'ms');
-  await p.evaluate(
-    `window.run=async(ms)=>{const t0=performance.now();let l=t0;do{const n=performance.now();step(Math.min(.1,Math.max(.008,(n-l)/1000)));l=n;await new Promise(r=>setTimeout(r,10));}while(performance.now()-t0<ms)};window.tp=(x,y,z,yaw,pitch)=>{game.net.send({t:'dev',tp:[x,y,z]});if(yaw!==undefined)game.input.yaw=yaw;if(pitch!==undefined)game.input.pitch=pitch;setTimeout(()=>game.cam.snap(),60)};window.avg=(x0,y0,x1,y1)=>{const g=document.getElementById('c').getContext('webgl2');game.frame(.016);g.bindFramebuffer(g.FRAMEBUFFER,null);const W=g.drawingBufferWidth,H=g.drawingBufferHeight,w=Math.round((x1-x0)*W),h=Math.round((y1-y0)*H),b=new Uint8Array(w*h*4);g.readPixels(Math.round(x0*W),Math.round((1-y1)*H),w,h,g.RGBA,g.UNSIGNED_BYTE,b);const s=[0,0,0];let v=0;for(let i=0;i<b.length;i+=4){s[0]+=b[i];s[1]+=b[i+1];s[2]+=b[i+2];v+=b[i+1]*b[i+1];}const n=w*h,m=s.map(q=>+(q/n).toFixed(1));return [...m,+Math.sqrt(Math.max(0,v/n-(s[1]/n)**2)).toFixed(1)]};window.near=(sp,dx,dy,dz,yaw,pitch,season=1.3,k=7)=>{const f=game.world.flowers.filter(f=>f.sp===sp)[k];game.scene.force={day:0.42,season};tp(f.x+dx,f.y+dy,f.z+dz,yaw,pitch);return [f.x,f.y,f.z,f.r].map(v=>+v.toFixed(1))}`,
-  );
+  const errors = collectErrors(page);
+  const query = [isMenu ? '' : 'auto=Test', 'manual', `q=${env.Q ?? 'high'}`, env.URLQ ?? ''];
+  await page.goto(`${game.url}/?${query.filter(Boolean).join('&')}`);
+  const isOpen = isMenu ? 'window.ready===true' : 'window.ready===true&&game.joined&&game.net.self';
+  await page.waitForFunction(isOpen, undefined, { timeout: 30000 }).catch(() => {
+    throw new Error(`the game did not open:\n${errors.join('\n')}`);
+  });
+  const brokenShaders = (await page.evaluate('checkPrograms()')) as string[];
+  if (brokenShaders.length) throw new Error(`SHADER ERROR:\n${brokenShaders.join('\n---\n')}`);
+  console.log('started in', Math.round((await page.evaluate('bootMs')) as number), 'ms');
+  await page.evaluate(installHelpers);
+
   for (let i = 0; i < args.length; i += 3) {
-    const js = args[i + 1] || 'void 0';
-    const r = await p.evaluate(js.startsWith('{') ? `(()=>${js})()` : js);
-    await p.evaluate(`run(${Number(args[i + 2] ?? 350)})`);
-    if (args[i] !== '-') await p.screenshot({ path: `.shots/${args[i]}.png` });
-    if (r !== undefined) console.log(args[i], JSON.stringify(r));
+    const name = args[i];
+    const code = args[i + 1] || 'void 0';
+    const result = await page.evaluate(code.startsWith('{') ? `(()=>${code})()` : code);
+    await page.evaluate(`run(${Number(args[i + 2] ?? DEFAULT_RUN_MS)})`);
+    if (name !== '-') await page.screenshot({ path: `.shots/${name}.png` });
+    if (result !== undefined) console.log(name, JSON.stringify(result));
   }
-  if (errs.length) console.log('KONSOL:', [...new Set(errs)].slice(0, 8).join('\n'));
-} catch (e) {
-  console.log(String((e as Error).message).slice(0, 3000));
+  if (errors.length) console.log('console:', [...new Set(errors)].slice(0, 8).join('\n'));
+} catch (error) {
+  console.log(String((error as Error).message).slice(0, 3000));
   process.exitCode = 1;
 } finally {
-  await b.close();
-  await S.close();
+  await browser.close();
+  await game.close();
 }
 process.exit();

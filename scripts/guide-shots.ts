@@ -1,268 +1,346 @@
-// Rehberin oyun kareleri: gerçek sunucu ve gerçek motorla, göstergesiz çekilir. Sessizdir, pencere açmaz.
-// node scripts/guide-shots.ts [ad,ad,…]   → client/src/guide/img/<ad>.webp (cwebp gerekir)
+// Takes the pictures of the guide: with the real server and the real engine, without the display. No sound, no window.
+// node scripts/guide-shots.ts [name,name,…]   → client/src/guide/img/<name>.webp (needs cwebp)
+// Environment: DAY (0..1), the time of day
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import type { Page } from 'playwright-core';
 import { Kind } from '../shared/constants.ts';
 import { AREAS } from '../shared/wild.ts';
+import { NEST } from '../shared/world.ts';
 import { collectErrors, launch } from './browser.ts';
+import { BROOD_CELL, creatureView, director, HEALTHY_FORAGER, inPage, installFilm, queenView } from './film.ts';
 import { offsetFor, stage } from './stage.ts';
+import { exitAfter } from './timeout.ts';
 
-const only = (process.argv[2] ?? '').split(',').filter(Boolean);
-const OUT = 'client/src/guide/img';
+const OUTPUT = 'client/src/guide/img';
 const RAW = '.shots/guide';
-mkdirSync(OUT, { recursive: true });
-mkdirSync(RAW, { recursive: true });
-setTimeout(() => {
-  console.log('SÜRE AŞILDI');
-  process.exit(2);
-}, 110000).unref();
+const TIME_LIMIT_MS = 110_000;
+/** Pages that take pictures at the same time. */
+const MAX_PAGES = 3;
+/** Late summer. */
+const SEASON = 1.38;
+const DEFAULT_WAIT_MS = 1100;
+/** Height above the ground when a shot gives none. */
+const DEFAULT_HEIGHT = 70;
+const FOREST_ZONE = 7;
+
 interface Shot {
   name: string;
-  w: number;
-  h: number /** oyuncunun duracağı yer */;
-  tp?: number[];
+  size: readonly [width: number, height: number];
+  /** Where the player goes: [x, height above the surface, z], a cell of the comb, or in front of the first web. */
+  position?: readonly [number, number, number];
   cell?: number;
-  dev?: object[] /** her karede kamera: [x,y,z, hedef x,y,z, görüş açısı]; G oyundur */;
-  view: string;
-  wait?: number;
-  hud?: boolean /** önce bu görevin gösterdiği yere gidilir */;
-  seek?: string /** sahneye eklenen canlı: her karede çizilecek kayıt */;
-  fake?: string;
+  atFirstWeb?: boolean;
+  /** Goes to the place that this task points to. */
+  task?: string;
+  /** Development commands before the picture. */
+  commands?: object[];
+  /** Camera for every frame, made by `inPage`. */
+  view?: string;
+  /** An animal that is only drawn, made by `inPage`. */
+  extra?: string;
+  waitMs?: number;
+  withDisplay?: boolean;
 }
-/** Türün en yakın canlısı: S = {x,y,z,hx,hz}. Kamera onun önünden çapraz bakar. */
-const beast = (kind: number, dist: number, high: number, up = 0, fov = 0.62, turn = 0.75) =>
-  `(()=>{const v=G.pred.view;let b=null,bd=1e9;for(const [i,o] of G.net.remotes){if(o.net.kind!==${kind})continue;const s=G.seen(i);if(!s)continue;const d=Math.hypot(s.x-v.x,s.y-v.y,s.z-v.z);if(d<bd){bd=d;b=s}}if(!b)return null;const a=Math.atan2(b.hz,b.hx)+${turn};return [b.x+Math.cos(a)*${dist},b.y+${high},b.z+Math.sin(a)*${dist},b.x,b.y+${up},b.z,${fov}]})()`;
-const area = (z: number, back: number, high: number, look = 6, turn = 0) => {
-  const a = AREAS[z]!;
-  const c = Math.cos(turn);
-  const s = Math.sin(turn);
-  return `(()=>{const W=G.world,x=${a.x},z=${a.z},px=x+${(s * back).toFixed(1)},pz=z+${(c * back).toFixed(1)};return [px,Math.max(W.height(px,pz),W.water(px,pz))+${high},pz,x,Math.max(W.height(x,z),W.water(x,z))+${look},z,.86]})()`;
-};
-const me = (dx: number, dy: number, dz: number, fov = 0.6) =>
-  `(()=>{const v=G.pred.view;return [v.x+${dx},v.y+${dy},v.z+${dz},v.x,v.y,v.z,${fov}]})()`;
-const P = [720, 480] as const;
-const Z = [800, 500] as const;
+
+// ---- views (they run in the page, see film.ts) ----
+
+function playerView(game: any, _seconds: number, dx: number, dy: number, dz: number, fov: number) {
+  const { x, y, z } = game.pred.view;
+  return [x + dx, y + dy, z + dz, x, y, z, fov];
+}
+
+interface LandscapeShot {
+  x: number;
+  z: number;
+  cameraX: number;
+  cameraZ: number;
+  height: number;
+  targetHeight: number;
+}
+function landscapeView({ world }: any, _seconds: number, shot: LandscapeShot) {
+  const surface = (x: number, z: number) => Math.max(world.height(x, z), world.water(x, z));
+  const { x, z, cameraX, cameraZ, height, targetHeight } = shot;
+  return [cameraX, surface(cameraX, cameraZ) + height, cameraZ, x, surface(x, z) + targetHeight, z, 0.86];
+}
+
+function hornetNestView({ world }: any, _seconds: number, x: number, z: number) {
+  const ground = world.height(x, z);
+  return [x - 70, ground + 62, z + 130, x, ground + 24, z, 0.8];
+}
+
+function webView({ world }: any) {
+  const web = world.webs[0];
+  return [web.x + web.nx * 21 + 4, web.y - 2, web.z + web.nz * 21 + 4, web.x, web.y, web.z, 0.66];
+}
+
+function cellView({ world }: any, _seconds: number, cell: number, distance: number, side: number) {
+  const [x, y, z, facing] = world.cell(cell);
+  return [x + facing * distance, y + 0.6, z + side, x, y, z, 0.62];
+}
+
+function mothOnComb({ world }: any, _seconds: number, kind: number, cell: number) {
+  const [x, y, z, facing] = world.cell(cell);
+  return { kind, x: x + facing * 0.3, y, z, nx: facing, ny: 0, nz: 0, hx: 0, hy: 0.5, hz: 0.86 };
+}
+
+const constant = (_game: any, _seconds: number, value: unknown) => value;
+
+// ---- shots ----
+
+const CREATURE_SIZE = [720, 480] as const;
+const PLACE_SIZE = [800, 500] as const;
+const COMB_SIZE = [960, 600] as const;
+const DISPLAY_SIZE = [1600, 900] as const;
+
+/** One picture of a zone. `turn` is the direction of the camera, 0 is from the south. */
+function zoneShot(zone: number, back: number, height: number, targetHeight: number, turn: number): Shot {
+  const { x, z } = AREAS[zone]!;
+  const rounded = (value: number) => Number(value.toFixed(1));
+  return {
+    name: `zone${zone}`,
+    size: PLACE_SIZE,
+    position: [x, 0, z],
+    view: inPage(landscapeView, {
+      x,
+      z,
+      cameraX: x + rounded(Math.sin(turn) * back),
+      cameraZ: z + rounded(Math.cos(turn) * back),
+      height,
+      targetHeight,
+    }),
+  };
+}
+
+/** The display with a running task, once per language. */
+const displayShot = (name: string): Shot => ({
+  name,
+  size: DISPLAY_SIZE,
+  position: [150, 40, -170],
+  withDisplay: true,
+  commands: [{ duty: 'nectar', set: { nectar: 0.35, pollen: 0.4 } }],
+});
+
+const MOTH_CELL = BROOD_CELL + 124;
+
 const SHOTS: Shot[] = [
-  { name: 'hero', w: 1920, h: 900, tp: [-690, 74, 250], view: me(-5.4, 0.5, 3.4, 0.52) },
+  { name: 'hero', size: [1920, 900], position: [-690, 74, 250], view: inPage(playerView, -5.4, 0.5, 3.4, 0.52) },
   {
     name: 'queen',
-    w: 960,
-    h: 600,
-    cell: 17130,
-    view: `(()=>{for(const [i,o] of G.net.remotes){if(o.net.kind!==2)continue;const s=G.seen(i);if(s)return [s.x+s.nx*4.4,s.y+.4,s.z+.9,s.x,s.y,s.z,.6]}return null})()`,
-    wait: 1600,
+    size: COMB_SIZE,
+    cell: BROOD_CELL,
+    view: inPage(queenView, Kind.queen, { distance: 4.4, side: 0.9, riseRate: 0, sideRate: 0 }),
+    waitMs: 1600,
   },
-  {
-    name: 'hud-tr',
-    w: 1600,
-    h: 900,
-    tp: [150, 40, -170],
-    view: '',
-    hud: true,
-    dev: [{ duty: 'nectar', set: { nectar: 0.35, pollen: 0.4 } }],
-  },
-  {
-    name: 'hud-en',
-    w: 1600,
-    h: 900,
-    tp: [150, 40, -170],
-    view: '',
-    hud: true,
-    dev: [{ duty: 'nectar', set: { nectar: 0.35, pollen: 0.4 } }],
-  },
-  ...AREAS.slice(0, 8).map(
-    (a, z): Shot => ({
-      name: `zone${z}`,
-      w: Z[0],
-      h: Z[1],
-      tp: [a.x, 0, a.z],
-      view: area(
-        z,
-        [70, 80, 90, 190, 70, 230, 330, 260][z]!,
-        [26, 48, 58, 150, 36, 120, 60, 90][z]!,
-        [2, 26, 24, 104, 14, 50, 2, 60][z]!,
-        [0.4, 2.4, -0.6, 2.7, 0.9, 0.7, 0.8, -0.5][z]!,
-      ),
-    }),
-  ),
-  {
-    name: 'nest',
-    w: Z[0],
-    h: Z[1],
-    tp: [1300, 80, -1000],
-    view: `(()=>{const W=G.world,y=W.height(1300,-1090);return [1230,y+62,-960,1300,y+24,-1090,.8]})()`,
-  },
+  displayShot('hud-tr'),
+  displayShot('hud-en'),
+  zoneShot(0, 70, 26, 2, 0.4),
+  zoneShot(1, 80, 48, 26, 2.4),
+  zoneShot(2, 90, 58, 24, -0.6),
+  zoneShot(3, 190, 150, 104, 2.7),
+  zoneShot(4, 70, 36, 14, 0.9),
+  zoneShot(5, 230, 120, 50, 0.7),
+  zoneShot(6, 330, 60, 2, 0.8),
+  zoneShot(7, 260, 90, 60, -0.5),
+  { name: 'nest', size: PLACE_SIZE, position: [1300, 80, -1000], view: inPage(hornetNestView, NEST.x, NEST.z) },
   {
     name: 'crab',
-    w: P[0],
-    h: P[1],
-    tp: [330, 40, 560],
-    dev: [{ beast: Kind.crab, at: [0, 0, -6] }],
-    view: beast(Kind.crab, 3.2, 1.5, 0.1),
-    wait: 1800,
+    size: CREATURE_SIZE,
+    position: [330, 40, 560],
+    commands: [{ beast: Kind.crab, at: [0, 0, -6] }],
+    view: inPage(creatureView, { kind: Kind.crab, distance: 3.2, height: 1.5, targetHeight: 0.1 }),
+    waitMs: 1800,
   },
   {
     name: 'mantis',
-    w: P[0],
-    h: P[1],
-    tp: [-780, 60, 280],
-    dev: [{ beast: Kind.mantis, at: [0, 0, -9] }],
-    view: beast(Kind.mantis, 10, 4.5, 2),
-    wait: 1800,
+    size: CREATURE_SIZE,
+    position: [-780, 60, 280],
+    commands: [{ beast: Kind.mantis, at: [0, 0, -9] }],
+    view: inPage(creatureView, { kind: Kind.mantis, distance: 10, height: 4.5, targetHeight: 2 }),
+    waitMs: 1800,
   },
   {
     name: 'dragonfly',
-    w: P[0],
-    h: P[1],
-    tp: [950, 30, 800],
-    dev: [{ beast: Kind.dragonfly, at: [0, 6, -20] }],
-    view: beast(Kind.dragonfly, 8, 3, 0),
-    wait: 700,
+    size: CREATURE_SIZE,
+    position: [950, 30, 800],
+    commands: [{ beast: Kind.dragonfly, at: [0, 6, -20] }],
+    view: inPage(creatureView, { kind: Kind.dragonfly, distance: 8, height: 3 }),
+    waitMs: 700,
   },
   {
     name: 'lizard',
-    w: P[0],
-    h: P[1],
-    tp: [720, 40, -160],
-    dev: [{ beast: Kind.lizard, at: [0, 0, -30] }],
-    view: beast(Kind.lizard, 13, 5, 0.6),
-    wait: 1500,
+    size: CREATURE_SIZE,
+    position: [720, 40, -160],
+    commands: [{ beast: Kind.lizard, at: [0, 0, -30] }],
+    view: inPage(creatureView, { kind: Kind.lizard, distance: 13, height: 5, targetHeight: 0.6 }),
+    waitMs: 1500,
   },
-  { name: 'frog', w: P[0], h: P[1], tp: [950, 40, 800], view: beast(Kind.frog, 12, 4.5, 1), wait: 1800 },
   {
-    name: 'spider',
-    w: P[0],
-    h: P[1],
-    tp: [0, 0, 0],
-    view: `(()=>{const w=G.world.webs[0];return [w.x+w.nx*21+4,w.y-2,w.z+w.nz*21+4,w.x,w.y,w.z,.66]})()`,
+    name: 'frog',
+    size: CREATURE_SIZE,
+    position: [950, 40, 800],
+    view: inPage(creatureView, { kind: Kind.frog, distance: 12, height: 4.5, targetHeight: 1 }),
+    waitMs: 1800,
   },
-  { name: 'ant', w: P[0], h: P[1], tp: [900, 60, -900], seek: 'ant', view: beast(Kind.ant, 2.4, 1.3, 0), wait: 1500 },
+  { name: 'spider', size: CREATURE_SIZE, atFirstWeb: true, view: inPage(webView) },
+  {
+    name: 'ant',
+    size: CREATURE_SIZE,
+    position: [900, 60, -900],
+    task: 'ant',
+    view: inPage(creatureView, { kind: Kind.ant, distance: 2.4, height: 1.3 }),
+    waitMs: 1500,
+  },
   {
     name: 'moth',
-    w: P[0],
-    h: P[1],
-    cell: 17130,
-    fake: `(()=>{const c=G.world.cell(17130+124);return {kind:10,x:c[0]+c[3]*.3,y:c[1],z:c[2],nx:c[3],ny:0,nz:0,hx:0,hy:.5,hz:.86}})()`,
-    view: `(()=>{const c=G.world.cell(17130+124);return [c[0]+c[3]*3.8,c[1]+.6,c[2]+1.4,c[0],c[1],c[2],.62]})()`,
-    wait: 900,
+    size: CREATURE_SIZE,
+    cell: BROOD_CELL,
+    extra: inPage(mothOnComb, Kind.moth, MOTH_CELL),
+    view: inPage(cellView, MOTH_CELL, 3.8, 1.4),
+    waitMs: 900,
   },
   {
     name: 'bird',
-    w: P[0],
-    h: P[1],
-    tp: [100, 250, 0],
-    fake: '{kind:5,mode:0,x:140,y:330,z:-60,vx:90,vy:6,vz:20,hx:.97,hy:.06,hz:.22}',
-    view: '[168,322,-22,140,330,-60,.62]',
+    size: CREATURE_SIZE,
+    position: [100, 250, 0],
+    extra: inPage(constant, {
+      kind: Kind.bird,
+      mode: 0,
+      x: 140,
+      y: 330,
+      z: -60,
+      vx: 90,
+      vy: 6,
+      vz: 20,
+      hx: 0.97,
+      hy: 0.06,
+      hz: 0.22,
+    }),
+    view: inPage(constant, [168, 322, -22, 140, 330, -60, 0.62]),
   },
-  {
-    name: 'cells',
-    w: 960,
-    h: 600,
-    cell: 17130,
-    view: `(()=>{const c=G.world.cell(17130);return [c[0]+c[3]*5.2,c[1]+.6,c[2]+.4,c[0],c[1],c[2],.62]})()`,
-    wait: 1500,
-  },
+  { name: 'cells', size: COMB_SIZE, cell: BROOD_CELL, view: inPage(cellView, BROOD_CELL, 5.2, 0.4), waitMs: 1500 },
   {
     name: 'grub',
-    w: P[0],
-    h: P[1],
-    tp: [0, 40, -230],
-    dev: [{ beast: Kind.grub, at: [0, 0, -4] }],
-    view: beast(Kind.grub, 2.8, 1.2, 0),
-    wait: 1500,
+    size: CREATURE_SIZE,
+    position: [0, 40, -230],
+    commands: [{ beast: Kind.grub, at: [0, 0, -4] }],
+    view: inPage(creatureView, { kind: Kind.grub, distance: 2.8, height: 1.2 }),
+    waitMs: 1500,
   },
   {
     name: 'hornet',
-    w: P[0],
-    h: P[1],
-    tp: [260, 60, -420],
-    dev: [{ hornet: [6, 1, -10], still: 1 }],
-    view: beast(Kind.hornet, 5.8, 0.9, -0.2, 0.6, 1.1),
-    wait: 900,
+    size: CREATURE_SIZE,
+    position: [260, 60, -420],
+    commands: [{ hornet: [6, 1, -10], still: 1 }],
+    view: inPage(creatureView, {
+      kind: Kind.hornet,
+      distance: 5.8,
+      height: 0.9,
+      targetHeight: -0.2,
+      fov: 0.6,
+      angle: 1.1,
+    }),
+    waitMs: 900,
   },
 ];
-const [S, b] = await Promise.all([
-  stage({ TIME_OFFSET: String(offsetFor(1.38, Number(process.env.DAY ?? 0.38))) }),
+
+// ---- taking the pictures ----
+
+type Director = ReturnType<typeof director>;
+
+/** Goes to the place a task points to and stops a little beside it. */
+async function goToTask(page: Page, { evaluate, command }: Director, task: string) {
+  await page.waitForTimeout(400);
+  await command({ beast: Kind.ant, zone: FOREST_ZONE });
+  await command({ duty: task });
+  const isShown = `game.guide.duty&&game.guide.duty.k==='${task}'&&game.guide.duty.at`;
+  await page.waitForFunction(isShown, undefined, { timeout: 5000 });
+  const [x, y, z] = (await evaluate('game.guide.duty.at')) as [number, number, number];
+  await command({ tp: [x + 14, y + 5, z + 6] });
+}
+
+async function goToPosition({ evaluate, command, teleport }: Director, shot: Shot) {
+  if (shot.cell) {
+    await command({ cell: shot.cell });
+    return;
+  }
+  const position = shot.atFirstWeb
+    ? await evaluate('(()=>{const w=game.world.webs[0];return [w.x+w.nx*60,w.y+16,w.z+w.nz*60]})()')
+    : shot.position;
+  if (!position) return;
+  const [x, height, z] = position as [number, number, number];
+  await teleport(x, height || DEFAULT_HEIGHT, z);
+}
+
+function saveAsWebp(name: string, width: number) {
+  const quality = width > 1000 ? '80' : '78';
+  const files = [`${RAW}/${name}.png`, '-o', `${OUTPUT}/${name}.webp`];
+  const result = spawnSync('cwebp', ['-quiet', '-q', quality, '-m', '6', '-sharp_yuv', ...files]);
+  if (result.status) console.log(name, String(result.stderr));
+}
+
+async function takeShot(page: Page, shot: Shot) {
+  const actions = director(page);
+  const { evaluate, command } = actions;
+  const [width, height] = shot.size;
+  await page.setViewportSize({ width, height });
+  await evaluate(`document.documentElement.classList.toggle('photo',${!shot.withDisplay});film.view=film.extra=null`);
+  await command({ set: { ...HEALTHY_FORAGER, pollen: 0.5 }, duty: 'free' });
+  await goToPosition(actions, shot);
+  if (shot.task) await goToTask(page, actions, shot.task);
+  await page.waitForTimeout(700);
+  for (const options of shot.commands ?? []) await command(options);
+  await evaluate(`film.extra=${shot.extra ?? 'null'};film.view=${shot.view ?? 'null'}`);
+  await page.waitForTimeout(shot.waitMs ?? DEFAULT_WAIT_MS);
+  if (shot.withDisplay) await evaluate('hud.fest.clear()');
+  await evaluate('film.running=false');
+  await page.screenshot({ path: `${RAW}/${shot.name}.png` });
+  await evaluate('film.running=true');
+  saveAsWebp(shot.name, width);
+}
+
+const only = (process.argv[2] ?? '').split(',').filter(Boolean);
+mkdirSync(OUTPUT, { recursive: true });
+mkdirSync(RAW, { recursive: true });
+exitAfter(TIME_LIMIT_MS);
+const [game, browser] = await Promise.all([
+  stage({ TIME_OFFSET: String(offsetFor(SEASON, Number(process.env.DAY ?? 0.38))) }),
   launch(true),
 ]);
-const errs: string[][] = [];
-async function take(p: Page, s: Shot) {
-  const ev = (js: string) => p.evaluate(js);
-  const dev = (o: object) => ev(`game.net.send(${JSON.stringify({ t: 'dev', ...o })})`);
-  await p.setViewportSize({ width: s.w, height: s.h });
-  await ev(`document.documentElement.classList.toggle('foto',${!s.hud});window.shot=window.fake=null`);
-  await dev({ set: { age: 22, energy: 92, hp: 100, heat: 36, nectar: 0, pollen: 0.5 }, duty: 'free' });
-  if (s.name === 'spider')
-    s.tp = (await ev('(()=>{const w=game.world.webs[0];return [w.x+w.nx*60,w.y+16,w.z+w.nz*60]})()')) as number[];
-  if (s.cell) await dev({ cell: s.cell });
-  else if (s.tp) {
-    const [x, y, z] = s.tp as [number, number, number];
-    await dev({
-      tp: [
-        x,
-        (y || 70) + ((await ev(`Math.max(game.world.height(${x},${z}),game.world.water(${x},${z}))`)) as number),
-        z,
-      ],
-    });
-  }
-  if (s.seek) {
-    await p.waitForTimeout(400);
-    await dev({ beast: Kind.ant, zone: 7 });
-    await dev({ duty: s.seek });
-    await p.waitForFunction(`game.guide.duty&&game.guide.duty.k==='${s.seek}'&&game.guide.duty.at`, undefined, {
-      timeout: 5000,
-    });
-    const q = (await ev('game.guide.duty.at')) as number[];
-    await dev({ tp: [q[0]! + 14, q[1]! + 5, q[2]! + 6] });
-  }
-  await p.waitForTimeout(700);
-  for (const d of s.dev ?? []) await dev(d);
-  await ev(`window.fake=${s.fake ? `(G)=>(${s.fake})` : 'null'};window.shot=${s.view ? `(G)=>${s.view}` : 'null'}`);
-  await p.waitForTimeout(s.wait ?? 1100);
-  if (s.hud) await ev('hud.fest.clear()');
-  await ev('window.run=false');
-  await p.screenshot({ path: `${RAW}/${s.name}.png` });
-  await ev('window.run=true');
-  const r = spawnSync('cwebp', [
-    '-quiet',
-    '-q',
-    s.w > 1000 ? '80' : '78',
-    '-m',
-    '6',
-    '-sharp_yuv',
-    `${RAW}/${s.name}.png`,
-    '-o',
-    `${OUT}/${s.name}.webp`,
-  ]);
-  if (r.status) console.log(s.name, String(r.stderr));
+const errorLists: string[][] = [];
+
+async function openGame(locale: string): Promise<Page> {
+  const page = await (await browser.newContext({ locale })).newPage();
+  errorLists.push(collectErrors(page));
+  await page.goto(`${game.url}/?auto=Mira&manual&q=high`);
+  await page.waitForFunction('window.ready===true&&game.joined&&game.net.self', undefined, { timeout: 40000 });
+  await page.addStyleTag({ content: '.photo body>*:not(#c){visibility:hidden!important}' });
+  await page.evaluate(installFilm);
+  return page;
 }
+
+/** Takes a list of shots one after the other. */
+async function takeAll(shots: Shot[], locale: string) {
+  const page = await openGame(locale);
+  for (const shot of shots)
+    await takeShot(page, shot).catch((error) => console.log(shot.name, String(error.message).split('\n')[0]));
+}
+
 try {
-  const all = SHOTS.filter((s) => !only.length || only.includes(s.name));
-  const en = all.filter((s) => s.name.endsWith('-en'));
-  const tr = all.filter((s) => !en.includes(s));
-  const m = Math.min(3, tr.length);
-  await Promise.all(
-    Array.from({ length: m + (en.length ? 1 : 0) }, async (_, w) => {
-      const list = w < m ? tr : en;
-      const [k, n] = w < m ? [w, m] : [0, 1];
-      const p = await (await b.newContext({ locale: list === en ? 'en-US' : 'tr-TR' })).newPage();
-      errs.push(collectErrors(p));
-      await p.goto(`${S.url}/?auto=Mira&manual&q=high`);
-      await p.waitForFunction('window.ready===true&&game.joined&&game.net.self', undefined, { timeout: 40000 });
-      await p.addStyleTag({ content: '.foto body>*:not(#c){visibility:hidden!important}' });
-      await p.evaluate(
-        `(()=>{window.run=true;const G=game;G.effects.mark=()=>{};G.rim=()=>undefined;const C=G.cam,real=C.update.bind(C);C.update=(...a)=>{const s=window.shot&&window.shot(G);real(...a);if(!s)return;const c=C.cam,q=[s[3]-s[0],s[4]-s[1],s[5]-s[2]],l=Math.hypot(...q);c.pos.set(s[0],s[1],s[2]);c.fwd.set(q[0]/l,q[1]/l,q[2]/l);c.up.set(0,1,0);c.fov=s[6];c.focus=l;c.near=.08;C.hide=0};const K=G.scene.critters,bg=K.begin.bind(K);K.begin=(dt)=>{bg(dt);const q=window.fake&&window.fake(G);if(q)K.add({id:9001,vx:0,vy:0,vz:0,nx:0,ny:1,nz:0,hx:1,hy:0,hz:0,mode:1,act:0,actT:0,sp:0,...q},C.cam,.033,null)};let l=performance.now();const f=n=>{requestAnimationFrame(f);const dt=Math.min(.1,(n-l)/1000);l=n;if(window.run)step(dt)};requestAnimationFrame(f)})()`,
-      );
-      for (let i = k; i < list.length; i += n)
-        await take(p, list[i]!).catch((e) => console.log(list[i]!.name, String(e.message).split('\n')[0]));
-    }),
-  );
+  const wanted = SHOTS.filter((shot) => !only.length || only.includes(shot.name));
+  const english = wanted.filter((shot) => shot.name.endsWith('-en'));
+  const others = wanted.filter((shot) => !english.includes(shot));
+  const pages = Math.min(MAX_PAGES, others.length);
+  const shares = Array.from({ length: pages }, (_, page) => others.filter((_shot, i) => i % pages === page));
+  await Promise.all([
+    ...shares.map((shots) => takeAll(shots, 'tr-TR')),
+    ...(english.length ? [takeAll(english, 'en-US')] : []),
+  ]);
 } finally {
-  await b.close();
-  await S.close();
+  await browser.close();
+  await game.close();
 }
-const bad = [...new Set(errs.flat())];
-if (bad.length) console.log('KONSOL', bad.slice(0, 4).join('\n').slice(0, 800));
-console.log('tamam');
+const errors = [...new Set(errorLists.flat())];
+if (errors.length) console.log('console:', errors.slice(0, 4).join('\n').slice(0, 800));
+console.log('done');
 process.exit(0);

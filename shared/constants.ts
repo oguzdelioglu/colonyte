@@ -1,11 +1,16 @@
-// Oyunun bütün ayar değerleri. 1 birim = 1 cm.
-export const TICK = 30,
-  DT = 1 / TICK,
-  SNAP_EVERY = 2;
-export const WORLD_HALF = 2000,
-  WORLD_SEED = 20260;
+// All balance values of the game. 1 unit = 1 cm.
 
-/** Girdi düğmeleri (bit). */
+// ---- simulation ----
+/** Steps per second and the length of one step (s). */
+export const TICK = 30;
+export const DT = 1 / TICK;
+/** A snapshot is sent every so many steps. */
+export const SNAP_EVERY = 2;
+/** The world reaches from -WORLD_HALF to +WORLD_HALF on both axes. */
+export const WORLD_HALF = 2000;
+export const WORLD_SEED = 20260;
+
+/** Input buttons (bits). */
 export const Btn = {
   up: 1,
   down: 2,
@@ -16,9 +21,11 @@ export const Btn = {
   warm: 64,
   dance: 128,
   vision: 256,
-  /** kaçınma atılışı */ dash: 512,
+  /** Evasive dash. */
+  dash: 512,
 } as const;
 
+// ---- creatures ----
 export const Kind = {
   bee: 0,
   hornet: 1,
@@ -37,16 +44,37 @@ export const Kind = {
 export type Kind = (typeof Kind)[keyof typeof Kind];
 
 export interface MoveSpec {
+  /** Flying speeds (cm/s): normal and sprinting. */
   cruise: number;
   sprint: number;
+  /** Speeds on a surface (cm/s): normal and sprinting. */
   walk: number;
   run: number;
+  /** How quickly the flight follows the wish (1/s). */
   accel: number;
+  /** Radius of the body for collisions in flight. */
   radius: number;
+  /** Height of the middle of the body above the surface it stands on. */
   stand: number;
+  /** Size of the model. */
   scale: number;
+  /** Flying speed inside a nest (cm/s). */
   hop: number;
 }
+
+/** Wild animals walk with their own logic. Only the measures of the body count: for falling when dead and hit effects. */
+const wildBody = (stand: number, scale: number): MoveSpec => ({
+  cruise: 0,
+  sprint: 0,
+  walk: 0,
+  run: 0,
+  accel: 1,
+  radius: stand + 0.1,
+  stand,
+  scale,
+  hop: 0,
+});
+
 export const MOVE: Record<number, MoveSpec> = {
   [Kind.bee]: { cruise: 45, sprint: 80, walk: 4.4, run: 8, accel: 3.6, radius: 0.5, stand: 0.38, scale: 0.4, hop: 15 },
   [Kind.hornet]: {
@@ -71,61 +99,62 @@ export const MOVE: Record<number, MoveSpec> = {
     scale: 0.47,
     hop: 10,
   },
-  // yabanın canlıları kendi zekâlarıyla yürür; burada yalnız gövde ölçüleri kullanılır (ölünce düşme, vuruş efekti)
-  ...Object.fromEntries(
-    (
-      [
-        [3, 0.35, 0.5],
-        [4, 0.6, 1.5],
-        [5, 2, 3],
-        [6, 0.32, 0.42],
-        [7, 1.6, 1.3],
-        [8, 0.6, 1],
-        [9, 0.85, 1.6],
-        [10, 0.3, 0.42],
-        [11, 0.2, 0.3],
-        [12, 0.28, 0.5],
-      ] as const
-    ).map(([k, stand, scale]) => [
-      k,
-      { cruise: 0, sprint: 0, walk: 0, run: 0, accel: 1, radius: stand + 0.1, stand, scale, hop: 0 },
-    ]),
-  ),
+  [Kind.spider]: wildBody(0.35, 0.5),
+  [Kind.frog]: wildBody(0.6, 1.5),
+  [Kind.bird]: wildBody(2, 3),
+  [Kind.crab]: wildBody(0.32, 0.42),
+  [Kind.mantis]: wildBody(1.6, 1.3),
+  [Kind.dragonfly]: wildBody(0.6, 1),
+  [Kind.lizard]: wildBody(0.85, 1.6),
+  [Kind.moth]: wildBody(0.3, 0.42),
+  [Kind.ant]: wildBody(0.2, 0.3),
+  [Kind.grub]: wildBody(0.28, 0.5),
 };
-/** Kaçınma atılışı: süre, bekleme (çevik arıda kısa), hız çarpanı, dokunulmazlık penceresi, enerji bedeli. */
+
+/**
+ * Evasive dash. time: duration (s); cool: seconds until the next one, quick: the same for a nimble bee;
+ * speed: factor on the sprinting speed; safe: how long nothing can hit (s); energy: what it costs.
+ */
 export const DASH = { time: 0.26, cool: 2.2, quick: 1.45, speed: 1.75, safe: 0.42, energy: 2.5 } as const;
 
-// ---- zaman ----
-export const DAY_S = 720,
-  YEAR_S = 14400;
-/** Mevsim süreleri (sn): kış, ilkbahar, yaz, sonbahar. Kış UTC 02:00'den itibaren her 4 saatte bir başlar (TR 05, 09, 13, 17, 21, 01). */
-export const WINTER_S = 1200,
-  SPRING_S = 4200,
-  SUMMER_S = 5400,
-  AUTUMN_S = 3600;
+// ---- time ----
+/** Real seconds of a day and of a year in the game. */
+export const DAY_S = 720;
+export const YEAR_S = 14400;
+/** Length of the seasons (s). Winter begins every 4 hours, starting at 02:00 UTC. */
+export const WINTER_S = 1200;
+export const SPRING_S = 4200;
+export const SUMMER_S = 5400;
+export const AUTUMN_S = 3600;
 
-// ---- ömür ----
-/** 1 arı günü = 4 dakika etkin oyun; ömür 42 gün = 168 dakika. */
-export const BEE_DAY_S = 240,
-  LIFE_DAYS = 42;
+// ---- life ----
+/** One day in the life of a bee is 4 minutes of active play; a life of 42 days is 168 minutes. */
+export const BEE_DAY_S = 240;
+export const LIFE_DAYS = 42;
 
-// ---- beden ----
-/** Kursak (nektar birimi) ve polen sepeti (polen birimi) kapasitesi. */
-export const CROP = 8,
-  BASKET = 5;
-/** Göğüs ısısı eşikleri (°C): kalkış ve havada kalma. */
+// ---- body ----
+/** Capacity of the honey stomach (units of nectar) and of the pollen baskets (units of pollen). */
+export const CROP = 8;
+export const BASKET = 5;
+/** Lowest temperature of the thorax (°C) for taking off and for staying in the air. */
 export const HEAT = { takeoff: 30, sustain: 25.5 } as const;
-/** Isı topu: denge = base + per × arı. 7 arı 43,85 °C'de kalır; 8 arı ölümcül 44 °C'yi aşar. */
+/**
+ * Heat ball around a hornet. It settles at base + per × bees: 7 bees stay at 43.85 °C, 8 bees pass the lethal 44 °C.
+ * tau: time constant (s); ground: bees that force the hornet to the ground; max: bees that find a place.
+ */
 export const BALL = { base: 33, per: 1.55, tau: 14, lethal: 44, ground: 5, max: 18 } as const;
+
+// ---- traits and jobs ----
 export const TRAITS = ['wings', 'sting', 'crop', 'warm', 'wise'] as const;
 export type Trait = (typeof TRAITS)[number];
-/** Ustalık düzeyi atladıkça seçilen yetenekler; ömür boyu kalır, biri yavruya geçebilir. */
+/** Chosen whenever the mastery level rises. They last for the whole life, and one can pass on to the offspring. */
 export const PERKS = [...TRAITS, 'armor', 'quick', 'thrift', 'scout', 'healer', 'swift'] as const;
 export type Perk = (typeof PERKS)[number];
 export const MAX_PERKS = 6;
+
 export const JOBS = ['cleaner', 'nurse', 'builder', 'guard', 'forager'] as const;
 export type Job = (typeof JOBS)[number];
-/** Mesleğin doğal yaş aralığı (arı günü). Kilit değil, verim. */
+/** Natural age range of a job (days of a bee). It locks nothing, it only decides how well the job goes. */
 export const JOB_AGE: Record<Job, [number, number]> = {
   cleaner: [0, 3],
   nurse: [3, 12],
@@ -136,14 +165,15 @@ export const JOB_AGE: Record<Job, [number, number]> = {
 /** The job that comes with an age. */
 export const jobForAge = (age: number): Job => JOBS.find((job) => age < JOB_AGE[job][1]) ?? 'forager';
 
-// ---- nüfus ----
-export const MIN_BEES = 28,
-  MAX_PLAYERS = 80,
-  HORNET_RATIO = 7;
-/** Eşek arısı kotası: tam 7 arıya bir. */
+// ---- population ----
+export const MIN_BEES = 28;
+export const MAX_PLAYERS = 80;
+/** Bees for every hornet. */
+export const HORNET_RATIO = 7;
+/** How many hornets are allowed: one for every full 7 bees. */
 export const hornetCap = (bees: number) => Math.floor(bees / HORNET_RATIO);
-/** Feromon çarkı: gel, besin var, tehlike, burası boş, teşekkürler, beni izle. */
+/** The pheromone wheel. */
 export const SIGNALS = ['come', 'food', 'danger', 'empty', 'thanks', 'follow'] as const;
-/** Yaralı kalma süresi (sn): oyuncu ve bot. */
-export const DOWN_S = 60,
-  DOWN_BOT_S = 20;
+/** How long the injured stay down (s): players and bots. */
+export const DOWN_S = 60;
+export const DOWN_BOT_S = 20;

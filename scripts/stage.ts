@@ -1,62 +1,73 @@
-// Testler için geçici sahne: kendi kapılarında oyun sunucusu + vite. Kapanınca iz bırakmaz (veritabanı bellekte).
+// A temporary stage for tests: game server and Vite on ports of their own. It leaves nothing behind (the database is in memory).
 import { spawn } from 'node:child_process';
 import { createServer, type Plugin } from 'vite';
 import { DAY_S } from '../shared/constants.ts';
 import { calendar } from '../shared/seasons.ts';
 
-/** Sunucu saatini istenen mevsime (0..4) ve gün saatine (0..1) getiren ileri sarma, saniye. */
+/** The ports depend on the process, so that several tests can run at the same time. */
+const SERVER_PORT = 20000 + (process.pid % 20000);
+const VITE_PORT = 40000 + (process.pid % 20000);
+/** The server prints this word when it accepts connections. */
+const READY_WORD = 'hazır';
+/** How long the server may take to save and exit. */
+const EXIT_TIMEOUT_MS = 2500;
+/** More days than a year has. */
+const MAX_DAYS_AHEAD = 20;
+
+/** Seconds to add to the clock of the server to reach a season (0..4) and a time of day (0..1). */
 export function offsetFor(season: number, day: number) {
   const now = Date.now() / 1000;
+  const untilTimeOfDay = ((((day - calendar(now).day) % 1) + 1) % 1) * DAY_S;
   let best = 0;
-  let bd = 1e9;
-  for (let k = 0; k <= 20; k++) {
-    const o = k * DAY_S + ((((day - calendar(now).day) % 1) + 1) % 1) * DAY_S;
-    const d = Math.abs(calendar(now + o).season - season);
-    if (d < bd) {
-      bd = d;
-      best = o;
+  let smallestError = 1e9;
+  for (let days = 0; days <= MAX_DAYS_AHEAD; days++) {
+    const offset = days * DAY_S + untilTimeOfDay;
+    const error = Math.abs(calendar(now + offset).season - season);
+    if (error < smallestError) {
+      smallestError = error;
+      best = offset;
     }
   }
   return best;
 }
 
-/** Yalnız oyun sunucusu: rastgele kapı, bellekte veritabanı, DEV iletileri açık. RELEASE=dizin paketlenmiş sürümü açar. */
+/** Only the game server, with the messages for development. RELEASE=<directory> starts a packed version instead. */
 export async function server(env: Record<string, string> = {}) {
-  const PORT = String(20000 + (process.pid % 20000));
-  const srv = spawn(process.execPath, ['server/main.ts'], {
+  const child = spawn(process.execPath, ['server/main.ts'], {
     cwd: process.env.RELEASE ?? '.',
-    env: { ...process.env, PORT, DB: ':memory:', DEV: '1', ...env },
+    env: { ...process.env, PORT: String(SERVER_PORT), DB: ':memory:', DEV: '1', ...env },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
-  process.on('exit', () => srv.kill('SIGKILL'));
-  await new Promise<void>((r) =>
-    srv.stdout.on('data', (d) => {
-      if (String(d).includes('hazır')) r();
+  process.on('exit', () => child.kill('SIGKILL'));
+  await new Promise<void>((resolve) =>
+    child.stdout.on('data', (output) => {
+      if (String(output).includes(READY_WORD)) resolve();
     }),
   );
+  const close = async () => {
+    if (child.exitCode !== null) return;
+    const exited = new Promise((resolve) => child.once('exit', resolve));
+    child.kill('SIGTERM');
+    await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, EXIT_TIMEOUT_MS))]);
+  };
   return {
-    port: Number(PORT),
-    ws: `ws://127.0.0.1:${PORT}/ws`,
-    api: `http://127.0.0.1:${PORT}/api`,
-    close: async () => {
-      if (srv.exitCode !== null) return;
-      const end = new Promise((r) => srv.once('exit', r));
-      srv.kill('SIGTERM');
-      await Promise.race([end, new Promise((r) => setTimeout(r, 2500))]);
-    },
+    port: SERVER_PORT,
+    ws: `ws://127.0.0.1:${SERVER_PORT}/ws`,
+    api: `http://127.0.0.1:${SERVER_PORT}/api`,
+    close,
   };
 }
-/** Sunucu + vite: tarayıcı testleri için. */
+
+/** Game server and Vite, for tests in the browser. */
 export async function stage(env: Record<string, string> = {}, plugins: Plugin[] = []) {
-  const up = server(env);
-  const port = 40000 + (process.pid % 20000);
-  const target = `127.0.0.1:${20000 + (process.pid % 20000)}`;
+  const starting = server(env);
+  const target = `127.0.0.1:${SERVER_PORT}`;
   const vite = await createServer({
     configFile: 'vite.config.ts',
     plugins,
     cacheDir: 'node_modules/.vite',
     server: {
-      port,
+      port: VITE_PORT,
       strictPort: true,
       hmr: false,
       host: '127.0.0.1',
@@ -65,13 +76,13 @@ export async function stage(env: Record<string, string> = {}, plugins: Plugin[] 
     logLevel: 'silent',
   });
   await vite.listen();
-  const s = await up;
+  const gameServer = await starting;
   return {
-    ...s,
-    url: `http://127.0.0.1:${port}`,
+    ...gameServer,
+    url: `http://127.0.0.1:${VITE_PORT}`,
     close: async () => {
       await vite.close().catch(() => {});
-      await s.close();
+      await gameServer.close();
     },
   };
 }

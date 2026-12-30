@@ -1,62 +1,77 @@
-// Üçüncü taraf bildirimleri: derlemeye licenses.txt ekler; tek başına çalışınca listenin eksiksizliğini denetler.
+// Third-party notices: adds licenses.txt to the build. Run on its own, it checks that the list is complete.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const root = resolve(import.meta.dirname, '..');
-const read = (f: string) => readFileSync(resolve(root, f), 'utf8');
+const NOTICES = 'THIRD_PARTY_NOTICES.md';
+const SHIPPED_END = 'shipped:end';
+/** Rows of the table of development tools: | license | packages | */
+const LICENSE_ROW = /^\| (MIT|MIT OR Apache-2\.0|Apache-2\.0|MPL-2\.0|ISC|BSD-3-Clause) \| (.+) \|$/gm;
 
-/** THIRD_PARTY_NOTICES.md içindeki "oyunla giden" bölümün düz metni. */
-export function shipped(md = read('THIRD_PARTY_NOTICES.md')): string {
-  const m = /<!-- shipped:start -->\n([\s\S]*?)<!-- shipped:end -->/.exec(md);
-  if (!m) throw new Error('THIRD_PARTY_NOTICES.md: shipped section not found');
-  return (
-    'COLONYTE - third-party notices\n\n' +
-    m[1]!
-      .replace(/^```.*\n/gm, '')
-      .replace(/^## /gm, '=== ')
-      .replaceAll('`', '')
-      .trim() +
-    '\n'
-  );
+const root = resolve(import.meta.dirname, '..');
+const read = (file: string) => readFileSync(resolve(root, file), 'utf8');
+
+/** The parts of package-lock.json that matter here. */
+interface Lockfile {
+  packages: Record<string, { license?: string; dev?: boolean; devOptional?: boolean }>;
 }
-/** Kilit dosyasında olup listede adı ya da lisansı doğru satırda geçmeyen paketler. */
-export function missing(md = read('THIRD_PARTY_NOTICES.md'), lock = JSON.parse(read('package-lock.json'))): string[] {
-  const rows = new Map(
-    [...md.matchAll(/^\| (MIT|MIT OR Apache-2\.0|Apache-2\.0|MPL-2\.0|ISC|BSD-3-Clause) \| (.+) \|$/gm)].map((m) => [
-      m[1]!,
-      m[2]!,
-    ]),
-  );
-  const out: string[] = [];
-  for (const [path, p] of Object.entries<any>(lock.packages)) {
-    const name = path.split('node_modules/').pop()!;
+
+/** The section about everything that ships with the game, as plain text. */
+export function shipped(notices = read(NOTICES)): string {
+  const section = /<!-- shipped:start -->\n([\s\S]*?)<!-- shipped:end -->/.exec(notices);
+  if (!section) throw new Error(`${NOTICES}: shipped section not found`);
+  const text = section[1]!
+    .replace(/^```.*\n/gm, '')
+    .replace(/^## /gm, '=== ')
+    .replaceAll('`', '')
+    .trim();
+  return `COLONYTE - third-party notices\n\n${text}\n`;
+}
+
+/** The list names a tool once, not each of its packages for the different platforms. */
+const listedName = (name: string) =>
+  name
+    .replace(/^@biomejs\/cli-.*/, '@biomejs/biome')
+    .replace(/^@typescript\/.*/, 'typescript')
+    .replace(/^@rolldown\/binding-.*/, 'rolldown')
+    .replace(/^lightningcss-.*/, 'lightningcss');
+
+/** True if the text contains the name as a word of its own. */
+function mentions(text: string, name: string): boolean {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[\\s,.])${escaped}($|[\\s,(])`, 'm').test(text);
+}
+
+/** Packages of the lockfile that are not listed, or not in the row of their license. */
+export function missing(notices = read(NOTICES), lockfile: Lockfile = JSON.parse(read('package-lock.json'))): string[] {
+  const toolsByLicense = new Map([...notices.matchAll(LICENSE_ROW)].map((row) => [row[1]!, row[2]!]));
+  const shippedPart = notices.slice(0, notices.indexOf(SHIPPED_END));
+  const unlisted: string[] = [];
+  for (const [path, { license, dev, devOptional }] of Object.entries(lockfile.packages)) {
+    // The project itself has an empty path.
     if (!path) continue;
-    const base = name
-      .replace(/^@biomejs\/cli-.*/, '@biomejs/biome')
-      .replace(/^@typescript\/.*/, 'typescript')
-      .replace(/^@rolldown\/binding-.*/, 'rolldown')
-      .replace(/^lightningcss-.*/, 'lightningcss');
-    const row = p.dev || p.devOptional ? rows.get(p.license) : md.slice(0, md.indexOf('shipped:end'));
-    if (!row || !new RegExp(`(^|[\\s,.])${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[\\s,(])`, 'm').test(row))
-      out.push(`${name} (${p.license})`);
+    const name = path.split('node_modules/').pop()!;
+    const place = dev || devOptional ? toolsByLicense.get(license ?? '') : shippedPart;
+    if (!place || !mentions(place, listedName(name))) unlisted.push(`${name} (${license})`);
   }
-  return out;
+  return unlisted;
 }
-/** Vite eklentisi: yalnız derlemede, sabit adla licenses.txt. */
+
+/** Vite plugin: writes licenses.txt, in builds only. */
 export const licenses = () => ({
   name: 'colonyte-licenses',
   apply: 'build' as const,
-  generateBundle(this: { emitFile(f: { type: 'asset'; fileName: string; source: string }): unknown }) {
+  generateBundle(this: { emitFile(file: { type: 'asset'; fileName: string; source: string }): unknown }) {
     this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: shipped() });
   },
 });
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const l = missing();
-  if (l.length) {
-    console.error(`THIRD_PARTY_NOTICES.md içinde yok:\n${l.join('\n')}`);
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) {
+  const unlisted = missing();
+  if (unlisted.length) {
+    console.error(`Not listed in ${NOTICES}:\n${unlisted.join('\n')}`);
     process.exit(1);
   }
-  console.log('Bildirimler paket listesiyle uyumlu.');
+  console.log('The notices match the list of packages.');
 }

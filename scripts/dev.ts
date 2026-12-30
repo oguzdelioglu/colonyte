@@ -1,11 +1,11 @@
-// İstemci (Vite) ve oyun sunucusunu birlikte çalıştırır. Ctrl+C ikisini de kapatır.
+// Runs the client (Vite) and the game server together. Ctrl+C ends both.
 import { spawn } from 'node:child_process';
 
-const run = (args: string[]) => spawn(process.execPath, args, { stdio: 'inherit' });
-const kids = [run(['--watch', 'server/main.ts']), run(['node_modules/vite/bin/vite.js'])];
-const stop = () => {
-  for (const k of kids) k.kill('SIGTERM');
+const runNode = (args: string[]) => spawn(process.execPath, args, { stdio: 'inherit' });
+const children = [runNode(['--watch', 'server/main.ts']), runNode(['node_modules/vite/bin/vite.js'])];
+const stopAll = () => {
+  for (const child of children) child.kill('SIGTERM');
 };
-process.on('SIGINT', stop);
-process.on('SIGTERM', stop);
-for (const k of kids) k.on('exit', stop);
+process.on('SIGINT', stopAll);
+process.on('SIGTERM', stopAll);
+for (const child of children) child.on('exit', stopAll);

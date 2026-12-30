@@ -1,0 +1,196 @@
+// The other creatures. A snapshot only holds what has changed since the last state the client knows.
+import { Mode } from '../actions.ts';
+import type { Reader, Writer } from './bytes.ts';
+
+export interface NetEnt {
+  id: number;
+  /** See `Kind`. */
+  kind: number;
+  name: string;
+  /** Random number (0..255) for the individual look. */
+  look2: number;
+  /** Position, packed by `posQ`. */
+  px: number;
+  py: number;
+  pz: number;
+  /** See `Mode` and `Act`. */
+  mode: number;
+  act: number;
+  actAge: number;
+  /** Orientation. In flight o0 is the yaw; on a surface it is the angle there, and o1 and o2 are the normal. */
+  o0: number;
+  o1: number;
+  o2: number;
+  /** Packed by `packLook`. */
+  look: number;
+  hp: number;
+  /** See `EntFlag`. */
+  flags: number;
+}
+
+/** Bits of `NetEnt.flags`. */
+export const EntFlag = { bot: 1, alarm: 2, friend: 4, carrying: 8, king: 16, hungry: 32, cargo: 64 } as const;
+
+/** Bits of the byte that says which parts follow. The lowest two bits are the form of the position. */
+const Part = { position: 3, orientation: 4, mode: 8, look: 16, status: 32, fresh: 64 } as const;
+/** Forms of the position: a difference in one byte per axis, the same in steps of 8, or the full position. */
+const Position = { unchanged: 0, near: 1, far: 2, full: 3 } as const;
+const FAR_STEP = 8;
+const I8_MAX = 127;
+
+function positionForm(dx: number, dy: number, dz: number): number {
+  if (!dx && !dy && !dz) return Position.unchanged;
+  const largest = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz));
+  if (largest <= I8_MAX) return Position.near;
+  return largest <= I8_MAX * FAR_STEP ? Position.far : Position.full;
+}
+
+function changedParts(entity: NetEnt, base: NetEnt): number {
+  const actionRestarted = entity.act !== 0 && entity.actAge < base.actAge;
+  const modeChanged = entity.mode !== base.mode || entity.act !== base.act || actionRestarted;
+  const orientationChanged = entity.o0 !== base.o0 || entity.o1 !== base.o1 || entity.o2 !== base.o2;
+  let parts = 0;
+  if (modeChanged) parts |= Part.mode;
+  // The mode decides how long the orientation is, so both are sent together.
+  if (modeChanged || orientationChanged) parts |= Part.orientation;
+  if (entity.look !== base.look) parts |= Part.look;
+  if (entity.hp !== base.hp || entity.flags !== base.flags) parts |= Part.status;
+  return parts;
+}
+
+const ALL_PARTS = Position.full | Part.orientation | Part.mode | Part.look | Part.status | Part.fresh;
+
+/**
+ * Writes what has changed.
+ * @param base what the client knows, or undefined for a new entity. It is updated to what the client knows afterwards.
+ * @returns false if nothing has changed and nothing was written
+ */
+export function writeEnt(writer: Writer, entity: NetEnt, base: NetEnt | undefined): boolean {
+  if (!base) {
+    writer.u16(entity.id).u8(ALL_PARTS).u8(entity.kind).u8(entity.look2).str(entity.name);
+    writer.u24(entity.px).u24(entity.py).u24(entity.pz);
+    writeParts(writer, entity, ALL_PARTS);
+    return true;
+  }
+  const dx = entity.px - base.px;
+  const dy = entity.py - base.py;
+  const dz = entity.pz - base.pz;
+  const form = positionForm(dx, dy, dz);
+  const parts = form | changedParts(entity, base);
+  if (!parts) return false;
+
+  writer.u16(entity.id).u8(parts);
+  if (form === Position.near) writer.i8(dx).i8(dy).i8(dz);
+  else if (form === Position.full) writer.u24(entity.px).u24(entity.py).u24(entity.pz);
+  if (form === Position.far) {
+    // The client only knows the rounded position. The rest of the difference goes into the next message.
+    const stepsX = Math.round(dx / FAR_STEP);
+    const stepsY = Math.round(dy / FAR_STEP);
+    const stepsZ = Math.round(dz / FAR_STEP);
+    writer.i8(stepsX).i8(stepsY).i8(stepsZ);
+    base.px += stepsX * FAR_STEP;
+    base.py += stepsY * FAR_STEP;
+    base.pz += stepsZ * FAR_STEP;
+  } else {
+    base.px = entity.px;
+    base.py = entity.py;
+    base.pz = entity.pz;
+  }
+  writeParts(writer, entity, parts);
+  base.mode = entity.mode;
+  base.act = entity.act;
+  base.actAge = entity.actAge;
+  base.o0 = entity.o0;
+  base.o1 = entity.o1;
+  base.o2 = entity.o2;
+  base.look = entity.look;
+  base.hp = entity.hp;
+  base.flags = entity.flags;
+  return true;
+}
+
+/** Writes everything that follows the position. */
+function writeParts(writer: Writer, entity: NetEnt, parts: number) {
+  if (parts & Part.mode) writer.u8(entity.mode).u8(entity.act).u8(entity.actAge);
+  if (parts & Part.orientation) {
+    writer.u8(entity.o0);
+    if (entity.mode !== Mode.fly) writer.u8(entity.o1).u8(entity.o2);
+  }
+  if (parts & Part.look) writer.u32(entity.look);
+  if (parts & Part.status) writer.u8(entity.hp).u8(entity.flags);
+}
+
+const blankEntity = (id: number): NetEnt => ({
+  id,
+  kind: 0,
+  name: '',
+  look2: 0,
+  px: 0,
+  py: 0,
+  pz: 0,
+  mode: 0,
+  act: 0,
+  actAge: 0,
+  o0: 0,
+  o1: 0,
+  o2: 0,
+  look: 0,
+  hp: 0,
+  flags: 0,
+});
+
+/**
+ * Reads one entity and updates it in the table of the client.
+ * @returns the entity, or null if the client does not know it; its bytes are read all the same
+ */
+export function readEnt(reader: Reader, known: Map<number, NetEnt>): NetEnt | null {
+  const id = reader.u16();
+  const parts = reader.u8();
+  let entity = known.get(id);
+  if (parts & Part.fresh) {
+    entity = blankEntity(id);
+    entity.kind = reader.u8();
+    entity.look2 = reader.u8();
+    entity.name = reader.str();
+    known.set(id, entity);
+  }
+  readParts(reader, entity ?? blankEntity(id), parts);
+  return entity ?? null;
+}
+
+function readParts(reader: Reader, entity: NetEnt, parts: number) {
+  readPosition(reader, entity, parts & Part.position);
+  if (parts & Part.mode) {
+    entity.mode = reader.u8();
+    entity.act = reader.u8();
+    entity.actAge = reader.u8();
+  }
+  if (parts & Part.orientation) {
+    entity.o0 = reader.u8();
+    if (entity.mode !== Mode.fly) {
+      entity.o1 = reader.u8();
+      entity.o2 = reader.u8();
+    }
+  }
+  if (parts & Part.look) entity.look = reader.u32();
+  if (parts & Part.status) {
+    entity.hp = reader.u8();
+    entity.flags = reader.u8();
+  }
+}
+
+function readPosition(reader: Reader, entity: NetEnt, form: number) {
+  if (form === Position.near) {
+    entity.px += reader.i8();
+    entity.py += reader.i8();
+    entity.pz += reader.i8();
+  } else if (form === Position.far) {
+    entity.px += reader.i8() * FAR_STEP;
+    entity.py += reader.i8() * FAR_STEP;
+    entity.pz += reader.i8() * FAR_STEP;
+  } else if (form === Position.full) {
+    entity.px = reader.u24();
+    entity.py = reader.u24();
+    entity.pz = reader.u24();
+  }
+}

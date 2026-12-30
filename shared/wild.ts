@@ -1,21 +1,32 @@
-// Yaban: çayırın avcıları ve avları. Sayılar sunucunun, göstergelerin ve oyun rehberinin ortak kaynağıdır.
+// The wild: predators and prey of the meadow. The server, the display and the guide share these numbers.
 import { Kind } from './constants.ts';
 import { Rng } from './rng.ts';
-import { FLOWERS, treeRadius, type World } from './world.ts';
+import { distanceTo } from './world/landmarks.ts';
+import { Zone } from './world/zones.ts';
+import { FLOWERS, HIVE, treeRadius, type World } from './world.ts';
 
 export type WildKey = 'crab' | 'mantis' | 'dragonfly' | 'lizard' | 'moth' | 'ant' | 'grub';
 export interface WildSpec {
   key: WildKey;
-  hp: number /** fark ettiği uzaklık */;
-  see: number /** vuruşunun yetiştiği uzaklık */;
-  reach: number /** vurmadan önceki uyarı süresi, sn: kaçınma payı */;
+  hp: number;
+  /** Distance at which it notices someone. */
+  see: number;
+  /** Distance its strike covers. */
+  reach: number;
+  /** Warning before the strike (s): the time to dodge. */
   aim: number;
-  dmg: number /** iki saldırı arası, sn */;
+  /** Damage of a strike. */
+  dmg: number;
+  /** Pause between two attacks (s). */
   cool: number;
-  speed: number /** yerden gövde yüksekliği */;
-  stand: number /** isabet noktasının gövdeden yüksekliği */;
+  speed: number;
+  /** Height of the body above the ground. */
+  stand: number;
+  /** Height of the point it hits with, above the body. */
   head: number;
-  /** öldürene verilen ustalık */ xp: number /** geceleri de etkin */;
+  /** Experience for whoever kills it. */
+  xp: number;
+  /** Active at night as well. */
   night: boolean;
 }
 export const WILD: Record<number, WildSpec> = {
@@ -118,9 +129,10 @@ export const WILD: Record<number, WildSpec> = {
     night: true,
   },
 };
-/** Bölgenin tehlikesi (1 sakin, 2 riskli, 3 ölümcül) ve sakinleri. Sıra ZONES ile aynıdır. */
+/** How dangerous a zone is (1 calm, 2 risky, 3 deadly) and who lives there. The order is that of ZONE_KEYS. */
 export interface Ground {
   risk: 1 | 2 | 3;
+  /** [kind, how many] */
   foes: [number, number][];
 }
 export const GROUNDS: Ground[] = [
@@ -172,18 +184,21 @@ export const GROUNDS: Ground[] = [
   { risk: 1, foes: [] },
   { risk: 1, foes: [] },
 ];
-/** Bölgenin ağdaki ve göstergedeki sakinleri: buranın yerlisi olan eski avcılar da sayılır. */
+/** Predators that belong to a zone but are not placed by GROUNDS. */
+const OTHER_PREDATORS: Record<number, number[]> = {
+  [Zone.pond]: [Kind.frog],
+  [Zone.forest]: [Kind.spider, Kind.hornet],
+  [Zone.hive]: [Kind.hornet],
+};
+/** The inhabitants of a zone that the display warns about. Grubs are harmless. */
 export const DWELLERS: Record<number, number[]> = Object.fromEntries(
-  GROUNDS.map((g, z) => [
-    z,
-    [
-      ...g.foes.map((f) => f[0]).filter((k) => k !== Kind.grub),
-      ...(z === 6 ? [Kind.frog] : z === 7 ? [Kind.spider, Kind.hornet] : z === 8 ? [Kind.hornet] : []),
-    ],
-  ]),
+  GROUNDS.map((ground, zone) => {
+    const placed = ground.foes.map(([kind]) => kind).filter((kind) => kind !== Kind.grub);
+    return [zone, [...placed, ...(OTHER_PREDATORS[zone] ?? [])]];
+  }),
 );
 
-/** Bölgelerin merkezi ve yarıçapı; sıra ZONES ile aynıdır. */
+/** Centre and radius of the zones, in the order of ZONE_KEYS. */
 export const AREAS: readonly { x: number; z: number; r: number }[] = [
   { x: 0, z: -230, r: 400 },
   { x: -780, z: 280, r: 380 },
@@ -197,42 +212,58 @@ export const AREAS: readonly { x: number; z: number; r: number }[] = [
   { x: 0, z: 0, r: 2000 },
 ];
 
+/** Honeydew: sweet drops that aphids leave on the trunk of a pine. */
 export interface Dew {
   x: number;
   y: number;
   z: number;
+  /** Direction away from the trunk. */
   nx: number;
   nz: number;
 }
-let dews: Dew[] | null = null;
-let of: World | null = null;
-/** Çam balı: yaprak bitlerinin çam gövdesine bıraktığı şekerli çiy. Dünya düzenini değiştirmez, ondan türetilir. */
-export function dewSpots(W: World): Dew[] {
-  if (dews && of === W) return dews;
-  const R = new Rng(4187);
-  const L: Dew[] = [];
-  const T = W.trees
-    .filter((t) => t.pine && W.zone(t.x, t.z) === 7)
-    .sort((a, b) => Math.hypot(a.x, a.z + 700) - Math.hypot(b.x, b.z + 700))
-    .slice(0, 5);
-  for (const t of T) {
-    const a = Math.atan2(-620 - t.z, -t.x) + R.range(-0.5, 0.5);
-    const h = R.range(34, 58);
-    const r = treeRadius(t.r, t.h, h);
-    L.push({ x: t.x + Math.cos(a) * r, y: t.y + h, z: t.z + Math.sin(a) * r, nx: Math.cos(a), nz: Math.sin(a) });
-  }
-  dews = L;
-  of = W;
-  return L;
+const DEW_SEED = 4187;
+const DEW_TREES = 5;
+/** The drops are on the side of the trunk that faces this point near the hive. */
+const DEW_FACES = { x: 0, z: -620 } as const;
+
+function placeDew(world: World): Dew[] {
+  const random = new Rng(DEW_SEED);
+  const pines = world.trees
+    .filter((tree) => tree.pine && world.zone(tree.x, tree.z) === Zone.forest)
+    .sort((a, b) => distanceTo(HIVE, a.x, a.z) - distanceTo(HIVE, b.x, b.z))
+    .slice(0, DEW_TREES);
+  return pines.map((tree) => {
+    const angle = Math.atan2(DEW_FACES.z - tree.z, DEW_FACES.x - tree.x) + random.range(-0.5, 0.5);
+    const height = random.range(34, 58);
+    const radius = treeRadius(tree.r, tree.h, height);
+    return {
+      x: tree.x + Math.cos(angle) * radius,
+      y: tree.y + height,
+      z: tree.z + Math.sin(angle) * radius,
+      nx: Math.cos(angle),
+      nz: Math.sin(angle),
+    };
+  });
 }
-export const nearDew = (W: World, x: number, y: number, z: number, r = 6.5) => {
-  const L = dewSpots(W);
-  for (let i = 0; i < L.length; i++) {
-    const d = L[i]!;
-    if ((d.x - x) ** 2 + (d.y - y) ** 2 + (d.z - z) ** 2 < r * r) return i;
+
+let cachedDew: Dew[] | null = null;
+let cachedFor: World | null = null;
+/** The spots with honeydew. They follow from the finished world and do not change it. */
+export function dewSpots(world: World): Dew[] {
+  if (cachedDew && cachedFor === world) return cachedDew;
+  cachedDew = placeDew(world);
+  cachedFor = world;
+  return cachedDew;
+}
+/** Index of a spot with honeydew within reach, or -1. */
+export const nearDew = (world: World, x: number, y: number, z: number, reach = 6.5) => {
+  const spots = dewSpots(world);
+  for (let i = 0; i < spots.length; i++) {
+    const spot = spots[i]!;
+    if ((spot.x - x) ** 2 + (spot.y - y) ** 2 + (spot.z - z) ** 2 < reach * reach) return i;
   }
   return -1;
 };
-/** Bölgenin açık çiçekleri; tırmanılmayacak kadar yüksek olanlar dışında. */
-export const blooms = (W: World, zone: number) =>
-  W.flowers.filter((f) => f.zone === zone && W.open[f.sp] && FLOWERS[f.sp]!.key !== 'ivy');
+/** The open flowers of a zone, without ivy, which grows too high up the trunks. */
+export const blooms = (world: World, zone: number) =>
+  world.flowers.filter((flower) => flower.zone === zone && world.open[flower.sp] && FLOWERS[flower.sp]!.key !== 'ivy');

@@ -1,19 +1,17 @@
-// Halkalı uçuşlar: yön bulma uçuşu ve kovan devriyesi. Sunucu geçişi sayar, istemci halkaları çizer.
+// Flights through rings: orientation flight, patrol around the hive and race. The server counts the passes, the client draws the rings.
 import { HIVE, type World } from './world.ts';
 
-/** [x, y, z, yarıçap] */
+/** [x, y, z, radius] */
 export type Ring = [number, number, number, number];
-/** orient: kovan ağzına göre [yan, yukarı, ileri, yarıçap]. */
-const ORIENT: Ring[] = [
+
+/** Relative to the entrance of the hive: [sideways, up, forward, radius]. */
+const ORIENTATION_FLIGHT: Ring[] = [
   [0, 6, 52, 16],
   [68, 16, 84, 17],
   [0, 32, 128, 18],
   [-70, 12, 86, 17],
 ];
-/** patrol: ağacın çevresinde bir tur; halkaların ağız hizasından yüksekliği. */
-const LIFT = [6, 16, 22, 14, 4];
-const AROUND = 104;
-/** race: ağızdan yonca düzlüğüne uzanan slalom. */
+/** Slalom from the entrance to the clover field, in the same form. */
 const RACE: Ring[] = [
   [-60, -14, 130, 20],
   [70, -34, 240, 20],
@@ -22,16 +20,36 @@ const RACE: Ring[] = [
   [120, -44, 350, 20],
   [30, -18, 200, 20],
 ];
-export const RINGS: Record<string, number> = { orient: ORIENT.length, patrol: LIFT.length, race: RACE.length };
-export function ringAt(world: World, k: string, n: number): Ring {
-  const g = world.gate(0);
-  if (k === 'orient' || k === 'race') {
-    const L = k === 'race' ? RACE : ORIENT;
-    const o = L[Math.min(n, L.length - 1)]!;
-    const x = g[0] + o[0];
-    const z = g[2] + o[2];
-    return [x, Math.max(g[1] + o[1], world.height(x, z) + 18), z, o[3]];
-  }
-  const a = Math.PI / 2 + ((n + 1) / LIFT.length) * Math.PI * 2;
-  return [HIVE.x + Math.cos(a) * AROUND, g[1] + LIFT[n % LIFT.length]!, HIVE.z + Math.sin(a) * AROUND, 19];
+/** One round about the tree: height of each ring above the entrance. */
+const PATROL_HEIGHTS = [6, 16, 22, 14, 4];
+const PATROL_DISTANCE = 104;
+const PATROL_RING_RADIUS = 19;
+/** No ring of the other flights is lower than this above the ground. */
+const MIN_HEIGHT = 18;
+
+/** Number of rings of each flight. */
+export const RINGS: Record<string, number> = {
+  orient: ORIENTATION_FLIGHT.length,
+  patrol: PATROL_HEIGHTS.length,
+  race: RACE.length,
+};
+
+function patrolRing(entranceY: number, index: number): Ring {
+  const angle = Math.PI / 2 + ((index + 1) / PATROL_HEIGHTS.length) * Math.PI * 2;
+  return [
+    HIVE.x + Math.cos(angle) * PATROL_DISTANCE,
+    entranceY + PATROL_HEIGHTS[index % PATROL_HEIGHTS.length]!,
+    HIVE.z + Math.sin(angle) * PATROL_DISTANCE,
+    PATROL_RING_RADIUS,
+  ];
+}
+
+export function ringAt(world: World, flight: string, index: number): Ring {
+  const entrance = world.gate(0);
+  if (flight !== 'orient' && flight !== 'race') return patrolRing(entrance[1], index);
+  const rings = flight === 'race' ? RACE : ORIENTATION_FLIGHT;
+  const [sideways, up, forward, radius] = rings[Math.min(index, rings.length - 1)]!;
+  const x = entrance[0] + sideways;
+  const z = entrance[2] + forward;
+  return [x, Math.max(entrance[1] + up, world.height(x, z) + MIN_HEIGHT), z, radius];
 }

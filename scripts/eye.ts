@@ -1,80 +1,78 @@
-// Serbest kamera: dünyanın istenen yerinden ekran görüntüsü alır (arayüz gizli). Cisim ve malzeme incelemesi için.
-// node scripts/eye.ts sayfa sütun "ad|x,y,z|hx,hy,hz" ...   y '+12' yazılırsa araziden yükseklik. Ortam: Q, W, H, SEASON, DAY, WEATHER (0..1 yağmur)
-
+// A free camera: takes pictures from any place in the world, without the display, to check shapes and materials.
+// node scripts/eye.ts <sheet> <columns> "<name>|<x,y,z of the camera>|<x,y,z of the target>" …
+//   A y such as '+12' is a height above the ground.
+// Environment: W, H (size), Q (quality), SEASON (0..4), DAY (0..1)
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { collectErrors, launch } from './browser.ts';
 import { offsetFor, stage } from './stage.ts';
+import { exitAfter } from './timeout.ts';
 
-const [, , page = 'eye', cols = '3', ...views] = process.argv;
+/** Runs in the page: holds the camera at a place and draws enough frames for the scene to settle. */
+async function lookFrom([from, to]: [string, string]) {
+  const { game } = window as any;
+  const readPoint = (text: string): [number, number, number] => {
+    const [xText, yText, zText] = text.split(',') as [string, string, string];
+    const x = Number(xText);
+    const z = Number(zText);
+    const y = yText.startsWith('+') ? game.world.height(x, z) + Number(yText.slice(1)) : Number(yText);
+    return [x, y, z];
+  };
+  const [x, y, z] = readPoint(from);
+  const [targetX, targetY, targetZ] = readPoint(to);
+  const distance = Math.hypot(targetX - x, targetY - y, targetZ - z);
+  const lens = game.cam.cam;
+  game.cam.update = () => {
+    lens.pos.set(x, y, z);
+    lens.fwd.set((targetX - x) / distance, (targetY - y) / distance, (targetZ - z) / distance);
+    lens.up.set(0, 1, 0);
+    lens.fov = 0.8;
+    lens.near = 0.08;
+    lens.focus = distance;
+  };
+  // The details of the world follow the player, so the player is at the camera while a frame is drawn.
+  const player = game.pred.view;
+  for (let frame = 0; frame < 14; frame++) {
+    const real = [player.x, player.y, player.z];
+    player.x = x;
+    player.y = y;
+    player.z = z;
+    game.pred.ready = false;
+    game.frame(0.033);
+    player.x = real[0];
+    player.y = real[1];
+    player.z = real[2];
+    await new Promise((resolve) => setTimeout(resolve, 8));
+  }
+}
+
+const [, , sheetName = 'eye', columns = '3', ...views] = process.argv;
+const season = Number(process.env.SEASON ?? 1.3);
+const day = Number(process.env.DAY ?? 0.42);
 mkdirSync('.shots', { recursive: true });
-setTimeout(() => {
-  console.log('SÜRE AŞILDI');
-  process.exit(2);
-}, 80000).unref();
-const [S, b] = await Promise.all([
-  stage({ TIME_OFFSET: String(offsetFor(Number(process.env.SEASON ?? 1.3), Number(process.env.DAY ?? 0.42))) }),
-  launch(),
-]);
+exitAfter(80_000);
+const [game, browser] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor(season, day)) }), launch()]);
 const names: string[] = [];
 try {
-  const p = await b.newPage({
-    viewport: { width: Number(process.env.W ?? 900), height: Number(process.env.H ?? 560) },
-  });
-  const errs = collectErrors(p);
-  await p.goto(`${S.url}/?auto=Deneme&manual&q=${process.env.Q ?? 'high'}`);
-  await p.waitForFunction('window.ready===true&&game.joined&&game.net.self', undefined, { timeout: 30000 });
-  await p.addStyleTag({ content: 'body>*:not(#c){visibility:hidden!important}' });
-  for (const v of views) {
-    const [name, a, t] = v.split('|') as [string, string, string];
+  const viewport = { width: Number(process.env.W ?? 900), height: Number(process.env.H ?? 560) };
+  const page = await browser.newPage({ viewport });
+  const errors = collectErrors(page);
+  await page.goto(`${game.url}/?auto=Test&manual&q=${process.env.Q ?? 'high'}`);
+  await page.waitForFunction('window.ready===true&&game.joined&&game.net.self', undefined, { timeout: 30000 });
+  await page.addStyleTag({ content: 'body>*:not(#c){visibility:hidden!important}' });
+  for (const view of views) {
+    const [name, from, to] = view.split('|') as [string, string, string];
     names.push(name);
-    await p.evaluate(
-      async ([a, t]) => {
-        const G = (window as any).game;
-        const W = G.world;
-        const rd = (s: string) => {
-          const q = s!.split(',');
-          const x = +q[0]!;
-          const z = +q[2]!;
-          return [x, q[1]!.startsWith('+') ? W.height(x, z) + +q[1]!.slice(1) : +q[1]!, z];
-        };
-        const P = rd(a!);
-        const T = rd(t!);
-        const l = Math.hypot(T[0]! - P[0]!, T[1]! - P[1]!, T[2]! - P[2]!);
-        const c = G.cam.cam;
-        G.cam.update = () => {
-          c.pos.set(P[0], P[1], P[2]);
-          c.fwd.set((T[0]! - P[0]!) / l, (T[1]! - P[1]!) / l, (T[2]! - P[2]!) / l);
-          c.up.set(0, 1, 0);
-          c.fov = 0.8;
-          c.near = 0.08;
-          c.focus = l;
-        };
-        const real = G.pred.view;
-        for (let i = 0; i < 14; i++) {
-          const k = [real.x, real.y, real.z];
-          real.x = P[0];
-          real.y = P[1];
-          real.z = P[2];
-          G.pred.ready = false;
-          G.frame(0.033);
-          real.x = k[0];
-          real.y = k[1];
-          real.z = k[2];
-          await new Promise((r) => setTimeout(r, 8));
-        }
-      },
-      [a, t],
-    );
-    await p.screenshot({ path: `.shots/${name}.png` });
+    await page.evaluate(lookFrom, [from, to] as [string, string]);
+    await page.screenshot({ path: `.shots/${name}.png` });
   }
-  if (errs.length) console.log('KONSOL', [...new Set(errs)].slice(0, 5).join('\n'));
-} catch (e) {
-  console.log(String((e as Error).message).slice(0, 2000));
+  if (errors.length) console.log('console:', [...new Set(errors)].slice(0, 5).join('\n'));
+} catch (error) {
+  console.log(String((error as Error).message).slice(0, 2000));
   process.exitCode = 1;
 } finally {
-  await b.close();
-  await S.close();
+  await browser.close();
+  await game.close();
 }
-spawnSync('node', ['scripts/sheet.ts', page, cols, ...names], { stdio: 'inherit' });
+spawnSync('node', ['scripts/sheet.ts', sheetName, columns, ...names], { stdio: 'inherit' });
 process.exit();

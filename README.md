@@ -72,7 +72,8 @@ client/src/
   bee/     anatomy, skeleton, inverse kinematics, animation, hair, wings
   world/   terrain, grass, flowers, hive, water, animals, weather
   game/    camera, input, prediction, task guidance
-  ui/      menu, HUD, settings, texts in Turkish and English
+  ui/      menu, HUD, settings
+  i18n/    all texts: English is the source, Turkish the second language
   guide/   the game guide, filled from the game's own data at build time
 shared/    rules, movement, protocol and world, used by both sides
 server/    simulation, colony, combat, tasks, bots, storage
@@ -82,7 +83,7 @@ tests/     unit, browser, load, image comparison and long-run simulation
 ## Tests
 
 ```sh
-npm run typecheck
+npm run check       # formatter, linter and types
 npm test            # unit tests
 npm run e2e         # the complete game in a real browser
 npm run load        # 80 simulated players

@@ -1,11 +1,12 @@
-// Görev ve dinlenme sayıları: sunucu bunlarla oynatır, oyun rehberi bunları yazar.
-/** 1 sakin, 2 riskli, 3 ölümcül. */
+// Numbers of the tasks and of resting: the server plays by them, the guide prints them.
+
+/** 1 calm, 2 risky, 3 deadly. */
 export type Risk = 1 | 2 | 3;
-/** Biten görevin ödülü: enerji ve can. Aç kalan oyuncu iş yaparak da toparlanır. */
+/** Reward for a finished task. It gives energy and health, so that a starving player recovers by working. */
 export const REWARD = { energy: 10, hp: 6, xp: 4 } as const;
-/** Tehlikeye göre ödül: riskli iş daha çok kazandırır. */
+/** Reward by risk: risky work pays more. */
 export const REWARDS = { 1: REWARD, 2: { energy: 15, hp: 10, xp: 9 }, 3: { energy: 25, hp: 16, xp: 18 } } as const;
-/** Yazılmayan görev sakindir. */
+/** Tasks that are not listed are calm. */
 export const DUTY_RISK: Record<string, Risk> = {
   mantis: 3,
   lizard: 3,
@@ -20,9 +21,9 @@ export const DUTY_RISK: Record<string, Risk> = {
   loot: 3,
   water: 2,
 };
-/** Dinlenerek ve su içerek varılabilen enerji. Tok karnına değil, eve ya da çiçeğe yetecek kadar. */
-export const REST = 45,
-  SIP = 60;
+/** Energy that resting and drinking water can restore: enough to reach home or a flower, not enough to be full. */
+export const REST = 45;
+export const SIP = 60;
 
 // ---- timed work ----
 /** Seconds one unit of timed work takes at skill 1. A unit needs its own key press. */

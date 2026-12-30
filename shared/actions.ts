@@ -1,4 +1,4 @@
-// Ağ üzerinden taşınan hareket ve eylem kodları. Animasyonlar bunlardan istemcide üretilir.
+// Codes of movement modes and actions as they travel over the network. The client derives the animations from them.
 export const Mode = {
   fly: 0,
   walk: 1,
@@ -7,9 +7,11 @@ export const Mode = {
   dead: 4,
   cell: 5,
   cling: 6,
-  /** hız alanları dansı taşır: vx açı, vy evre (sn), vz sallanma süresi */ dance: 7,
+  /** The velocity fields carry the dance: vx is the angle, vy the elapsed time (s), vz the length of the run (s). */
+  dance: 7,
 } as const;
 export type Mode = (typeof Mode)[keyof typeof Mode];
+
 export const Act = {
   none: 0,
   drink: 1,
@@ -36,8 +38,10 @@ export const Act = {
   lay: 22,
 } as const;
 export type Act = (typeof Act)[keyof typeof Act];
+/** Name of each action, by its number. */
 export const ACT_NAMES = Object.keys(Act) as (keyof typeof Act)[];
-/** Bağlama göre "Kullan" (E) eylemleri. Sunucu seçer, istemci metnini gösterir. */
+
+/** What the use key (E) does in the current situation. The server chooses it, the client shows its text. */
 export const Hint = {
   none: 0,
   land: 1,
@@ -68,10 +72,14 @@ export const Hint = {
   cap: 26,
   emerge: 27,
   drinkSap: 28,
-  /** çiy yalayıp dinlenme: enerji bitince her yüzeyde */ rest: 29,
-  /** çam balı */ dew: 30,
-  /** çöpü yüklenme */ take: 31,
-  /** eşek arısı: petekten bal çalma */ loot: 32,
+  /** Licking dew and resting: possible on every surface when the energy runs out. */
+  rest: 29,
+  /** Honeydew on a pine. */
+  dew: 30,
+  /** Picking up litter. */
+  take: 31,
+  /** Hornet: stealing honey from the comb. */
+  loot: 32,
 } as const;
 export type Hint = (typeof Hint)[keyof typeof Hint];
 /** Name of each hint, by its number. */
