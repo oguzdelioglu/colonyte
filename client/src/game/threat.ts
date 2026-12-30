@@ -1,10 +1,13 @@
-// Tehlike sezgisi: çevredeki düşmanları ve avları bulur, hangisinin oyuncunun peşinde olduğunu ve ne zaman vuracağını izler.
-// Göstergeler, kaçınma uyarısı ve saldırı yardımı buradan beslenir.
+// Sense of danger: finds enemies and prey around the player, who of them is after the player and when it will strike.
+// The markers, the warning to dodge and the attack aid use this.
 
 import { Mode } from '../../../shared/actions.ts';
 import { Kind } from '../../../shared/constants.ts';
 import { EntFlag } from '../../../shared/protocol.ts';
 import { WILD, type WildKey } from '../../../shared/wild.ts';
+import type { Web } from '../../../shared/world.ts';
+import type { ServerMessages } from '../net/messages.ts';
+import type { MovingSample, Remote } from '../net/net.ts';
 import type { GameClient } from './game.ts';
 
 export type ThreatKind = 'hornet' | 'spider' | 'frog' | 'bird' | 'web' | 'bee' | 'queen' | WildKey;
@@ -13,24 +16,30 @@ export interface Threat {
   kind: ThreatKind;
   x: number;
   y: number;
-  z: number /** uzaklık */;
-  d: number /** oyuncunun peşinde */;
-  hot: boolean /** can 0..1, bilinmiyorsa -1 */;
+  z: number;
+  /** Distance. */
+  d: number;
+  /** It is after the player. */
+  hot: boolean;
+  /** Health 0..1, or -1 when it is unknown. */
   hp: number;
   name: string;
-  bot: boolean /** yakalanabilir av ya da sokulabilir düşman */;
-  prey: boolean /** zararsız av */;
+  bot: boolean;
+  /** Can be caught or stung. */
+  prey: boolean;
+  /** Harmless prey. */
   meek: boolean;
 }
-/** Vuruş uyarısı: süre dolunca saldırı iner. */
+/** Warning before a blow: it lands when `t` reaches `s` seconds. */
 export interface Aim {
   id: number;
   kind: ThreatKind;
   t: number;
   s: number;
 }
-/** Gösterilecek en büyük uzaklık. Gizlenenler (yengeç örümceği, tırtıl, karınca) ancak yakından seçilir. */
-const SEE: Record<ThreatKind, number> = {
+
+/** Largest distance at which something is shown. Hidden animals (crab spider, grub, ant) are seen only from near. */
+const SIGHT: Record<ThreatKind, number> = {
   hornet: 420,
   spider: 60,
   frog: 150,
@@ -46,6 +55,11 @@ const SEE: Record<ThreatKind, number> = {
   moth: 60,
   grub: 45,
 };
+/** The animals of the task are seen from at least this far. */
+const QUARRY_SIGHT = 170;
+/** With bee vision or as a scout, animals are seen from further away. */
+const KEEN_SIGHT = { least: 90, factor: 1.4 } as const;
+
 export const KIND_OF: Record<number, ThreatKind> = {
   [Kind.hornet]: 'hornet',
   [Kind.spider]: 'spider',
@@ -59,8 +73,11 @@ export const KIND_OF: Record<number, ThreatKind> = {
   [Kind.ant]: 'ant',
   [Kind.grub]: 'grub',
 };
-const MEEK = new Set<ThreatKind>(['moth', 'grub']);
-/** Görevin aradığı türler. */
+const MEEK_KINDS = new Set<ThreatKind>(['moth', 'grub']);
+/** What can get into the hive. */
+const INTRUDERS = new Set<ThreatKind>(['hornet', 'bee', 'moth', 'ant']);
+
+/** Kinds that a task is looking for. */
 export const QUARRY: Record<string, ThreatKind[]> = {
   crab: ['crab'],
   mantis: ['mantis'],
@@ -72,141 +89,214 @@ export const QUARRY: Record<string, ThreatKind[]> = {
   dodge: ['mantis', 'lizard', 'dragonfly'],
   defend: ['hornet'],
 };
+
+/** Messages about an attacker, and for how many seconds it counts as being after the player. */
+const HOT_SECONDS = { hunt: 6, chase: 2.6, frog: 4, bird: 5, hurt: 4, stalk: 5, aim: 3.5 } as const;
+/** The warning stays a little longer than the blow takes. */
+const AIM_GRACE_SECONDS = 0.25;
+const MAX_HEALTH_LEVEL = 250;
+/** A hornet sees only the nearest bees. */
+const MAX_BEES_FOR_HORNET = 5;
+
+/** What the player perceives in this frame. */
+interface Senses {
+  isBee: boolean;
+  isInside: boolean;
+  isKeen: boolean;
+  quarry: ThreatKind[];
+}
+
 export class Threats {
-  list: Threat[] = []; /** en yakın ve en tehlikeli; ekran kenarındaki ışık buna bakar */
-  worst: Threat | null = null; /** şu an oyuncuya nişan alan saldırı */
+  /** Everything in sight, the nearest first. */
+  list: Threat[] = [];
+  /** The nearest and most dangerous one: the light at the edge of the screen follows it. */
+  worst: Threat | null = null;
+  /** The attack that is aimed at the player right now. */
   aim: Aim | null = null;
-  private hot = new Map<number, number>();
-  private g: GameClient;
+  private readonly game: GameClient;
+  /** Until when somebody is after the player, by id. */
+  private readonly hotUntil = new Map<number, number>();
+  private readonly senses: Senses = { isBee: true, isInside: false, isKeen: false, quarry: [] };
   private time = 0;
-  constructor(g: GameClient) {
-    this.g = g;
-    const N = g.net;
-    const on = (k: string, sec: number) =>
-      N.listen(k, (m) => {
-        if (m.id) this.hot.set(m.id, this.time + sec);
+
+  constructor(game: GameClient) {
+    this.game = game;
+    this.listen();
+  }
+
+  private listen() {
+    const { net } = this.game;
+    for (const name of Object.keys(HOT_SECONDS) as (keyof typeof HOT_SECONDS)[]) {
+      net.listen(name, (message: { id?: number }) => {
+        if (message.id) this.hotUntil.set(message.id, this.time + HOT_SECONDS[name]);
       });
-    on('hunt', 6);
-    on('chase', 2.6);
-    on('frog', 4);
-    on('bird', 5);
-    on('hurt', 4);
-    on('stalk', 5);
-    on('aim', 3.5);
-    N.listen('aim', (m) => {
-      this.aim = {
-        id: m.id,
-        kind: KIND_OF[m.k] ?? 'hornet',
-        t: 0,
-        s: Math.max(0.2, m.s - Math.min(0.12, N.rtt / 2000)),
-      };
-    });
-    const end = (m: { id?: number }) => {
-      if (!m.id || m.id === this.aim?.id) this.aim = null;
+    }
+    net.listen('aim', (message) => this.startAim(message));
+    const endAim = (message: { id?: number }) => {
+      if (!message.id || message.id === this.aim?.id) this.aim = null;
     };
-    N.listen('unaim', end);
-    N.listen('dodge', end);
-    N.listen('hurt', end);
-    N.listen('welcome', () => {
-      this.hot.clear();
+    net.listen('unaim', endAim);
+    net.listen('dodge', endAim);
+    net.listen('hurt', endAim);
+    net.listen('welcome', () => {
+      this.hotUntil.clear();
       this.list = [];
-      this.worst = this.aim = null;
+      this.worst = null;
+      this.aim = null;
     });
   }
+
+  private startAim({ id, k, s }: ServerMessages['aim']) {
+    const travelSeconds = Math.min(0.12, this.game.net.rtt / 2000);
+    this.aim = { id, kind: KIND_OF[k] ?? 'hornet', t: 0, s: Math.max(0.2, s - travelSeconds) };
+  }
+
   update(dt: number) {
     this.time += dt;
-    if (this.aim && (this.aim.t += dt) > this.aim.s + 0.25) this.aim = null;
-    const { g } = this;
-    const s = g.self;
-    const L: Threat[] = (this.list = []);
+    this.stepAim(dt);
+    const { game } = this;
+    const { self } = game;
+    this.list = [];
     this.worst = null;
-    if (!s || s.mode === Mode.dead) {
+    if (!self || self.mode === Mode.dead) {
       this.aim = null;
       return;
     }
-    const v = g.pred.view;
-    const bee = s.kind !== Kind.hornet;
-    const inside = g.world.inHive(v.x, v.y, v.z) > 0.5;
-    const want = QUARRY[g.guide.duty?.k ?? ''] ?? [];
-    const keen = g.vision > 0.5 || g.has('scout');
-    for (const [id, o] of g.net.remotes) {
-      const k = o.net.kind;
-      const kind: ThreatKind | null =
-        k === Kind.hornet ? (bee ? 'hornet' : null) : k === Kind.bee ? (bee ? null : 'bee') : (KIND_OF[k] ?? null);
-      if (!kind) continue;
-      if (kind === 'grub' && bee && !want.includes('grub')) continue;
-      const p = g.seen(id);
-      if (!p || p.mode === Mode.dead || p.mode === Mode.cell || (k === Kind.hornet && p.mode === Mode.down)) continue;
-      const up = WILD[k]?.head ?? 0;
-      const x = p.x + p.nx * up;
-      const y = p.y + p.ny * up;
-      const z = p.z + p.nz * up;
-      const d = Math.hypot(x - v.x, y - v.y, z - v.z);
-      const hot = (this.hot.get(id) ?? 0) > this.time;
-      const see = want.includes(kind)
-        ? Math.max(170, SEE[kind])
-        : keen && k >= Kind.crab
-          ? Math.max(90, SEE[kind] * 1.4)
-          : SEE[kind];
-      if (d > see && !hot) continue;
-      if (
-        kind === 'bee' &&
-        (o.net.flags & EntFlag.friend || p.mode === Mode.held || g.world.inHive(p.x, p.y, p.z) > 0.5)
-      )
-        continue;
-      if (inside && kind !== 'hornet' && kind !== 'bee' && kind !== 'moth' && kind !== 'ant') continue;
-      if (!inside && kind === 'moth') continue;
-      L.push({
-        id,
-        kind,
-        x,
-        y,
-        z,
-        d,
-        hot,
-        hp: k <= Kind.hornet || k === Kind.spider || k >= Kind.crab ? o.net.hp / 250 : -1,
-        name: o.net.name,
-        bot: !!(o.net.flags & EntFlag.bot),
-        prey: k !== Kind.frog && k !== Kind.bird,
-        meek: MEEK.has(kind),
-      });
-    }
-    if (!inside && bee)
-      g.world.webs.forEach((w, i) => {
-        if (!g.scene.critters.webOn[i]) return;
-        const d = Math.hypot(w.x - v.x, w.y - v.y, w.z - v.z);
-        if (d < SEE.web && !L.some((q) => q.kind === 'spider' && Math.hypot(q.x - w.x, q.z - w.z) < w.r + 3))
-          L.push({
-            id: -1 - i,
-            kind: 'web',
-            x: w.x,
-            y: w.y,
-            z: w.z,
-            d,
-            hot: false,
-            hp: -1,
-            name: '',
-            bot: true,
-            prey: false,
-            meek: false,
-          });
-      });
-    L.sort((a, b) => a.d - b.d);
-    if (!bee) for (let i = L.length - 1; i > 4; i--) if (L[i]!.kind === 'bee') L.splice(i, 1);
-    let bs = 0;
-    for (const q of L) {
-      if (q.kind === 'bee' || q.kind === 'web' || q.meek) continue;
-      const near =
-        1 - q.d / (q.hot ? 420 : q.kind === 'hornet' ? 130 : q.kind === 'ant' || q.kind === 'crab' ? 24 : 80);
-      const k = Math.max(0, near) * (q.hot ? 1 : 0.55);
-      if (k > bs) {
-        bs = k;
-        this.worst = q;
+    const { x, y, z } = game.pred.view;
+    const { senses } = this;
+    senses.isBee = self.kind !== Kind.hornet;
+    senses.isInside = game.world.inHive(x, y, z) > 0.5;
+    senses.isKeen = game.vision > 0.5 || game.has('scout');
+    senses.quarry = QUARRY[game.guide.duty?.k ?? ''] ?? [];
+    for (const [id, remote] of game.net.remotes) this.addAnimal(id, remote);
+    if (!senses.isInside && senses.isBee) this.addWebs();
+    this.list.sort((a, b) => a.d - b.d);
+    if (!senses.isBee) this.keepNearestBees();
+    this.findWorst();
+  }
+
+  private stepAim(dt: number) {
+    const { aim } = this;
+    if (!aim) return;
+    aim.t += dt;
+    if (aim.t > aim.s + AIM_GRACE_SECONDS) this.aim = null;
+  }
+
+  private addAnimal(id: number, { net }: Remote) {
+    const { senses } = this;
+    const kind = threatKind(net.kind, senses.isBee);
+    if (!kind) return;
+    if (kind === 'grub' && senses.isBee && !senses.quarry.includes('grub')) return;
+    const place = this.game.seen(id);
+    if (!place || isOutOfPlay(net.kind, place.mode)) return;
+    const headHeight = WILD[net.kind]?.head ?? 0;
+    const x = place.x + place.nx * headHeight;
+    const y = place.y + place.ny * headHeight;
+    const z = place.z + place.nz * headHeight;
+    const { view } = this.game.pred;
+    const distance = Math.hypot(x - view.x, y - view.y, z - view.z);
+    const isHot = (this.hotUntil.get(id) ?? 0) > this.time;
+    if (distance > sightOf(kind, net.kind, senses) && !isHot) return;
+    if (kind === 'bee' && this.isSafeBee(net.flags, place)) return;
+    if (senses.isInside && !INTRUDERS.has(kind)) return;
+    if (!senses.isInside && kind === 'moth') return;
+    const hasHealth = net.kind <= Kind.hornet || net.kind === Kind.spider || net.kind >= Kind.crab;
+    this.list.push({
+      id,
+      kind,
+      x,
+      y,
+      z,
+      d: distance,
+      hot: isHot,
+      hp: hasHealth ? net.hp / MAX_HEALTH_LEVEL : -1,
+      name: net.name,
+      bot: !!(net.flags & EntFlag.bot),
+      prey: net.kind !== Kind.frog && net.kind !== Kind.bird,
+      meek: MEEK_KINDS.has(kind),
+    });
+  }
+
+  /** A hornet cannot hunt its friends, bees that are held already, or bees in the hive. */
+  private isSafeBee(flags: number, place: MovingSample) {
+    if (flags & EntFlag.friend || place.mode === Mode.held) return true;
+    return this.game.world.inHive(place.x, place.y, place.z) > 0.5;
+  }
+
+  private addWebs() {
+    const { webs } = this.game.world;
+    for (let index = 0; index < webs.length; index++) this.addWeb(webs[index]!, index);
+  }
+
+  /** A web is shown on its own only when its spider is not in sight. */
+  private addWeb(web: Web, index: number) {
+    const { game, list } = this;
+    if (!game.scene.critters.webOn[index]) return;
+    const { view } = game.pred;
+    const distance = Math.hypot(web.x - view.x, web.y - view.y, web.z - view.z);
+    if (!(distance < SIGHT.web)) return;
+    const hasSpider = list.some((q) => q.kind === 'spider' && Math.hypot(q.x - web.x, q.z - web.z) < web.r + 3);
+    if (hasSpider) return;
+    list.push({
+      id: -1 - index,
+      kind: 'web',
+      x: web.x,
+      y: web.y,
+      z: web.z,
+      d: distance,
+      hot: false,
+      hp: -1,
+      name: '',
+      bot: true,
+      prey: false,
+      meek: false,
+    });
+  }
+
+  private keepNearestBees() {
+    const { list } = this;
+    for (let i = list.length - 1; i >= MAX_BEES_FOR_HORNET; i--) if (list[i]!.kind === 'bee') list.splice(i, 1);
+  }
+
+  private findWorst() {
+    let highest = 0;
+    for (const threat of this.list) {
+      if (threat.kind === 'bee' || threat.kind === 'web' || threat.meek) continue;
+      const nearness = 1 - threat.d / alarmDistance(threat);
+      const danger = Math.max(0, nearness) * (threat.hot ? 1 : 0.55);
+      if (danger > highest) {
+        highest = danger;
+        this.worst = threat;
       }
     }
   }
-  /** Peşindeki en yakın düşman. */
+
+  /** The nearest enemy that is after the player. */
   get hunter() {
-    return this.list.find((q) => q.hot && q.kind !== 'web' && !q.meek) ?? null;
+    return this.list.find((threat) => threat.hot && threat.kind !== 'web' && !threat.meek) ?? null;
   }
+}
+
+/** Bees fear hornets, hornets hunt bees. The rest of the meadow is a threat to both. */
+function threatKind(entityKind: number, isBee: boolean): ThreatKind | null {
+  if (entityKind === Kind.hornet) return isBee ? 'hornet' : null;
+  if (entityKind === Kind.bee) return isBee ? null : 'bee';
+  return KIND_OF[entityKind] ?? null;
+}
+
+const isOutOfPlay = (entityKind: number, mode: number) =>
+  mode === Mode.dead || mode === Mode.cell || (entityKind === Kind.hornet && mode === Mode.down);
+
+function sightOf(kind: ThreatKind, entityKind: number, senses: Senses): number {
+  const sight = SIGHT[kind];
+  if (senses.quarry.includes(kind)) return Math.max(QUARRY_SIGHT, sight);
+  if (senses.isKeen && entityKind >= Kind.crab) return Math.max(KEEN_SIGHT.least, sight * KEEN_SIGHT.factor);
+  return sight;
+}
+
+/** From this distance on a threat begins to show at the edge of the screen. */
+function alarmDistance(threat: Threat): number {
+  if (threat.hot) return 420;
+  if (threat.kind === 'hornet') return 130;
+  return threat.kind === 'ant' || threat.kind === 'crab' ? 24 : 80;
 }

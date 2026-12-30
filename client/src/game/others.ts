@@ -1,0 +1,379 @@
+// The other bees, hornets and animals: smooth movement between the snapshots, wounds, and the glow of enemies.
+
+import { Act, Mode } from '../../../shared/actions.ts';
+import { Kind, MOVE } from '../../../shared/constants.ts';
+import type { Body } from '../../../shared/move.ts';
+import { EntFlag, unpackLook } from '../../../shared/protocol.ts';
+import { Hit, Surf } from '../../../shared/world.ts';
+import type { AnimInput } from '../bee/animator.ts';
+import type { Actor } from '../bee/crew.ts';
+import { clamp, damp, smooth } from '../engine/math.ts';
+import type { MovingSample, Remote } from '../net/net.ts';
+import { sampleAt } from '../net/net.ts';
+import { newMovingSample } from '../net/samples.ts';
+import { CRUMB } from '../world/critters.ts';
+import { Kick } from '../world/effects.ts';
+import type { GameClient } from './game.ts';
+import { Tone } from './guide-steps.ts';
+import {
+  FlowerSway,
+  isAnimal,
+  modelOf,
+  NOT_LANDING,
+  relativeSize,
+  setLook,
+  setPose,
+  setTimeToLanding,
+} from './pose.ts';
+
+export interface OtherBody {
+  readonly id: number;
+  readonly kind: number;
+  /** Null for animals: the critters animate them. */
+  readonly actor: Actor | null;
+  /** As drawn in this frame. */
+  readonly state: MovingSample;
+  readonly sway: FlowerSway;
+  /** How far the drawn state lies behind the newest snapshot (s). */
+  delay: number;
+  act: number;
+  /** Seconds since the action began. */
+  actSeconds: number;
+  /** Last known health. */
+  hp?: number;
+  /** It was hit and lights up, 0..1. */
+  flash: number;
+  /** Thrown by a blow. */
+  kick: Kick | null;
+  /** Time of the last blow. */
+  hitAt: number;
+}
+
+const START_DELAY_SECONDS = 0.12;
+const LONG_AGO = -9;
+/** A blow of the player has already shown its effects: the loss of health that follows is not shown again. */
+const SECONDS_BETWEEN_HITS = 0.35;
+/** Smaller losses of health are not shown as a blow. */
+const VISIBLE_DAMAGE = 6;
+/** Bees further away get no exact feet, landing and flower. */
+const DETAIL_RANGE = 90;
+const LANDED_DISTANCE = 1.4;
+/** A frog snaps only at what is closer than this. */
+const FROG_RANGE = 20;
+const CARGO_RANGE = 60;
+
+/** Distance along the axes, cheaper than the true one. */
+export const axisDistance = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) =>
+  Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z);
+
+const hit = new Hit();
+
+export class Others {
+  private readonly game: GameClient;
+  private readonly bodies = new Map<number, OtherBody>();
+  /** Animals of this frame. */
+  private readonly animals: OtherBody[] = [];
+  private frogPrey: { x: number; y: number; z: number } | null = null;
+  private frogPreyDistance = 0;
+
+  constructor(game: GameClient) {
+    this.game = game;
+  }
+
+  get size() {
+    return this.bodies.size;
+  }
+  get(id: number) {
+    return this.bodies.get(id);
+  }
+  all() {
+    return this.bodies.values();
+  }
+  entries() {
+    return this.bodies.entries();
+  }
+  clear() {
+    this.bodies.clear();
+  }
+
+  /** Forgets those that are out of sight. */
+  forgetGone() {
+    const { remotes } = this.game.net;
+    for (const id of this.bodies.keys()) if (!remotes.has(id)) this.bodies.delete(id);
+  }
+
+  /** Moves everybody to the state of this frame. Bees are handed to the crew, animals wait for `addAnimals`. */
+  update(dt: number) {
+    const { net } = this.game;
+    const time = net.serverT();
+    this.animals.length = 0;
+    for (const [id, remote] of net.remotes) {
+      if (isAnimal(remote.net.kind)) this.updateAnimal(id, remote, time, dt);
+      else this.updateBee(id, remote, time, dt);
+    }
+  }
+
+  private newBody(id: number, kind: number, actor: Actor | null): OtherBody {
+    const body: OtherBody = {
+      id,
+      kind,
+      actor,
+      state: newMovingSample(),
+      sway: new FlowerSway(),
+      delay: START_DELAY_SECONDS,
+      act: 0,
+      actSeconds: 0,
+      flash: 0,
+      kick: null,
+      hitAt: LONG_AGO,
+    };
+    this.bodies.set(id, body);
+    return body;
+  }
+
+  private wasJustHit(body: OtherBody) {
+    return !(this.game.time - body.hitAt > SECONDS_BETWEEN_HITS);
+  }
+
+  // ---- bees, hornets and queens ----
+
+  private updateBee(id: number, remote: Remote, time: number, dt: number) {
+    const { crew, world, pred, impacts, time: gameTime, ground } = this.game;
+    const { kind, act, look, hp } = remote.net;
+    let body = this.bodies.get(id);
+    if (!body || body.kind !== kind) body = this.newBody(id, kind, crew.actor(modelOf(kind), id));
+    // the more irregular the snapshots, the longer the delay
+    body.delay += (clamp(remote.gap * 1.3 + 0.04, 0.1, 0.4) - body.delay) * damp(1.5, dt);
+    if (!sampleAt(remote.buf, time - body.delay, body.state)) return;
+    const { state } = body;
+    const actor = body.actor!;
+    const { input } = actor;
+    setPose(input, state);
+    input.act = act;
+    input.actT = Math.max(0, time - body.delay - remote.actT);
+    setLook(input, look);
+    const inside = Math.max(world.inHive(state.x, state.y, state.z), world.inNest(state.x, state.y, state.z));
+    input.inside = inside > 0.5 ? 1 : 0;
+    const isNear = axisDistance(state, pred.view) < DETAIL_RANGE;
+    if (isNear) setTimeToLanding(input, world, (MOVE[kind] ?? MOVE[0]!).stand);
+    else input.ttc = NOT_LANDING;
+    const flower = isNear && state.mode === Mode.walk ? this.flowerBelow(state) : -1;
+    body.sway.apply(input, this.game.scene, gameTime, flower, dt);
+    this.showBlow(body, hp, isNear, dt);
+    this.showWounds(body, hp, input, dt);
+    this.setGlow(body, input);
+    crew.add(actor, impacts.animationTime(dt, id), gameTime, isNear ? ground : null);
+  }
+
+  private flowerBelow(state: MovingSample) {
+    this.game.world.nearest(state.x, state.y, state.z, hit);
+    return hit.tag === Surf.flower && hit.d < LANDED_DISTANCE ? hit.ref : -1;
+  }
+
+  /** A sudden loss of health: the body lights up and is thrown in a random direction. */
+  private showBlow(body: OtherBody, hp: number, isNear: boolean, dt: number) {
+    const lastHp = body.hp ?? hp;
+    body.hp = hp;
+    body.flash *= Math.exp(-8 * dt);
+    if (!isNear || !(hp < lastHp - VISIBLE_DAMAGE) || this.wasJustHit(body)) return;
+    const { effects } = this.game;
+    const { state, kind } = body;
+    const size = relativeSize(kind);
+    body.hitAt = this.game.time;
+    body.flash = 0.9;
+    const x = Math.random() - 0.5;
+    const z = Math.random() - 0.5;
+    body.kick ??= new Kick();
+    body.kick.push(x, 0.6, z, 8);
+    effects.burst(kind === Kind.hornet ? 'hit' : 'bite', state.x, state.y + 0.1, state.z, x, 0.7, z, 0.7, size);
+    if (hp === 0) effects.burst('fall', state.x, state.y, state.z, 0, 1, 0, 1, size);
+  }
+
+  private showWounds({ kick, flash, state }: OtherBody, hp: number, input: AnimInput, dt: number) {
+    if (kick) {
+      kick.step(dt);
+      input.sx += kick.x;
+      input.sy += kick.y;
+      input.sz += kick.z;
+    }
+    input.hurt = flash;
+    if (hp > 0) input.wound = clamp((170 - hp) / 155);
+    else input.wound = state.mode === Mode.down ? 0.8 : 0.5;
+  }
+
+  /** The bee of the task glows in the colour of honey, an enemy glows red. */
+  private setGlow({ id, kind }: OtherBody, input: AnimInput) {
+    const { guide, threats, time } = this.game;
+    const { step } = guide;
+    input.rim = 0;
+    if (step?.who === id) {
+      input.rim = 0.75 + 0.35 * Math.sin(time * 4.2);
+      input.rimK = step.tone === Tone.urgent && kind === Kind.hornet ? 0 : 1;
+      return;
+    }
+    const enemy = threats.list.find((threat) => threat.id === id && threat.kind === 'hornet');
+    if (!enemy) return;
+    const strength = enemy.hot ? 0.8 + 0.4 * Math.sin(time * 9) : 0.5;
+    input.rim = strength * smooth(200, 60, enemy.d) * (0.3 + 0.7 * smooth(3, 30, enemy.d));
+    input.rimK = 0;
+  }
+
+  // ---- animals ----
+
+  private updateAnimal(id: number, remote: Remote, time: number, dt: number) {
+    const { kind, hp, act } = remote.net;
+    const body = this.bodies.get(id) ?? this.newBody(id, kind, null);
+    if (!sampleAt(remote.buf, time - body.delay, body.state)) return;
+    this.animals.push(body);
+    body.flash *= Math.exp(-8 * dt);
+    if (hp < (body.hp ?? 0) - VISIBLE_DAMAGE && !this.wasJustHit(body) && body.kind >= Kind.crab)
+      this.showAnimalBlow(body, hp);
+    body.hp = hp;
+    if (body.kick) this.throwAnimal(body, body.kick, dt);
+    body.act = act;
+    body.actSeconds = Math.max(0, time - body.delay - remote.actT);
+  }
+
+  private showAnimalBlow(body: OtherBody, hp: number) {
+    const { effects, time } = this.game;
+    const { x, y, z } = body.state;
+    body.hitAt = time;
+    body.flash = 0.8;
+    effects.burst('hit', x, y + 0.4, z, 0, 1, 0, 0.6, 1.1);
+    if (!hp) effects.burst('fall', x, y, z, 0, 1, 0, 1, 1.2);
+  }
+
+  private throwAnimal({ state, kind }: OtherBody, kick: Kick, dt: number) {
+    kick.step(dt);
+    const isLight = kind === Kind.ant || kind === Kind.moth;
+    const lightness = isLight ? 1.2 : 0.55;
+    state.x += kick.x * lightness;
+    state.y += kick.y * lightness * 0.5;
+    state.z += kick.z * lightness;
+  }
+
+  /** Hands the animals of this frame to the critters. */
+  addAnimals(dt: number) {
+    const { game } = this;
+    const { cam } = game.cam;
+    this.frogPrey = null;
+    this.frogPreyDistance = FROG_RANGE * FROG_RANGE;
+    for (const body of this.animals) {
+      const { id, kind, state, act, actSeconds, flash } = body;
+      if (kind === Kind.frog && act === Act.bite) this.findFrogPrey(state);
+      game.scene.critters.add(
+        {
+          id,
+          kind,
+          x: state.x,
+          y: state.y,
+          z: state.z,
+          vx: state.vx,
+          vy: state.vy,
+          vz: state.vz,
+          nx: state.nx,
+          ny: state.ny,
+          nz: state.nz,
+          hx: state.hx,
+          hy: state.hy,
+          hz: state.hz,
+          mode: state.mode,
+          act,
+          actT: actSeconds,
+          hurt: flash,
+          sp: unpackLook(game.net.remotes.get(id)!.net.look).pollenSp,
+          glow: game.rim(body),
+        },
+        cam,
+        dt,
+        this.frogPrey,
+      );
+    }
+  }
+
+  /** The tongue of a frog aims at the nearest bee in front of it. */
+  private findFrogPrey(frog: MovingSample) {
+    this.considerFrogPrey(frog, this.game.pred.view);
+    for (const { kind, state } of this.bodies.values()) if (!isAnimal(kind)) this.considerFrogPrey(frog, state);
+  }
+
+  private considerFrogPrey(frog: MovingSample, prey: { x: number; y: number; z: number }) {
+    const x = prey.x - frog.x;
+    const y = prey.y - frog.y;
+    const z = prey.z - frog.z;
+    const squaredDistance = x * x + y * y + z * z;
+    const isInFront = x * frog.hx + z * frog.hz > 0;
+    if (!(squaredDistance < this.frogPreyDistance) || !isInFront) return;
+    this.frogPreyDistance = squaredDistance;
+    this.frogPrey = prey;
+  }
+
+  // ---- carried waste ----
+
+  /** Crumbs in the mandibles of the bees that carry waste. */
+  addCargo(player: Body, isPlayerCarrying: boolean, dt: number) {
+    let count = 0;
+    if (isPlayerCarrying) this.addCrumb(count++, player, relativeSize(player.kind), dt);
+    for (const [id, { net }] of this.game.net.remotes) {
+      if (net.kind !== Kind.bee || !(net.flags & EntFlag.cargo)) continue;
+      const state = this.bodies.get(id)?.state;
+      if (state && Math.abs(state.x - player.x) + Math.abs(state.z - player.z) < CARGO_RANGE)
+        this.addCrumb(count++, state, 1, dt);
+    }
+  }
+
+  private addCrumb(index: number, carrier: Body | MovingSample, size: number, dt: number) {
+    const { x, y, z, nx, ny, nz, hx, hy, hz } = carrier;
+    this.game.scene.critters.add(
+      {
+        id: -100 - index,
+        kind: CRUMB,
+        x: x - nx * 0.13 * size + hx * 0.8 * size,
+        y: y - ny * 0.13 * size + hy * 0.8 * size,
+        z: z - nz * 0.13 * size + hz * 0.8 * size,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        nx,
+        ny,
+        nz,
+        hx,
+        hy,
+        hz,
+        mode: Mode.walk,
+        act: Act.none,
+        actT: 0,
+      },
+      this.game.cam.cam,
+      dt,
+      null,
+    );
+  }
+}
+
+/**
+ * Glow at the edge of an animal as [red, green, blue, strength]: the one that aims at the player flashes red, prey
+ * shines in the colour of honey, and bee vision reveals hidden animals.
+ */
+export function animalGlow(game: GameClient, { id, kind, state }: OtherBody): number[] | undefined {
+  const { threats, time, vision } = game;
+  const { aim } = threats;
+  const player = game.pred.view;
+  const distance = Math.hypot(state.x - player.x, state.y - player.y, state.z - player.z);
+  if (aim && aim.id === id) {
+    const progress = clamp(aim.t / aim.s);
+    const flicker = 0.5 + 0.5 * Math.sin(aim.t * (14 + 30 * progress));
+    return [2.2, 0.35 + 0.5 * progress, 0.12, 0.22 + 0.5 * flicker];
+  }
+  if (game.guide.step?.who === id)
+    return [1.5, 0.85, 0.2, (0.55 + 0.35 * Math.sin(time * 4.2)) * smooth(4, 14, distance) + 0.12];
+  const threat = threats.list.find((candidate) => candidate.id === id);
+  if (!threat) {
+    const isRevealed = vision > 0.02 && kind >= Kind.crab;
+    return isRevealed ? [0.9, 0.5, 2.2, 0.7 * vision * smooth(160, 60, distance)] : undefined;
+  }
+  if (threat.id === game.assist.foe?.id) return [2, 0.6, 0.2, 0.42];
+  if (threat.meek) return [1.4, 0.9, 0.3, 0.2];
+  if (threat.hot) return [2, 0.3, 0.1, 0.35 + 0.25 * Math.sin(time * 9)];
+  return [1.6, 0.4, 0.16, 0.22 * smooth(3, 16, distance) + vision * 0.4];
+}

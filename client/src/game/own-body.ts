@@ -1,0 +1,169 @@
+// The body of the player: animation input, wounds, and effects of landing, healing and bleeding.
+
+import { Mode } from '../../../shared/actions.ts';
+import { MOVE } from '../../../shared/constants.ts';
+import type { Body } from '../../../shared/move.ts';
+import type { SelfState } from '../../../shared/protocol.ts';
+import { Surf } from '../../../shared/world.ts';
+import type { AnimInput } from '../bee/animator.ts';
+import type { Actor } from '../bee/crew.ts';
+import { clamp, damp, type V3, wrapPi } from '../engine/math.ts';
+import type { GameClient } from './game.ts';
+import { FlowerSway, modelOf, pollenColorOf, relativeSize, setPose, setTimeToLanding } from './pose.ts';
+
+/** Normal temperature of the thorax and the range until it glows, in °C. */
+const WARM_THORAX = 38;
+const OVERHEAT_RANGE = 6;
+/** Age in days at which a bee looks old. */
+const OLD_AGE_DAYS = 42;
+/** Health below which the body bleeds. */
+const BLEEDING_HEALTH = 36;
+/** Regained health for one burst of the healing effect. */
+const HEALING_PER_BURST = 5;
+const UNKNOWN_MODE = -1;
+
+export class OwnBody {
+  private readonly game: GameClient;
+  private actor: Actor | null = null;
+  private kind = -1;
+  private act = 0;
+  private actSeconds = 0;
+  private readonly sway = new FlowerSway();
+  /** State in the last frame, with the normal of the last surface. */
+  private readonly last = { hp: 100, mode: UNKNOWN_MODE, swim: 0, nx: 0, ny: 1, nz: 0 };
+  private healed = 0;
+  private nextDropIn = 0;
+
+  constructor(game: GameClient) {
+    this.game = game;
+  }
+
+  reset() {
+    this.actor = null;
+    this.last.mode = UNKNOWN_MODE;
+  }
+
+  /** The action of a new snapshot. */
+  follow(self: SelfState) {
+    if (self.act === this.act) return;
+    this.act = self.act;
+    this.actSeconds = self.actAge;
+  }
+
+  passTime(dt: number) {
+    this.actSeconds += dt;
+  }
+
+  /** motion: measured speed of the drawn body, which a dance needs. */
+  add(self: SelfState, body: Body, motion: V3, inside: number, dt: number) {
+    const { game } = this;
+    const { crew, impacts } = game;
+    const actor = this.actorFor(self);
+    const { input } = actor;
+    setPose(input, body, body.mode === Mode.dance ? motion : undefined);
+    input.act = self.act;
+    input.actT = this.actSeconds;
+    this.setCondition(input, self, dt);
+    input.inside = inside > 0.5 ? 1 : 0;
+    setTimeToLanding(input, game.world, (MOVE[body.kind] ?? MOVE[0]!).stand);
+    this.setGaze(input);
+    const flower = body.mode === Mode.walk && body.tag === Surf.flower ? body.ref : -1;
+    this.sway.apply(input, game.scene, game.time, flower, dt);
+    this.showWounds(input, self.hp, dt);
+    this.showChanges(body, self.hp, inside);
+    this.bleed(body, self.hp, dt);
+    this.remember(body, self.hp);
+    crew.add(actor, impacts.animationTime(dt), game.time, game.ground);
+  }
+
+  private actorFor(self: SelfState): Actor {
+    if (this.actor && this.kind === self.kind) return this.actor;
+    const { crew } = this.game;
+    const actor = crew.actor(modelOf(self.kind), self.id);
+    this.actor = actor;
+    this.kind = self.kind;
+    crew.hero = actor;
+    return actor;
+  }
+
+  private setCondition(input: AnimInput, self: SelfState, dt: number) {
+    input.pollen = self.pollen;
+    input.nectar = self.nectar;
+    input.age = clamp(self.age / OLD_AGE_DAYS);
+    input.wet = self.wet;
+    input.heat = clamp((self.heat - WARM_THORAX) / OVERHEAT_RANGE);
+    input.wear = self.wear;
+    input.dust += (self.pollen * 0.7 - input.dust) * damp(1, dt);
+    input.pollenColor = pollenColorOf(self.pollenSp);
+  }
+
+  /** The head follows the view of the player. */
+  private setGaze(input: AnimInput) {
+    const { yaw, pitch } = this.game.input;
+    const bodyYaw = Math.atan2(-input.fx, -input.fz);
+    input.lookYaw = clamp(wrapPi(yaw - bodyYaw), -0.9, 0.9);
+    input.lookPitch = clamp(pitch, -0.7, 0.7) * 0.6;
+  }
+
+  private showWounds(input: AnimInput, hp: number, dt: number) {
+    const { impacts } = this.game;
+    const { kick } = impacts;
+    impacts.flash *= Math.exp(-7.5 * dt);
+    kick.step(dt);
+    input.sx += kick.x;
+    input.sy += kick.y;
+    input.sz += kick.z;
+    input.hurt = impacts.flash;
+    input.wound = clamp((68 - hp) / 62);
+    input.rim = 0;
+  }
+
+  /** Effects of healing, landing, taking off and falling into water. */
+  private showChanges(body: Body, hp: number, inside: number) {
+    const { last } = this;
+    if (last.mode === UNKNOWN_MODE) return;
+    const { effects } = this.game;
+    const size = relativeSize(body.kind);
+    if (hp > last.hp && body.mode !== Mode.dead) this.showHealing(body, hp - last.hp, size);
+    if (last.mode === Mode.fly && body.mode === Mode.walk) {
+      const x = body.x - body.nx * 0.35 * size;
+      const y = body.y - body.ny * 0.35 * size;
+      const z = body.z - body.nz * 0.35 * size;
+      effects.burst('dust', x, y, z, body.nx, body.ny, body.nz, inside > 0.5 ? 0.5 : 1, size);
+    } else if (last.mode === Mode.walk && body.mode === Mode.fly) {
+      const x = body.x - last.nx * 0.5 * size;
+      const y = body.y - last.ny * 0.5 * size;
+      const z = body.z - last.nz * 0.5 * size;
+      effects.burst('dust', x, y, z, last.nx, last.ny, last.nz, 0.5, size);
+    }
+    if (body.swim > 0.05 && last.swim <= 0.05) effects.burst('splash', body.x, body.y, body.z, 0, 1, 0, 1, size);
+  }
+
+  private showHealing(body: Body, gained: number, size: number) {
+    this.healed += gained;
+    if (this.healed <= HEALING_PER_BURST) return;
+    this.healed = 0;
+    this.game.effects.burst('heal', body.x, body.y, body.z, 0, 1, 0, 0.55, size);
+  }
+
+  /** The worse the wounds, the faster it drips. */
+  private bleed(body: Body, hp: number, dt: number) {
+    const isBleeding = hp > 0 && hp < BLEEDING_HEALTH && body.mode !== Mode.cell;
+    if (!isBleeding) return;
+    this.nextDropIn -= dt;
+    if (this.nextDropIn >= 0) return;
+    this.nextDropIn = 0.35 + hp * 0.03;
+    this.game.effects.bleed(body.x, body.y, body.z, body.vx, body.vy, body.vz, relativeSize(body.kind));
+  }
+
+  private remember(body: Body, hp: number) {
+    const { last } = this;
+    last.hp = hp;
+    last.mode = body.mode;
+    last.swim = body.swim;
+    if (body.mode !== Mode.walk) return;
+    last.nx = body.nx;
+    last.ny = body.ny;
+    last.nz = body.nz;
+  }
+}

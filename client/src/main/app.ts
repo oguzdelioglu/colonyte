@@ -1,0 +1,388 @@
+// The course of the app: menu, birth, game, life card, and back again. Connects session, input, interface and sound.
+
+import { Mode } from '../../../shared/actions.ts';
+import { Flag, type SelfState } from '../../../shared/protocol.ts';
+import type { Sound } from '../audio/engine.ts';
+import type { GameClient } from '../game/game.ts';
+import { buzz } from '../game/haptics.ts';
+import type { Session, Welcome } from '../game/session.ts';
+import { t } from '../i18n/index.ts';
+import type { Net } from '../net/net.ts';
+import type { Backdrop } from '../ui/backdrop.ts';
+import type { EndScreen } from '../ui/card.ts';
+import { h, show, text } from '../ui/dom.ts';
+import type { Hud } from '../ui/hud.ts';
+import type { Menu } from '../ui/menu.ts';
+import { closeSheet, pauseSheet, sheetOpen } from '../ui/panels.ts';
+import { save, settings } from '../ui/store.ts';
+import type { TouchPad } from '../ui/touch.ts';
+import type { Wheel } from '../ui/wheel.ts';
+import { FrameMeter } from './frame-meter.ts';
+import { createKeyHandler } from './keyboard.ts';
+import { cover, meterElement, setTouchLayout } from './page.ts';
+
+type State = 'menu' | 'joining' | 'play' | 'dead';
+
+export interface AppParts {
+  net: Net;
+  session: Session;
+  sound: Sound;
+  game: GameClient;
+  hud: Hud;
+  pad: TouchPad;
+  menu: Menu;
+  wheel: Wheel;
+  end: EndScreen;
+  backdrop: Backdrop;
+}
+
+export interface AppOptions {
+  /** ?auto: the game starts without the menu, for tests and pictures. */
+  isAutomatic: boolean;
+  /** ?manual: a script draws the frames. */
+  isManual: boolean;
+}
+
+/** After a birth the page stays covered at least this long (s). */
+const COVER_SECONDS = 0.45;
+/** Life cards wait this long: a missed one, one after the death, and one after the death in a scripted game. */
+const MISSED_CARD_DELAY_MS = 700;
+const CARD_DELAY_MS = 3600;
+const MANUAL_CARD_DELAY_MS = 300;
+/** A wounded bee can be helped within this distance. */
+const HELP_RANGE = 5;
+/** Strain at which the next start uses a lower quality. */
+const MAX_STRAIN = 7;
+
+/** Frame of the menu, also while the game is still loading. Behind an open window slow devices skip the picture. */
+export function drawMenu(backdrop: Backdrop, sound: Sound, dt: number) {
+  if (!sheetOpen() || dt < 0.05) backdrop.draw(dt);
+  sound.update(dt, null);
+}
+
+export class App {
+  readonly parts: AppParts;
+  private readonly options: AppOptions;
+  private readonly meter: FrameMeter;
+  /** Asks for a click when the mouse is not captured. */
+  private readonly lockTip = h('div', 'tip sh', { style: 'bottom:auto;top:58%' });
+  private state: State = 'menu';
+  private coverSeconds = 0;
+
+  constructor(parts: AppParts, options: AppOptions) {
+    this.parts = parts;
+    this.options = options;
+    this.meter = new FrameMeter(meterElement, parts.game);
+    parts.hud.root.append(this.lockTip);
+    show(this.lockTip, false);
+    this.connectSounds();
+    this.connectMenu();
+    this.connectSession();
+    this.connectLifeCards();
+    this.connectInput();
+    this.connectTouchPad();
+    this.confirmLeaving();
+  }
+
+  // ---- state ----
+
+  private isPlaying() {
+    return this.state === 'play';
+  }
+
+  /** The player steers: no window is open. */
+  isSteering() {
+    return this.isPlaying() && !sheetOpen() && !this.parts.end.open;
+  }
+
+  /** Takes the player into the game right away, or back into the last life. */
+  startJoining(name: string, kind: number) {
+    this.state = 'joining';
+    this.parts.session.play(name, kind);
+  }
+
+  private enterGame() {
+    const { sound, menu, hud, pad, game } = this.parts;
+    this.state = 'play';
+    sound.menu = false;
+    menu.close();
+    hud.show(true);
+    pad.show(game.input.touch);
+    game.input.enabled = true;
+  }
+
+  private returnToMenu() {
+    const { game, hud, pad, wheel, end, sound, menu } = this.parts;
+    this.state = 'menu';
+    game.stop();
+    game.input.release();
+    hud.show(false);
+    hud.status('');
+    pad.show(false);
+    wheel.hide();
+    end.hide();
+    sound.menu = true;
+    game.visionOn = false;
+    menu.open();
+    menu.refresh();
+    cover(false);
+  }
+
+  /** The mouse steers the view again. */
+  private resumeInput() {
+    const { input } = this.parts.game;
+    input.enabled = true;
+    if (!input.touch) void input.lock();
+  }
+
+  /** Takes mouse, keys and touch buttons away from the player. */
+  private suspendInput() {
+    const { game, pad } = this.parts;
+    game.input.release();
+    game.input.enabled = false;
+    pad.show(false);
+  }
+
+  /** Opens the pause window. The game itself goes on. */
+  pause() {
+    if (!this.isSteering()) return;
+    const { wheel, sound, session, pad, game } = this.parts;
+    wheel.hide();
+    this.suspendInput();
+    sound.cue('tap');
+    const onContinue = () => {
+      sound.cue('tap');
+      if (!this.isPlaying()) return;
+      pad.show(game.input.touch);
+      this.resumeInput();
+    };
+    const onLeave = () => {
+      sound.cue('tap');
+      session.leave();
+      this.returnToMenu();
+    };
+    pauseSheet(session, onContinue, onLeave);
+  }
+
+  toggleVision() {
+    const { game, sound } = this.parts;
+    game.visionOn = !game.visionOn;
+    sound.cue('tap');
+  }
+
+  // ---- connections ----
+
+  private connectSounds() {
+    const { sound, hud, game, net, menu, end } = this.parts;
+    const tap = () => sound.cue('tap');
+    hud.onCue = (name, value) => {
+      sound.cue(name, value);
+      buzz(name === 'end2' ? 'end' : name, value);
+    };
+    game.onBeat = (strength) => {
+      sound.cue('beat', strength);
+      buzz('beat', strength);
+    };
+    game.onDash = () => {
+      sound.cue('dash');
+      buzz('dash');
+    };
+    hud.choice.onTake = (index) => {
+      tap();
+      net.send({ t: 'take', i: index });
+    };
+    hud.choice.onPick = (perk) => {
+      sound.cue('perk');
+      net.send({ t: 'pick', k: perk });
+    };
+    hud.onSkip = () => {
+      tap();
+      net.send({ t: 'skip' });
+    };
+    menu.onTap = tap;
+    end.onUi = tap;
+  }
+
+  private connectMenu() {
+    const { menu, session, game } = this.parts;
+    menu.onPlay = (name, kind) => {
+      this.state = 'joining';
+      if (!game.input.touch) void game.input.lock();
+      session.play(name, kind);
+    };
+    session.onPeek = () => menu.refresh();
+    session.onRefused = (reason) => {
+      this.returnToMenu();
+      menu.say(t(reason === 'full' ? 'app.serverFull' : 'menu.hornetsFull'), true);
+    };
+  }
+
+  private connectSession() {
+    const { hud, session, menu, wheel } = this.parts;
+    hud.onHere = () => {
+      hud.status('');
+      session.resume();
+    };
+    session.onStatus = (status) => {
+      menu.refresh();
+      if (status === 'version') {
+        cover(true, t('app.updated'));
+        return;
+      }
+      if (this.state === 'menu') return;
+      if (status === 'offline') {
+        hud.status(t('app.connectionLost'));
+        wheel.hide();
+      } else if (status === 'other') {
+        this.suspendInput();
+        hud.status(t('app.openedElsewhere'), true);
+      } else if (status === 'online') hud.status('');
+    };
+    session.onWelcome = (welcome) => this.beginLife(welcome);
+  }
+
+  private beginLife({ yaw }: Welcome) {
+    const { end, hud, game, sound } = this.parts;
+    const { input } = game;
+    cover(true);
+    this.coverSeconds = COVER_SECONDS;
+    // false after a short loss of the connection: the life simply goes on
+    const isNewStart = !this.isPlaying() || end.open;
+    end.hide();
+    closeSheet(true);
+    hud.status('');
+    game.start(yaw);
+    this.enterGame();
+    if (isNewStart) sound.cue('born');
+    const needsLock = !input.touch && !input.locked && !this.options.isAutomatic;
+    if (needsLock && document.hasFocus()) void input.lock();
+  }
+
+  private connectLifeCards() {
+    const { net, end, pad, game, wheel, sound, hud } = this.parts;
+    // the bee died while the player was away and a new life has begun
+    net.listen('missed', ({ card }) => {
+      setTimeout(() => {
+        this.suspendInput();
+        void end.show(card, true, () => {
+          pad.show(game.input.touch);
+          this.resumeInput();
+        });
+      }, MISSED_CARD_DELAY_MS);
+    });
+    net.listen('death', ({ card }) => {
+      this.state = 'dead';
+      closeSheet(true);
+      wheel.hide();
+      pad.show(false);
+      game.visionOn = false;
+      game.input.enabled = false;
+      sound.cue('end');
+      hud.show(false);
+      const showCard = () => {
+        if (this.state !== 'dead') return;
+        game.input.release();
+        void end.show(card);
+      };
+      setTimeout(showCard, this.options.isManual ? MANUAL_CARD_DELAY_MS : CARD_DELAY_MS);
+    });
+  }
+
+  private connectInput() {
+    const { game, pad, wheel } = this.parts;
+    const { input } = game;
+    input.onLock = (isLocked) => {
+      if (!isLocked && this.isSteering() && input.enabled && !wheel.open) this.pause();
+    };
+    input.onTouch = (isTouch) => {
+      setTouchLayout(isTouch);
+      if (this.isPlaying()) pad.show(isTouch && !sheetOpen());
+    };
+    input.onKey = createKeyHandler(this);
+  }
+
+  private connectTouchPad() {
+    const { pad, wheel, hud } = this.parts;
+    pad.onPause = () => this.pause();
+    pad.onVision = () => this.toggleVision();
+    pad.onWheel = () => {
+      if (wheel.open) wheel.hide();
+      else wheel.show(true);
+    };
+    pad.onColony = () => hud.toggleColony();
+  }
+
+  /** Outside of the hive the tab does not close by accident. During development it does not ask. */
+  private confirmLeaving() {
+    if (import.meta.env?.DEV) return;
+    addEventListener('beforeunload', (event) => {
+      const { self } = this.parts.net;
+      if (this.isPlaying() && self && !(self.flags & Flag.inside) && self.hp > 0) event.preventDefault();
+    });
+  }
+
+  // ---- frame ----
+
+  /** frameMs: real time since the last frame, 0 when a script draws the frame. */
+  frame(dt: number, frameMs: number) {
+    const { sound, backdrop, game, hud, net } = this.parts;
+    if (this.state === 'menu' || this.state === 'joining') {
+      drawMenu(backdrop, sound, dt);
+      return;
+    }
+    game.frame(dt);
+    this.meter.add(frameMs);
+    if (frameMs) this.adaptQuality(frameMs);
+    hud.update(dt);
+    sound.update(dt, game);
+    this.uncover(dt);
+    this.updateLockTip();
+    if (net.self && game.input.touch && this.isPlaying()) this.updateTouchPad(net.self);
+  }
+
+  /** Lowers the resolution when the device is too slow. When that is not enough, the next start uses a lower quality. */
+  private adaptQuality(frameMs: number) {
+    const { gov } = this.parts.game;
+    if (settings.auto && gov.tick(frameMs) === false && gov.strain === MAX_STRAIN && !settings.quality)
+      save('strain', '1');
+  }
+
+  /** Shows the new life as soon as the state of the bee and the combs have arrived. */
+  private uncover(dt: number) {
+    const { net } = this.parts;
+    if (this.coverSeconds <= 0 || !net.combReady || !net.self) return;
+    this.coverSeconds -= dt;
+    if (this.coverSeconds <= 0) cover(false);
+  }
+
+  private updateLockTip() {
+    const { lockTip, options } = this;
+    const { input } = this.parts.game;
+    show(lockTip, this.isSteering() && !input.touch && !input.locked && !input.free && !options.isAutomatic);
+    if (!lockTip.hidden) text(lockTip, t('app.clickToLook'));
+  }
+
+  private updateTouchPad(self: SelfState) {
+    const { pad, game, hud } = this.parts;
+    pad.update(
+      self,
+      game.assist.foe !== null,
+      this.isWoundedBeeNear(self),
+      hud.canLand,
+      game.visionOn,
+      hud.lift,
+      game.guide.duty?.k === 'warm',
+      game.threats.aim !== null,
+      game.pred.body.dash,
+    );
+  }
+
+  private isWoundedBeeNear({ x, y, z }: SelfState) {
+    const { net, game } = this.parts;
+    for (const id of net.remotes.keys()) {
+      const state = game.seen(id);
+      if (state?.mode === Mode.down && Math.hypot(state.x - x, state.y - y, state.z - z) < HELP_RANGE) return true;
+    }
+    return false;
+  }
+}

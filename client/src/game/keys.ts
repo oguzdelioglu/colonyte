@@ -1,4 +1,5 @@
-// Tuş düzeni: her işin bir ana tuşu (ayarlardan değişir) ve varsa yedekleri. Göstergelerdeki tuş kutuları da buradan okur.
+// The keys: every action has one main key, which the player can change, and maybe some spare ones.
+// The key names in the texts and on the screen come from here as well.
 import { Btn } from '../../../shared/constants.ts';
 import { t } from '../i18n/index.ts';
 import { change, settings } from '../ui/store.ts';
@@ -23,7 +24,8 @@ export type Action =
   | 'colony'
   | 'give'
   | 'pause';
-/** İlk sıradaki değiştirilebilir ana tuş, ötekiler yedektir. Fare düğmeleri Mouse0, Mouse1, Mouse2. */
+
+/** The first key is the main one, the others are spares. The mouse buttons are Mouse0, Mouse1 and Mouse2. */
 export const DEFAULTS: Record<Action, readonly string[]> = {
   fwd: ['KeyW', 'ArrowUp'],
   back: ['KeyS', 'ArrowDown'],
@@ -46,7 +48,8 @@ export const DEFAULTS: Record<Action, readonly string[]> = {
   pause: ['KeyP', 'Escape'],
 };
 export const ACTIONS = Object.keys(DEFAULTS) as Action[];
-/** Basılı tutulan işlerin ağ düğmeleri. */
+
+/** Button bits, sent to the server, of the actions that last as long as the key is held. */
 export const BITS: Partial<Record<Action, number>> = {
   up: Btn.up,
   down: Btn.down,
@@ -58,43 +61,62 @@ export const BITS: Partial<Record<Action, number>> = {
   warm: Btn.warm,
   dance: Btn.dance,
 };
-/** Başka işe verilemeyen tuşlar: mola, işaret çarkı ve seçim rakamları. */
-const FIXED = /^(Escape|Digit[1-6]|F\d+|Meta.*|ContextMenu)$/;
-let table = new Map<string, Action>();
-let mark = '';
-export const primary = (a: Action): string => settings.keys[a] ?? DEFAULTS[a][0]!;
-function build() {
-  const s = JSON.stringify(settings.keys);
-  if (s === mark) return table;
-  mark = s;
-  table = new Map();
-  for (const a of ACTIONS) table.set(primary(a), a);
-  for (const a of ACTIONS) for (const c of DEFAULTS[a].slice(1)) if (!table.has(c)) table.set(c, a);
-  return table;
+
+/** Keys that cannot be given to an action: pause, and the digits for signals and choices. */
+const RESERVED_KEYS = /^(Escape|Digit[1-6]|F\d+|Meta.*|ContextMenu)$/;
+
+export const primary = (action: Action): string => settings.keys[action] ?? DEFAULTS[action][0]!;
+
+// ---- which key does what ----
+
+let actionByKey = new Map<string, Action>();
+/** The changed keys for which the table was built. */
+let tableSource = '';
+
+function keyTable() {
+  const source = JSON.stringify(settings.keys);
+  if (source === tableSource) return actionByKey;
+  tableSource = source;
+  actionByKey = new Map();
+  for (const action of ACTIONS) actionByKey.set(primary(action), action);
+  for (const action of ACTIONS) {
+    for (const spare of DEFAULTS[action].slice(1)) if (!actionByKey.has(spare)) actionByKey.set(spare, action);
+  }
+  return actionByKey;
 }
-mark = '-';
-/** Tuşun yaptığı iş. */
-export const actionOf = (code: string): Action | undefined => build().get(code);
-/** Tuşu işe bağlar. Tuş başka bir işteyse iki iş tuşlarını değiş tokuş eder. */
-export function bind(a: Action, code: string): boolean {
-  if (FIXED.test(code)) return false;
-  const old = primary(a);
+
+/** What a key does. */
+export const actionOf = (code: string): Action | undefined => keyTable().get(code);
+
+/** Gives a key to an action. When another action has that key, the two actions swap keys. */
+export function bind(action: Action, code: string): boolean {
+  if (RESERVED_KEYS.test(code)) return false;
+  const previousKey = primary(action);
   const keys = { ...settings.keys };
-  const other = ACTIONS.find((x) => x !== a && primary(x) === code);
-  if (other) keys[other] = old;
-  keys[a] = code;
-  for (const k of ACTIONS) if (keys[k] === DEFAULTS[k][0]) delete keys[k];
+  const otherAction = ACTIONS.find((other) => other !== action && primary(other) === code);
+  if (otherAction) keys[otherAction] = previousKey;
+  keys[action] = code;
+  for (const other of ACTIONS) if (keys[other] === DEFAULTS[other][0]) delete keys[other];
   change({ keys });
   return true;
 }
-let layout: { get(c: string): string | undefined } | null = null;
-void (navigator as { keyboard?: { getLayoutMap?: () => Promise<typeof layout> } }).keyboard
+
+// ---- names of the keys ----
+
+interface KeyboardLayout {
+  get(code: string): string | undefined;
+}
+/** Only some browsers know what is printed on the keys. */
+let layout: KeyboardLayout | null = null;
+const { keyboard } = navigator as { keyboard?: { getLayoutMap?: () => Promise<KeyboardLayout> } };
+void keyboard
   ?.getLayoutMap?.()
-  .then((m) => {
-    layout = m;
+  .then((map) => {
+    layout = map;
   })
   .catch(() => {});
-const NAMES: Record<string, string> = {
+
+const KEY_NAMES: Record<string, string> = {
   Space: 'Space',
   ShiftLeft: 'Shift',
   ShiftRight: 'Shift',
@@ -112,14 +134,20 @@ const NAMES: Record<string, string> = {
   ArrowRight: '→',
   Escape: 'Esc',
 };
-const MOUSE = ['controls.leftClick', 'controls.middleClick', 'controls.rightClick'] as const;
-/** Tuşun klavyede yazan adı. */
-export const keyName = (code: string): string =>
-  (code.startsWith('Mouse')
-    ? MOUSE[Number(code[5])]
-      ? t(MOUSE[Number(code[5]) as 0])
-      : `M${Number(code[5]) + 1}`
-    : null) ??
-  NAMES[code] ??
-  layout?.get(code)?.toLocaleUpperCase('en') ??
-  code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
+const MOUSE_BUTTON_NAMES = ['controls.leftClick', 'controls.middleClick', 'controls.rightClick'] as const;
+
+function mouseButtonName(code: string): string {
+  const button = Number(code[5]);
+  const name = MOUSE_BUTTON_NAMES[button];
+  return name ? t(name) : `M${button + 1}`;
+}
+
+/** What is printed on the key. */
+export function keyName(code: string): string {
+  if (code.startsWith('Mouse')) return mouseButtonName(code);
+  return (
+    KEY_NAMES[code] ??
+    layout?.get(code)?.toLocaleUpperCase('en') ??
+    code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ')
+  );
+}

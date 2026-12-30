@@ -1,0 +1,432 @@
+// The next step of every task: what to do, and where.
+
+import { Mode } from '../../../shared/actions.ts';
+import { Cell, cLevel, cType, neighbors } from '../../../shared/comb.ts';
+import { Kind } from '../../../shared/constants.ts';
+import type { Body } from '../../../shared/move.ts';
+import { EntFlag, Flag, type SelfState } from '../../../shared/protocol.ts';
+import { HIVE, POND, type World } from '../../../shared/world.ts';
+import { type MessageKey, NO_LESSON } from '../i18n/index.ts';
+import type { Duty } from '../net/messages.ts';
+import type { Net, Remote, Sample } from '../net/net.ts';
+import { type Finder, type Food, latestSample, type SkipFlower, type Vec3 } from './guide-finder.ts';
+import { KIND_OF, QUARRY, type ThreatKind } from './threat.ts';
+
+/** Colour of the marker. */
+export const Tone = { honey: 0, urgent: 1, water: 2 } as const;
+
+/** The current step of a task. */
+export interface Step {
+  say: MessageKey;
+  /** Where to go. */
+  p: Vec3 | null;
+  /** Radius of the area around it, 0 for a single point. */
+  r: number;
+  /** Id of the bee or animal. */
+  who?: number;
+  /** Cells that glow: type, lowest and highest level, number of the best one. */
+  want?: [number, number, number, number];
+  flower?: number;
+  cell?: number;
+  tone?: number;
+  /** Animal to look for. */
+  foe?: ThreatKind;
+}
+
+export interface StepContext {
+  duty: Duty;
+  body: Body;
+  self: SelfState;
+  /** In the hive or the nest. */
+  isInside: boolean;
+  world: World;
+  net: Net;
+  finder: Finder;
+  /** Flowers visited during this task. */
+  visited: readonly number[];
+  /** The bee knows a flower patch to dance for. */
+  hasPatch: boolean;
+}
+
+const MAX_LEVEL = 15;
+/** Cells with a larva up to this level can still be fed. */
+const MAX_LARVA_LEVEL = 11;
+/** Nectar from this level on can be turned into honey. */
+const MIN_RIPE_LEVEL = 8;
+/** Honey cells with less are not worth a robbery. */
+const MIN_LOOT_LEVEL = 3;
+/** Away from the entrance, where the guards stand. */
+const isDeepInside = (z: number) => z < HIVE.z + 34;
+/** Bees further away from the entrance are no longer marked as prey. */
+const PREY_RANGE = 170;
+
+/** Finds the next step, or null when there is nothing to show. */
+export function planStep(context: StepContext): Step | null {
+  if (context.self.mode === Mode.cell) return { say: 'steps.emerge', p: null, r: 0 };
+  const plan = Object.hasOwn(PLANS, context.duty.k) ? PLANS[context.duty.k] : undefined;
+  return plan ? plan(context) : null;
+}
+
+// ---- building blocks ----
+
+const isHornet = ({ self }: StepContext) => self.kind === Kind.hornet;
+
+const leaveHive = ({ world }: StepContext): Step => ({ say: 'steps.leaveHive', p: world.gate(-8), r: 0 });
+const leaveNest = ({ finder }: StepContext): Step => ({ say: 'steps.leaveNest', p: finder.nest(), r: 0 });
+const leaveHome = (context: StepContext) => (isHornet(context) ? leaveNest(context) : leaveHive(context));
+const goHome = (context: StepContext): Step => ({
+  say: isHornet(context) ? 'steps.goToHive' : 'steps.goHome',
+  p: context.world.gate(10),
+  r: 15,
+});
+
+/** To the place that the server has given for the task. */
+const goToSite = ({ duty }: StepContext, say: MessageKey, tone: number = Tone.honey): Step => ({
+  say,
+  p: duty.at ? [duty.at[0], duty.at[1], duty.at[2]] : null,
+  r: duty.at?.[3] ?? 0,
+  tone,
+});
+
+/** A task outside the hive that takes place at its site. */
+const atSite = (say: MessageKey) => (context: StepContext) =>
+  context.isInside ? leaveHive(context) : goToSite(context, say);
+
+const cellStep = (
+  { finder }: StepContext,
+  say: MessageKey,
+  cell: number,
+  type: number,
+  lowest = 0,
+  highest = MAX_LEVEL,
+): Step => ({ say, p: finder.cellPoint(cell), r: 0, want: [type, lowest, highest, cell], cell });
+
+/** The nearest cell of a type with at least `lowest` levels. */
+const nearestCell = ({ finder, body }: StepContext, type: number, lowest = 0) =>
+  finder.cell(body, (cell) => (cType(cell) === type && cLevel(cell) >= lowest ? 1 : 0));
+
+function flowerStep(context: StepContext, food: Food, say: MessageKey = 'steps.flower', skip?: SkipFlower): Step {
+  const { finder, body, world } = context;
+  finder.currentFlower = finder.flower(body, food, skip);
+  const flower = world.flowers[finder.currentFlower];
+  if (!flower) return { say, p: null, r: 0, flower: undefined };
+  return { say, p: [flower.x, flower.y + flower.r * 0.3 + 1.2, flower.z], r: 20, flower: flower.id };
+}
+
+const visitFlower = (context: StepContext, food: Food, say?: MessageKey, skip?: SkipFlower) =>
+  context.isInside ? leaveHive(context) : flowerStep(context, food, say, skip);
+
+const beeStep = (say: MessageKey, found: { id: number; point: Vec3 } | null): Step => ({
+  say,
+  p: found?.point ?? null,
+  r: 0,
+  who: found?.id,
+});
+
+/** To a cell with room for nectar or pollen. Nectar may also go on top of honey. */
+function store(context: StepContext, type: number): Step {
+  const { finder, body, net } = context;
+  const cell = finder.cell(body, (candidate) => {
+    const hasRoom = cLevel(candidate) < MAX_LEVEL;
+    if (cType(candidate) === type && hasRoom) return 3;
+    if (type === Cell.nectar && cType(candidate) === Cell.honey && hasRoom) return 2.5;
+    return cType(candidate) === Cell.clean ? 1 : 0;
+  });
+  const foundType = cell < 0 ? type : cType(net.comb[cell]!);
+  return cellStep(context, 'steps.store', cell, foundType, 0, foundType === Cell.clean ? MAX_LEVEL : MAX_LEVEL - 1);
+}
+
+/** Without royal jelly the bee has to eat pollen first. */
+function makeJelly(context: StepContext, needed: number): Step | null {
+  if (context.self.jelly >= needed) return null;
+  return cellStep(context, 'steps.needJelly', nearestCell(context, Cell.pollen, 1), Cell.pollen, 1);
+}
+
+// ---- in the hive ----
+
+function clean(context: StepContext): Step {
+  if (!context.isInside) return goHome(context);
+  return cellStep(context, 'steps.cell', nearestCell(context, Cell.dirty), Cell.dirty);
+}
+
+function feedLarva(context: StepContext): Step {
+  if (!context.isInside) return goHome(context);
+  const jellyStep = makeJelly(context, 0.1);
+  if (jellyStep) return jellyStep;
+  // the younger the larva, the more urgent
+  const larva = context.finder.cell(context.body, (cell) => {
+    const level = cLevel(cell);
+    return cType(cell) === Cell.larva && level <= MAX_LARVA_LEVEL ? 1 + (MAX_LARVA_LEVEL - level) * 0.4 : 0;
+  });
+  return cellStep(context, 'steps.larva', larva, Cell.larva, 0, MAX_LARVA_LEVEL);
+}
+
+function ripenHoney(context: StepContext): Step {
+  if (!context.isInside) return goHome(context);
+  const cell = nearestCell(context, Cell.nectar, MIN_RIPE_LEVEL);
+  return cellStep(context, 'steps.cell', cell, Cell.nectar, MIN_RIPE_LEVEL);
+}
+
+const neighborCells: number[] = [];
+
+function build(context: StepContext): Step {
+  if (!context.isInside) return goHome(context);
+  const { comb } = context.net;
+  // only next to a finished cell; begun ones first
+  const cell = context.finder.cell(context.body, (candidate, id) => {
+    if (cType(candidate) !== Cell.none) return 0;
+    const hasNeighbor = neighbors(id, neighborCells).some((neighbor) => cType(comb[neighbor]!) !== Cell.none);
+    return hasNeighbor ? 1 + cLevel(candidate) * 0.6 : 0;
+  });
+  return cellStep(context, 'steps.build', cell, Cell.none);
+}
+
+function feedQueen(context: StepContext): Step {
+  if (!context.isInside) return goHome(context);
+  const jellyStep = makeJelly(context, 0.05);
+  if (jellyStep) return jellyStep;
+  return beeStep(
+    'steps.queen',
+    context.finder.entity(context.body, ({ net }) => net.kind === Kind.queen),
+  );
+}
+
+const isWalkingBee = ({ net }: Remote, place: Sample) => net.kind === Kind.bee && place.mode === Mode.walk;
+
+function askForFood(context: StepContext): Step {
+  if (!context.isInside) return goHome(context);
+  const nurse = context.finder.entity(
+    context.body,
+    (remote, _id, place) => isWalkingBee(remote, place) && !!(remote.net.flags & EntFlag.bot),
+  );
+  return beeStep('steps.nurse', nurse);
+}
+
+function helpBee(context: StepContext, say: MessageKey, onlyBots: boolean): Step {
+  if (!context.isInside) return goHome(context);
+  const { finder, body, duty } = context;
+  const bee = finder.entity(
+    body,
+    (remote, id, place) =>
+      isWalkingBee(remote, place) &&
+      isDeepInside(place.z) &&
+      !duty.seen?.includes(id) &&
+      (!onlyBots || !!(remote.net.flags & EntFlag.bot)),
+  );
+  return beeStep(say, bee);
+}
+
+function giveNectar(context: StepContext): Step {
+  if (context.self.nectar >= 0.05) return helpBee(context, 'steps.give', true);
+  return visitFlower(context, 'nectar');
+}
+
+/** To the middle of the comb on the bee's own side. When it is there already there is nothing to point at. */
+function atCombCentre({ body, world }: StepContext, say: MessageKey, height: number, radius: number): Step {
+  const y = world.hiveY + height;
+  const isThere = Math.hypot(body.y - world.hiveY - height, body.z - HIVE.z) <= radius;
+  return { say, p: isThere ? null : [body.x, y, HIVE.z], r: 0 };
+}
+
+function dance(context: StepContext): Step {
+  if (context.hasPatch) return context.isInside ? atCombCentre(context, 'steps.dance', 4, 9) : goHome(context);
+  return visitFlower(context, 'nectar', 'steps.findFlower');
+}
+
+function followDance(context: StepContext): Step {
+  if (!context.isInside) return goHome(context);
+  const dancer = context.finder.entity(
+    context.body,
+    ({ net }, _id, place) => net.kind === Kind.bee && place.mode === Mode.dance,
+  );
+  return beeStep(dancer ? 'steps.followDance' : 'steps.waitDance', dancer);
+}
+
+function carryWaste(context: StepContext): Step {
+  const { isInside, self } = context;
+  if (self.flags & Flag.cargo)
+    return isInside ? { ...leaveHive(context), say: 'steps.carryWaste' } : goToSite(context, 'steps.dropWaste');
+  if (!isInside) return goHome(context);
+  return cellStep(context, 'steps.takeWaste', nearestCell(context, Cell.dirty), Cell.dirty);
+}
+
+function guardEntrance(context: StepContext): Step {
+  const { isInside, body, world } = context;
+  if (isInside && isDeepInside(body.z)) return leaveHive(context);
+  return { say: 'steps.guard', p: world.gate(4), r: 14 };
+}
+
+// ---- in the meadow ----
+
+function collectNectar(context: StepContext): Step {
+  const { self, duty, isInside } = context;
+  const enough = duty.step < NO_LESSON ? 0.22 : 0.9;
+  if (self.nectar > enough || (isInside && self.nectar > 0.04))
+    return isInside ? store(context, Cell.nectar) : goHome(context);
+  return visitFlower(context, 'nectar');
+}
+
+function collectPollen(context: StepContext): Step {
+  const { self, isInside } = context;
+  if (self.pollen > 0.92 || (isInside && self.pollen > 0.05))
+    return isInside ? store(context, Cell.pollen) : goHome(context);
+  return visitFlower(context, 'pollen', 'steps.flowerPollen');
+}
+
+function collectWater(context: StepContext): Step {
+  const { self, isInside } = context;
+  if (self.water > 0.9 || (isInside && self.water > 0.08)) return isInside ? spreadWater(context) : goHome(context);
+  return isInside ? leaveHive(context) : nearestWater(context);
+}
+
+function spreadWater(context: StepContext): Step {
+  const cell = context.finder.cell(context.body, (candidate) => {
+    const type = cType(candidate);
+    return type === Cell.larva || type === Cell.brood ? 1 : 0;
+  });
+  return cellStep(context, 'steps.spreadWater', cell, Cell.brood);
+}
+
+/** The bird bath, or the nearest point at the edge of the pond. */
+function nearestWater({ body, world }: StepContext): Step {
+  const [bathX, bathY, bathZ, bathRadius] = world.birdbath;
+  const toPond = Math.hypot(body.x - POND.x, body.z - POND.z) - POND.r;
+  const toBath = Math.hypot(body.x - bathX, body.z - bathZ);
+  if (toBath < toPond) return { say: 'steps.water', p: [bathX, bathY + 1, bathZ], r: bathRadius + 5, tone: Tone.water };
+  const angle = Math.atan2(body.z - POND.z, body.x - POND.x);
+  const edge = POND.r * 0.92;
+  return {
+    say: 'steps.water',
+    p: [POND.x + Math.cos(angle) * edge, POND.level + 1, POND.z + Math.sin(angle) * edge],
+    r: 26,
+    tone: Tone.water,
+  };
+}
+
+function collectResin(context: StepContext): Step {
+  const { self, isInside, finder, body, world } = context;
+  if (isInside) return leaveHive(context);
+  if (self.resin > 0.9) return { say: 'steps.seal', p: world.gate(6), r: 13 };
+  return { say: 'steps.resin', p: finder.resin(body), r: 9 };
+}
+
+function workInZone(context: StepContext): Step {
+  const { isInside, world, body, duty, visited } = context;
+  if (isInside) return leaveHive(context);
+  if (world.zone(body.x, body.z) !== duty.zone) return goToSite(context, 'steps.visit');
+  return flowerStep(
+    context,
+    'any',
+    'steps.flower',
+    (id) => world.flowers[id]!.zone !== duty.zone || visited.includes(id),
+  );
+}
+
+/** Out to a zone, a flower there, and back. The count of the task says how far the bee has come. */
+function makeTrip(context: StepContext): Step | null {
+  const { isInside, world, body, duty } = context;
+  if (duty.n >= 2) return isInside ? null : goHome(context);
+  if (isInside) return leaveHive(context);
+  if (world.zone(body.x, body.z) !== duty.zone || duty.n < 1) return goToSite(context, 'steps.visit');
+  return flowerStep(context, 'any', 'steps.flower', (id) => world.flowers[id]!.zone !== duty.zone);
+}
+
+// ---- hunting and fighting ----
+
+/** The hornet looks for bees outside the hive. */
+const huntBees = (say: MessageKey) => (context: StepContext) => {
+  const { finder, body, world, isInside } = context;
+  const bee = finder.entity(
+    body,
+    ({ net }, _id, place) =>
+      net.kind === Kind.bee &&
+      place.mode !== Mode.cell &&
+      place.mode !== Mode.held &&
+      world.inHive(place.x, place.y, place.z) < 0.5 &&
+      Math.hypot(place.x - body.x, place.z - body.z) < PREY_RANGE,
+  );
+  if (bee) return { ...beeStep(say, bee), tone: Tone.urgent };
+  return isInside ? leaveNest(context) : { ...goHome(context), p: world.gate(24), r: 30 };
+};
+
+const huntAnimal = (context: StepContext): Step => {
+  const { duty, finder, body, net, isInside } = context;
+  // moths are the only animals that are hunted in the hive
+  if (duty.k === 'moth' && !isInside) return goHome(context);
+  if (duty.k !== 'moth' && isInside) return leaveHome(context);
+  const quarry = QUARRY[duty.k]!;
+  const animal = finder.entity(body, (remote) => quarry.includes(KIND_OF[remote.net.kind]!));
+  if (!animal) return { ...goToSite(context, 'steps.seek', Tone.urgent), foe: quarry[0]! };
+  const kind = KIND_OF[net.remotes.get(animal.id)!.net.kind];
+  const say = duty.k === 'dodge' ? 'steps.dodge' : 'steps.hunt';
+  return { ...beeStep(say, animal), tone: Tone.urgent, foe: kind || quarry[0]! };
+};
+
+/** To a bee that needs help. When it is out of sight, to the place where it was last. */
+const helpFriend = (say: MessageKey, radius: number) => (context: StepContext) => {
+  const { duty, net } = context;
+  const place = duty.who === undefined ? undefined : latestSample(net.remotes.get(duty.who));
+  if (!place) return goToSite(context, say, Tone.urgent);
+  const point: Vec3 = [place.x, place.y + 0.6, place.z];
+  return { say, p: point, r: radius, who: duty.who, tone: Tone.urgent };
+};
+
+function robHoney(context: StepContext): Step {
+  const { world, body, isInside } = context;
+  if (world.inHive(body.x, body.y, body.z) > 0.5) {
+    const cell = nearestCell(context, Cell.honey, MIN_LOOT_LEVEL);
+    return cellStep(context, 'steps.loot', cell, Cell.honey, MIN_LOOT_LEVEL);
+  }
+  return isInside ? leaveNest(context) : goHome(context);
+}
+
+const goToNest = ({ finder }: StepContext): Step => ({ say: 'steps.goToNest', p: finder.nest(), r: 24 });
+
+/** By the name of the task. */
+const PLANS: Record<string, (context: StepContext) => Step | null> = {
+  clean,
+  feed: feedLarva,
+  honey: ripenHoney,
+  build,
+  queen: feedQueen,
+  ask: askForFood,
+  groom: (context) => helpBee(context, 'steps.groom', false),
+  give: giveNectar,
+  exit: leaveHome,
+  orient: atSite('steps.ring'),
+  patrol: atSite('steps.ring'),
+  visit: (context) => (context.isInside ? leaveHome(context) : goToSite(context, 'steps.visit')),
+  sip: (context) => visitFlower(context, 'nectar'),
+  nectar: collectNectar,
+  pollen: collectPollen,
+  flowers: (context) => visitFlower(context, 'any', 'steps.flower', (id) => context.visited.includes(id)),
+  taste: (context) =>
+    visitFlower(context, 'any', 'steps.tasteNew', (_id, species) => !!context.duty.seen?.includes(species)),
+  water: collectWater,
+  resin: collectResin,
+  guard: guardEntrance,
+  dance,
+  follow: followDance,
+  prey: huntBees('steps.prey'),
+  bite: huntBees('steps.bite'),
+  nestfood: (context) =>
+    context.isInside ? { say: 'steps.feedNest', p: context.finder.nest(), r: 0 } : goToNest(context),
+  sap: (context) => (context.isInside ? { say: 'steps.secretion', p: null, r: 0 } : goToNest(context)),
+  trash: carryWaste,
+  crab: huntAnimal,
+  mantis: huntAnimal,
+  lizard: huntAnimal,
+  dragonfly: huntAnimal,
+  ant: huntAnimal,
+  moth: huntAnimal,
+  grub: huntAnimal,
+  dodge: huntAnimal,
+  field: workInZone,
+  trip: makeTrip,
+  race: atSite('steps.race'),
+  dew: atSite('steps.honeydew'),
+  loot: robHoney,
+  warm: (context) => (context.isInside ? atCombCentre(context, 'steps.warm', 8, 7) : goHome(context)),
+  rescue: helpFriend('steps.rescue', 9),
+  defend: helpFriend('steps.defend', 0),
+};

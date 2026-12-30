@@ -1,0 +1,296 @@
+// The JSON messages of the server. Frequent data (snapshots, flowers, cells) is binary, see shared/protocol.ts.
+// Every message also carries its name in the field `t`.
+
+/** State of the colony, and of the players in the meadow. */
+export interface Colony {
+  pop: number;
+  honey: number;
+  nectar: number;
+  pollen: number;
+  brood: number;
+  larva: number;
+  dirty: number;
+  clean: number;
+  built: number;
+  temp: number;
+  gate: number;
+  gen: number;
+  queen: number | boolean;
+  bees: number;
+  hornets: number;
+  players: number;
+  nest: number;
+  top: { id: number; n: string; s: number }[];
+}
+
+/** What the menu shows before the player joins. */
+export interface Peek {
+  me: {
+    name: string;
+    bee: { age: number; hp: number } | null;
+    hornet: { age: number; hp: number } | null;
+    lives: number;
+  } | null;
+  quota: HornetQuota;
+  players: number;
+  now: number;
+  col: Colony;
+}
+
+/** Places for hornets in the meadow: how many there are and how many are taken. */
+export interface HornetQuota {
+  cap: number;
+  have: number;
+}
+
+/** The finished life of a bee or a hornet. */
+export interface Card {
+  name: string;
+  kind: number;
+  cause: string;
+  by: string;
+  age: number;
+  full: boolean;
+  gen: number;
+  job: string;
+  lv: number[];
+  flowers: number;
+  nectar: number;
+  pollen: number;
+  fed: number;
+  clean: number;
+  built: number;
+  honey: number;
+  dances: number;
+  rescues: number;
+  balls: number;
+  prey: number;
+  km: number;
+  trait: string;
+  /** Abilities gained during the life. */
+  perks?: string[];
+  /** Number of animals hunted down. */
+  hunts?: number;
+  life: number;
+  date: number;
+}
+
+/** The player has entered a body. */
+export interface Welcome {
+  id: number;
+  token: string;
+  inv: string;
+  protocol: number;
+  digest: number | string;
+  now: number;
+  kind: number;
+  yaw: number;
+  lives: number;
+}
+
+/** The current task of the player. */
+export interface Duty {
+  k: string;
+  n: number;
+  goal: number;
+  job: string;
+  step: number;
+  /** [x, y, z, radius] */
+  at?: [number, number, number, number];
+  zone?: number;
+  seen?: number[];
+  who?: number;
+  ttl?: number;
+  risk?: 1 | 2 | 3;
+}
+
+/** One of the tasks to choose from. */
+export interface TaskOffer {
+  k: string;
+  goal: number;
+  job: string;
+  zone?: number;
+  risk?: 1 | 2 | 3;
+  xp: number;
+  e: number;
+}
+
+/** Skills, abilities and flower patch of the player. */
+export interface SelfSummary {
+  xp: number[];
+  trait: string;
+  perks: string[];
+  picks: number;
+  streak: number;
+  /** Flower patch the player can dance for, or 0. */
+  site: { x: number; z: number; sp: number } | 0;
+}
+
+export interface WeatherReport {
+  n: string;
+  cloud: number;
+  rain: number;
+  fog: number;
+  snow: number;
+  windX: number;
+  windZ: number;
+  temp: number;
+}
+
+/** The player was hurt: damage, cause, place and id of the attacker (0: nobody). */
+export interface HurtReport {
+  d: number;
+  c: string;
+  x: number;
+  y: number;
+  z: number;
+  id: number;
+}
+
+/** A blow of the player has landed: target, damage, health left in percent, 1 when it was the last or a critical one. */
+export interface HitReport {
+  id: number;
+  d: number;
+  hp: number;
+  end?: number;
+  k?: number;
+  crit?: number;
+}
+
+/** An event of the whole meadow. */
+export interface MeadowEvent {
+  k: string;
+  n: number;
+  goal: number;
+  s: number;
+  zone: number;
+  at: [number, number, number];
+  fresh: number;
+}
+
+interface FromBee {
+  by: string;
+}
+interface FromEntity extends FromBee {
+  id: number;
+}
+interface Point {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Content of every message, by its name. */
+export interface ServerMessages {
+  // ---- session ----
+  welcome: Welcome;
+  peek: Peek;
+  /** The bee was opened in another tab. */
+  other: object;
+  full: object;
+  quota: HornetQuota;
+  /** Code that moves the bee to another device. */
+  code: { code: string };
+  recovered: { token: string | null };
+  missed: { card: Card };
+  death: { card: Card };
+
+  // ---- world ----
+  col: Colony;
+  /** News about the colony, for example 'queendead'. */
+  colony: { e: string };
+  wx: WeatherReport;
+  /** Hazards on arrival: 1 for every web that is whole, and whether pesticide is in the air. */
+  hz: { webs: number[]; spray: number };
+  /** Web `i`: 0 broken, 1 whole again, 2 the player is caught in it. */
+  web: { i: number; on: number };
+  /** Pesticide starts in `s` seconds, or has ended. */
+  spray: { on: number; s?: number };
+  event: MeadowEvent;
+  evend: { k: string; ok: number; mine: number; lost?: number };
+
+  // ---- tasks and progress ----
+  me: SelfSummary;
+  duty: Duty;
+  done: {
+    k: string;
+    step: number;
+    e: number;
+    xp: number;
+    job: string;
+    total: number;
+    zone?: number;
+    risk?: 1 | 2 | 3;
+    streak: number;
+  };
+  calm: { k: string };
+  late: object;
+  offer: { s: number; cur: number; l: TaskOffer[] };
+  perk: { l: string[]; n: number };
+  perked: { k: string };
+  level: { job: string; lv: number };
+  /** Quality of a timed piece of work, and how many good ones in a row. */
+  work: { q: number; n: number };
+
+  // ---- fight ----
+  hurt: HurtReport;
+  hit: HitReport;
+  slain: { k: number; xp: number; own: number };
+  grabbed: object;
+  cling: { n: number };
+  ballkill: object;
+  alarm: Point;
+  hunt: { id: number };
+  chase: { id: number };
+  stalk: { id: number; k: number };
+  frog: { id: number };
+  /** 1: the player flies too high, 2: the bird attacks. */
+  bird: { w: number; id?: number };
+  /** An animal of kind `k` strikes in `s` seconds. */
+  aim: { id: number; k: number; s: number };
+  unaim: { id: number };
+  dodge: { id: number; k: number };
+
+  // ---- other bees ----
+  down: { c: string; s: number };
+  coming: { n: number };
+  sos: FromEntity & Point;
+  saved: FromBee;
+  rescued: FromBee;
+  fed: FromBee;
+  groomed: FromBee;
+  ask: FromEntity;
+  nodance: FromEntity;
+  danceroom: FromEntity;
+  dance: { by: string; x: number; z: number; sp: number; k: number };
+  followers: { n: number };
+  bornfrom: { by: string; n: number };
+  raised: FromBee;
+  friend: FromEntity;
+  /** Scent signal `k` of a player nearby. */
+  sig: { id: number; k: number } & Point;
+}
+
+/** Events of the connection itself. */
+export interface ConnectionEvents {
+  open: null;
+  close: CloseEvent;
+}
+
+export type NetEvents = ServerMessages & ConnectionEvents;
+
+/** Answer to a ping: the client's time of sending in ms, and the clock of the server in seconds. */
+export interface Pong {
+  t: 'pong';
+  c: number;
+  s: number;
+}
+/** Messages that were collected for one snapshot. */
+export interface MessageBatch {
+  t: 'ev';
+  l: ServerMessage[];
+}
+export type ServerMessage = {
+  [Name in keyof ServerMessages]: { t: Name } & ServerMessages[Name];
+}[keyof ServerMessages];
+export type ServerFrame = Pong | MessageBatch | ServerMessage;

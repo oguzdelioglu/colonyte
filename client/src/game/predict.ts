@@ -1,4 +1,4 @@
-// Kendi arın için öngörü ve uzlaştırma: girdi anında uygulanır, sunucu düzeltmesi görünmez biçimde eritilir.
+// Prediction of the player's own bee: input takes effect at once, corrections of the server fade in unnoticed.
 
 import { Mode } from '../../../shared/actions.ts';
 import { DASH, DT, SNAP_EVERY } from '../../../shared/constants.ts';
@@ -6,128 +6,204 @@ import { type Body, copyBody, type MoveEnv, newBody, stepMove } from '../../../s
 import { Flag, type NetInput, quantInput, type SelfState } from '../../../shared/protocol.ts';
 import type { World } from '../../../shared/world.ts';
 
+const SEQUENCE_MASK = 65535;
+const HALF_SEQUENCE = 32768;
+/** Inputs that wait for the answer of the server: three seconds. */
+const MAX_PENDING = 90;
+const MAX_FRAME_SECONDS = 0.25;
+/** A larger correction is a jump to another place and does not fade in. */
+const MAX_SMOOTHED_ERROR = 14;
+const ERROR_FADE_RATE = 9;
+/** Without a new position the bee drifts on for this long. */
+const MAX_DRIFT_SECONDS = 0.25;
+/** A longer way between two positions is a jump, not movement. */
+const MAX_DRIFT_STEP = 12;
+
+/** Last position of a carried bee, and the speed at which it is carried. */
+interface Drift {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  age: number;
+}
+
+const SNAPSHOTS_PER_SECOND = 1 / (SNAP_EVERY * DT);
+/** Share of the newly measured speed in the drift. */
+const DRIFT_ADAPTION = 0.6;
+const adaptSpeed = (speed: number, step: number) => speed + (step * SNAPSHOTS_PER_SECOND - speed) * DRIFT_ADAPTION;
+
+/** Seconds between two dashes, 0 when the bee cannot dash. */
+function dashCooldown(flags: number): number {
+  if (!(flags & Flag.dash)) return 0;
+  return flags & Flag.quick ? DASH.quick : DASH.cool;
+}
+
+function applyState(body: Body, state: SelfState) {
+  body.kind = state.kind;
+  body.mode = state.mode;
+  body.x = state.x;
+  body.y = state.y;
+  body.z = state.z;
+  body.vx = state.vx;
+  body.vy = state.vy;
+  body.vz = state.vz;
+  body.nx = state.nx;
+  body.ny = state.ny;
+  body.nz = state.nz;
+  body.hx = state.hx;
+  body.hy = state.hy;
+  body.hz = state.hz;
+  body.air = state.air;
+  body.swim = state.swim;
+  body.dash = state.dash;
+}
+
 export class Predictor {
+  /** State after the last full tick. */
   body: Body = newBody();
+  /** What is drawn: between two ticks, with the rest of the last correction. */
   view: Body = newBody();
   pending: NetInput[] = [];
-  private seq = 0;
-  private acc = 0;
   env: MoveEnv;
-  private ex = 0;
-  private ey = 0;
-  private ez = 0;
   ready = false;
-  private cur: NetInput = { seq: 0, wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 };
-  /** Taşınırken ve toptayken yer yalnız sunucudan gelir (saniyede 15 kez): aradaki kareler son hızla doldurulur, kamera basamak basamak sarsılmaz. */
-  private drift: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number } | null = null;
-  /** Ölçüm: son düzeltmelerin en büyüğü (birim). */ worst = 0;
+  /** Largest correction so far, for measurements. */
+  worst = 0;
   corrections = 0;
   frozen = false;
+  private sequence = 0;
+  /** Time since the last full tick. */
+  private accumulated = 0;
+  private errorX = 0;
+  private errorY = 0;
+  private errorZ = 0;
+  private currentInput: NetInput = { seq: 0, wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 };
+  /**
+   * While the bee is carried or clings to a hornet only the server knows its place, 15 times a second.
+   * The frames between continue at the last speed, otherwise the camera would shake in steps.
+   */
+  private drift: Drift | null = null;
+
   constructor(world: World) {
     this.env = { world, speed: 1, windX: 0, windZ: 0, canFly: true, dash: 0 };
   }
+
   reset() {
     this.pending = [];
     this.ready = false;
-    this.ex = this.ey = this.ez = 0;
+    this.clearError();
     this.drift = null;
   }
-  /** Bir kare ilerler; tamamlanan her tik için gönderilecek girdiyi üretir. */
-  update(dt: number, read: () => Omit<NetInput, 'seq'>, send: (i: NetInput) => void) {
-    if (!this.ready) return;
-    this.acc += Math.min(dt, 0.25);
-    this.cur = quantInput({ seq: 0, ...read() });
-    while (this.acc >= DT) {
-      this.acc -= DT;
-      this.seq = (this.seq + 1) & 65535;
-      const i = { ...this.cur, seq: this.seq };
-      this.pending.push(i);
-      send(i);
-      if (this.pending.length > 90) this.pending.shift();
-      stepMove(this.body, i, this.env, DT);
-    }
-    const D = this.drift;
-    if (D && (D.age += dt) < 0.25) {
-      this.body.x += D.vx * dt;
-      this.body.y += D.vy * dt;
-      this.body.z += D.vz * dt;
-    }
-    copyBody(this.view, this.body);
-    if (!this.frozen) stepMove(this.view, this.cur, this.env, this.acc);
-    const k = Math.exp(-9 * dt);
-    this.ex *= k;
-    this.ey *= k;
-    this.ez *= k;
-    this.view.x += this.ex;
-    this.view.y += this.ey;
-    this.view.z += this.ez;
+
+  private clearError() {
+    this.errorX = 0;
+    this.errorY = 0;
+    this.errorZ = 0;
   }
-  reconcile(s: SelfState) {
-    this.env.speed = s.speed;
-    this.env.windX = s.windX;
-    this.env.windZ = s.windZ;
-    this.env.canFly = (s.flags & Flag.canFly) !== 0;
-    const b = this.body;
-    const ox = b.x;
-    const oy = b.y;
-    const oz = b.z;
-    const was = this.ready;
+
+  /** Advances by one frame and sends the input of every tick that is complete. */
+  update(dt: number, read: () => Omit<NetInput, 'seq'>, send: (input: NetInput) => void) {
+    if (!this.ready) return;
+    this.accumulated += Math.min(dt, MAX_FRAME_SECONDS);
+    this.currentInput = quantInput({ seq: 0, ...read() });
+    while (this.accumulated >= DT) {
+      this.accumulated -= DT;
+      this.stepTick(send);
+    }
+    this.stepDrift(dt);
+    copyBody(this.view, this.body);
+    if (!this.frozen) stepMove(this.view, this.currentInput, this.env, this.accumulated);
+    this.fadeError(dt);
+  }
+
+  private stepTick(send: (input: NetInput) => void) {
+    this.sequence = (this.sequence + 1) & SEQUENCE_MASK;
+    const input = { ...this.currentInput, seq: this.sequence };
+    this.pending.push(input);
+    send(input);
+    if (this.pending.length > MAX_PENDING) this.pending.shift();
+    stepMove(this.body, input, this.env, DT);
+  }
+
+  private stepDrift(dt: number) {
+    const { drift, body } = this;
+    if (!drift) return;
+    drift.age += dt;
+    if (!(drift.age < MAX_DRIFT_SECONDS)) return;
+    body.x += drift.vx * dt;
+    body.y += drift.vy * dt;
+    body.z += drift.vz * dt;
+  }
+
+  private fadeError(dt: number) {
+    const rest = Math.exp(-ERROR_FADE_RATE * dt);
+    this.errorX *= rest;
+    this.errorY *= rest;
+    this.errorZ *= rest;
+    this.view.x += this.errorX;
+    this.view.y += this.errorY;
+    this.view.z += this.errorZ;
+  }
+
+  /** Takes over the state of the server and repeats the inputs that it does not know yet. */
+  reconcile(state: SelfState) {
+    const { body, env } = this;
+    env.speed = state.speed;
+    env.windX = state.windX;
+    env.windZ = state.windZ;
+    env.canFly = (state.flags & Flag.canFly) !== 0;
+    const { x: oldX, y: oldY, z: oldZ } = body;
+    const wasReady = this.ready;
     if (!this.ready) {
-      this.seq = s.ack;
+      this.sequence = state.ack;
       this.pending = [];
       this.ready = true;
     }
-    while (this.pending.length && ((s.ack - this.pending[0]!.seq) & 65535) < 32768) this.pending.shift();
-    b.kind = s.kind;
-    b.mode = s.mode;
-    b.x = s.x;
-    b.y = s.y;
-    b.z = s.z;
-    b.vx = s.vx;
-    b.vy = s.vy;
-    b.vz = s.vz;
-    b.nx = s.nx;
-    b.ny = s.ny;
-    b.nz = s.nz;
-    b.hx = s.hx;
-    b.hy = s.hy;
-    b.hz = s.hz;
-    b.air = s.air;
-    b.swim = s.swim;
-    b.dash = s.dash;
-    this.env.dash = s.flags & Flag.dash ? (s.flags & Flag.quick ? DASH.quick : DASH.cool) : 0;
-    if (s.mode === Mode.held || s.mode === Mode.cling) {
-      const D = this.drift;
-      const far = D ? Math.hypot(s.x - D.x, s.y - D.y, s.z - D.z) : 99;
-      const q = far < 12 ? 0.6 : 1;
-      const r = 1 / (SNAP_EVERY * DT);
-      this.drift = {
-        x: s.x,
-        y: s.y,
-        z: s.z,
-        age: 0,
-        vx: D && far < 12 ? D.vx + ((s.x - D.x) * r - D.vx) * q : 0,
-        vy: D && far < 12 ? D.vy + ((s.y - D.y) * r - D.vy) * q : 0,
-        vz: D && far < 12 ? D.vz + ((s.z - D.z) * r - D.vz) * q : 0,
-      };
-    } else this.drift = null;
-    for (const i of this.pending) stepMove(b, i, this.env, DT);
-    if (!was) {
-      copyBody(this.view, b);
+    this.dropAcknowledged(state.ack);
+    applyState(body, state);
+    env.dash = dashCooldown(state.flags);
+    this.followCarrier(state);
+    for (const input of this.pending) stepMove(body, input, env, DT);
+    if (wasReady) this.absorbError(oldX - body.x, oldY - body.y, oldZ - body.z);
+    else copyBody(this.view, body);
+  }
+
+  private dropAcknowledged(acknowledged: number) {
+    const { pending } = this;
+    while (pending.length && ((acknowledged - pending[0]!.seq) & SEQUENCE_MASK) < HALF_SEQUENCE) pending.shift();
+  }
+
+  private followCarrier(state: SelfState) {
+    if (state.mode !== Mode.held && state.mode !== Mode.cling) {
+      this.drift = null;
       return;
     }
-    const dx = ox - b.x;
-    const dy = oy - b.y;
-    const dz = oz - b.z;
-    const e = Math.hypot(dx, dy, dz);
-    if (e > 1e-4) this.corrections++;
-    this.worst = Math.max(this.worst, e);
-    if (e > 14) {
-      this.ex = this.ey = this.ez = 0;
+    const { x, y, z } = state;
+    const last = this.drift;
+    const isContinued = last !== null && Math.hypot(x - last.x, y - last.y, z - last.z) < MAX_DRIFT_STEP;
+    this.drift = {
+      x,
+      y,
+      z,
+      vx: isContinued ? adaptSpeed(last.vx, x - last.x) : 0,
+      vy: isContinued ? adaptSpeed(last.vy, y - last.y) : 0,
+      vz: isContinued ? adaptSpeed(last.vz, z - last.z) : 0,
+      age: 0,
+    };
+  }
+
+  private absorbError(dx: number, dy: number, dz: number) {
+    const error = Math.hypot(dx, dy, dz);
+    if (error > 1e-4) this.corrections++;
+    this.worst = Math.max(this.worst, error);
+    if (error > MAX_SMOOTHED_ERROR) {
+      this.clearError();
       return;
     }
-    this.ex += dx;
-    this.ey += dy;
-    this.ez += dz;
+    this.errorX += dx;
+    this.errorY += dy;
+    this.errorZ += dz;
   }
 }

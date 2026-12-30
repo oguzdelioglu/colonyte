@@ -1,347 +1,472 @@
-// Klavye + fare (imleç kilidi), dokunmatik ve oyun kolu. Hepsi aynı durumu üretir.
+// Keyboard and mouse (with a locked pointer), touch and gamepad. All of them lead to the same state.
 import { Btn } from '../../../shared/constants.ts';
 import { clamp, wrapPi } from '../engine/math.ts';
 import { settings } from '../ui/store.ts';
+import { GamepadReader } from './gamepad.ts';
 import { type Action, actionOf, BITS } from './keys.ts';
 
-/** Çubuk: ölü bölgeden sonra sıfırdan başlar, uca doğru hızlanır. */
-const curve = (v: number, pow = 1) => {
-  const a = Math.abs(v);
-  return a < 0.14 ? 0 : Math.sign(v) * ((a - 0.14) / 0.86) ** pow;
-};
-/** Pencerenin kenar şeridinde -1..1, ortada 0. */
-const band = (v: number) => (v < 0.1 ? -(0.1 - v) * 10 : v > 0.9 ? (v - 0.9) * 10 : 0);
-/** Kısa basış en az bu kadar sürer: tikler arasına düşen atılma kaybolmaz. */
-const PULSE = 0.09;
+const START_PITCH = -0.12;
+const MIN_PITCH = -1.5;
+const MAX_PITCH = 1.45;
+
+/** A short press lasts at least this long, so that a dash between two ticks is not lost. */
+const DASH_PULSE_SECONDS = 0.09;
+const DOUBLE_TAP_SECONDS = 0.27;
+const LONG_AGO = -9;
+
+/** Turn of the view in radians per pixel. */
+const MOUSE_RADIANS_PER_PIXEL = 0.0023;
+const TOUCH_RADIANS_PER_PIXEL = 0.0062;
+/** Turn of the view in radians per second at the edge of the window and with the stick of the gamepad. */
+const EDGE_TURN = { yaw: 2.1, pitch: 1.1 } as const;
+const PAD_TURN = { yaw: 3.6, pitch: 2.4 } as const;
+
+const LOCK_SETTLE_MS = 40;
+/** Browsers refuse a new pointer lock for about a second after Escape. */
+const LOCK_RETRY_MS = 1350;
+
+const WHEEL_LINE_PIXELS = 33;
+const MAX_WHEEL_STEP = 120;
+/** A smaller step comes from a trackpad, not from a mouse wheel. */
+const SMALL_WHEEL_STEP = 40;
+const WHEEL_PAUSE_SECONDS = 0.3;
+/** Small steps count as a zoom once they add up to this. */
+const WHEEL_THRESHOLD = 32;
+const WHEEL_ZOOM = 0.0012;
+const PINCH_WHEEL_ZOOM = 0.006;
+
+const STICK_RADIUS_PIXELS = 56;
+/** Share of the screen that belongs to the thumb of the stick. */
+const STICK_SIDE = 0.42;
+const MIN_PINCH_PIXELS = 20;
+/** The stick turns the view once the other finger has been away for this long. */
+const LEAN_DELAY_SECONDS = 0.5;
+
+/** -1..1 within the strip along the edges of the window, 0 in the middle. `share` is the position, 0..1. */
+function edgePull(share: number) {
+  if (share < 0.1) return -(0.1 - share) * 10;
+  return share > 0.9 ? (share - 0.9) * 10 : 0;
+}
+
 interface Finger {
   id: number;
   x: number;
   y: number;
 }
+const NO_FINGER = -1;
+/** Touch stick: deflection (-1..1), its finger and the place where the finger came down. */
+const releasedStick = () => ({ x: 0, y: 0, id: NO_FINGER, ox: 0, oy: 0 });
+
 export class Input {
   fwd = 0;
   right = 0;
   yaw = 0;
-  pitch = -0.12;
-  btn = 0; /** basılı tuşlar ve fare düğmeleri */
-  private keys = new Set<string>();
+  pitch = START_PITCH;
+  btn = 0;
   touch = matchMedia('(pointer:coarse)').matches;
-  private stick = { x: 0, y: 0, id: -1, ox: 0, oy: 0 };
-  private look: Finger = { id: -1, x: 0, y: 0 };
-  private pinch: Finger = { id: -1, x: 0, y: 0 };
+  /** Buttons that are held on the touch screen. */
   touchBtn = 0;
-  enabled = false; /** kilitli hızlanma */
-  private run = false;
-  private pulse = 0;
-  private tapped: { a: string; t: number } = { a: '', t: -9 };
-  private el: HTMLElement;
+  enabled = false;
+  /** Seconds since the last input of any kind. */
+  idle = 0;
+  /** Seconds since the player last turned the view. */
+  lookT = 9;
+  /** Speed at which the touch stick turns the view while the other finger rests (rad/s). */
+  lean = 0;
+  /**
+   * The browser does not lock the pointer: the view turns with the free mouse as well,
+   * and keeps turning while the mouse is at the edge of the window.
+   */
+  free = false;
+  /** While set, the mouse moves this (the signal wheel) and not the camera. */
+  capture: ((dx: number, dy: number) => void) | null = null;
+  /** Returns true when the key has been dealt with. */
   onKey: (code: string, down: boolean) => boolean = () => false;
   onStick: (x: number, y: number, ox: number, oy: number, on: boolean) => void = () => {};
-  idle = 0; /** oyuncu bakışı en son çevireli geçen süre */
-  lookT = 9;
-  private padBtn = 0; /** açıkken fare hareketi kameraya değil buraya gider (çark) */
-  capture: ((dx: number, dy: number) => void) | null = null; /** imleç kilidi değişince */
   onLock: (locked: boolean) => void = () => {};
   onTouch: (touch: boolean) => void = () => {};
-  /** yakınlaşma: uzaklık çarpanı; 0 sıradaki hazır uzaklığa geçer (oyun kolu) */ onZoom: (k: number) => void =
-    () => {}; /** sağ parmak boştayken çubuğun bakışı çevirme hızı (rad/sn) */
-  lean = 0;
-  private rest = 9;
-  private lockAt = 0;
-  private flow = 0;
-  private drag = false;
-  private zoomed =
-    false; /** tarayıcı imleci kilitlemiyor: fare serbestken de bakış döner, pencere kenarında dönmeyi sürdürür */
-  free = false;
-  private misses = 0;
-  private edge = [0, 0];
-  private wheel = { sum: 0, t: -9 };
-  constructor(el: HTMLElement) {
-    this.el = el;
-    const d = document;
+  /** Factor for the distance of the camera; 0 goes to the next preset distance (gamepad). */
+  onZoom: (factor: number) => void = () => {};
+
+  private readonly element: HTMLElement;
+  /** Keys and mouse buttons that are held. */
+  private readonly heldKeys = new Set<string>();
+  private readonly gamepad = new GamepadReader();
+  /** Sprint is locked on (setting "run lock"). */
+  private isRunning = false;
+  private dashPulse = 0;
+  private lastTap: { action: Action | null; at: number } = { action: null, at: LONG_AGO };
+
+  private stick = releasedStick();
+  private lookFinger: Finger = { id: NO_FINGER, x: 0, y: 0 };
+  private pinchFinger: Finger = { id: NO_FINGER, x: 0, y: 0 };
+  /** Seconds since the looking finger left the screen. */
+  private lookRest = 9;
+
+  private lockChangedAt = 0;
+  private failedLocks = 0;
+  /** Usual size of a mouse movement in pixels. */
+  private usualMove = 0;
+  private isDragging = false;
+  private edgeX = 0;
+  private edgeY = 0;
+  private wheel = { sum: 0, at: LONG_AGO };
+  private wasZoomPressed = false;
+
+  constructor(element: HTMLElement) {
+    this.element = element;
     window.addEventListener(
       'pointerdown',
-      (e: PointerEvent) => {
-        if (e.pointerType) this.setTouch(e.pointerType !== 'mouse');
+      (event: PointerEvent) => {
+        if (event.pointerType) this.setTouch(event.pointerType !== 'mouse');
       },
       true,
     );
-    d.addEventListener('pointerlockchange', () => {
-      this.lockAt = performance.now();
-      this.flow = 0;
-      this.drag = false;
-      this.onLock(this.locked);
-    });
-    d.addEventListener('keydown', (e) => {
-      if (e.repeat || (e.target as HTMLElement).tagName === 'INPUT') return;
-      if (this.onKey(e.code, true)) {
-        e.preventDefault();
+    this.listenToKeyboard();
+    this.listenToMouse();
+    this.listenToWheel();
+    this.listenToTouch();
+  }
+
+  // ---- keyboard ----
+
+  private listenToKeyboard() {
+    document.addEventListener('keydown', (event) => {
+      if (event.repeat || (event.target as HTMLElement).tagName === 'INPUT') return;
+      if (this.onKey(event.code, true)) {
+        event.preventDefault();
         return;
       }
       if (!this.enabled) return;
-      const a = actionOf(e.code);
-      this.press(e.code, a);
-      if (a || e.code === 'Tab') e.preventDefault();
+      const action = actionOf(event.code);
+      this.press(event.code, action);
+      if (action || event.code === 'Tab') event.preventDefault();
     });
-    d.addEventListener('keyup', (e) => {
-      this.keys.delete(e.code);
-      this.onKey(e.code, false);
+    document.addEventListener('keyup', (event) => {
+      this.heldKeys.delete(event.code);
+      this.onKey(event.code, false);
     });
     addEventListener('blur', () => {
-      this.keys.clear();
-      this.run = false;
-      this.drag = false;
+      this.heldKeys.clear();
+      this.isRunning = false;
+      this.isDragging = false;
     });
-    el.addEventListener('mousedown', (e) => {
+  }
+
+  private press(code: string, action: Action | undefined) {
+    this.heldKeys.add(code);
+    if (action === 'dash') this.dash();
+    if (action === 'sprint' && settings.runLock) this.isRunning = !this.isRunning;
+    if (settings.tap2 && (action === 'fwd' || action === 'back' || action === 'left' || action === 'right'))
+      this.tapDirection(action);
+  }
+
+  /** The same direction twice in a row is a dash. */
+  private tapDirection(action: Action) {
+    const now = performance.now() / 1000;
+    if (this.lastTap.action === action && now - this.lastTap.at < DOUBLE_TAP_SECONDS) {
+      this.dash();
+      this.lastTap.at = LONG_AGO;
+    } else this.lastTap = { action, at: now };
+  }
+
+  dash() {
+    this.dashPulse = DASH_PULSE_SECONDS;
+  }
+
+  // ---- mouse ----
+
+  private listenToMouse() {
+    const { element } = this;
+    document.addEventListener('pointerlockchange', () => {
+      this.lockChangedAt = performance.now();
+      this.usualMove = 0;
+      this.isDragging = false;
+      this.onLock(this.locked);
+    });
+    element.addEventListener('mousedown', (event) => {
       if (!this.enabled || this.touch) return;
       if (!this.locked && !this.free) {
-        this.drag = true;
+        this.isDragging = true;
         void this.lock();
         return;
       }
-      if (e.button) e.preventDefault();
-      const c = `Mouse${e.button}`;
-      if (!this.onKey(c, true)) this.press(c, actionOf(c));
+      if (event.button) event.preventDefault();
+      const code = `Mouse${event.button}`;
+      if (!this.onKey(code, true)) this.press(code, actionOf(code));
     });
-    addEventListener('mouseup', (e: MouseEvent) => {
-      this.drag = false;
-      const c = `Mouse${e.button}`;
-      if (this.keys.delete(c)) return;
-      this.onKey(c, false);
+    addEventListener('mouseup', (event: MouseEvent) => {
+      this.isDragging = false;
+      const code = `Mouse${event.button}`;
+      if (this.heldKeys.delete(code)) return;
+      this.onKey(code, false);
     });
-    el.addEventListener('contextmenu', (e) => e.preventDefault());
-    // Kilit yoksa (tarayıcı izin vermediyse) basılı tutup sürükleyerek bakılır.
-    d.addEventListener('mousemove', (e) => {
-      if (!this.enabled || this.touch || !(this.locked || this.drag || this.free)) return;
-      const x = e.movementX;
-      const y = e.movementY;
-      if (this.free && !this.locked) this.edge = [band(e.clientX / innerWidth), band(e.clientY / innerHeight)];
-      if (this.capture) {
-        this.capture(x, y);
-        return;
-      }
-      if (this.real(Math.hypot(x, y))) this.turn(x * 0.0023, y * 0.0023);
-    });
-    el.addEventListener(
-      'wheel',
-      (e) => {
-        if (!this.enabled) return;
-        e.preventDefault();
-        const d = clamp(e.deltaY * (e.deltaMode ? 33 : 1), -120, 120);
-        const w = this.wheel;
-        const now = performance.now() / 1000;
-        if (!e.ctrlKey) {
-          /* dokunmatik yüzeyde bakarken kayan parmak kamerayı oynatmasın: küçük adımlar birikince sayılır */ if (
-            now - w.t > 0.3 ||
-            w.sum * d < 0
-          )
-            w.sum = 0;
-          w.t = now;
-          if (Math.abs(d) < 40 && this.lookT < 0.15) {
-            w.sum = 0;
-            return;
-          }
-          w.sum += d;
-          if (Math.abs(w.sum) < 32) return;
-        }
-        this.onZoom(Math.exp(d * (e.ctrlKey ? 0.006 : 0.0012)));
-      },
-      { passive: false },
-    );
-    el.addEventListener(
-      'touchstart',
-      (e) => {
-        if (!this.enabled) return;
-        e.preventDefault();
-        for (const t of e.changedTouches) {
-          const f = { id: t.identifier, x: t.clientX, y: t.clientY };
-          if ((settings.lefty ? innerWidth - t.clientX : t.clientX) < innerWidth * 0.42 && this.stick.id < 0) {
-            this.stick = { x: 0, y: 0, id: t.identifier, ox: t.clientX, oy: t.clientY };
-            this.onStick(0, 0, t.clientX, t.clientY, true);
-          } else if (this.look.id < 0) this.look = f;
-          else if (this.pinch.id < 0) this.pinch = f;
-        }
-      },
-      { passive: false },
-    );
-    el.addEventListener(
-      'touchmove',
-      (e) => {
-        e.preventDefault();
-        const { look: a, pinch: b } = this;
-        const two = a.id >= 0 && b.id >= 0;
-        const gap = Math.hypot(a.x - b.x, a.y - b.y);
-        for (const t of e.changedTouches) {
-          if (t.identifier === this.stick.id) {
-            let x = (t.clientX - this.stick.ox) / 56;
-            let y = (t.clientY - this.stick.oy) / 56;
-            const l = Math.hypot(x, y);
-            if (l > 1) {
-              x /= l;
-              y /= l;
-            }
-            this.stick.x = x;
-            this.stick.y = y;
-            this.onStick(x, y, this.stick.ox, this.stick.oy, true);
-            continue;
-          }
-          const f = t.identifier === a.id ? a : t.identifier === b.id ? b : null;
-          if (!f) continue;
-          if (!two && f === a) this.turn((t.clientX - a.x) * 0.0062, (t.clientY - a.y) * 0.0062, settings.sensT);
-          f.x = t.clientX;
-          f.y = t.clientY;
-        }
-        if (two) {
-          const now = Math.hypot(a.x - b.x, a.y - b.y);
-          if (gap > 20 && now > 20) this.onZoom(gap / now);
-        }
-      },
-      { passive: false },
-    );
-    const end = (e: TouchEvent) => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === this.stick.id) {
-          this.stick = { x: 0, y: 0, id: -1, ox: 0, oy: 0 };
-          this.onStick(0, 0, 0, 0, false);
-        }
-        if (t.identifier === this.pinch.id) this.pinch.id = -1;
-        if (t.identifier === this.look.id) {
-          this.look = { ...this.pinch };
-          this.pinch.id = -1;
-        }
-      }
-    };
-    el.addEventListener('touchend', end);
-    el.addEventListener('touchcancel', end);
+    element.addEventListener('contextmenu', (event) => event.preventDefault());
+    document.addEventListener('mousemove', (event) => this.moveMouse(event));
   }
-  private press(code: string, a: Action | undefined) {
-    this.keys.add(code);
-    if (a === 'dash') this.dash();
-    if (a === 'sprint' && settings.runLock) this.run = !this.run;
-    if (settings.tap2 && (a === 'fwd' || a === 'back' || a === 'left' || a === 'right')) {
-      const now = performance.now() / 1000;
-      if (this.tapped.a === a && now - this.tapped.t < 0.27) {
-        this.dash();
-        this.tapped.t = -9;
-      } else this.tapped = { a, t: now };
+
+  /** Without a lock (the browser did not allow it) the view turns while a mouse button is held. */
+  private moveMouse(event: MouseEvent) {
+    if (!this.enabled || this.touch || !(this.locked || this.isDragging || this.free)) return;
+    const x = event.movementX;
+    const y = event.movementY;
+    if (this.free && !this.locked) {
+      this.edgeX = edgePull(event.clientX / innerWidth);
+      this.edgeY = edgePull(event.clientY / innerHeight);
     }
+    if (this.capture) {
+      this.capture(x, y);
+      return;
+    }
+    if (this.isRealMove(Math.hypot(x, y))) this.turn(x * MOUSE_RADIANS_PER_PIXEL, y * MOUSE_RADIANS_PER_PIXEL);
   }
-  /** Atılma isteği. */
-  dash() {
-    this.pulse = PULSE;
+
+  /**
+   * Browsers sometimes invent a large jump while the pointer is locked, and the first movement
+   * after locking means nothing. Both are left out.
+   */
+  private isRealMove(pixels: number) {
+    const isJump = pixels > 260 && pixels > this.usualMove * 7 + 90;
+    const isReal = performance.now() - this.lockChangedAt > LOCK_SETTLE_MS && !isJump;
+    this.usualMove += ((isReal ? pixels : this.usualMove) - this.usualMove) * 0.35;
+    return isReal;
   }
-  /** Tarayıcıların imleç kilidinde ara sıra ürettiği sahte büyük sıçramayı ve kilit anındaki ilk hareketi ayıklar. */
-  private real(m: number) {
-    const ok = performance.now() - this.lockAt > 40 && !(m > 260 && m > this.flow * 7 + 90);
-    this.flow += ((ok ? m : this.flow) - this.flow) * 0.35;
-    return ok;
-  }
-  setTouch(v: boolean) {
-    if (v === this.touch) return;
-    this.touch = v;
-    this.onTouch(v);
-  }
+
   get locked() {
-    return document.pointerLockElement === this.el;
+    return document.pointerLockElement === this.element;
   }
-  /** Esc'den hemen sonra tarayıcı kilidi bir saniye kadar reddeder; oyuncu yeniden tıklamak zorunda kalmasın diye bir kez daha denenir. */
+
+  /** Tries a second time after a while, so that the player does not have to click again after Escape. */
   async lock(again = true) {
     if (this.touch || this.locked) return;
     try {
-      await (this.el.requestPointerLock as any)({ unadjustedMovement: true });
+      await this.element.requestPointerLock({ unadjustedMovement: true });
     } catch {
       try {
-        await this.el.requestPointerLock();
+        await this.element.requestPointerLock();
       } catch {
-        if (again)
-          setTimeout(() => {
-            if (this.enabled && document.hasFocus()) void this.lock(false);
-          }, 1350);
-        else if (++this.misses > 1) this.free = true; /* kilit olmadan da oynanır */
+        this.handleRefusedLock(again);
       }
     }
   }
+
+  private handleRefusedLock(again: boolean) {
+    if (again) {
+      setTimeout(() => {
+        if (this.enabled && document.hasFocus()) void this.lock(false);
+      }, LOCK_RETRY_MS);
+      return;
+    }
+    this.failedLocks++;
+    if (this.failedLocks > 1) this.free = true;
+  }
+
+  // ---- wheel ----
+
+  private listenToWheel() {
+    this.element.addEventListener(
+      'wheel',
+      (event) => {
+        if (!this.enabled) return;
+        event.preventDefault();
+        const pixels = event.deltaY * (event.deltaMode ? WHEEL_LINE_PIXELS : 1);
+        const step = clamp(pixels, -MAX_WHEEL_STEP, MAX_WHEEL_STEP);
+        // Browsers report the pinch of a trackpad as a wheel with the control key.
+        if (!event.ctrlKey && !this.isDeliberateScroll(step)) return;
+        this.onZoom(Math.exp(step * (event.ctrlKey ? PINCH_WHEEL_ZOOM : WHEEL_ZOOM)));
+      },
+      { passive: false },
+    );
+  }
+
+  /** A finger that slips on the trackpad while looking around must not move the camera: small steps have to add up. */
+  private isDeliberateScroll(step: number) {
+    const { wheel } = this;
+    const now = performance.now() / 1000;
+    if (now - wheel.at > WHEEL_PAUSE_SECONDS || wheel.sum * step < 0) wheel.sum = 0;
+    wheel.at = now;
+    if (Math.abs(step) < SMALL_WHEEL_STEP && this.lookT < 0.15) {
+      wheel.sum = 0;
+      return false;
+    }
+    wheel.sum += step;
+    return Math.abs(wheel.sum) >= WHEEL_THRESHOLD;
+  }
+
+  // ---- touch ----
+
+  private listenToTouch() {
+    const { element } = this;
+    const active = { passive: false };
+    element.addEventListener('touchstart', (event) => this.startTouch(event), active);
+    element.addEventListener('touchmove', (event) => this.moveTouch(event), active);
+    const end = (event: TouchEvent) => this.endTouch(event);
+    element.addEventListener('touchend', end);
+    element.addEventListener('touchcancel', end);
+  }
+
+  /** The first finger on the side of the stick steers, the others look around and zoom. */
+  private startTouch(event: TouchEvent) {
+    if (!this.enabled) return;
+    event.preventDefault();
+    for (const { identifier: id, clientX: x, clientY: y } of event.changedTouches) {
+      const distanceFromStickSide = settings.lefty ? innerWidth - x : x;
+      if (distanceFromStickSide < innerWidth * STICK_SIDE && this.stick.id < 0) {
+        this.stick = { x: 0, y: 0, id, ox: x, oy: y };
+        this.onStick(0, 0, x, y, true);
+      } else if (this.lookFinger.id < 0) this.lookFinger = { id, x, y };
+      else if (this.pinchFinger.id < 0) this.pinchFinger = { id, x, y };
+    }
+  }
+
+  private moveTouch(event: TouchEvent) {
+    event.preventDefault();
+    const { lookFinger, pinchFinger } = this;
+    const isPinching = lookFinger.id >= 0 && pinchFinger.id >= 0;
+    const gapBefore = Math.hypot(lookFinger.x - pinchFinger.x, lookFinger.y - pinchFinger.y);
+    for (const touch of event.changedTouches) {
+      if (touch.identifier === this.stick.id) {
+        this.moveStick(touch.clientX, touch.clientY);
+        continue;
+      }
+      const finger = [lookFinger, pinchFinger].find((candidate) => candidate.id === touch.identifier);
+      if (!finger) continue;
+      if (!isPinching && finger === lookFinger) {
+        const dx = (touch.clientX - finger.x) * TOUCH_RADIANS_PER_PIXEL;
+        const dy = (touch.clientY - finger.y) * TOUCH_RADIANS_PER_PIXEL;
+        this.turn(dx, dy, settings.sensT);
+      }
+      finger.x = touch.clientX;
+      finger.y = touch.clientY;
+    }
+    if (!isPinching) return;
+    const gap = Math.hypot(lookFinger.x - pinchFinger.x, lookFinger.y - pinchFinger.y);
+    if (gapBefore > MIN_PINCH_PIXELS && gap > MIN_PINCH_PIXELS) this.onZoom(gapBefore / gap);
+  }
+
+  private moveStick(clientX: number, clientY: number) {
+    const { stick } = this;
+    let x = (clientX - stick.ox) / STICK_RADIUS_PIXELS;
+    let y = (clientY - stick.oy) / STICK_RADIUS_PIXELS;
+    const length = Math.hypot(x, y);
+    if (length > 1) {
+      x /= length;
+      y /= length;
+    }
+    stick.x = x;
+    stick.y = y;
+    this.onStick(x, y, stick.ox, stick.oy, true);
+  }
+
+  private endTouch(event: TouchEvent) {
+    for (const { identifier } of event.changedTouches) {
+      if (identifier === this.stick.id) this.releaseStick();
+      if (identifier === this.pinchFinger.id) this.pinchFinger.id = NO_FINGER;
+      if (identifier === this.lookFinger.id) {
+        this.lookFinger = { ...this.pinchFinger };
+        this.pinchFinger.id = NO_FINGER;
+      }
+    }
+  }
+
+  private releaseStick() {
+    this.stick = releasedStick();
+    this.onStick(0, 0, 0, 0, false);
+  }
+
+  setTouch(touch: boolean) {
+    if (touch === this.touch) return;
+    this.touch = touch;
+    this.onTouch(touch);
+  }
+
+  // ---- state ----
+
+  /** Lets go of everything that is held, and of the pointer. */
   release() {
-    this.keys.clear();
-    this.run = false;
-    this.pulse = 0;
+    this.heldKeys.clear();
+    this.isRunning = false;
+    this.dashPulse = 0;
     this.touchBtn = 0;
     this.capture = null;
-    this.stick = { x: 0, y: 0, id: -1, ox: 0, oy: 0 };
-    this.look.id = this.pinch.id = -1;
-    this.drag = false;
+    this.lookFinger.id = NO_FINGER;
+    this.pinchFinger.id = NO_FINGER;
+    this.isDragging = false;
     this.lean = 0;
-    this.onStick(0, 0, 0, 0, false);
+    this.releaseStick();
     if (document.pointerLockElement) document.exitPointerLock();
   }
-  private turn(x: number, y: number, k = 1) {
-    const S = settings;
-    const s = S.sens * k;
-    this.yaw = wrapPi(this.yaw - x * s * (S.invertX ? -1 : 1));
-    this.pitch = clamp(this.pitch - y * s * S.sensY * (S.invert ? -1 : 1), -1.5, 1.45);
-    this.idle = this.lookT = 0;
+
+  private turn(x: number, y: number, sensitivity = 1) {
+    const { sens, sensY, invertX, invert } = settings;
+    const scale = sens * sensitivity;
+    this.yaw = wrapPi(this.yaw - x * scale * (invertX ? -1 : 1));
+    this.pitch = clamp(this.pitch - y * scale * sensY * (invert ? -1 : 1), MIN_PITCH, MAX_PITCH);
+    this.idle = 0;
+    this.lookT = 0;
   }
-  private pad(dt: number) {
-    const p = navigator.getGamepads?.().find((g) => g?.connected && g.mapping === 'standard');
-    this.padBtn = 0;
-    if (!p) return null;
-    const b = (i: number) => p.buttons[i]?.pressed;
-    const x = curve(p.axes[2]!, 1.7);
-    const y = curve(p.axes[3]!, 1.7);
-    if (x || y) this.turn(x * dt * 3.6, y * dt * 2.4, settings.sensP);
-    const z = !!b(11);
-    if (z && !this.zoomed) this.onZoom(0);
-    this.zoomed = z;
-    this.padBtn =
-      (b(0) ? Btn.up : 0) |
-      (b(1) ? Btn.down : 0) |
-      (b(2) ? Btn.use : 0) |
-      (b(3) ? Btn.dance : 0) |
-      (b(5) || b(10) ? Btn.sprint : 0) |
-      (b(7) ? Btn.attack : 0) |
-      (b(6) ? Btn.guard : 0) |
-      (b(13) ? Btn.warm : 0) |
-      (b(4) ? Btn.dash : 0);
-    return [curve(p.axes[0]!), -curve(p.axes[1]!)] as const;
-  }
+
+  /** Runs once per frame, before the state is used. */
   poll(dt: number) {
     this.idle += dt;
     this.lookT += dt;
     this.lean = 0;
     if (!this.enabled) {
-      this.fwd = this.right = this.btn = 0;
+      this.fwd = 0;
+      this.right = 0;
+      this.btn = 0;
       return;
     }
-    let f = 0;
-    let r = 0;
-    let b = this.touchBtn;
-    for (const c of this.keys) {
-      const a = actionOf(c);
-      if (!a) continue;
-      if (a === 'fwd') f = Math.min(1, f + 1);
-      else if (a === 'back') f = Math.max(-1, f - 1);
-      else if (a === 'right') r = Math.min(1, r + 1);
-      else if (a === 'left') r = Math.max(-1, r - 1);
-      else if (a !== 'sprint' || !settings.runLock) b |= BITS[a] ?? 0;
+    this.readKeys();
+    if (this.isRunning && settings.runLock) this.btn |= Btn.sprint;
+    this.dashPulse -= dt;
+    if (this.dashPulse > 0) this.btn |= Btn.dash;
+    this.readTouchStick(dt);
+    if (this.free && !this.locked && !this.capture && (this.edgeX || this.edgeY))
+      this.turn(this.edgeX * dt * EDGE_TURN.yaw, this.edgeY * dt * EDGE_TURN.pitch);
+    const buttons = this.btn;
+    this.readGamepad(dt);
+    if (this.fwd || this.right || buttons) this.idle = 0;
+    this.fwd = clamp(this.fwd, -1, 1);
+    this.right = clamp(this.right, -1, 1);
+  }
+
+  private readKeys() {
+    this.fwd = 0;
+    this.right = 0;
+    this.btn = this.touchBtn;
+    for (const code of this.heldKeys) {
+      const action = actionOf(code);
+      if (!action) continue;
+      if (action === 'fwd') this.fwd = Math.min(1, this.fwd + 1);
+      else if (action === 'back') this.fwd = Math.max(-1, this.fwd - 1);
+      else if (action === 'right') this.right = Math.min(1, this.right + 1);
+      else if (action === 'left') this.right = Math.max(-1, this.right - 1);
+      else if (action !== 'sprint' || !settings.runLock) this.btn |= BITS[action] ?? 0;
     }
-    if (this.run && settings.runLock) b |= Btn.sprint;
-    if ((this.pulse -= dt) > 0) b |= Btn.dash;
-    this.rest = this.look.id >= 0 ? 0 : this.rest + dt;
-    if (this.stick.id >= 0) {
-      f = -this.stick.y;
-      r = this.stick.x;
-      if (this.rest > 0.5 && f > -0.35) this.lean = r * Math.abs(r) * 1.1 * Math.min(1, (this.rest - 0.5) * 2);
+  }
+
+  private readTouchStick(dt: number) {
+    this.lookRest = this.lookFinger.id >= 0 ? 0 : this.lookRest + dt;
+    if (this.stick.id < 0) return;
+    this.fwd = -this.stick.y;
+    this.right = this.stick.x;
+    if (this.lookRest > LEAN_DELAY_SECONDS && this.fwd > -0.35)
+      this.lean = this.right * Math.abs(this.right) * 1.1 * Math.min(1, (this.lookRest - LEAN_DELAY_SECONDS) * 2);
+  }
+
+  private readGamepad(dt: number) {
+    const { gamepad } = this;
+    gamepad.read();
+    if (!gamepad.connected) return;
+    const { lookX, lookY } = gamepad;
+    if (lookX || lookY) this.turn(lookX * dt * PAD_TURN.yaw, lookY * dt * PAD_TURN.pitch, settings.sensP);
+    if (gamepad.zoomPressed && !this.wasZoomPressed) this.onZoom(0);
+    this.wasZoomPressed = gamepad.zoomPressed;
+    this.btn |= gamepad.buttons;
+    if (gamepad.right || gamepad.forward) {
+      this.right = gamepad.right;
+      this.fwd = gamepad.forward;
     }
-    if (this.free && !this.locked && !this.capture && (this.edge[0] || this.edge[1]))
-      this.turn(this.edge[0]! * dt * 2.1, this.edge[1]! * dt * 1.1);
-    const p = this.pad(dt);
-    if (p && (p[0] || p[1])) {
-      r = p[0];
-      f = p[1];
-    }
-    this.fwd = clamp(f, -1, 1);
-    this.right = clamp(r, -1, 1);
-    this.btn = b | this.padBtn;
-    if (f || r || b) this.idle = 0;
   }
 }

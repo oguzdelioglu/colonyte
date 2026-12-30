@@ -1,4 +1,4 @@
-// Sunucu bağlantısı: saat eşleme, anlık görüntü çözme, varlık örnekleri. ?lag=120 yapay gecikme ekler.
+// Connection to the server: clock, snapshots and samples of the other entities. ?lag=120 adds an artificial delay in ms.
 
 import { Mode } from '../../../shared/actions.ts';
 import { DT } from '../../../shared/constants.ts';
@@ -19,29 +19,37 @@ import {
   writeInput,
 } from '../../../shared/protocol.ts';
 import { CELLS } from '../../../shared/world.ts';
+import type { NetEvents, ServerFrame } from './messages.ts';
+import type { Sample } from './samples.ts';
 
-export interface Sample {
-  t: number;
-  x: number;
-  y: number;
-  z: number;
-  nx: number;
-  ny: number;
-  nz: number;
-  hx: number;
-  hy: number;
-  hz: number;
-  mode: number;
-}
+export { type MovingSample, type Sample, sampleAt } from './samples.ts';
+
+/** Another bee or animal: its last known state and where it was during the last moments. */
 export interface Remote {
   net: NetEnt;
   buf: Sample[];
+  /** Usual time between two samples in seconds. */
   gap: number;
+  /** Server time at which the current action began. */
   actT: number;
   act: number;
   bornAt: number;
 }
-type Handler = (m: any) => void;
+
+const PING_INTERVAL_MS = 1500;
+const RATE_INTERVAL_MS = 1000;
+/** Time between two snapshots in seconds. */
+const SNAPSHOT_SECONDS = 0.067;
+/** After a longer silence the entity stood still until just before the new sample. */
+const SILENCE_SECONDS = 0.4;
+const MAX_SAMPLES = 12;
+/** The age of an action comes in steps of 1/15 s. */
+const ACTION_AGE_STEPS = 15;
+const MAX_CLOCK_LEAD_SECONDS = 1;
+/** One changed flower or cell: its number (2 bytes) and its value. */
+const CHANGE_BYTES = 3;
+
+type Handler = (message: never) => void;
 
 export class Net {
   ws!: WebSocket;
@@ -49,295 +57,289 @@ export class Net {
   known = new Map<number, NetEnt>();
   remotes = new Map<number, Remote>();
   tick = 0;
-  private clock = -Infinity;
+  /** Smoothed round trip time in ms. */
   rtt = 0;
   bytes = 0;
+  /** Bytes received per second. */
   rate = 0;
-  private mark = 0;
-  private markAt = 0;
-  private on = new Map<string, Handler[]>();
+  /** Clock of the server (seconds since 1970) minus the clock of the page. */
   epoch = 0;
   flowers: Uint8Array | null = null;
   comb: Uint8Array = new Uint8Array(CELLS);
   combReady = false;
   open = false;
   lag = 0;
-  onSelf: (s: SelfState) => void = () => {};
+  onSelf: (self: SelfState) => void = () => {};
+  /** A flower or a cell has changed; -1: all of them. */
   onFlower: (id: number) => void = () => {};
   onComb: (id: number) => void = () => {};
-  private w = new Writer(64);
-  private pingT = 0;
+  /** Tick time of the server minus the clock of the page. */
+  private tickOffset = -Infinity;
+  private readonly handlers = new Map<string, Handler[]>();
+  private readonly inputWriter = new Writer(64);
+  private lastPingAt = 0;
+  private rateBytes = 0;
+  private rateAt = 0;
+
   constructor(lag = 0) {
     this.lag = lag;
   }
-  listen(t: string, f: Handler) {
-    const a = this.on.get(t) ?? [];
-    a.push(f);
-    this.on.set(t, a);
+
+  listen<Name extends keyof NetEvents>(name: Name, handler: (message: NetEvents[Name]) => void): void;
+  listen(name: string, handler: Handler): void;
+  listen(name: string, handler: Handler) {
+    const handlers = this.handlers.get(name) ?? [];
+    handlers.push(handler);
+    this.handlers.set(name, handlers);
   }
-  private emit(t: string, m: any) {
-    for (const f of this.on.get(t) ?? []) f(m);
+
+  private emit(name: string, message: unknown) {
+    for (const handler of this.handlers.get(name) ?? []) handler(message as never);
   }
+
+  // ---- connection ----
+
   connect(url: string) {
-    const ws = (this.ws = new WebSocket(url));
-    ws.binaryType = 'arraybuffer';
-    const half = this.lag / 2;
-    const later = (f: () => void) => (half ? setTimeout(f, half) : f());
-    ws.onopen = () => {
-      if (this.ws !== ws) return;
+    const socket = new WebSocket(url);
+    this.ws = socket;
+    socket.binaryType = 'arraybuffer';
+    const delay = this.lag / 2;
+    // Events of a socket that has been replaced since are ignored.
+    socket.onopen = () => {
+      if (this.ws !== socket) return;
       this.open = true;
       this.emit('open', null);
     };
-    ws.onclose = (e) => {
-      if (this.ws !== ws) return;
+    socket.onclose = (event) => {
+      if (this.ws !== socket) return;
       this.open = false;
       this.rtt = 0;
-      this.emit('close', e);
+      this.emit('close', event);
     };
-    ws.onmessage = (e) =>
-      later(() => {
-        if (this.ws !== ws) return; /* eski bağlantının artığı */
-        if (typeof e.data === 'string') {
-          this.bytes += e.data.length;
-          this.text(JSON.parse(e.data));
-        } else {
-          this.bytes += e.data.byteLength;
-          this.binary(new Reader(e.data));
-        }
-      });
+    socket.onmessage = (event) => {
+      const receive = () => {
+        if (this.ws === socket) this.receive(event.data);
+      };
+      if (delay) setTimeout(receive, delay);
+      else receive();
+    };
   }
+
   close() {
     this.ws?.close();
   }
-  /** Bağlantıyı bilerek bırakır: kapanış olayı yayılmaz. */
+
+  /** Gives the connection up on purpose: nobody hears of it. */
   drop() {
-    const ws = this.ws;
-    if (!ws) return;
-    ws.onclose = ws.onmessage = ws.onopen = null;
-    ws.close();
+    const socket = this.ws;
+    if (!socket) return;
+    socket.onclose = null;
+    socket.onmessage = null;
+    socket.onopen = null;
+    socket.close();
     this.open = false;
     this.self = null;
     this.known.clear();
     this.remotes.clear();
   }
-  send(o: unknown) {
-    const s = JSON.stringify(o);
-    const f = () => {
-      if (this.ws.readyState === 1) this.ws.send(s);
+
+  send(message: unknown) {
+    this.transmit(JSON.stringify(message));
+  }
+
+  input(input: NetInput) {
+    writeInput(this.inputWriter.reset(), input);
+    this.transmit(this.inputWriter.done());
+  }
+
+  private transmit(data: string | Uint8Array<ArrayBuffer>) {
+    const deliver = () => {
+      if (this.ws.readyState === WebSocket.OPEN) this.ws.send(data);
     };
-    if (this.lag) setTimeout(f, this.lag / 2);
-    else f();
+    if (this.lag) setTimeout(deliver, this.lag / 2);
+    else deliver();
   }
-  input(i: NetInput) {
-    writeInput(this.w.reset(), i);
-    const b = this.w.done();
-    const f = () => {
-      if (this.ws.readyState === 1) this.ws.send(b);
-    };
-    if (this.lag) setTimeout(f, this.lag / 2);
-    else f();
-  }
-  private text(m: any) {
-    if (m.t === 'pong') {
-      const now = performance.now();
-      const r = now - m.c;
-      this.rtt = this.rtt ? this.rtt * 0.8 + r * 0.2 : r;
-      this.epoch = m.s - (now - r / 2) / 1000;
-      return;
+
+  /** Runs in every frame: pings from time to time and measures the received data. */
+  stats(now: number) {
+    if (now - this.lastPingAt > PING_INTERVAL_MS && this.open) {
+      this.lastPingAt = now;
+      this.send({ t: 'ping', c: performance.now(), rtt: Math.round(this.rtt) });
     }
-    if (m.t === 'welcome') {
-      this.epoch = m.now - performance.now() / 1000;
-      this.known.clear();
-      this.remotes.clear();
-      this.clock = -Infinity;
+    if (now - this.rateAt > RATE_INTERVAL_MS) {
+      this.rate = (this.bytes - this.rateBytes) / ((now - this.rateAt) / 1000);
+      this.rateBytes = this.bytes;
+      this.rateAt = now;
     }
-    if (m.t === 'ev') for (const e of m.l) this.emit(e.t, e);
-    else this.emit(m.t, m);
   }
-  /** Sunucu saatinin (epoch sn) tahmini. */
+
+  // ---- clocks ----
+
+  /** Estimated clock of the server in seconds since 1970. */
   now() {
     return performance.now() / 1000 + this.epoch;
   }
-  /** Sunucu tik saati (sn): en az gecikmeli paketlere göre, yavaşça düzelen tahmin. */
+
+  /** Estimated tick time of the server in seconds: follows the packets with the least delay and corrects itself slowly. */
   serverT() {
-    return performance.now() / 1000 + this.clock;
+    return performance.now() / 1000 + this.tickOffset;
   }
-  private binary(r: Reader) {
-    const kind = r.u8();
-    if (kind === Msg.snapshot) {
-      this.tick = r.u32();
-      const t = this.tick * DT;
-      const off = t - performance.now() / 1000;
-      this.clock =
-        off > this.clock || this.clock === -Infinity || off < this.clock - 1
-          ? off
-          : this.clock + (off - this.clock) * 0.02;
-      const s = readSelf(r);
-      this.self = s;
-      const n = r.u8();
-      const g = r.u8();
-      for (let i = 0; i < n; i++) {
-        const e = readEnt(r, this.known);
-        if (e) this.push(e, t);
-      }
-      for (let i = 0; i < g; i++) {
-        const id = r.u16();
-        this.known.delete(id);
-        this.remotes.delete(id);
-      }
-      this.onSelf(s);
-    } else if (kind === Msg.flowers) {
-      const n = r.u16();
-      this.flowers = unrle(r.bytes(r.left), n);
-      this.onFlower(-1);
-    } else if (kind === Msg.flowerDelta) {
-      while (r.left >= 3) {
-        const id = r.u16();
-        const v = r.u8();
-        if (this.flowers) this.flowers[id] = v;
-        this.onFlower(id);
-      }
-    } else if (kind === Msg.comb) {
-      this.comb = unrle(r.bytes(r.left), CELLS);
-      this.combReady = true;
-      this.onComb(-1);
-    } else if (kind === Msg.combDelta) {
-      while (r.left >= 3) {
-        const id = r.u16();
-        const v = r.u8();
-        this.comb[id] = v;
-        this.onComb(id);
-      }
-    }
+
+  private followTickTime(time: number) {
+    const offset = time - performance.now() / 1000;
+    const isLeastDelay = offset > this.tickOffset || this.tickOffset === -Infinity;
+    if (isLeastDelay || offset < this.tickOffset - MAX_CLOCK_LEAD_SECONDS) this.tickOffset = offset;
+    else this.tickOffset += (offset - this.tickOffset) * 0.02;
   }
-  private push(e: NetEnt, t: number) {
-    let o = this.remotes.get(e.id);
-    if (!o || o.net !== e) {
-      o = { net: e, buf: [], gap: 0.067, actT: t, act: e.act, bornAt: t };
-      this.remotes.set(e.id, o);
-    }
-    let nx = 0;
-    let ny = 1;
-    let nz = 0;
-    let hx: number;
-    let hy = 0;
-    let hz: number;
-    if (e.mode === Mode.fly) {
-      const a = angD(e.o0);
-      hx = -Math.sin(a);
-      hz = -Math.cos(a);
+
+  private followPong(sentAt: number, serverSeconds: number) {
+    const now = performance.now();
+    const roundTrip = now - sentAt;
+    this.rtt = this.rtt ? this.rtt * 0.8 + roundTrip * 0.2 : roundTrip;
+    this.epoch = serverSeconds - (now - roundTrip / 2) / 1000;
+  }
+
+  // ---- messages ----
+
+  private receive(data: string | ArrayBuffer) {
+    if (typeof data === 'string') {
+      this.bytes += data.length;
+      this.readText(JSON.parse(data));
     } else {
-      const i8 = (v: number) => (v > 127 ? v - 256 : v);
-      [nx, ny, nz] = octDec(i8(e.o1), i8(e.o2));
-      const b = surfBasis(nx, ny, nz);
-      const a = angD(e.o0);
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      hx = b[0] * c + b[3] * s;
-      hy = b[1] * c + b[4] * s;
-      hz = b[2] * c + b[5] * s;
+      this.bytes += data.byteLength;
+      this.readBinary(new Reader(data));
     }
-    if (o.act !== e.act || e.actAge / 15 < 0.2) {
-      o.act = e.act;
-      o.actT = t - e.actAge / 15;
-    }
-    const last = o.buf[o.buf.length - 1];
-    const s: Sample = { t, x: posD(e.px), y: posD(e.py), z: posD(e.pz), nx, ny, nz, hx, hy, hz, mode: e.mode };
-    if (last) {
-      const g = t - last.t;
-      if (g > 0.4) o.buf.push({ ...last, t: t - 0.067 });
-      else if (g > 0) o.gap = o.gap * 0.8 + g * 0.2;
-    }
-    o.buf.push(s);
-    if (o.buf.length > 12) o.buf.shift();
   }
-  stats(now: number) {
-    if (now - this.pingT > 1500 && this.open) {
-      this.pingT = now;
-      this.send({ t: 'ping', c: performance.now(), rtt: Math.round(this.rtt) });
+
+  private readText(message: ServerFrame) {
+    if (message.t === 'pong') {
+      this.followPong(message.c, message.s);
+      return;
     }
-    if (now - this.markAt > 1000) {
-      this.rate = (this.bytes - this.mark) / ((now - this.markAt) / 1000);
-      this.mark = this.bytes;
-      this.markAt = now;
+    if (message.t === 'welcome') {
+      this.epoch = message.now - performance.now() / 1000;
+      this.known.clear();
+      this.remotes.clear();
+      this.tickOffset = -Infinity;
     }
+    if (message.t === 'ev') for (const event of message.l) this.emit(event.t, event);
+    else this.emit(message.t, message);
+  }
+
+  private readBinary(reader: Reader) {
+    switch (reader.u8()) {
+      case Msg.snapshot:
+        this.readSnapshot(reader);
+        break;
+      case Msg.flowers: {
+        const count = reader.u16();
+        this.flowers = unrle(reader.bytes(reader.left), count);
+        this.onFlower(-1);
+        break;
+      }
+      case Msg.flowerDelta:
+        while (reader.left >= CHANGE_BYTES) {
+          const id = reader.u16();
+          const value = reader.u8();
+          if (this.flowers) this.flowers[id] = value;
+          this.onFlower(id);
+        }
+        break;
+      case Msg.comb:
+        this.comb = unrle(reader.bytes(reader.left), CELLS);
+        this.combReady = true;
+        this.onComb(-1);
+        break;
+      case Msg.combDelta:
+        while (reader.left >= CHANGE_BYTES) {
+          const id = reader.u16();
+          const value = reader.u8();
+          this.comb[id] = value;
+          this.onComb(id);
+        }
+        break;
+    }
+  }
+
+  private readSnapshot(reader: Reader) {
+    this.tick = reader.u32();
+    const time = this.tick * DT;
+    this.followTickTime(time);
+    const self = readSelf(reader);
+    this.self = self;
+    const changedCount = reader.u8();
+    const goneCount = reader.u8();
+    for (let i = 0; i < changedCount; i++) {
+      const entity = readEnt(reader, this.known);
+      if (entity) this.addSample(entity, time);
+    }
+    for (let i = 0; i < goneCount; i++) {
+      const id = reader.u16();
+      this.known.delete(id);
+      this.remotes.delete(id);
+    }
+    this.onSelf(self);
+  }
+
+  private addSample(entity: NetEnt, time: number) {
+    const remote = this.remoteOf(entity, time);
+    const actionAge = entity.actAge / ACTION_AGE_STEPS;
+    if (remote.act !== entity.act || actionAge < 0.2) {
+      remote.act = entity.act;
+      remote.actT = time - actionAge;
+    }
+    const buffer = remote.buf;
+    const last = buffer[buffer.length - 1];
+    if (last) {
+      const gap = time - last.t;
+      if (gap > SILENCE_SECONDS) buffer.push({ ...last, t: time - SNAPSHOT_SECONDS });
+      else if (gap > 0) remote.gap = remote.gap * 0.8 + gap * 0.2;
+    }
+    buffer.push(sampleOf(entity, time));
+    if (buffer.length > MAX_SAMPLES) buffer.shift();
+  }
+
+  private remoteOf(entity: NetEnt, time: number): Remote {
+    const existing = this.remotes.get(entity.id);
+    if (existing && existing.net === entity) return existing;
+    const remote = { net: entity, buf: [], gap: SNAPSHOT_SECONDS, actT: time, act: entity.act, bornAt: time };
+    this.remotes.set(entity.id, remote);
+    return remote;
   }
 }
 
-/** Örnek tamponundan t anındaki hâl (Hermite). Hız da döner. */
-export function sampleAt(b: Sample[], t: number, o: Sample & { vx: number; vy: number; vz: number }): boolean {
-  const n = b.length;
-  if (!n) return false;
-  let k = n - 1;
-  while (k > 0 && b[k]!.t > t) k--;
-  const a = b[k]!;
-  const c = b[Math.min(k + 1, n - 1)]!;
-  if (a === c || t <= a.t) {
-    const dt = Math.min(Math.max(t - a.t, 0), 0.12);
-    const p = b[k - 1];
-    let vx = 0;
-    let vy = 0;
-    let vz = 0;
-    if (p && a.t > p.t && t > a.t && t - a.t < 0.25) {
-      const q = 1 / (a.t - p.t);
-      vx = (a.x - p.x) * q;
-      vy = (a.y - p.y) * q;
-      vz = (a.z - p.z) * q;
-    }
-    Object.assign(o, a);
-    o.x += vx * dt;
-    o.y += vy * dt;
-    o.z += vz * dt;
-    o.vx = vx;
-    o.vy = vy;
-    o.vz = vz;
-    return true;
-  }
-  const h = c.t - a.t;
-  const u = (t - a.t) / h;
-  const p = b[k - 1];
-  const q = b[k + 2];
-  const i0 = 1 / h;
-  const ma = p && a.t - p.t < 0.5 ? 1 / (c.t - p.t) : 0;
-  const mb = q ? 1 / (q.t - a.t) : 0;
-  const u2 = u * u;
-  const u3 = u2 * u;
-  const h00 = 2 * u3 - 3 * u2 + 1;
-  const h10 = u3 - 2 * u2 + u;
-  const h01 = 1 - h00;
-  const h11 = u3 - u2;
-  const d00 = (6 * u2 - 6 * u) / h;
-  const d10 = 3 * u2 - 4 * u + 1;
-  const d11 = 3 * u2 - 2 * u;
-  for (const [ax, vx] of [
-    ['x', 'vx'],
-    ['y', 'vy'],
-    ['z', 'vz'],
-  ] as const) {
-    const s = (c[ax] - a[ax]) * i0;
-    const va = ma ? (c[ax] - p![ax]) * ma : s;
-    const vb = mb ? (q![ax] - a[ax]) * mb : s;
-    o[ax] = a[ax] * h00 + va * h * h10 + c[ax] * h01 + vb * h * h11;
-    o[vx] = d00 * (a[ax] - c[ax]) + va * d10 + vb * d11;
-  }
-  const mix = (f: 'nx' | 'ny' | 'nz' | 'hx' | 'hy' | 'hz') => {
-    o[f] = a[f] + (c[f] - a[f]) * u;
+const signedByte = (value: number) => (value > 127 ? value - 256 : value);
+
+/** Unpacks position and direction. In flight there is only a heading, on a surface also its normal. */
+function sampleOf(entity: NetEnt, time: number): Sample {
+  const sample: Sample = {
+    t: time,
+    x: posD(entity.px),
+    y: posD(entity.py),
+    z: posD(entity.pz),
+    nx: 0,
+    ny: 1,
+    nz: 0,
+    hx: 0,
+    hy: 0,
+    hz: 0,
+    mode: entity.mode,
   };
-  mix('nx');
-  mix('ny');
-  mix('nz');
-  mix('hx');
-  mix('hy');
-  mix('hz');
-  const l = Math.hypot(o.nx, o.ny, o.nz) || 1;
-  const m = Math.hypot(o.hx, o.hy, o.hz) || 1;
-  o.nx /= l;
-  o.ny /= l;
-  o.nz /= l;
-  o.hx /= m;
-  o.hy /= m;
-  o.hz /= m;
-  o.mode = u > 0.5 ? c.mode : a.mode;
-  o.t = t;
-  return true;
+  const angle = angD(entity.o0);
+  if (entity.mode === Mode.fly) {
+    sample.hx = -Math.sin(angle);
+    sample.hz = -Math.cos(angle);
+    return sample;
+  }
+  const [nx, ny, nz] = octDec(signedByte(entity.o1), signedByte(entity.o2));
+  const [ux, uy, uz, vx, vy, vz] = surfBasis(nx, ny, nz);
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  sample.nx = nx;
+  sample.ny = ny;
+  sample.nz = nz;
+  sample.hx = ux * c + vx * s;
+  sample.hy = uy * c + vy * s;
+  sample.hz = uz * c + vz * s;
+  return sample;
 }

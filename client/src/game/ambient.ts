@@ -1,273 +1,361 @@
-// Kalabalık hissi: petekte gezinen ve giriş önünde uçuşan süs arıları. Yalnız istemcide yaşarlar,
-// gerçek arılara ve oyuncuya yol verirler; etkileşime girmezler.
+// The feeling of a crowd: extra bees that wander over the comb and fly in front of the entrance. They exist only in
+// this client, make way for the player and the real bees, and nobody can interact with them.
 
 import { Act, Mode } from '../../../shared/actions.ts';
 import { MOVE } from '../../../shared/constants.ts';
-import { CELLS_PER_SIDE, COMB, COMB_BOTTOM, HIVE, type World } from '../../../shared/world.ts';
+import { COMB, COMB_BOTTOM, HIVE, type World } from '../../../shared/world.ts';
 import { type Actor, type Crew, SP } from '../bee/crew.ts';
 import { clamp, damp, smooth, TAU } from '../engine/math.ts';
 
+interface Point {
+  x: number;
+  y: number;
+  z: number;
+}
+/** A bee on the comb. It moves only up and down (y) and to the front and back (z). */
 interface Walker {
-  a: Actor;
+  actor: Actor;
+  /** Comb side it walks on: two per comb, the odd one faces +x. -1: not placed yet. */
   side: number;
   y: number;
   z: number;
-  hy: number;
-  hz: number;
-  ty: number;
-  tz: number;
+  headingY: number;
+  headingZ: number;
+  targetY: number;
+  targetZ: number;
+  velocityY: number;
+  velocityZ: number;
+  speed: number;
+  /** Seconds until it chooses a new target. */
   wait: number;
   act: number;
-  at: number;
-  v: number;
+  actTime: number;
 }
+/** A bee on its way between the entrance and the meadow. */
 interface Flyer {
-  a: Actor;
-  t: number;
-  out: boolean;
-  dx: number;
-  dz: number;
-  up: number;
-  len: number;
-  w: number;
-  sp: number;
+  actor: Actor;
+  /** Progress of the flight 0..1; from 1 on it waits. */
+  progress: number;
+  isLeaving: boolean;
+  directionX: number;
+  directionZ: number;
+  climb: number;
+  length: number;
+  speed: number;
+  /** Makes every flight wobble in its own way. */
+  phase: number;
   wait: number;
   x: number;
   y: number;
   z: number;
 }
-const R = Math.random;
-const ACTS = [Act.none, Act.clean, Act.nurse, Act.none, Act.groom, Act.fan, Act.nurse, Act.none];
+
+/** A walker further away from the player than this moves to a new place. */
+const WALKER_RANGE = 48;
+const PLACEMENT_ATTEMPTS = 6;
+const ENTRANCE_RANGE = 520;
+/** What the walkers do when they stand still. */
+const PASTIMES = [Act.none, Act.clean, Act.nurse, Act.none, Act.groom, Act.fan, Act.nurse, Act.none];
+
+const random = Math.random;
+const randomPastime = () => PASTIMES[Math.floor(random() * PASTIMES.length)]!;
+/** Direction in which a comb side faces. */
+const facing = (side: number) => (side & 1 ? 1 : -1);
+
+const newWalker = (actor: Actor): Walker => ({
+  actor,
+  side: -1,
+  y: 0,
+  z: 0,
+  headingY: 1,
+  headingZ: 0,
+  targetY: 0,
+  targetZ: 0,
+  velocityY: 0,
+  velocityZ: 0,
+  speed: 2,
+  wait: 0,
+  act: 0,
+  actTime: 0,
+});
+
 export class Ambient {
-  private walk: Walker[] = [];
-  private fly: Flyer[] = [];
-  private crew: Crew;
-  private world: World;
+  private readonly walkers: Walker[] = [];
+  private readonly flyers: Flyer[] = [];
+  private readonly crew: Crew;
+  private readonly world: World;
+
   constructor(crew: Crew, world: World, walkers: number, flyers: number) {
     this.crew = crew;
     this.world = world;
     for (let i = 0; i < walkers; i++) {
-      const a = crew.actor(SP.bee, 900 + i * 1.37);
-      a.input.age = R() ** 2 * 0.7;
-      this.walk.push({ a, side: -1, y: 0, z: 0, hy: 1, hz: 0, ty: 0, tz: 0, wait: 0, act: 0, at: 0, v: 2 });
+      const actor = crew.actor(SP.bee, 900 + i * 1.37);
+      actor.input.age = random() ** 2 * 0.7;
+      this.walkers.push(newWalker(actor));
     }
     for (let i = 0; i < flyers; i++) {
-      const a = crew.actor(SP.bee, 700 + i * 2.11);
-      a.input.age = 0.4 + R() * 0.5;
-      this.fly.push({
-        a,
-        t: 2,
-        out: i % 2 === 0,
-        dx: 0,
-        dz: 1,
-        up: 30,
-        len: 200,
-        w: R() * 9,
-        sp: 45,
-        wait: R() * 2.5,
+      const actor = crew.actor(SP.bee, 700 + i * 2.11);
+      actor.input.age = 0.4 + random() * 0.5;
+      this.flyers.push({
+        actor,
+        progress: 2,
+        isLeaving: i % 2 === 0,
+        directionX: 0,
+        directionZ: 1,
+        climb: 30,
+        length: 200,
+        speed: 45,
+        phase: random() * 9,
+        wait: random() * 2.5,
         x: 0,
         y: 0,
         z: 0,
       });
     }
   }
-  private built(comb: Uint8Array, side: number, y: number, z: number) {
-    const x = HIVE.x + ((side >> 1) - 1) * COMB.gap;
-    const i = this.world.cellAt(side >> 1, side & 1 ? 1 : -1, y, z);
-    void x;
-    return i >= 0 && (comb[i]! & 15) !== 0;
-  }
-  /** p: oyuncunun yeri; others: gerçek arıların yerleri. */
-  inside(
-    dt: number,
-    time: number,
-    p: { x: number; y: number; z: number },
-    others: { x: number; y: number; z: number }[],
-    comb: Uint8Array | null,
-  ) {
+
+  // ---- on the comb ----
+
+  /** player: place of the player. others: places of the real bees. */
+  inside(dt: number, time: number, player: Point, others: Point[], comb: Uint8Array | null) {
     if (!comb) return;
-    const W = this.world;
     const stand = MOVE[0]!.stand;
-    for (const w of this.walk) {
-      const i = w.a.input;
-      w.at += dt;
-      w.wait -= dt;
-      const far = w.side < 0 || Math.abs(w.y - p.y) + Math.abs(w.z - p.z) > 48;
-      if (far) {
-        for (let k = 0; k < 6; k++) {
-          const s = Math.floor(R() * 6);
-          const an = R() * TAU;
-          const r = (w.side < 0 ? 3 : 14) + R() * 18;
-          const y = clamp(p.y + Math.sin(an) * r, W.hiveY + COMB_BOTTOM + 2, W.hiveY + COMB.top - 2);
-          const z = clamp(p.z + Math.cos(an) * r, HIVE.z - COMB.halfZ + 1.5, HIVE.z + COMB.halfZ - 1.5);
-          if (!this.built(comb, s, y, z)) continue;
-          w.side = s;
-          w.y = w.ty = y;
-          w.z = w.tz = z;
-          const q = R() * TAU;
-          w.hy = Math.sin(q);
-          w.hz = Math.cos(q);
-          w.wait = R() * 6;
-          w.act = ACTS[Math.floor(R() * ACTS.length)]!;
-          w.at = 0;
-          break;
-        }
-        if (w.side < 0) continue;
-      }
-      if (w.wait <= 0) {
-        const an = R() * TAU;
-        const r = 2 + R() * 9;
-        const y = w.y + Math.sin(an) * r;
-        const z = clamp(w.z + Math.cos(an) * r, HIVE.z - COMB.halfZ + 1, HIVE.z + COMB.halfZ - 1);
-        if (y < W.hiveY + COMB.top - 1.5 && this.built(comb, w.side, y, z)) {
-          w.ty = y;
-          w.tz = z;
-        }
-        w.act = 0;
-        w.at = 0;
-        w.v = 1.4 + R() * 2.6;
-        w.wait = 3 + R() * 9;
-      }
-      let dy = w.ty - w.y;
-      let dz = w.tz - w.z;
-      const d = Math.hypot(dy, dz);
-      let vy = 0;
-      let vz = 0;
-      if (d > 0.25) {
-        const k = damp(5, dt);
-        w.hy += (dy / d - w.hy) * k;
-        w.hz += (dz / d - w.hz) * k;
-        const l = Math.hypot(w.hy, w.hz) || 1;
-        w.hy /= l;
-        w.hz /= l;
-        const f = clamp((w.hy * dy + w.hz * dz) / d);
-        vy = w.hy * w.v * f;
-        vz = w.hz * w.v * f;
-        w.act = 0;
-      } else if (!w.act && w.wait > 1.5 && w.at > 0.4) {
-        w.act = ACTS[Math.floor(R() * ACTS.length)]!;
-        w.at = 0;
-      }
-      // yol ver: yakındaki gerçek arılardan ve öteki süs arılarından uzaklaş
-      const x = HIVE.x + ((w.side >> 1) - 1) * COMB.gap + (w.side & 1 ? 1 : -1) * (COMB.halfT + stand);
-      const push = (o: { x: number; y: number; z: number }, r: number, k: number) => {
-        if (Math.abs(o.x - x) > 1.2) return;
-        dy = w.y - o.y;
-        dz = w.z - o.z;
-        const q = Math.hypot(dy, dz);
-        if (q < r && q > 1e-3) {
-          vy += (dy / q) * (r - q) * k;
-          vz += (dz / q) * (r - q) * k;
-          if (r > 2) {
-            w.ty = w.y + dy;
-            w.tz = w.z + dz;
-          }
-        }
-      };
-      push(p, 3.2, 5);
-      for (const o of others) push(o, 2.1, 4);
-      for (const o of this.walk) if (o !== w && o.side === w.side) push({ x, y: o.y, z: o.z }, 1.35, 3);
-      w.y = clamp(w.y + vy * dt, W.hiveY + COMB_BOTTOM + 1, W.hiveY + COMB.top - 1);
-      w.z = clamp(w.z + vz * dt, HIVE.z - COMB.halfZ + 0.6, HIVE.z + COMB.halfZ - 0.6);
-      const s = w.side & 1 ? 1 : -1;
-      i.x = x;
-      i.y = w.y;
-      i.z = w.z;
-      i.vx = 0;
-      i.vy = vy;
-      i.vz = vz;
-      i.mode = Mode.walk;
-      i.ux = s;
-      i.uy = 0;
-      i.uz = 0;
-      i.fx = 0;
-      i.fy = w.hy;
-      i.fz = w.hz;
-      i.act = Math.hypot(vy, vz) > 0.5 ? 0 : w.act;
-      i.actT = w.at;
-      i.inside = 1;
-      i.ttc = 0;
-      const face = x - s * stand;
-      this.crew.add(w.a, dt, time, (_x, y, z, o) => {
-        o[0] = face;
-        o[1] = y;
-        o[2] = z;
-        o[3] = s;
-        o[4] = 0;
-        o[5] = 0;
-      });
+    for (const walker of this.walkers) {
+      walker.actTime += dt;
+      walker.wait -= dt;
+      const isFar = walker.side < 0 || Math.abs(walker.y - player.y) + Math.abs(walker.z - player.z) > WALKER_RANGE;
+      if (isFar) this.place(walker, player, comb);
+      if (walker.side < 0) continue;
+      if (walker.wait <= 0) this.chooseTarget(walker, comb);
+      walkToTarget(walker, dt);
+      const x = HIVE.x + ((walker.side >> 1) - 1) * COMB.gap + facing(walker.side) * (COMB.halfT + stand);
+      this.makeWay(walker, x, player, others);
+      this.moveWalker(walker, dt);
+      this.drawWalker(walker, x, stand, dt, time);
     }
   }
-  /** Girişteki trafik: gündüz, yağmursuz ve ılık havada. amt 0..1 */
-  outside(dt: number, time: number, amt: number, cam: { x: number; y: number; z: number }) {
-    const G = this.world.gate(6);
-    const near = Math.hypot(cam.x - G[0]!, cam.z - G[2]!) < 520;
-    let n = 0;
-    for (const f of this.fly) {
-      const i = f.a.input;
-      if (f.t >= 1) {
-        if (!near || n++ >= Math.round(this.fly.length * amt)) continue;
-        f.wait -= dt;
-        if (f.wait > 0) continue;
-        const a = (R() - 0.5) * 2.3;
-        f.out = R() < 0.5;
-        f.t = 0;
-        f.dx = Math.sin(a);
-        f.dz = Math.cos(a);
-        f.up = 14 + R() * 60;
-        f.len = 150 + R() * 160;
-        f.sp = 34 + R() * 22;
-        f.wait = R() * 1.6;
-        f.w = R() * 99;
-        f.a.anim.reset();
-        const l = this.at(f, 0, G);
-        i.x = f.x = l[0];
-        i.y = f.y = l[1];
-        i.z = f.z = l[2];
-        i.pollen = f.out ? 0 : R() < 0.5 ? 0.4 + R() * 0.6 : 0;
-        i.nectar = f.out ? 0 : R();
-      } else n++;
-      f.t += (dt * f.sp * (0.35 + 0.65 * smooth(0, 0.16, f.out ? f.t : 1 - f.t))) / f.len;
-      const p = this.at(f, Math.min(1, f.t), G);
-      const ex = f.x;
-      const ey = f.y;
-      const ez = f.z;
-      f.x = p[0];
-      f.y = p[1];
-      f.z = p[2];
-      if (dt <= 0) continue;
-      const vx = (f.x - ex) / dt;
-      const vy = (f.y - ey) / dt;
-      const vz = (f.z - ez) / dt;
-      const h = Math.hypot(vx, vz) || 1;
-      i.x = f.x;
-      i.y = f.y;
-      i.z = f.z;
-      i.vx = vx;
-      i.vy = vy;
-      i.vz = vz;
-      i.mode = Mode.fly;
-      i.act = 0;
-      i.ux = 0;
-      i.uy = 1;
-      i.uz = 0;
-      i.fx = vx / h;
-      i.fy = 0;
-      i.fz = vz / h;
-      i.ttc = 9;
-      i.inside = 0;
-      this.crew.add(f.a, dt, time, null);
+
+  private isBuilt(comb: Uint8Array, side: number, y: number, z: number) {
+    const cell = this.world.cellAt(side >> 1, facing(side), y, z);
+    return cell >= 0 && (comb[cell]! & 15) !== 0;
+  }
+
+  /** Puts the walker on a random built place around the player. */
+  private place(walker: Walker, player: Point, comb: Uint8Array) {
+    const { hiveY } = this.world;
+    for (let attempt = 0; attempt < PLACEMENT_ATTEMPTS; attempt++) {
+      const side = Math.floor(random() * COMB.sides);
+      const angle = random() * TAU;
+      const distance = (walker.side < 0 ? 3 : 14) + random() * 18;
+      const y = clamp(player.y + Math.sin(angle) * distance, hiveY + COMB_BOTTOM + 2, hiveY + COMB.top - 2);
+      const z = clamp(player.z + Math.cos(angle) * distance, HIVE.z - COMB.halfZ + 1.5, HIVE.z + COMB.halfZ - 1.5);
+      if (!this.isBuilt(comb, side, y, z)) continue;
+      const heading = random() * TAU;
+      walker.side = side;
+      walker.y = y;
+      walker.z = z;
+      walker.targetY = y;
+      walker.targetZ = z;
+      walker.headingY = Math.sin(heading);
+      walker.headingZ = Math.cos(heading);
+      walker.wait = random() * 6;
+      walker.act = randomPastime();
+      walker.actTime = 0;
+      return;
     }
   }
-  private at(f: Flyer, t: number, G: ArrayLike<number>): [number, number, number] {
-    const u = f.out ? t : 1 - t;
-    const s = u * f.len;
-    const w = f.w;
-    const k = smooth(0, 0.25, u);
-    const x = G[0]! + f.dx * s * k + Math.sin(u * 7 + w) * 7 * k;
-    const z = G[2]! + Math.max(f.dz * s, s * 0.35) + Math.cos(u * 6 + w) * 6 * k;
-    const y = G[1]! + (f.out ? u ** 1.3 : u ** 0.9) * f.up + Math.sin(u * 9 + w) * 3 * k + Math.sin(w) * (1 - k) * 1.5;
-    return [x + Math.sin(w * 3) * 1.4 * (1 - k), Math.max(y, this.world.height(x, z) + 6), z];
+
+  private chooseTarget(walker: Walker, comb: Uint8Array) {
+    const angle = random() * TAU;
+    const distance = 2 + random() * 9;
+    const y = walker.y + Math.sin(angle) * distance;
+    const z = clamp(walker.z + Math.cos(angle) * distance, HIVE.z - COMB.halfZ + 1, HIVE.z + COMB.halfZ - 1);
+    if (y < this.world.hiveY + COMB.top - 1.5 && this.isBuilt(comb, walker.side, y, z)) {
+      walker.targetY = y;
+      walker.targetZ = z;
+    }
+    walker.act = 0;
+    walker.actTime = 0;
+    walker.speed = 1.4 + random() * 2.6;
+    walker.wait = 3 + random() * 9;
+  }
+
+  private makeWay(walker: Walker, x: number, player: Point, others: Point[]) {
+    avoidBee(walker, player, x, 3.2, 5);
+    for (const other of others) avoidBee(walker, other, x, 2.1, 4);
+    for (const other of this.walkers)
+      if (other !== walker && other.side === walker.side) pushAway(walker, other.y, other.z, 1.35, 3);
+  }
+
+  private moveWalker(walker: Walker, dt: number) {
+    const { hiveY } = this.world;
+    walker.y = clamp(walker.y + walker.velocityY * dt, hiveY + COMB_BOTTOM + 1, hiveY + COMB.top - 1);
+    walker.z = clamp(walker.z + walker.velocityZ * dt, HIVE.z - COMB.halfZ + 0.6, HIVE.z + COMB.halfZ - 0.6);
+  }
+
+  private drawWalker(walker: Walker, x: number, stand: number, dt: number, time: number) {
+    const normalX = facing(walker.side);
+    const { input } = walker.actor;
+    input.x = x;
+    input.y = walker.y;
+    input.z = walker.z;
+    input.vx = 0;
+    input.vy = walker.velocityY;
+    input.vz = walker.velocityZ;
+    input.mode = Mode.walk;
+    input.ux = normalX;
+    input.uy = 0;
+    input.uz = 0;
+    input.fx = 0;
+    input.fy = walker.headingY;
+    input.fz = walker.headingZ;
+    input.act = Math.hypot(walker.velocityY, walker.velocityZ) > 0.5 ? 0 : walker.act;
+    input.actT = walker.actTime;
+    input.inside = 1;
+    input.ttc = 0;
+    const surfaceX = x - normalX * stand;
+    this.crew.add(walker.actor, dt, time, (_x, y, z, out) => {
+      out[0] = surfaceX;
+      out[1] = y;
+      out[2] = z;
+      out[3] = normalX;
+      out[4] = 0;
+      out[5] = 0;
+    });
+  }
+
+  // ---- in front of the entrance ----
+
+  /** Traffic at the entrance: by day, without rain and when it is mild. amount: 0..1 */
+  outside(dt: number, time: number, amount: number, camera: Point) {
+    const gate = this.world.gate(6);
+    const isNear = Math.hypot(camera.x - gate[0], camera.z - gate[2]) < ENTRANCE_RANGE;
+    const limit = Math.round(this.flyers.length * amount);
+    let active = 0;
+    for (const flyer of this.flyers) {
+      if (flyer.progress >= 1) {
+        if (!isNear) continue;
+        active++;
+        if (active > limit) continue;
+        flyer.wait -= dt;
+        if (flyer.wait > 0) continue;
+        this.launch(flyer, gate);
+      } else active++;
+      this.stepFlyer(flyer, gate, dt, time);
+    }
+  }
+
+  private launch(flyer: Flyer, gate: readonly number[]) {
+    const angle = (random() - 0.5) * 2.3;
+    flyer.isLeaving = random() < 0.5;
+    flyer.progress = 0;
+    flyer.directionX = Math.sin(angle);
+    flyer.directionZ = Math.cos(angle);
+    flyer.climb = 14 + random() * 60;
+    flyer.length = 150 + random() * 160;
+    flyer.speed = 34 + random() * 22;
+    flyer.wait = random() * 1.6;
+    flyer.phase = random() * 99;
+    flyer.actor.anim.reset();
+    [flyer.x, flyer.y, flyer.z] = this.placeOnPath(flyer, 0, gate);
+    const { input } = flyer.actor;
+    input.x = flyer.x;
+    input.y = flyer.y;
+    input.z = flyer.z;
+    input.pollen = 0;
+    input.nectar = 0;
+    if (flyer.isLeaving) return;
+    if (random() < 0.5) input.pollen = 0.4 + random() * 0.6;
+    input.nectar = random();
+  }
+
+  private stepFlyer(flyer: Flyer, gate: readonly number[], dt: number, time: number) {
+    // slow near the entrance
+    const fromEntrance = flyer.isLeaving ? flyer.progress : 1 - flyer.progress;
+    flyer.progress += (dt * flyer.speed * (0.35 + 0.65 * smooth(0, 0.16, fromEntrance))) / flyer.length;
+    const { x: lastX, y: lastY, z: lastZ } = flyer;
+    [flyer.x, flyer.y, flyer.z] = this.placeOnPath(flyer, Math.min(1, flyer.progress), gate);
+    if (dt <= 0) return;
+    const vx = (flyer.x - lastX) / dt;
+    const vy = (flyer.y - lastY) / dt;
+    const vz = (flyer.z - lastZ) / dt;
+    const horizontalSpeed = Math.hypot(vx, vz) || 1;
+    const { input } = flyer.actor;
+    input.x = flyer.x;
+    input.y = flyer.y;
+    input.z = flyer.z;
+    input.vx = vx;
+    input.vy = vy;
+    input.vz = vz;
+    input.mode = Mode.fly;
+    input.act = 0;
+    input.ux = 0;
+    input.uy = 1;
+    input.uz = 0;
+    input.fx = vx / horizontalSpeed;
+    input.fy = 0;
+    input.fz = vz / horizontalSpeed;
+    input.ttc = 9;
+    input.inside = 0;
+    this.crew.add(flyer.actor, dt, time, null);
+  }
+
+  private placeOnPath(flyer: Flyer, progress: number, gate: readonly number[]): [number, number, number] {
+    const { phase, isLeaving } = flyer;
+    const u = isLeaving ? progress : 1 - progress;
+    const distance = u * flyer.length;
+    /** 0 at the entrance, where all paths meet. */
+    const spread = smooth(0, 0.25, u);
+    const x = gate[0]! + flyer.directionX * distance * spread + Math.sin(u * 7 + phase) * 7 * spread;
+    const z = gate[2]! + Math.max(flyer.directionZ * distance, distance * 0.35) + Math.cos(u * 6 + phase) * 6 * spread;
+    const y =
+      gate[1]! +
+      (isLeaving ? u ** 1.3 : u ** 0.9) * flyer.climb +
+      Math.sin(u * 9 + phase) * 3 * spread +
+      Math.sin(phase) * (1 - spread) * 1.5;
+    return [x + Math.sin(phase * 3) * 1.4 * (1 - spread), Math.max(y, this.world.height(x, z) + 6), z];
   }
 }
-void CELLS_PER_SIDE;
+
+/** Sets the speed towards the target. At the target the walker finds something to do. */
+function walkToTarget(walker: Walker, dt: number) {
+  const dy = walker.targetY - walker.y;
+  const dz = walker.targetZ - walker.z;
+  const distance = Math.hypot(dy, dz);
+  walker.velocityY = 0;
+  walker.velocityZ = 0;
+  if (distance > 0.25) {
+    const share = damp(5, dt);
+    walker.headingY += (dy / distance - walker.headingY) * share;
+    walker.headingZ += (dz / distance - walker.headingZ) * share;
+    const length = Math.hypot(walker.headingY, walker.headingZ) || 1;
+    walker.headingY /= length;
+    walker.headingZ /= length;
+    // the more it still has to turn, the slower it goes
+    const alignment = clamp((walker.headingY * dy + walker.headingZ * dz) / distance);
+    walker.velocityY = walker.headingY * walker.speed * alignment;
+    walker.velocityZ = walker.headingZ * walker.speed * alignment;
+    walker.act = 0;
+  } else if (!walker.act && walker.wait > 1.5 && walker.actTime > 0.4) {
+    walker.act = randomPastime();
+    walker.actTime = 0;
+  }
+}
+
+/** Turns away from a real bee on the same comb side (at `x`) and gives the old target up. */
+function avoidBee(walker: Walker, bee: Point, x: number, radius: number, strength: number) {
+  if (Math.abs(bee.x - x) > 1.2 || !pushAway(walker, bee.y, bee.z, radius, strength)) return;
+  walker.targetY = walker.y + (walker.y - bee.y);
+  walker.targetZ = walker.z + (walker.z - bee.z);
+}
+
+/** Pushes the walker away from a point that is nearer than `radius`. Returns whether it was. */
+function pushAway(walker: Walker, y: number, z: number, radius: number, strength: number): boolean {
+  const dy = walker.y - y;
+  const dz = walker.z - z;
+  const distance = Math.hypot(dy, dz);
+  if (!(distance < radius && distance > 1e-3)) return false;
+  walker.velocityY += (dy / distance) * (radius - distance) * strength;
+  walker.velocityZ += (dz / distance) * (radius - distance) * strength;
+  return true;
+}
