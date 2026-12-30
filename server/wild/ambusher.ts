@@ -8,7 +8,7 @@ import type { Wild } from '../wild.ts';
 import { aimAhead, dodged, findPrey, letSlip, strike, takeAim } from './attack.ts';
 import type { Beast } from './beast.ts';
 import { standStill, turnTo } from './movement.ts';
-import { isPlayerNear, isSeatFor, takeFlowerColor } from './placement.ts';
+import { isFlowerTaken, isPlayerNear, isSeatFor, takeFlowerColor } from './placement.ts';
 
 /** A crab spider overlooks what flies past faster than this (cm/s). */
 const CRAB_MAX_PREY_SPEED = 26;
@@ -132,7 +132,7 @@ function lookForNextFlower(wild: Wild, beast: Beast) {
       flower.id !== beast.ref &&
       (flower.x - x) ** 2 + (flower.z - z) ** 2 < range ** 2 &&
       isSeatFor(world, kind, flower) &&
-      !wild.list.some((other) => other.ref === flower.id),
+      !isFlowerTaken(wild, flower.id),
   );
   // the crab spider only moves while nobody can see it
   if (!seats.length || (kind !== Kind.mantis && isPlayerNear(game, x, y, z, 26))) return;

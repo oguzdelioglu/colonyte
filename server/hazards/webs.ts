@@ -59,6 +59,7 @@ function hunt(hazards: Hazards, i: number, web: Web, spider: Ent, dt: number) {
   let prey: Ent | null = null;
   for (const insect of game.ents) {
     if (insect.web === i && insect.body.mode === Mode.held) {
+      insect.heldT += dt;
       prey = insect;
       continue;
     }
@@ -115,7 +116,6 @@ function catchInWeb(insect: Ent, i: number, web: Web) {
 function moveSpider(game: Game, i: number, web: Web, spider: Ent, prey: Ent | null, dt: number) {
   const { body } = spider;
   const goal = prey ? prey.body : web;
-  if (prey) prey.heldT += dt;
   const mayMove = !prey || prey.heldT > SPIDER_DELAY_SECONDS;
   const dx = goal.x - body.x;
   const dy = goal.y - body.y;

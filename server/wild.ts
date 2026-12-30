@@ -19,6 +19,8 @@ import { crawlLikeMoth, onMothHurt } from './wild/moth.ts';
 import { turnTo } from './wild/movement.ts';
 import { findPlace, isPlayerNear, takeFlowerColor } from './wild/placement.ts';
 
+import { Zone } from './zones.ts';
+
 export { dodged, evading } from './wild/attack.ts';
 export type { Beast } from './wild/beast.ts';
 
@@ -28,8 +30,6 @@ const AWAKE_RADIUS = 340;
 const RETREAT_RADIUS = 160;
 /** An animal that has been hurt stays angry for this long (s). */
 const ANGER_SECONDS = 8;
-/** Zone number of the hive (see ZONE_KEYS). */
-const HIVE_ZONE = 8;
 /** Key of the moth night in the table of the next births. */
 const MOTH_VISIT = 'moth';
 
@@ -180,7 +180,7 @@ export class Wild {
     if (!clients.size || sky.night <= 0.7 || this.alive(Kind.moth) >= 1) return;
     if (time <= (this.nextBirth.get(MOTH_VISIT) ?? 0)) return;
     this.nextBirth.set(MOTH_VISIT, time + rng.range(120, 220));
-    this.spawn(Kind.moth, HIVE_ZONE, true);
+    this.spawn(Kind.moth, Zone.hive, true);
   }
 
   // ---- behaviour ----

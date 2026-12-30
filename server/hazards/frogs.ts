@@ -120,6 +120,7 @@ function findPrey(game: Game, frog: Frog): Ent | null {
 function takeAim(frog: Frog, prey: Ent, dt: number) {
   const { e: animal } = frog;
   if (prey !== frog.target) {
+    if (frog.target) frog.target.warned = false;
     frog.target = prey;
     frog.aim = 0;
   }

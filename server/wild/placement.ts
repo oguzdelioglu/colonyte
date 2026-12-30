@@ -5,6 +5,7 @@ import { AREAS, blooms, dewSpots } from '../../shared/wild.ts';
 import { type Flower, GARDEN, HIVE, Hit, POND, Surf, type World } from '../../shared/world.ts';
 import type { Game } from '../game.ts';
 import type { Wild } from '../wild.ts';
+import { Zone } from '../zones.ts';
 import type { Beast } from './beast.ts';
 
 type Vector = [number, number, number];
@@ -16,9 +17,6 @@ export interface Place {
   flower: number;
 }
 
-/** Zone numbers (see ZONE_KEYS). */
-const GARDEN_ZONE = 5;
-const FOREST_ZONE = 7;
 /** Random places tried before an animal gives up. */
 const PLACE_TRIES = 8;
 /** Flowers with the head turned further aside than this carry no animal (vertical part of the normal). */
@@ -47,7 +45,7 @@ export function findPlace(wild: Wild, kind: number, zone: number): Place | null 
     return placeOnFlower(wild, kind, zone, stand);
   if (kind === Kind.dragonfly) return placeAtPond(game);
   if (kind === Kind.lizard) return placeOnStone(game, zone, stand);
-  if (kind === Kind.ant) return zone === FOREST_ZONE ? placeAtDew(game, stand) : placeOnHiveTrunk(game, stand);
+  if (kind === Kind.ant) return zone === Zone.forest ? placeAtDew(game, stand) : placeOnHiveTrunk(game, stand);
   if (kind === Kind.moth) return placeOnComb(game, stand);
   return placeOnGround(game, zone, stand);
 }
@@ -58,11 +56,15 @@ function placeOnFlower(wild: Wild, kind: number, zone: number, stand: number): P
   if (!seats.length) return null;
   for (let k = 0; k < PLACE_TRIES; k++) {
     const { id, x, y, z, nx, ny, nz } = game.rng.pick(seats);
-    if (wild.list.some((beast) => beast.ref === id) || isPlayerNear(game, x, y, z, 70)) continue;
+    if (isFlowerTaken(wild, id) || isPlayerNear(game, x, y, z, 70)) continue;
     return { position: [x + nx * stand, y + ny * stand, z + nz * stand], normal: [nx, ny, nz], flower: id };
   }
   return null;
 }
+
+/** Whether an animal sits on the flower. The seat of a moth is a cell of the comb, not a flower. */
+export const isFlowerTaken = (wild: Wild, flower: number) =>
+  wild.list.some((beast) => beast.ref === flower && beast.e.kind !== Kind.moth);
 
 /** Crab spiders and caterpillars have the colour of their flower: the network reuses the pollen species for it. */
 export function takeFlowerColor(world: World, beast: Beast) {
@@ -85,7 +87,7 @@ function placeAtPond(game: Game): Place {
 function placeOnStone(game: Game, zone: number, stand: number): Place | null {
   const { world, rng } = game;
   const isInZone = (x: number, z: number) =>
-    zone === GARDEN_ZONE ? Math.hypot(x - GARDEN.x, z - GARDEN.z) < 420 : world.zone(x, z) === zone;
+    zone === Zone.garden ? Math.hypot(x - GARDEN.x, z - GARDEN.z) < 420 : world.zone(x, z) === zone;
   const stones = world.prims.filter(
     ({ tag, draw }) => tag === Surf.stone && draw?.type === 'stone' && draw.rx > 7 && isInZone(draw.cx, draw.cz),
   );

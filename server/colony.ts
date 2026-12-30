@@ -55,7 +55,6 @@ export class Colony extends CombCells {
   /** Heating by shivering bees; wears off. */
   heatWork = 0;
   generation = 1;
-  year = 0;
   /** Time until a new queen has grown up (s); 0 = there is a queen. */
   queenless = 0;
   /** Year of the last swarm. */
