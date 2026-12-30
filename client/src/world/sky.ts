@@ -1,7 +1,8 @@
 // Gökyüzü, güneş ve günün saatine göre ışık. Aynı GLSL hem yansıma atlasını hem görünen arka planı üretir.
 import { FULL, Program, gl, drawVerts } from '../engine/gl.ts';
-import { V3, lerp, clamp, smooth, TAU } from '../engine/math.ts';
+import { V3, lerp, clamp, smooth } from '../engine/math.ts';
 import { NOISE, FOG } from '../engine/light.ts';
+import { sunDir } from '../../../shared/seasons.ts';
 
 export const SKY_GLSL = `
 uniform vec4 uSky[8];/* 0 tepe+bulut 1 ufuk+pus 2 yer 3 güneş yönü+gece 4 güneş rengi 5 uzak ağaç+zaman 6 yakın ağaç 7 ay yönü */
@@ -31,7 +32,7 @@ const mix3 = (a: RGB, b: RGB, t: number): RGB => [lerp(a[0], b[0], t), lerp(a[1]
 const mul3 = (a: RGB, s: number): RGB => [a[0] * s, a[1] * s, a[2] * s];
 
 /** Güneşin yönü. day: 0 = gece yarısı, 0.5 = öğle. */
-export function sunDirection(day: number): V3 { const a = (day - 0.25) * TAU, el = Math.sin(a) * 1.02, az = Math.cos(a); return new V3(az * 0.86, el * 0.9 + 0.05, 0.5 - 0.22 * el).normalize(); }
+export function sunDirection(day: number): V3 { const [x, y, z] = sunDir(day); return new V3(x, y, z); }
 
 export interface Atmosphere { sun: V3; light: V3; sunCol: RGB; rimCol: RGB; amb: RGB; fog: RGB; fogDensity: number; sky: Float32Array; night: number; envK: number; exposure: number }
 /** cloud 0..1 kapalılık, wet 0..1 yağış, season: 0 ilkbahar 1 yaz 2 sonbahar 3 kış (kesirli). */

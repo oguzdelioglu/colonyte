@@ -29,6 +29,10 @@ export const BEE_DAY_S = 240, LIFE_DAYS = 42;
 export const CROP = 8, BASKET = 5;
 /** Göğüs ısısı eşikleri (°C): kalkış ve havada kalma. */
 export const HEAT = { takeoff: 30, sustain: 25.5 } as const;
+/** Isı topu: denge = base + per × arı. 7 arı 43,85 °C'de kalır; 8 arı ölümcül 44 °C'yi aşar. */
+export const BALL = { base: 33, per: 1.55, tau: 14, lethal: 44, ground: 5, max: 18 } as const;
+export const TRAITS = ['wings', 'sting', 'crop', 'warm', 'wise'] as const;
+export type Trait = (typeof TRAITS)[number];
 export const JOBS = ['cleaner', 'nurse', 'builder', 'guard', 'forager'] as const;
 export type Job = (typeof JOBS)[number];
 /** Mesleğin doğal yaş aralığı (arı günü). Kilit değil, verim. */
@@ -36,3 +40,9 @@ export const JOB_AGE: Record<Job, [number, number]> = { cleaner: [0, 3], nurse: 
 
 // ---- nüfus ----
 export const MIN_BEES = 28, MAX_PLAYERS = 80, HORNET_RATIO = 7;
+/** Eşek arısı kotası: tam 7 arıya bir. */
+export const hornetCap = (bees: number) => Math.floor(bees / HORNET_RATIO);
+/** Feromon çarkı: gel, besin var, tehlike, burası boş, teşekkürler, beni izle. */
+export const SIGNALS = ['come', 'food', 'danger', 'empty', 'thanks', 'follow'] as const;
+/** Yaralı kalma süresi (sn): oyuncu ve bot. */
+export const DOWN_S = 60, DOWN_BOT_S = 20;

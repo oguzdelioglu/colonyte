@@ -7,7 +7,7 @@ import type { Game } from './game.ts';
 
 const NEAR2 = 70 * 70, MID2 = 170 * 170, FAR2 = 430 * 430, MAX_ENTS = 72;
 export class Client {
-  ws: WebSocket; game: Game; ent: Ent | null = null; known = new Map<number, NetEnt>(); lang: 'tr' | 'en' = 'tr'; token = ''; ip: string; rtt = 60; private tokens = 80; private last = Date.now(); private w = new Writer(8192); private snapN = 0; sent = 0; private outbox: unknown[] = []; combSeen = false; alive = true; mutedUntil = 0; strikes = 0;
+  ws: WebSocket; game: Game; ent: Ent | null = null; known = new Map<number, NetEnt>(); lang: 'tr' | 'en' = 'tr'; token = ''; ip: string; rtt = 60; private tokens = 80; private last = Date.now(); private w = new Writer(8192); private snapN = 0; sent = 0; private outbox: unknown[] = []; sigAt = 0; codeAt = 0; alive = true; mutedUntil = 0; strikes = 0;
   constructor(ws: WebSocket, game: Game, ip: string) {
     this.ws = ws; this.game = game; this.ip = ip; ws.binaryType = 'nodebuffer';
     ws.on('message', (d: Buffer, bin: boolean) => { if (!this.take(bin ? 1 : 3)) { if (++this.strikes > 200) ws.close(1008, 'hız sınırı'); return; } try { if (bin) this.binary(d); else this.text(d); } catch { if (++this.strikes > 20) ws.close(1007, 'bozuk ileti'); } });
@@ -22,6 +22,9 @@ export class Client {
   raw(o: unknown) { if (this.ws.readyState !== 1) return; const s = JSON.stringify(o); this.sent += s.length; this.ws.send(s); }
   /** Olaylar bir sonraki anlık görüntüyle toplu gider. */
   event(o: unknown) { if (this.outbox.length < 80) this.outbox.push(o); }
+  private noted = new Map<string, number>();
+  /** Aynı türden bildirimi en çok 6 saniyede bir gönderir. */
+  notify(k: string, by: Ent) { const now = Date.now(); if (now - (this.noted.get(k) ?? 0) < 6000) return; this.noted.set(k, now); this.event({ t: k, id: by.id, by: by.name }); }
   bin(b: Uint8Array) { if (this.ws.readyState !== 1) return; this.sent += b.length; this.ws.send(b); }
 
   snapshot(ents: Ent[]) {

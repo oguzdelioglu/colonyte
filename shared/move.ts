@@ -36,7 +36,8 @@ function tangent(b: Body) {
 
 export function stepMove(b: Body, i: MoveInput, e: MoveEnv, dt: number) {
   const s = MOVE[b.kind]!, W = e.world; let wx = i.wx, wy = i.wy, wz = i.wz; const wl = Math.sqrt(wx * wx + wy * wy + wz * wz); if (wl > 1) { wx /= wl; wy /= wl; wz /= wl; }
-  if (b.mode === Mode.held || b.mode === Mode.cell) return;
+  if (b.mode === Mode.held || b.mode === Mode.cell || b.mode === Mode.cling) return;
+  if (b.mode === Mode.dance) { stepDance(b, dt); return; }
   b.air = Math.min(b.air + dt, 9);
   if (b.mode === Mode.down || b.mode === Mode.dead) { stepLimp(b, wx, wy, wz, e, dt); return; }
   const inside = Math.max(W.inHive(b.x, b.y, b.z), W.inNest(b.x, b.y, b.z));
@@ -77,6 +78,18 @@ export function stepMove(b: Body, i: MoveInput, e: MoveEnv, dt: number) {
   b.prim = hit.prim; b.tag = hit.tag; b.ref = hit.ref;
   const tl = Math.sqrt(tx * tx + ty * ty + tz * tz); if (tl > 0.15) { tx /= tl; ty /= tl; tz /= tl; const c = b.hx * tx + b.hy * ty + b.hz * tz, r = (1 - Math.exp(-11 * dt)) * (c < -0.6 ? 1.6 : 1); if (c < -0.94) { tx += (b.ny * b.hz - b.nz * b.hy) * 0.6; ty += (b.nz * b.hx - b.nx * b.hz) * 0.6; tz += (b.nx * b.hy - b.ny * b.hx) * 0.6; } b.hx += (tx - b.hx) * r; b.hy += (ty - b.hy) * r; b.hz += (tz - b.hz) * r; }
   tangent(b); const wat = W.water(b.x, b.z); if (b.y < wat + 0.05 && b.tag === Surf.ground) { b.mode = Mode.fly; b.y = wat + 0.3; b.swim = 1.3; b.air = 0; }
+}
+
+/** Sallanma dansı: düz koşu (yukarıya göre açı = güneşe göre yön, süre = uzaklık), sonra sırayla sağdan ve soldan dönüş. */
+export const DANCE = { speed: 1.5, back: 1.5, dur: (dist: number) => clamp(0.7 + dist / 820, 0.7, 3.4), dist: (sec: number) => (sec - 0.7) * 820 } as const;
+/** Yüzeyde "yukarıya göre saat yönünde açı" için birim yön (yüze dışarıdan bakan göre). */
+export function danceDir(nx: number, nz: number, a: number, o: number[] = []) { const c = Math.cos(a), s = Math.sin(a), l = Math.sqrt(nx * nx + nz * nz) || 1, rx = nz / l, rz = -nx / l; o[0] = rx * s; o[1] = c; o[2] = rz * s; return o; }
+export const danceRun = (phase: number, T: number) => (phase % (T + DANCE.back)) < T;
+const dd = [0, 0, 0], de = [0, 0, 0];
+function stepDance(b: Body, dt: number) {
+  const a = b.vx, T = b.vz, P = T + DANCE.back; b.vy += dt; const k = Math.floor(b.vy / P), u = b.vy - k * P, L = T * DANCE.speed; danceDir(b.nx, b.nz, a, dd); danceDir(b.nx, b.nz, a + Math.PI / 2, de); const sg = k & 1 ? 1 : -1;
+  if (u < T) { const v = DANCE.speed * dt; b.x += dd[0]! * v; b.y += dd[1]! * v; b.z += dd[2]! * v; b.hx = dd[0]!; b.hy = dd[1]!; b.hz = dd[2]!; }
+  else { const w = Math.PI / DANCE.back, q = (u - T) * w, W = 0.85, fv = (-L / 2) * w * Math.sin(q) * dt, sv = sg * W * w * Math.cos(q) * dt; b.x += dd[0]! * fv + de[0]! * sv; b.y += dd[1]! * fv + de[1]! * sv; b.z += dd[2]! * fv + de[2]! * sv; const c2 = Math.cos(2 * q), s2 = sg * Math.sin(2 * q), hx = dd[0]! * c2 + de[0]! * s2, hy = dd[1]! * c2 + de[1]! * s2, hz = dd[2]! * c2 + de[2]! * s2, l = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1; b.hx = hx / l; b.hy = hy / l; b.hz = hz / l; }
 }
 
 /** Yaralı ya da ölü: düşer, yüzeye oturur, yaralı çok yavaş sürünür. */

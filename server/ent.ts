@@ -6,15 +6,21 @@ import { Act, Mode } from '../shared/actions.ts';
 import { clamp } from '../shared/rng.ts';
 import type { Client } from './client.ts';
 import type { Brain } from './bots.ts';
+import type { Duty } from './duty.ts';
+import type { Profile } from './persist.ts';
 
 /** En son verimli besin yeri: dansla anlatılır. */
 export interface Site { x: number; z: number; sp: number; q: number }
 export const neutral = (): NetInput => ({ seq: 0, wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 });
 export const HIST = 32;
+/** Oyuncunun kalıcı kimliği; bağlantı kopsa da arıda kalır. */
+export interface Owner { token: string; profile: Profile }
+/** Kaydedilen beden alanları. */
+const KEEP = ['energy', 'heat', 'hp', 'wear', 'wet', 'age', 'nectar', 'pollen', 'pollenSp', 'water', 'resin', 'wax', 'jelly', 'dust', 'prey', 'trait', 'site', 'born'] as const;
 
 export class Ent {
   id: number; kind: number; name = ''; look2 = 0; body: Body; client: Client | null = null; bot: Brain | null = null; gone = false;
-  input: NetInput = neutral(); prevBtn = 0; queue: NetInput[] = []; ack = 0; budget = 4; idle = 0;
+  input: NetInput = neutral(); prevBtn = 0; lastBtn = 0; queue: NetInput[] = []; ack = 0; budget = 4; idle = 0;
   act = 0; actT = 0; actUntil = 0;
   // ---- yaşamsal değerler ----
   energy = 85; heat = 36; hp = 100; wear = 0; wet = 0; age = 0; speed = 1; canFly = true; inside = 0; sheltered = false;
@@ -22,7 +28,9 @@ export class Ent {
   nectar = 0; pollen = 0; pollenSp = 0; water = 0; resin = 0; wax = 0; jelly = 0; dust = 0;
   hint = 0; hintRef = 0; prog = 0; meter = 0; alarm = 0; flags = 0;
   // ---- etkileşim ----
-  holder: Ent | null = null; holding: Ent | null = null; cling: Ent | null = null; clingers = new Set<Ent>(); struggle = 0; downT = 0; lastHurt = 0; cool = 0; stun = 0; core = 30;
+  holder: Ent | null = null; holding: Ent | null = null; cling: Ent | null = null; clingers = new Set<Ent>(); struggle = 0; downT = 0; lastHurt = -99; cool = 0; stun = 0; core = 33; prey = 0; preyId = 0; venom = 0; lastBy: Ent | null = null; web = -1; warned = false; heldT = 0; clingT = 0; off: number[] = [0, 0, 0];
+  // ---- iş, görev ve kimlik ----
+  work = 0; flow = 0; lastFlower = -1; stat: Record<string, number> = {}; duty: Duty | null = null; trait = ''; owner: Owner | null = null; /** bağlantısı kopan oyuncu için geri sayım */ orphan = 0; cell = -1; friend: Ent | null = null; circuits = 0; private fedT = 0; private fedWho = -1; private meSent = ''; private meters = 0;
   busy = 0; cause = ''; site: Site | null = null; xp: Record<Job, number> = { cleaner: 0, nurse: 0, builder: 0, guard: 0, forager: 0 };
   hist = new Float32Array(HIST * 3); private look = 0; net: NetEnt; born = Date.now();
   constructor(id: number, kind: number) { this.id = id; this.kind = kind; this.body = newBody(kind); this.look2 = (id * 37) & 255; this.net = { id, kind, name: '', look2: this.look2, px: 0, py: 0, pz: 0, mode: 0, act: 0, actAge: 0, o0: 0, o1: 0, o2: 0, look: 0, hp: 0, flags: 0 }; }
@@ -33,6 +41,17 @@ export class Ent {
   /** Yeni basılan düğmeler. */
   pressed(b: number) { return (this.input.btn & b) !== 0 && (this.prevBtn & b) === 0; }
   held(b: number) { return (this.input.btn & b) !== 0; }
+  /** Kursak çarpanı (kalıtım). */
+  get cap() { return this.trait === 'crop' ? 1.2 : 1; }
+  get score() { const x = this.xp; return x.cleaner + x.nurse + x.builder + x.guard + x.forager; }
+  /** Ağızdan beslenme: kimin beslediği bir kez bildirilir. */
+  fedBy(e: Ent, dt: number) { this.fedT += dt; if (this.fedT > 0.6 && this.fedWho !== e.id) { this.fedWho = e.id; this.fedT = 0; this.client?.event({ t: 'fed', by: e.name }); } }
+  /** Katedilen yol (cm). */
+  travel(dt: number) { const b = this.body; this.meters += Math.hypot(b.vx, b.vy, b.vz) * dt; if (this.meters > 500) { this.stat.dist = (this.stat.dist ?? 0) + this.meters / 100; this.meters = 0; } }
+  save() { const o: Record<string, unknown> = { xp: this.xp, stat: this.stat, duty: this.duty }; for (const k of KEEP) o[k] = this[k]; return o; }
+  load(o: any) { for (const k of KEEP) if (o[k] !== undefined) (this as any)[k] = o[k]; this.xp = { ...this.xp, ...o.xp }; this.stat = { ...o.stat }; this.duty = o.duty ?? null; }
+  /** Saniyede bir: ustalık, besin yeri ve görev özeti (yalnız değiştiyse). */
+  tellMe() { const c = this.client; if (!c) return; const m = { t: 'me', xp: Object.values(this.xp).map((v) => Math.round(v)), trait: this.trait, site: this.site && this.site.q > 1.5 ? { x: Math.round(this.site.x), z: Math.round(this.site.z), sp: this.site.sp } : 0 }, s = JSON.stringify(m); if (s === this.meSent) return; this.meSent = s; c.event(m); }
   /** Ustalık düzeyi 0..5 (kare kök eğrisi). */
   level(j: Job) { return Math.min(5, Math.floor(Math.sqrt(this.xp[j] / 12))); }
   /** İş hızı: yaşına uygun iş daha verimli, ustalık hızlandırır. */
@@ -49,7 +68,7 @@ export class Ent {
     if (b.mode === Mode.fly) { n.o0 = angQ(Math.atan2(-b.hx, -b.hz)); n.o1 = n.o2 = 0; }
     else { const [p, q] = octEnc(b.nx, b.ny, b.nz), t = surfBasis(b.nx, b.ny, b.nz); n.o0 = angQ(Math.atan2(b.hx * t[3] + b.hy * t[4] + b.hz * t[5], b.hx * t[0] + b.hy * t[1] + b.hz * t[2])); n.o1 = p & 255; n.o2 = q & 255; }
     this.look = packLook(this.pollen, this.pollenSp, this.nectar, clamp(this.age / 42), this.wet, this.kind === Kind.hornet ? clamp((this.core - 34) / 12) : clamp((this.heat - 38) / 6), this.dust, this.wear); n.look = this.look; n.hp = Math.round(clamp(this.hp / 100) * 250);
-    n.flags = (this.bot ? EntFlag.bot : 0) | (this.alarm > 0 ? EntFlag.alarm : 0) | (this.holding ? EntFlag.carrying : 0);
+    n.flags = (this.bot ? EntFlag.bot : 0) | (this.alarm > 0 ? EntFlag.alarm : 0) | (this.holding || this.prey > 0 ? EntFlag.carrying : 0) | (this.energy < 28 && this.isBee ? EntFlag.hungry : 0);
   }
 }
 void Act;

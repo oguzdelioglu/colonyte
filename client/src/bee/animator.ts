@@ -51,7 +51,7 @@ export class Animator {
 
   /** Pozu hesaplar ve data içine (off satır başlangıcı) yazar. cam: çizim merkezi. */
   update(i: AnimInput, dt: number, time: number, cx: number, cy: number, cz: number, data: Float32Array, off: number, ground: Ground | null) {
-    dt = Math.min(dt, 0.05); const { c, tg, plan } = this, S = plan.scale, T = time + this.seed, A = i.act, at = i.actT, fly = i.mode === Mode.fly, walk = i.mode === Mode.walk || i.mode === Mode.cell;
+    dt = Math.min(dt, 0.05); const { c, tg, plan } = this, S = plan.scale, T = time + this.seed, A = i.act, at = i.actT, fly = i.mode === Mode.fly, walk = i.mode === Mode.walk || i.mode === Mode.cell || i.mode === Mode.dance;
     // ---- hız ve ivme, gövde ekseninde ----
     const lx = i.uy * i.fz - i.uz * i.fy, ly = i.uz * i.fx - i.ux * i.fz, lz = i.ux * i.fy - i.uy * i.fx; // sol = yukarı × ileri
     const vf = i.vx * i.fx + i.vy * i.fy + i.vz * i.fz, vl = i.vx * lx + i.vy * ly + i.vz * lz, vu = i.vx * i.ux + i.vy * i.uy + i.vz * i.uz, speed = Math.hypot(i.vx, i.vy, i.vz);
@@ -95,6 +95,7 @@ export class Animator {
       case Act.sleep: tg[Ch.lift] = -0.3; tg[Ch.headP] = 0.34; tg[Ch.antE] = 1.05; tg[Ch.antS] = 0.15; antBusy = 0.04; pump = 0.9; pumpHz = 0.45; tg[Ch.abdP] = -0.06; tg[Ch.pitch] = 0.02; break;
       case Act.sniff: tg[Ch.antE] = 0.22; antBusy = 2.6; tg[Ch.headP] = 0.12 * Math.sin(T * 4); tg[Ch.pitch] = -0.1; break;
       case Act.hawk: tg[Ch.pitch] = plan.hoverPitch - 0.08; tg[Ch.mand] = 0.7; tg[Ch.reach] = 0.55; break;
+      case Act.lay: { const w = smooth(0.2, 1, at) * smooth(3.4, 2.7, at); tg[Ch.pitch] = -0.34 * w; tg[Ch.lift] = 0.1 * w; tg[Ch.abdP] = -0.75 * w; tg[Ch.abdC] = -0.24 * w; antBusy = 0.3; pump = 1; pumpHz = 1.6; break; }
       case Act.carry: tg[Ch.mand] = 0.35; tg[Ch.headP] += 0.12; break;
       default:
         if (walk && speed < 0.25) { this.idle += dt; const k = (this.idle + this.seed) % 11; if (this.idle > 3 && k > 7.6 && k < 10.4) { waveL = 1; tg[Ch.headP] = 0.28; tg[Ch.pitch] = -0.1; antBusy = 0.3; } } else this.idle = 0;
