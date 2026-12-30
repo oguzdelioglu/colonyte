@@ -5,9 +5,10 @@ import { HIVE } from '../shared/world.ts';
 import type { Ent } from './ent.ts';
 import type { Game } from './game.ts';
 
+let joined = 0;
 const NEAR2 = 70 * 70, MID2 = 170 * 170, FAR2 = 430 * 430, MAX_ENTS = 72;
 export class Client {
-  ws: WebSocket; game: Game; ent: Ent | null = null; known = new Map<number, NetEnt>(); lang: 'tr' | 'en' = 'tr'; token = ''; ip: string; rtt = 60; private tokens = 80; private last = Date.now(); private w = new Writer(8192); private snapN = 0; sent = 0; private outbox: unknown[] = []; sigAt = 0; codeAt = -99; recoverAt = 0; helpAt = -99; alive = true; mutedUntil = 0; strikes = 0;
+  ws: WebSocket; game: Game; ent: Ent | null = null; known = new Map<number, NetEnt>(); lang: 'tr' | 'en' = 'tr'; token = ''; ip: string; rtt = 60; private tokens = 80; private last = Date.now(); private w = new Writer(8192); private snapN = 0; sent = 0; private outbox: unknown[] = []; sigAt = 0; codeAt = -99; recoverAt = 0; helpAt = -99; alive = true; mutedUntil = 0; strikes = 0; /** anlık görüntünün hangi tikte yazılacağı */ phase = joined++;
   constructor(ws: WebSocket, game: Game, ip: string) {
     this.ws = ws; this.game = game; this.ip = ip; ws.binaryType = 'nodebuffer';
     ws.on('message', (d: Buffer, bin: boolean) => { if (!this.take(bin ? 1 : 3)) { if (++this.strikes > 200) ws.close(1008, 'hız sınırı'); return; } try { if (bin) this.binary(d); else this.text(d); } catch { if (++this.strikes > 20) ws.close(1007, 'bozuk ileti'); } });

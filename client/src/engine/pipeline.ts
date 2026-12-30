@@ -74,7 +74,7 @@ export class Pipeline {
     }
     const rim = new V3(-L.x, 0, -L.z).normalize().addScaled(cam.fwd, 0.9).add(new V3(0, 0.72, 0)).normalize();
     frame.set('uView', cam.view); frame.set('uProj', cam.proj); frame.set('uVP', cam.vp); frame.set('uCam', [cam.pos.x, cam.pos.y, cam.pos.z, time % 3600]); frame.set('uSunDir', [L.x, L.y, L.z, at.night]); frame.set('uSunCol', [...at.sunCol, at.sky[3]!]); frame.set('uRimDir', [rim.x, rim.y, rim.z, 0]); frame.set('uRimCol', [...at.rimCol, 0]);
-    frame.set('uFogCol', [...at.fog, 0]); frame.set('uFogP', [at.fogDensity, 0.012, 30, 0.97]); frame.set('uWind', wind); frame.set('uMisc', [fx.vision, wet, 0.42, 1 / size]); frame.set('uSplit', split); frame.set('uAmb', [...at.amb, 0]); frame.set('uEnvK', [at.envK, 1, at.exposure, 0]); frame.upload();
+    frame.set('uFogCol', [...at.fog, 0]); frame.set('uFogP', [at.fogDensity, 0.012, 30, 0.97]); frame.set('uWind', wind); frame.set('uMisc', [fx.vision, wet, 0.42, 1 / size]); frame.set('uSplit', split); frame.set('uAmb', [...at.amb, 0]); frame.set('uEnvK', [at.envK, 0.26 + 0.74 * fx.interior, at.exposure, 0]); /* dışarıdaki göz kovanın içini karanlık görür */ frame.upload();
     if (outside) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFbo); gl.viewport(0, 0, size * n, size); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, 3);
       for (let i = 0; i < n; i++) { gl.viewport(i * size, 0, size, size); sc.shadow(this.lightMats[i]!, i, this.anchors[i]!, this.radii[n === 1 ? 1 : i]!); } gl.disable(gl.POLYGON_OFFSET_FILL);

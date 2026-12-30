@@ -28,9 +28,9 @@ export class Ent {
   nectar = 0; pollen = 0; pollenSp = 0; water = 0; resin = 0; wax = 0; jelly = 0; dust = 0;
   hint = 0; hintRef = 0; prog = 0; meter = 0; alarm = 0; flags = 0;
   // ---- etkileşim ----
-  holder: Ent | null = null; holding: Ent | null = null; cling: Ent | null = null; clingers = new Set<Ent>(); struggle = 0; downT = 0; lastHurt = -99; cool = 0; stun = 0; core = 33; prey = 0; preyId = 0; venom = 0; lastBy: Ent | null = null; web = -1; warned = false; heldT = 0; clingT = 0; off: number[] = [0, 0, 0];
+  holder: Ent | null = null; holding: Ent | null = null; cling: Ent | null = null; clingers = new Set<Ent>(); struggle = 0; downT = 0; lastHurt = -99; cool = 0; stun = 0; core = 33; prey = 0; preyId = 0; venom = 0; lastBy: Ent | null = null; web = -1; warned = false; /** bot avcının peşine düştüğü son an */ hunted = -1e9; heldT = 0; clingT = 0; off: number[] = [0, 0, 0];
   // ---- iş, görev ve kimlik ----
-  work = 0; flow = 0; lastFlower = -1; stat: Record<string, number> = {}; duty: Duty | null = null; trait = ''; owner: Owner | null = null; /** bağlantısı kopan oyuncu için geri sayım */ orphan = 0; cell = -1; friend: Ent | null = null; circuits = 0; private fedT = 0; private fedWho = -1; private meSent = ''; private meters = 0;
+  work = 0; flow = 0; lastFlower = -1; stat: Record<string, number> = {}; duty: Duty | null = null; /** görevin koşulsuz kaldığı süre, sn */ wait = 0; trait = ''; owner: Owner | null = null; /** bağlantısı kopan oyuncu için geri sayım */ orphan = 0; cell = -1; friend: Ent | null = null; circuits = 0; private fedT = 0; private fedWho = -1; private meSent = ''; private meters = 0;
   busy = 0; cause = ''; site: Site | null = null; xp: Record<Job, number> = { cleaner: 0, nurse: 0, builder: 0, guard: 0, forager: 0 };
   hist = new Float32Array(HIST * 3); private look = 0; net: NetEnt; born = Date.now();
   constructor(id: number, kind: number) { this.id = id; this.kind = kind; this.body = newBody(kind); this.look2 = (id * 37) & 255; this.net = { id, kind, name: '', look2: this.look2, px: 0, py: 0, pz: 0, mode: 0, act: 0, actAge: 0, o0: 0, o1: 0, o2: 0, look: 0, hp: 0, flags: 0 }; }
@@ -38,6 +38,8 @@ export class Ent {
   get isHornet() { return this.kind === Kind.hornet; }
   get alive() { return this.body.mode !== Mode.dead; }
   get up() { return this.body.mode !== Mode.dead && this.body.mode !== Mode.down; }
+  /** İlk ömrünün ilk günlerindeki oyuncu: iğnesini kullanmadıkça bot eşek arıları ona dokunmaz. */
+  get rookie() { return !!this.owner && this.owner.profile.meta.lives === 0 && this.age < 3 && !this.stat.sting; }
   /** Yeni basılan düğmeler. */
   pressed(b: number) { return (this.input.btn & b) !== 0 && (this.prevBtn & b) === 0; }
   held(b: number) { return (this.input.btn & b) !== 0; }

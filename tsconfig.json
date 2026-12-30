@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["client/src", "shared", "server", "tests", "scripts", "vite.config.ts"]
+  "include": ["client/src", "shared", "server", "tests", "scripts", "deploy", "vite.config.ts"]
 }

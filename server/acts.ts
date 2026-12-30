@@ -40,7 +40,7 @@ export class Acts {
     for (const o of this.g.near(b.x, b.y, b.z, 3.2)) {
       if (o === e || o.isHornet || o.body.mode === Mode.dead || o.kind > Kind.queen) continue; const x = o.body.x - b.x, y = o.body.y - b.y, z = o.body.z - b.z, d = Math.sqrt(x * x + y * y + z * z), f = d > 0.01 ? (x * b.hx + y * b.hy + z * b.hz) / d : 0; let s = 0, k = 0;
       if (o.body.mode === Mode.down) { s = 200 - d; k = Hint.rescue; } else if (d < 2.6 && f > 0.25 && o.body.mode === Mode.walk) {
-        if (o.kind === Kind.queen) { if (e.jelly > 0.15 && o.energy < 92) { s = 120; k = Hint.feedQueen; } } else if (e.nectar > 0.05 && o.energy < 55 && !o.bot) { s = 110 - d; k = Hint.give; } else if (e.energy < 70 && e.nectar < 0.05 && (o.bot ? o.inside > 0.5 : o.nectar > 0.1)) { s = 85 + (e.energy < 40 ? 20 : 0) - d; k = Hint.ask; } }
+        if (o.kind === Kind.queen) { if (e.jelly > 0.15 && o.energy < 92) { s = 120; k = Hint.feedQueen; } } else if (e.nectar > 0.05 && o.energy < 55 && !o.bot) { s = 110 - d; k = Hint.give; } else if (e.energy < (e.duty?.k === 'ask' ? 96 : 70) && e.nectar < 0.05 && (o.bot ? o.inside > 0.5 : o.nectar > 0.1)) { s = 85 + (e.energy < 40 ? 20 : 0) - d; k = Hint.ask; } }
       if (s > bs) { bs = s; best = o; h = k; }
     }
     if (!best) return false; if (h === Hint.ask && bs < 100 && e.duty?.k !== 'ask' && e.body.tag === Surf.comb) { this.comb(e); if (e.hint && e.hint !== Hint.eat && e.hint !== Hint.ripen && e.hint !== Hint.eatPollen) return true; } this.set(e, h, best.id); return true;
@@ -87,8 +87,8 @@ export class Acts {
       case Hint.feedQueen: { const o = g.byId.get(ref); if (!o) { this.resolve(e); break; } const q = Math.min(e.jelly, dt * 0.16); e.jelly -= q; o.energy = Math.min(100, o.energy + q * 90); g.gain(e, 'nurse', q * 9); g.count(e, 'queen', q); e.prog = o.energy / 100; if (o.energy > 98 || e.jelly < 0.05) this.resolve(e); break; }
       case Hint.emerge: e.work += dt / 6.5; e.prog = e.work; if (e.work >= 1) { e.work = 0; g.emerge(e); } break;
       case Hint.feedNest: if (timed(2.6, 'nurse')) { g.feedNest(e); this.resolve(e); } break;
-      case Hint.secretion: { const q = Math.min(g.nest.sugar, dt * 9); g.nest.sugar -= q; e.energy = Math.min(100, e.energy + q * 2); e.hp = Math.min(100, e.hp + dt * 5); e.prog = e.energy / 100; if (e.energy >= 97 || g.nest.sugar < 1) this.resolve(e); break; }
-      case Hint.drinkSap: { const got = ref < g.world.flowers.length ? F.sip(ref, dt * 0.5) : dt * 0.28; e.energy = Math.min(100, e.energy + got * 9); e.prog = e.energy / 100; if (got < 1e-5 || e.energy >= 97) this.resolve(e); break; }
+      case Hint.secretion: { const q = Math.min(g.nest.sugar, dt * 9); g.nest.sugar -= q; e.energy = Math.min(100, e.energy + q * 2); e.hp = Math.min(100, e.hp + dt * 5); g.count(e, 'sap', q * 2); e.prog = e.energy / 100; if (e.energy >= 97 || g.nest.sugar < 1) this.resolve(e); break; }
+      case Hint.drinkSap: { const got = ref < g.world.flowers.length ? F.sip(ref, dt * 0.5) : dt * 0.28; e.energy = Math.min(100, e.energy + got * 9); g.count(e, 'sap', got * 9); e.prog = e.energy / 100; if (got < 1e-5 || e.energy >= 97) this.resolve(e); break; }
     }
   }
   /** Polen: tüylere tutunur, sepetlere taranır. Sepetin rengi çoğunluktaki türdür. */

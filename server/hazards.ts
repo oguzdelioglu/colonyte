@@ -14,7 +14,7 @@ export class Hazards {
     this.g = g; const W = g.world; this.broken = W.webs.map(() => -1); for (const w of W.webs) { const s = g.spawn(Kind.spider); Object.assign(s.body, { x: w.x, y: w.y, z: w.z, nx: w.nx, ny: 0, nz: w.nz, hx: 0, hy: -1, hz: 0, mode: Mode.walk }); s.hp = 60; this.spiders.push(s); }
     for (let i = 0; i < 2; i++) { const f = g.spawn(Kind.frog); f.body.mode = Mode.walk; this.frogs.push({ e: f, aim: 0, target: null, cool: 3, hop: 5 + i * 9, tx: 0, ty: 0, tz: 0, strike: 0 }); this.perch(this.frogs[i]!); }
   }
-  private perch(f: Frog) { const W = this.g.world, L = W.prims.filter((p) => p.draw?.type === 'lily'), p = this.g.rng.pick(L).draw!, a = Math.atan2(POND.z - p.cz, POND.x - p.cx) + this.g.rng.range(-1.2, 1.2); Object.assign(f.e.body, { x: p.cx, y: p.cy + 0.2, z: p.cz, nx: 0, ny: 1, nz: 0, hx: Math.cos(a), hy: 0, hz: Math.sin(a) }); f.e.setAct(Act.none); }
+  private perch(f: Frog) { const W = this.g.world, L = W.prims.filter((p) => p.draw?.type === 'lily' && !p.draw.bloom), p = this.g.rng.pick(L).draw!, a = Math.atan2(POND.z - p.cz, POND.x - p.cx) + this.g.rng.range(-1.2, 1.2); Object.assign(f.e.body, { x: p.cx, y: p.cy + 0.2, z: p.cz, nx: 0, ny: 1, nz: 0, hx: Math.cos(a), hy: 0, hz: Math.sin(a) }); f.e.setAct(Act.none); }
   tear(i: number) { this.broken[i] = this.g.time + 90; this.g.broadcast({ t: 'web', i, on: 0 }); }
 
   step(dt: number) { this.webs(dt); if ((this.g.tick & 1) === 0) { this.frog(dt * 2); this.sky(dt * 2); } if (this.g.tick % 15 === 0) this.garden(0.5); }

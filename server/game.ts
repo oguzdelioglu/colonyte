@@ -17,7 +17,7 @@ import { live } from './life.ts';
 import { Colony } from './colony.ts';
 import { Combat } from './combat.ts';
 import { Hazards } from './hazards.ts';
-import { firstDuty, nextDuty, progress, send } from './duty.ts';
+import { firstDuty, nextDuty, progress, review, send } from './duty.ts';
 import { cleanName } from './names.ts';
 import { Store, type Profile } from './persist.ts';
 
@@ -87,8 +87,8 @@ export class Game {
   private viewYaw(e: Ent) { const b = e.body; return b.mode === Mode.cell || b.tag === Surf.comb ? Math.asin(clamp(b.mode === Mode.cell ? b.hx : b.nx, -1, 1)) : Math.atan2(-b.hx, -b.hz); }
   /** Kayıtlı ömrü sürdürür ya da yeni bir ömür başlatır. */
   private enter(e: Ent, friend = '') {
-    const p = e.owner!.profile, old = e.isBee ? p.bee : p.hornet; const at = p.meta.at; p.meta.at = null; if (old) { e.load(old); if (e.hp <= 0) e.hp = 30; if (at && at.kind === e.kind && Date.now() - at.t < STAY * 1000) { Object.assign(e.body, at.body); if (e.body.mode === Mode.dance) e.body.mode = Mode.walk; else if (e.body.mode !== Mode.walk) Object.assign(e.body, { mode: Mode.fly, nx: 0, ny: 1, nz: 0, air: 1 }); } else if (e.isBee) { this.onComb(e, this.rng.pick([2, 3])); e.energy = Math.max(e.energy, 30); e.heat = Math.max(e.heat, 34); } else this.inNest(e); if (!e.duty) nextDuty(this, e); return; }
-    const h = p.meta.heir; if (h) for (const j of JOBS) e.xp[j] = h[j] ?? 0; e.trait = p.meta.trait || ''; e.born = Date.now(); if (e.isHornet) { e.age = 0.2; this.inNest(e); nextDuty(this, e); return; } this.birth(e, friend); firstDuty(e); if (p.meta.lives > 0) e.duty = { k: 'emerge', goal: 1, n: 0, job: '', step: 7 };
+    const p = e.owner!.profile, old = e.isBee ? p.bee : p.hornet; const at = p.meta.at; p.meta.at = null; if (old) { e.load(old); if (e.hp <= 0) e.hp = 30; if (at && at.kind === e.kind && Date.now() - at.t < STAY * 1000) { Object.assign(e.body, at.body); if (e.body.mode === Mode.dance) e.body.mode = Mode.walk; else if (e.body.mode !== Mode.walk) Object.assign(e.body, { mode: Mode.fly, nx: 0, ny: 1, nz: 0, air: 1 }); } else if (e.isBee) { this.onComb(e, this.rng.pick([2, 3])); } else this.inNest(e); if (e.inside > 0.5) { e.energy = Math.max(e.energy, 30); e.heat = Math.max(e.heat, 34); } if (e.isHornet && !e.stat.exit) firstDuty(this, e); else if (!e.duty) nextDuty(this, e); return; }
+    const h = p.meta.heir; if (h) for (const j of JOBS) e.xp[j] = h[j] ?? 0; e.trait = p.meta.trait || ''; e.born = Date.now(); if (e.isHornet) { e.age = 0.2; this.inNest(e); } else this.birth(e, friend); firstDuty(this, e);
   }
   /** Kapalı bir kuluçka hücresinde uyanır. Besleyeni olan larva önceliklidir; arkadaş linkiyle gelen komşu hücrede doğar. */
   private birth(e: Ent, friend: string) {
@@ -116,7 +116,7 @@ export class Game {
       case 'reborn': if (e && !e.alive && e.owner) { const p = e.owner.profile, tr = String(m.trait ?? ''); p.meta.trait = (TRAITS as readonly string[]).includes(tr) ? tr : ''; const token = e.owner.token; e.owner = null; e.client = null; c.ent = null; this.owned.delete(token); this.store.put(token, p); this.join(c, { token, name: p.name, kind: m.kind === 1 ? 1 : 0, lang: c.lang }); } break;
       case 'sig': if (e && e.up) { const k = Number(m.k), now = this.time; if (!(k >= 0 && k < SIGNALS.length) || now - c.sigAt < 1.2) return; c.sigAt = now; this.signal(e, SIGNALS[k]!, k); } break;
       case 'giveup': if (e && e.alive && e.hp <= 0) this.die(e, e.lastBy); break;
-      case 'help': if (e && e.alive && e.hp <= 0 && this.time - c.helpAt > 8) { c.helpAt = this.time; this.sos(e); } break;
+      case 'help': if (e && e.alive && e.hp <= 0 && this.time - c.helpAt > 8) { c.helpAt = this.time; this.sos(e); this.aid(e); } break;
       case 'code': if (e?.owner && this.time - c.codeAt > 5) { c.codeAt = this.time; this.save(e); c.raw({ t: 'code', code: this.store.code(e.owner.token) }); } break;
       case 'recover': { if (Date.now() - c.recoverAt < 1500) return; c.recoverAt = Date.now(); const t = this.store.recover(String(m.code ?? '')); c.raw({ t: 'recovered', token: t }); if (!t) c.strikes += 3; break; }
       case 'peek': { const p = typeof m.token === 'string' ? this.store.get(m.token) : null, sum = (o: any) => (o ? { age: +Number(o.age).toFixed(1), hp: Math.round(o.hp) } : null); c.raw({ t: 'peek', me: p ? { name: p.name, bee: sum(p.bee), hornet: sum(p.hornet), lives: p.meta.lives } : null, quota: this.quota(), players: [...this.clients].filter((x) => x.ent).length, now: this.now(), col: this.summary() }); break; }
@@ -151,6 +151,10 @@ export class Game {
   }
   /** Yaralı oyuncunun yardım çağrısı: çevredeki arı oyunculara işaret düşer. */
   private sos(o: Ent) { for (const c of this.clients) if (c.ent && c.ent !== o && c.ent.isBee && c.ent.dist2(o.body) < 500 * 500) c.event({ t: 'sos', id: o.id, by: o.name, x: Math.round(o.body.x), y: Math.round(o.body.y), z: Math.round(o.body.z) }); }
+  /** Yardım çağıran yaralı oyuncuya yakındaki iki bot arı gelir; uzakta yalnız kalan yalnızdır. */
+  private aid(o: Ent, R = 700, n = 2) {
+    const b = o.body, side = (x: Ent) => x.body.tag === b.tag && x.body.ref === b.ref && x.body.nx * b.nx > 0.5, L = this.ents.filter((x) => x.bot && x.isBee && !x.owner && x.up && !x.holder && !x.cling && x.hp > 40 && x.energy > 25 && x.bot.role !== 'idle' && x.bot.help !== o && x.dist2(b) < R * R && (o.inside < 0.5 || side(x))).sort((p, q) => p.dist2(b) - q.dist2(b)); let have = this.ents.filter((x) => x.bot?.help === o).length; const was = have; for (const x of L) if (have < n && !x.bot!.help) { x.bot!.rescue(o); have++; } if (have > was || !have) o.client?.event({ t: 'coming', n: have });
+  }
   revive(o: Ent, by: Ent) { if (!o.alive || o.hp > 0) return; o.hp = 45; o.energy = Math.max(o.energy, 40); o.heat = Math.max(o.heat, 33); o.wet *= 0.4; o.body.mode = Mode.walk; o.setAct(Act.none); o.lastHurt = this.time; this.gain(by, 'nurse', 14); this.count(by, 'rescue', 1); o.client?.event({ t: 'saved', by: by.name }); by.client?.event({ t: 'rescued', by: o.name }); }
   die(o: Ent, by: Ent | null) {
     if (!o.alive) return; this.combat.drop(o, true); if (o.holder) { o.holder.holding = null; o.holder = null; } this.combat.release(o); for (const c of [...o.clingers]) this.combat.release(c); o.body.mode = Mode.dead; o.hp = 0; o.web = -1; o.setAct(Act.none); o.downT = 22; if (o.isBee) this.colony.lose(1); if (by && by !== o) this.count(by, 'kill', 1);
@@ -188,8 +192,8 @@ export class Game {
     }
     this.hazards.step(DT); if (S.changed || this.tick % 240 === 0) { S.changed = false; this.broadcast(S.message()); }
     if (this.tick % 10 === 0) { this.colony.step(1 / 3, { season: S.cal.season, night: S.night, rain: S.rain, air: S.temp }); this.nest.sugar = Math.max(0, Math.min(200, this.nest.sugar + 0.03 - this.nest.sugar * 0.0002)); if (this.clients.size) { const d = this.flora.delta(), q = this.colony.delta(); for (const c of this.clients) if (c.ent) { if (d) c.bin(d); if (q) c.bin(q); } } else { this.flora.delta(); this.colony.dirtySet.clear(); } }
-    if (this.tick % 30 === 15) { this.fill(); for (const c of this.clients) c.ent?.tellMe(); } if (this.tick % 60 === 20 && this.clients.size) this.broadcast({ t: 'col', ...this.summary() }); if (this.tick % 900 === 450) this.saveAll();
-    if (this.tick % SNAP_EVERY === 0) { for (const e of this.ents) e.refresh(); for (const c of this.clients) c.snapshot(this.ents); }
+    if (this.tick % 30 === 15) { this.fill(); for (const c of this.clients) if (c.ent) { c.ent.tellMe(); review(this, c.ent); } } if (this.tick % 60 === 20 && this.clients.size) this.broadcast({ t: 'col', ...this.summary() }); if (this.tick % 900 === 450) this.saveAll();
+    if (this.clients.size) { for (const e of this.ents) e.refresh(); for (const c of this.clients) if ((this.tick + c.phase) % SNAP_EVERY === 0) c.snapshot(this.ents); } // istemciler tiklere bölünür: yazma yükü tek tikte toplanmaz
   }
   selfState(e: Ent): SelfState {
     const b = e.body, f = (e.canFly ? Flag.canFly : 0) | (e.inside > 0.5 ? Flag.inside : 0) | (e.sheltered ? Flag.sheltered : 0) | (e.site && b.tag === Surf.comb && b.mode === Mode.walk ? Flag.danceReady : 0) | (this.combat.alarms.some((a) => this.time - a.t < 8) ? Flag.alarm : 0) | (e.prey > 0 ? Flag.prey : 0) | (e.holding ? Flag.holding : 0) | (e.holder ? Flag.held : 0) | (e.web >= 0 ? Flag.web : 0);

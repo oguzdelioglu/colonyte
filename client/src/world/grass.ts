@@ -7,15 +7,17 @@ import type { Camera } from '../engine/pipeline.ts';
 import type { Quality } from '../engine/quality.ts';
 
 const TILE = 16, CAP = 6144;
-const HEAD = `layout(location=0)in vec3 aB;layout(location=1)in vec2 aT;uniform int uK;uniform vec4 uG;/* en çok yaprak, tam yoğunluk uzaklığı, menzil, irtifa² */uniform vec4 uBee;/* kamera göreli arı, itme yarıçapı */uniform vec3 uFocus;/* kameradan arıya açık tutulan hat */
+const HEAD = `layout(location=0)in vec3 aB;layout(location=1)in vec2 aT;uniform int uK;uniform vec4 uG;/* en çok yaprak, tam yoğunluk uzaklığı, menzil, irtifa² */uniform vec4 uBee;/* kamera göreli arı, itme yarıçapı */uniform vec4 uFocus;/* kameradan arıya açık tutulan hat, yarı genişliği */
 ${WORLD}${WIND}
 uint uh1(uint x){x^=x>>16;x*=0x7feb352dU;x^=x>>15;x*=0x846ca68bU;x^=x>>16;return x;}
 uint gH;float rnd(){gH=uh1(gH+0x9e3779b9U);return float(gH>>8)*(1./16777216.);}
 /** Yaprağın dünya konumu ve uzaklığa göre küçülme katsayısı. */
 vec2 scatter(float fi,out float d,out float s){uvec2 q=uvec2(ivec2(aT)+16384);uint th=uh1(q.x*73856093U^q.y*19349663U);vec2 o=vec2(float(th&65535U),float(th>>16))/65536.;vec2 w=aT+fract(o+(fi+.5)*vec2(.7548776662,.5698402910))*${TILE}.;gH=uh1(th^uint(fi)*2654435761U);
  d=sqrt(dot(w-uCam.xz,w-uCam.xz)+uG.w);float k=uG.x*min(1.,uG.y/d);s=smoothstep(k,k*.76,fi)*smoothstep(uG.z,uG.z*.55,d);return w;}
-/** Kamera ile arı arasını açar: hat yakınındaki yapraklar kısalır. */
-float clearLine(vec3 p){float t=clamp(dot(p,uFocus)/max(dot(uFocus,uFocus),1e-4),0.,1.);vec3 e=p-uFocus*t;e.y*=.35;float R=1.+max(uBee.w-3.4,0.)*1.5;return smoothstep(.35*R,1.7*R,length(e)*mix(1.6,1.,t));}
+/** Görüş hattı: kamera ile arı arasına giren yaprak, hattın altına inene ya da ucu dışarı çıkana kadar kısalır. b: kök, lean: birim boydaki yatma. */
+float clearTop(vec3 b,float H,vec2 lean){float R=uFocus.w,l2=max(dot(uFocus.xz,uFocus.xz),1e-3),d=R/sqrt(l2),f=1.;if(dot(b.xz,b.xz)>l2*2.+500.)return H;
+ for(int i=0;i<3;i++){float s=.4+.3*float(i);vec2 q=b.xz+lean*(H*s*s);float t=clamp(dot(q,uFocus.xz)/l2,0.,1.),k=smoothstep(.5*R,1.9*R,length(q-uFocus.xz*t)*mix(1.5,1.,t)),room=uFocus.y*(uFocus.y<0.?min(t+d,1.):max(t-d,0.))-.75*R-b.y;f=min(f,mix(1.,max(clamp(room/H,.1,1.),s-.3),(1.-k)*smoothstep(0.,.5*R,H*s-room)));}
+ return H*f;}
 `;
 const BLADE_V = HEAD + `
 out vec3 vP,vN,vC;out float vT;
@@ -25,10 +27,10 @@ uniform mat4 uLight;
 void main(){float d,s;int id=gl_InstanceID%uK;vec2 w=scatter(float(id),d,s);gl_Position=vec4(2.,2.,2.,1.);if(s<=.01)return;vec4 B=biomeAt(w);float dens=smoothstep(.02,.14,B.r);float r0=rnd(),r1=rnd(),r2=rnd(),r3=rnd();if(r0>dens)return;
  vec4 cl=textureLod(uNoise,w*.0171,0.),c2=textureLod(uNoise,w*.071,0.);vec3 g=groundAt(w);float stalk=step(.972,r1)*step(.3,B.r),bud=step(.935,r1)*(1.-step(.972,r1))*step(.16,B.r)*step(uSea.y+uSea.z,.4)*step(.45,cl.b+cl.r*.6);
  float H=(5.5+8.5*r2)*(.35+.9*B.r)*(.55+.9*cl.g)*mix(1.,1.9,stalk)*mix(1.,1.25,bud)*(1.-.45*uSea.z)*mix(1.,.8,uSea.y);H*=s;
- vec3 base=vec3(w.x-uCam.x,g.x-uCam.y,w.y-uCam.z);H*=mix(.12,1.,clearLine(base+vec3(0.,H*.6,0.)));
+ vec3 base=vec3(w.x-uCam.x,g.x-uCam.y,w.y-uCam.z);
  float an=(c2.r*2.+r3*.9)*6.2831853+cl.r*4.;vec2 dir=vec2(cos(an),sin(an));float lean=(.18+.55*r1*r1+.25*uSea.y+.35*uSea.z)*mix(1.,.35,stalk);
- vec2 sw=swayAt(w)*(.30+.25*r2);vec3 bp=base-uBee.xyz;float pu=uBee.w>0.?smoothstep(uBee.w,0.,length(vec2(length(bp.xz),max(-bp.y-H,0.)*.8))):0.;vec2 push=normalize(bp.xz+1e-3)*pu*1.1;
- vec2 tip=(dir*lean+sw+push)*H;float drop=1.-min(dot(tip,tip)/(H*H+1e-3)*.42,.6);float t=aB.y;vec3 p1=vec3(0.,H*.62,0.)+vec3(tip.x,0.,tip.y)*.16,p2=vec3(tip.x,H*drop,tip.y);
+ vec2 sw=swayAt(w)*(.30+.25*r2);vec3 bp=base-uBee.xyz;float pu=uBee.w>0.?smoothstep(uBee.w,0.,length(vec2(length(bp.xz),max(-bp.y-H,0.)*.8))):0.;vec2 rel=dir*lean+sw+normalize(bp.xz+1e-3)*pu*1.1;H=clearTop(base,H,rel);
+ vec2 tip=rel*H;float drop=1.-min(dot(tip,tip)/(H*H+1e-3)*.42,.6);float t=aB.y;vec3 p1=vec3(0.,H*.62,0.)+vec3(tip.x,0.,tip.y)*.16,p2=vec3(tip.x,H*drop,tip.y);
  vec3 p=2.*t*(1.-t)*p1+t*t*p2,T=normalize(2.*(1.-t)*p1+2.*t*(p2-p1)+vec3(0.,1e-3,0.));
  float wd=(.13+.16*r3)*mix(1.,.30,stalk)*mix(.35,1.,smoothstep(1.5,9.,d))*pow(uG.x/max(uG.x*min(1.,uG.y/d),1.),.62);float prof=bud>.5?(t>.84?mix(1.1,2.6,r2)*sqrt(max(sin((t-.84)/.16*3.1416),0.))+.05:.32):stalk>.5?(t>.72?2.3*sin((t-.72)/.28*3.1416)+.12:.5):min(1.,(1.-t)*1.9)*(.72+.5*t);
  vec3 V=normalize(base+p),W0=normalize(cross(T,vec3(dir.x,.0,dir.y)+1e-3)),W1=normalize(cross(T,V)),W=normalize(mix(W0,W1*sign(dot(W0,W1)+1e-4),.45));
@@ -51,7 +53,7 @@ const CLOVER_V = HEAD + `
 out vec3 vP,vN,vC;out vec2 vU;out float vT;
 void main(){float d,s;int id=gl_InstanceID%uK;vec2 w=scatter(float(id)+uG.x*3.,d,s);d=max(d,1.);{float k=uG.x*min(1.,uG.y/d);s=smoothstep(k,k*.7,float(id))*smoothstep(uG.z,uG.z*.7,d);}gl_Position=vec4(2.,2.,2.,1.);if(s<=.01)return;
  vec4 B=biomeAt(w),cl=textureLod(uNoise,w*.0093+.4,0.);float want=smoothstep(.50,.72,cl.r+.45*smoothstep(.55,.3,B.r))*step(B.g,.45)*step(B.a,.3)*smoothstep(.04,.14,B.r);float r0=rnd(),r1=rnd(),r2=rnd(),r3=rnd();if(r0>want)return;
- vec3 g=groundAt(w);float H=(1.6+3.6*r1)*(.6+.7*B.r)*(1.-.75*uSea.z);vec3 base=vec3(w.x-uCam.x,g.x-uCam.y,w.y-uCam.z);H*=mix(.3,1.,clearLine(base+vec3(0.,H,0.)));float sz=(.62+.5*r2)*s,an=r3*6.2831853+aB.z*2.0943951;vec2 dir=vec2(cos(an),sin(an)),sw=swayAt(w)*.35;vec3 bp=base-uBee.xyz;if(uBee.w>0.)sw+=normalize(bp.xz+1e-3)*smoothstep(uBee.w,0.,length(vec2(length(bp.xz),max(-bp.y-H,0.))))*.8;
+ vec3 g=groundAt(w);float H=(1.6+3.6*r1)*(.6+.7*B.r)*(1.-.75*uSea.z);vec3 base=vec3(w.x-uCam.x,g.x-uCam.y,w.y-uCam.z);H=clearTop(base,H,vec2(0.));float sz=(.62+.5*r2)*s,an=r3*6.2831853+aB.z*2.0943951;vec2 dir=vec2(cos(an),sin(an)),sw=swayAt(w)*.35;vec3 bp=base-uBee.xyz;if(uBee.w>0.)sw+=normalize(bp.xz+1e-3)*smoothstep(uBee.w,0.,length(vec2(length(bp.xz),max(-bp.y-H,0.))))*.8;
  vec3 top=vec3((r1-.5)*2.2+sw.x,H,(r2-.5)*2.2+sw.y),p,N;
  if(aB.z>2.5){float t=aB.y;p=mix(vec3(0.),top,t);p.xz-=top.xz*(t-t*t)*.7;vec3 W=normalize(cross(vec3(0.,1.,0.),base));p+=W*aB.x*.055;N=-normalize(base);vU=vec2(9.);vT=t;}
  else{float x=aB.x*.62*sz*1.5,l=aB.y*sz*1.5;float up=.34*l-.16*l*l+abs(aB.x)*.13*sz;vec2 sd=vec2(-dir.y,dir.x);p=top+vec3(dir.x*l+sd.x*x,up,dir.y*l+sd.y*x);N=normalize(vec3(-dir.x*.3-sd.x*aB.x*.25,1.,-dir.y*.3-sd.y*aB.x*.25));vU=vec2(aB.x,aB.y);vT=1.;}
@@ -63,7 +65,7 @@ void main(){vec3 al=vC;if(vU.x<8.){float y=vU.y,x=abs(vU.x),w=sqrt(clamp(y*1.25,
 
 interface Lod { K: number; far: number; m: Mesh; buf: WebGLBuffer; n: number; arr: Float32Array }
 export class Grass {
-  private blade = new Program('grass', BLADE_V, BLADE_F); private depth = new Program('grass-depth', BLADE_V, 'void main(){}', '#define DEPTH\n'); private clover = new Program('clover', CLOVER_V, CLOVER_F); private lods: Lod[] = []; private M: number; private d0: number; private range: number; private cl: Lod[] = []; private g4 = [0, 0, 0, 0]; private bee = [0, 0, 0, 0]; private focus = [0, 0, 0]; private on = false;
+  private blade = new Program('grass', BLADE_V, BLADE_F); private depth = new Program('grass-depth', BLADE_V, 'void main(){}', '#define DEPTH\n'); private clover = new Program('clover', CLOVER_V, CLOVER_F); private lods: Lod[] = []; private M: number; private d0: number; private range: number; private cl: Lod[] = []; private g4 = [0, 0, 0, 0]; private bee = [0, 0, 0, 0]; private focus = [0, 0, 0, 0]; private on = false;
   constructor(q: Quality) {
     const M = (this.M = Math.round(1100 * q.grass)); this.d0 = 15; this.range = 950 * q.grassDist; const blade = (seg: number) => { const v: number[] = [], ix: number[] = []; for (let i = 0; i < seg; i++) v.push(-1, i / seg, 0, 1, i / seg, 0); v.push(0, 1, 0); for (let i = 0; i < seg - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } const a = (seg - 1) * 2; ix.push(a, a + 1, a + 2); return { v: new Float32Array(v), ix }; };
     const mk = (g: { v: Float32Array; ix: number[] }, K: number, far: number): Lod => { const buf = gl.createBuffer()!; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, CAP * 8, gl.DYNAMIC_DRAW); return { K, far, buf, n: 0, arr: new Float32Array(CAP * 2), m: mesh({ 0: { data: g.v, size: 3 }, 1: { data: buf, size: 2, type: gl.FLOAT, div: K } }, g.ix) }; };
@@ -72,8 +74,8 @@ export class Grass {
     const g = { v: new Float32Array(c), ix: ci }, C = Math.round(150 * Math.max(0.35, q.grass)); this.cl = [mk(g, C, 30), mk(g, Math.ceil(C * 0.52) + 1, 62), mk(g, Math.ceil(C * 0.26) + 1, 120)];
   }
   /** Görünen karoları kademelere dağıtır. bee: kamera göreli konum. */
-  select(cam: Camera, ground: number, bee: [number, number, number], push: number) {
-    const alt = Math.max(0, cam.pos.y - ground), R = this.range, a2 = alt * alt; this.g4 = [this.M, this.d0, R, a2]; this.bee = [...bee, push]; this.focus = bee; for (const l of [...this.lods, ...this.cl]) l.n = 0; this.on = alt < R; if (!this.on) return;
+  select(cam: Camera, ground: number, bee: [number, number, number], push: number, wide: number) {
+    const alt = Math.max(0, cam.pos.y - ground), R = this.range, a2 = alt * alt; this.g4 = [this.M, this.d0, R, a2]; this.bee = [...bee, push]; this.focus = [...bee, wide]; for (const l of [...this.lods, ...this.cl]) l.n = 0; this.on = alt < R; if (!this.on) return;
     const r = Math.sqrt(R * R - a2), B = TILE * 4, u0 = Math.floor((cam.pos.x - r) / B), u1 = Math.floor((cam.pos.x + r) / B), v0 = Math.floor((cam.pos.z - r) / B), v1 = Math.floor((cam.pos.z + r) / B), far = this.lods[this.lods.length - 1]!;
     for (let v = v0; v <= v1; v++) for (let q = u0; q <= u1; q++) { // önce 64'lük bloklar, sonra karolar
       const bx = (q + 0.5) * B - cam.pos.x, bz = (v + 0.5) * B - cam.pos.z, ex = Math.max(0, Math.abs(bx) - B / 2), ez = Math.max(0, Math.abs(bz) - B / 2), bd = Math.sqrt(ex * ex + ez * ez + a2); if (bd > R) continue; if (!cam.sees(bx, ground - cam.pos.y + 6, bz, 62 + bd * 0.16)) continue;

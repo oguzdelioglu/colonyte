@@ -14,8 +14,10 @@ const PORTS = (process.env.PORT ?? '8787').split(',').map(Number), HOST = proces
 const store = new Store(process.env.DB ?? resolve(import.meta.dirname, '../data/colonyte.db')); store.prune(); const game = new Game({ store }); game.start();
 const files = serveStatic(DIST), json = (o: unknown) => JSON.stringify(o);
 const wss = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false }), perIp = new Map<string, number>();
+/** Tarayıcılar yalnız oyunun kendi sayfasından bağlanabilir. */
+const ours = (req: IncomingMessage) => { const o = req.headers.origin; if (!o) return true; try { return new URL(o).host === req.headers.host; } catch { return false; } };
 const upgrade = (req: IncomingMessage, sock: Duplex, head: Buffer) => {
-  const ip = (HOPS && String(req.headers['x-forwarded-for'] ?? '').split(',').at(-HOPS)?.trim()) || req.socket.remoteAddress || '?', n = perIp.get(ip) ?? 0; if ((req.url ?? '').split('?')[0] !== '/ws' || (n >= MAX_PER_IP && !isLoopback(ip))) { sock.destroy(); return; }
+  const ip = (HOPS && String(req.headers['x-forwarded-for'] ?? '').split(',').at(-HOPS)?.trim()) || req.socket.remoteAddress || '?', n = perIp.get(ip) ?? 0; if ((req.url ?? '').split('?')[0] !== '/ws' || !ours(req) || (n >= MAX_PER_IP && !isLoopback(ip))) { sock.destroy(); return; }
   wss.handleUpgrade(req, sock, head, (ws) => { perIp.set(ip, n + 1); ws.on('close', () => { const k = (perIp.get(ip) ?? 1) - 1; if (k) perIp.set(ip, k); else perIp.delete(ip); }); game.clients.add(new Client(ws, game, ip)); });
 };
 const servers = PORTS.map((port, i) => {
@@ -28,4 +30,6 @@ const servers = PORTS.map((port, i) => {
   http.listen(port, HOST, () => console.log(`COLONYTE sunucusu hazır: ${HOST}:${port}`)); return http;
 });
 setInterval(() => { for (const c of game.clients) { if (!c.alive) { c.ws.terminate(); continue; } c.alive = false; c.ws.ping(); } }, 15000).unref();
+/** Yedek: açılıştan 10 dakika sonra ve her 6 saatte bir. */
+if (process.env.BACKUP_DIR) { const save = () => { try { store.backup(process.env.BACKUP_DIR!); } catch (e) { console.error('yedek alınamadı:', (e as Error).message); } }; setTimeout(save, 600_000).unref(); setInterval(save, 6 * 3600_000).unref(); }
 let quitting = false; const quit = () => { if (quitting) return; quitting = true; game.stop(); game.saveAll(true); for (const c of game.clients) c.ws.close(1001, 'sunucu yeniden başlıyor'); for (const h of servers) h.close(); setTimeout(() => { store.close(); process.exit(0); }, 300); }; process.on('SIGINT', quit); process.on('SIGTERM', quit);

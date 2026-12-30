@@ -14,7 +14,7 @@ import { Ambient } from './ambient.ts';
 import { Guide } from './guide.ts';
 import { Btn, Kind, MOVE } from '../../../shared/constants.ts';
 import { Act, Hint, Mode } from '../../../shared/actions.ts';
-import { wishFrom } from '../../../shared/move.ts';
+import { wishFrom, type Body } from '../../../shared/move.ts';
 import { Flag, unpackLook } from '../../../shared/protocol.ts';
 import { FLOWERS, Hit, Surf, type World } from '../../../shared/world.ts';
 
@@ -49,8 +49,14 @@ export class GameClient {
   private pose(i: AnimInput, b: { x: number; y: number; z: number; vx: number; vy: number; vz: number; nx: number; ny: number; nz: number; hx: number; hy: number; hz: number; mode: number }, dance?: V3) { i.x = b.x; i.y = b.y; i.z = b.z; i.vx = b.vx; i.vy = b.vy; i.vz = b.vz; if (dance) { i.vx = dance.x; i.vy = dance.y; i.vz = dance.z; } i.mode = b.mode; i.ux = b.nx; i.uy = b.ny; i.uz = b.nz; const d = b.hx * b.nx + b.hy * b.ny + b.hz * b.nz; let x = b.hx - b.nx * d, y = b.hy - b.ny * d, z = b.hz - b.nz * d; const l = Math.hypot(x, y, z) || 1; i.fx = x / l; i.fy = y / l; i.fz = z / l; void x; void y; void z; }
   private skin(i: AnimInput, look: number) { const l = unpackLook(look); i.pollen = l.pollen; i.nectar = l.nectar; i.age = l.age; i.wet = l.wet; i.heat = l.heat; i.dust = l.dust; i.wear = l.wear; i.pollenColor = FLOWERS[l.pollenSp]?.pc ?? [0.62, 0.33, 0.03]; }
 
+  /** Kovanda ve yuvada bakış yürünen yüzeye dönük kalır; dik petekte arkaya dönünce kendi arın kadrajdan çıkmaz. */
+  private steady(b: Body, dt: number) {
+    if ((b.mode !== Mode.walk && b.mode !== Mode.dance) || Math.max(this.world.inHive(b.x, b.y, b.z), this.world.inNest(b.x, b.y, b.z)) < 0.5) return; const i = this.input, k = damp(9, dt);
+    if (Math.abs(b.ny) < 0.6) { const d = wrapPi(i.yaw - Math.atan2(b.nx, b.nz)), over = Math.abs(d) - 1.62; if (over > 0) i.yaw -= Math.sign(d) * over * k; } else if (b.ny < 0 && i.pitch < -0.2) i.pitch += (-0.2 - i.pitch) * k;
+  }
+
   frame(dt: number) {
-    const { net, pred, input, crew, scene, world, cam, pipe } = this; this.time += dt; input.poll(dt); net.stats(performance.now());
+    const { net, pred, input, crew, scene, world, cam, pipe } = this; this.time += dt; input.poll(dt); if (pred.ready) this.steady(pred.body, dt); net.stats(performance.now());
     if (this.joined) pred.update(dt, () => { const b = pred.body, up = (input.btn & Btn.up ? 1 : 0) - (input.btn & Btn.down ? 1 : 0); wishFrom(b, input.fwd, input.right, up, input.yaw, input.pitch, wish); return { wx: wish[0]!, wy: wish[1]!, wz: wish[2]!, yaw: input.yaw, pitch: input.pitch, btn: input.btn }; }, (i) => net.input(i));
     const v = pred.view, self = net.self, inside = Math.max(world.inHive(v.x, v.y, v.z), world.inNest(v.x, v.y, v.z)); this.vision += ((this.visionOn ? 1 : 0) - this.vision) * damp(6, dt); scene.tick(dt, net.now(), this.weather, inside);
     const cw = this.canvas.clientWidth || innerWidth, ch = this.canvas.clientHeight || innerHeight, r = Math.min(devicePixelRatio, this.q.dpr) * this.gov.scale * this.res, w = Math.round(cw * r), h = Math.round(ch * r); if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } pipe.resize(w, h);
@@ -69,9 +75,9 @@ export class GameClient {
     for (const a of beasts) { const s = a.s; if (a.kind === Kind.frog && a.act === Act.bite) { for (const p of [v, ...[...this.others.values()].filter((o) => o.kind < Kind.spider).map((o) => o.s)]) { const x = p.x - s.x, y = p.y - s.y, z = p.z - s.z, d = x * x + y * y + z * z; if (d < bd && x * s.hx + z * s.hz > 0) { bd = d; this.prey = p; } } } C.add({ id: a.id!, kind: a.kind, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, nx: s.nx, ny: s.ny, nz: s.nz, hx: s.hx, hy: s.hy, hz: s.hz, mode: s.mode, act: a.act!, actT: a.actT! }, cam.cam, dt, this.prey); } C.end();
     // ---- süs arıları ----
     const hornet = v.kind === Kind.hornet; if (inside > 0.3 && !hornet) { const near: Sample[] = []; for (const a of this.others.values()) if (a.kind < Kind.spider && Math.abs(a.s.x - v.x) + Math.abs(a.s.y - v.y) + Math.abs(a.s.z - v.z) < 60) near.push(a.s); this.ambient.inside(dt, this.time, v, near, scene.combBytes); } if (inside < 0.9) { const s = scene.cal.season; this.ambient.outside(dt, this.time, clamp((1 - scene.at.night * 1.6) * (1 - scene.wx.rain * 2) * (s < 0.15 || s > 2.85 ? 0 : 1)), cam.cam.pos); }
-    if (inside > 0.02) { const B: number[] = [], c = cam.cam.pos, add = (p: { x: number; y: number; z: number }, k: number) => B.push(p.x - c.x, p.y - c.y, p.z - c.z, k); add(v, 0.62); const l: [number, Remote3][] = []; for (const a of this.others.values()) { const d = Math.abs(a.s.x - v.x) + Math.abs(a.s.y - v.y) + Math.abs(a.s.z - v.z); if (d < 26 && a.s.mode !== Mode.fly && a.kind < Kind.spider) l.push([d, a]); } l.sort((p, q) => p[0] - q[0]); for (const [, a] of l.slice(0, 19)) add(a.s, a.kind === Kind.queen ? 0.8 : 0.62); scene.blobs = B; }
+    if (inside > 0.02) { const B: number[] = [], c = cam.cam.pos, add = (p: { x: number; y: number; z: number }, k: number) => B.push(p.x - c.x, p.y - c.y, p.z - c.z, k); const big = (k: number) => (k === Kind.queen ? 0.8 : k === Kind.hornet ? 1.15 : 0.62); add(v, big(v.kind)); const l: [number, Remote3][] = []; for (const a of this.others.values()) { const d = Math.abs(a.s.x - v.x) + Math.abs(a.s.y - v.y) + Math.abs(a.s.z - v.z); if (d < 26 && a.s.mode !== Mode.fly && a.kind < Kind.spider) l.push([d, a]); } l.sort((p, q) => p[0] - q[0]); for (const [, a] of l.slice(0, 19)) add(a.s, big(a.kind)); scene.blobs = B; }
     for (const id of this.others.keys()) if (!net.remotes.has(id)) this.others.delete(id); crew.finish(); stats.calls = stats.tris = 0;
-    this.fx.interior = inside; { const k = inside * 0.85; this.fx.tint = [1 - 0.05 * k, 1 + 0.04 * k, 1 + 0.26 * k]; } /* göz karanlık ve amber kovana alışır */ this.fx.vision = this.vision; this.fx.hurt = this.hurt; const u = scene.u, focus = new V3(v.x, v.y, v.z); u.uShadowMap = pipe.shadowTex; scene.prepare(cam.cam, focus, v.mode === Mode.fly ? 3.4 : v.mode === Mode.down || dead ? 4.9 : 1.1, h, dt);
+    { const k = (this.fx.interior = world.inHive(v.x, v.y, v.z)) * 0.85; this.fx.tint = [1 - 0.05 * k, 1 + 0.04 * k, 1 + 0.26 * k]; } /* göz karanlık ve amber kovana alışır */ this.fx.vision = this.vision; this.fx.hurt = this.hurt; const u = scene.u, focus = new V3(v.x, v.y, v.z); u.uShadowMap = pipe.shadowTex; const big = spec.scale / 0.4, lie = v.mode === Mode.down || dead; scene.prepare(cam.cam, focus, (v.mode === Mode.fly ? 3.4 : lie ? 4.9 : 1.1) * big, (v.mode === Mode.fly ? 1.5 : lie ? 3.2 : 1) * big, h, dt);
     pipe.render(cam.cam, scene.at, focus, this.time, scene.wind, { shadow: (m, i, c, R) => { crew.shadow(m, c, R); scene.shadow(m, i, c, R); }, opaque: () => { crew.opaque(u); scene.opaque(cam.cam); }, background: () => scene.background(cam.cam), transparent: () => { scene.transparent(cam.cam); crew.transparent(u); } }, this.fx, scene.wx.rain); this.onFrame(dt);
   }
   /** Kare süresi ölçümü: GPU işi okuma ile beklenir. */

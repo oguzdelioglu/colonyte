@@ -10,7 +10,7 @@ export function offsetFor(season: number, day: number) { const now = Date.now() 
 /** Yalnız oyun sunucusu: rastgele kapı, bellekte veritabanı, DEV iletileri açık. RELEASE=dizin paketlenmiş sürümü açar. */
 export async function server(env: Record<string, string> = {}) {
   const PORT = String(20000 + (process.pid % 20000)), srv = spawn(process.execPath, ['server/main.ts'], { cwd: process.env.RELEASE ?? '.', env: { ...process.env, PORT, DB: ':memory:', DEV: '1', ...env }, stdio: ['ignore', 'pipe', 'inherit'] }); process.on('exit', () => srv.kill('SIGKILL')); await new Promise<void>((r) => srv.stdout.on('data', (d) => { if (String(d).includes('hazır')) r(); }));
-  return { port: Number(PORT), ws: `ws://127.0.0.1:${PORT}/ws`, api: `http://127.0.0.1:${PORT}/api`, close: async () => { srv.kill('SIGTERM'); await new Promise((r) => setTimeout(r, 50)); } };
+  return { port: Number(PORT), ws: `ws://127.0.0.1:${PORT}/ws`, api: `http://127.0.0.1:${PORT}/api`, close: async () => { if (srv.exitCode !== null) return; const end = new Promise((r) => srv.once('exit', r)); srv.kill('SIGTERM'); await Promise.race([end, new Promise((r) => setTimeout(r, 2500))]); } };
 }
 /** Sunucu + vite: tarayıcı testleri için. */
 export async function stage(env: Record<string, string> = {}, plugins: Plugin[] = []) {

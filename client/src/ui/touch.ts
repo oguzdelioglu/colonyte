@@ -24,8 +24,8 @@ export class TouchPad {
   }
   private button(ic: IconName, style: string, label: string) { const e = h('button', 'tb', { type: 'button', tabindex: -1, 'aria-label': label, style }); e.innerHTML = hex + svg(ic); this.root.append(e); e.addEventListener('contextmenu', (x) => x.preventDefault()); return e; }
   show(on: boolean) { show(this.root, on); if (!on) for (const e of this.b.values()) e.classList.remove('on'); }
-  update(s: SelfState, foe: boolean, hurt: boolean, land: boolean, vision: boolean) {
+  update(s: SelfState, foe: boolean, hurt: boolean, land: boolean, vision: boolean, lift = false, warm = false) {
     const B = (k: string) => this.b.get(k)!, free = s.hp > 0 && s.mode !== Mode.held && s.mode !== Mode.dead, fly = s.mode === Mode.fly, hornet = s.kind === Kind.hornet; for (const k of ['use', 'up', 'sprint', 'wheel', 'vision', 'colony']) show(B(k), free || k === 'colony'); show(B('down'), free && fly); show(B('attack'), free && (foe || hornet)); show(B('guard'), free && (foe || hurt || hornet || !!(s.flags & Flag.holding) || !!(s.flags & Flag.guard)));
-    const dance = free && !hornet && (s.mode === Mode.dance || !!(s.flags & Flag.danceReady)); show(B('dance'), dance); show(B('warm'), free && !dance && s.mode !== Mode.fly && !hornet && (s.heat < 33.5 || s.mode === Mode.cling)); B('use').classList.toggle('lit', s.hint > 1 || land); B('dance').classList.toggle('lit', dance); B('vision').classList.toggle('lit', vision); if (!(this.input.touchBtn & Btn.sprint)) B('sprint').classList.remove('on');
+    const dance = free && !hornet && (s.mode === Mode.dance || !!(s.flags & Flag.danceReady)); show(B('dance'), dance); show(B('warm'), free && !dance && s.mode !== Mode.fly && (warm || s.heat < 33.5 || s.mode === Mode.cling)); B('use').classList.toggle('lit', s.hint > 1 || land); B('dance').classList.toggle('lit', dance); B('up').classList.toggle('lit', lift); B('warm').classList.toggle('lit', warm); B('vision').classList.toggle('lit', vision); if (!(this.input.touchBtn & Btn.sprint)) B('sprint').classList.remove('on');
   }
 }

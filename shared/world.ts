@@ -13,6 +13,8 @@ export const GARDEN = { x: -1250, z: -450, r: 330 } as const;
 export const NEST = { x: 1300, z: -1090, lift: 24, R: 27, r: 21.5, half: 70, ax: -0.955, ay: 0.02, az: 0.296 } as const;
 
 // ---- petek ----
+/** Kovan ağzı: kabuğun kendi üstüne kıvrıldığı yuvarlak dudak. R halka yarıçapı, z gövde eksenine uzaklığı, r kalınlığı; shelf: konma tahtasının başladığı yer. */
+export const LIP = { R: 7.2, z: 59.2, r: 2.3, shelf: 59.7 } as const;
 export const COMB = { count: 3, gap: 21, halfT: 1.15, cols: 60, rows: 80, cell: 0.6, row: 0.5196, halfZ: 18, top: 36, sides: 6 } as const;
 export const CELLS_PER_SIDE = COMB.cols * COMB.rows, CELLS = CELLS_PER_SIDE * COMB.sides, COMB_BOTTOM = COMB.top - COMB.rows * COMB.row;
 
@@ -24,7 +26,7 @@ export interface FlowerSpec { key: string; tr: string; en: string; shape: Shape;
 /** Oyundaki besin çiçekleri. Renkler doğrusal uzaydadır. */
 export const FLOWERS: FlowerSpec[] = [
   { key: 'clover', tr: 'Yonca', en: 'Clover', shape: 'ball', h: [9, 17], r: [1.55, 2.05], k: 0, dome: 0, len: 0, tilt: 0.2, nectar: 1, pollen: 0.5, refill: 150, bloom: [0.4, 2.5], color: [0.78, 0.7, 0.72], pc: [0.42, 0.24, 0.07], sway: 0.6 },
-  { key: 'daisy', tr: 'Papatya', en: 'Daisy', shape: 'dish', h: [16, 30], r: [4.1, 5.2], k: 0.1, dome: 0.34, len: 0, tilt: 0.3, nectar: 0.6, pollen: 0.9, refill: 170, bloom: [0.5, 2.3], color: [0.86, 0.86, 0.82], pc: [0.8, 0.42, 0.02], sway: 0.9 },
+  { key: 'daisy', tr: 'Papatya', en: 'Daisy', shape: 'dish', h: [16, 30], r: [4.1, 5.2], k: 0.1, dome: 0.34, len: 0, tilt: 0.3, nectar: 0.6, pollen: 0.9, refill: 170, bloom: [0.5, 2.3], color: [0.6, 0.6, 0.575], pc: [0.8, 0.42, 0.02], sway: 0.9 },
   { key: 'lavender', tr: 'Lavanta', en: 'Lavender', shape: 'spike', h: [32, 48], r: [1.25, 1.55], k: 0, dome: 0, len: 9, tilt: 0.16, nectar: 1.7, pollen: 0.35, refill: 170, bloom: [0.95, 2.2], color: [0.2, 0.075, 0.42], pc: [0.55, 0.3, 0.05], sway: 1.2 },
   { key: 'poppy', tr: 'Gelincik', en: 'Poppy', shape: 'dish', h: [28, 46], r: [5.4, 7], k: 0.34, dome: 0.2, len: 0, tilt: 0.32, nectar: 0, pollen: 2.4, refill: 210, bloom: [0.6, 1.6], color: [0.62, 0.02, 0.006], pc: [0.055, 0.04, 0.075], sway: 1.3 },
   { key: 'sunflower', tr: 'Ayçiçeği', en: 'Sunflower', shape: 'dish', h: [112, 150], r: [15, 19], k: -0.05, dome: 0, len: 0, tilt: 0.98, nectar: 4.2, pollen: 3.4, refill: 260, bloom: [1.25, 2.45], color: [0.86, 0.44, 0.012], pc: [0.86, 0.4, 0.01], sway: 0.9 },
@@ -44,6 +46,9 @@ export interface Prim { id: number; tag: number; ref: number; x0: number; x1: nu
 export type Shape3 = { type: string } & Record<string, any>;
 type PrimIn = Omit<Prim, 'id'>;
 export interface Tree { x: number; y: number; z: number; r: number; h: number; seed: number; pine: boolean; lean: number }
+/** Ana dal: düz parçalardan oluşur, uca doğru incelir. tree -1: kovan ağacı. */
+export interface Limb { tree: number; pts: [number, number, number][]; r: number; len: number; seed: number }
+export const limbR = (l: Limb, k: number) => l.r * lerp(1, 0.12, k / (l.pts.length - 1));
 export interface Web { x: number; y: number; z: number; nx: number; nz: number; r: number }
 export interface Resin { x: number; y: number; z: number; nx: number; nz: number }
 
@@ -54,15 +59,18 @@ const box3 = (tag: number, ref: number, cx: number, cy: number, cz: number, hx: 
     const dx = x - cx, dy = y - cy, dz = z - cz, lx = c * dx - s * dz, lz = s * dx + c * dz; boxSd(lx, dy, lz, ix, iy, iz, round, o); const nx = o.nx, nz = o.nz; o.nx = c * nx + s * nz; o.nz = -s * nx + c * nz;
   } };
 };
+/** İki yüzeyi k genişliğinde yuvarlatarak birleştirir; sonuç a'ya yazılır. */
+function smin(a: Hit, b: Hit, k: number) { const h = clamp(0.5 + (0.5 * (b.d - a.d)) / k), x = b.nx + (a.nx - b.nx) * h, y = b.ny + (a.ny - b.ny) * h, z = b.nz + (a.nz - b.nz) * h, l = Math.sqrt(x * x + y * y + z * z); a.d = b.d + (a.d - b.d) * h - k * h * (1 - h); if (l > 1e-6) { a.nx = x / l; a.ny = y / l; a.nz = z / l; } }
 function boxSd(x: number, y: number, z: number, hx: number, hy: number, hz: number, r: number, o: Hit) {
   const qx = Math.abs(x) - hx, qy = Math.abs(y) - hy, qz = Math.abs(z) - hz, sx = x < 0 ? -1 : 1, sy = y < 0 ? -1 : 1, sz = z < 0 ? -1 : 1;
   if (qx > 0 || qy > 0 || qz > 0) { const a = Math.max(qx, 0), b = Math.max(qy, 0), c = Math.max(qz, 0), l = Math.sqrt(a * a + b * b + c * c) || 1e-9; o.d = l - r; o.nx = (a / l) * sx; o.ny = (b / l) * sy; o.nz = (c / l) * sz; }
   else if (qx > qy && qx > qz) { o.d = qx - r; o.nx = sx; o.ny = 0; o.nz = 0; } else if (qy > qz) { o.d = qy - r; o.nx = 0; o.ny = sy; o.nz = 0; } else { o.d = qz - r; o.nx = 0; o.ny = 0; o.nz = sz; }
 }
-const ellipsoid = (tag: number, ref: number, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, yaw: number, draw?: Shape3): PrimIn => {
+/** low: alt yarının dikey yarıçapı (mantar şapkasının yassı altı). */
+const ellipsoid = (tag: number, ref: number, cx: number, cy: number, cz: number, rx: number, ru: number, rz: number, yaw: number, draw?: Shape3, low = ru): PrimIn => {
   const c = Math.cos(yaw), s = Math.sin(yaw), R = Math.max(rx, rz);
-  return { tag, ref, x0: cx - R, x1: cx + R, y0: cy - ry, y1: cy + ry, z0: cz - R, z1: cz + R, draw: draw ?? { type: 'stone', cx, cy, cz, rx, ry, rz, yaw }, sd(x, y, z, o) {
-    const dx = x - cx, dy = y - cy, dz = z - cz, lx = c * dx - s * dz, lz = s * dx + c * dz, ax = lx / rx, ay = dy / ry, az = lz / rz, k0 = Math.sqrt(ax * ax + ay * ay + az * az), bx = ax / rx, by = ay / ry, bz = az / rz, k1 = Math.sqrt(bx * bx + by * by + bz * bz) || 1e-9;
+  return { tag, ref, x0: cx - R, x1: cx + R, y0: cy - low, y1: cy + ru, z0: cz - R, z1: cz + R, draw: draw ?? { type: 'stone', cx, cy, cz, rx, ry: ru, rz, yaw }, sd(x, y, z, o) {
+    const dx = x - cx, dy = y - cy, dz = z - cz, ry = dy < 0 ? low : ru, lx = c * dx - s * dz, lz = s * dx + c * dz, ax = lx / rx, ay = dy / ry, az = lz / rz, k0 = Math.sqrt(ax * ax + ay * ay + az * az), bx = ax / rx, by = ay / ry, bz = az / rz, k1 = Math.sqrt(bx * bx + by * by + bz * bz) || 1e-9;
     o.d = k0 < 0.02 ? -Math.min(rx, ry, rz) : (k0 * (k0 - 1)) / k1; const nx = bx / k1, nz = bz / k1; o.nx = c * nx + s * nz; o.ny = by / k1; o.nz = -s * nx + c * nz; if (k0 < 0.02) { o.nx = 0; o.ny = 1; o.nz = 0; }
   } };
 };
@@ -96,11 +104,11 @@ const CELL = 24, PAD = 11, GN = Math.ceil((HM_HALF * 2) / CELL);
 const tmp = new Hit(), tmp2 = new Hit();
 
 export class World {
-  hm = new Float32Array(HM_N * HM_N); prims: Prim[] = []; flowers: Flower[] = []; trees: Tree[] = []; webs: Web[] = []; resins: Resin[] = []; grid: (number[] | undefined)[] = new Array(GN * GN);
+  hm = new Float32Array(HM_N * HM_N); prims: Prim[] = []; flowers: Flower[] = []; trees: Tree[] = []; limbs: Limb[] = []; webs: Web[] = []; resins: Resin[] = []; grid: (number[] | undefined)[] = new Array(GN * GN);
   hiveY = 0; nestY = 0; digest = 0;
   constructor(seed = WORLD_SEED) {
     this.bake(seed); this.hiveY = this.height(HIVE.x, HIVE.z) + HIVE.chamberY; this.nestY = this.height(NEST.x, NEST.z) + NEST.lift; const R = new Rng(seed ^ 0x51ed);
-    this.addHive(); this.addNest(); this.addPond(R); this.addForest(R); this.addGarden(R); this.addStones(R); this.addFlowers(R); this.addWebs(R);
+    this.addHive(); this.addNest(); this.addPond(R); this.addForest(R); this.addGarden(R); this.addStones(R); this.addFlowers(R); this.addWebs(R); this.trees.forEach((t, k) => { if (!t.pine) this.addLimbs(k, t.x, t.y, t.z, t.r, t.h, 0.3); }); this.addLimbs(-1, HIVE.x, this.hiveY - HIVE.chamberY, HIVE.z, HIVE.r1, HIVE.top, 0.46);
     let h = 0x811c9dc5; const mix = (v: number) => { h = Math.imul(h ^ Math.round(v * 32), 0x01000193) >>> 0; }; for (const f of this.flowers) { mix(f.x); mix(f.y); mix(f.z); mix(f.r); } for (const p of this.prims) { mix(p.x0); mix(p.y0); mix(p.z1); } for (let i = 0; i < this.hm.length; i += 97) mix(this.hm[i]!); this.digest = h;
   }
 
@@ -155,14 +163,17 @@ export class World {
   private addHive() {
     const { x: X, z: Z } = HIVE, CY = this.hiveY, g0 = CY - HIVE.chamberY, a = new Hit(), b = new Hit(), ix = HIVE.hx - HIVE.round, iy = HIVE.hy - HIVE.round, iz = HIVE.hz - HIVE.round;
     this.add({ tag: Surf.oak, ref: 0, x0: X - 96, x1: X + 96, y0: g0 - 20, y1: g0 + HIVE.top, z0: Z - 96, z1: Z + 96, draw: { type: 'oak' }, sd(x, y, z, o) {
-      const dx = x - X, dz = z - Z, dy = y - CY, p = Math.sqrt(dx * dx + dz * dz) || 1e-9, d = (p - oakRadius(y - g0)) * 0.985; o.d = d; o.nx = dx / p; o.ny = 0; o.nz = dz / p; o.tag = Surf.oak; if (d > 1 || Math.abs(dy) > 60) return;
+      const dx = x - X, dz = z - Z, dy = y - CY, p = Math.sqrt(dx * dx + dz * dz) || 1e-9, d = (p - oakRadius(y - g0)) * 0.985; o.d = d; o.nx = dx / p; o.ny = 0; o.nz = dz / p; o.tag = Surf.oak;
+      const ex = dx, ey = dy - HIVE.mouthY, e = Math.sqrt(ex * ex + ey * ey) || 1e-9, mouth = dz > 44 && e < 20; if ((d > 1 && !mouth) || Math.abs(dy) > 60) return;
+      if (mouth) { const q = e - LIP.R, w = dz - LIP.z, l = Math.sqrt(q * q + w * w) || 1e-9; b.d = l - LIP.r; b.nx = (ex * q) / e / l; b.ny = (ey * q) / e / l; b.nz = w / l; smin(o, b, 2.6); } // dudak
       boxSd(dx, dy, dz, ix, iy, iz, HIVE.round, a); // oda boşluğu
-      const mz = dz, t = clamp(mz, 24, 90), ex = dx, ey = dy - HIVE.mouthY, ez = mz - t, l = Math.sqrt(ex * ex + ey * ey + ez * ez) || 1e-9; b.d = l - HIVE.mouthR; b.nx = ex / l; b.ny = ey / l; b.nz = ez / l; // tünel
-      const c = a.d < b.d ? a : b; if (-c.d > d) { o.d = -c.d; o.nx = -c.nx; o.ny = -c.ny; o.nz = -c.nz; o.tag = Surf.hive; }
+      const ez = dz - clamp(dz, 24, 90), l = Math.sqrt(e * e + ez * ez) || 1e-9; b.d = l - HIVE.mouthR; b.nx = ex / l; b.ny = ey / l; b.nz = ez / l; smin(a, b, 5); // tünel, odaya huni gibi açılır
+      if (-a.d > o.d) o.tag = Surf.hive; o.d = -o.d; o.nx = -o.nx; o.ny = -o.ny; o.nz = -o.nz; smin(o, a, 2.4); o.d = -o.d; o.nx = -o.nx; o.ny = -o.ny; o.nz = -o.nz; // boşluğu gövdeden oy
     } });
     for (let i = 0; i < COMB.count; i++) this.add(box3(Surf.comb, i, X + (i - 1) * COMB.gap, CY + (COMB.top + COMB_BOTTOM) / 2, Z, COMB.halfT, (COMB.top - COMB_BOTTOM) / 2, COMB.halfZ, 0, 0.35, { type: 'comb' }));
-    this.add(dish(Surf.fungus, 0, X, CY + HIVE.mouthY - HIVE.mouthR - 0.6, Z + 61, 0, 0.995, 0.1, 13, -0.03, 0.9, { type: 'fungus' }));
-    for (const [a0, y0, r] of [[0.9, 34, 10], [2.2, 52, 8], [3.9, 40, 11], [5.2, 150, 9], [1.2, 170, 8]] as const) { const R = oakRadius(y0) - 1; this.add(dish(Surf.fungus, 1, X + Math.cos(a0) * R, g0 + y0, Z + Math.sin(a0) * R, Math.cos(a0) * 0.1, 0.99, Math.sin(a0) * 0.1, r, -0.05, 0.8, { type: 'fungus' })); }
+    const shelf = dish(Surf.fungus, 0, X, CY + HIVE.mouthY - HIVE.mouthR - 0.6, Z + 61, 0, 0.995, 0.1, 13, -0.03, 0.9, { type: 'fungus', n: [0, 0.995, 0.1] }); // konma tahtası: tünele girmez, dudakta biter
+    this.add({ ...shelf, sd(x, y, z, o) { shelf.sd(x, y, z, o); const c = Z + LIP.shelf - z; if (c > o.d) { o.d = c; o.nx = 0; o.ny = 0; o.nz = -1; } } });
+    for (const [a0, y0, r] of [[0.9, 34, 10], [2.2, 52, 8], [3.9, 40, 11], [5.2, 150, 9], [1.2, 170, 8]] as const) { const R = oakRadius(y0) - 1; this.add(dish(Surf.fungus, 1, X + Math.cos(a0) * R, g0 + y0, Z + Math.sin(a0) * R, Math.cos(a0) * 0.1, 0.99, Math.sin(a0) * 0.1, r, -0.05, 0.8, { type: 'fungus', n: [Math.cos(a0) * 0.1, 0.99, Math.sin(a0) * 0.1] })); }
   }
   /** Girişin hemen dışı ve içi. */
   gate(out = 14): [number, number, number] { return [HIVE.x, this.hiveY + HIVE.mouthY, HIVE.z + 62 + out]; }
@@ -174,22 +185,32 @@ export class World {
       f(R, -half, half, 2, o); o.tag = Surf.wood; if (o.d > 1) return; const d = o.d, nx = o.nx, ny = o.ny, nz = o.nz; f(r, -half + 6, half + 30, 3, o); if (-o.d > d) { o.d = -o.d; o.nx *= -1; o.ny *= -1; o.nz *= -1; o.tag = Surf.nest; } else { o.d = d; o.nx = nx; o.ny = ny; o.nz = nz; }
     } });
     for (const [a, y, rr] of [[-44, 7, 15], [-14, 9, 13], [-30, -5, 14]] as const) this.add(dish(Surf.paper, 0, X + ax * a, Y + y, Z + az * a, 0, 1, 0, rr, 0, 0.8, { type: 'paper' }));
+    // petekler tavana ve birbirine kâğıt ayaklarla tutunur: [eksen, yan, alt, üst]
+    for (const [a, s, y0, y1] of [[-24, 6, 9.6, 21], [-51, -5, 7.6, 21.2], [-38, 4, -4.4, 6.4], [-21, -5, -4.4, 8.4]] as const) { const l = Math.hypot(ax, az), cx = X + ax * a - (az / l) * s, cz = Z + az * a + (ax / l) * s; this.add(capsule(Surf.paper, 1, cx, Y + y0, cz, cx, Y + y1, cz, 0.7, 0.7, { type: 'pedicel', cx, cz, y0: Y + y0, y1: Y + y1, r: 0.7 })); }
   }
 
   private addPond(R: Rng) {
-    for (let i = 0; i < 26; i++) { const a = R.range(0, TAU), d = POND.r * R.range(0.3, 0.86), x = POND.x + Math.cos(a) * d, z = POND.z + Math.sin(a) * d, r = R.range(8, 15); if (this.height(x, z) > POND.level - 2) continue; this.add(dish(Surf.lily, i, x, POND.level + 0.15, z, R.range(-0.03, 0.03), 1, R.range(-0.03, 0.03), r, 0.02, 0.12, { type: 'lily', cx: x, cy: POND.level + 0.15, cz: z, r, seed: R.next(), bloom: R.chance(0.4) ? 1 : 0 })); }
+    for (let i = 0; i < 26; i++) { const a = R.range(0, TAU), d = POND.r * R.range(0.3, 0.86), x = POND.x + Math.cos(a) * d, z = POND.z + Math.sin(a) * d, r = R.range(8, 15); if (this.height(x, z) > POND.level - 2) continue; const p = this.add(dish(Surf.lily, i, x, POND.level + 0.15, z, R.range(-0.03, 0.03), 1, R.range(-0.03, 0.03), r, 0.02, 0.12, { type: 'lily', cx: x, cy: POND.level + 0.15, cz: z, r, seed: R.next(), bloom: R.chance(0.4) ? 1 : 0 })); if (p.draw!.bloom) this.add(dish(Surf.lily, 100 + i, x, POND.level + 0.5, z, 0, 1, 0, 3.7, 0.86, 0.14, { type: 'lotus', cx: x, cy: POND.level + 0.5, cz: z, r: 3.7, seed: p.draw!.seed })); } // çiçeği bir çanaktır: içine konulabilir
   }
   private stone(x: number, z: number, r: number, R: Rng, wet = false) { const ry = r * R.range(0.5, 0.8), g = this.height(x, z); this.add(ellipsoid(Surf.stone, wet ? 1 : 0, x, g + ry * R.range(0.05, 0.4), z, r, ry, r * R.range(0.7, 1), R.range(0, TAU))); }
   private addStones(R: Rng) {
     for (let i = 0; i < 90; i++) { const x = R.range(-1750, 1750), z = R.range(-1750, 1750); if (Math.hypot(x - HIVE.x, z - HIVE.z) < 140 || Math.hypot(x - POND.x, z - POND.z) < 380 || Math.hypot(x - NEST.x, z - NEST.z) < 130 || Math.hypot(x - GARDEN.x, z - GARDEN.z) < 260) continue; const n = R.int(4) + 1, big = R.range(6, 34); for (let k = 0; k < n; k++) this.stone(x + R.range(-1, 1) * big * 1.7, z + R.range(-1, 1) * big * 1.7, big * (k ? R.range(0.2, 0.6) : 1), R); }
     for (let i = 0; i < 34; i++) { const a = R.range(0, TAU), d = POND.r * R.range(0.94, 1.14); this.stone(POND.x + Math.cos(a) * d, POND.z + Math.sin(a) * d, R.range(4, 17), R, true); }
     for (let i = 0; i < 9; i++) { const x = R.range(-1500, 1500), z = R.range(-1500, 1500), L = R.range(50, 95), a = R.range(0, TAU), r = R.range(7, 12); if (Math.hypot(x, z + 700) < 260 || Math.hypot(x - POND.x, z - POND.z) < 440 || Math.hypot(x - GARDEN.x, z - GARDEN.z) < 360) continue; const x1 = x + Math.cos(a) * L, z1 = z + Math.sin(a) * L; this.add(capsule(Surf.wood, 1, x, this.height(x, z) + r * 0.6, z, x1, this.height(x1, z1) + r * 0.6, z1, r, r * 0.8)); }
-    for (let i = 0; i < 46; i++) { const f = i % 2 === 0, x = f ? R.range(700, 1800) : R.range(-130, 130), z = f ? R.range(-1800, -900) : -700 + R.range(-130, 130); if (Math.hypot(x, z + 700) < 76 || Math.hypot(x - NEST.x, z - NEST.z) < 90) continue; const h = R.range(5, 15), r = h * R.range(0.42, 0.62), g = this.height(x, z), s = this.prims.length; this.add(capsule(Surf.shroom, s, x, g - 1, z, x, g + h, z, r * 0.24, r * 0.18, { type: 'shroomstem', cx: x, cy: g, cz: z, h, r })); this.add(ellipsoid(Surf.shroom, s, x, g + h, z, r, r * 0.55, r, 0, { type: 'shroomcap', cx: x, cy: g + h, cz: z, r, seed: R.next() })); }
+    for (let i = 0; i < 46; i++) { const f = i % 2 === 0, x = f ? R.range(700, 1800) : R.range(-130, 130), z = f ? R.range(-1800, -900) : -700 + R.range(-130, 130); if (Math.hypot(x, z + 700) < 76 || Math.hypot(x - NEST.x, z - NEST.z) < 90) continue; const h = R.range(5, 15), r = h * R.range(0.42, 0.62), g = this.height(x, z), s = this.prims.length; this.add(capsule(Surf.shroom, s, x, g - 1, z, x, g + h, z, r * 0.24, r * 0.18, { type: 'shroomstem', cx: x, cy: g, cz: z, h, r })); this.add(ellipsoid(Surf.shroom, s, x, g + h, z, r, r * 0.55, r, 0, { type: 'shroomcap', cx: x, cy: g + h, cz: z, r, seed: R.next() }, r * 0.17)); }
   }
   private addForest(R: Rng) {
     const put = (x: number, z: number, r: number, h: number, pine: boolean) => { const y = this.height(x, z), t: Tree = { x, y, z, r, h, seed: R.next(), pine, lean: R.range(-0.04, 0.04) }; this.trees.push(t); this.add({ tag: Surf.wood, ref: 100 + this.trees.length - 1, x0: x - r * 1.7, x1: x + r * 1.7, y0: y - 10, y1: y + h, z0: z - r * 1.7, z1: z + r * 1.7, draw: { type: 'tree' }, sd(px, py, pz, o) { const dx = px - x, dz = pz - z, p = Math.sqrt(dx * dx + dz * dz) || 1e-9; o.d = (p - treeRadius(r, h, py - y)) * 0.98; o.nx = dx / p; o.ny = 0; o.nz = dz / p; } }); if (pine) for (let k = 0; k < 3; k++) { const a = R.range(0, TAU), hy = R.range(18, 90), rr = treeRadius(r, h, hy); this.resins.push({ x: x + Math.cos(a) * rr, y: y + hy, z: z + Math.sin(a) * rr, nx: Math.cos(a), nz: Math.sin(a) }); } };
     let n = 0; for (let i = 0; i < 400 && n < 46; i++) { const u = R.range(0, 1), x = lerp(200, 1950, u) + R.range(-160, 160), z = lerp(-1950, -300, u * u) + R.range(-330, 60); if (Math.abs(x) > 1960 || Math.abs(z) > 1960 || Math.hypot(x, z + 700) < 420 || Math.hypot(x - NEST.x, z - NEST.z) < 130 || Math.hypot(x - 720, z + 160) < 380) continue; if (this.trees.some((t) => Math.hypot(t.x - x, t.z - z) < 105)) continue; put(x, z, R.range(17, 34), R.range(620, 980), R.chance(0.6)); n++; }
     for (const [x, z] of [[-1750, 900], [-1600, 1500], [-900, 1800], [1700, 1500], [500, 1850], [-1850, -1500], [-700, -1700]] as const) put(x, z, R.range(22, 34), R.range(620, 900), false);
+  }
+  /** Gövdeden çıkan ana dallar: çizilen her dal gerçek bir cisimdir, içinden geçilmez. */
+  private addLimbs(tree: number, x: number, y: number, z: number, r: number, h: number, from: number) {
+    const R = new Rng(hash(tree + 7, 991)), n = tree < 0 ? 15 : 9, S = 7; for (let i = 0; i < n; i++) {
+      const t = lerp(from, 0.99, i / (n - 1)), a = i * 2.4 + R.range(-0.4, 0.4), len = (tree < 0 ? 330 : h * 0.36) * (1.05 - 0.55 * t) * R.range(0.8, 1.15), y0 = h * t, rr = (tree < 0 ? 62 - 12 * clamp(y0 / 420) : treeRadius(r, h, y0)) * 0.8, r0 = rr * lerp(0.42, 0.5, t), pts: [number, number, number][] = []; let px = x + Math.cos(a) * rr * 0.5, py = y + y0, pz = z + Math.sin(a) * rr * 0.5, el = R.range(0.2, 0.55) + 0.55 * t, an = a;
+      for (let k = 0; k <= S; k++) { pts.push([px, py, pz]); const st = len / S; px += Math.cos(an) * Math.cos(el) * st; pz += Math.sin(an) * Math.cos(el) * st; py += Math.sin(el) * st; an += R.range(-0.28, 0.28); el += R.range(-0.16, 0.2); }
+      const l: Limb = { tree, pts, r: r0, len, seed: (R.s % 97) / 97 }; this.limbs.push(l); for (let k = 0; k < S; k++) { const p = pts[k]!, q = pts[k + 1]!; this.add(capsule(Surf.wood, 2, p[0], p[1], p[2], q[0], q[1], q[2], limbR(l, k), limbR(l, k + 1), { type: 'limb' })); }
+    }
   }
   private addGarden(R: Rng) {
     const { x: X, z: Z } = GARDEN, g = this.height(X, Z), wood = (cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, yaw = 0, kind = 0) => this.add(box3(Surf.wood, 50 + kind, cx, cy, cz, hx, hy, hz, yaw, Math.min(0.8, hy * 0.4, hx * 0.4, hz * 0.4), { type: 'plank', cx, cy, cz, hx, hy, hz, yaw, kind }));

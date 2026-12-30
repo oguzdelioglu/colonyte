@@ -1,0 +1,53 @@
+# COLONYTE oyun sunucusu, Coolify'ın Traefik vekilinin arkasında.
+# deploy/deploy.ts bu dosyayı sunucuya kopyalar; DOMAIN ve RELEASE oradan gelir.
+name: colonyte
+services:
+  game:
+    image: colonyte:${RELEASE:?}
+    container_name: colonyte
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 10s
+    environment:
+      PORT: "8787"
+      HOST: 0.0.0.0
+      DB: /data/colonyte.db
+      BACKUP_DIR: /data/backup
+      # Cloudflare → Traefik → oyun: oyuncunun adresi listenin sondan ikincisi
+      TRUST_PROXY: "2"
+      MAX_PER_IP: "24"
+    volumes: ["${DATA_DIR:-/data/colonyte}:/data"]
+    networks: [coolify]
+    # Aynı makinede başka canlı projeler var: oyun kendi payını aşamaz
+    mem_limit: 448m
+    memswap_limit: 448m
+    cpus: 1.5
+    pids_limit: 128
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: { driver: json-file, options: { max-size: 5m, max-file: "2" } }
+    labels:
+      traefik.enable: "${TRAEFIK:-true}"
+      traefik.docker.network: coolify
+      traefik.http.services.colonyte.loadbalancer.server.port: "8787"
+      traefik.http.routers.colonyte-http.entrypoints: http
+      traefik.http.routers.colonyte-http.rule: "Host(`${DOMAIN:?}`) || Host(`www.${DOMAIN}`)"
+      traefik.http.routers.colonyte-http.middlewares: colonyte-https
+      traefik.http.middlewares.colonyte-https.redirectscheme.scheme: https
+      traefik.http.middlewares.colonyte-https.redirectscheme.permanent: "true"
+      traefik.http.routers.colonyte.entrypoints: https
+      traefik.http.routers.colonyte.rule: "Host(`${DOMAIN}`)"
+      traefik.http.routers.colonyte.tls: "true"
+      traefik.http.routers.colonyte.tls.certresolver: letsencrypt
+      traefik.http.routers.colonyte-www.entrypoints: https
+      traefik.http.routers.colonyte-www.rule: "Host(`www.${DOMAIN}`)"
+      traefik.http.routers.colonyte-www.tls: "true"
+      traefik.http.routers.colonyte-www.tls.certresolver: letsencrypt
+      traefik.http.routers.colonyte-www.middlewares: colonyte-apex
+      traefik.http.middlewares.colonyte-apex.redirectregex.regex: "^https?://www\\.([^/]+)/(.*)"
+      traefik.http.middlewares.colonyte-apex.redirectregex.replacement: "https://$${1}/$${2}"
+      traefik.http.middlewares.colonyte-apex.redirectregex.permanent: "true"
+networks:
+  coolify: { external: true }

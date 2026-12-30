@@ -12,7 +12,7 @@ import { clamp } from '../../../shared/rng.ts';
 /** Baş kısmın yatay salınım genliği: boy × bu katsayı × türün esnekliği. */
 const SWAY = 0.03;
 const VS = `layout(location=0)in vec3 aP;layout(location=1)in vec4 aN;layout(location=2)in vec4 aC;layout(location=3)in vec4 aQ;/* açılma, morötesi, sap t, tür */layout(location=7)in int iId;
-uniform sampler2D uFl,uFs;uniform vec4 uSp;/* esneklik, düz sap, mutlak ölçü, - */uniform float uPx;${WORLD}${WIND}
+uniform sampler2D uFl,uFs;uniform vec4 uSp;/* esneklik, düz sap, mutlak ölçü, taç yaprağın tutunduğu yarıçap */uniform float uPx;${WORLD}${WIND}
 out vec3 vP,vN,vC;out float vTr,vUv,vH;flat out float vPart,vNec;
 #ifdef DEPTH
 uniform mat4 uLight;
@@ -22,7 +22,7 @@ void main(){vec4 A=texelFetch(uFl,ivec2(0,iId),0),Hd=texelFetch(uFl,ivec2(1,iId)
  float an=sd*6.2831853;vec3 X=normalize(cross(n,vec3(cos(an),.2,sin(an)))),Z=cross(X,n);int part=int(aQ.w+.5);vec3 q=aP,nn=aN.xyz,p,N;float dist=length(head);
  if(part>=3){float t=aQ.z,u=1.-t;vec3 E=uSp.y>.5?head-n*2.5-vec3(0.,1.5,0.):head-n*r*.02,p1=base+vec3(0.,h*.5,0.),p2=E-n*h*.30;vec3 c=uSp.y>.5?mix(base,E,t):u*u*u*base+3.*u*u*t*p1+3.*u*t*t*p2+t*t*t*E;vec3 T=uSp.y>.5?normalize(E-base):normalize(3.*u*u*(p1-base)+6.*u*t*(p2-p1)+3.*t*t*(E-p2));vec3 U=normalize(cross(T,vec3(.31,.17,.94))),W=cross(U,T);
   if(part==4){float k=max(1.,dist*uPx*.0009/max(length(aP),.02));p=c+(U*aP.x+W*aP.z)*k;N=U*nn.x+W*nn.z;}else{q*=h;float a2=sd*17.;q.xz=mat2(cos(a2),sin(a2),-sin(a2),cos(a2))*q.xz;nn.xz=mat2(cos(a2),sin(a2),-sin(a2),cos(a2))*nn.xz;q.y-=dot(sw,sw)*0.;p=c+q*(1.-.85*uSea.z);N=nn;}}
- else{float S=uSp.z>.5?r/1.4:r;if(part==0&&bl<.995&&uSp.z<.5){float th=(1.-bl)*1.25*smoothstep(0.,.35,aQ.x),rr=length(q.xz);vec2 e=q.xz/max(rr,1e-4);float r2=rr*cos(th)-q.y*sin(th)*.4;q=vec3(e.x*r2,rr*sin(th)+q.y*cos(th),e.y*r2);}
+ else{float S=uSp.z>.5?r/1.4:r;if(part==0&&bl<.995&&uSp.z<.5){/* yarı açık çiçek: yapraklar kendi diplerinden kapanır */float th=(1.-bl)*mix(1.25,1.5,step(.1,uSp.w))*smoothstep(0.,.35,aQ.x),ct=cos(th),st=sin(th),rr=length(q.xz),l=max(rr-uSp.w,0.);vec2 e=q.xz/max(rr,1e-4);float r2=min(rr,uSp.w)+l*ct-q.y*st*.4,nr=dot(nn.xz,e);q=vec3(e.x*r2,l*st+q.y*ct,e.y*r2);nn.xz+=e*(nr*ct-nn.y*st-nr);nn.y=nr*st+nn.y*ct;}
   float k=mix(1.,.42,gone)*(1.+.0*uPx);float g2=max(1.,1.1*dist*uPx/max(r*2.,.01)*.5);S*=k*min(g2,2.2);if(uSp.z>.5&&uSea.z>0.)S*=1.-.4*uSea.z;p=head+(X*q.x+n*q.y+Z*q.z)*S;N=X*nn.x+n*nn.y+Z*nn.z;}
  vC=aC.rgb*aC.rgb*(.62+.22*fract(sd*7.31));if(part<=1)vC*=mix(.42,1.,smoothstep(.05,.62,length(aP.xz)+max(aP.y,0.)*.6));if(part<=1){vC=mix(vC,vec3(.10,.062,.024),gone*.92);if(part==1)vC=mix(vC,vC*.55,(1.-St.g)*.5);}else vC=mix(vC,vec3(.13,.095,.035),max(uSea.y*.55,uSea.z*.8));vC=mix(vC,vec3(.72,.78,.86),uSea.z*smoothstep(.2,.8,N.y)*.8);
  vP=p;vN=N;vTr=aN.w;vUv=aQ.y;vPart=aQ.w;vNec=St.r*(1.-gone);vH=part>=3?aQ.z:1.;
@@ -58,7 +58,7 @@ export class Flowers {
     for (const f of this.world.flowers) { const x = f.x - c.x, y = f.y - c.y, z = f.z - c.z, d = Math.sqrt(x * x + y * y + z * z); if (d > 1700 && f.sp !== F.sunflower) continue; if ((f.r * k) / d < 0.9) continue; const hh = f.y - f.by; if (!cam.sees(x, y - hh * 0.5, z, hh * 0.62 + f.r * (f.sp === F.lavender ? 6 : 1.2)) && d > 40) continue; const px = (f.r * k) / Math.max(d, 0.5), l = this.lods[f.sp]![px > (f.sp === F.sunflower ? 90 : 34) * near ? 0 : px > 8 ? 1 : 2]!; l.ids[l.n++] = f.id; }
     for (const a of this.lods) for (const l of a) if (l.n) { gl.bindBuffer(gl.ARRAY_BUFFER, l.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, l.ids, 0, l.n); }
   }
-  private each(p: Program, from: number, only = -1) { this.lods.forEach((a, sp) => { if (only >= 0 && sp !== only) return; const s = FLOWERS[sp]!; a.forEach((l, i) => { if (!l.n || i > from) return; p.set({ uSp: [s.sway, sp === F.sunflower ? 1 : 0, sp === F.lavender ? 1 : 0, 0] }); drawMesh(l.m, l.n); }); }); }
+  private each(p: Program, from: number, only = -1) { this.lods.forEach((a, sp) => { if (only >= 0 && sp !== only) return; const s = FLOWERS[sp]!; a.forEach((l, i) => { if (!l.n || i > from) return; p.set({ uSp: [s.sway, sp === F.sunflower ? 1 : 0, sp === F.lavender ? 1 : 0, sp === F.sunflower ? 0.56 : sp === F.daisy ? s.dome * 0.8 : 0] }); drawMesh(l.m, l.n); }); }); }
   draw(u: Record<string, UniVal>, focus: number[]) { gl.disable(gl.CULL_FACE); this.p.set({ ...u, uFocus: focus, uFl: this.tex, uFs: this.st, uPx: this.px }); this.each(this.p, 2); }
   shadow(light: ArrayLike<number>, i: number, u: Record<string, UniVal>) { gl.disable(gl.CULL_FACE); this.dp.set({ uFl: this.tex, uFs: this.st, uPx: this.px, uLight: light, uNoise: u.uNoise, uSea: u.uSea, uHeight: u.uHeight, uBiome: u.uBiome }); if (i === 2) this.each(this.dp, 2, F.sunflower); else this.each(this.dp, i === 0 ? 0 : 1); }
 }
