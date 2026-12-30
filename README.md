@@ -48,7 +48,7 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. The game server runs next to it on port 8787. To let people on your own network join, build once and start `npm run play`; it prints the addresses.
+Open <http://localhost:5173>. The game server runs next to it on port 8787. To let people on your own network join, use `npm run play` instead; it builds the game and prints the addresses.
 
 ## How it is built
 

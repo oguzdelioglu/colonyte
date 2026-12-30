@@ -48,7 +48,7 @@ npm ci
 npm run dev
 ```
 
-<http://localhost:5173> adresini aç. Oyun sunucusu yanında, 8787 kapısında çalışır. Kendi ağındakiler de katılsın istersen `npm run play` ile başlat; adresleri ekrana yazar.
+<http://localhost:5173> adresini aç. Oyun sunucusu yanında, 8787 kapısında çalışır. Kendi ağındakiler de katılsın istersen bunun yerine `npm run play` kullan; oyunu derler ve adresleri ekrana yazar.
 
 ## Nasıl yapıldı
 
