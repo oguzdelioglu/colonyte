@@ -1,5 +1,5 @@
-// Hava durumu: mevsime göre seçilen rejimler arasında yumuşak geçiş. Oynanışı (ıslanma, ısı, uçuş) ve görüntüyü birlikte sürer.
-
+// The weather: soft transitions between regimes chosen by season. It drives both the rules of the game (wetness, heat,
+// flight) and the picture.
 import { clamp, type Rng, smooth } from '../shared/rng.ts';
 import { airTemp, type Calendar, calendar } from '../shared/seasons.ts';
 
@@ -8,21 +8,24 @@ interface Regime {
   rain: number;
   fog: number;
   wind: number;
-  len: [number, number];
+  /** Shortest and longest duration (s). */
+  seconds: [number, number];
 }
-const R: Record<string, Regime> = {
-  clear: { cloud: 0.12, rain: 0, fog: 0, wind: 0.6, len: [150, 320] },
-  fair: { cloud: 0.42, rain: 0, fog: 0, wind: 0.9, len: [120, 260] },
-  overcast: { cloud: 0.86, rain: 0, fog: 0.1, wind: 1, len: [80, 170] },
-  drizzle: { cloud: 0.9, rain: 0.34, fog: 0.25, wind: 0.8, len: [60, 110] },
-  rain: { cloud: 1, rain: 0.72, fog: 0.35, wind: 1.3, len: [55, 110] },
-  storm: { cloud: 1, rain: 1, fog: 0.45, wind: 2.1, len: [40, 75] },
-  mist: { cloud: 0.5, rain: 0, fog: 1, wind: 0.25, len: [60, 120] },
-  windy: { cloud: 0.5, rain: 0, fog: 0, wind: 1.9, len: [70, 150] },
-  snow: { cloud: 0.9, rain: 0.6, fog: 0.3, wind: 0.7, len: [80, 170] },
+
+const REGIMES: Record<string, Regime> = {
+  clear: { cloud: 0.12, rain: 0, fog: 0, wind: 0.6, seconds: [150, 320] },
+  fair: { cloud: 0.42, rain: 0, fog: 0, wind: 0.9, seconds: [120, 260] },
+  overcast: { cloud: 0.86, rain: 0, fog: 0.1, wind: 1, seconds: [80, 170] },
+  drizzle: { cloud: 0.9, rain: 0.34, fog: 0.25, wind: 0.8, seconds: [60, 110] },
+  rain: { cloud: 1, rain: 0.72, fog: 0.35, wind: 1.3, seconds: [55, 110] },
+  storm: { cloud: 1, rain: 1, fog: 0.45, wind: 2.1, seconds: [40, 75] },
+  mist: { cloud: 0.5, rain: 0, fog: 1, wind: 0.25, seconds: [60, 120] },
+  windy: { cloud: 0.5, rain: 0, fog: 0, wind: 1.9, seconds: [70, 150] },
+  snow: { cloud: 0.9, rain: 0.6, fog: 0.3, wind: 0.7, seconds: [80, 170] },
 };
-/** Mevsim başına rejim ağırlıkları. */
-const P: [string, number][][] = [
+
+/** How likely each regime is, by season: spring, summer, autumn, winter. */
+const REGIME_WEIGHTS: [string, number][][] = [
   [
     ['clear', 5],
     ['fair', 5],
@@ -56,80 +59,109 @@ const P: [string, number][][] = [
     ['snow', 5],
   ],
 ];
+
+/** Time constant of the transition between two regimes (s). */
+const TRANSITION_SECONDS = 14;
+
+const roundToQuarter = (value: number) => Math.round(4 * value) / 4;
+const roundToHundredth = (value: number) => +value.toFixed(2);
+
 export class Sky {
   cloud = 0.2;
   rain = 0;
   fog = 0;
   wind = 0.8;
+  /** Snow on the ground, 0..1. */
   snow = 0;
+  /** Air temperature (°C). */
   temp = 18;
+  /** Name of the current regime. */
   name = 'fair';
-  private until = 0;
   cal: Calendar;
   windX = 0;
-  windZ = 0; /** testler için sabit rejim */
+  windZ = 0;
+  /** Fixed regime, for tests. */
   force: string | null = null;
-  private rng: Rng;
+  /** A new regime has begun: the game sends it to the players and clears the flag. */
   changed = true;
+  /** 0 day, 1 night. */
   night = 0;
+  /** Time at which the current regime ends (s, epoch). */
+  private until = 0;
+  private rng: Rng;
+
   constructor(rng: Rng, now: number) {
     this.rng = rng;
     this.cal = calendar(now);
     if (this.cal.season >= 3.1 && this.cal.season < 3.85) this.snow = 0.8;
     this.until = now + 90;
   }
+
   step(dt: number, now: number) {
-    const c = (this.cal = calendar(now));
-    if (now > this.until || (this.force && this.force !== this.name)) {
-      const list = P[Math.floor(c.season)]!;
-      let w = this.rng.next() * list.reduce((s, x) => s + x[1], 0);
-      let pick = list[0]![0];
-      for (const [n, q] of list) {
-        w -= q;
-        if (w <= 0) {
-          pick = n;
-          break;
-        }
-      }
-      if (c.season >= 3 && c.season < 3.1) pick = 'snow';
-      if (this.force) pick = this.force;
-      this.name = pick;
-      const l = R[pick]!.len;
-      this.until = now + this.rng.range(l[0], l[1]);
-      this.changed = true;
-    }
-    const r = R[this.name]!;
-    const k = 1 - Math.exp(-dt / 14);
-    this.cloud += (r.cloud - this.cloud) * k;
-    this.rain += (r.rain - this.rain) * k;
-    this.fog += (r.fog - this.fog) * k;
-    this.wind += (r.wind - this.wind) * k;
-    this.temp = airTemp(c.day, c.season, this.cloud, this.rain);
-    if (this.temp < 2 && this.rain > 0.1 && c.season >= 2.95) this.snow = clamp(this.snow + dt * 0.012 * this.rain);
-    else if (this.temp > 3 || c.season < 2.9) this.snow = clamp(this.snow - dt * 0.006 * Math.max(0.4, this.temp - 2));
-    const s = Math.sin((c.day - 0.25) * Math.PI * 2);
-    this.night = 1 - smooth(-0.2, 0.06, s);
-    const q = (v: number) => Math.round(4 * v) / 4;
-    this.windX = q(this.wind * (6 * Math.sin(now / 37) + 3 * Math.sin(now / 11)));
-    this.windZ = q(this.wind * (4 * Math.cos(now / 43) + 2 * Math.sin(now / 7)));
+    this.cal = calendar(now);
+    if (now > this.until || (this.force && this.force !== this.name)) this.startRegime(now);
+    this.approachRegime(dt);
+    const { day, season } = this.cal;
+    this.temp = airTemp(day, season, this.cloud, this.rain);
+    this.updateSnow(dt, season);
+    const sunHeight = Math.sin((day - 0.25) * Math.PI * 2);
+    this.night = 1 - smooth(-0.2, 0.06, sunHeight);
+    this.windX = roundToQuarter(this.wind * (6 * Math.sin(now / 37) + 3 * Math.sin(now / 11)));
+    this.windZ = roundToQuarter(this.wind * (4 * Math.cos(now / 43) + 2 * Math.sin(now / 7)));
   }
-  /** Uçmaya engel ıslaklık kaynağı (kar daha az ıslatır). */
+
+  private startRegime(now: number) {
+    const { season } = this.cal;
+    this.name = this.chooseRegime(season);
+    // winter begins with snow
+    if (season >= 3 && season < 3.1) this.name = 'snow';
+    if (this.force) this.name = this.force;
+    const [shortest, longest] = REGIMES[this.name]!.seconds;
+    this.until = now + this.rng.range(shortest, longest);
+    this.changed = true;
+  }
+
+  private chooseRegime(season: number): string {
+    const weights = REGIME_WEIGHTS[Math.floor(season)]!;
+    let rest = this.rng.next() * weights.reduce((sum, [, weight]) => sum + weight, 0);
+    for (const [name, weight] of weights) {
+      rest -= weight;
+      if (rest <= 0) return name;
+    }
+    return weights[0]![0];
+  }
+
+  private approachRegime(dt: number) {
+    const regime = REGIMES[this.name]!;
+    const share = 1 - Math.exp(-dt / TRANSITION_SECONDS);
+    this.cloud += (regime.cloud - this.cloud) * share;
+    this.rain += (regime.rain - this.rain) * share;
+    this.fog += (regime.fog - this.fog) * share;
+    this.wind += (regime.wind - this.wind) * share;
+  }
+
+  private updateSnow(dt: number, season: number) {
+    if (this.temp < 2 && this.rain > 0.1 && season >= 2.95) this.snow = clamp(this.snow + dt * 0.012 * this.rain);
+    else if (this.temp > 3 || season < 2.9) this.snow = clamp(this.snow - dt * 0.006 * Math.max(0.4, this.temp - 2));
+  }
+
+  /** How much the weather wets the wings, which prevents flying. Snow wets less than rain. */
   get wetness() {
     return this.temp < 2 ? this.rain * 0.25 : this.rain;
   }
+
   message() {
-    const f = (v: number) => +v.toFixed(2);
-    const r = R[this.name]!;
+    const regime = REGIMES[this.name]!;
     return {
       t: 'wx',
       n: this.name,
-      cloud: f(r.cloud),
-      rain: f(r.rain),
-      fog: f(r.fog),
-      snow: f(this.snow),
+      cloud: roundToHundredth(regime.cloud),
+      rain: roundToHundredth(regime.rain),
+      fog: roundToHundredth(regime.fog),
+      snow: roundToHundredth(this.snow),
       windX: this.windX,
       windZ: this.windZ,
-      temp: f(this.temp),
+      temp: roundToHundredth(this.temp),
     };
   }
 }

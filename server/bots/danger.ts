@@ -1,0 +1,113 @@
+// How bees react to hornets: answering an alarm, joining the ball of bees around the hornet, or fleeing into the hive.
+import { Mode } from '../../shared/actions.ts';
+import { BALL, Btn } from '../../shared/constants.ts';
+import { HIVE, Surf } from '../../shared/world.ts';
+import type { Ent } from '../ent.ts';
+import type { Brain } from './brain.ts';
+
+/** From how far away an alarm is answered (cm). */
+const ALARM_RADIUS = 130;
+const GUARD_ALARM_RADIUS = 420;
+/** Defenders do not follow a hornet further than this from the entrance (cm). */
+const PURSUIT_RADIUS = 620;
+/** Distance at which a bee can grab hold of the hornet (cm). */
+const CLING_DISTANCE = 3.4;
+
+/** Looks for an alarm or a hornet nearby and switches to defending or fleeing. */
+export function noticeDanger(brain: Brain) {
+  const { g: game, e: bee } = brain;
+  const { x, y, z } = bee.body;
+  const isGuard = brain.role === 'guard';
+  const alarm = game.combat.nearestAlarm(x, y, z, isGuard ? GUARD_ALARM_RADIUS : ALARM_RADIUS);
+  // about half of the other bees answer; which ones changes with every alarm
+  const isVolunteer = alarm !== null && (bee.id * 7 + Math.floor(alarm.t)) % 10 < 5 && bee.energy > 40;
+  if (alarm && (isGuard || isVolunteer) && bee.hp > 45 && bee.inside < 0.9 + (isGuard ? 1 : 0)) {
+    const hornet = nearestHornet(brain, alarm.x, alarm.y, alarm.z, 160);
+    if (hornet) {
+      brain.prey = hornet;
+      brain.state = 'defend';
+      brain.timer = 24;
+    }
+  } else if (bee.inside < 0.3 && !isGuard) {
+    const hornet = nearestHornet(brain, x, y, z, 26);
+    if (hornet && hornet.clingers.size < 3) {
+      brain.state = 'flee';
+      brain.timer = 6;
+    }
+  }
+}
+
+function nearestHornet(brain: Brain, x: number, y: number, z: number, radius: number): Ent | null {
+  let nearest: Ent | null = null;
+  let nearestSquared = radius * radius;
+  for (const other of brain.g.ents) {
+    if (!other.isHornet || !other.up || other.inside >= 0.5 + (brain.home ? 1 : 0)) continue;
+    const squared = other.dist2({ x, y, z });
+    if (squared < nearestSquared) {
+      nearestSquared = squared;
+      nearest = other;
+    }
+  }
+  return nearest;
+}
+
+/** Flies home at full speed. */
+export function flee(brain: Brain) {
+  const { e: bee } = brain;
+  const { body } = bee;
+  const hornet = nearestHornet(brain, body.x, body.y, body.z, 60);
+  if (brain.timer < 0 || bee.inside > 0.6 || !hornet) {
+    brain.state = 'start';
+    return;
+  }
+  if (body.mode === Mode.walk) {
+    brain.rise();
+    return;
+  }
+  const [x, y, z] = brain.g.world.gate(20);
+  brain.fly(x, y, z, 1);
+  bee.input.btn |= Btn.sprint;
+}
+
+/** Joins the ball: grabs hold of the hornet and shivers. */
+export function defend(brain: Brain) {
+  const { e: bee, prey: hornet } = brain;
+  const { body, input } = bee;
+  if (!hornet || !canDefendAgainst(brain, hornet)) {
+    brain.state = 'start';
+    brain.prey = null;
+    brain.timer = 0;
+    return;
+  }
+  if (body.mode === Mode.walk) {
+    if (hornet.dist2(body) < 9) input.btn = Btn.guard;
+    else if (brain.home && body.tag === Surf.comb) brain.leaveHive();
+    else brain.rise();
+    return;
+  }
+  if (brain.home && body.z < HIVE.z + 62) {
+    brain.leaveHive();
+    return;
+  }
+  const target = hornet.body;
+  const distance = brain.fly(
+    target.x + target.vx * 0.12,
+    target.y + target.vy * 0.12,
+    target.z + target.vz * 0.12,
+    1,
+    hornet.dist2(body) > 900,
+  );
+  input.btn = (distance > 9 ? Btn.sprint : 0) | (distance < CLING_DISTANCE ? Btn.guard : 0);
+  if (distance < CLING_DISTANCE) {
+    input.wx = (target.x - body.x) / distance;
+    input.wy = (target.y - body.y) / distance;
+    input.wz = (target.z - body.z) / distance;
+  }
+}
+
+function canDefendAgainst(brain: Brain, hornet: Ent): boolean {
+  if (hornet.gone || !hornet.up || brain.timer < 0 || brain.e.hp < 22) return false;
+  if (hornet.clingers.size >= BALL.max) return false;
+  const entrance = { x: HIVE.x, y: brain.g.world.hiveY, z: HIVE.z + 60 };
+  return hornet.dist2(entrance) <= PURSUIT_RADIUS * PURSUIT_RADIUS;
+}

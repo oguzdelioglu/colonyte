@@ -1,0 +1,317 @@
+// The mind of a bot: decides what matters most right now (danger, an injured player, hunger) and otherwise hands over
+// to the behaviour of its role. Roles: forager, nurse, cleaner, builder, guard, queen and hornet.
+import { Act, Mode } from '../../shared/actions.ts';
+import { Btn } from '../../shared/constants.ts';
+import { FLOWERS, HIVE, Surf } from '../../shared/world.ts';
+import type { Ent, Site } from '../ent.ts';
+import type { Game } from '../game.ts';
+import { giveFirstAid, visitNewborn } from './care.ts';
+import { defend, flee, noticeDanger } from './danger.ts';
+import { forage } from './forager.ts';
+import { guardEntrance } from './guard.ts';
+import { huntAsHornet, startChase } from './hornet.ts';
+import { eatFromComb, workIndoors } from './house.ts';
+import { laneX, Pilot } from './pilot.ts';
+import { ruleAsQueen } from './queen.ts';
+
+export type Role =
+  | 'forager'
+  | 'nurse'
+  | 'cleaner'
+  | 'builder'
+  | 'guard'
+  | 'queen'
+  | 'hornet'
+  /** on the way home: the player of this body has disconnected */
+  | 'homing'
+  /** for tests: stands still */
+  | 'idle';
+
+/** A bot that has not moved for this long frees itself (s). */
+const STUCK_SECONDS = 9;
+/** How long a bot tries to reach an injured player (s). */
+const RESCUE_SECONDS = 52;
+const DANCE_SECONDS = 24;
+
+export class Brain extends Pilot {
+  role: Role;
+  /** What the bot is doing; the possible values depend on the role. */
+  state = 'start';
+  /** Cell or flower the bot is working on, by its number; -1 = none. */
+  target = -1;
+  /** Time left for the current state (s); keeps counting below 0. */
+  timer = 0;
+  /** Flowers visited on this flight. */
+  visits = 0;
+  /** The only work the use key may choose for this bot. */
+  focus: { hint: number; cell: number } | null = null;
+  /** Whether the use key may choose other bees. */
+  social = false;
+  /** Feeding place learned from a dance or from a player. */
+  tip: Site | null = null;
+  /** The opponent being attacked. */
+  prey: Ent | null = null;
+  /** Newborn player: the bot goes there and feeds them. */
+  greet: Ent | null = null;
+  /** Injured player the bot is on the way to rescue. */
+  help: Ent | null = null;
+  /** Number of thoughts so far: the clock for things that happen every n-th thought. */
+  thoughts = 0;
+  /** Time without movement (s). */
+  stuckTime = 0;
+  /** Thoughts spent on the target cell without being able to work on it. */
+  arrivalTries = 0;
+  /** Hornet: time left of the turn away after biting a player (s). */
+  retreatTime = 0;
+  /** Hornet: place where it lies in wait, and the game time until which it stays there. */
+  lair = [0, 100, -400];
+  lairUntil = 0;
+  private helpDelay = 0;
+  private helpTimeLeft = 0;
+  private pauseLeft = 0;
+  private pausePartner: Ent | null = null;
+  private lastX = 0;
+  private lastY = 0;
+  private lastZ = 0;
+
+  constructor(g: Game, e: Ent, role: Role = 'forager') {
+    super(g, e);
+    this.role = role;
+    this.side = role === 'queen' ? 2 : g.rng.pick([1, 2, 2, 2, 3, 3, 3, 4]);
+  }
+
+  // ---- requests from the game ----
+  /** Turns to the bee it is dealing with and waits (while giving food). */
+  pause(sec: number, o: Ent) {
+    this.pauseLeft = sec;
+    this.pausePartner = o;
+  }
+
+  /** For a player whose duty is to follow a dance: tells about a good flower place it knows or picks. */
+  perform() {
+    const { g: game, e: bee } = this;
+    if (!bee.site) {
+      const { world, flora, rng } = game;
+      const goodFlowers = world.flowers.filter(
+        (flower) => world.open[flower.sp] && FLOWERS[flower.sp]!.nectar > 0 && flora.nectar[flower.id]! > 0.5,
+      );
+      if (!goodFlowers.length) return;
+      const flower = rng.pick(goodFlowers);
+      bee.site = { x: flower.x, z: flower.z, sp: flower.sp, q: 5 };
+    }
+    this.state = 'dance';
+    this.timer = DANCE_SECONDS;
+    this.focus = null;
+  }
+
+  /** Answers the call of an injured player. Not at once: real players nearby get the first chance. */
+  rescue(o: Ent) {
+    this.help = o;
+    this.helpTimeLeft = RESCUE_SECONDS;
+    this.helpDelay = this.g.rng.range(3, 8);
+  }
+
+  /** Hornet: goes after this bee; a player is told about it. */
+  hunt(o: Ent, sec: number) {
+    startChase(this, o, sec);
+  }
+
+  onHurt(by: Ent | null) {
+    if (!by?.isHornet || this.role === 'queen' || this.role === 'hornet') return;
+    if (this.role === 'guard' || this.g.rng.chance(0.25)) {
+      this.prey = by;
+      this.state = 'defend';
+    } else if (this.e.inside < 0.4) this.state = 'flee';
+    this.timer = 9;
+  }
+
+  // ---- thinking ----
+  /** One thought; dt is the time since the last one (s). */
+  think(dt: number) {
+    this.timer -= dt;
+    this.thoughts++;
+    if (this.isHelpless) {
+      this.actHelpless();
+      return;
+    }
+    if (this.pauseLeft > 0) {
+      this.keepPausing(dt);
+      return;
+    }
+    this.watchMovement(dt);
+    if (this.stuckTime > STUCK_SECONDS && this.role !== 'queen' && this.freeItself()) return;
+    if (this.actOutsideColonyLife(dt)) return;
+    if (this.greet) {
+      if (visitNewborn(this, this.greet)) return;
+      this.greet = null;
+    }
+    if (this.reactToDanger()) return;
+    if (this.answerCallForHelp(dt)) return;
+    if (this.role === 'homing') {
+      if (this.landOnComb(this.side, this.g.world.hiveY + 4, HIVE.z)) this.stop();
+      return;
+    }
+    if (this.satisfyHunger()) return;
+    this.doRoleWork(dt);
+  }
+
+  /** Dead, injured, clinging to a hornet, held or still in the cell. */
+  private get isHelpless() {
+    const { mode } = this.e.body;
+    return mode === Mode.dead || mode === Mode.down || mode === Mode.cling || mode === Mode.held || mode === Mode.cell;
+  }
+
+  private actHelpless() {
+    const { e: bee } = this;
+    const { body, input, cling: hornet } = bee;
+    this.stop();
+    if (body.mode === Mode.cell) input.btn = Btn.use;
+    if (body.mode !== Mode.cling || !hornet) return;
+    const shouldLetGo =
+      !hornet.up || hornet.gone || bee.energy < 14 || hornet.dist2({ x: HIVE.x, y: body.y, z: HIVE.z }) > 640 * 640;
+    if (shouldLetGo) input.btn = Btn.up;
+  }
+
+  private keepPausing(dt: number) {
+    const { e: bee, pausePartner: partner } = this;
+    this.pauseLeft -= dt;
+    this.stop();
+    if (partner && bee.body.mode === Mode.walk) this.faceBee(partner, dt);
+    if (this.pauseLeft <= 0 && bee.act === Act.feed) bee.setAct(Act.none);
+  }
+
+  /** Comes closer step by step, then only turns the head so that the two bodies do not overlap. */
+  private faceBee(partner: Ent, dt: number) {
+    const { body, input } = this.e;
+    const x = partner.body.x - body.x;
+    const y = partner.body.y - body.y;
+    const z = partner.body.z - body.z;
+    const distance = Math.hypot(x, y, z) || 1;
+    if (distance > 1.3) {
+      input.wx = (x / distance) * 0.16;
+      input.wy = (y / distance) * 0.16;
+      input.wz = (z / distance) * 0.16;
+    } else if (distance > 0.2) {
+      const turn = Math.min(1, dt * 9);
+      body.hx += (x / distance - body.hx) * turn;
+      body.hy += (y / distance - body.hy) * turn;
+      body.hz += (z / distance - body.hz) * turn;
+    }
+  }
+
+  private watchMovement(dt: number) {
+    const { e: bee } = this;
+    const { x, y, z } = bee.body;
+    const moved = Math.abs(x - this.lastX) + Math.abs(y - this.lastY) + Math.abs(z - this.lastZ);
+    this.stuckTime = moved > 0.25 || bee.hint || bee.act ? 0 : this.stuckTime + dt;
+    if (moved > 0.25) {
+      this.lastX = x;
+      this.lastY = y;
+      this.lastZ = z;
+    }
+  }
+
+  /** Way out for a bot that no longer gets ahead. True if this thought is used up. */
+  private freeItself(): boolean {
+    const { body } = this.e;
+    this.stuckTime = 0;
+    this.target = -1;
+    this.focus = null;
+    if (body.mode === Mode.walk) {
+      this.rise();
+      return true;
+    }
+    if (this.home) {
+      body.x = laneX(this.side);
+      body.y = this.g.world.hiveY;
+      body.z = HIVE.z + 25;
+      body.vx = 0;
+      body.vy = 0;
+      body.vz = 0;
+    } else this.state = 'start';
+    return false;
+  }
+
+  /** Bots without a part in the life of the colony. */
+  private actOutsideColonyLife(dt: number): boolean {
+    if (this.role === 'idle') {
+      this.stop();
+      return true;
+    }
+    if (this.role === 'homing' && this.e.isHornet) {
+      if (this.state !== 'nest') this.state = 'home';
+      huntAsHornet(this, dt);
+      return true;
+    }
+    if (this.role === 'hornet') {
+      huntAsHornet(this, dt);
+      return true;
+    }
+    if (this.role === 'queen') {
+      ruleAsQueen(this, dt);
+      return true;
+    }
+    return false;
+  }
+
+  private reactToDanger(): boolean {
+    if (this.state !== 'defend' && this.state !== 'flee' && this.thoughts % 4 === 0) noticeDanger(this);
+    if (this.state === 'defend') {
+      defend(this);
+      return true;
+    }
+    if (this.state === 'flee') {
+      flee(this);
+      return true;
+    }
+    return false;
+  }
+
+  private answerCallForHelp(dt: number): boolean {
+    const { e: bee, help: patient } = this;
+    if (!patient) return false;
+    this.helpDelay -= dt;
+    if (this.helpDelay > 0) return false;
+    this.helpTimeLeft -= dt;
+    if (!this.social) {
+      this.social = true;
+      this.focus = null;
+      if (bee.act === Act.sleep || bee.act === Act.fan) bee.setAct(Act.none);
+    }
+    if (this.helpTimeLeft > 0 && giveFirstAid(this, patient)) return true;
+    this.help = null;
+    this.social = false;
+    this.state = 'start';
+    this.focus = null;
+    this.target = -1;
+    return false;
+  }
+
+  private satisfyHunger(): boolean {
+    const { e: bee } = this;
+    const { body } = bee;
+    const isOnComb = body.tag === Surf.comb;
+    if (bee.energy < 34 && this.state !== 'eat' && this.home && body.mode === Mode.walk && isOnComb) {
+      this.state = 'eat';
+      this.timer = 25;
+      this.focus = null;
+    }
+    if (this.state !== 'eat') return false;
+    eatFromComb(this);
+    if (bee.energy > 92 || this.timer < 0 || !isOnComb) {
+      this.state = 'start';
+      this.focus = null;
+    }
+    return true;
+  }
+
+  private doRoleWork(dt: number) {
+    const { sky } = this.g;
+    const { season } = sky.cal;
+    const isWinter = season >= 2.96 || season < 0.03;
+    const isBadWeather = sky.night > 0.7 || sky.rain > 0.3 || sky.temp < 11 || isWinter;
+    if (this.role === 'forager') forage(this, dt, isBadWeather);
+    else if (this.role === 'guard') guardEntrance(this, isBadWeather);
+    else workIndoors(this, isWinter);
+  }
+}

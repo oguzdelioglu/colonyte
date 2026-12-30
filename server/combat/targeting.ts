@@ -1,0 +1,77 @@
+// Who an attack hits: the nearest suitable target in front of the attacker.
+import { Mode } from '../../shared/actions.ts';
+import { Kind, MOVE } from '../../shared/constants.ts';
+import type { Ent } from '../ent.ts';
+import type { Game } from '../game.ts';
+
+/** Extra reach for the attacks of players: makes up for fingers and network delay (cm). */
+export const HAND = 0.9;
+/** Smallest cosine between the view and the direction to the target; players get a wider angle than bots. */
+const PLAYER_CONE = -0.4;
+const BOT_CONE = -0.1;
+/** Targets nearer than this are hit whatever the angle (cm). */
+const TOUCHING_DISTANCE = 1.2;
+/** How far behind the server a client shows the others, without the network delay (ms). */
+const DISPLAY_DELAY_MS = 105;
+const TICK_MS = 33.3;
+const MAX_REWIND_TICKS = 8;
+
+/** What a bee can sting. Hornets attack every animal of the wild. Caterpillars are no business of the bees. */
+const STINGABLE = new Set<number>([
+  Kind.hornet,
+  Kind.spider,
+  Kind.crab,
+  Kind.mantis,
+  Kind.dragonfly,
+  Kind.lizard,
+  Kind.moth,
+  Kind.ant,
+]);
+
+export const isStingable = (other: Ent) => STINGABLE.has(other.kind) && other.up;
+
+export const isHornetTarget = (other: Ent) =>
+  other.up && (other.isBee || other.kind === Kind.queen || other.kind > Kind.bird);
+
+/** An opponent in front of the player whom an attack would reach. A hornet can always bite the bees on its back. */
+export function findOpponent(game: Game, attacker: Ent): Ent | null {
+  if (!attacker.isHornet) return findTarget(game, attacker, 2.9, isStingable);
+  return attacker.clingers.size ? attacker : findTarget(game, attacker, 3, isHornetTarget);
+}
+
+/** The nearest suitable target in front. For players the others are rewound to the moment the client was showing. */
+export function findTarget(game: Game, attacker: Ent, reach: number, isSuitable: (other: Ent) => boolean): Ent | null {
+  const { client, body } = attacker;
+  const cone = client ? PLAYER_CONE : BOT_CONE;
+  const fullReach = client ? reach + HAND : reach;
+  const rewind = client ? Math.min(MAX_REWIND_TICKS, Math.round((client.rtt / 2 + DISPLAY_DELAY_MS) / TICK_MS)) : 0;
+  let nearest: Ent | null = null;
+  let nearestDistance = 1e9;
+  for (const other of game.ents) {
+    if (other === attacker || !isSuitable(other)) continue;
+    // the animals of the wild are larger: their body counts too
+    const reachToOther = other.kind > Kind.bird ? fullReach + MOVE[other.kind]!.stand * 1.3 : fullReach;
+    const past = rewind ? other.at(game.tick - rewind, game.tick) : null;
+    const x = (past ? past[0] : other.body.x) - body.x;
+    const y = (past ? past[1] : other.body.y) - body.y;
+    const z = (past ? past[2] : other.body.z) - body.z;
+    const distance = Math.sqrt(x * x + y * y + z * z);
+    if (distance > reachToOther) continue;
+    if (distance > TOUCHING_DISTANCE && alongView(attacker, x, y, z) / distance < cone) continue;
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearest = other;
+    }
+  }
+  return nearest;
+}
+
+/** Length of the vector along the view: where the player looks in flight, where the body points on foot. */
+function alongView({ body, input }: Ent, x: number, y: number, z: number): number {
+  if (body.mode !== Mode.fly) return x * body.hx + y * body.hy + z * body.hz;
+  const horizontal = Math.cos(input.pitch);
+  const viewX = -Math.sin(input.yaw) * horizontal;
+  const viewY = Math.sin(input.pitch);
+  const viewZ = -Math.cos(input.yaw) * horizontal;
+  return x * viewX + y * viewY + z * viewZ;
+}
