@@ -8,7 +8,7 @@ import { calendar } from '../shared/seasons.ts';
 const SERVER_PORT = 20000 + (process.pid % 20000);
 const VITE_PORT = 40000 + (process.pid % 20000);
 /** The server prints this word when it accepts connections. */
-const READY_WORD = 'hazır';
+const READY_WORD = 'server ready';
 /** How long the server may take to save and exit. */
 const EXIT_TIMEOUT_MS = 2500;
 /** More days than a year has. */

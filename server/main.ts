@@ -122,8 +122,8 @@ function listen(port: number, isMainPort: boolean) {
     // the game still runs when only a side port is taken
     if (isMainPort) process.exit(1);
   });
-  // scripts/stage.ts and tests/e2e/update.ts wait for the word "hazır" in this line
-  server.listen(port, HOST, () => console.log(`COLONYTE sunucusu hazır: ${HOST}:${port}`));
+  // scripts/stage.ts and tests/e2e/update.ts wait for the words "server ready" in this line
+  server.listen(port, HOST, () => console.log(`COLONYTE server ready: ${HOST}:${port}`));
   return server;
 }
 

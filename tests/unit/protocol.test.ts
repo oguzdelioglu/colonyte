@@ -221,3 +221,11 @@ test('appearance, normals and run-length coding', () => {
   assert.deepEqual(unrle(packed, cells.length), cells);
   assert.ok(packed.length < 300);
 });
+
+test('a text that is too long is cut between characters', () => {
+  const longName = `a${'ü'.repeat(40)}`;
+  const message = new Writer().str(longName).u8(7).done();
+  const reader = new Reader(message);
+  assert.equal(reader.str(), `a${'ü'.repeat(29)}`);
+  assert.equal(reader.u8(), 7);
+});

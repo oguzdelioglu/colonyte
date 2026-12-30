@@ -176,9 +176,9 @@ async function recordCanvas(milliseconds: number): Promise<string> {
 }
 
 /** Opens the game and sets the scene of a cut. */
-async function openCut(browser: Browser, url: string, cut: Cut, errors: string[]) {
+async function openCut(browser: Browser, url: string, cut: Cut) {
   const page = await (await browser.newContext({ viewport: CLIP_SIZE, locale: 'en-US' })).newPage();
-  errors.push(...collectErrors(page));
+  const errors = collectErrors(page);
   await page.goto(`${url}/?auto=Mira&manual&q=high`);
   await page.waitForFunction('window.ready===true&&game.joined&&game.net.self', undefined, { timeout: 40000 });
   const { evaluate, command, teleport } = director(page);
@@ -194,7 +194,7 @@ async function openCut(browser: Browser, url: string, cut: Cut, errors: string[]
   await evaluate(`film.startedAt=performance.now();film.view=${cut.view}`);
   for (const key of cut.keys ?? []) await page.keyboard.down(key);
   await page.waitForTimeout(cut.settleMs);
-  return { page, cut };
+  return { page, cut, errors };
 }
 
 /** Splits a video into single pictures and returns their paths. */
@@ -211,8 +211,7 @@ function extractFrames(name: string): string[] {
 
 async function makeClip(browser: Browser) {
   const game = await stage({ TIME_OFFSET: String(offsetFor(SEASON, TIME_OF_DAY)) });
-  const errors: string[] = [];
-  const scenes = await Promise.all(CUTS.map((cut) => openCut(browser, game.url, cut, errors)));
+  const scenes = await Promise.all(CUTS.map((cut) => openCut(browser, game.url, cut)));
   // One at a time: pages that draw at the same time would make each other drop frames.
   for (const { page } of scenes) await page.evaluate('film.running=false');
   const frames: string[] = [];
@@ -230,6 +229,7 @@ async function makeClip(browser: Browser) {
   runTool('img2webp', [...options, ...frames, '-o', `${OUTPUT}/play.webp`]);
   console.log('frames', frames.length);
   await game.close();
+  const errors = scenes.flatMap((scene) => scene.errors);
   if (errors.length) console.log('console:', errors.slice(0, 3));
 }
 

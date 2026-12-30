@@ -3,8 +3,6 @@ import { AUTUMN_S, DAY_S, SPRING_S, SUMMER_S, WINTER_S, YEAR_S } from './constan
 import { clamp, smooth } from './rng.ts';
 
 export const Season = { spring: 0, summer: 1, autumn: 2, winter: 3 } as const;
-export const SEASON_TR = ['İlkbahar', 'Yaz', 'Sonbahar', 'Kış'];
-export const SEASON_EN = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
 export interface Calendar {
   /** Time of day: 0 is midnight, 0.5 is noon. */

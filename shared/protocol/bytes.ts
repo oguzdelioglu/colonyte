@@ -63,11 +63,12 @@ export class Writer {
     this.n += 4;
     return this;
   }
-  /** Text as UTF-8 after one byte for its length. Longer texts are cut off. */
+  /** Text as UTF-8 after one byte for its length. Longer texts are cut off after a whole character. */
   str(text: string) {
-    const encoded = new TextEncoder().encode(text).subarray(0, MAX_TEXT_BYTES);
-    this.u8(encoded.length);
-    return this.bytes(encoded);
+    const encoded = new Uint8Array(MAX_TEXT_BYTES);
+    const { written } = new TextEncoder().encodeInto(text, encoded);
+    this.u8(written);
+    return this.bytes(encoded.subarray(0, written));
   }
   bytes(data: Uint8Array) {
     this.reserve(data.length);

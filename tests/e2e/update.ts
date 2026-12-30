@@ -13,9 +13,9 @@ import { limitTime, Report } from './lib/report.ts';
 import { joinFromMenu, leaveCell, openPage } from './lib/test-game.ts';
 
 // Words that scripts/play.ts and the server print.
-const READY_WORD = 'hazır';
-const RELEASE_PATTERN = /sürüm (r-\d+)/;
-const PLAYED_RELEASE = 'oynanan sürüm';
+const READY_WORD = 'server ready';
+const RELEASE_PATTERN = /version (r-\d+)/;
+const PLAYED_RELEASE = 'version in play';
 
 const POLLING_MS = 50;
 /** Farthest the bee may be from its old place after an update, in cm. */

@@ -8,8 +8,8 @@ import { exitAfter } from './timeout.ts';
 /** Size of the picture for shared links, as the social networks expect it. */
 const SHARE_SIZE = { width: 1200, height: 630 };
 /** Texts of that picture. */
-const SHARE_TITLE = 'Bir arının ömrünü yaşa';
-const SHARE_SUBTITLE = 'Tarayıcıda, arkadaşlarınla. Üyelik yok.';
+const SHARE_TITLE = 'Live the life of a bee';
+const SHARE_SUBTITLE = 'In your browser, with your friends. No sign-up.';
 
 interface Drawing {
   title: string;

@@ -113,7 +113,7 @@ function activate(name: string) {
 }
 
 /** tests/e2e/update.ts waits for this line. */
-const printCurrentVersion = () => console.log('oynanan sürüm:', currentVersion());
+const printCurrentVersion = () => console.log('version in play:', currentVersion());
 
 // ---- running the server ----
 
@@ -147,7 +147,7 @@ function printAddresses() {
     return `  ${network}  http://${ip}:${MAIN_PORT}`;
   });
   // tests/e2e/update.ts reads the version from this line.
-  console.log(`sürüm ${runningVersion}\n${lines.join('\n')}`);
+  console.log(`version ${runningVersion}\n${lines.join('\n')}`);
 }
 
 async function startServer() {
@@ -197,7 +197,9 @@ async function serve() {
 // ---- command line ----
 
 const command = process.argv[2] ?? '';
-if (command === 'pack') {
+if (command === '') {
+  await serve();
+} else if (command === 'pack') {
   // deploy/deploy.ts reads the directory from the last line.
   console.log(resolve(PLAY_DIR, await makeVersion()));
 } else if (command === 'use') {
@@ -207,6 +209,7 @@ if (command === 'pack') {
   activate(await makeVersion());
   printCurrentVersion();
 } else {
-  await serve();
+  console.log(`unknown command: ${command}`);
+  process.exit(1);
 }
 if (command) process.exit(0);
