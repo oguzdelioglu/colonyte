@@ -344,6 +344,9 @@ export const tr: GuideMessages = {
     friend: 'Arkadaşımla nasıl oynarım?',
     friendAnswer:
       '“Parti ve arkadaşlar” penceresini aç (Y tuşu ya da mola ekranı). Bağlantıyı gönder: bağlantıyla gelen, komşu hücrende doğar ve hemen partine girer. O sırada çayırda olan oyuncular listede görünür, oradan da çağırabilirsin. Aynı taraftan altı kişiye kadar parti kurulur. Üyeler birbirini her yerde görür: ekranda adı, canı ve uzaklığıyla, ayrıca pusulada ve haritada.',
+    block: 'Nasıl arkadaş eklerim, davetleri nasıl durdururum?',
+    blockAnswer:
+      'Aynı pencerede, ismin yanındaki artılı kişi simgesine bas. Karşı taraf kabul edince ikiniz de birbirinizi arkadaş listesinde görür, arkadaşın oyuna girince haber alırsın. Seni partiye herkes, yalnız arkadaşların ya da hiç kimse çağırabilir; bunu sen seçersin. Engellediğin oyuncu seni çağıramaz, arkadaşlık da isteyemez; engellendiği ona söylenmez.',
     players: 'Kaç kişi oynayabilir?',
     playersAnswer:
       'Aynı anda en çok {n} kişi. Çayır oyuncularla birlikte büyür: her yeni gelen iki tarafta da yeni yer açar, yani bir arkadaşa hep yer vardır. Boşlukları botlar doldurur, dünyada en az {bees} arı bulunur.',

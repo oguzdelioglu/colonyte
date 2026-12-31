@@ -1,5 +1,6 @@
 // Position and rotation of the whole body: the state of the game plus hovering, steps, waggling and trembling.
 import { Mode } from '../../../../shared/actions.ts';
+import type { Frame } from '../../../../shared/carrying.ts';
 import { type Quat, qBasis, qEuler, qMul, qRot, smooth, TAU } from '../../engine/math.ts';
 import { hoverRoot } from '../hover.ts';
 import { Ch } from './channels.ts';
@@ -28,6 +29,9 @@ export class RootPose {
   stepping = 0;
   /** current swing of the waggle dance */
   waggleSwing = 0;
+  /** rotation of the posture without the heading, and the shift by hovering and steps, in the directions of the body */
+  private tilt: Quat = [0, 0, 0, 1];
+  private readonly shift: [number, number, number] = [0, 0, 0];
 
   /** gait: position in the cycle of the steps, 0..1. Then the camera position. */
   update(m: Moment, p: Posture, c: Float32Array, gait: number, cameraX: number, cameraY: number, cameraZ: number) {
@@ -58,8 +62,12 @@ export class RootPose {
     const shiftZ = hover * loop[2] + c[Ch.side]! + waggleSwing * 0.07 + stepping * 0.03 * Math.sin(stepPhase);
 
     const heading = qBasis(-fx, -fy, -fz, ux, uy, uz, motion.leftX, motion.leftY, motion.leftZ);
-    this.rotation = qMul(heading, qEuler(roll, yaw + stepping * 0.05 * Math.sin(stepPhase + 0.6), pitch));
-    const shift = qRot(heading, shiftX * plan.scale, shiftY * plan.scale, shiftZ * plan.scale);
+    this.tilt = qEuler(roll, yaw + stepping * 0.05 * Math.sin(stepPhase + 0.6), pitch);
+    this.rotation = qMul(heading, this.tilt);
+    this.shift[0] = shiftX * plan.scale;
+    this.shift[1] = shiftY * plan.scale;
+    this.shift[2] = shiftZ * plan.scale;
+    const shift = qRot(heading, ...this.shift);
     this.x = input.x + input.sx + shift[0]!;
     this.y = input.y + input.sy + shift[1]!;
     this.z = input.z + input.sz + shift[2]!;
@@ -69,6 +77,20 @@ export class RootPose {
     this.stepping = stepping;
     this.waggleSwing = waggleSwing;
     this.writeMatrix(this.x - cameraX, this.y - cameraY, this.z - cameraZ);
+  }
+
+  /** Turns the place and direction of the animal into those of the drawn body, which leans and sways. */
+  lean(frame: Frame) {
+    const { nx, ny, nz, hx, hy, hz } = frame;
+    // left = up × forward
+    const heading = qBasis(-hx, -hy, -hz, nx, ny, nz, ny * hz - nz * hy, nz * hx - nx * hz, nx * hy - ny * hx);
+    const [x, y, z] = qRot(heading, ...this.shift) as [number, number, number];
+    frame.x += x;
+    frame.y += y;
+    frame.z += z;
+    const rotation = qMul(heading, this.tilt);
+    [frame.hx, frame.hy, frame.hz] = qRot(rotation, -1, 0, 0) as [number, number, number];
+    [frame.nx, frame.ny, frame.nz] = qRot(rotation, 0, 1, 0) as [number, number, number];
   }
 
   private writeMatrix(x: number, y: number, z: number) {

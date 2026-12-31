@@ -52,6 +52,12 @@ const SHAPES: Readonly<Record<string, Shape>> = {
     id: optional(whole(0, MAX_ID)),
     n: optional(whole(0, 99)),
   },
+  friends: {
+    do: oneOf('add', 'accept', 'remove', 'block', 'unblock', 'inviters'),
+    id: optional(whole(0, MAX_ID)),
+    key: optional(text(20)),
+    who: optional(oneOf('all', 'friends', 'none')),
+  },
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

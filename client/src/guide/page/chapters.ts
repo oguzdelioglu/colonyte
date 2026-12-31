@@ -339,6 +339,7 @@ function questions({ g }: Text): string {
   const answers = [
     [g('questions.account'), g('questions.accountAnswer')],
     [g('questions.friend'), g('questions.friendAnswer')],
+    [g('questions.block'), g('questions.blockAnswer')],
     [g('questions.players'), g('questions.playersAnswer', { n: MAX_PLAYERS, bees: MIN_BEES })],
     [
       g('questions.away'),

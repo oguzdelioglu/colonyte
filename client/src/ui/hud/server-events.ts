@@ -1,4 +1,5 @@
 // Turns the messages of the server into announcements, short notices and changes of the HUD.
+import type { PartyNews } from '../../../../shared/party.ts';
 import { FLOWERS } from '../../../../shared/world.ts';
 import { KIND_OF } from '../../game/threat.ts';
 import { distance, eventText, flowerName, jobName, type MessageKey, t } from '../../i18n/index.ts';
@@ -299,13 +300,17 @@ function listenToOtherBees(listen: Listen, { game, toasts, cue }: HudContext) {
   });
 }
 
+/** News that are a small feast. */
+const GOOD_NEWS: ReadonlySet<PartyNews> = new Set(['joined', 'youJoined', 'friends', 'friendHere']);
+
 function listenToParty(listen: Listen, { toasts, cue }: HudContext) {
   listen('partynews', ({ k, by }) => {
-    const isWelcome = k === 'joined' || k === 'youJoined';
+    const isWelcome = GOOD_NEWS.has(k);
     toasts.show(partyNewsText(k, by), 'friend', { tone: isWelcome ? 'good' : '', key: 'party' });
     cue(isWelcome ? 'level' : 'soft');
   });
   listen('invited', () => cue('offer'));
+  listen('friendask', () => cue('offer'));
 }
 
 function listenToDances(listen: Listen, context: HudContext) {

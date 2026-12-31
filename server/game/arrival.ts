@@ -83,6 +83,7 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   game.save(entity);
   if (entity.isBee) fillPopulation(game);
   sendWelcome(game, client, entity, token, profile);
+  game.friends.welcome(entity);
   game.parties.welcome(entity, typeof message.with === 'string' ? message.with : '');
 }
 
@@ -192,8 +193,9 @@ function beginLife(game: Game, entity: Entity, { meta }: Profile, friendCode: st
 // ---- first messages ----
 
 function sendWelcome(game: Game, client: Client, entity: Entity, token: string, { meta }: Profile) {
-  // the page starts without a party
+  // the page starts without a party and without friends
   game.parties.forget(client);
+  game.friends.forget(client);
   client.raw({
     t: 'welcome',
     id: entity.id,

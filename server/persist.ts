@@ -4,8 +4,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { Inviters } from '../shared/friends.ts';
 import type { Period, Standing } from '../shared/ranking.ts';
 import type { SavedLife } from './entity.ts';
+import type { StoredFriend } from './game/friends.ts';
 import { pointsOf, type Tallies, talliesOf, tallyFromLives } from './ranking.ts';
 
 /** Without the characters that are easily mistaken for one another (0 and O, 1, I and L). */
@@ -67,6 +69,11 @@ interface ProfileMeta {
   tally?: Tallies;
   /** the party of the player and when it was last seen in it, ms since 1970 (see game/party.ts) */
   party?: { id: string; kind: number; at: number } | null;
+  /** names the player in the lists of others (see game/friends.ts) */
+  key?: string;
+  friends?: StoredFriend[];
+  /** who can invite the player to a party; without a choice everyone can */
+  inviters?: Inviters;
   /** where the player was when the server restarted */
   at?: { t: number; kind: number; body: Record<string, number> } | null;
 }

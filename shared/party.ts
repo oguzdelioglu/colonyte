@@ -21,7 +21,14 @@ export type PartyNews =
   | 'full'
   | 'busy'
   | 'wait'
-  | 'gone';
+  | 'gone'
+  /** The other one takes no invitations, from nobody or not from the player. */
+  | 'closed'
+  | 'friendAsked'
+  | 'friends'
+  | 'friendHere'
+  | 'friendsFull'
+  | 'blocked';
 
 export interface PartyMember {
   /** Number within the party. It stays the same when the player reconnects or begins a new life. */

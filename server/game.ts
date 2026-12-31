@@ -22,6 +22,7 @@ import { emerge, type NursingBond, rememberNurse } from './game/birth.ts';
 import { die, fall, letGo, revive } from './game/casualties.ts';
 import { leave, save, saveAll } from './game/departure.ts';
 import { EntityStep } from './game/entity-step.ts';
+import { Friends } from './game/friends.ts';
 import { crownedBeings } from './game/league.ts';
 import { makeLifeCard } from './game/life-card.ts';
 import { handleMessage } from './game/messages.ts';
@@ -122,6 +123,7 @@ export class Game {
   events: Events;
   robbers: Robbers;
   parties: Parties;
+  friends: Friends;
   /** Limits for each address. Null in simulations and unit tests. */
   guard: Guard | null;
   /** the nest of the hornets */
@@ -155,6 +157,7 @@ export class Game {
     this.events = new Events(this);
     this.robbers = new Robbers(this, options.hornets ?? true);
     this.parties = new Parties(this);
+    this.friends = new Friends(this);
     this.guard = options.guard ?? null;
     this.entityStep = new EntityStep(this);
     this.loadWorld();
@@ -404,6 +407,8 @@ export class Game {
     fillPopulation(this);
     reviewAttendance(this);
     this.parties.tidy();
+    this.friends.step();
+    this.friends.tidy();
     for (const { entity } of this.clients) {
       if (!entity) continue;
       entity.sendSummary();

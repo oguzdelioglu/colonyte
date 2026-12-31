@@ -68,6 +68,9 @@ export interface SelfState {
   meter: number;
   /** Bees that cling to a hornet. */
   clingers: number;
+  /** Who carries the player: the hornet it clings to, or the holder. 0: nobody. And its place on the hornet. */
+  carrier: number;
+  seat: number;
 }
 
 /** Bits of `SelfState.flags`. */
@@ -141,6 +144,8 @@ const SELF_FIELDS: readonly (readonly [keyof SelfState, FieldType, number])[] = 
   ['mustRelease', 'u8', 1],
   ['meter', 'u8', 250],
   ['clingers', 'u8', 1],
+  ['carrier', 'u16', 1],
+  ['seat', 'u8', 1],
 ];
 /** Smallest and largest value of the whole-number types. */
 const LIMITS = { u8: [0, 255], i8: [-128, 127], u16: [0, 65535] } as const;

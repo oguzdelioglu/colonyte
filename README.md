@@ -19,6 +19,7 @@ There is nothing to install and no account. Type a name and you are in the hive.
 - **Work for one colony.** Nectar, pollen, brood, comb and temperature are shared by everyone. Winter comes every four hours and the stored honey decides how the colony gets through it.
 - **Talk like bees.** There is no text chat. Dance on the comb and the bees behind you learn the direction and distance of your flowers.
 - **Form a party.** Up to six players of one side see each other everywhere, on the screen, on the compass and on the map. Invite players nearby or send a friend the link.
+- **Keep your friends.** Add the players you like and see when they are in the game. You choose who may invite you, and you can block a player.
 - **Hunt and be hunted.** Mantises wait in the lavender, frogs on the pond, lizards on the poppy slope. Dodge at the right moment and strike back.
 - **Beat the hornet together.** One bee cannot. Eight bees that cling to it and shiver can: the ball passes 44 °C and the hornet dies.
 - **Or be the hornet.** Every few players open one more place for a hornet, and bots keep seven bees for each of them.

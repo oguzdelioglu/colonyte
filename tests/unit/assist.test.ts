@@ -29,7 +29,7 @@ const world = new World();
 function flyingBee(speed: number, [windX, windZ]: readonly [number, number]) {
   const body = newBody(Kind.bee);
   const env: MoveEnv = { world, speed, windX, windZ, canFly: true, dash: 0 };
-  const input = { buttons: 0, yaw: 0, pitch: 0 };
+  const input = { buttons: 0, yaw: 0, pitch: 0, secondsSinceLook: 1 };
   const game = {
     world,
     input,
@@ -52,27 +52,43 @@ const eachCase = (check: (load: number, wind: readonly [number, number], label: 
   for (const load of LOADS) for (const wind of WINDS) check(load, wind, `load ${load}, wind ${wind}`);
 };
 
-test('attack: the bee gets into reach of an enemy that drifts with the wind, and stays there', () => {
-  eachCase((load, wind, label) => {
-    const { body, input, game, assist, tick } = flyingBee(load, wind);
-    Object.assign(body, { x: -300, y: 63, z: 300 });
-    const foe = { id: 7, kind: 'hornet', x: -295, y: 66, z: 276, distance: 0 } as Threat;
-    const [vx, vz] = wind;
-    Object.assign(game, { seen: () => ({ vx, vy: 0, vz }) });
-    assist.foe = foe;
-    input.buttons = Button.attack;
-    let farthest = 0;
-    for (let i = 0; i < 180; i++) {
-      foe.x += vx * DT;
-      foe.z += vz * DT;
-      foe.distance = Math.hypot(foe.x - body.x, foe.y - body.y, foe.z - body.z);
-      tick();
-      const onServer = Math.hypot(foe.x + vx * VIEW_DELAY - body.x, foe.y - body.y, foe.z + vz * VIEW_DELAY - body.z);
-      if (i >= 90) farthest = Math.max(farthest, onServer);
-    }
-    assert.ok(farthest < STING_REACH, `${label}: ${farthest.toFixed(1)} cm away`);
+/** The server lets a player hit what is in this cone around the view (smallest cosine). */
+const CONE = -0.4;
+
+for (const [name, start] of [
+  ['from afar', { x: -300, y: 63, z: 300 }],
+  ['after flying past it', { x: -295, y: 66, z: 274 }],
+] as const)
+  test(`attack ${name}: the bee gets into reach of an enemy that drifts with the wind, and keeps it in front`, () => {
+    eachCase((load, wind, label) => {
+      const { body, input, game, assist, tick } = flyingBee(load, wind);
+      Object.assign(body, start);
+      const foe = { id: 7, kind: 'hornet', x: -295, y: 66, z: 276, distance: 0 } as Threat;
+      const [vx, vz] = wind;
+      Object.assign(game, { seen: () => ({ vx, vy: 0, vz }) });
+      assist.foe = foe;
+      input.buttons = Button.attack;
+      let farthest = 0;
+      let smallestCosine = 1;
+      for (let i = 0; i < 180; i++) {
+        foe.x += vx * DT;
+        foe.z += vz * DT;
+        foe.distance = Math.hypot(foe.x - body.x, foe.y - body.y, foe.z - body.z);
+        tick();
+        const [x, y, z] = [foe.x + vx * VIEW_DELAY - body.x, foe.y - body.y, foe.z + vz * VIEW_DELAY - body.z];
+        const onServer = Math.hypot(x, y, z);
+        if (i < 90) continue;
+        farthest = Math.max(farthest, onServer);
+        const along = -Math.sin(input.yaw) * x - Math.cos(input.yaw) * z;
+        smallestCosine = Math.min(
+          smallestCosine,
+          (along * Math.cos(input.pitch) + y * Math.sin(input.pitch)) / onServer,
+        );
+      }
+      assert.ok(farthest < STING_REACH, `${label}: ${farthest.toFixed(1)} cm away`);
+      assert.ok(smallestCosine > CONE, `${label}: cosine ${smallestCosine.toFixed(2)}`);
+    });
   });
-});
 
 test('landing: the bee lands on the chosen flower in any wind', () => {
   const flower = world.flowers.find(({ x, y, z }) => y - world.height(x, z) > 14 && Math.hypot(x, z) < 900);

@@ -1,7 +1,7 @@
 // A single living being on the server: a player, a bot, the queen or a predator.
 
 import { Mode } from '../shared/actions.ts';
-import { DASH, JOB_AGE, type Job, Kind, LIFE_DAYS, ROBBER } from '../shared/constants.ts';
+import { DASH, DT, JOB_AGE, type Job, Kind, LIFE_DAYS, ROBBER } from '../shared/constants.ts';
 import { type Body, newBody } from '../shared/move.ts';
 import {
   EntFlag,
@@ -41,6 +41,10 @@ export const neutral = (): NetInput => ({ seq: 0, wx: 0, wy: 0, wz: 0, yaw: 0, p
 
 /** Number of past ticks whose positions are kept. */
 export const HISTORY_TICKS = 32;
+
+/** How fast the usual delay of a player follows the current one, per tick, and the largest correction (ticks). */
+const OWED_SHARE = 0.05;
+const MAX_OWED = 3;
 
 /** Fields that are stored with the life of a player. */
 const SAVED_FIELDS = [
@@ -122,6 +126,9 @@ export class Entity {
   ack = 0;
   /** input steps the player may still take, which prevents speed cheats */
   budget = 4;
+  /** Ticks without input minus surplus inputs: the inputs of a player do not arrive evenly. And its usual value. */
+  private owed = 0;
+  private usuallyOwed = 0;
   /** seconds without input */
   idle = 0;
 
@@ -197,7 +204,8 @@ export class Entity {
   hunted = -1e9;
   heldSeconds = 0;
   clingSeconds = 0;
-  clingOffset: number[] = [0, 0, 0];
+  /** its place on the hornet it clings to */
+  seat = 0;
 
   // ---- dash, counter strike, perks ----
   /** cooldown of the dash; 0: cannot dash now */
@@ -286,6 +294,8 @@ export class Entity {
       mode: 0,
       act: 0,
       actAge: 0,
+      carrier: 0,
+      seat: 0,
       o0: 0,
       o1: 0,
       o2: 0,
@@ -418,6 +428,10 @@ export class Entity {
     }
     this.actUntil = until;
   }
+  /** The one that moves this body along: the hornet it clings to, or whoever holds it. */
+  get carrier(): Entity | null {
+    return this.cling ?? this.holder;
+  }
   /** Squared distance to a point. */
   distanceSquaredTo(point: { x: number; y: number; z: number }) {
     const x = this.body.x - point.x;
@@ -439,17 +453,33 @@ export class Entity {
   }
 
   // ---- network view ----
+  /** Counts how many inputs of the player were used in this tick. */
+  countInputs(applied: number) {
+    this.owed += 1 - applied;
+    this.usuallyOwed += (this.owed - this.usuallyOwed) * OWED_SHARE;
+  }
+  /**
+   * Seconds by which the body is behind an even movement. Its player is right to be there, but the others would see it
+   * stop and jump whenever the network delivers late.
+   */
+  get secondsBehind(): number {
+    if (!this.client || (this.body.mode !== Mode.fly && this.body.mode !== Mode.walk)) return 0;
+    return Math.max(-MAX_OWED, Math.min(MAX_OWED, this.owed - this.usuallyOwed)) * DT;
+  }
   /** Refreshes what other players see, once per snapshot. */
   refresh() {
     const { net, body } = this;
     net.name = this.name;
     net.looksSeed = this.looksSeed;
-    net.px = packPosition(body.x);
-    net.py = packPosition(body.y);
-    net.pz = packPosition(body.z);
+    const behind = this.secondsBehind;
+    net.px = packPosition(body.x + body.vx * behind);
+    net.py = packPosition(body.y + body.vy * behind);
+    net.pz = packPosition(body.z + body.vz * behind);
     net.mode = body.mode;
     net.act = this.act;
     net.actAge = Math.min(255, Math.round(this.actSeconds * 15));
+    net.carrier = this.carrier?.id ?? 0;
+    net.seat = this.seat;
     this.refreshOrientation();
     net.look = packLook(
       this.pollen,

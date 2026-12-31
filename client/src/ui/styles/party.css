@@ -160,6 +160,12 @@
   border-radius: 0;
   --k: var(--water);
 }
+.party .pa .never {
+  margin-left: auto;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--soft);
+}
 
 /* Touch screens: the answers are buttons, and the list can be touched. */
 .touch .party {
@@ -213,15 +219,19 @@
 }
 
 /* The window */
-.party-window h2 small {
-  margin-left: 10px;
-  font-size: 15px;
+.party-window h3 small {
+  margin-left: 9px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--soft);
 }
 .party-window section {
   display: grid;
   gap: 10px;
+}
+.party-window .pt-lists {
+  display: grid;
+  gap: inherit;
 }
 .party-window :is(section, .pt-news):empty {
   display: none;
@@ -237,8 +247,8 @@
   display: grid;
   gap: 6px;
 }
-.pt-out .pt {
-  max-height: 246px;
+:is(.pt-friends, .pt-out, .pt-blocked) .pt {
+  max-height: 208px;
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
@@ -257,7 +267,16 @@
   justify-self: center;
   color: var(--soft);
 }
-.pt li > span:not(.pb, .iw) {
+.pt li > .iw .here,
+.pt li > .iw.here {
+  color: #ff9d8a;
+}
+.pt .do {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.pt li > span:not(.pb, .iw, .do) {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -287,29 +306,58 @@
 .pt .px:hover {
   color: var(--danger);
 }
+.pt .px.add {
+  color: var(--honey);
+}
+.pt .px + :is(.btn, em) {
+  margin-left: 6px;
+}
+.pt-ask {
+  padding: 4px 12px;
+  background: rgb(255 244 217 / 0.08);
+  border-radius: 10px;
+}
 
-/* Low windows: members on the left, the others on the right */
+/* Narrow phones: the answers to a question are below it. */
+@media (max-width: 480px) {
+  .pt-ask li {
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 4px 12px;
+    padding: 6px 0;
+  }
+  .pt-ask .do {
+    grid-column: 2;
+    gap: 8px;
+  }
+  .pt-ask .do .btn {
+    flex: 1;
+    margin: 0;
+  }
+}
+
+/* Low windows: the lists fill two columns, one after the other. */
 @media (max-height: 500px) and (min-aspect-ratio: 1 / 1) {
   .party-window .sheet {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 9px 22px;
+    gap: 10px;
     padding: 14px 20px 16px;
   }
-  .party-window :is(h2, .pt-news, .pt-in:not(:has(ul))) {
-    grid-column: 1 / -1;
+  .party-window .pt-lists {
+    display: block;
+    columns: 2;
+    column-gap: 26px;
+  }
+  .party-window .pt-lists > * {
+    margin-bottom: 13px;
+    break-inside: avoid;
   }
   .party-window h2 {
     font-size: 20px;
   }
-  .party-window .pt-in:not(:has(ul)) ~ .pt-out {
-    grid-column: 1 / -1;
-  }
   .party-window .pt {
     gap: 2px;
   }
-  .party-window .pt-out .pt {
-    max-height: 190px;
+  .party-window :is(.pt-friends, .pt-out, .pt-blocked) .pt {
+    max-height: 150px;
   }
   .party-window .pt li {
     min-height: 38px;

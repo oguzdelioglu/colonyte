@@ -1,7 +1,8 @@
 // Aids for landing, attacking and working. They only correct the direction the player wants to go;
 // for the server the result is ordinary input.
 //  - While the work key is held, a flying bee slows down and lands on the best flower or surface in view.
-//  - While the attack key is held, the bee turns to the nearest enemy, catches up and stays in reach;
+//  - While the attack key is held, the bee turns to the nearest enemy, catches up and stays in reach, with the enemy in
+//    front of it: nobody can sting what is behind. From a flower it takes off when the enemy cannot be reached on foot;
 //    the view turns to the target slowly, and only while the player leaves it alone. A walking bee walks up to an enemy on the same surface.
 //  - The last few steps to the blinking cell or bee are walked for the player. Getting near it is up to the player.
 //    A press that has done its work neither walks nor lands again: the key must be released first.
@@ -33,6 +34,8 @@ const MAX_AIM_TURN = 1.4;
 const MAX_AIM_ANGLE = 1.3;
 /** Nearer than this an enemy passes by so quickly that following it would only make the player dizzy. */
 const MIN_AIM_DISTANCE = 3.5;
+/** An enemy further above or below the surface than this is not reached on foot (cm). */
+const MAX_FOE_HEIGHT = 4.5;
 /** Work that may wait while the bee walks to the place of its task. */
 const MINOR_HINTS = new Set<number>([Hint.none, Hint.eat, Hint.eatPollen, Hint.ripen, Hint.rest]);
 
@@ -186,7 +189,7 @@ export class Assist {
   private walkToFoe(wish: number[], wishLength: number, buttons: number, body: Body, foe: Threat): number | null {
     if (body.mode !== Mode.walk || foe.distance >= 15 || wishLength >= 0.35) return null;
     measureSurfaceWay(body, foe.x, foe.y, foe.z);
-    if (Math.abs(surfaceWay.height) >= 4.5) return null;
+    if (Math.abs(surfaceWay.height) >= MAX_FOE_HEIGHT) return buttons & Button.attack ? buttons | Button.up : null;
     this.busy = 'foe';
     wishAlongSurface(wish, surfaceWay.length > 0.9 ? 1 : 0);
     return surfaceWay.length > 2 ? buttons | Button.sprint : buttons;
@@ -216,11 +219,18 @@ export class Assist {
 
     this.busy = 'foe';
     const { cruise, sprint } = MOVE[body.kind]!;
-    const speed = clamp((distance - attackDistance(self.kind === Kind.hornet, foe)) * 5, -10, 95);
+    // the place from which the enemy is straight ahead, also after the bee has flown past it
+    const [lookX, lookY, lookZ] = lookDirection(this.game.input);
+    const keep = attackDistance(self.kind === Kind.hornet, foe);
+    const toX = x - lookX * keep;
+    const toY = y - lookY * keep;
+    const toZ = z - lookZ * keep;
+    const way = Math.hypot(toX, toY, toZ) || 1;
+    const speed = Math.min(way * 5, 95);
     const isSprinting = speed > cruise * 0.9 && self.energy > 12;
     const topSpeed = isSprinting ? sprint : cruise;
-    const share = speed / distance;
-    this.wishVelocity(wish, x * share + vx, y * share + vy, z * share + vz, topSpeed, body);
+    const share = speed / way;
+    this.wishVelocity(wish, toX * share + vx, toY * share + vy, toZ * share + vz, topSpeed, body);
     const length = Math.hypot(wish[0], wish[1], wish[2]);
     if (length > 1) {
       wish[0] /= length;

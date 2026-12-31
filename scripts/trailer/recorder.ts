@@ -83,6 +83,15 @@ export async function recordTake({ upload, frames, speeds, bitrate }: Take): Pro
 
   const startedAt = Date.now();
   let time = performance.now();
+  // the change from the running clock to the held one is a jolt, which is over before the first recorded frame
+  const warmUpFrames = 10;
+  for (let i = 0; i < warmUpFrames; i++) {
+    while (performance.now() < time) await clock.rest(1);
+    clock.hold(time);
+    page.step(1 / 60);
+    clock.release();
+    time += 1000 / 60;
+  }
   page.film.startedAt = time;
   page.film.rewind?.();
   let late = 0;

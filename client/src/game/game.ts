@@ -19,6 +19,7 @@ import { Assist } from './assist.ts';
 import { measureFrames } from './benchmark.ts';
 import { ChaseCam } from './camera.ts';
 import { contactShadows } from './contact-shadows.ts';
+import { Friends, type Question } from './friends.ts';
 import { Glades } from './glades.ts';
 import { Guide } from './guide.ts';
 import { Impacts } from './impacts.ts';
@@ -28,6 +29,7 @@ import { OwnBody } from './own-body.ts';
 import { Party } from './party.ts';
 import { isAnimal, relativeSize } from './pose.ts';
 import { Predictor } from './predict.ts';
+import { isCarried, Ride } from './ride.ts';
 import { Signs } from './signs.ts';
 import { Threats } from './threat.ts';
 import { WayArrows } from './way-arrows.ts';
@@ -74,6 +76,7 @@ export class GameClient {
   scene: Scene;
   resolutionGovernor = new Governor();
   readonly party: Party;
+  readonly friends: Friends;
   guide: Guide;
   threats: Threats;
   assist: Assist;
@@ -82,6 +85,8 @@ export class GameClient {
   readonly impacts: Impacts;
   readonly own: OwnBody;
   readonly wrestle = new Wrestle();
+  /** Moves the player with the hornet it clings to or that holds it. */
+  private readonly ride = new Ride();
   private readonly signs: Signs;
   /** Visibility of the arrows to the goal. */
   readonly wayArrows = new WayArrows();
@@ -136,6 +141,7 @@ export class GameClient {
     this.pipeline = new Pipeline(q);
     this.scene = new Scene(world, q, Date.now() / 1000);
     this.party = new Party(net);
+    this.friends = new Friends(net);
     // these three listen to messages before the game does
     this.guide = new Guide(world, net, this.party);
     this.threats = new Threats(this);
@@ -271,6 +277,11 @@ export class GameClient {
     return this.cam.cam.project(x, y, z, this.view.w, this.view.h);
   }
 
+  /** Another player waits for an answer. */
+  get question(): Question | null {
+    return this.party.invitation ?? this.friends.question;
+  }
+
   /** Where another bee or animal is drawn. */
   seen(id: number) {
     return this.others.get(id)?.state ?? null;
@@ -311,6 +322,7 @@ export class GameClient {
     if (predictor.ready) this.turnView(predictor.body, dt);
     net.measure(performance.now());
     this.watchDash();
+    this.others.beginFrame(dt);
     this.movePlayer(dt);
 
     const player = predictor.view;
@@ -330,9 +342,15 @@ export class GameClient {
     this.own.passTime(dt);
     scene.critters.begin(dt);
     if (self) this.updateAids(self, player, inside, dt);
-    if (self && predictor.ready) this.own.add(self, player, this.motion, inside, dt);
+    const isShown = self !== null && predictor.ready;
+    const isRiding = isShown && isCarried(self);
+    if (isShown && !isRiding) this.own.add(self, player, this.motion, inside, dt);
     this.effects.tick(dt, scene.wind, (x, z) => world.height(x, z));
     others.update(dt);
+    if (isRiding) {
+      this.ride.settle(player, self, others.carrier);
+      this.own.add(self, player, this.motion, inside, dt);
+    }
     others.addAnimals(dt);
     this.glades.update(dt, others.animals, player, this.guide.duty?.k ?? '');
     scene.glades = this.glades.list;
@@ -406,6 +424,7 @@ export class GameClient {
     };
     predictor.update(dt, readInput, (step: NetInput) => net.input(step));
     this.wrestle.smooth(predictor.view, dt);
+    if (net.self) this.ride.update(predictor.view, net.self, this.others.carrier, dt);
   }
 
   private measureMotion({ x, y, z }: Body, dt: number) {
@@ -445,6 +464,7 @@ export class GameClient {
   private updateAids(self: SelfState, player: Body, inside: number, dt: number) {
     const { scene, guide } = this;
     this.party.update(dt);
+    this.friends.update(dt);
     guide.update(dt, player, inside > 0.5, self);
     const stage = guide.step?.target ? `${guide.duty?.k}|${guide.step.messageKey}` : '';
     this.wayArrows.update(dt, stage, settings.arrows, this.visionOn);

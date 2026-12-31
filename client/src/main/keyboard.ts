@@ -89,8 +89,8 @@ export function createKeyHandler(app: App): (code: string, isDown: boolean) => b
     }
     const isWounded = self && self.hp <= 0 && self.mode !== Mode.dead;
     if (isWounded) return pressWhileWounded(action);
-    if (action !== 'give' || !game.party.invitation) return false;
-    game.party.decline();
+    if (action !== 'give' || !game.question) return false;
+    game.question.decline();
     return true;
   };
 }

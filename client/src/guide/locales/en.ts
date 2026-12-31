@@ -343,6 +343,9 @@ export const en = {
     friend: 'How do I play with a friend?',
     friendAnswer:
       'Open “Party and friends” (key Y, or the pause screen). Send the link: whoever opens it is born in the cell next to yours and is in your party at once. Players who are already in the meadow are in the list and can be invited there. Up to six on the same side form a party and see each other everywhere: with name, health and distance on the screen, on the compass and on the map.',
+    block: 'How do I add friends, and how do I stop invitations?',
+    blockAnswer:
+      'In the same window, press the person with the plus beside a name. When the other player says yes, both see each other in the list of friends and get a message when the friend joins. Invitations can come from everyone, only from friends, or from nobody. A blocked player can neither invite you nor ask to be your friend, and does not learn about it.',
     players: 'How many can play?',
     playersAnswer:
       'Up to {n} at the same time. The meadow grows with its players: every newcomer opens more places on both sides, so there is always room for a friend. Bots fill the gaps, and there are always at least {bees} bees.',

@@ -2,6 +2,7 @@
 import { MateState, type PartyCandidate, type PartyMember, type PartyNews } from '../../../shared/party.ts';
 import { damp } from '../engine/math.ts';
 import type { Net } from '../net/net.ts';
+import type { Question } from './friends.ts';
 
 /** Every number in the party has its colour: in the list, above the bee, on the map and on the compass. */
 const COLORS = ['#8fd3ee', '#f7a6d8', '#c3e36f', '#c9a6ff', '#ffab7a', '#7fe6c9'] as const;
@@ -21,12 +22,6 @@ export interface Mate extends PartyMember {
   /** See MateState. */
   state: number;
 }
-export interface Invitation {
-  by: string;
-  secondsLeft: number;
-  seconds: number;
-}
-
 export const colorOf = (n: number): string => COLORS[(n - 1) % COLORS.length]!;
 
 export class Party {
@@ -36,7 +31,7 @@ export class Party {
   members: PartyMember[] = [];
   /** Everyone but the player. */
   mates: Mate[] = [];
-  invitation: Invitation | null = null;
+  invitation: Question | null = null;
   /** Players who can be invited, or null while the answer is on its way. */
   candidates: PartyCandidate[] | null = null;
   /** What has happened last, for the window of the party. */
@@ -65,8 +60,19 @@ export class Party {
     net.listen('partynews', ({ k, by }) => {
       this.news = { k, by };
     });
-    net.listen('invited', ({ by, s }) => {
-      this.invitation = { by, secondsLeft: s, seconds: s };
+    net.listen('invited', ({ id, by, s }) => {
+      this.invitation = {
+        about: 'party',
+        by,
+        secondsLeft: s,
+        seconds: s,
+        accept: () => this.answer('accept'),
+        decline: () => this.answer('decline'),
+        block: () => {
+          this.answer('decline');
+          net.send({ t: 'friends', do: 'block', id });
+        },
+      };
     });
   }
 
@@ -125,14 +131,6 @@ export class Party {
 
   invite(id: number) {
     this.net.send({ t: 'party', do: 'invite', id });
-  }
-
-  accept() {
-    this.answer('accept');
-  }
-
-  decline() {
-    this.answer('decline');
   }
 
   private answer(answer: 'accept' | 'decline') {

@@ -1,6 +1,7 @@
 // The JSON messages of the server. Frequent data (snapshots, flowers, cells) is binary, see shared/protocol.ts.
 // Every message also carries its name in the field `t`.
 
+import type { FriendInfo, Inviters } from '../../../shared/friends.ts';
 import type { MatePlace, PartyCandidate, PartyMember, PartyNews } from '../../../shared/party.ts';
 import type { MeadowPlaces } from '../../../shared/places.ts';
 import type { Ranking } from '../../../shared/ranking.ts';
@@ -297,6 +298,10 @@ export interface ServerMessages {
   invited: FromEntity & { s: number };
   mates: { l: MatePlace[] };
   partynews: { k: PartyNews; by: string };
+  /** Friends, open questions and blocked players, and who can invite the player. */
+  friends: { who: Inviters; l: FriendInfo[] };
+  /** Someone would like to be a friend; the question is shown for `s` seconds. */
+  friendask: { key: string; by: string; s: number };
 }
 
 /** Events of the connection itself. */

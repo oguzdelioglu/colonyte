@@ -82,7 +82,7 @@ await report.step('members are marked far away, with distance and health', async
 await report.step('the list of a phone opens the window; the leader removes, others leave', async () => {
   await cem.tap('.party .pm');
   await cem.locator('.party-window').waitFor();
-  assert.equal(await cem.locator('.party-window .px').count(), 0);
+  assert.equal(await cem.locator('.pt-in .px:not(.add)').count(), 0);
   await ada.keyboard.press('KeyY');
   const label = messagePattern(en.party.remove, { name: 'Bora' });
   await ada.getByRole('button', { name: label }).click();

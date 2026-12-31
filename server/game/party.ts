@@ -13,6 +13,7 @@ import {
 import type { Client } from '../client.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
+import { keyOf } from './friends.ts';
 
 interface Member {
   n: number;
@@ -101,7 +102,7 @@ export class Parties {
     for (const { entity: other } of this.game.clients) {
       if (!other?.owner || other === entity || other.kind !== entity.kind) continue;
       const party = this.partyOfToken.get(other.owner.token);
-      if (party && party === own) continue;
+      if ((party && party === own) || this.game.friends.isBlocked(entity, other)) continue;
       const far = Math.round(Math.sqrt(other.distanceSquaredTo(entity.body)));
       found.push({ id: other.id, name: other.name, far, ...(isShared(party) ? { busy: 1 as const } : {}) });
     }
@@ -129,6 +130,7 @@ export class Parties {
     }
     const pair = `${token}>${invited}`;
     if (own && own.members.length >= PARTY_SIZE) this.tell(client, 'full');
+    else if (!this.game.friends.mayInvite(entity, target)) this.tell(client, 'closed', target.name);
     else if (isShared(other) || this.openInvitation(invited)) this.tell(client, 'busy', target.name);
     else if (this.isPaused(token) || this.isPaused(pair)) this.tell(client, 'wait', target.name);
     else {
@@ -155,6 +157,13 @@ export class Parties {
     this.pauses.set(`${invitation.from}>${token}`, this.game.time + DECLINED_PAUSE);
     const host = this.game.owned.get(invitation.from);
     if (host?.client) this.tell(host.client, 'declined', entity.name);
+  }
+
+  /** The player has blocked someone: an open invitation of that player is over. `key`: see game/friends.ts. */
+  withdraw(entity: Entity, key: string) {
+    const token = entity.owner!.token;
+    const host = this.game.owned.get(this.openInvitation(token)?.from ?? '');
+    if (host && keyOf(host) === key) this.invitations.delete(token);
   }
 
   private leave(client: Client, token: string) {
@@ -190,6 +199,7 @@ export class Parties {
     if (!code || this.partyOfToken.has(owner.token)) return;
     for (const { entity: host } of this.game.clients) {
       if (host?.owner?.profile.meta.inv !== code || host === entity || host.kind !== entity.kind) continue;
+      if (this.game.friends.isBlocked(host, entity)) return;
       this.bringTogether(host, entity);
       return;
     }

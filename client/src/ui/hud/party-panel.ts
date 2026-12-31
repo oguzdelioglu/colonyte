@@ -1,9 +1,11 @@
-// The party on the screen: every member with health, distance and an arrow, or an invitation that waits for an answer.
+// The party on the screen: every member with health, distance and an arrow, or the question of another player: come
+// into my party, be my friend.
 // Phones show a small cell for each member. Touching the list opens the window of the party.
 import { Kind } from '../../../../shared/constants.ts';
 import { MateState } from '../../../../shared/party.ts';
 import type { SelfState } from '../../../../shared/protocol.ts';
 import { bearing } from '../../../../shared/seasons.ts';
+import type { Question } from '../../game/friends.ts';
 import type { Mate } from '../../game/party.ts';
 import { distance, t } from '../../i18n/index.ts';
 import { CELL, createElement, icon, keycap, setText, setVisible } from '../dom.ts';
@@ -46,7 +48,7 @@ export class PartyPanel {
   constructor(context: HudContext, onOpen: () => void) {
     this.context = context;
     this.root.addEventListener('click', () => {
-      if (!context.game.party.invitation) onOpen();
+      if (!context.game.question) onOpen();
     });
     setVisible(this.root, false);
   }
@@ -57,24 +59,26 @@ export class PartyPanel {
   }
 
   update(self: SelfState) {
-    const { party } = this.context.game;
-    const { invitation, mates } = party;
-    const content = invitation ? `?${invitation.by}` : mates.map(({ n, id, name }) => `${n}|${id}|${name}`).join('\n');
+    const { question, party } = this.context.game;
+    const { mates } = party;
+    const content = question
+      ? `?${question.about}|${question.by}`
+      : mates.map(({ n, id, name }) => `${n}|${id}|${name}`).join('\n');
     if (content !== this.shown) {
       this.shown = content;
-      this.build();
+      this.build(question);
     }
-    if (invitation) this.timeBar?.style.setProperty('--v', (invitation.secondsLeft / invitation.seconds).toFixed(3));
+    if (question) this.timeBar?.style.setProperty('--v', (question.secondsLeft / question.seconds).toFixed(3));
     else for (const mate of mates) this.updateRow(mate, self);
   }
 
-  private build() {
-    const { invitation, mates } = this.context.game.party;
+  private build(question: Question | null) {
+    const { mates } = this.context.game.party;
     this.rows.clear();
     this.timeBar = null;
-    this.root.classList.toggle('ask', !!invitation);
-    setVisible(this.root, !!invitation || mates.length > 0);
-    if (invitation) this.root.replaceChildren(...this.createInvitation(invitation.by));
+    this.root.classList.toggle('ask', !!question);
+    setVisible(this.root, !!question || mates.length > 0);
+    if (question) this.root.replaceChildren(...this.createQuestion(question));
     else if (mates.length) this.root.replaceChildren(this.createHead(), ...mates.map((mate) => this.createRow(mate)));
     else this.root.replaceChildren();
   }
@@ -121,8 +125,8 @@ export class PartyPanel {
     if (hasArrow) row.arrow.style.transform = `rotate(${turn.toFixed(2)}rad)`;
   }
 
-  private createInvitation(name: string): HTMLElement[] {
-    const { party } = this.context.game;
+  private createQuestion({ about, by }: Question): HTMLElement[] {
+    const { game } = this.context;
     const answer = (key: string, label: string, className: string, act: () => void) => {
       const onclick = (event: Event) => {
         // a touch of the list would open the window
@@ -130,19 +134,26 @@ export class PartyPanel {
         act();
       };
       const button = createElement('button', className, { type: 'button', tabindex: -1, onclick });
-      button.innerHTML = keycap(key);
+      if (key) button.innerHTML = keycap(key);
       button.append(label);
       return button;
     };
     this.timeBar = createElement('i', 'bar');
     return [
-      createElement('p', '', { role: 'status' }, icon('friend'), t('party.invites', { name })),
+      createElement(
+        'p',
+        '',
+        { role: 'status' },
+        icon('friend'),
+        t(about === 'party' ? 'party.invites' : 'party.wantsFriendship', { name: by }),
+      ),
       createElement(
         'div',
         'pa',
         {},
-        answer('party', t('party.accept'), 'yes', () => party.accept()),
-        answer('give', t('party.decline'), 'no', () => party.decline()),
+        answer('party', t(about === 'party' ? 'party.accept' : 'party.yes'), 'yes', () => game.question?.accept()),
+        answer('give', t('party.decline'), 'no', () => game.question?.decline()),
+        answer('', t('party.block'), 'never', () => game.question?.block()),
       ),
       this.timeBar,
     ];

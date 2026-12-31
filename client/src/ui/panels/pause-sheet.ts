@@ -1,5 +1,5 @@
 // The pause menu. The game goes on meanwhile, the bee waits where it is.
-import type { Party } from '../../game/party.ts';
+import type { GameClient } from '../../game/game.ts';
 import type { Session } from '../../game/session.ts';
 import { languageInfo, t } from '../../i18n/index.ts';
 import { createElement, icon } from '../dom.ts';
@@ -23,8 +23,8 @@ export interface PauseActions {
   quit: () => void;
 }
 
-export function pauseSheet(session: Session, party: Party, actions: PauseActions) {
-  const reopen = () => pauseSheet(session, party, actions);
+export function pauseSheet(session: Session, game: GameClient, actions: PauseActions) {
+  const reopen = () => pauseSheet(session, game, actions);
   const closeAnd = (action: () => void) => () => {
     closeSheet(true);
     action();
@@ -39,7 +39,7 @@ export function pauseSheet(session: Session, party: Party, actions: PauseActions
         'list',
         {},
         actionButton('play', 'pause.resume', () => closeSheet(), 'btn go'),
-        actionButton('friend', 'party.open', () => partySheet(session, party, reopen)),
+        actionButton('friend', 'party.open', () => partySheet(session, game, reopen)),
         actionButton('gear', 'pause.settings', () => settingsSheet(reopen, true)),
         actionButton('hex', 'pause.controls', () => controlsSheet(reopen)),
         actionButton('eye', 'pause.tour', closeAnd(actions.tour)),

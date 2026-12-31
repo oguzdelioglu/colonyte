@@ -133,7 +133,6 @@ function jumpFree(body: Body, strength: number) {
 export function struggle(game: Game, bee: Entity, dt: number) {
   const { holder } = bee;
   if (holder) {
-    attachToHolder(bee.body, holder.body);
     if (holder.gone || !holder.isOnFeet) {
       dropCarried(holder, true);
       return;
@@ -151,21 +150,6 @@ export function struggle(game: Game, bee: Entity, dt: number) {
   bee.workProgress = 0;
   if (holder) escapeFromHolder(game, bee, holder);
   else if (bee.web >= 0) escapeFromWeb(game, bee);
-}
-
-/** The carried body hangs in the jaws, or below the carrier in flight, and faces it. */
-function attachToHolder(body: Body, holder: Body) {
-  const ahead = 1.15;
-  const above = holder.mode === Mode.fly ? -0.75 : 0.2;
-  body.x = holder.x + holder.hx * ahead + holder.nx * above;
-  body.y = holder.y + holder.hy * ahead + holder.ny * above;
-  body.z = holder.z + holder.hz * ahead + holder.nz * above;
-  body.hx = -holder.hx;
-  body.hy = -holder.hy;
-  body.hz = -holder.hz;
-  body.nx = holder.nx;
-  body.ny = holder.ny;
-  body.nz = holder.nz;
 }
 
 function effortOfKeys(bee: Entity): number {

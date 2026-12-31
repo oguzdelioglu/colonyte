@@ -3,6 +3,7 @@
 // Catching and breaking free is in ./combat/grip.ts, the ball of bees around a hornet in ./combat/ball.ts, and the wrestling
 // with bees of another colony in ./combat/grapple.ts.
 import { Act, Mode } from '../shared/actions.ts';
+import { placeInJaws, placeOnHornet } from '../shared/carrying.ts';
 import { BALL, Button, Kind, STRIKE } from '../shared/constants.ts';
 import { WILD } from '../shared/wild.ts';
 import { clingTo, letGo, shakeOff, stayInBall, sufferInBall } from './combat/ball.ts';
@@ -83,9 +84,13 @@ export class Combat {
     this.game = game;
   }
 
-  /** Once per tick: the pairs that wrestle move together. */
+  /** Once per tick, after everybody has moved: those that hold each other move together. */
   stepPairs(dt: number) {
     if (this.grapples.length) this.grapples = this.grapples.filter((grapple) => stepGrapple(this.game, grapple, dt));
+    for (const { body, cling: hornet, holder, seat } of this.game.entities) {
+      if (hornet && body.mode === Mode.cling) placeOnHornet(body, hornet.body, seat);
+      else if (holder && body.mode === Mode.held) placeInJaws(body, holder.body, holder.body.mode);
+    }
   }
 
   /** One step of the fight for this insect, right after its input. */

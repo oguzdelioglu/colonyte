@@ -91,6 +91,7 @@ export interface ServerMessages {
 
   // ---- party ----
   partynews: { k: PartyNews; by: string };
+  friendask: { key: string; by: string; s: number };
   invited: FromBee;
 
   /** A new life begins. */

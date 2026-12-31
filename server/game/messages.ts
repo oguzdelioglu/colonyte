@@ -56,6 +56,9 @@ export function handleMessage(game: Game, client: Client, message: ClientMessage
     case 'party':
       game.parties.request(client, message);
       break;
+    case 'friends':
+      game.friends.request(client, message);
+      break;
     case 'code':
       sendRecoveryCode(game, client);
       break;

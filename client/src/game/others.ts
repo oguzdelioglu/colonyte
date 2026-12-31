@@ -27,6 +27,7 @@ import {
   setRobberLook,
   setTimeToLanding,
 } from './pose.ts';
+import { type Carrier, isCarried, Ride } from './ride.ts';
 
 export interface OtherBody {
   readonly id: number;
@@ -51,6 +52,8 @@ export interface OtherBody {
   kick: Kick | null;
   /** Time of the last blow. */
   hitAt: number;
+  /** Moves it with whoever carries it. */
+  readonly ride: Ride;
 }
 
 const START_DELAY_SECONDS = 0.12;
@@ -87,6 +90,8 @@ export class Others {
   readonly animals: OtherBody[] = [];
   private frogPrey: { x: number; y: number; z: number } | null = null;
   private frogPreyDistance = 0;
+  /** Time of the server in this frame (s). One for all: a moment later everybody would be somewhere else. */
+  private time = 0;
 
   constructor(game: GameClient) {
     this.game = game;
@@ -114,16 +119,40 @@ export class Others {
     for (const id of this.bodies.keys()) if (!remotes.has(id)) this.bodies.delete(id);
   }
 
+  /** Before anybody is moved: decides which moment this frame shows. */
+  beginFrame(dt: number) {
+    const { net } = this.game;
+    this.time = net.serverTickTime();
+    const share = damp(1.5, dt);
+    for (const [id, body] of this.bodies) {
+      const gap = net.remotes.get(id)?.gap;
+      // the more irregular the snapshots, the longer the delay
+      if (gap !== undefined && !isAnimal(body.kind))
+        body.delay += (clamp(gap * 1.3 + 0.04, 0.1, 0.4) - body.delay) * share;
+    }
+  }
+
   /** Moves everybody to the state of this frame. Bees are handed to the crew, animals wait for `addAnimals`. */
   update(dt: number) {
     const { net } = this.game;
-    const time = net.serverTickTime();
     this.animals.length = 0;
     for (const [id, remote] of net.remotes) {
-      if (isAnimal(remote.net.kind)) this.updateAnimal(id, remote, time, dt);
-      else this.updateBee(id, remote, time, dt);
+      if (isAnimal(remote.net.kind)) this.updateAnimal(id, remote, dt);
+      else if (!isCarried(remote.net)) this.updateBee(id, remote, dt);
     }
+    // those that are carried come after their carriers
+    for (const [id, remote] of net.remotes) if (isCarried(remote.net)) this.updateBee(id, remote, dt);
   }
+
+  /** The body that carries others, as it is drawn in this frame. Also before `update`, for the player. */
+  carrier = (id: number): Carrier | null => {
+    const { net, predictor, own } = this.game;
+    if (id === net.self?.id) return { state: predictor.view, anim: own.anim, push: this.game.impacts.kick };
+    const body = this.bodies.get(id);
+    const remote = net.remotes.get(id);
+    if (!body || !remote || !sampleAt(remote.samples, this.time - body.delay, body.state)) return null;
+    return { state: body.state, anim: body.actor?.anim ?? null, push: body.kick };
+  };
 
   private newBody(id: number, kind: number, actor: Actor | null): OtherBody {
     const body: OtherBody = {
@@ -139,6 +168,7 @@ export class Others {
       flash: 0,
       kick: null,
       hitAt: LONG_AGO,
+      ride: new Ride(),
     };
     this.bodies.set(id, body);
     return body;
@@ -150,22 +180,21 @@ export class Others {
 
   // ---- bees, hornets and queens ----
 
-  private updateBee(id: number, remote: Remote, time: number, dt: number) {
+  private updateBee(id: number, remote: Remote, dt: number) {
     const { crew, world, predictor, impacts, wrestle, time: gameTime, ground } = this.game;
     const { kind, act, look, hp, flags } = remote.net;
     let body = this.bodies.get(id);
     if (!body || body.kind !== kind) body = this.newBody(id, kind, crew.actor(modelOf(kind), id));
-    // the more irregular the snapshots, the longer the delay
-    body.delay += (clamp(remote.gap * 1.3 + 0.04, 0.1, 0.4) - body.delay) * damp(1.5, dt);
-    if (!sampleAt(remote.samples, time - body.delay, body.state)) return;
+    if (!sampleAt(remote.samples, this.time - body.delay, body.state)) return;
     const { state } = body;
     body.isRival = (flags & EntFlag.rival) !== 0;
     if (wrestle.isWith(id, predictor.view)) wrestle.placeOpposite(state, predictor.view);
+    body.ride.update(state, remote.net, this.carrier, dt);
     const actor = body.actor!;
     const { input } = actor;
     setPose(input, state);
     input.act = act;
-    input.actT = Math.max(0, time - body.delay - remote.actStartedAt);
+    input.actT = Math.max(0, this.time - body.delay - remote.actStartedAt);
     setLook(input, look);
     if (body.isRival) setRobberLook(input);
     const inside = Math.max(world.inHive(state.x, state.y, state.z), world.inNest(state.x, state.y, state.z));
@@ -175,11 +204,13 @@ export class Others {
     else input.secondsToLanding = NOT_LANDING;
     const flower = isNear && state.mode === Mode.walk ? this.flowerBelow(state) : -1;
     body.sway.apply(input, this.game.scene, gameTime, flower, dt);
-    if (isNear && isAttack(act)) this.dart(body, input);
+    if (isNear && isAttack(act) && state.mode !== Mode.cling) this.dart(body, input);
     this.showBlow(body, hp, isNear, dt);
     this.showWounds(body, hp, input, dt);
     this.setGlow(body, input);
-    crew.add(actor, impacts.animationTime(dt, id), gameTime, isNear ? ground : null);
+    // the ground below a hornet is no hold for the feet of those that cling to it
+    const hasGround = isNear && state.mode !== Mode.cling;
+    crew.add(actor, impacts.animationTime(dt, id), gameTime, hasGround ? ground : null);
   }
 
   /** Shoots toward the nearest one of another side: that is the one it attacks. */
@@ -227,8 +258,9 @@ export class Others {
   }
 
   private showWounds({ kick, flash, state }: OtherBody, hp: number, input: AnimInput, dt: number) {
-    if (kick) {
-      kick.step(dt);
+    kick?.step(dt);
+    // whoever clings to a hornet is only shaken together with it
+    if (kick && state.mode !== Mode.cling) {
       input.sx += kick.x;
       input.sy += kick.y;
       input.sz += kick.z;
@@ -259,11 +291,11 @@ export class Others {
 
   // ---- animals ----
 
-  private updateAnimal(id: number, remote: Remote, time: number, dt: number) {
+  private updateAnimal(id: number, remote: Remote, dt: number) {
     const { kind, hp, act } = remote.net;
     let body = this.bodies.get(id);
     if (!body || body.kind !== kind) body = this.newBody(id, kind, null);
-    if (!sampleAt(remote.samples, time - body.delay, body.state)) return;
+    if (!sampleAt(remote.samples, this.time - body.delay, body.state)) return;
     this.animals.push(body);
     body.flash *= Math.exp(-8 * dt);
     if (hp < (body.hp ?? 0) - VISIBLE_DAMAGE && !this.wasJustHit(body) && body.kind >= Kind.crab)
@@ -271,7 +303,7 @@ export class Others {
     body.hp = hp;
     if (body.kick) this.throwAnimal(body, body.kick, dt);
     body.act = act;
-    body.actSeconds = Math.max(0, time - body.delay - remote.actStartedAt);
+    body.actSeconds = Math.max(0, this.time - body.delay - remote.actStartedAt);
   }
 
   private showAnimalBlow(body: OtherBody, hp: number) {

@@ -1,6 +1,7 @@
 // Animation of an animal in layers: posture in flight, wings, legs with inverse kinematics, springs of antennae and
 // abdomen, actions. There are no loops: everything follows from speed, acceleration, surface and action, and springs
 // connect it.
+import type { Frame } from '../../../shared/carrying.ts';
 import { clamp, TAU } from '../engine/math.ts';
 import { ACTION_POSTURES, idleGroom } from './animator/actions.ts';
 import { Antennae } from './animator/antennae.ts';
@@ -108,6 +109,11 @@ export class Animator {
 
     this.wingPhase = nextWingPhase(this.wingPhase, moment);
     writeParameters(data, off, moment, posture, c, this.wingPhase);
+  }
+
+  /** See `RootPose.lean`: for those that sit on this body. */
+  lean(frame: Frame) {
+    this.rootPose.lean(frame);
   }
 
   /** Sets the targets of the channels: movement mode, action and gaze. */

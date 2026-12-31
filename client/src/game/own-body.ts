@@ -55,6 +55,10 @@ export class OwnBody {
     this.last.mode = UNKNOWN_MODE;
   }
 
+  get anim() {
+    return this.actor?.anim ?? null;
+  }
+
   /** The action of a new snapshot. */
   follow(self: SelfState) {
     if (self.act === this.act) {
@@ -102,12 +106,13 @@ export class OwnBody {
     const flower = body.mode === Mode.walk && body.tag === Surface.flower ? body.ref : -1;
     this.sway.apply(input, game.scene, game.time, flower, dt);
     const { foe } = this.game.assist;
-    if (foe && isAttack(this.act) && foe.distance < DART_RANGE) dartAt(input, foe, relativeSize(body.kind));
-    this.showWounds(input, self.hp, dt);
+    const canDart = isAttack(this.act) && body.mode !== Mode.cling;
+    if (foe && canDart && foe.distance < DART_RANGE) dartAt(input, foe, relativeSize(body.kind));
+    this.showWounds(input, body.mode, self.hp, dt);
     this.showChanges(body, self.hp, inside);
     this.bleed(body, self.hp, dt);
     this.remember(body, self.hp);
-    crew.add(actor, impacts.animationTime(dt), game.time, game.ground);
+    crew.add(actor, impacts.animationTime(dt), game.time, body.mode === Mode.cling ? null : game.ground);
   }
 
   private actorFor(self: SelfState): Actor {
@@ -139,14 +144,17 @@ export class OwnBody {
     input.lookPitch = clamp(pitch, -0.7, 0.7) * 0.6;
   }
 
-  private showWounds(input: AnimInput, hp: number, dt: number) {
+  private showWounds(input: AnimInput, mode: number, hp: number, dt: number) {
     const { impacts } = this.game;
     const { kick } = impacts;
     impacts.flash *= Math.exp(-7.5 * dt);
     kick.step(dt);
-    input.sx += kick.x;
-    input.sy += kick.y;
-    input.sz += kick.z;
+    // whoever clings to a hornet is only shaken together with it
+    if (mode !== Mode.cling) {
+      input.sx += kick.x;
+      input.sy += kick.y;
+      input.sz += kick.z;
+    }
     input.hurt = impacts.flash;
     input.wound = clamp((68 - hp) / 62);
     input.rim = 0;

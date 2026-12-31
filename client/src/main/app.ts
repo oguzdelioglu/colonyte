@@ -178,12 +178,12 @@ export class App {
     };
   }
 
-  /** Accepts an open invitation, or opens the window of the party. */
+  /** Says yes to the question of another player, or opens the window of the party. */
   openParty() {
     if (!this.isSteering()) return;
     const { session, game } = this.parts;
-    if (game.party.invitation) game.party.accept();
-    else partySheet(session, game.party, this.makeRoomForWindow());
+    if (game.question) game.question.accept();
+    else partySheet(session, game, this.makeRoomForWindow());
   }
 
   pause() {
@@ -199,7 +199,7 @@ export class App {
       sound.cue('tap');
       if (this.isPlaying()) this.startTour(false);
     };
-    pauseSheet(session, game.party, { resume, tour, quit });
+    pauseSheet(session, game, { resume, tour, quit });
   }
 
   // ---- tour of the screen ----

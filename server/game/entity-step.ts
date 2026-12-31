@@ -99,7 +99,9 @@ export class EntityStep {
       this.useButtons(entity);
     }
     entity.idle = applied ? 0 : entity.idle + DT;
-    if (entity.idle > IDLE_SECONDS) this.applyInput(entity, standStill(entity.input));
+    const isAbsent = entity.idle > IDLE_SECONDS;
+    if (isAbsent) this.applyInput(entity, standStill(entity.input));
+    entity.countInputs(isAbsent ? 1 : applied);
   }
 
   private applyInput(entity: Entity, input: NetInput) {

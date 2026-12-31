@@ -132,7 +132,7 @@ async function cut(browser: Browser, format: FormatName, language: Language) {
   );
 }
 
-exitAfter(560_000);
+exitAfter(1200_000);
 for (const directory of [FINISHED, PARTS]) mkdirSync(directory, { recursive: true });
 const vite = await createServer({
   configFile: false,

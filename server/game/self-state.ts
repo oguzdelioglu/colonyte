@@ -67,5 +67,7 @@ export function describeSelf(game: Game, entity: Entity): SelfState {
     mustRelease: entity.mustRelease ? 1 : 0,
     meter: entity.meter,
     clingers: entity.clingers.size,
+    carrier: entity.carrier?.id ?? 0,
+    seat: entity.seat,
   };
 }

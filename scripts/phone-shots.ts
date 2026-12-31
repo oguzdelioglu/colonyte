@@ -67,6 +67,15 @@ const CANDIDATES = [
   { id: 3, name: 'Pollen Pete', far: 2210 },
 ];
 
+const FRIENDS = [
+  { key: 'a', name: 'Clover', is: 'asks', id: 0, kind: 0 },
+  { key: 'b', name: 'Lavender', is: 'friend', id: 1, kind: 0 },
+  { key: 'c', name: 'Honeysuckle', is: 'friend', id: 7, kind: 1 },
+  { key: 'd', name: 'Buzz', is: 'friend', id: 0, kind: 0 },
+  { key: 'e', name: 'Marigold', is: 'asked', id: 8, kind: 0 },
+  { key: 'f', name: 'Nettle', is: 'blocked', id: 0, kind: 0 },
+];
+
 type Actions = ReturnType<typeof actionsOf>;
 interface Screen {
   /** Part of the tour: the pages of a part run through its screens in order. */
@@ -199,7 +208,13 @@ const SCREENS: Record<string, Screen> = {
     part: 'game',
     open: ({ emit }) => emit('invited', { id: 9, by: 'Lavender', s: 45 }),
     wait: 900,
-    close: ({ evaluate }) => evaluate('game.party.decline()'),
+    close: ({ evaluate }) => evaluate('game.question?.decline()'),
+  },
+  befriend: {
+    part: 'game',
+    open: ({ emit }) => emit('friendask', { key: 'a', by: 'Lavender', s: 45 }),
+    wait: 900,
+    close: ({ evaluate }) => evaluate('game.question?.decline()'),
   },
   mates: { part: 'game', open: ({ showParty }) => showParty(), wait: 1500 },
   party: {
@@ -208,12 +223,14 @@ const SCREENS: Record<string, Screen> = {
       await evaluate('hud.onParty()');
       await evaluate(`window.answers=setInterval(()=>game.net.emit('people',{l:${JSON.stringify(CANDIDATES)}}),30)`);
       await emit('people', { l: CANDIDATES });
+      await emit('friends', { who: 'friends', l: FRIENDS });
     },
     wait: 900,
     close: async ({ page, evaluate, emit }) => {
       await evaluate('clearInterval(window.answers)');
       await page.keyboard.press('Escape');
       await emit('party', { me: 0, l: [] });
+      await emit('friends', { who: 'all', l: [] });
     },
   },
   pause: { part: 'game', open: (page) => page.pause(), wait: 500, close: ({ closeWindow }) => closeWindow() },

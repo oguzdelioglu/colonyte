@@ -1,4 +1,4 @@
-// What has happened in the party, as a sentence.
+// What has happened in the party and between friends, as a sentence.
 import type { PartyNews } from '../../../shared/party.ts';
 import { type MessageKey, t } from '../i18n/index.ts';
 
@@ -15,6 +15,12 @@ const TEXTS: Record<PartyNews, MessageKey> = {
   busy: 'party.newsBusy',
   wait: 'party.newsWait',
   gone: 'party.newsGone',
+  closed: 'party.newsClosed',
+  friendAsked: 'party.newsFriendAsked',
+  friends: 'party.newsFriends',
+  friendHere: 'party.newsFriendHere',
+  friendsFull: 'party.newsFriendsFull',
+  blocked: 'party.newsBlocked',
 };
 
 export const partyNewsText = (news: PartyNews, by: string) => t(TEXTS[news], { name: by || t('work.aBee') });

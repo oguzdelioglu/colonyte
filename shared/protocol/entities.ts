@@ -17,6 +17,10 @@ export interface NetEntity {
   mode: number;
   act: number;
   actAge: number;
+  /** Who carries it: the hornet it clings to, or the holder. 0: nobody. Only sent in the modes `cling` and `held`. */
+  carrier: number;
+  /** Its place on the hornet, see `placeOnHornet`. */
+  seat: number;
   /** Orientation. In flight o0 is the yaw; on a surface it is the angle there, and o1 and o2 are the normal. */
   o0: number;
   o1: number;
@@ -48,6 +52,8 @@ const Position = { unchanged: 0, near: 1, far: 2, full: 3 } as const;
 const FAR_STEP = 8;
 const I8_MAX = 127;
 
+const isCarried = (mode: number) => mode === Mode.cling || mode === Mode.held;
+
 function positionForm(dx: number, dy: number, dz: number): number {
   if (!dx && !dy && !dz) return Position.unchanged;
   const largest = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz));
@@ -57,7 +63,8 @@ function positionForm(dx: number, dy: number, dz: number): number {
 
 function changedParts(entity: NetEntity, base: NetEntity): number {
   const actionRestarted = entity.act !== 0 && entity.actAge < base.actAge;
-  const modeChanged = entity.mode !== base.mode || entity.act !== base.act || actionRestarted;
+  const carrierChanged = isCarried(entity.mode) && (entity.carrier !== base.carrier || entity.seat !== base.seat);
+  const modeChanged = entity.mode !== base.mode || entity.act !== base.act || actionRestarted || carrierChanged;
   const orientationChanged = entity.o0 !== base.o0 || entity.o1 !== base.o1 || entity.o2 !== base.o2;
   let parts = 0;
   if (modeChanged) parts |= Part.mode;
@@ -110,6 +117,8 @@ export function writeEntity(writer: Writer, entity: NetEntity, base: NetEntity |
   base.mode = entity.mode;
   base.act = entity.act;
   base.actAge = entity.actAge;
+  base.carrier = entity.carrier;
+  base.seat = entity.seat;
   base.o0 = entity.o0;
   base.o1 = entity.o1;
   base.o2 = entity.o2;
@@ -121,7 +130,10 @@ export function writeEntity(writer: Writer, entity: NetEntity, base: NetEntity |
 
 /** Writes everything that follows the position. */
 function writeParts(writer: Writer, entity: NetEntity, parts: number) {
-  if (parts & Part.mode) writer.u8(entity.mode).u8(entity.act).u8(entity.actAge);
+  if (parts & Part.mode) {
+    writer.u8(entity.mode).u8(entity.act).u8(entity.actAge);
+    if (isCarried(entity.mode)) writer.u16(entity.carrier).u8(entity.seat);
+  }
   if (parts & Part.orientation) {
     writer.u8(entity.o0);
     if (entity.mode !== Mode.fly) writer.u8(entity.o1).u8(entity.o2);
@@ -141,6 +153,8 @@ const blankEntity = (id: number): NetEntity => ({
   mode: 0,
   act: 0,
   actAge: 0,
+  carrier: 0,
+  seat: 0,
   o0: 0,
   o1: 0,
   o2: 0,
@@ -174,6 +188,9 @@ function readParts(reader: Reader, entity: NetEntity, parts: number) {
     entity.mode = reader.u8();
     entity.act = reader.u8();
     entity.actAge = reader.u8();
+    const carried = isCarried(entity.mode);
+    entity.carrier = carried ? reader.u16() : 0;
+    entity.seat = carried ? reader.u8() : 0;
   }
   if (parts & Part.orientation) {
     entity.o0 = reader.u8();

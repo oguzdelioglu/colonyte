@@ -19,6 +19,7 @@ Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
 - **Tek bir koloni için çalışırsın.** Nektar, polen, kuluçka, petek ve ısı herkesin ortak işidir. Kış dört saatte bir gelir, koloninin onu nasıl atlatacağını depodaki bal belirler.
 - **Arı gibi anlaşırsın.** Metin sohbeti yok. Petekte dans edersin, arkandaki arılar çiçeklerinin yönünü ve uzaklığını öğrenir.
 - **Parti kurarsın.** Aynı taraftan altı oyuncuya kadar herkes birbirini her yerde görür: ekranda, pusulada ve haritada. Yakındakileri çağırır ya da arkadaşına bağlantı gönderirsin.
+- **Arkadaş edinirsin.** Sevdiğin oyuncuları ekler, oyuna girdiklerini görürsün. Seni partiye kimin çağırabileceğini sen seçersin, istemediğin oyuncuyu engellersin.
 - **Avlanır ve avlanırsın.** Lavantada peygamberdevesi, gölette kurbağa, gelincikli yamaçta kertenkele bekler. Doğru anda sıyrıl, sonra karşılık ver.
 - **Eşek arısını birlikte yenersiniz.** Tek arı yetmez. Sekiz arı ona sarılıp titrerse topun içi 44 °C'yi aşar ve eşek arısı ölür.
 - **Ya da eşek arısı sen olursun.** Oyuncu geldikçe eşek arılarına yeni yer açılır; botlar her birine yedi arı düşmesini sağlar.

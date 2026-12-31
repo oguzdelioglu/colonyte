@@ -9,7 +9,7 @@ export const HAND = 0.9;
 /** Smallest cosine between the view and the direction to the target; players get a wider angle than bots. */
 const PLAYER_CONE = -0.4;
 const BOT_CONE = -0.1;
-/** Targets nearer than this are hit whatever the angle (cm). */
+/** Targets nearer than this are hit whatever the angle (cm). The body of a wild animal counts too. */
 const TOUCHING_DISTANCE = 1.2;
 /** How far behind the server a client shows the others, without the network delay (ms). */
 const DISPLAY_DELAY_MS = 105;
@@ -62,14 +62,14 @@ export function findTarget(
   for (const other of game.entities) {
     if (other === attacker || !isSuitable(other)) continue;
     // the animals of the wild are larger: their body counts too
-    const reachToOther = other.kind > Kind.bird ? fullReach + MOVE[other.kind]!.stand * 1.3 : fullReach;
+    const size = other.kind > Kind.bird ? MOVE[other.kind]!.stand * 1.3 : 0;
     const past = rewind ? other.positionAt(game.tick - rewind, game.tick) : null;
     const x = (past ? past[0] : other.body.x) - body.x;
     const y = (past ? past[1] : other.body.y) - body.y;
     const z = (past ? past[2] : other.body.z) - body.z;
     const distance = Math.sqrt(x * x + y * y + z * z);
-    if (distance > reachToOther) continue;
-    if (distance > TOUCHING_DISTANCE && alongView(attacker, x, y, z) / distance < cone) continue;
+    if (distance > fullReach + size) continue;
+    if (distance > TOUCHING_DISTANCE + size && alongView(attacker, x, y, z) / distance < cone) continue;
     if (distance < nearestDistance) {
       nearestDistance = distance;
       nearest = other;

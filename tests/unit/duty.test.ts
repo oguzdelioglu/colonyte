@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Brain } from '../../server/bots.ts';
+import { HORNET_TASKS } from '../../server/duty/catalog.ts';
 import { force, nextDuty, possible } from '../../server/duty.ts';
 import type { Entity } from '../../server/entity.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
@@ -128,7 +129,8 @@ test('lessons of a hornet: take wing, hunt, feed the nest, drink the secretion',
   );
   assert.equal(hornet.duty!.step, NO_LESSON);
   assert.equal(hornet.owner!.profile.meta.taught, 2);
-  assert.ok(['prey', 'bite', 'visit', 'nestfood'].includes(hornet.duty!.k), hornet.duty!.k);
+  const tasks = ['nestfood', ...HORNET_TASKS.map(([name]) => name)];
+  assert.ok(tasks.includes(hornet.duty!.k), hornet.duty!.k);
 });
 
 test('a hungry hornet that never left the nest gets the flying lesson and energy when it returns', () => {
