@@ -1,10 +1,10 @@
-# Katkı sözleşmesi denetimi: PR birleşmeden önce imzalı belgenin kayda geçmiş olması gerekir.
+# Check of the contribution agreement: the signed document has to be on record before a pull request is merged.
 #
-# pull_request_target yazma yetkili jetonla çalışır; bu yüzden PR'ın kodu burada HİÇ indirilmez ve
-# çalıştırılmaz. Yalnız varsayılan daldaki betik, kurallar ve kayıtlar kullanılır. PR'dan gelen
-# değerler `run:` satırlarına yazılmaz; betik onları olay dosyasından veri olarak okur.
+# pull_request_target runs with a token that can write. That is why the code of the pull request is NEVER downloaded
+# or run here. Only the script, the rules and the records of the default branch are used. Values from the pull request
+# are not written into `run:` lines; the script reads them as data from the event file.
 #
-# Bu denetim imza değildir ve hak devretmez (bkz. CLA.md, 12. bölüm).
+# This check is not a signature and transfers no rights (see CLA.md, section 12).
 name: CLA
 
 on:
@@ -26,14 +26,14 @@ concurrency:
 jobs:
   assignment:
     name: Assignment record
-    # Yorumlarda yalnız PR'a yazılan "/cla recheck" işlenir.
+    # Of the comments only "/cla recheck" on a pull request is handled.
     if: github.event_name != 'issue_comment' || (github.event.issue.pull_request && startsWith(github.event.comment.body, '/cla recheck'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: write # tek bilgi yorumu
-      statuses: write # cla/assignment durumu
+      pull-requests: write # the one comment with information
+      statuses: write # the status cla/assignment
     steps:
       - name: Check out the default branch only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

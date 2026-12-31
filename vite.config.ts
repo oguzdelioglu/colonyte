@@ -13,7 +13,7 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
-    // Oyun açıkken dosya değişince sekme yenilenip oyuncuyu atmasın; yeni kod elle yenileyince gelir.
+    // A changed file must not reload the tab and throw the player out. New code arrives with a manual reload.
     hmr: false,
     fs: { allow: [import.meta.dirname] },
     proxy: { '/ws': { target: `ws://127.0.0.1:${serverPort}`, ws: true }, '/api': `http://127.0.0.1:${serverPort}` },

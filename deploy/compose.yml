@@ -1,5 +1,5 @@
-# COLONYTE oyun sunucusu, Coolify'ın Traefik vekilinin arkasında.
-# deploy/deploy.ts bu dosyayı sunucuya kopyalar; DOMAIN ve RELEASE oradan gelir.
+# The COLONYTE game server behind the Traefik proxy of Coolify.
+# deploy/deploy.ts copies this file to the server; DOMAIN and RELEASE come from there.
 name: colonyte
 services:
   game:
@@ -13,12 +13,12 @@ services:
       HOST: 0.0.0.0
       DB: /data/colonyte.db
       BACKUP_DIR: /data/backup
-      # Cloudflare → Traefik → oyun: oyuncunun adresi listenin sondan ikincisi
+      # Cloudflare → Traefik → game: the address of the player is the last but one in the list
       TRUST_PROXY: "2"
       MAX_PER_IP: "24"
     volumes: ["${DATA_DIR:-/data/colonyte}:/data"]
     networks: [coolify]
-    # Aynı makinede başka canlı projeler var: oyun kendi payını aşamaz
+    # Other live projects run on the same machine: the game cannot take more than its share
     mem_limit: 448m
     memswap_limit: 448m
     cpus: 1.5

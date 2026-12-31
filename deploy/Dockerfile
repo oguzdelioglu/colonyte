@@ -1,4 +1,4 @@
-# Yalnız çalıştırma imajı. İstemci önceden derlenir (deploy/deploy.ts); sunucuda derleme yapılmaz.
+# Image for running only. The client is built beforehand (deploy/deploy.ts); nothing is built on the server.
 FROM node:26-alpine
 ENV NODE_ENV=production
 WORKDIR /app
