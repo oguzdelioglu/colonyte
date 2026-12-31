@@ -78,9 +78,15 @@ export async function stage(env: Record<string, string> = {}, plugins: Plugin[] 
     logLevel: 'silent',
   });
   await vite.listen();
-  const gameServer = await starting;
+  let gameServer = await starting;
   return {
     ...gameServer,
+    /** Like a new version: for some seconds there is no server. */
+    restart: async (pauseMs: number) => {
+      await gameServer.close();
+      await new Promise((resolve) => setTimeout(resolve, pauseMs));
+      gameServer = await server(env);
+    },
     url: `http://127.0.0.1:${VITE_PORT}`,
     close: async () => {
       await vite.close().catch(() => {});

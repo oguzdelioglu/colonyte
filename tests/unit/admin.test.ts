@@ -1,8 +1,10 @@
 // The admin page behind the server: the door, bans that last, taking players out, and what the page is told.
 import assert from 'node:assert/strict';
+import type { IncomingMessage } from 'node:http';
 import { after, test } from 'node:test';
 import { WebSocket } from 'ws';
 import { server } from '../../scripts/stage.ts';
+import { AdminAuth } from '../../server/admin/auth.ts';
 import { readCommand, runCommand } from '../../server/admin/commands.ts';
 import { describeNow } from '../../server/admin/state.ts';
 import type { Game } from '../../server/game.ts';
@@ -54,6 +56,18 @@ test('guessing the password is stopped after a few attempts from a network', asy
   assert.deepEqual(answers, [401, 401, 401, 401, 401, 401, 429, 429]);
   // the right password does not help any more either
   assert.equal((await post('login', { password: PASSWORD }, { 'x-forwarded-for': '5.5.5.5' })).status, 429);
+});
+
+test('a session lasts over a restart of the server, but not once it was ended or the password is a new one', () => {
+  const store = new Store(':memory:');
+  const requestWith = (cookie: string) => ({ headers: { cookie: cookie.split(';')[0] } }) as IncomingMessage;
+  const auth = new AdminAuth(PASSWORD, store);
+  const [kept, ended] = [requestWith(auth.open(true)), requestWith(auth.open(true))];
+  auth.close(ended, true);
+  const restarted = new AdminAuth(PASSWORD, store);
+  assert.ok(restarted.sessionEnd(kept) > Date.now() + 29 * 86400000);
+  assert.equal(restarted.sessionEnd(ended), 0);
+  assert.equal(new AdminAuth('another-long-password', store).sessionEnd(kept), 0);
 });
 
 test('the live connection needs a session, a real one, from the own page', async () => {

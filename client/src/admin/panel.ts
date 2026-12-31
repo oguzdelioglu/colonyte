@@ -152,6 +152,8 @@ export class Panel {
   }
 
   private showState(state: AdminState) {
+    // the server has started anew: this page may be older than what it sends
+    if (this.state && state.server.uptime < this.state.server.uptime) location.reload();
     this.state = state;
     const players = this.tiles.update(state);
     document.title = `(${players}) COLONYTE Admin`;

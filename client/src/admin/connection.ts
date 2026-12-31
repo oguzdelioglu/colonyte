@@ -9,10 +9,19 @@ const RESULTS: Record<number, LoginResult> = { 200: 'ok', 401: 'wrong', 429: 'wa
 
 const post = (name: string, body: unknown) => fetch(PATH + name, { method: 'POST', body: JSON.stringify(body) });
 
-/** Whether there is a session; null when the admin page is closed. */
+/**
+ * Whether there is a session; null when the admin page is closed. While a new version starts, somebody else answers for
+ * the server with an error: that says nothing about the session, so this asks until the server itself answers.
+ */
 export async function hasSession(): Promise<boolean | null> {
-  const response = await fetch(`${PATH}session`);
-  return response.ok ? (await response.json()).open : null;
+  for (;;) {
+    const answer = await fetch(`${PATH}session`)
+      .then((response) => response.json())
+      .catch(() => null);
+    if (typeof answer?.open === 'boolean') return answer.open;
+    if (answer?.why === 'off') return null;
+    await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+  }
 }
 
 export async function logIn(password: string): Promise<LoginResult> {
@@ -45,7 +54,8 @@ export class Connection {
 
   private async retry() {
     if (this.isClosed) return;
-    const isOpen = await hasSession().catch(() => true);
+    const isOpen = await hasSession();
+    if (this.isClosed) return;
     if (isOpen) this.open();
     else this.onEnd();
   }

@@ -46,7 +46,7 @@ export class Admin {
 
   constructor(options: AdminOptions) {
     this.options = options;
-    this.auth = new AdminAuth(options.password);
+    this.auth = new AdminAuth(options.password, options.game.store);
     this.history = new History(options.game);
     if (options.password && !this.auth.isEnabled)
       console.log('ADMIN_PASSWORD is too short: the admin page stays closed');

@@ -55,7 +55,7 @@ function showLogin(isClosed = false) {
 
 async function start() {
   document.documentElement.lang = language();
-  const isOpen = await hasSession().catch(() => false);
+  const isOpen = await hasSession();
   if (isOpen) showPanel();
   else showLogin(isOpen === null);
 }

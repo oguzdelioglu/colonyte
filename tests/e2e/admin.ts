@@ -12,7 +12,7 @@ const PASSWORD = 'a-long-test-password';
 const WIDE = { width: 1440, height: 900 };
 const READY = 'window.ready===true';
 
-limitTime(80);
+limitTime(90);
 const report = new Report();
 const testGame = await TestGame.start({ ADMIN_PASSWORD: PASSWORD });
 const [admin, player] = await Promise.all([testGame.openPage(WIDE), testGame.openPage(DESKTOP)]);
@@ -123,6 +123,13 @@ await report.step('the page fits on a phone', async () => {
   await admin.keyboard.press('Escape');
 });
 
+await report.step('a restart of the server does not ask for the password again', async () => {
+  await admin.evaluate('window.isOldPage=true');
+  await testGame.stage.restart(3000);
+  await waitUntil(admin, `!window.isOldPage&&!!document.querySelector('.live.on')`, 15_000);
+  assert.equal(await admin.locator('.login').count(), 0);
+});
+
 await report.step('after signing out the panel is closed', async () => {
   await admin.getByRole('button', { name: adminEn.login.leave }).click();
   await admin.locator('.login').waitFor();
@@ -130,6 +137,6 @@ await report.step('after signing out the panel is closed', async () => {
   await admin.locator('.login').waitFor();
 });
 
-report.checkConsole(testGame.consoleErrors(/401|WebSocket/));
+report.checkConsole(testGame.consoleErrors(/401|502|WebSocket/));
 await testGame.close();
 report.finish();

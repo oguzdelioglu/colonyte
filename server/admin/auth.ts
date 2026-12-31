@@ -1,12 +1,14 @@
-// The door of the admin page: one password from the environment, and a signed cookie that lasts for some hours.
-// Without a password the admin page does not exist. A new password ends all sessions.
+// The door of the admin page: one password from the environment, and a signed cookie that lasts for a month, also
+// over restarts of the server. Without a password the admin page does not exist. A new password ends all sessions.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { MIN_PASSWORD_LENGTH } from '../../shared/admin.ts';
+import type { Store } from '../persist.ts';
 
 const COOKIE = 'colonyte_admin';
 const COOKIE_PATH = '/api/admin';
-const SESSION_SECONDS = 12 * 3600;
+const SESSION_SECONDS = 30 * 86400;
+const ENDED_KEY = 'endedAdminSessions';
 
 const digest = (text: string) => createHash('sha256').update(text).digest();
 /** Takes the same time wherever the two differ. */
@@ -15,11 +17,14 @@ const isSame = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 export class AdminAuth {
   private readonly password: string;
   private readonly key: Buffer;
-  /** Sessions that were ended by hand, until they would have ended by themselves. */
-  private readonly ended = new Map<string, number>();
+  private readonly store: Store;
+  /** Sessions that were ended by hand, by their random part, until they would have ended by themselves. */
+  private readonly ended: Map<string, number>;
 
-  constructor(password: string) {
+  constructor(password: string, store: Store) {
     this.password = password;
+    this.store = store;
+    this.ended = new Map(store.world<[string, number][]>(ENDED_KEY) ?? []);
     this.key = digest(`colonyte admin session ${password}`);
   }
 
@@ -41,17 +46,19 @@ export class AdminAuth {
   /** Ends the session of a request and returns the cookie that deletes it. */
   close(request: IncomingMessage, isSecure: boolean): string {
     const until = this.sessionEnd(request);
-    if (until) this.ended.set(sessionIn(request), until);
-    for (const [session, end] of this.ended) if (end < Date.now()) this.ended.delete(session);
+    if (until) {
+      this.ended.set(sessionIn(request).split('.')[1]!, until);
+      for (const [nonce, end] of this.ended) if (end < Date.now()) this.ended.delete(nonce);
+      this.store.setWorld(ENDED_KEY, [...this.ended]);
+    }
     return cookie('', 0, isSecure);
   }
 
   /** When the session of a request ends, in ms since 1970; 0 without a valid one. */
   sessionEnd(request: IncomingMessage): number {
     if (!this.isEnabled) return 0;
-    const session = sessionIn(request);
-    const [seconds = '', nonce = '', signature = ''] = session.split('.');
-    if (!isSame(signature, this.sign(`${seconds}.${nonce}`)) || this.ended.has(session)) return 0;
+    const [seconds = '', nonce = '', signature = ''] = sessionIn(request).split('.');
+    if (!isSame(signature, this.sign(`${seconds}.${nonce}`)) || this.ended.has(nonce)) return 0;
     const end = Number(seconds) * 1000;
     return end > Date.now() ? end : 0;
   }
