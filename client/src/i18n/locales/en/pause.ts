@@ -1,14 +1,17 @@
 /** Pause menu, invitations and moving to another device. */
 export const pause = {
   title: 'Paused',
+  goesOn: 'The meadow lives on while you are here',
   resume: 'Back to the game',
   leave: 'Go to sleep and leave',
-  leaveNote: 'Inside the hive your bee sleeps and does not age. Outside, it flies home by itself within 60 seconds.',
+  leaveInside: 'You are at home: until you return you sleep and do not age.',
+  leaveOutside: 'You are outside: your bee flies home by itself within 60 seconds and sleeps there.',
   settings: 'Settings',
   controls: 'Controls',
   tour: 'Tour of the screen',
   back: 'Back',
   fullScreen: 'Full screen',
+  window: 'Leave full screen',
   language: 'Language',
   invite: 'Invite a friend',
   inviteNote:
@@ -22,7 +25,7 @@ export const pause = {
   recoverSubmit: 'Bring my bee',
   recoverFailed: 'That code is invalid or already used.',
   recoverDone: 'Your bee is here.',
-  recoveryCode: 'Get a recovery code',
+  recoveryCode: 'Recovery code',
   recoveryCodeNote: 'To continue with the same bee on another device. Works once.',
   share: 'Share',
 };

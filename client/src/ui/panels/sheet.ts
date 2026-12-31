@@ -10,6 +10,7 @@ interface OpenSheet {
   readonly done: () => void;
 }
 
+/** The large button comes first in every window that has one. */
 const FIRST_FOCUS = '.go,.tab[aria-selected=true],.btn,button,input';
 let current: OpenSheet | null = null;
 
@@ -23,7 +24,7 @@ export function sheet(build: () => HTMLElement[], done: () => void = () => {}, c
   closeSheet(true);
   // On touch screens no button gets the focus: nobody could use it, and it would look as if it was pressed.
   const isTouch = usesTouch();
-  const dialog = createElement('dialog', `modal ${className}`.trim(), { autofocus: isTouch });
+  const dialog = createElement('dialog', `modal ${className}`.trim(), { autofocus: isTouch, tabindex: -1 });
   const box = createElement('div', 'sheet');
   box.append(...build());
   dialog.append(box);
@@ -38,7 +39,8 @@ export function sheet(build: () => HTMLElement[], done: () => void = () => {}, c
   const opened: OpenSheet = { dialog, box, build, done };
   current = opened;
   dialog.showModal();
-  if (!isTouch) box.querySelector<HTMLElement>(FIRST_FOCUS)?.focus({ preventScroll: true });
+  if (isTouch) dialog.focus({ preventScroll: true });
+  else box.querySelector<HTMLElement>(FIRST_FOCUS)?.focus({ preventScroll: true });
   return opened;
 }
 

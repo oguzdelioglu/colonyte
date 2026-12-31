@@ -90,7 +90,8 @@ export function stepFlight(
   steer(body, spec, input, wish, env, inside);
   if (dashing) keepDashing(body, spec, env);
   keepInsideWorld(body);
-  if (input.btn & Button.use && body.air > 0.35 && !dashing) guideLanding(body, spec, env);
+  // a swimming body is not pulled ashore: in the water the key belongs to someone who has to be saved
+  if (input.btn & Button.use && body.air > 0.35 && !dashing && body.swim <= 0) guideLanding(body, spec, env);
 
   const share = 1 - Math.exp(-target.response * dt);
   body.vx += (target.x - body.vx) * share;

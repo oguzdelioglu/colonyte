@@ -28,7 +28,7 @@ const holdKey = (page: Page, key: string, condition: string, timeout = 12_000) =
   pageTools.holdKey(page, key, condition, timeout, POLLING_MS);
 const dialogButton = (page: Page, text: string) =>
   page
-    .locator('dialog .btn')
+    .locator('dialog button')
     .filter({ hasText: exactly(text) })
     .first();
 

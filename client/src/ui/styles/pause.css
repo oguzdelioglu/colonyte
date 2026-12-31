@@ -1,0 +1,320 @@
+/* The pause menu. */
+
+.modal.pause {
+  background: radial-gradient(120% 90% at 50% 45%, rgb(24 15 3 / 0.5), rgb(8 6 2 / 0.86)), rgb(10 8 3 / 0.2);
+}
+.pause .sheet {
+  --gap: 16px;
+  position: relative;
+  width: min(480px, 100%);
+  gap: var(--gap);
+  padding: 22px 22px 16px;
+  background:
+    radial-gradient(90% 150px at 18% 0, rgb(245 179 53 / 0.17), transparent),
+    linear-gradient(180deg, #251a0b, #171007 70%);
+  border: 1.5px solid rgb(255 215 106 / 0.2);
+  border-radius: 20px;
+  box-shadow:
+    0 30px 90px rgb(0 0 0 / 0.6),
+    inset 0 1px 0 rgb(255 244 217 / 0.08);
+  animation: rise 0.32s var(--ease);
+}
+.pz-main {
+  display: grid;
+  gap: var(--gap);
+}
+
+/* Who is having a break */
+.pz-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 15px;
+  padding-right: 48px;
+}
+.pz-head .lg-cell {
+  --c: var(--tr);
+}
+.pz-head.tr-none .lg-cell {
+  --c: var(--honey);
+}
+.pause .pz-head h2 {
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.pause .pz-head p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pz-head p b {
+  font-weight: 600;
+  color: var(--cream);
+}
+.pz-full {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: var(--soft);
+  background: rgb(255 244 217 / 0.07);
+  transition:
+    background 0.16s,
+    color 0.16s;
+}
+.pz-full .ic {
+  display: block;
+  width: 19px;
+  height: 19px;
+}
+
+/* How the bee is doing */
+.pz-vitals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.pz-vitals li {
+  --k: var(--honey);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px 11px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgb(255 244 217 / 0.06);
+  font-variant-numeric: tabular-nums;
+}
+.pz-vitals .hp {
+  --k: #e8654a;
+}
+.pz-vitals .ht {
+  --k: #f08a3c;
+}
+.pz-vitals .ic {
+  display: block;
+  width: 16px;
+  height: 16px;
+  color: var(--k);
+}
+.pz-vitals b {
+  font-weight: 600;
+}
+.pz-vitals i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--k);
+  transform-origin: 0 0;
+  transform: scaleX(var(--v, 0));
+  transition: transform 0.25s linear;
+}
+.pz-vitals .bad {
+  background: rgb(239 109 75 / 0.2);
+}
+.pz-vitals .bad b {
+  color: #ffb39c;
+}
+
+.pause .btn.go {
+  width: 100%;
+}
+/* The cut corners would cut the usual outline as well. */
+.pause .btn.go:focus-visible {
+  outline: none;
+  filter: brightness(1.07) saturate(1.08);
+}
+.pause .btn.go kbd {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgb(42 22 4 / 0.16);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+/* The ways to everything else */
+.pz-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pz-tile {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  min-height: 96px;
+  padding: 13px 6px 10px;
+  border-radius: 13px;
+  background: rgb(255 244 217 / 0.055);
+  color: var(--cream);
+  font-size: 13.5px;
+  font-weight: 550;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  text-wrap: balance;
+  transition:
+    background 0.16s,
+    transform 0.12s;
+}
+.pz-hex {
+  position: relative;
+  width: 39px;
+  height: 45px;
+  display: grid;
+  place-items: center;
+  color: var(--pollen);
+  transition: color 0.16s;
+}
+.pz-hex svg.h {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.pz-hex path {
+  transition: fill 0.16s;
+}
+.pz-hex .h path {
+  fill: rgb(245 179 53 / 0.13);
+  stroke: rgb(245 179 53 / 0.55);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+.pz-hex .iw {
+  position: relative;
+}
+.pz-hex .ic {
+  width: 20px;
+  height: 20px;
+}
+.pz-head .pz-hex {
+  width: 52px;
+  height: 60px;
+}
+.pz-head .pz-hex .ic {
+  width: 27px;
+  height: 27px;
+}
+@media (hover: hover) {
+  .pz-tile:hover {
+    background: rgb(245 179 53 / 0.14);
+  }
+  .pz-tile:hover .pz-hex {
+    color: #2a1604;
+  }
+  .pz-tile:hover .h path {
+    fill: var(--honey);
+  }
+  .pz-full:hover {
+    color: var(--cream);
+    background: rgb(255 244 217 / 0.16);
+  }
+  .pz-leave:hover {
+    background: rgb(255 244 217 / 0.08);
+  }
+}
+.pz-tile:active,
+.pz-leave:active {
+  transform: scale(0.98);
+}
+
+.pz-leave {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1px 12px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 13px;
+  text-align: left;
+  transition: background 0.16s;
+}
+.pz-leave .iw {
+  grid-row: span 2;
+  color: var(--soft);
+}
+.pz-leave .ic {
+  width: 20px;
+  height: 20px;
+}
+.pz-leave span:not(.iw) {
+  font-weight: 550;
+}
+.pz-leave small {
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--soft);
+}
+.pause .pz-note {
+  font-size: 12px;
+  text-align: center;
+  color: rgb(255 244 217 / 0.6);
+}
+
+/* Small and low windows */
+@media (max-width: 400px), (max-height: 700px) {
+  .pause .sheet {
+    --gap: 11px;
+    padding: 15px 15px 11px;
+  }
+  .pz-full {
+    top: 13px;
+    right: 13px;
+  }
+  .pz-tile {
+    gap: 5px;
+    min-height: 80px;
+    padding: 9px 4px 8px;
+    font-size: 13px;
+  }
+  .pz-tile .pz-hex {
+    width: 33px;
+    height: 38px;
+  }
+  .pause .btn.go {
+    min-height: 50px;
+    font-size: 18px;
+  }
+}
+
+/* Phones held sideways: the player on the left, the ways on the right */
+@media (max-height: 500px) and (min-aspect-ratio: 1 / 1) {
+  .pause .sheet {
+    --gap: 9px;
+    width: min(720px, 100%);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    column-gap: 16px;
+    align-content: center;
+  }
+  .pz-tiles {
+    grid-area: 1 / 2 / span 2;
+    align-content: stretch;
+  }
+  .pz-tile {
+    align-content: center;
+  }
+  .pz-full {
+    right: calc(52.4% + 14px);
+  }
+  .pause .pz-note {
+    display: none;
+  }
+  .pause .pz-head h2 {
+    font-size: 22px;
+  }
+  .pz-head .pz-hex,
+  .pz-head .lg-cell svg {
+    width: 42px;
+    height: 48px;
+  }
+}

@@ -113,7 +113,8 @@ export class Acts {
     // a bee with its shoulders out of the cell climbs on by itself
     const isClimbing = mode === Mode.cell && entity.work >= HATCH.open;
     const isHeld = isClimbing || entity.held(Button.use);
-    const canWork = entity.hint > Hint.land && (mode === Mode.walk || mode === Mode.cell);
+    const canWork =
+      entity.hint > Hint.land && (mode === Mode.walk || mode === Mode.cell || entity.hint === Hint.rescue);
     const isWellTimed = !isHeld && canWork && isInBrightZone(entity);
     entity.pace = 0;
     if (!isHeld) {

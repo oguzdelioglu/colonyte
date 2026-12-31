@@ -423,10 +423,16 @@ export class App {
   }
 
   private connectInput() {
-    const { game, pad, wheel } = this.parts;
+    const { game, pad, wheel, hud } = this.parts;
     const { input } = game;
     input.onLock = (isLocked) => {
-      if (!isLocked && this.isSteering() && input.enabled && !wheel.open) this.pause();
+      if (isLocked || !this.isSteering() || !input.enabled || wheel.open) return;
+      // the press that has closed a window does not also open the pause menu
+      if (input.hasUsedEscape) void input.lock();
+      else if (document.hasFocus() && (hud.isMapOpen || hud.isBoardOpen)) {
+        hud.closePanels();
+        void input.lock();
+      } else this.pause();
     };
     input.onTouch = (isTouch) => {
       setTouchLayout(isTouch);

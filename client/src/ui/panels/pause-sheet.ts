@@ -1,18 +1,46 @@
-// The pause menu. The game goes on meanwhile, the bee waits where it is.
+// The pause menu: who the player is, how the bee is doing right now, and the ways to everything else. The game goes on
+// meanwhile, the bee waits where it is.
+import { jobForAge, Kind, LIFE_DAYS } from '../../../../shared/constants.ts';
+import { Flag, type SelfState } from '../../../../shared/protocol.ts';
+import { BOARD_SIZE } from '../../../../shared/ranking.ts';
 import type { GameClient } from '../../game/game.ts';
+import { keyName } from '../../game/keys.ts';
 import type { Session } from '../../game/session.ts';
-import { languageInfo, t } from '../../i18n/index.ts';
-import { createElement, icon } from '../dom.ts';
+import { jobName, languageInfo, type MessageKey, t } from '../../i18n/index.ts';
+import { createElement, HEXAGON_PATH, hexSvg, type IconName, icon, setText, usesTouch } from '../dom.ts';
+import { tierClass } from '../league/badge.ts';
+import { honeyCell } from '../league/parts.ts';
+import { hasFlag } from '../player-state.ts';
 import { controlsSheet } from './controls-sheet.ts';
 import { partySheet } from './party-sheet.ts';
 import { codeSheet } from './recovery-sheets.ts';
 import { settingsSheet } from './settings-sheet.ts';
-import { actionButton, closeSheet, heading, paragraph, sheet } from './sheet.ts';
+import { closeSheet, sheet } from './sheet.ts';
 
-function enterFullScreen() {
-  document.documentElement.requestFullscreen().catch(() => {
-    // The browser refused, and the game goes on in the window.
-  });
+const REFRESH_MS = 250;
+/** Below these shares of energy and health the value stands out. */
+const LOW = 0.3;
+/** Body temperature in °C that is shown as empty and as full, and the range in which a bee feels well. */
+const HEAT_SCALE = [14, 46] as const;
+const HEAT_COMFORT = [30, 42] as const;
+
+const CELL = hexSvg(`<path d="${HEXAGON_PATH}"/>`);
+
+/** In full screen Escape belongs to the game, where the browser allows it: it closes the chat instead of the picture. */
+interface KeyboardLock {
+  lock?: (keys: string[]) => Promise<void>;
+}
+
+async function switchFullScreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else {
+      await document.documentElement.requestFullscreen();
+      await (navigator as { keyboard?: KeyboardLock }).keyboard?.lock?.(['Escape']);
+    }
+  } catch {
+    // The browser refused, and the game goes on as it is.
+  }
   closeSheet();
 }
 
@@ -23,33 +51,148 @@ export interface PauseActions {
   quit: () => void;
 }
 
+/** A symbol in a comb cell. */
+function createHexagon(symbol: IconName) {
+  const cell = createElement('span', 'pz-hex');
+  cell.innerHTML = CELL;
+  cell.append(icon(symbol));
+  return cell;
+}
+
+const tileContent = (symbol: IconName, label: MessageKey) => [
+  createHexagon(symbol),
+  createElement('span', '', {}, t(label)),
+];
+
+const tile = (symbol: IconName, label: MessageKey, onclick: () => void) =>
+  createElement('button', 'pz-tile', { type: 'button', onclick: () => onclick() }, ...tileContent(symbol, label));
+
+/** One value of the body: symbol, number and a bar. */
+function createVital(symbol: IconName, label: MessageKey, className: string) {
+  const value = createElement('b');
+  const root = createElement('li', className, { title: t(label) }, icon(symbol), value, createElement('i'));
+  return {
+    root,
+    set(share: number, text: string, isBad: boolean) {
+      setText(value, text);
+      root.style.setProperty('--v', Math.min(1, Math.max(0, share)).toFixed(3));
+      root.classList.toggle('bad', isBad);
+    },
+  };
+}
+
+function describeLife(self: SelfState): string {
+  const day = t('status.day', { day: Math.floor(self.age) + 1 });
+  return `${day} · ${self.kind === Kind.hornet ? t('menu.hornet') : jobName(jobForAge(self.age))}`;
+}
+
+/** Name, place and life of the player. */
+function createHead(session: Session, self: SelfState | null) {
+  const place = session.ranking?.week.me?.place ?? 0;
+  return createElement(
+    'header',
+    `pz-head ${tierClass(place || BOARD_SIZE + 1)}`,
+    {},
+    place
+      ? honeyCell(place, self ? Math.min(1, self.age / LIFE_DAYS) : 0)
+      : createHexagon(session.kind === Kind.hornet ? 'hornet' : 'wing'),
+    createElement(
+      'div',
+      '',
+      {},
+      createElement('h2', '', {}, t('pause.title')),
+      createElement('p', '', {}, createElement('b', '', {}, session.name), self ? ` · ${describeLife(self)}` : ''),
+    ),
+  );
+}
+
+/** Stands in the corner, but comes last for the keyboard. */
+function createFullScreenButton() {
+  if (!document.fullscreenEnabled) return [];
+  const label = t(document.fullscreenElement ? 'pause.window' : 'pause.fullScreen');
+  const attributes = { type: 'button', title: label, 'aria-label': label, onclick: () => void switchFullScreen() };
+  return [createElement('button', 'pz-full', attributes, icon('screen'))];
+}
+
+/** The body goes on living: the values keep changing while the window is open. */
+function createVitals(game: GameClient) {
+  const energy = createVital('bolt', 'status.energy', 'en');
+  const health = createVital('heart', 'status.health', 'hp');
+  const heat = createVital('therm', 'status.heat', 'ht');
+  const root = createElement('ul', 'pz-vitals', {}, energy.root, health.root, heat.root);
+  const refresh = () => {
+    const { self } = game.net;
+    if (!self) return;
+    const [coldest, hottest] = HEAT_SCALE;
+    const [least, most] = HEAT_COMFORT;
+    energy.set(self.energy / 100, String(Math.round(self.energy)), self.energy < LOW * 100);
+    health.set(self.hp / 100, String(Math.ceil(self.hp)), self.hp < LOW * 100);
+    const warmth = (self.heat - coldest) / (hottest - coldest);
+    heat.set(warmth, `${Math.round(self.heat)}°`, self.heat < least || self.heat > most);
+  };
+  refresh();
+  return { root, refresh };
+}
+
 export function pauseSheet(session: Session, game: GameClient, actions: PauseActions) {
   const reopen = () => pauseSheet(session, game, actions);
   const closeAnd = (action: () => void) => () => {
     closeSheet(true);
     action();
   };
-  const build = () => {
-    const canEnterFullScreen = document.fullscreenEnabled && !document.fullscreenElement;
+  let refresh = () => {};
+
+  const createResume = () =>
+    createElement(
+      'button',
+      'btn go',
+      { type: 'button', onclick: () => closeSheet() },
+      icon('play'),
+      createElement('span', '', {}, t('pause.resume')),
+      usesTouch() ? null : createElement('kbd', '', { 'aria-hidden': 'true' }, keyName('Escape')),
+    );
+
+  const createTiles = () => {
     const guideLink = { href: languageInfo().guidePath, target: '_blank', rel: 'noopener' };
+    return createElement(
+      'nav',
+      'pz-tiles',
+      { 'aria-label': t('pause.title') },
+      tile('friend', 'party.open', () => partySheet(session, game, reopen)),
+      tile('gear', 'pause.settings', () => settingsSheet(reopen, true)),
+      tile('keys', 'pause.controls', () => controlsSheet(reopen)),
+      createElement('a', 'pz-tile', guideLink, ...tileContent('book', 'menu.guide')),
+      tile('eye', 'pause.tour', closeAnd(actions.tour)),
+      tile('key', 'pause.recoveryCode', () => codeSheet(session, reopen)),
+    );
+  };
+
+  const createLeave = (self: SelfState | null) => {
+    const isInside = !!self && hasFlag(self, Flag.inside);
+    return createElement(
+      'button',
+      'pz-leave',
+      { type: 'button', onclick: closeAnd(actions.quit) },
+      icon('moon'),
+      createElement('span', '', {}, t('pause.leave')),
+      createElement('small', '', {}, t(isInside ? 'pause.leaveInside' : 'pause.leaveOutside')),
+    );
+  };
+
+  const build = () => {
+    const { self } = game.net;
+    const vitals = createVitals(game);
+    refresh = vitals.refresh;
     return [
-      heading('pause.title'),
-      createElement(
-        'div',
-        'list',
-        {},
-        actionButton('play', 'pause.resume', () => closeSheet(), 'btn go'),
-        actionButton('friend', 'party.open', () => partySheet(session, game, reopen)),
-        actionButton('gear', 'pause.settings', () => settingsSheet(reopen, true)),
-        actionButton('hex', 'pause.controls', () => controlsSheet(reopen)),
-        actionButton('eye', 'pause.tour', closeAnd(actions.tour)),
-        actionButton('key', 'pause.recoveryCode', () => codeSheet(session, reopen)),
-        createElement('a', 'btn', guideLink, icon('book'), t('menu.guide')),
-        canEnterFullScreen ? actionButton('exit', 'pause.fullScreen', enterFullScreen) : null,
-        actionButton('home', 'pause.leave', closeAnd(actions.quit)),
-      ),
-      paragraph('pause.leaveNote'),
+      createElement('div', 'pz-main', {}, createHead(session, self), vitals.root, createResume()),
+      createTiles(),
+      createLeave(self),
+      createElement('p', 'pz-note', {}, t('pause.goesOn')),
+      ...createFullScreenButton(),
     ];
   };
-  sheet(build, actions.resume);
+
+  const { dialog } = sheet(build, actions.resume, 'pause');
+  const refreshing = setInterval(() => refresh(), REFRESH_MS);
+  dialog.addEventListener('close', () => clearInterval(refreshing));
 }

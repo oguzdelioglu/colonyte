@@ -102,7 +102,7 @@ await report.step('the same player does not get it again, but the pause window h
   assert.equal(await evaluate(computer, IS_CLOSED), true);
   await computer.keyboard.press('Escape');
   // leaving the captured mouse can already have opened the window
-  if (!(await computer.locator('dialog .list').count())) await computer.keyboard.press('Escape');
+  if (!(await computer.locator('dialog.pause').count())) await computer.keyboard.press('Escape');
   await computer.getByRole('button', { name: en.pause.tour, exact: true }).click();
   await waitUntil(computer, `document.querySelector('.tour h2')?.textContent.startsWith('${en.tour.taskTitle}')`);
   assert.equal(await computer.getByRole('button', { name: en.tour.back, exact: true }).count(), 0);

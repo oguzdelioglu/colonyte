@@ -45,18 +45,6 @@
   font-size: 14px;
   text-wrap: pretty;
 }
-.list {
-  display: grid;
-  gap: 8px;
-}
-.list .btn {
-  width: 100%;
-  justify-content: flex-start;
-  padding-inline: 28px;
-}
-.list .btn.go {
-  justify-content: center;
-}
 .sheet .hr {
   height: 1px;
   background: var(--line);
@@ -203,28 +191,4 @@ input[type='range']::-moz-range-thumb {
   user-select: text;
   -webkit-user-select: text;
   font-variant-numeric: tabular-nums;
-}
-
-/* Low windows: every button of the pause menu fits. */
-@media (max-height: 620px) {
-  .sheet:has(> .list) {
-    gap: 10px;
-    padding: 15px 18px 16px;
-  }
-  .sheet:has(> .list) h2 {
-    font-size: 20px;
-  }
-  .sheet:has(> .list) p {
-    font-size: 13px;
-  }
-  .sheet .list {
-    gap: 6px;
-  }
-  .sheet .list .btn {
-    min-height: 40px;
-  }
-  .sheet .list .go {
-    min-height: 48px;
-    font-size: 18px;
-  }
 }

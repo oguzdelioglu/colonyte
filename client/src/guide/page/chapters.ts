@@ -19,7 +19,7 @@ import {
 import { GOLD } from '../../../../shared/gold.ts';
 import { HAUL_FROM, HAUL_FULL } from '../../../../shared/haul.ts';
 import { HORNET_PLACES, MAX_PLAYERS } from '../../../../shared/places.ts';
-import { MIN_POINTS, POINTS_PER_XP, TITLE_POINTS } from '../../../../shared/ranking.ts';
+import { lastPlaceOf, MIN_POINTS, POINTS_PER_XP, TIERS, TITLE_POINTS, type Tier } from '../../../../shared/ranking.ts';
 import { REST } from '../../../../shared/rules.ts';
 import { SURGE } from '../../../../shared/surge.ts';
 import { GROUNDS } from '../../../../shared/wild.ts';
@@ -58,6 +58,15 @@ const COUNTER_SECONDS = 2.4;
 const LEVEL_SKILL = [1, 2, 3, 4, 5].map((level) => 12 * level * level);
 const UNITS_PER_METRE = 100;
 const SECONDS_PER_HOUR = 3600;
+/** The colours of the badges, see ui/styles/league.css. */
+const TIER_COLORS: Record<Tier, string> = {
+  throne: '#ffc93f',
+  crown: '#e6e9ec',
+  royal: '#c9a4ff',
+  gold: '#f0b429',
+  silver: '#bcc8cf',
+  bronze: '#c58a5c',
+};
 
 function gettingStarted(text: Text): Chapter {
   const { g, t, game, number, rich } = text;
@@ -86,7 +95,7 @@ function gettingStarted(text: Text): Chapter {
       {
         id: 'controls',
         title: t('pause.controls'),
-        body: controlTable(text) + paragraphs(g('controls.note')),
+        body: controlTable(text) + paragraphs(g('controls.note'), g('controls.pause')),
       },
       { id: 'screen', title: g('sections.screen'), body: screenTour(text) },
       {
@@ -94,6 +103,7 @@ function gettingStarted(text: Text): Chapter {
         title: g('sections.survive'),
         body: paragraphs(g('survive.intro')) + table(symptomColumns, symptoms, 'sym') + note(g('survive.hungerNote')),
       },
+      { id: 'news', title: g('sections.news'), body: newsList(text) },
     ],
   };
 }
@@ -181,8 +191,41 @@ function theHive(text: Text): Chapter {
           paragraphs(g('dance.wheel')) +
           signalList(text),
       },
+      { id: 'chat', title: g('sections.chat'), body: chatRules(text) },
     ],
   };
+}
+
+function chatRules({ g, t }: Text): string {
+  const channels = [
+    [t('chat.any'), g('chat.any', { all: t('chat.all') })],
+    [t('chat.all'), g('chat.all')],
+    [`${t('chat.bees')} / ${t('chat.hornets')}`, g('chat.side')],
+    [t('chat.party'), g('chat.party')],
+    [t('chat.news'), g('chat.news')],
+  ].map(([name, readers]) => [`<b>${name}</b>`, readers!]);
+  return (
+    paragraphs(g('chat.intro')) +
+    table([g('chat.channel'), g('chat.who')], channels) +
+    list(g('chat.name'), g('chat.manners'), g('chat.off'))
+  );
+}
+
+/** The latest changes, each with a link to its place in the guide. */
+function newsList({ g }: Text): string {
+  const news = [
+    ['death', g('news.help')],
+    ['controls', g('news.pause')],
+    ['surge', g('news.surge')],
+    ['events', g('news.storm')],
+    ['chat', g('news.chat')],
+    ['league', g('news.league')],
+    ['synergies', g('news.synergies')],
+    ['flowers', g('news.flowers')],
+    ['death', g('news.death')],
+    ['faq', g('news.away', { minutes: (AWAY.limit - AWAY.answer) / 60 })],
+  ];
+  return paragraphs(g('news.intro')) + list(...news.map(([id, text]) => `<a href="#${id}">${text}</a>`));
 }
 
 function zoneArticles({ g, zone, risk }: Text): string {
@@ -266,7 +309,18 @@ function tasksAndGrowth(text: Text): Chapter {
   };
 }
 
-function leagueRules({ g, t, game, number, rich }: Text): string {
+/** The six tiers in their colours, with the places that belong to them. */
+function tierTable({ g, rich, game }: Text): string {
+  const rows = TIERS.map(({ key, from }, index) => {
+    const last = lastPlaceOf(index);
+    const sign = `<i class="tier" style="--tier:${TIER_COLORS[key]}"></i>`;
+    return [`${sign}<b>${rich(game.tiers[key])}</b>`, from === last ? String(from) : `${from}–${last}`];
+  });
+  return table([g('league.tier'), g('league.places')], rows);
+}
+
+function leagueRules(text: Text): string {
+  const { g, t, game, number, rich } = text;
   const titles = game.titles.list.map((title, index) => [rich(title), number(TITLE_POINTS[index] ?? 0)] as const);
   const periods = terms([
     [t('league.week'), g('league.week')],
@@ -275,7 +329,9 @@ function leagueRules({ g, t, game, number, rich }: Text): string {
   return (
     paragraphs(g('league.intro', { points: POINTS_PER_XP })) +
     periods +
-    paragraphs(g('league.enter', { n: MIN_POINTS }), g('league.panel'), g('league.titles')) +
+    paragraphs(g('league.enter', { n: MIN_POINTS }), g('league.panel'), g('league.tiers')) +
+    tierTable(text) +
+    paragraphs(g('league.titles')) +
     terms(titles)
   );
 }
@@ -323,6 +379,7 @@ function dangers(text: Text): Chapter {
         body: list(
           g('death.down', { n: DOWN_S }),
           g('death.call'),
+          g('death.first'),
           g('death.end'),
           g('death.reborn'),
           g('death.disconnect'),
@@ -365,7 +422,6 @@ function questions({ g }: Text): string {
     [g('questions.account'), g('questions.accountAnswer')],
     [g('questions.friend'), g('questions.friendAnswer')],
     [g('questions.block'), g('questions.blockAnswer')],
-    [g('questions.chat'), g('questions.chatAnswer')],
     [g('questions.players'), g('questions.playersAnswer', { n: MAX_PLAYERS, bees: MIN_BEES })],
     [
       g('questions.away'),

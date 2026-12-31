@@ -25,6 +25,9 @@ const PAD_TURN = { yaw: 3.6, pitch: 2.4 } as const;
 const LOCK_SETTLE_MS = 40;
 /** Browsers refuse a new pointer lock for about a second after Escape. */
 const LOCK_RETRY_MS = 1350;
+/** The browser may still use a press of Escape for itself for this long after it was released, and after it began. */
+const ESCAPE_SETTLE_MS = 90;
+const ESCAPE_USED_MS = 600;
 
 const WHEEL_LINE_PIXELS = 33;
 const MAX_WHEEL_STEP = 120;
@@ -114,6 +117,11 @@ export class Input {
 
   private lockChangedAt = 0;
   private failedLocks = 0;
+  /** Escape is held down, and when the page last heard of it. */
+  private isEscapeHeld = false;
+  private escapeAt = LONG_AGO * 1000;
+  /** The mouse is captured as soon as Escape is released. */
+  private isLockDue = false;
   private readonly mouseFilter = new MouseFilter();
   private isDragging = false;
   private edgeX = 0;
@@ -131,6 +139,7 @@ export class Input {
       true,
     );
     this.listenToKeyboard();
+    this.listenToEscape();
     this.listenToMouse();
     this.listenToWheel();
     this.listenToTouch();
@@ -159,6 +168,41 @@ export class Input {
       this.isRunning = false;
       this.isDragging = false;
     });
+  }
+
+  /**
+   * Escape closes a window and is also the key with which the browser lets go of the mouse. If the mouse was captured
+   * again during the same press, the browser would release it at once, and that would look like a wish for a pause.
+   */
+  private listenToEscape() {
+    const settle = () => {
+      this.isEscapeHeld = false;
+      if (!this.isLockDue) return;
+      this.isLockDue = false;
+      setTimeout(() => {
+        if (this.enabled && document.hasFocus()) void this.lock();
+      }, ESCAPE_SETTLE_MS);
+    };
+    // before any window can use the key
+    addEventListener(
+      'keydown',
+      ({ code, repeat }: KeyboardEvent) => {
+        if (code !== 'Escape' || repeat) return;
+        this.isEscapeHeld = true;
+        this.escapeAt = performance.now();
+      },
+      true,
+    );
+    addEventListener('keyup', ({ code }: KeyboardEvent) => code === 'Escape' && settle(), true);
+    addEventListener('blur', () => {
+      this.isEscapeHeld = false;
+      this.isLockDue = false;
+    });
+  }
+
+  /** A press of Escape has just closed something in the page. When the mouse is captured, the page does not hear of it. */
+  get hasUsedEscape() {
+    return performance.now() - this.escapeAt < ESCAPE_USED_MS;
   }
 
   private press(code: string, action: Action | undefined) {
@@ -240,6 +284,10 @@ export class Input {
   /** Tries a second time after a while, so that the player does not have to click again after Escape. */
   async lock(again = true) {
     if (this.touch || this.locked) return;
+    if (this.isEscapeHeld) {
+      this.isLockDue = true;
+      return;
+    }
     try {
       await this.element.requestPointerLock({ unadjustedMovement: true });
     } catch {

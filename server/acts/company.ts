@@ -76,6 +76,28 @@ function isOnSameSide(entity: Entity, other: Entity): boolean {
   return b.tag === a.tag && b.nx * a.nx + b.ny * a.ny + b.nz * a.nz >= 0.3;
 }
 
+/** A bee that floats on the water: it cannot do anything there but help another one. */
+export const isSwimming = ({ body }: Entity) => body.mode === Mode.fly && body.swim > 0;
+
+/** Someone wounded nearby comes before all other work, also on a flower and in the water. True when there is one. */
+export function offerRescue(game: Game, entity: Entity): boolean {
+  if (entity.bot && !entity.bot.social) return false;
+  const { x, y, z } = entity.body;
+  let nearest: Entity | null = null;
+  let nearestDistance = SEARCH_RADIUS * SEARCH_RADIUS;
+  for (const other of game.near(x, y, z, SEARCH_RADIUS)) {
+    if (other === entity || other.kind > Kind.queen || other.isHornet || other.isRival) continue;
+    if (other.body.mode !== Mode.down) continue;
+    const distance = other.distanceSquaredTo(entity.body);
+    if (distance > nearestDistance) continue;
+    nearestDistance = distance;
+    nearest = other;
+  }
+  if (!nearest) return false;
+  setHint(entity, Hint.rescue, nearest.id);
+  return true;
+}
+
 /** Offers work with the bee in front. True when something was selected. */
 export function offerSocialWork(game: Game, entity: Entity): boolean {
   if (entity.bot && !entity.bot.social) return false;
@@ -115,7 +137,6 @@ const isRealWork = (hint: number) =>
   hint !== Hint.none && hint !== Hint.eat && hint !== Hint.ripen && hint !== Hint.eatPollen;
 
 function chooseSocialHint(entity: Entity, other: Entity, isFaceToFace: boolean): number {
-  if (other.body.mode === Mode.down) return Hint.rescue;
   if (!isFaceToFace || other.body.mode !== Mode.walk) return Hint.none;
   if (other.kind === Kind.queen) return entity.jelly > 0.15 && other.energy < 92 ? Hint.feedQueen : Hint.none;
   if (canGive(entity, other)) return Hint.give;
@@ -142,8 +163,6 @@ function canAsk(entity: Entity, other: Entity): boolean {
 
 function socialScore(entity: Entity, hint: number, distance: number): number {
   switch (hint) {
-    case Hint.rescue:
-      return 200 - distance;
     case Hint.feedQueen:
       return 120;
     case Hint.groom:

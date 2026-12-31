@@ -6,7 +6,7 @@ import { FLOWERS, HIVE, POND, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { offerCombWork, offerHoneyToRob } from './comb-choice.ts';
-import { offerPartnerWork, offerSocialWork } from './company.ts';
+import { isSwimming, offerPartnerWork, offerRescue, offerSocialWork } from './company.ts';
 import { type Choice, setHint } from './hints.ts';
 
 /** A flower with less than this is empty. */
@@ -28,6 +28,7 @@ export function offerWork(game: Game, entity: Entity) {
   }
   const previous: Choice = { hint: entity.hint, target: entity.hintTarget };
   setHint(entity, Hint.none, 0);
+  if (entity.isBee && (mode === Mode.walk || isSwimming(entity)) && offerRescue(game, entity)) return;
   if (mode !== Mode.walk) return;
   if (entity.isHornet) offerHornetWork(game, entity);
   else if (entity.isBee) offerBeeWork(game, entity, previous);

@@ -55,23 +55,6 @@
   .sheet {
     width: min(660px, 100%);
   }
-  .sheet .list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .sheet .list .btn {
-    gap: 8px;
-    padding-inline: 18px 8px;
-    font-size: 13.5px;
-    text-align: left;
-  }
-  /* The large button fills what is left of its row. */
-  .sheet .list .go {
-    grid-column: 1 / -1;
-    font-size: 17px;
-  }
-  .sheet .list:has(> :nth-child(8)) .go {
-    grid-column: span 2;
-  }
   .compass {
     width: 34vw;
   }

@@ -644,6 +644,15 @@ th:last-child {
 .risk.r3 {
   color: var(--danger);
 }
+.tier {
+  display: inline-block;
+  width: 15px;
+  height: 17px;
+  margin-right: 9px;
+  vertical-align: -3px;
+  background: var(--tier);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
 .facts {
   display: flex;
   flex-wrap: wrap;

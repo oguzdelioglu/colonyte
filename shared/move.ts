@@ -42,7 +42,7 @@ export function stepMove(body: Body, input: MoveInput, env: MoveEnv, dt: number)
   body.air = Math.min(body.air + dt, MAX_AIR_S);
   body.dash = Math.max(0, body.dash - dt);
   if (mode === Mode.down || mode === Mode.dead) {
-    stepLimp(body, spec, wish, env, dt);
+    stepLimp(body, spec, env, dt);
     return;
   }
   const inside = Math.max(env.world.inHive(body.x, body.y, body.z), env.world.inNest(body.x, body.y, body.z));

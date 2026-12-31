@@ -2,11 +2,18 @@
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Button } from '../../shared/constants.ts';
 import { Surface } from '../../shared/world.ts';
+import { isSwimming } from '../acts/company.ts';
 import type { Entity } from '../entity.ts';
 import type { Brain } from './brain.ts';
 
 /** Mouth to mouth two bees are this far apart, in cm. Closer than that the nurse steps back. */
 const TOO_CLOSE = 0.8;
+
+/** A helper stands this far from the injured bee, in cm, and takes the last steps at this pace. */
+const BESIDE = 1.7;
+const LAST_STEPS = 0.35;
+/** Nearer than this a helper in the water swims to the injured bee, in cm. */
+const SWIM_DISTANCE = 12;
 
 /** Whether both stand on the same side of the same comb. */
 export const isOnSameFace = ({ body: a }: Entity, { body: b }: Entity) =>
@@ -70,14 +77,18 @@ export function giveFirstAid(brain: Brain, patient: Entity): boolean {
   const y = place.y - body.y;
   const z = place.z - body.z;
   const distance = Math.hypot(x, y, z) || 1;
+  if (isSwimming(bee) && distance < SWIM_DISTANCE) {
+    swimToPatient(brain, patient, x, z);
+    return true;
+  }
   if (body.mode !== Mode.walk) {
     if (patient.inside > 0.5) return false;
     if (brain.leaveHive()) flyToPatient(brain, patient, distance);
     return true;
   }
   brain.stop();
-  if (bee.hint === Hint.rescue && bee.hintTarget === patient.id) {
-    input.btn = Button.use;
+  if (canRescue(bee, patient)) {
+    feed(bee, x / distance, y / distance, z / distance, distance);
     return true;
   }
   const isOnSameFace =
@@ -91,6 +102,28 @@ export function giveFirstAid(brain: Brain, patient: Entity): boolean {
   if (patient.inside > 0.5) return false;
   brain.rise();
   return true;
+}
+
+const canRescue = (bee: Entity, patient: Entity) => bee.hint === Hint.rescue && bee.hintTarget === patient.id;
+
+/** Feeds, and meanwhile comes close with a few steps. (x, y, z) is the direction to the patient. */
+function feed({ input }: Entity, x: number, y: number, z: number, distance: number) {
+  input.btn = Button.use;
+  if (distance < BESIDE) return;
+  input.wx = x * LAST_STEPS;
+  input.wy = y * LAST_STEPS;
+  input.wz = z * LAST_STEPS;
+}
+
+function swimToPatient(brain: Brain, patient: Entity, x: number, z: number) {
+  const { entity: bee } = brain;
+  const { input } = bee;
+  const distance = Math.hypot(x, z) || 1;
+  brain.stop();
+  if (canRescue(bee, patient)) input.btn = Button.use;
+  if (distance < BESIDE) return;
+  input.wx = x / distance;
+  input.wz = z / distance;
 }
 
 function flyToPatient(brain: Brain, patient: Entity, distance: number) {

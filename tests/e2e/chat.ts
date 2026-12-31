@@ -94,6 +94,28 @@ await report.step('Escape and a click beside the window close it', async () => {
   await isClosed(ada);
 });
 
+await report.step('one press of Escape closes only the chat, a second one opens the pause menu', async () => {
+  const isCaptured = '!!document.pointerLockElement';
+  await ada.keyboard.press('Enter');
+  await isOpen(ada);
+  await ada.keyboard.down('Escape');
+  await isClosed(ada);
+  assert.equal(await ada.evaluate(isCaptured), false, 'captured while Escape is still down');
+  await ada.keyboard.up('Escape');
+  await waitUntil(ada, isCaptured);
+  // the browser uses the end of the same press to let go of the mouse
+  await ada.evaluate('document.exitPointerLock()');
+  await ada.waitForTimeout(250);
+  await waitUntil(ada, isCaptured);
+  assert.equal(await ada.locator('dialog').count(), 0);
+  await ada.waitForTimeout(700);
+  await ada.evaluate('document.exitPointerLock()');
+  await ada.locator('dialog.pause').waitFor();
+  await ada.keyboard.press('Escape');
+  await waitUntil(ada, isCaptured);
+  assert.equal(await ada.locator('dialog').count(), 0);
+});
+
 await report.step('the switch in the settings takes the chat away', async () => {
   await ada.keyboard.press('Escape');
   await ada.getByText(en.pause.settings, { exact: true }).first().click();

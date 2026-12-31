@@ -58,6 +58,8 @@ export const tr: GuideMessages = {
     hornet: 'Eşek arısı olarak oynamak',
     questions: 'Sık sorulanlar',
     source: 'Kaynak kodu',
+    chat: 'Sohbet',
+    news: 'Yenilikler',
   },
   start: {
     intro:
@@ -75,6 +77,8 @@ export const tr: GuideMessages = {
     leftThumb: 'Sol başparmak',
     onScreen: 'Ekrandaki düğme',
     note: 'Klavye tuşlarını Ayarlar → Kontrol bölümünden değiştirebilirsin. Fare tekerleği ya da ekranın sağında iki parmak kamerayı yakınlaştırır.',
+    pause:
+      '{pause} mola menüsünü açar: enerjin, canın ve ısın, parti, ayarlar, kontroller, bu rehber ve kurtarma kodu orada. Çayırda hayat bu sırada sürer, önce güvenli bir yere kon. Sohbet, harita ya da Bal Ligi açıkken Esc yalnız onu kapatır.',
   },
   screen: {
     card: 'Görev kartı',
@@ -84,7 +88,7 @@ export const tr: GuideMessages = {
     colonyNote: 'Mevsim, saat, nüfus, bal, çevredeki eşek arıları ve Bal Ligi’ndeki yerin.',
     mapNote: 'Çevrenin kuş bakışı görünümü. {map} bütün bölgeleriyle çayırın haritasını açar.',
     gauges: 'Beden göstergeleri',
-    gaugesNote: 'Enerji, can, ısı; üstte kursak ve polen sepeti.',
+    gaugesNote: 'Enerji, can, ısı; üstte kursak ve polen sepeti. Damla, sıradaki arı sütüne kaç görev kaldığını sayar.',
     dash: 'Atılma',
     dashNote: 'Hücre dolunca yeniden atılabilirsin.',
     marker: 'Hedef işareti',
@@ -262,6 +266,9 @@ export const tr: GuideMessages = {
       'Sıralamaya {n} puanla girersin. Açılış sayfasında bir oyuncuya dokununca unvanını, mesleğini ve başarılarını görürsün.',
     panel:
       'Oyunda {colony} sıralamayı açar: yerin, sırada kimi geçeceğin ve bunun için hangi görevin yettiği. Haftanın ilk yüz oyuncusu adının yanında rozet taşır: üç taç, sonra mor, altın, gümüş ve bronz.',
+    tiers: 'İlk yüz oyuncu altı kademededir. Adının yanındaki rozet kademenin rengini taşır:',
+    tier: 'Kademe',
+    places: 'Sıralar',
     titles: 'Unvanın tüm zamanlardaki puanına göre yükselir:',
   },
   surge: {
@@ -277,7 +284,7 @@ export const tr: GuideMessages = {
     flow: 'Bir tarla bal damlatıyor. Orada topladığın her öz sayılır.',
     swarm: 'Bir tarla üstünde yusufçuklar avlanıyor. Vur ya da sıyrıl.',
     storm:
-      'Fırtına her yandan kovana yaklaşır, {warning} saniye önce haber verilir. Dışarıda kalanın canı yavaşça azalır ama son {floor} cana dokunmaz. Sonunda kovanda olan ödülü alır, o zamana dek uçuş primi iki kat sayılır. Derslerdeki yeni oyuncular etkilenmez.',
+      'Fırtına her yandan kovana yaklaşır, {warning} saniye önce haber verilir. Dışarıda kalanın canı yavaşça azalır ama son {floor} cana dokunmaz. Sonunda kovanda olan ödülü alır, o zamana dek uçuş primi iki kat sayılır. Haritadaki çember nereye kadar geldiğini gösterir. Derslerdeki yeni oyuncular etkilenmez.',
   },
   creatures: {
     dragonflySwarm: 'yusufçuk sürüsü olayı',
@@ -316,8 +323,10 @@ export const tr: GuideMessages = {
     venom: 'Zehir sokulanı yavaşlatır. Birkaç saniyede geçer.',
   },
   death: {
-    down: 'Canın bitince {n} saniye yaralı kalırsın. Başka bir arı yanında {use} basılı tutup seni 4 saniyede kaldırır ya da {guard} ile taşıyıp kovana götürür.',
-    call: 'Yaralıyken {wheel} ile yardım çağırabilirsin.',
+    down: 'Canın bitince {n} saniye yaralı kalırsın. Başka bir arı yanında {use} basılı tutup seni 4 saniyede kaldırır ya da {guard} ile taşıyıp kovana götürür. O zamana dek düştüğün yerde yatarsın, kımıldayamazsın.',
+    call: 'Yaralıyken {use} ile yardım çağırırsın. Yakındaki oyunculara yerin görev olarak gider, yakında bot varsa en çok ikisi yola çıkar. Seni yerde, çiçeğin üstünde ve suda bulurlar.',
+    first:
+      'Yaralı biri bütün işlerden önce gelir: yanındayken {use} hep yardım demektir, nektar dolu bir çiçeğin üstünde bile.',
     end: 'Kurtulmazsan ömrün biter ve Yaşam Kartın çıkar. Kartı görsel olarak kaydedebilirsin. Yanında hangi rekorunu kırdığın ya da rekoruna ne kaldığı yazar.',
     reborn:
       'Yeni yumurtadan doğarsın. Ustalığının dörtte biri ve seçtiğin bir yetenek yavruna geçer. Oyunu bilen arı girişte, uçmaya hazır başlar; hava kötüyse petekte.',
@@ -343,6 +352,33 @@ export const tr: GuideMessages = {
     resin: 'Arılar girişi reçineyle daraltır. Sıva arttıkça içeri girerken yavaşlarsın.',
     energy: 'Uzaktaysan ağaç özsuyu ya da çiçek de enerji verir.',
   },
+  chat: {
+    intro:
+      '{chat} ile, dokunmatik ekranda konuşma balonuyla açılır. Tab kanalı değiştirir, Enter gönderir, Esc kapatır. Sen yazarken arın olduğu yerde bekler.',
+    channel: 'Kanal',
+    who: 'Kim okur',
+    any: 'Bütün kanallar bir arada. Buraya yazdığın “{all}” kanalına gider.',
+    all: 'Çayırdaki herkes.',
+    side: 'Yalnız kendi tarafın. Bal arıları ile eşek arıları burada birbirini okuyamaz.',
+    party: 'Yalnız partin.',
+    news: 'Olup bitenler: gelenler, ölenler, yeni unvanlar, koloni olayları. Buraya kimse yazmaz.',
+    name: 'Bir isme basınca o oyuncuyu arkadaş ekleyebilir, partine çağırabilir, şikâyet edebilir ya da engelleyebilirsin.',
+    manners: 'Birkaç oyuncunun şikâyet ettiği kişi bir süre yazamaz. Bağlantılar gönderilmez, küfürler gizlenir.',
+    off: 'Sohbeti Ayarlar → Arayüz bölümünden kapatabilirsin.',
+  },
+  news: {
+    intro: 'Oyundaki son değişiklikler, en yenisi üstte.',
+    help: 'Yardımcı arılar artık yaralının etrafında dönmüyor. Çiçeğin üstünde ve suda da kurtarıyorlar, yaralı arı da olduğu yerde yatıyor.',
+    pause: 'Yeni mola menüsü. Esc artık yalnız açık olanı kapatıyor.',
+    surge: 'Arı sütü: birkaç görevde bir gelen damla seni kısa süre hızlı ve dayanıklı yapar.',
+    storm: 'Fırtına, yeni koloni olayı: gelmeden evde ol.',
+    chat: 'Herkes, kendi tarafın ve partin için kanalları olan sohbet.',
+    league: 'Bal Ligi’nde yüz sıra, altı kademe ve adların yanında rozetler var.',
+    synergies: 'Birlikte ek etki veren yetenek çiftleri.',
+    flowers: 'Altın çiy ve bir uçuşta farklı çiçeklere uğramanın primi.',
+    death: 'Yaşam Kartı seni kendi rekorlarınla karşılaştırır, yarışta da en iyi uçuşuna karşı uçarsın.',
+    away: 'Başından daha uzun kalkabilirsin: oyun ancak {minutes} dakika sonra sorar.',
+  },
   settings: {
     intro: 'Ayarlar oyun içinde açılınca oyun görüntüsü yanda kalır, değişikliği anında görürsün.',
     tab: 'Sekme',
@@ -363,9 +399,6 @@ export const tr: GuideMessages = {
     block: 'Nasıl arkadaş eklerim, davetleri nasıl durdururum?',
     blockAnswer:
       'Aynı pencerede, ismin yanındaki artılı kişi simgesine bas. Karşı taraf kabul edince ikiniz de birbirinizi arkadaş listesinde görür, arkadaşın oyuna girince haber alırsın. Seni partiye herkes, yalnız arkadaşların ya da hiç kimse çağırabilir; bunu sen seçersin. Engellediğin oyuncu seni çağıramaz, arkadaşlık da isteyemez; engellendiği ona söylenmez.',
-    chat: 'Sohbet nasıl çalışır?',
-    chatAnswer:
-      'Enter’a, dokunmatik ekranda konuşma balonuna bas. “Genel” herkese, “Bal arıları” ya da “Eşek arıları” yalnız kendi tarafına, “Parti” yalnız partine gider; “Olaylar” olup biteni anlatır. Bir isme basınca o oyuncuyu arkadaş ekleyebilir, partine çağırabilir, şikâyet edebilir ya da engelleyebilirsin. Birkaç oyuncunun şikâyet ettiği kişi bir süre yazamaz. Bağlantılar gönderilmez, küfürler gizlenir. Sohbeti Ayarlar → Arayüz bölümünden kapatabilirsin.',
     players: 'Kaç kişi oynayabilir?',
     playersAnswer:
       'Aynı anda en çok {n} kişi. Çayır oyuncularla birlikte büyür: her yeni gelen iki tarafta da yeni yer açar, yani bir arkadaşa hep yer vardır. Boşlukları botlar doldurur; dünyada genellikle en az {bees} arı bulunur. Botların adının yanında “bot” yazar.',

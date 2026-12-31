@@ -258,9 +258,6 @@
   width: 17px;
   height: 17px;
 }
-.list a.btn {
-  text-decoration: none;
-}
 
 /* Upright screens */
 @media (max-aspect-ratio: 1 / 1) {

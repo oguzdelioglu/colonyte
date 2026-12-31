@@ -57,6 +57,8 @@ export const en = {
     hornet: 'Playing as a hornet',
     questions: 'Questions',
     source: 'Source code',
+    chat: 'Chat',
+    news: 'What is new',
   },
   start: {
     intro:
@@ -74,6 +76,8 @@ export const en = {
     leftThumb: 'Left thumb',
     onScreen: 'On-screen button',
     note: 'You can rebind the keyboard under Settings → Controls. The mouse wheel, or a two-finger pinch on the right half of the screen, zooms the camera.',
+    pause:
+      '{pause} opens the pause menu: energy, health and heat, party, settings, controls, this guide and the recovery code. The meadow lives on meanwhile, so land somewhere safe first. When the chat, the map or the league is open, Esc closes only that.',
   },
   screen: {
     card: 'Task card',
@@ -83,7 +87,8 @@ export const en = {
     colonyNote: 'Season, time, population, honey, hornets around and your place in the Honey League.',
     mapNote: 'Your surroundings, seen from above. {map} opens the map of the whole meadow with all zones.',
     gauges: 'Body gauges',
-    gaugesNote: 'Energy, health, heat; crop and pollen baskets above.',
+    gaugesNote:
+      'Energy, health, heat; crop and pollen baskets above. The drop counts the tasks up to the next royal jelly.',
     dash: 'Dash',
     dashNote: 'When the cell is full you can dash again.',
     marker: 'Target marker',
@@ -260,6 +265,9 @@ export const en = {
     enter: 'You enter the ranking with {n} points. On the start page, tap a player to see title, job and deeds.',
     panel:
       'In the game, {colony} opens the ranking: your place, whom you can pass next, and which task is enough for it. The first hundred of the week carry a badge beside their names: three crowns, then purple, gold, silver and bronze.',
+    tiers: 'The best hundred stand in six tiers. The badge beside your name has the colour of yours:',
+    tier: 'Tier',
+    places: 'Places',
     titles: 'Your title follows your points of all time:',
   },
   surge: {
@@ -275,7 +283,7 @@ export const en = {
     flow: 'A field is overflowing. Every sip you take there counts.',
     swarm: 'Dragonflies hunt over a field. Strike or dodge them.',
     storm:
-      'A storm closes in on the hive from all sides. It is announced {warning} seconds before. Outside it slowly takes health, but never the last {floor}. Whoever is in the hive at the end gets the reward, and the bonus of every flight is worth double until then. Beginners in their lessons are spared.',
+      'A storm closes in on the hive from all sides. It is announced {warning} seconds before. Outside it slowly takes health, but never the last {floor}. Whoever is in the hive at the end gets the reward, and the bonus of every flight is worth double until then. The circle on the map shows how far it has come. Beginners in their lessons are spared.',
   },
   creatures: {
     dragonflySwarm: 'dragonfly swarm event',
@@ -314,8 +322,10 @@ export const en = {
     venom: 'Venom slows down whoever was stung. It wears off after a few seconds.',
   },
   death: {
-    down: 'At zero health you stay down for {n} seconds. Another bee can revive you in 4 seconds by holding {use}, or carry you home with {guard}.',
-    call: 'While down, call for help with {wheel}.',
+    down: 'At zero health you stay down for {n} seconds. Another bee can revive you in 4 seconds by holding {use}, or carry you home with {guard}. Until then you lie where you fell and cannot move.',
+    call: 'While down, call for help with {use}. Players nearby get your place as a task, and up to two bots set out if any are near. They reach you on the ground, on a flower and in the water.',
+    first:
+      'Someone wounded comes before all other work: beside them {use} always means help, even on a flower full of nectar.',
     end: 'If nobody comes, that life ends and you get a Life Card you can save as an image. Beside it you see which of your records you broke, or how much was missing.',
     reborn:
       'You are born again from a new egg. A quarter of your skill and one ability of your choice carry over. Whoever knows the game starts at the entrance, ready to fly; in bad weather, on the comb.',
@@ -341,6 +351,34 @@ export const en = {
     resin: 'Bees seal the entrance with resin. The more there is, the slower you squeeze through.',
     energy: 'Far from the nest, tree sap and flowers also give energy.',
   },
+  chat: {
+    intro:
+      'Press {chat}, or the speech bubble on a touch screen. Tab changes the channel, Enter sends, Esc closes. Your bee waits where it is while you write.',
+    channel: 'Channel',
+    who: 'Who reads it',
+    any: 'All channels together. What you write here goes to “{all}”.',
+    all: 'Everyone in the meadow.',
+    side: 'Only your own side. Bees and hornets cannot read each other here.',
+    party: 'Only your party.',
+    news: 'What has happened: arrivals, deaths, new titles, colony events. Nobody writes here.',
+    name: 'Press a name to add the player as a friend, to invite, report or block them.',
+    manners:
+      'Whoever is reported by several players cannot write for a while. Links are not sent and swear words are covered.',
+    off: 'The chat can be switched off under Settings → Interface.',
+  },
+  news: {
+    intro: 'The latest changes to the game, the newest first.',
+    help: 'Helpers no longer circle around the wounded. They save you on flowers and in the water too, and whoever is down lies still.',
+    pause: 'A new pause menu, and Esc closes only what is open.',
+    surge: 'Royal jelly: a drop after some tasks makes you fast and tough for a short time.',
+    storm: 'The storm front, a colony event: be home before it arrives.',
+    chat: 'A chat with channels for everyone, your side and your party.',
+    league: 'The Honey League has a hundred places, six tiers and badges beside the names.',
+    synergies: 'Pairs of abilities with an extra effect.',
+    flowers: 'Golden dew, and a bonus for visiting different flowers in one flight.',
+    death: 'The Life Card compares you with your own records, and a race runs against your best flight.',
+    away: 'You can step away for longer: the game asks only after {minutes} minutes.',
+  },
   settings: {
     intro: 'When you open settings in the game, the view stays beside them so you see each change at once.',
     tab: 'Tab',
@@ -362,9 +400,6 @@ export const en = {
     block: 'How do I add friends, and how do I stop invitations?',
     blockAnswer:
       'In the same window, press the person with the plus beside a name. When the other player says yes, both see each other in the list of friends and get a message when the friend joins. Invitations can come from everyone, only from friends, or from nobody. A blocked player can neither invite you nor ask to be your friend, and does not learn about it.',
-    chat: 'How does the chat work?',
-    chatAnswer:
-      'Press Enter, or the speech bubble on a touch screen. “Global” reaches everyone, “Bees” or “Hornets” only your own side, “Party” only your party, and “News” tells what has happened. Press a name to add the player as a friend, to invite, report or block them. Whoever is reported by several players cannot write for a while. Links are not sent and swear words are covered. The chat can be switched off under Settings → Interface.',
     players: 'How many can play?',
     playersAnswer:
       'Up to {n} at the same time. The meadow grows with its players: every newcomer opens more places on both sides, so there is always room for a friend. Bots fill the gaps, so that there are usually at least {bees} bees. A bot has the word “bot” beside its name.',
