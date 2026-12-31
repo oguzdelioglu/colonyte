@@ -18,6 +18,7 @@ There is nothing to install and no account. Type a name and you are in the hive.
 - **Live a whole life.** One bee day takes 4 minutes, a life takes 168 minutes of play. You start as a cleaner and grow into nurse, builder, guard and forager. Your bee sleeps in its cell while you are away.
 - **Work for one colony.** Nectar, pollen, brood, comb and temperature are shared by everyone. Winter comes every four hours and the stored honey decides how the colony gets through it.
 - **Talk like bees.** There is no text chat. Dance on the comb and the bees behind you learn the direction and distance of your flowers.
+- **Form a party.** Up to six players of one side see each other everywhere, on the screen, on the compass and on the map. Invite players nearby or send a friend the link.
 - **Hunt and be hunted.** Mantises wait in the lavender, frogs on the pond, lizards on the poppy slope. Dodge at the right moment and strike back.
 - **Beat the hornet together.** One bee cannot. Eight bees that cling to it and shiver can: the ball passes 44 °C and the hornet dies.
 - **Or be the hornet.** Every few players open one more place for a hornet, and bots keep seven bees for each of them.
@@ -62,6 +63,7 @@ The game uses its own WebGL 2 engine and has **one runtime dependency**, [`ws`](
 | World | A 40 × 40 m meadow at 1 unit = 1 cm, built from the same code on client and server and compared by checksum when you join. |
 | Server | Authoritative Node.js simulation at 30 Hz. Clients send only input. Snapshots go out 15 times a second as binary messages, limited to what is near you. |
 | Your own bee | Predicted locally with the server's movement code and reconciled, so it reacts at once even on a slow connection. |
+| Guard | Every message is checked against its exact shape. Connections, players and new lives are limited for each network, and nonsense or floods lead to a ban for a while. |
 | Bots | Use the same input interface as players. They fill the hive and leave as people join. |
 | Saves | SQLite through `node:sqlite`. The key to your bee stays in your browser. |
 

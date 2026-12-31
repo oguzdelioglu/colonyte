@@ -23,6 +23,7 @@ export type Action =
   | 'skip'
   | 'map'
   | 'colony'
+  | 'party'
   | 'give'
   | 'pause';
 
@@ -46,6 +47,7 @@ export const DEFAULTS: Record<Action, readonly string[]> = {
   skip: ['KeyN'],
   map: ['KeyM'],
   colony: ['Tab'],
+  party: ['KeyY'],
   give: ['KeyX'],
   pause: ['KeyP', 'Escape'],
 };

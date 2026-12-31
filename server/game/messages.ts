@@ -21,8 +21,6 @@ const SKIP_INTERVAL = 4;
 const HELP_INTERVAL = 8;
 const CODE_INTERVAL = 5;
 const RECOVER_INTERVAL_MS = 1500;
-/** Strikes for a wrong recovery code, which make guessing pointless. */
-const WRONG_CODE_STRIKES = 3;
 
 /** The page asks for these on its own. Everything else, and `here` in particular, shows that somebody is there. */
 const AUTOMATIC_MESSAGES = new Set<unknown>(['peek', 'ranking']);
@@ -54,6 +52,9 @@ export function handleMessage(game: Game, client: Client, message: ClientMessage
       break;
     case 'help':
       if (entity) requestHelp(game, client, entity);
+      break;
+    case 'party':
+      game.parties.request(client, message);
       break;
     case 'code':
       sendRecoveryCode(game, client);
@@ -123,9 +124,9 @@ function sendRecoveryCode(game: Game, client: Client) {
 function recover(game: Game, client: Client, code: string) {
   if (Date.now() - client.recoverAt < RECOVER_INTERVAL_MS) return;
   client.recoverAt = Date.now();
-  const token = game.store.recover(code);
-  client.raw({ t: 'recovered', token });
-  if (!token) client.strikes += WRONG_CODE_STRIKES;
+  // the guard makes guessing pointless
+  const isAllowed = !game.guard || game.guard.allowsCode(client.ip);
+  client.raw({ t: 'recovered', token: isAllowed ? game.store.recover(code) : null });
 }
 
 /** What the start page shows before the player joins. */

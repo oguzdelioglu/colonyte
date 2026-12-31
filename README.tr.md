@@ -18,6 +18,7 @@ Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
 - **Bütün bir ömür yaşarsın.** Bir arı günü 4 dakika, bir ömür 168 dakika oyundur. Temizlikçi başlar; bakıcı, mumcu, bekçi ve tarlacı olursun. Sen yokken arın hücresinde uyur.
 - **Tek bir koloni için çalışırsın.** Nektar, polen, kuluçka, petek ve ısı herkesin ortak işidir. Kış dört saatte bir gelir, koloninin onu nasıl atlatacağını depodaki bal belirler.
 - **Arı gibi anlaşırsın.** Metin sohbeti yok. Petekte dans edersin, arkandaki arılar çiçeklerinin yönünü ve uzaklığını öğrenir.
+- **Parti kurarsın.** Aynı taraftan altı oyuncuya kadar herkes birbirini her yerde görür: ekranda, pusulada ve haritada. Yakındakileri çağırır ya da arkadaşına bağlantı gönderirsin.
 - **Avlanır ve avlanırsın.** Lavantada peygamberdevesi, gölette kurbağa, gelincikli yamaçta kertenkele bekler. Doğru anda sıyrıl, sonra karşılık ver.
 - **Eşek arısını birlikte yenersiniz.** Tek arı yetmez. Sekiz arı ona sarılıp titrerse topun içi 44 °C'yi aşar ve eşek arısı ölür.
 - **Ya da eşek arısı sen olursun.** Oyuncu geldikçe eşek arılarına yeni yer açılır; botlar her birine yedi arı düşmesini sağlar.
@@ -62,6 +63,7 @@ Oyun kendi WebGL 2 motorunu kullanır ve **tek çalışma zamanı bağımlılı�
 | Dünya | 40 × 40 metrelik çayır, 1 birim = 1 cm. İstemci ve sunucu aynı koddan kurar, bağlanırken özetler karşılaştırılır. |
 | Sunucu | Saniyede 30 adımlı, son sözü söyleyen Node.js simülasyonu. İstemci yalnız girdi yollar. Durum saniyede 15 kez, yalnız yakındakileri içeren ikili iletilerle gider. |
 | Kendi arın | Sunucunun hareket koduyla yerelde öngörülür ve uzlaştırılır; yavaş bağlantıda bile hemen tepki verir. |
+| Koruma | Her ileti kesin biçimine göre denetlenir. Bağlantı, oyuncu ve yeni ömür sayısı her ağ için sınırlıdır; bozuk ya da aşırı ileti gönderen ağ bir süre engellenir. |
 | Botlar | Oyuncularla aynı girdi arayüzünü kullanır. Kovanı doldurur, insanlar geldikçe çekilir. |
 | Kayıt | `node:sqlite` ile SQLite. Arının anahtarı senin tarayıcında durur. |
 

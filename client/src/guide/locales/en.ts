@@ -342,7 +342,7 @@ export const en = {
       'No. Your bee is stored in this browser. To continue on another device, get a recovery code from the pause screen.',
     friend: 'How do I play with a friend?',
     friendAnswer:
-      'Send the “Invite a friend” link from the pause screen. Whoever opens it is born in the cell next to yours.',
+      'Open “Party and friends” (key Y, or the pause screen). Send the link: whoever opens it is born in the cell next to yours and is in your party at once. Players who are already in the meadow are in the list and can be invited there. Up to six on the same side form a party and see each other everywhere: with name, health and distance on the screen, on the compass and on the map.',
     players: 'How many can play?',
     playersAnswer:
       'Up to {n} at the same time. The meadow grows with its players: every newcomer opens more places on both sides, so there is always room for a friend. Bots fill the gaps, and there are always at least {bees} bees.',

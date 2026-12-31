@@ -78,6 +78,9 @@ export function createKeyHandler(app: App): (code: string, isDown: boolean) => b
       case 'colony':
         hud.toggleBoard();
         return true;
+      case 'party':
+        app.openParty();
+        return true;
       case 'pause':
         if (wheel.open) closeWheel();
         else if (hud.isMapOpen || hud.isBoardOpen) hud.closePanels();
@@ -85,6 +88,9 @@ export function createKeyHandler(app: App): (code: string, isDown: boolean) => b
         return true;
     }
     const isWounded = self && self.hp <= 0 && self.mode !== Mode.dead;
-    return isWounded ? pressWhileWounded(action) : false;
+    if (isWounded) return pressWhileWounded(action);
+    if (action !== 'give' || !game.party.invitation) return false;
+    game.party.decline();
+    return true;
   };
 }

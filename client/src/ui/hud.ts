@@ -21,6 +21,7 @@ import { EventStrip } from './hud/event-strip.ts';
 import { Gauges } from './hud/gauges.ts';
 import { KeyHints } from './hud/key-hints.ts';
 import { NameTags } from './hud/name-tags.ts';
+import { PartyPanel } from './hud/party-panel.ts';
 import { Scoreboard } from './hud/scoreboard.ts';
 import { listenToServer } from './hud/server-events.ts';
 import { SprayWarning } from './hud/spray-warning.ts';
@@ -78,6 +79,8 @@ export class Hud {
   onContinueHere: () => void = () => {};
   /** The player asked for another task. */
   onSkip: () => void = () => {};
+  /** The player touched the list of the party. */
+  onParty: () => void = () => {};
   /** Whether a landing place is near. */
   canLand = false;
   /** The lesson is to take off: the button for it should stand out. */
@@ -102,6 +105,7 @@ export class Hud {
   private readonly eventStrip: EventStrip;
   private readonly zoneTitle: ZoneTitle;
   private readonly colonyInfo: ColonyInfo;
+  private readonly partyPanel: PartyPanel;
   private readonly rankTracker = new RankTracker();
   private readonly scoreboard: Scoreboard;
   private readonly tips: Tips;
@@ -145,6 +149,7 @@ export class Hud {
     this.zoneTitle = new ZoneTitle(context);
     this.colonyInfo = new ColonyInfo(context);
     this.scoreboard = new Scoreboard(context, this.rankTracker, () => this.onCue('tap'));
+    this.partyPanel = new PartyPanel(context, () => this.onParty());
     this.tips = new Tips(context);
     this.workPrompt = new WorkPrompt(context, this.tips);
     this.keyHints = new KeyHints(context);
@@ -266,6 +271,7 @@ export class Hud {
       setVisible(element, false);
     this.eventStrip.rebuild();
     this.keyHints.reset();
+    this.partyPanel.rebuild();
     this.scoreboard.rebuild();
     this.taskCard.refresh(false);
   }
@@ -277,7 +283,7 @@ export class Hud {
     const group = (name: string, ...parts: Node[]) => createElement('div', name, {}, ...parts);
     return group(
       'hud-top',
-      group('hud-own', this.taskCard.root, group('hud-body', gauges.cells, gauges.life)),
+      group('hud-own', this.taskCard.root, group('hud-body', gauges.cells, gauges.life), this.partyPanel.root),
       group('hud-extra', eventStrip.root, choice.root),
       group('hud-side', map.small),
       group(
@@ -401,6 +407,7 @@ export class Hud {
     this.keyHints.update(self, isInside, hasPrompt);
     this.statusScreens.update(self);
     this.updateMarkers(self, dt, isHelpless);
+    this.partyPanel.update(self);
     this.evadeWarning.update(self, dt);
     this.choice.update(dt);
     this.root.classList.toggle('choosing', this.choice.isSpread);
@@ -454,6 +461,7 @@ export class Hud {
       [this.zoneTitle.root],
       [this.map.small],
       [this.gauges.cells, this.gauges.life],
+      [this.partyPanel.root],
       ...this.statusScreens.roots.map((root) => [root]),
       [...this.fest.root.children],
       [...this.toasts.root.children],

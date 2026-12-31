@@ -342,7 +342,8 @@ export const tr: GuideMessages = {
     account: 'Ücretli mi, üyelik gerekir mi?',
     accountAnswer: 'Hayır. Arın bu tarayıcıda saklanır. Başka cihazda sürdürmek için mola ekranından kurtarma kodu al.',
     friend: 'Arkadaşımla nasıl oynarım?',
-    friendAnswer: 'Mola ekranındaki “Arkadaş çağır” bağlantısını gönder. Bağlantıyla gelen, komşu hücrende doğar.',
+    friendAnswer:
+      '“Parti ve arkadaşlar” penceresini aç (Y tuşu ya da mola ekranı). Bağlantıyı gönder: bağlantıyla gelen, komşu hücrende doğar ve hemen partine girer. O sırada çayırda olan oyuncular listede görünür, oradan da çağırabilirsin. Aynı taraftan altı kişiye kadar parti kurulur. Üyeler birbirini her yerde görür: ekranda adı, canı ve uzaklığıyla, ayrıca pusulada ve haritada.',
     players: 'Kaç kişi oynayabilir?',
     playersAnswer:
       'Aynı anda en çok {n} kişi. Çayır oyuncularla birlikte büyür: her yeni gelen iki tarafta da yeni yer açar, yani bir arkadaşa hep yer vardır. Boşlukları botlar doldurur, dünyada en az {bees} arı bulunur.',

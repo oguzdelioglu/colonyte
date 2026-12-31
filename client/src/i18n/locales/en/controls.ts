@@ -20,6 +20,7 @@ export const controls = {
   wheel: 'Pheromone wheel',
   map: 'Map',
   colony: 'Honey League and colony',
+  party: 'Party: open, accept an invitation',
   pause: 'Pause',
   skip: 'Ask for another task',
   giveUp: 'Give up when down (hold)',

@@ -8,7 +8,7 @@ import { compassDirections } from '../../i18n/index.ts';
 import { createElement, ICON_PATHS, type IconName } from '../dom.ts';
 import { FOE_LOOKS } from '../foes.ts';
 import type { HudContext } from './context.ts';
-import { DUTY_ICON, isPlaced, MARK_COLOR, markIcon } from './symbols.ts';
+import { DUTY_ICON, isPlaced, markColor, markIcon } from './symbols.ts';
 
 /** Angle from the left to the right end, in radians. */
 const VISIBLE_ANGLE = 2.5;
@@ -159,13 +159,7 @@ export class Compass {
         continue;
       }
       const size = mark.kind === 'event' ? 19 : 16;
-      this.drawSymbol(
-        bearing(dx, dz),
-        markIcon(mark, 'come'),
-        MARK_COLOR[mark.kind],
-        size,
-        KEPT_AT_EDGE.has(mark.kind),
-      );
+      this.drawSymbol(bearing(dx, dz), markIcon(mark, 'come'), markColor(mark), size, KEPT_AT_EDGE.has(mark.kind));
     }
     return goal;
   }

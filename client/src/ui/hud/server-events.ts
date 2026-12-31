@@ -5,6 +5,7 @@ import { distance, eventText, flowerName, jobName, type MessageKey, t } from '..
 import type { Choice } from '../choice.ts';
 import { type IconName, rich } from '../dom.ts';
 import { FOE_LOOKS, type FoeMarks } from '../foes.ts';
+import { partyNewsText } from '../party-news.ts';
 import type { HudContext } from './context.ts';
 import type { DamageFeedback } from './damage.ts';
 import type { EvadeWarning } from './evade-warning.ts';
@@ -54,6 +55,7 @@ export function listenToServer(context: HudContext, parts: HudParts) {
   listenToColonyEvents(listen, context, parts);
   listenToHelp(listen, context);
   listenToOtherBees(listen, context);
+  listenToParty(listen, context);
   listenToDances(listen, context);
 }
 
@@ -295,6 +297,15 @@ function listenToOtherBees(listen: Listen, { game, toasts, cue }: HudContext) {
     }
     cue('sig', message.k);
   });
+}
+
+function listenToParty(listen: Listen, { toasts, cue }: HudContext) {
+  listen('partynews', ({ k, by }) => {
+    const isWelcome = k === 'joined' || k === 'youJoined';
+    toasts.show(partyNewsText(k, by), 'friend', { tone: isWelcome ? 'good' : '', key: 'party' });
+    cue(isWelcome ? 'level' : 'soft');
+  });
+  listen('invited', () => cue('offer'));
 }
 
 function listenToDances(listen: Listen, context: HudContext) {

@@ -5,6 +5,7 @@ import { creatures } from './creatures.ts';
 import { deeds, league, titles } from './league.ts';
 import { abilities, causes, jobs, lifeCard } from './life.ts';
 import { menu } from './menu.ts';
+import { party } from './party.ts';
 import { pause } from './pause.ts';
 import { notices, play, tips } from './play.ts';
 import { settings } from './settings.ts';
@@ -21,6 +22,7 @@ export const en = {
   league,
   titles,
   deeds,
+  party,
   pause,
   settings,
   controls,

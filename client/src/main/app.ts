@@ -12,8 +12,8 @@ import type { Backdrop } from '../ui/backdrop.ts';
 import type { EndScreen } from '../ui/card.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';
 import type { Hud } from '../ui/hud.ts';
-import type { Menu } from '../ui/menu.ts';
-import { closeSheet, pauseSheet, restSheet, sheetOpen } from '../ui/panels.ts';
+import { type Menu, refusalText } from '../ui/menu.ts';
+import { closeSheet, partySheet, pauseSheet, restSheet, sheetOpen } from '../ui/panels.ts';
 import { load, save, settings } from '../ui/store.ts';
 import type { TouchPad } from '../ui/touch.ts';
 import { Tour } from '../ui/tour.ts';
@@ -163,20 +163,33 @@ export class App {
     pad.show(false);
   }
 
-  /** Opens the pause window. The game itself goes on. */
-  pause() {
-    if (!this.isSteering()) return;
-    const { wheel, sound, session, pad, game, hud } = this.parts;
+  /** Makes room for a window over the game, which itself goes on. Returns what to do when the window closes. */
+  private makeRoomForWindow(): () => void {
+    const { wheel, sound, pad, game, hud } = this.parts;
     wheel.hide();
     hud.closePanels();
     this.suspendInput();
     sound.cue('tap');
-    const resume = () => {
+    return () => {
       sound.cue('tap');
       if (!this.isPlaying()) return;
       pad.show(game.input.touch);
       this.resumeInput();
     };
+  }
+
+  /** Accepts an open invitation, or opens the window of the party. */
+  openParty() {
+    if (!this.isSteering()) return;
+    const { session, game } = this.parts;
+    if (game.party.invitation) game.party.accept();
+    else partySheet(session, game.party, this.makeRoomForWindow());
+  }
+
+  pause() {
+    if (!this.isSteering()) return;
+    const { sound, session, game } = this.parts;
+    const resume = this.makeRoomForWindow();
     const quit = () => {
       sound.cue('tap');
       session.leave();
@@ -186,7 +199,7 @@ export class App {
       sound.cue('tap');
       if (this.isPlaying()) this.startTour(false);
     };
-    pauseSheet(session, { resume, tour, quit });
+    pauseSheet(session, game.party, { resume, tour, quit });
   }
 
   // ---- tour of the screen ----
@@ -258,6 +271,7 @@ export class App {
       sound.cue('perk');
       net.send({ t: 'pick', k: perk });
     };
+    hud.onParty = () => this.openParty();
     hud.onSkip = () => {
       tap();
       net.send({ t: 'skip' });
@@ -277,7 +291,7 @@ export class App {
     session.onRanking = () => menu.updateRanking();
     session.onRefused = (reason) => {
       this.returnToMenu();
-      menu.say(t(reason === 'full' ? 'app.serverFull' : 'menu.hornetsFull'), true);
+      menu.say(refusalText(reason, session.sentAway?.minutes), true);
     };
     session.onRest = () => this.greetAfterRest();
   }

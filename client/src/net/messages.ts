@@ -1,6 +1,7 @@
 // The JSON messages of the server. Frequent data (snapshots, flowers, cells) is binary, see shared/protocol.ts.
 // Every message also carries its name in the field `t`.
 
+import type { MatePlace, PartyCandidate, PartyMember, PartyNews } from '../../../shared/party.ts';
 import type { MeadowPlaces } from '../../../shared/places.ts';
 import type { Ranking } from '../../../shared/ranking.ts';
 
@@ -192,6 +193,9 @@ export interface ServerMessages {
   full: object;
   /** There is no place for another hornet. */
   nohornet: object;
+  /** The guard of the server lets nobody in from this network. `s`: seconds until the page may connect
+   *  again, or 0 when the connection stays. */
+  refused: { why: 'banned' | 'crowded' | 'lives'; s: number };
   /** The player seems to be away and has `s` seconds to show a sign of life. */
   away: { s: number };
   /** The player was away for too long: the bee rests, and its place is free. */
@@ -283,6 +287,16 @@ export interface ServerMessages {
   friend: FromEntity;
   /** Scent signal `k` of a player nearby. */
   sig: { id: number; k: number } & Point;
+
+  // ---- party ----
+  /** All members, the leader first; `me` is the own number. Empty: no party. */
+  party: { me: number; l: PartyMember[] };
+  /** Who could be invited. */
+  people: { l: PartyCandidate[] };
+  /** Someone invites the player; the answer is possible for `s` seconds. */
+  invited: FromEntity & { s: number };
+  mates: { l: MatePlace[] };
+  partynews: { k: PartyNews; by: string };
 }
 
 /** Events of the connection itself. */

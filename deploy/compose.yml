@@ -15,7 +15,9 @@ services:
       BACKUP_DIR: /data/backup
       # Cloudflare → Traefik → game: the address of the player is the last but one in the list
       TRUST_PROXY: "2"
-      MAX_PER_IP: "24"
+      # Limits for one address (server/guard.ts): open connections, and players at the same time
+      MAX_PER_IP: "16"
+      MAX_PLAYERS_PER_IP: "8"
       # Milestones of players who have allowed the counting go through the game server to PostHog (server/usage.ts)
       USAGE_URL: https://us.i.posthog.com/i/v0/e/
     volumes: ["${DATA_DIR:-/data/colonyte}:/data"]

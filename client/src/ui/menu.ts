@@ -3,7 +3,7 @@
 import { jobForAge } from '../../../shared/constants.ts';
 import type { MeadowPlaces } from '../../../shared/places.ts';
 import { calendar } from '../../../shared/seasons.ts';
-import type { Peek, Session } from '../game/session.ts';
+import type { Peek, Refusal, Session } from '../game/session.ts';
 import { jobName, language, languageInfo, type MessageKey, setLanguage, t } from '../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
 import { REPO } from '../links.ts';
@@ -23,6 +23,17 @@ const CLOSE_MS = 520;
 
 /** The language button steps through all languages. */
 const nextLanguage = () => LANGUAGE_CODES[(LANGUAGE_CODES.indexOf(language()) + 1) % LANGUAGE_CODES.length]!;
+
+const REFUSALS: Record<Refusal, MessageKey> = {
+  full: 'app.serverFull',
+  nohornet: 'menu.hornetsFull',
+  crowded: 'app.networkCrowded',
+  banned: 'app.networkBanned',
+  lives: 'app.tooManyLives',
+};
+/** Why the player is not let in. */
+export const refusalText = (reason: Refusal, minutes = 0) =>
+  t(REFUSALS[reason], reason === 'banned' ? { n: Math.max(1, minutes) } : {});
 
 export class Menu {
   root = createElement('div', '', { id: 'menu' });
@@ -46,6 +57,8 @@ export class Menu {
     id: 'name',
   });
   private readonly playButton = createElement('button', 'btn go', { type: 'submit' });
+  /** The note speaks of the connection, and goes away when there is one again. */
+  private isNoteAboutConnection = false;
   private readonly note = createElement('p', 'm-note', { role: 'status' });
   /** What awaits the player: a saved bee or hornet, or the next life. */
   private readonly savedLife = createElement('p', 'm-saved');
@@ -271,6 +284,7 @@ export class Menu {
 
   /** Shows a message under the form. */
   say(message: string, bad = false) {
+    this.isNoteAboutConnection = false;
     this.note.className = `m-note${bad ? ' err' : ''}`;
     setText(this.note, message);
   }
@@ -324,8 +338,14 @@ export class Menu {
     setVisible(this.savedLife, !!savedLife);
     if (peek) this.updateWorldState(peek);
     this.updateRanking();
-    if (status === 'offline') this.say(t('menu.serverUnreachable'), true);
-    else if (this.note.textContent === t('menu.serverUnreachable')) this.say('');
+    const { sentAway } = this.session;
+    if (sentAway) {
+      this.say(refusalText(sentAway.why, sentAway.minutes), true);
+      this.isNoteAboutConnection = true;
+    } else if (status === 'offline') {
+      this.say(t('menu.serverUnreachable'), true);
+      this.isNoteAboutConnection = true;
+    } else if (this.isNoteAboutConnection) this.say('');
     this.updatePlayButton();
   }
 

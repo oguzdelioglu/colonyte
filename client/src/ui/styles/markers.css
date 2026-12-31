@@ -110,6 +110,12 @@
 .mk.friend {
   --k: var(--water);
 }
+.mk.mate .l {
+  color: var(--k);
+}
+.mk.mate.hurt .d {
+  animation: beat 0.8s infinite;
+}
 .mk.far {
   opacity: 0.8;
 }
@@ -148,6 +154,9 @@
 }
 .nm.fr {
   color: var(--water);
+}
+.nm.mt {
+  font-size: 13.5px;
 }
 .nm.hr {
   color: #ffb39c;

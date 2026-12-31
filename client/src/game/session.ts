@@ -8,11 +8,15 @@ import { load, save } from '../ui/store.ts';
 
 export type { Card, Colony, Peek, Welcome } from '../net/messages.ts';
 
+/** Why the server does not let the player in. */
+export type Refusal = 'full' | 'nohornet' | 'banned' | 'crowded' | 'lives';
+
 /** other: the bee was opened in another tab. version: the page is older than the server. */
 export type Status = 'connecting' | 'online' | 'offline' | 'other' | 'version';
 
 /** Waiting time before the next attempt to connect. */
 const RETRY_SECONDS = [0.5, 1, 2, 4, 8];
+
 const PEEK_INTERVAL_MS = 5000;
 /** The ranking changes slowly: how often to ask for it in the menu, during the game, and while its panel is open. */
 const RANKING_INTERVAL_MS = 14_000;
@@ -48,7 +52,9 @@ export class Session {
   onPeek: (peek: Peek) => void = () => {};
   onRanking: (ranking: Ranking) => void = () => {};
   onWelcome: (welcome: Welcome) => void = () => {};
-  onRefused: (reason: 'full' | 'nohornet') => void = () => {};
+  /** The guard of the server has not even let this network connect. `minutes`: until it may come back. */
+  sentAway: { why: 'banned' | 'crowded' | 'lives'; minutes: number } | null = null;
+  onRefused: (reason: Refusal) => void = () => {};
   /** The player was away for too long: the bee has gone to rest. */
   onRest: () => void = () => {};
   onRecover: (succeeded: boolean) => void = () => {};
@@ -64,6 +70,8 @@ export class Session {
   /** After a life card: what the next life inherits. Null: there is a life to go on with. */
   private inherited: string | null = null;
   private retryTimer = 0;
+  /** Seconds that the server wants us to wait, or 0. */
+  private retryPause = 0;
   /** Invitation code of the friend whose link opened the page. */
   private friend: string;
   private readonly digest: () => number | string | null;
@@ -119,6 +127,16 @@ export class Session {
         this.playing = false;
         this.onRefused(reason);
       });
+    net.listen('refused', ({ why, s }) => {
+      const wasPlaying = this.playing;
+      this.playing = false;
+      if (s) this.sentAway = { why, minutes: Math.ceil(s / 60) };
+      this.retryPause = s;
+      if (wasPlaying) this.onRefused(why);
+    });
+    net.listen('peek', () => {
+      this.sentAway = null;
+    });
     // the life card can stay open for long: a new connection must not begin the next life before the player does
     net.listen('death', () => {
       this.playing = false;
@@ -194,7 +212,9 @@ export class Session {
 
   private retry() {
     clearTimeout(this.retryTimer);
-    const seconds = RETRY_SECONDS[Math.min(this.failedAttempts, RETRY_SECONDS.length - 1)]!;
+    const usual = RETRY_SECONDS[Math.min(this.failedAttempts, RETRY_SECONDS.length - 1)]!;
+    const seconds = Math.max(usual, this.retryPause);
+    this.retryPause = 0;
     this.failedAttempts++;
     // Spread out, so that not every player returns at the same moment.
     this.retryTimer = window.setTimeout(() => this.connect(), seconds * 1000 * (0.8 + Math.random() * 0.4));

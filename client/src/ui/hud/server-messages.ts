@@ -1,3 +1,4 @@
+import type { PartyNews } from '../../../../shared/party.ts';
 import type { Duty } from '../../game/guide.ts';
 import type { Colony } from '../../game/session.ts';
 import type { Offer } from '../choice.ts';
@@ -87,6 +88,10 @@ export interface ServerMessages {
   friend: FromBee;
   /** k: position of the signal in SIGNAL_LOOKS. */
   sig: { id: number; k: number };
+
+  // ---- party ----
+  partynews: { k: PartyNews; by: string };
+  invited: FromBee;
 
   /** A new life begins. */
   welcome: object;

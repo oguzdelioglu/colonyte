@@ -17,6 +17,7 @@
 @import './styles/messages.css';
 @import './styles/markers.css';
 @import './styles/damage.css';
+@import './styles/party.css';
 @import './styles/enemies.css';
 @import './styles/evade.css';
 @import './styles/colony-event.css';

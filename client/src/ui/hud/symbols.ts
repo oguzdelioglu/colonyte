@@ -21,11 +21,12 @@ const MARK_ICON: Record<MarkKind, IconName> = {
   sos: 'sos',
   signal: 'come',
   friend: 'friend',
+  mate: 'friend',
   event: 'star',
 };
 
-/** Colours on the compass, which is a canvas and cannot use the colours of the style sheet. */
-export const MARK_COLOR: Record<MarkKind, string> = {
+/** Colours on the canvases, which cannot use the colours of the style sheet. */
+const MARK_COLOR: Record<MarkKind, string> = {
   goal: HONEY,
   hive: HONEY,
   nest: HONEY,
@@ -37,8 +38,11 @@ export const MARK_COLOR: Record<MarkKind, string> = {
   sos: DANGER,
   signal: LEAF,
   friend: SKY,
+  mate: SKY,
   event: LEAF,
 };
+
+export const markColor = (mark: Mark): string => mark.color ?? MARK_COLOR[mark.kind];
 
 const EVENT_ICON: Record<string, IconName> = {
   flow: 'flower',
@@ -120,6 +124,7 @@ export const isPlaced = (mark: Mark) => mark.y >= NO_PLACE_BELOW;
 export function markIcon(mark: Mark, dutyIcon: IconName): IconName {
   if (mark.kind === 'goal') return dutyIcon;
   if (mark.kind === 'signal') return SIGNAL_LOOKS[Number(mark.icon)]?.icon ?? 'come';
+  if (mark.kind === 'mate') return mark.icon === 'sos' ? 'sos' : 'friend';
   if (mark.kind === 'event') return eventIcon(mark.icon ?? '');
   return MARK_ICON[mark.kind];
 }

@@ -59,6 +59,14 @@ const LEAGUE: [name: string, kind: number, experience: number][] = [
 /** Experience of the player in the pictures. */
 const OWN_EXPERIENCE = 106;
 
+/** The party in the pictures. */
+const MEMBERS = ['Elif', 'Mira', 'Bombus', 'Papatya', 'Kiraz'].map((name, i) => ({ n: i + 1, id: 900 + i, name }));
+const CANDIDATES = [
+  { id: 1, name: 'Lavender', far: 340 },
+  { id: 2, name: 'Zephyr', far: 1260, busy: 1 },
+  { id: 3, name: 'Pollen Pete', far: 2210 },
+];
+
 type Actions = ReturnType<typeof actionsOf>;
 interface Screen {
   /** Part of the tour: the pages of a part run through its screens in order. */
@@ -85,6 +93,18 @@ function actionsOf(page: Page, hasMouse = false) {
     await dev({ tp: [x, ground + height, z], set: FIT, ...more });
     await until(`Math.abs(game.self.x-(${x}))<20&&Math.abs(game.self.z-(${z}))<20`);
   };
+  /** Acts as if the server had sent this message. */
+  const emit = (name: string, message: object) => evaluate(`game.net.emit('${name}',${JSON.stringify(message)})`);
+  const showParty = async () => {
+    await emit('party', { me: 1, l: MEMBERS.map((member) => (member.n === 5 ? { ...member, id: 0 } : member)) });
+    const { x, y, z } = (await evaluate('({x:game.self.x,y:game.self.y,z:game.self.z})')) as Record<string, number>;
+    const places = [
+      [2, x! + 240, y! + 10, z! - 120, 92, 0],
+      [3, x! - 160, y! + 4, z! - 190, 18, 2],
+      [4, 0, 120, 0, 64, 1],
+    ];
+    await emit('mates', { l: places });
+  };
   const press = (selector: string) => {
     const target = page.locator(selector).first();
     return hasMouse ? target.click({ timeout: 4000 }) : target.tap({ timeout: 4000 });
@@ -100,7 +120,7 @@ function actionsOf(page: Page, hasMouse = false) {
   };
   /** On phones the cards wait behind a button. */
   const openCards = () => evaluate(`document.querySelector('.choice.folded .ch')?.click()`);
-  return { page, hasMouse, evaluate, until, dev, fly, press, pause, closeWindow, choose, openCards };
+  return { page, hasMouse, evaluate, until, dev, fly, press, pause, closeWindow, choose, openCards, emit, showParty };
 }
 
 const SCREENS: Record<string, Screen> = {
@@ -173,6 +193,28 @@ const SCREENS: Record<string, Screen> = {
     open: ({ evaluate }) => evaluate('hud.toggleMap()'),
     wait: 700,
     close: ({ evaluate }) => evaluate('hud.toggleMap()'),
+  },
+  // Party messages come from here: the server of the stage has nobody else on this side.
+  invited: {
+    part: 'game',
+    open: ({ emit }) => emit('invited', { id: 9, by: 'Lavender', s: 45 }),
+    wait: 900,
+    close: ({ evaluate }) => evaluate('game.party.decline()'),
+  },
+  mates: { part: 'game', open: ({ showParty }) => showParty(), wait: 1500 },
+  party: {
+    part: 'game',
+    open: async ({ evaluate, emit }) => {
+      await evaluate('hud.onParty()');
+      await evaluate(`window.answers=setInterval(()=>game.net.emit('people',{l:${JSON.stringify(CANDIDATES)}}),30)`);
+      await emit('people', { l: CANDIDATES });
+    },
+    wait: 900,
+    close: async ({ page, evaluate, emit }) => {
+      await evaluate('clearInterval(window.answers)');
+      await page.keyboard.press('Escape');
+      await emit('party', { me: 0, l: [] });
+    },
   },
   pause: { part: 'game', open: (page) => page.pause(), wait: 500, close: ({ closeWindow }) => closeWindow() },
   options: {

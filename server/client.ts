@@ -1,5 +1,6 @@
 // A connected player: decodes messages, limits their rate and sends a snapshot of the surroundings.
 import type { WebSocket } from 'ws';
+import { Button } from '../shared/constants.ts';
 import {
   INPUT_BYTES,
   Msg,
@@ -14,6 +15,7 @@ import {
 import { HIVE } from '../shared/world.ts';
 import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
+import { readMessage } from './message-shapes.ts';
 
 // ---- view: squared distances in cm ----
 /** Up to here others are sent in every snapshot, up to MIDDLE in every second one, beyond that in every fourth. */
@@ -32,8 +34,15 @@ const INPUT_COST = 1;
 const TEXT_COST = 3;
 
 // ---- strikes before the connection is closed ----
-const MAX_STRIKES_FOR_RATE = 200;
-const MAX_STRIKES_FOR_BAD_MESSAGES = 20;
+/** After a slow moment of the network everything arrives at once: this many messages too many are forgiven. */
+const MAX_EXCESS = 400;
+/** The excess is forgotten at this rate per second. */
+const EXCESS_FORGOTTEN = 5;
+/** Our page never sends a malformed message. */
+const MAX_BAD_MESSAGES = 6;
+/** Points for the guard. A flood can come from a bad connection, nonsense cannot. */
+const FLOOD_POINTS = 1;
+const NONSENSE_POINTS = 3;
 
 const MAX_INPUTS_PER_MESSAGE = 8;
 const MAX_QUEUED_INPUTS = 24;
@@ -43,6 +52,9 @@ const NOTICE_INTERVAL_MS = 6000;
 /** Nothing more is sent to a client that is this far behind. */
 const MAX_UNSENT_BYTES = 200_000;
 const SOCKET_OPEN = 1;
+
+const IS_DEV = process.env.DEV === '1';
+const KNOWN_BUTTONS = Object.values(Button).reduce((all, button) => all | button, 0);
 
 interface VisibleEntity {
   distanceSquared: number;
@@ -81,12 +93,16 @@ export class Client {
 
   /** answered the last ping */
   alive = true;
-  strikes = 0;
+  /** malformed messages */
+  badMessages = 0;
   /** decides in which tick the snapshot is written, so that the work is spread */
   phase = connectionCount++;
 
   private messageTokens = 80;
   private tokensUpdatedAt = Date.now();
+  private isExpelled = false;
+  /** messages beyond the limit */
+  private excess = 0;
   private writer = new Writer(8192);
   private snapshotCount = 0;
   private queuedEvents: unknown[] = [];
@@ -110,43 +126,52 @@ export class Client {
 
   // ---- receiving ----
   private receive(data: Buffer, isBinary: boolean) {
+    if (this.isExpelled) return;
     if (!this.spendTokens(isBinary ? INPUT_COST : TEXT_COST)) {
-      this.strikes++;
-      if (this.strikes > MAX_STRIKES_FOR_RATE) this.ws.close(1008, 'rate limit');
+      this.excess++;
+      if (this.excess > MAX_EXCESS) this.expel(1008, 'rate limit', FLOOD_POINTS);
       return;
     }
     try {
       if (isBinary) this.receiveInputs(data);
       else this.receiveText(data);
     } catch {
-      this.strikes++;
-      if (this.strikes > MAX_STRIKES_FOR_BAD_MESSAGES) this.ws.close(1007, 'malformed message');
+      this.badMessages++;
+      if (this.badMessages > MAX_BAD_MESSAGES) this.expel(1007, 'malformed message', NONSENSE_POINTS);
     }
+  }
+  /** Closes the connection. What still arrives is not read. */
+  private expel(code: number, reason: string, points: number) {
+    this.isExpelled = true;
+    this.game.guard?.offend(this.ip, points);
+    this.ws.close(code, reason);
   }
   /** False when the client sends faster than its bucket fills. Short bursts are allowed. */
   private spendTokens(cost: number) {
     const now = Date.now();
     const earned = ((now - this.tokensUpdatedAt) / 1000) * TOKENS_PER_SECOND;
     this.messageTokens = Math.min(MAX_TOKENS, this.messageTokens + earned);
+    this.excess = Math.max(0, this.excess - ((now - this.tokensUpdatedAt) / 1000) * EXCESS_FORGOTTEN);
     this.tokensUpdatedAt = now;
     if (this.messageTokens < cost) return false;
     this.messageTokens -= cost;
     return true;
   }
   private receiveInputs(data: Buffer) {
-    if (data.length % INPUT_BYTES !== 0 || data.length > INPUT_BYTES * MAX_INPUTS_PER_MESSAGE) {
+    if (!data.length || data.length % INPUT_BYTES !== 0 || data.length > INPUT_BYTES * MAX_INPUTS_PER_MESSAGE) {
       throw new Error('wrong size');
     }
     const reader = new Reader(data);
     while (reader.left) {
       if (reader.u8() !== Msg.input) throw new Error('wrong type');
       const input = readInput(reader);
+      if (input.btn & ~KNOWN_BUTTONS) throw new Error('unknown button');
       if (this.entity && this.entity.queue.length < MAX_QUEUED_INPUTS) this.entity.queue.push(input);
     }
   }
   private receiveText(data: Buffer) {
     if (data.length > MAX_TEXT_BYTES) throw new Error('too long');
-    const message = JSON.parse(data.toString()) as Record<string, unknown>;
+    const message = readMessage(data.toString(), IS_DEV);
     if (message.t === 'ping') {
       this.rtt = Math.min(500, Math.max(0, Number(message.rtt) || 0));
       this.raw({ t: 'pong', c: message.c, s: this.game.now() });

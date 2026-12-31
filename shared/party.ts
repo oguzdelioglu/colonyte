@@ -1,0 +1,45 @@
+// Rules of the party that server and page share.
+
+/** Players in one party at most. */
+export const PARTY_SIZE = 6;
+/** Seconds to answer an invitation. */
+export const INVITATION_SECONDS = 45;
+
+/** What the player sees of a member at any distance. */
+export const MateState = { fine: 0, inside: 1, down: 2, dead: 3 } as const;
+
+/** Why something about the party has happened or could not happen. */
+export type PartyNews =
+  | 'joined'
+  | 'youJoined'
+  | 'left'
+  | 'youLeft'
+  | 'removed'
+  | 'youRemoved'
+  | 'invited'
+  | 'declined'
+  | 'full'
+  | 'busy'
+  | 'wait'
+  | 'gone';
+
+export interface PartyMember {
+  /** Number within the party. It stays the same when the player reconnects or begins a new life. */
+  n: number;
+  /** The being in the world, or 0 while the player is not connected. */
+  id: number;
+  name: string;
+}
+
+/** Place and state of a member: number, x, y, z, health in percent, MateState. */
+export type MatePlace = [n: number, x: number, y: number, z: number, hp: number, state: number];
+
+/** Someone who can be invited. */
+export interface PartyCandidate {
+  id: number;
+  name: string;
+  /** Distance in cm. */
+  far: number;
+  /** Already in another party. */
+  busy?: 1;
+}

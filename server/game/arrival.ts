@@ -8,6 +8,7 @@ import type { Client } from '../client.ts';
 import { firstDuty, nextDuty, send } from '../duty.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
+import type { Refusal } from '../guard.ts';
 import { cleanName } from '../names.ts';
 import { propose } from '../perks.ts';
 import type { Profile } from '../persist.ts';
@@ -48,6 +49,11 @@ export function join(game: Game, client: Client, message: ClientMessage) {
     client.raw({ t: 'full' });
     return;
   }
+  const refusal = refuse(game, client, entity, !profile);
+  if (refusal) {
+    client.raw({ t: 'refused', why: refusal, s: 0 });
+    return;
+  }
   if (entity && (entity.kind !== kind || !entity.alive)) {
     retire(game, entity, token);
     entity = undefined;
@@ -77,6 +83,15 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   game.save(entity);
   if (entity.isBee) fillPopulation(game);
   sendWelcome(game, client, entity, token, profile);
+  game.parties.welcome(entity, typeof message.with === 'string' ? message.with : '');
+}
+
+/** One network cannot fill the meadow. Whoever still has a bee in the world gets it back in any case. */
+function refuse({ guard, clients }: Game, client: Client, entity: Entity | undefined, isNew: boolean): Refusal | null {
+  if (!guard || entity) return null;
+  const playing = [...clients].filter((other) => other.entity).map(({ ip }) => ip);
+  if (!guard.hasRoomFor(client.ip, playing)) return 'crowded';
+  return isNew && !guard.allowsNewLife(client.ip) ? 'lives' : null;
 }
 
 export const readToken = (token: unknown) =>
@@ -177,6 +192,8 @@ function beginLife(game: Game, entity: Entity, { meta }: Profile, friendCode: st
 // ---- first messages ----
 
 function sendWelcome(game: Game, client: Client, entity: Entity, token: string, { meta }: Profile) {
+  // the page starts without a party
+  game.parties.forget(client);
   client.raw({
     t: 'welcome',
     id: entity.id,

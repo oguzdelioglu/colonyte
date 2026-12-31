@@ -5,7 +5,7 @@ import { Mode } from '../../../shared/actions.ts';
 import { Cell, cellType } from '../../../shared/comb.ts';
 import { Kind } from '../../../shared/constants.ts';
 import type { Body } from '../../../shared/move.ts';
-
+import { MateState } from '../../../shared/party.ts';
 import { Flag, type SelfState } from '../../../shared/protocol.ts';
 import { RINGS, ringAt } from '../../../shared/rings.ts';
 import { Surface, type World } from '../../../shared/world.ts';
@@ -14,12 +14,25 @@ import type { Duty, MeadowEvent } from '../net/messages.ts';
 import type { Net } from '../net/net.ts';
 import { aboveBack, Finder, latestSample, resinPoint, type Vec3 } from './guide-finder.ts';
 import { planStep, type Step } from './guide-steps.ts';
+import type { Mate, Party } from './party.ts';
 
 export type { Duty } from '../net/messages.ts';
 export type { Step } from './guide-steps.ts';
 
 export type MarkKind =
-  'goal' | 'hive' | 'nest' | 'exit' | 'site' | 'food' | 'dance' | 'alarm' | 'sos' | 'signal' | 'friend' | 'event';
+  | 'goal'
+  | 'hive'
+  | 'nest'
+  | 'exit'
+  | 'site'
+  | 'food'
+  | 'dance'
+  | 'alarm'
+  | 'sos'
+  | 'signal'
+  | 'friend'
+  | 'mate'
+  | 'event';
 
 export interface Mark {
   key: string;
@@ -35,6 +48,8 @@ export interface Mark {
   /** Bee that the mark follows. */
   id?: number;
   icon?: string;
+  /** A colour of its own, instead of that of its kind. */
+  color?: string;
 }
 
 /** How long the marks of messages stay, in seconds. */
@@ -63,6 +78,9 @@ const VISIBLE_RINGS = 3;
 
 const horizontalDistance = (body: Body, x: number, z: number) => Math.hypot(x - body.x, z - body.z);
 
+const mateKey = ({ n }: Mate) => `mate${n}`;
+const isMarked = ({ id, isPlaced, state }: Mate) => id > 0 && isPlaced && state !== MateState.dead;
+
 export class Guide {
   marks = new Map<string, Mark>();
   duty: Duty | null = null;
@@ -75,6 +93,7 @@ export class Guide {
   idle = 0;
   private readonly world: World;
   private readonly net: Net;
+  private readonly party: Party;
   private readonly finder: Finder;
   private time = 0;
   private planIn = 0;
@@ -84,9 +103,10 @@ export class Guide {
   /** Task, lesson and count of the last message. */
   private lastProgress = '';
 
-  constructor(world: World, net: Net) {
+  constructor(world: World, net: Net, party: Party) {
     this.world = world;
     this.net = net;
+    this.party = party;
     this.finder = new Finder(world, net);
     this.listenToTasks();
     this.listenToMeadow();
@@ -172,6 +192,7 @@ export class Guide {
     this.finder.hasRoomForPollen = self.pollen < 0.97 && self.resin <= 0;
     if (self.mode !== Mode.dead) this.idle += dt;
     this.updateMarks(body);
+    this.markMates();
     this.rememberFlower(body, self);
     this.followTarget();
     const target = this.step?.target;
@@ -205,6 +226,27 @@ export class Guide {
       }
       if (mark.id !== undefined) this.followBee(mark, mark.id);
       if (mark.kind === 'dance' && horizontalDistance(body, mark.x, mark.z) < PATCH_RADIUS) this.marks.delete(key);
+    }
+  }
+
+  /** The other members of the party, wherever they are. */
+  private markMates() {
+    const { party, marks } = this;
+    for (const [key, mark] of marks) {
+      if (mark.kind === 'mate' && !party.mates.some((mate) => isMarked(mate) && key === mateKey(mate)))
+        marks.delete(key);
+    }
+    for (const mate of party.mates) {
+      if (!isMarked(mate)) continue;
+      const key = mateKey(mate);
+      const mark = marks.get(key) ?? this.addMark(key, 'mate', 0, 0, 0, mate.name, FOREVER);
+      const seen = latestSample(this.net.remotes.get(mate.id));
+      const { x, y, z } = seen ?? mate;
+      Object.assign(mark, { x, y: y + 1.6, z, label: mate.name, color: mate.color });
+      mark.icon = mate.state === MateState.down ? 'sos' : 'friend';
+      // one mark for each bee
+      marks.delete(`sos${mate.id}`);
+      if (marks.get('friend')?.id === mate.id) marks.delete('friend');
     }
   }
 

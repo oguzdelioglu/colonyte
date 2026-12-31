@@ -217,7 +217,8 @@ await step('pause: Esc, settings, invitation, leaving and continuing in the same
   await dialogButton(ada, en.pause.back).click();
 
   await fakeClipboard(ada);
-  await dialogButton(ada, en.pause.invite).click();
+  await dialogButton(ada, en.party.open).click();
+  await dialogButton(ada, en.party.link).click();
   assert.ok((await evaluate<number>(ada, `document.querySelectorAll('.qr path').length`)) >= 1, 'no QR code');
   await dialogButton(ada, en.pause.copyLink).click();
   const invitation = await evaluate<string>(ada, 'session.inv');
@@ -225,6 +226,9 @@ await step('pause: Esc, settings, invitation, leaving and continuing in the same
     ada,
     `/with=${invitation}$/.test(window.copiedText)&&${shows('dialog .btn.go', en.pause.linkCopied)}`,
   );
+  // back through the window of the party
+  await dialogButton(ada, en.pause.back).click();
+  await dialogButton(ada, en.party.link).waitFor();
   await dialogButton(ada, en.pause.back).click();
 
   await dialogButton(ada, en.pause.leave).click();

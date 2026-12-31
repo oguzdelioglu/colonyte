@@ -19,6 +19,11 @@ export class Report {
   private failures = 0;
   private readonly startedAt = Date.now();
 
+  /** Something has failed: steps that build on it need not run. */
+  get hasFailures() {
+    return this.failures > 0;
+  }
+
   /** Runs one step. A failure is printed, with the state of the game in the given pages, and the test goes on. */
   async step(name: string, action: () => Promise<void>, pages: () => (Page | undefined)[] = () => []) {
     const stepStartedAt = Date.now();

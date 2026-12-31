@@ -25,12 +25,14 @@ import { EntityStep } from './game/entity-step.ts';
 import { crownedBeings } from './game/league.ts';
 import { makeLifeCard } from './game/life-card.ts';
 import { handleMessage } from './game/messages.ts';
+import { Parties } from './game/party.ts';
 import { standOnCell } from './game/placement.ts';
 import { countPlaces, countPlayers } from './game/places.ts';
 import { fillPopulation, spawnBot } from './game/population.ts';
 import { Robbers } from './game/robbers.ts';
 import { describeSelf } from './game/self-state.ts';
 import { isUnderTree, temperatureAtHome } from './game/surroundings.ts';
+import type { Guard } from './guard.ts';
 import { Hazards } from './hazards.ts';
 import { earn } from './perks.ts';
 import { Store } from './persist.ts';
@@ -53,6 +55,8 @@ export interface GameOptions {
   maxPlayers?: number;
   /** seconds without a sign of life after which a player gives up the place; 0: never */
   awayLimit?: number;
+  /** limits for each address */
+  guard?: Guard;
 }
 
 /** The state of the world as it is stored. */
@@ -81,6 +85,8 @@ const SEASON_OFFSET = 1;
 const PLAYERS_OFFSET = 15;
 const EVENTS_OFFSET = 22;
 const COLONY_TICKS = 10;
+const PARTY_TICKS = 10;
+const PARTY_OFFSET = 4;
 const SUMMARY_TICKS = 60;
 const SUMMARY_OFFSET = 20;
 const WEATHER_TICKS = 240;
@@ -115,6 +121,9 @@ export class Game {
   wild: Wild;
   events: Events;
   robbers: Robbers;
+  parties: Parties;
+  /** Limits for each address. Null in simulations and unit tests. */
+  guard: Guard | null;
   /** the nest of the hornets */
   nest = { sugar: 60, larvae: 12, fed: 0 };
   minBees: number;
@@ -145,6 +154,8 @@ export class Game {
     this.wild = new Wild(this, options.wild ?? options.hornets ?? true);
     this.events = new Events(this);
     this.robbers = new Robbers(this, options.hornets ?? true);
+    this.parties = new Parties(this);
+    this.guard = options.guard ?? null;
     this.entityStep = new EntityStep(this);
     this.loadWorld();
     this.colony.onEvent = (event) => this.onColonyEvent(event);
@@ -351,6 +362,7 @@ export class Game {
       this.broadcast(sky.message());
     }
     if (tick % COLONY_TICKS === 0) this.stepColony();
+    if (tick % PARTY_TICKS === PARTY_OFFSET) this.parties.step();
     if (tick % EVERY_SECOND === PLAYERS_OFFSET) this.reviewPlayers();
     if (tick % SUMMARY_TICKS === SUMMARY_OFFSET && this.clients.size) {
       this.broadcast({ t: 'col', ...this.summary() });
@@ -391,6 +403,7 @@ export class Game {
   private reviewPlayers() {
     fillPopulation(this);
     reviewAttendance(this);
+    this.parties.tidy();
     for (const { entity } of this.clients) {
       if (!entity) continue;
       entity.sendSummary();

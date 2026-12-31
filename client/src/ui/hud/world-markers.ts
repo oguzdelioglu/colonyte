@@ -16,6 +16,8 @@ const ARRIVED_DISTANCE = 1.6;
 /** Markers beyond this distance are small. */
 const FAR_DISTANCE = 900;
 const MIN_SHOWN_DISTANCE = 3;
+/** Nearer than this the name above a member of the party is enough. */
+const NAME_TAG_DISTANCE = 90;
 /** Value of Step.tone for an urgent step. */
 const URGENT_TONE = 1;
 
@@ -71,7 +73,9 @@ export class WorldMarkers {
         if (!mark.world || !isPlaced(mark)) continue;
         const range = Math.hypot(mark.x - self.x, mark.y - self.y, mark.z - self.z);
         if (this.isNeedless(mark, self, range)) continue;
-        const atEdge = KEPT_AT_EDGE.has(mark.kind) ? 'withRoom' : 'never';
+        // of the party only the wounded are shown at the edge: the list has an arrow to everyone
+        const isKept = KEPT_AT_EDGE.has(mark.kind) || (mark.kind === 'mate' && mark.icon === 'sos');
+        const atEdge = isKept ? 'withRoom' : 'never';
         const spot = place(game, area, mark.x, mark.y, mark.z, atEdge);
         if (!spot) continue;
         seen.add(mark.key);
@@ -89,6 +93,7 @@ export class WorldMarkers {
   private isNeedless(mark: Mark, self: SelfState, range: number): boolean {
     const { guide, threats } = this.context.game;
     if (mark.kind === 'alarm') return self.mode === Mode.cling || self.clingers > 0 || !!threats.hunter;
+    if (mark.kind === 'mate') return mark.icon !== 'sos' && settings.names && range < NAME_TAG_DISTANCE;
     if (mark.kind !== 'goal') return false;
     if (range < ARRIVED_DISTANCE) return true;
     const { step } = guide;
@@ -99,11 +104,13 @@ export class WorldMarkers {
     const pin = this.pinOf(mark);
     const isGoal = mark.kind === 'goal';
     const isUrgent = isGoal && this.context.game.guide.step?.tone === URGENT_TONE;
-    const className = `mk ${mark.kind}${range > FAR_DISTANCE && !isGoal ? ' far' : ''}${isUrgent ? ' hot' : ''}${pointsUp(spot.arrowAngle) ? ' up' : ''}`;
+    const isHurt = mark.kind === 'mate' && mark.icon === 'sos';
+    const className = `mk ${mark.kind}${isHurt ? ' hurt' : ''}${range > FAR_DISTANCE && !isGoal ? ' far' : ''}${isUrgent ? ' hot' : ''}${pointsUp(spot.arrowAngle) ? ' up' : ''}`;
     if (pin.className !== className) {
       pin.className = className;
       pin.root.className = className;
     }
+    if (mark.color) pin.root.style.setProperty('--k', mark.color);
     pin.root.style.transform = `translate(${spot.x.toFixed(1)}px,${spot.y.toFixed(1)}px)`;
     // at the edge the goal is an arrow like those on the way, and comes and goes with them
     const isWayArrow = isGoal && !isUrgent && spot.arrowAngle !== null;

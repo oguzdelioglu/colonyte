@@ -1,5 +1,6 @@
 // All texts of the trailer in both languages. Words between asterisks are honey-coloured. `wide` has room for long lines,
 // `tall` breaks them.
+import { MAX_PLAYERS } from '../../shared/places.ts';
 import type { Language } from './script.ts';
 
 type Text = Record<Language, string>;
@@ -51,7 +52,7 @@ export const WORLD: Lines = {
   wide: { en: ['Up to *# players* in one world'], tr: ['Aynı dünyada *# oyuncuya* kadar'] },
   tall: { en: ['Up to *# players*', 'in one world'], tr: ['Aynı dünyada', '*# oyuncuya* kadar'] },
 };
-export const PLAYER_LIMIT = 80;
+export const PLAYER_LIMIT = MAX_PLAYERS;
 
 export const SURVIVE: Text = { en: 'Stay *alive*', tr: '*Hayatta* kal' };
 export const CREATURES: Record<'mantis' | 'frog' | 'dragonfly' | 'web', Text> = {

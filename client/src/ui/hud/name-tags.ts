@@ -43,9 +43,10 @@ export class NameTags {
         seen.add(id);
         const tag = this.tagOf(id, remote);
         this.crown(tag, id);
+        this.colorMate(tag, id);
         const { style } = tag;
         style.transform = `translate(${point[0].toFixed(1)}px,${point[1].toFixed(1)}px)`;
-        style.opacity = clamp(1.3 - range / 150).toFixed(2);
+        style.opacity = clamp((this.isMate(id) ? 1.9 : 1.3) - range / 150).toFixed(2);
       }
     }
     for (const [id, tag] of this.tags) {
@@ -53,6 +54,16 @@ export class NameTags {
       tag.remove();
       this.tags.delete(id);
     }
+  }
+
+  private isMate = (id: number) => this.context.game.party.mateOf(id) !== undefined;
+
+  private colorMate(tag: HTMLElement, id: number) {
+    const color = this.context.game.party.mateOf(id)?.color ?? '';
+    if ((tag.dataset.mate ?? '') === color) return;
+    tag.dataset.mate = color;
+    tag.style.color = color;
+    tag.classList.toggle('mt', !!color);
   }
 
   private crown(tag: HTMLElement, id: number) {

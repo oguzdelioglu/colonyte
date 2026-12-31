@@ -11,7 +11,7 @@ import { FOE_LOOKS } from '../foes.ts';
 import { settings } from '../store.ts';
 import type { HudContext } from './context.ts';
 import { drawPin, drawPlayer, MAP_SCALE, MAP_SIZE, mapPicture, toMap } from './map-picture.ts';
-import { DUTY_ICON, isPlaced, MARK_COLOR, markIcon } from './symbols.ts';
+import { DUTY_ICON, isPlaced, markColor, markIcon } from './symbols.ts';
 
 /** Half the width of the ground that the small map shows (cm). */
 const SMALL_MAP_REACH = 430;
@@ -20,7 +20,7 @@ const EDGE = 0.8;
 /** The nests are always drawn, so their marks are left out. The way out of the hive is no place on a map. */
 const HIDDEN_MARKS = new Set<MarkKind>(['hive', 'nest', 'exit']);
 /** These are worth a symbol at the edge of the small map. */
-const KEPT_AT_EDGE = new Set<MarkKind>(['goal', 'sos', 'event']);
+const KEPT_AT_EDGE = new Set<MarkKind>(['goal', 'sos', 'event', 'mate']);
 const RISK_COLORS = { 1: '#cfe38a', 2: '#ffd76a', 3: '#ff9d80' } as const;
 const RISK_NAMES = { 1: 'play.riskCalm', 2: 'play.riskRisky', 3: 'play.riskDeadly' } as const;
 /** Zones with a name on the large map: all but the open meadow. */
@@ -198,7 +198,7 @@ export class WorldMap {
       if (mark.kind === 'goal') goal = mark;
       else {
         const isKept = KEPT_AT_EDGE.has(mark.kind);
-        this.drawSymbol(view, mark.x, mark.z, markIcon(mark, 'come'), MARK_COLOR[mark.kind], isKept);
+        this.drawSymbol(view, mark.x, mark.z, markIcon(mark, 'come'), markColor(mark), isKept);
       }
     }
     for (const threat of game.threats.list) {

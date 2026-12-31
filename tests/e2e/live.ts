@@ -29,7 +29,11 @@ const browser = await launch(true, via ? [`--host-resolver-rules=MAP ${domain} $
 
 /** A new player, from the first page until the bee walks. */
 async function play(name: string, url: string) {
-  const { page, errors } = await openPage(browser, DESKTOP, { bypassCSP: true });
+  const { page, errors } = await openPage(browser, DESKTOP, {
+    bypassCSP: true,
+    // a test is no visit
+    initScript: `try{localStorage.setItem('colonyte.usage','no')}catch{}`,
+  });
   let downloadedBytes = 0;
   page.on('response', (response) => {
     downloadedBytes += Number(response.headers()['content-length'] ?? 0);

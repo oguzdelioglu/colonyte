@@ -25,6 +25,7 @@ import { Impacts } from './impacts.ts';
 import { Input } from './input.ts';
 import { animalGlow, axisDistance, type OtherBody, Others } from './others.ts';
 import { OwnBody } from './own-body.ts';
+import { Party } from './party.ts';
 import { isAnimal, relativeSize } from './pose.ts';
 import { Predictor } from './predict.ts';
 import { Signs } from './signs.ts';
@@ -72,6 +73,7 @@ export class GameClient {
   pipeline: Pipeline;
   scene: Scene;
   resolutionGovernor = new Governor();
+  readonly party: Party;
   guide: Guide;
   threats: Threats;
   assist: Assist;
@@ -133,8 +135,9 @@ export class GameClient {
     this.input = new Input(canvas);
     this.pipeline = new Pipeline(q);
     this.scene = new Scene(world, q, Date.now() / 1000);
+    this.party = new Party(net);
     // these three listen to messages before the game does
-    this.guide = new Guide(world, net);
+    this.guide = new Guide(world, net, this.party);
     this.threats = new Threats(this);
     this.assist = new Assist(this);
     this.effects = new Effects(q.heroLod > 1);
@@ -441,6 +444,7 @@ export class GameClient {
   /** Task guide, enemies, and the cells that glow. */
   private updateAids(self: SelfState, player: Body, inside: number, dt: number) {
     const { scene, guide } = this;
+    this.party.update(dt);
     guide.update(dt, player, inside > 0.5, self);
     const stage = guide.step?.target ? `${guide.duty?.k}|${guide.step.messageKey}` : '';
     this.wayArrows.update(dt, stage, settings.arrows, this.visionOn);

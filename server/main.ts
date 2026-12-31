@@ -5,6 +5,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
 import { Client } from './client.ts';
 import { Game } from './game.ts';
+import { Guard, type Refusal } from './guard.ts';
 import { addresses, isLocal, isLoopback } from './net.ts';
 import { Store } from './persist.ts';
 import { serveStatic } from './static.ts';
@@ -15,7 +16,9 @@ const PORTS = (process.env.PORT ?? '8787').split(',').map(Number);
 const HOST = process.env.HOST ?? '127.0.0.1';
 const DIST = resolve(import.meta.dirname, '../dist');
 const DATABASE = process.env.DB ?? resolve(import.meta.dirname, '../data/colonyte.db');
-const MAX_PER_IP = Number(process.env.MAX_PER_IP ?? 12);
+/** Limits for one address, see guard.ts. */
+const MAX_PER_IP = Number(process.env.MAX_PER_IP ?? 16);
+const MAX_PLAYERS_PER_IP = Number(process.env.MAX_PLAYERS_PER_IP ?? 8);
 /** Number of trusted proxies in front of us. The address is read from the end of the list, where a client cannot add a false one. */
 const TRUSTED_PROXIES = Number(process.env.TRUST_PROXY ?? 0);
 /** LAN=1: only this computer, the local network and Tailscale can connect. */
@@ -28,6 +31,12 @@ const MAX_PLAYERS = Number(process.env.MAX_PLAYERS) || undefined;
 const AWAY_LIMIT = process.env.AWAY_LIMIT ? Number(process.env.AWAY_LIMIT) : undefined;
 const MAX_MESSAGE_BYTES = 2048;
 const PING_INTERVAL_MS = 15000;
+const TIDY_INTERVAL_MS = 60_000;
+/** Code of the closing of a connection that the guard has refused. */
+const TURNED_AWAY = 4001;
+const CLOSE_TIMEOUT_MS = 2000;
+/** A page that was sent away tries again after this time at the earliest. */
+const RETRY_SECONDS = 20;
 const FIRST_BACKUP_MS = 600_000;
 const BACKUP_INTERVAL_MS = 6 * 3600_000;
 /** Time for the closing messages to reach the players. */
@@ -35,13 +44,13 @@ const SHUTDOWN_DELAY_MS = 300;
 
 const store = new Store(DATABASE);
 store.prune();
-const game = new Game({ store, maxPlayers: MAX_PLAYERS, awayLimit: AWAY_LIMIT });
+const guard = new Guard({ connections: MAX_PER_IP, players: MAX_PLAYERS_PER_IP });
+const game = new Game({ store, guard, maxPlayers: MAX_PLAYERS, awayLimit: AWAY_LIMIT });
 game.start();
 
 // ---- connections ----
 
 const webSockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES, perMessageDeflate: false });
-const connectionsPerIp = new Map<string, number>();
 
 /** Browsers may connect only from the game's own page. Other programs send no origin. */
 function hasOwnOrigin(request: IncomingMessage): boolean {
@@ -64,24 +73,32 @@ function forwardedAddress(request: IncomingMessage): string | undefined {
 const addressOf = (request: IncomingMessage) =>
   (TRUSTED_PROXIES && forwardedAddress(request)) || request.socket.remoteAddress || '?';
 
-function countDisconnect(ip: string) {
-  const remaining = (connectionsPerIp.get(ip) ?? 1) - 1;
-  if (remaining) connectionsPerIp.set(ip, remaining);
-  else connectionsPerIp.delete(ip);
+/** Tells the page why it cannot connect. A browser would not learn it from a refused handshake. */
+function turnAway(request: IncomingMessage, socket: Duplex, head: Buffer, why: Refusal, ip: string) {
+  webSockets.handleUpgrade(request, socket, head, (webSocket) => {
+    webSocket.on('error', () => webSocket.terminate());
+    webSocket.send(JSON.stringify({ t: 'refused', why, s: Math.max(guard.banLeft(ip), RETRY_SECONDS) }));
+    webSocket.close(TURNED_AWAY, why);
+    setTimeout(() => webSocket.terminate(), CLOSE_TIMEOUT_MS).unref();
+  });
 }
 
 function acceptWebSocket(request: IncomingMessage, socket: Duplex, head: Buffer) {
   const ip = addressOf(request);
-  const connections = connectionsPerIp.get(ip) ?? 0;
   const path = (request.url ?? '').split('?')[0];
-  const isOverLimit = connections >= MAX_PER_IP && !isLoopback(ip);
-  if (path !== '/ws' || !hasOwnOrigin(request) || isOverLimit) {
+  const refusal = path === '/ws' && hasOwnOrigin(request) ? guard.admit(ip) : 'hasty';
+  // a flood of attempts gets no answer
+  if (refusal === 'hasty') {
     socket.destroy();
     return;
   }
+  if (refusal) {
+    turnAway(request, socket, head, refusal, ip);
+    return;
+  }
+  // counted once, also when the handshake fails
+  socket.once('close', () => guard.release(ip));
   webSockets.handleUpgrade(request, socket, head, (webSocket) => {
-    connectionsPerIp.set(ip, connections + 1);
-    webSocket.on('close', () => countDisconnect(ip));
     game.clients.add(new Client(webSocket, game, ip));
   });
 }
@@ -120,7 +137,8 @@ function handleRequest(request: IncomingMessage, response: ServerResponse) {
 }
 
 function listen(port: number, isMainPort: boolean) {
-  const server = createServer(handleRequest);
+  // whoever sends a request slowly, to keep the connection, is cut off
+  const server = createServer({ headersTimeout: 10_000, requestTimeout: 20_000 }, handleRequest);
   if (IS_LAN_ONLY) {
     server.on('connection', (socket) => {
       if (!isLocal(socket.remoteAddress ?? '')) socket.destroy();
@@ -153,6 +171,7 @@ function pingClients() {
   }
 }
 setInterval(pingClients, PING_INTERVAL_MS).unref();
+setInterval(() => guard.tidy(), TIDY_INTERVAL_MS).unref();
 
 function backUp(directory: string) {
   try {

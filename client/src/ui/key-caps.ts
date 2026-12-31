@@ -23,6 +23,7 @@ const KEY_CAPS: Record<string, KeyCap> = {
   wasd: { icon: 'up' },
   map: { action: 'map', icon: 'map' },
   tab: { action: 'colony', icon: 'queen' },
+  party: { action: 'party', icon: 'friend' },
   give: { action: 'give', icon: 'down' },
   skip: { action: 'skip', icon: 'skip' },
 };

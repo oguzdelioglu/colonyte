@@ -18,11 +18,16 @@ after(async () => {
   rmSync(folder, { recursive: true, force: true });
 });
 
+/** Time in which the server closes a connection that it does not want. */
+const REFUSAL_MS = 80;
+
 /** Opens a socket to the game server, or returns null when it is refused. */
 const connect = (headers: Record<string, string>) =>
   new Promise<WebSocket | null>((resolve) => {
     const socket = new WebSocket(gameServer.ws, { headers });
-    socket.once('open', () => resolve(socket));
+    socket.once('open', () =>
+      setTimeout(() => resolve(socket.readyState === WebSocket.OPEN ? socket : null), REFUSAL_MS),
+    );
     socket.once('error', () => resolve(null));
   });
 /** Connects as the proxies in front of the server would do it. */

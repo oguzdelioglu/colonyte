@@ -21,6 +21,7 @@ export const ACTION_NAMES: Record<Action, MessageKey> = {
   skip: 'controls.skip',
   map: 'controls.map',
   colony: 'controls.colony',
+  party: 'controls.party',
   give: 'controls.giveUp',
   pause: 'controls.pause',
 };
