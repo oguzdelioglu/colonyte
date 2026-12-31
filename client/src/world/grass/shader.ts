@@ -5,6 +5,19 @@ import { WIND, WORLD } from '../common/glsl.ts';
 /** Side of a grass tile in world units (cm). */
 export const TILE_SIZE = 16;
 
+/** Length of the clear lane from a small animal towards the camera (cm). */
+const GLADE_LANE = '45.';
+
+/** A place where the grass is short, so that a small animal can be seen. x, y, z: the animal; strength: 0..1. */
+export interface Glade {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  strength: number;
+}
+export const MAX_GLADES = 6;
+
 const SCATTER = `
 layout(location = 0) in vec3 aB;
 layout(location = 1) in vec2 aT;
@@ -12,6 +25,8 @@ uniform int uK;
 uniform vec4 uG; // most blades per tile, distance of full density, range, altitude squared
 uniform vec4 uBee; // bee relative to the camera, radius in which it pushes blades aside
 uniform vec4 uFocus; // line from the camera to the bee that stays clear, half width
+uniform vec4 uGlade[${MAX_GLADES}]; // animals relative to the camera, radius of the short grass around them
+uniform float uGladeOn[${MAX_GLADES}]; // strength, 0 behind the last one
 ${WORLD}
 ${WIND}
 
@@ -67,6 +82,26 @@ float clearTop(vec3 b, float H, vec2 lean) {
   }
   return H * f;
 }
+
+// Height of a plant near small animals: a flat bowl whose lowest point is just below the animal. The bowl is open
+// towards the camera: there the plants stay below the line of sight.
+float gladeTop(vec3 b, float H) {
+  for (int i = 0; i < ${MAX_GLADES}; i++) {
+    float on = uGladeOn[i];
+    if (on <= 0.) break;
+    vec4 g = uGlade[i];
+    float away = max(length(g.xz), 1e-3),
+      begin = 1. - min(1., ${GLADE_LANE} / away),
+      t = clamp(dot(b.xz, g.xz) / (away * away), begin, 1.),
+      near = (1. - t) / max(1. - begin, 1e-3),
+      r = g.w * mix(1., .3, near),
+      l = length(b.xz - g.xz * t);
+    if (l >= r) continue;
+    float top = max(g.y * t - b.y - .9, .3) + .22 * max(l - 2., 0.);
+    H = mix(H, min(H, top), on * smoothstep(r, r * .6, l));
+  }
+  return H;
+}
 `;
 
 export const BLADE_VERTEX = `${SCATTER}
@@ -108,7 +143,7 @@ void main() {
     ? smoothstep(uBee.w, 0., length(vec2(length(bp.xz), max(-bp.y - H, 0.) * .8)))
     : 0.;
   vec2 rel = dir * lean + sw + normalize(bp.xz + 1e-3) * pu * 1.1;
-  H = clearTop(base, H, rel);
+  H = gladeTop(base, clearTop(base, H, rel));
   // curve of the blade
   vec2 tip = rel * H;
   float drop = 1. - min(dot(tip, tip) / (H * H + 1e-3) * .42, .6);
@@ -219,8 +254,10 @@ void main() {
   vec3 g = groundAt(w);
   float H = (1.6 + 3.6 * r1) * (.6 + .7 * B.r) * (1. - .75 * uSea.z);
   vec3 base = vec3(w.x - uCam.x, g.x - uCam.y, w.y - uCam.z);
-  H = clearTop(base, H, vec2(0.));
-  float sz = (.62 + .5 * r2) * s,
+  float full = H;
+  H = gladeTop(base, clearTop(base, H, vec2(0.)));
+  // short clover has small leaves, which do not cover an animal
+  float sz = (.62 + .5 * r2) * s * H / full,
     an = r3 * 6.2831853 + aB.z * 2.0943951;
   vec2 dir = vec2(cos(an), sin(an)),
     sw = swayAt(w) * .35;

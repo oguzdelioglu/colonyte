@@ -19,6 +19,7 @@ import { Assist } from './assist.ts';
 import { measureFrames } from './benchmark.ts';
 import { ChaseCam } from './camera.ts';
 import { contactShadows } from './contact-shadows.ts';
+import { Glades } from './glades.ts';
 import { Guide } from './guide.ts';
 import { Impacts } from './impacts.ts';
 import { Input } from './input.ts';
@@ -28,6 +29,7 @@ import { isAnimal, relativeSize } from './pose.ts';
 import { Predictor } from './predict.ts';
 import { Signs } from './signs.ts';
 import { Threats } from './threat.ts';
+import { WayArrows } from './way-arrows.ts';
 
 /** Work that is done at a cell of the comb: the chosen cell glows. */
 const CELL_HINTS = new Set<number>([
@@ -77,6 +79,9 @@ export class GameClient {
   readonly impacts: Impacts;
   private readonly own: OwnBody;
   private readonly signs: Signs;
+  /** Visibility of the arrows to the goal. */
+  readonly wayArrows = new WayArrows();
+  private readonly glades = new Glades();
   private readonly ambient: Ambient;
 
   /** Seconds since the start. */
@@ -320,6 +325,8 @@ export class GameClient {
     this.effects.tick(dt, scene.wind, (x, z) => world.height(x, z));
     others.update(dt);
     others.addAnimals(dt);
+    this.glades.update(dt, others.animals, player, this.guide.duty?.k ?? '');
+    scene.glades = this.glades.list;
     others.addCargo(player, !!self && (self.flags & Flag.cargo) !== 0, dt);
     scene.critters.end();
     this.addAmbientBees(player, inside, dt);
@@ -427,6 +434,8 @@ export class GameClient {
   private updateAids(self: SelfState, player: Body, inside: number, dt: number) {
     const { scene, guide } = this;
     guide.update(dt, player, inside > 0.5, self);
+    const stage = guide.step?.target ? `${guide.duty?.k}|${guide.step.messageKey}` : '';
+    this.wayArrows.update(dt, stage, settings.arrows, this.visionOn);
     this.threats.update(dt);
     scene.comb.wantedCell = (inside > 0.5 && guide.step?.wantedCells) || [-1, 0, 0, -1];
     scene.comb.selectedCell = CELL_HINTS.has(self.hint) ? self.hintTarget : -1;

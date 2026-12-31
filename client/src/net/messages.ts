@@ -238,6 +238,8 @@ export interface ServerMessages {
   slain: { k: number; xp: number; own: number };
   grabbed: object;
   cling: { n: number };
+  /** A hornet has shaken off `n` bees. */
+  shaken: { n: number };
   ballkill: object;
   alarm: Point;
   hunt: { id: number };

@@ -21,6 +21,7 @@ const KEY_CAPS: Record<string, KeyCap> = {
   wheel: { action: 'wheel', icon: 'wheel' },
   sprint: { action: 'sprint', icon: 'sprint' },
   wasd: { icon: 'up' },
+  map: { action: 'map', icon: 'map' },
   tab: { action: 'colony', icon: 'hex' },
   give: { action: 'give', icon: 'down' },
   skip: { action: 'skip', icon: 'skip' },

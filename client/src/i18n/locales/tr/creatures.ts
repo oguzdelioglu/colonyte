@@ -20,7 +20,7 @@ export const creatures: Messages['creatures'] = {
   hunting: 'Peşinde',
   stalking: 'Nişan aldı',
   hornetNote: 'Peşine düşerse {sprint} ile kovana ya da kalabalığa kaç. Karşı koymak için {attack} basılı tut.',
-  webNote: 'Yanından dolaş. Takılırsan {up} tuşuna art arda bas.',
+  webNote: 'Yanından dolaş. Takılırsan {up} tuşuna art arda bas. Yaklaşırsan örümcek saldırır, {dash} ile sıyrıl.',
   frogNote: 'Suyun kenarında bekleyen arıyı diliyle kapar. Yavaşlama, {sprint} ile geç.',
   birdNote: 'Yalnız yüksekte avlanır. Çiçeklerin hizasına in ya da {sprint} ile hızlan.',
   crabNote: 'Çiçeğin rengine bürünüp bekler. {vision} ile seçilir. Ön bacaklarını açınca {dash} ile sıyrıl.',

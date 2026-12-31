@@ -100,6 +100,10 @@ export class KeyHints {
       hints.push(['guard', t('actions.drop')]);
       return;
     }
+    if (self.clingers > 0) {
+      hints.push(['dash', t('actions.shakeOff')], ['attack', t('actions.bite')]);
+      return;
+    }
     if (hasFlag(self, Flag.prey)) return;
     if (foe && foe.distance < ENEMY_DISTANCE)
       hints.push(['guard', t('actions.grabHold')], ['attack', t('actions.bite')]);

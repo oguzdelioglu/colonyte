@@ -52,6 +52,8 @@ export const actions: Messages['actions'] = {
   dash: 'Atılma',
   evade: 'Sıyrıl',
   getAway: 'Uzaklaş!',
+  shakeOff: 'Silkelen',
+  closeMap: '{map} Kapat',
   callHelp: 'Yardım çağır',
   giveUp: 'Vazgeç',
   shiverBall: 'Titre, topu ısıt',

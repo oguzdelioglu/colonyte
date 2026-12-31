@@ -170,6 +170,12 @@ export class Entity {
   stun = 0;
   /** temperature in the middle of a heat ball, °C */
   ballTemperature = 33;
+  /** seconds until the next sting out of the ball, the next damage by its heat, and the next time it can shake bees off */
+  ballStingIn = 0;
+  ballHeatIn = 0;
+  shakeCooldown = 0;
+  /** a bee that was thrown off cannot hold on again before this game time */
+  clingPauseEnds = 0;
   prey = 0;
   preyId = 0;
   venom = 0;

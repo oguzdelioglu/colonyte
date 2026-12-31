@@ -52,6 +52,8 @@ export const actions = {
   carry: 'Carry',
   drop: 'Let go',
   bite: 'Bite',
+  shakeOff: 'Shake off',
+  closeMap: '{map} Close',
   grab: 'Grab',
   stop: 'Stop',
   warm: 'Warm up (hold)',

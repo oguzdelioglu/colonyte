@@ -1,6 +1,6 @@
 // The moments in which the player cannot simply go on: caught, wounded, or part of a heat ball.
 import { Mode } from '../../../../shared/actions.ts';
-import { Button, Kind } from '../../../../shared/constants.ts';
+import { BALL, Button, Kind } from '../../../../shared/constants.ts';
 import { Flag, type SelfState } from '../../../../shared/protocol.ts';
 import { amount, t } from '../../i18n/index.ts';
 import {
@@ -27,7 +27,9 @@ const RESCUE_SECONDS = 60;
 /** Temperatures of a heat ball in °C: at the start, over the whole meter, and where it kills the hornet. */
 const BALL_START_HEAT = 33;
 const BALL_HEAT_RANGE = 13;
-const BALL_DEADLY_HEAT = 44;
+const BALL_DEADLY_HEAT = BALL.lethal;
+/** From here on the hornet in the middle is warned (°C). */
+const BALL_DANGEROUS_HEAT = BALL.lethal - 2.5;
 /** Bees this near belong to the same heat ball. */
 const BALL_RADIUS = 5;
 
@@ -171,20 +173,23 @@ export class StatusScreens {
     this.down.countdown.style.setProperty('--v', self.workProgress.toFixed(3));
   }
 
-  /** Bees see the heat of the ball, the hornet in the middle sees how many bees hold it. */
+  /** Bees see the heat of the ball, the hornet in the middle also sees how many bees hold it and how to get out. */
   private updateBall(self: SelfState) {
     const isClinging = self.mode === Mode.cling;
     const isVisible = isClinging || (self.kind === Kind.hornet && self.clingers > 0);
     setVisible(this.ball.root, isVisible);
     if (!isVisible) return;
     this.ball.meter.style.setProperty('--v', self.meter.toFixed(3));
+    const temperature = BALL_START_HEAT + self.meter * BALL_HEAT_RANGE;
+    const heat = amount(temperature, 1);
+    const isTooHot = !isClinging && temperature > BALL_DANGEROUS_HEAT;
+    this.ball.root.classList.toggle('hot', isTooHot);
     if (isClinging) {
-      const heat = amount(BALL_START_HEAT + self.meter * BALL_HEAT_RANGE, 1);
       setText(this.ball.title, `${t('play.heatBall')}: ${heat} °C`);
       setText(this.ball.note, t('play.heatBallBees', { n: this.countBeesInBall(self) }));
     } else {
-      setText(this.ball.title, t('play.beesClinging', { n: self.clingers }));
-      setText(this.ball.note, t('play.shakeOff'));
+      setText(this.ball.title, t('play.beesClinging', { n: self.clingers, heat }));
+      setMarkup(this.ball.note, rich(t(isTooHot ? 'play.tooHot' : 'play.shakeOff')));
     }
   }
 

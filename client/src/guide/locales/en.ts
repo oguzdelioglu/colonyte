@@ -77,9 +77,10 @@ export const en = {
   screen: {
     card: 'Task card',
     cardNote: 'What to do, your progress and the distance to the target.',
-    compassNote: 'Where your task and the hive are.',
+    compassNote: 'Where your task and the hive are. Arrows also show the way now and then, and always with {vision}.',
     colony: 'Colony',
     colonyNote: 'Season, time, population, honey and hornets around.',
+    mapNote: 'Your surroundings, seen from above. {map} opens the map of the whole meadow with all zones.',
     gauges: 'Body gauges',
     gaugesNote: 'Energy, health, heat; crop and pollen baskets above.',
     dash: 'Dash',
@@ -273,7 +274,7 @@ export const en = {
     dodge: '{dash} at the right moment: the attack misses and you hit harder for a moment.',
     guard: 'Holding {guard} while walking means standing guard. Bites hurt {share} less.',
     breakFree: 'If you are grabbed or caught in a web, tap repeatedly to break free.',
-    ball: 'A single bee rarely beats a hornet. Cling to it with {guard}: once eight bees hold on, the ball passes {degrees} °C and the hornet dies. Seven are not enough. Holding {warm} while clinging heats the ball faster.',
+    ball: 'A single bee rarely beats a hornet. Cling to it with {guard}: once eight bees hold on, the ball passes {degrees} °C and the hornet dies. Seven are not enough. Holding {warm} while clinging heats the ball faster. The hornet can shake some of you off, so hold on again.',
   },
   death: {
     down: 'At zero health you stay down for {n} seconds. Another bee can revive you in 4 seconds by holding {use}, or carry you home with {guard}.',
@@ -296,7 +297,9 @@ export const en = {
     feedNote: 'Bring it to the larvae. In return you drink their secretion, your fastest source of energy.',
     steal: 'Steal honey',
     stealNote: 'Enter the hive and work on honey cells. This is your deadliest job.',
-    clinging: 'Bite off bees that cling to you, or fly away fast. Eight at once means death.',
+    clinging:
+      'Bees that cling to you sting and heat you up. Shake several off at once with {dash} and bite single ones with {attack}. Above {degrees} °C you lose health every second.',
+    spider: 'Webs hold you too. You can attack the web spider, but it strikes back: dodge with {dash}.',
     resin: 'Bees seal the entrance with resin. The more there is, the slower you squeeze through.',
     energy: 'Far from the nest, tree sap and flowers also give energy.',
   },
@@ -308,7 +311,8 @@ export const en = {
     graphics: 'Quality, resolution, shadows, grass, fur, depth of field, frame limit and meter.',
     controls: 'Key binding, landing and attack assist, sprint lock, button size, left-handed layout.',
     sound: 'Separate levels for effects, wing buzz, nature and interface.',
-    interface: 'Display size, names, damage numbers, compass, tips, colour-blind colours, reduced motion.',
+    interface:
+      'Display size, arrows to the goal, names, damage numbers, compass, tips, colour-blind colours, reduced motion.',
   },
   questions: {
     account: 'Is it paid? Do I need an account?',

@@ -47,6 +47,8 @@ export interface ServerMessages {
   bird: { w: number };
   /** on: 2 when the player is caught. */
   web: { on: number };
+  /** A hornet has shaken bees off. */
+  shaken: object;
   ballkill: object;
 
   // ---- colony ----

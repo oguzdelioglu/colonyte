@@ -11,6 +11,7 @@ import { Shared } from './common.ts';
 import { Critters } from './critters.ts';
 import { Flowers } from './flowers.ts';
 import { Foliage } from './foliage.ts';
+import type { Glade } from './grass/shader.ts';
 import { Grass } from './grass.ts';
 import { HIVE_SKY } from './hive-light.ts';
 import { Motes } from './motes.ts';
@@ -93,6 +94,8 @@ export class Scene {
   uniforms: Record<string, UniVal> = {};
   /** bee relative to the camera, body scale */
   private focus = [0, 0, 0, 1];
+  /** Places with short grass, see game/glades.ts. */
+  glades: readonly Glade[] = [];
   /** The camera is inside the hive and the entrance is not in the picture: only the hive is drawn. */
   isWorldHidden = false;
 
@@ -211,7 +214,7 @@ export class Scene {
     this.foliage.select(cam, this.atmosphere.light);
     const ground = this.world.height(cam.pos.x, cam.pos.z);
     const bee = this.focus.slice(0, 3) as [number, number, number];
-    this.grass.select(cam, ground, bee, push, clearWidth);
+    this.grass.select(cam, ground, bee, push, clearWidth, this.glades);
   }
 
   /** Draws a shadow cascade, which covers a sphere. */

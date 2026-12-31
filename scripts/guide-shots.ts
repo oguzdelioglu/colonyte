@@ -116,7 +116,7 @@ function zoneShot(zone: number, back: number, height: number, targetHeight: numb
 const displayShot = (name: string): Shot => ({
   name,
   size: DISPLAY_SIZE,
-  position: [150, 40, -170],
+  position: [150, 32, -170],
   withDisplay: true,
   commands: [{ duty: 'nectar', set: { nectar: 0.35, pollen: 0.4 } }],
 });
@@ -222,10 +222,10 @@ const SHOTS: Shot[] = [
   {
     name: 'grub',
     size: CREATURE_SIZE,
-    position: [0, 40, -230],
-    commands: [{ beast: Kind.grub, at: [0, 0, -4] }],
-    view: inPage(creatureView, { kind: Kind.grub, distance: 2.8, height: 1.2 }),
-    waitMs: 1500,
+    position: [300, 16, 100],
+    commands: [{ beast: Kind.grub, at: [0, -15, -9] }],
+    view: inPage(creatureView, { kind: Kind.grub, distance: 4.8, height: 2.6 }),
+    waitMs: 2600,
   },
   {
     name: 'hornet',
@@ -287,6 +287,8 @@ async function takeShot(page: Page, shot: Shot) {
   await evaluate(`document.documentElement.classList.toggle('photo',${!shot.withDisplay});film.view=film.extra=null`);
   await command({ set: { ...HEALTHY_FORAGER, pollen: 0.5 }, duty: 'free' });
   await goToPosition(actions, shot);
+  // the numbers of the guide stand at fixed places of the picture, so the view is always to the west
+  if (shot.withDisplay) await evaluate('game.input.yaw=Math.PI/2');
   if (shot.task) await goToTask(page, actions, shot.task);
   await page.waitForTimeout(700);
   for (const options of shot.commands ?? []) await command(options);

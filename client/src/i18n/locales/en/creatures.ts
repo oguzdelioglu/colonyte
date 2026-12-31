@@ -19,7 +19,8 @@ export const creatures = {
   hunting: 'Hunting you',
   stalking: 'About to strike',
   hornetNote: 'If it hunts you, sprint with {sprint} to the hive or to other bees. To fight back, hold {attack}.',
-  webNote: 'Fly around it. If you get caught, tap {up} again and again.',
+  webNote:
+    'Fly around it. If you get caught, tap {up} again and again. The spider strikes when you come close: dodge with {dash}.',
   frogNote: 'It snatches bees that linger near the water. Keep moving and sprint past with {sprint}.',
   birdNote: 'It only hunts high up. Drop to flower height or speed up with {sprint}.',
   crabNote:

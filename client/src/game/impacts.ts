@@ -9,7 +9,9 @@ import type { GameClient } from './game.ts';
 import { relativeSize } from './pose.ts';
 
 /** Causes of damage that come from no direction: the view is not thrown aside. */
-const CAUSES_WITHOUT_BLOW = new Set(['cold', 'hunger', 'heat', 'age']);
+const CAUSES_WITHOUT_BLOW = new Set(['cold', 'hunger', 'heat', 'age', 'ball']);
+/** Less damage than this is a prick: it is seen and heard, but does not throw the view about. */
+const PRICK_DAMAGE = 4;
 /** Both bodies of a blow almost stop for this long (s), which gives it weight. */
 const STOP_SECONDS = 0.07;
 const STOP_TIME_FACTOR = 0.06;
@@ -97,7 +99,9 @@ export class Impacts {
     }
     const distance = Math.hypot(x, y, z) || 1;
     const force = clamp(damage / 34, 0.12, 1.5);
-    this.throwView(x, y, z, force, damage);
+    const isPrick = damage < PRICK_DAMAGE;
+    if (isPrick) this.shake(0.15);
+    else this.throwView(x, y, z, force, damage);
     this.kick.push(x, y, z, 9 * force);
 
     const { effects } = game;
@@ -107,7 +111,7 @@ export class Impacts {
     const woundZ = body.z - (z / distance) * 0.35;
     effects.burst(burstOfCause(cause), woundX, woundY, woundZ, x, y, z, 0.6 + force, size);
     if (cause === 'sting') effects.burst('venom', body.x, body.y, body.z, x, y, z, 0.7, size);
-    if (distance < CLOSE_RANGE && game.others.get(id)) {
+    if (!isPrick && distance < CLOSE_RANGE && game.others.get(id)) {
       this.stopSeconds = STOP_SECONDS;
       this.stoppedId = id;
     }

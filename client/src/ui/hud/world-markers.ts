@@ -104,6 +104,9 @@ export class WorldMarkers {
       pin.root.className = className;
     }
     pin.root.style.transform = `translate(${spot.x.toFixed(1)}px,${spot.y.toFixed(1)}px)`;
+    // at the edge the goal is an arrow like those on the way, and comes and goes with them
+    const isWayArrow = isGoal && !isUrgent && spot.arrowAngle !== null;
+    pin.root.style.opacity = isWayArrow ? this.context.game.wayArrows.strength.toFixed(2) : '';
     setVisible(pin.arrow, spot.arrowAngle !== null);
     if (spot.arrowAngle !== null) pin.arrow.style.transform = `rotate(${spot.arrowAngle}rad)`;
     setText(pin.label, labelOf(mark));

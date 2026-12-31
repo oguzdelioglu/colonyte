@@ -9,8 +9,9 @@ export const GrubBone = { tail: 0, head: 5 } as const;
 export const GRUB_BONE_COUNT = 6;
 
 const SEGMENT_COUNT = 9;
+const SEGMENT_LENGTH = 0.27;
 
-const segmentX = (index: number) => -1.1 + index * 0.27;
+const segmentX = (index: number) => -1.1 + index * SEGMENT_LENGTH;
 const segmentBone = (index: number) => Math.min(GrubBone.head - 1, Math.floor(index / 1.8));
 
 function bodyBlobs(): Blob[] {
@@ -39,22 +40,18 @@ function bodyBlobs(): Blob[] {
   return blobs;
 }
 
-function paintBody(p: Point, n: Point, bone: number): Paint {
+function paintBody(p: Point, _n: Point, bone: number): Paint {
   const z = Math.abs(p[2]);
   if (bone === GrubBone.head) {
     const isEye = Math.hypot(p[0] - 1.4, p[1] - 0.05, z - 0.1) < 0.045;
     return isEye ? [0.01, 0.01, 0.01, 0.1] : [0.32, 0.16, 0.05, 0.25];
   }
-  // green, with a light stripe on each side and a dark line on the back
+  // orange with a dark band between the segments: it stands out against grass as well as white flowers
   const noise = 0.86 + 0.28 * valueNoise(p[0] * 9 + 30, p[2] * 9 + 30);
-  const stripe = smoothStep(0.05, 0.02, Math.abs(z - 0.14)) * smoothStep(0, 0.4, n[1]);
-  const backLine = smoothStep(0.04, 0.015, z) * smoothStep(0.4, 0.8, n[1]);
-  return [
-    lerp(0.34, 0.84, stripe) * noise * (1 - 0.6 * backLine),
-    lerp(0.58, 0.86, stripe) * noise * (1 - 0.35 * backLine),
-    lerp(0.16, 0.5, stripe) * noise * (1 - 0.6 * backLine),
-    0.45,
-  ];
+  const segment = (p[0] + 1.1) / SEGMENT_LENGTH;
+  const isBetween = Math.abs(segment - Math.round(segment)) * 2;
+  const band = smoothStep(0.5, 0.72, isBetween);
+  return [lerp(0.72, 0.03, band) * noise, lerp(0.2, 0.022, band) * noise, lerp(0.015, 0.02, band) * noise, 0.45];
 }
 
 /** detail: 1 is the full resolution, less is coarser. */

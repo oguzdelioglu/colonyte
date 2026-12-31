@@ -67,7 +67,7 @@ function placeOnFlower(wild: Wild, kind: number, zone: number, stand: number): P
 export const isFlowerTaken = (wild: Wild, flower: number) =>
   wild.list.some((beast) => beast.seat === flower && beast.animal.kind !== Kind.moth);
 
-/** Crab spiders and caterpillars have the colour of their flower: the network reuses the pollen species for it. */
+/** Crab spiders have the colour of their flower: the network reuses the pollen species for it. */
 export function takeFlowerColor(world: World, beast: Beast) {
   const flower = world.flowers[beast.seat];
   if (!flower) return;

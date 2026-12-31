@@ -28,6 +28,7 @@ import { TaskCard } from './hud/task-card.ts';
 import { Tips } from './hud/tips.ts';
 import { Toasts, type ToastTone } from './hud/toasts.ts';
 import { WorkPrompt } from './hud/work-prompt.ts';
+import { WorldMap } from './hud/world-map.ts';
 import { WorldMarkers } from './hud/world-markers.ts';
 import { ZoneTitle } from './hud/zone-title.ts';
 import { area } from './place.ts';
@@ -75,6 +76,7 @@ export class Hud {
   private readonly gauges: Gauges;
   private readonly taskCard: TaskCard;
   private readonly compass: Compass;
+  private readonly map: WorldMap;
   private readonly eventStrip: EventStrip;
   private readonly zoneTitle: ZoneTitle;
   private readonly colonyInfo: ColonyInfo;
@@ -110,6 +112,7 @@ export class Hud {
     this.gauges = new Gauges(context);
     this.taskCard = new TaskCard(context, this.choice, () => this.onSkip());
     this.compass = new Compass(context);
+    this.map = new WorldMap(context);
     this.eventStrip = new EventStrip(context);
     this.zoneTitle = new ZoneTitle(context);
     this.colonyInfo = new ColonyInfo(context);
@@ -177,6 +180,7 @@ export class Hud {
       this.evadeWarning,
       this.taskCard,
       this.colonyInfo,
+      this.map,
       this.workPrompt,
       this.damage,
       this.statusScreens,
@@ -198,6 +202,7 @@ export class Hud {
       this.eventStrip.root,
       this.zoneTitle.root,
       this.colonyInfo.corner,
+      this.map.small,
       this.choice.root,
       this.workPrompt.root,
       this.workPrompt.grade,
@@ -205,6 +210,7 @@ export class Hud {
       this.tips.root,
       this.fest.root,
       this.toasts.root,
+      this.map.large,
       ...this.statusScreens.roots,
       this.connection,
     );
@@ -239,6 +245,7 @@ export class Hud {
     this.statusScreens.hide();
     setVisible(this.evadeWarning.root, false);
     this.colonyInfo.closePanel();
+    this.map.toggle(false);
   }
 
   /** Shows the state of the connection, or hides it when the message is empty. here: offer to go on in this tab. */
@@ -268,7 +275,18 @@ export class Hud {
     this.colonyInfo.update(colony);
   }
 
+  /** Whether the large map covers the picture. */
+  get isMapOpen() {
+    return this.map.isOpen;
+  }
+
+  toggleMap() {
+    this.colonyInfo.closePanel();
+    this.map.toggle();
+  }
+
   toggleColony() {
+    this.map.toggle(false);
     this.colonyInfo.togglePanel();
   }
 
@@ -317,6 +335,7 @@ export class Hud {
     if (self.kind !== Kind.hornet) introduceEnemies(this.context, this.tips);
     this.sprayWarning.update(self);
     if (settings.compass) this.compass.update(self, isInside);
+    this.map.update(self, isInside);
     this.tips.update(self, isInside);
   }
 
@@ -328,6 +347,7 @@ export class Hud {
       [this.eventStrip.root],
       [this.choice.root],
       [this.zoneTitle.root],
+      [this.map.small],
       [this.gauges.cells, this.gauges.life],
       [...messages.children],
       ...[...document.querySelectorAll('#touch .tb')].map((button) => [button]),

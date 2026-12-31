@@ -18,6 +18,7 @@ export const controls = {
   dance: 'Waggle dance',
   vision: 'Bee vision',
   wheel: 'Pheromone wheel',
+  map: 'Map',
   colony: 'Colony',
   pause: 'Pause',
   skip: 'Ask for another task',

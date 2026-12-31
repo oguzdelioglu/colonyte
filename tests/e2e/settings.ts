@@ -214,6 +214,32 @@ await report.step('interface: a hidden display goes away, an enlarged one grows'
   await resetTab();
 });
 
+await report.step('map: a key opens and closes the large one, the setting hides the small one', async () => {
+  const small = desktop.locator('.minimap');
+  const large = desktop.locator('.bigmap');
+  assert.ok(await small.isVisible());
+  await toggle(desktop, settings.minimap);
+  await small.waitFor({ state: 'hidden', timeout: 3000 });
+  await toggle(desktop, settings.minimap);
+  await desktop.keyboard.press('Escape');
+  await desktop.keyboard.press('Escape');
+  await waitUntil(desktop, 'game.input.enabled', 4000);
+  await desktop.keyboard.press('KeyM');
+  await large.waitFor({ state: 'visible', timeout: 3000 });
+  await desktop.waitForTimeout(300);
+  const { left, right, top, bottom } = await large.evaluate((map) => map.getBoundingClientRect().toJSON());
+  assert.ok(Math.abs(left + right - 1280) < 2 && Math.abs(top + bottom - 720) < 2 && top >= 0, 'not in the middle');
+  await takePicture(desktop, 'map');
+  await desktop.keyboard.press('KeyM');
+  await large.waitFor({ state: 'hidden', timeout: 3000 });
+  await desktop.keyboard.press('KeyM');
+  await desktop.keyboard.press('Escape');
+  await large.waitFor({ state: 'hidden', timeout: 3000 });
+  assert.equal(await desktop.locator('dialog').count(), 0, 'Escape closes the map first');
+  await openSettings(desktop);
+  await openTab(desktop, settings.tabInterface);
+});
+
 await report.step('language: the switch in the settings changes the open window', async () => {
   await desktop.getByRole('radio', { name: LANGUAGES.tr.name }).click();
   assert.ok(await desktop.getByRole('tab', { name: String(tr.settings.tabGraphics) }).isVisible());

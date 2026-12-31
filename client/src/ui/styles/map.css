@@ -1,0 +1,114 @@
+/* The small map in the corner and the large map over the game. */
+
+.minimap {
+  position: absolute;
+  right: var(--sr);
+  top: calc(var(--st) + 70px);
+  width: 176px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+  filter: drop-shadow(0 0 1.5px rgb(255 244 217 / 0.75)) drop-shadow(0 3px 10px rgb(0 0 0 / 0.45));
+}
+.minimap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  clip-path: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%);
+}
+.minimap .mh {
+  position: absolute;
+  right: 4px;
+  bottom: 12px;
+}
+.touch .minimap .mh,
+.panel-on .minimap {
+  display: none;
+}
+.bigmap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--ink-b);
+  box-shadow: 0 12px 50px rgb(0 0 0 / 0.5);
+  pointer-events: auto;
+  animation: map-open 0.22s var(--ease);
+}
+@keyframes map-open {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+}
+.bigmap[hidden] {
+  display: none;
+}
+.bigmap canvas {
+  --side: min(92vw - 32px, 100vh - 150px, 760px);
+  width: var(--side);
+  height: var(--side);
+  display: block;
+  border-radius: 10px;
+}
+.bigmap header,
+.bigmap .legend {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 16px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.bigmap header b {
+  font-size: 18px;
+  font-weight: 650;
+}
+.bigmap header span {
+  color: var(--pollen);
+}
+.bigmap .legend {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.bigmap .legend span:not(.close)::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--k);
+}
+.bigmap .close {
+  margin-left: auto;
+}
+
+/* On touch screens the corner belongs to the buttons. */
+.touch .minimap {
+  width: 84px;
+  top: calc(var(--st) + 420px);
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1 / 1) {
+  .touch .minimap {
+    right: auto;
+    left: calc(var(--sl) + 226px);
+    top: calc(var(--st) + 100px);
+  }
+  .bigmap {
+    gap: 4px;
+    padding: 6px 12px;
+  }
+  .bigmap canvas {
+    --side: calc(100vh - 78px);
+  }
+}

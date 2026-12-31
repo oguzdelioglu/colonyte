@@ -5,7 +5,8 @@ import type { Game } from './game.ts';
 import { type Bird, updateBirds, watchHighFlyers } from './hazards/birds.ts';
 import { type Frog, spawnFrogs, updateFrogs } from './hazards/frogs.ts';
 import { sprayGarden } from './hazards/garden.ts';
-import { spawnSpiders, updateWebs } from './hazards/webs.ts';
+import { type Spider, spawnSpider } from './hazards/spiders.ts';
+import { updateWebs } from './hazards/webs.ts';
 
 /** A torn web is repaired after this time (s). */
 const WEB_REPAIR_SECONDS = 90;
@@ -15,7 +16,7 @@ export class Hazards {
   /** For each web the game time at which it is repaired; -1 = intact. */
   broken: number[];
   /** The spider of each web, in the order of the webs. */
-  spiders: Entity[];
+  spiders: Spider[];
   frogs: Frog[];
   birds: Bird[] = [];
   /** Pesticide in the garden: on, game times of the start and the end, day on which it was last decided. */
@@ -26,7 +27,7 @@ export class Hazards {
   constructor(game: Game) {
     this.game = game;
     this.broken = game.world.webs.map(() => -1);
-    this.spiders = spawnSpiders(game);
+    this.spiders = game.world.webs.map((web) => spawnSpider(game, web));
     this.frogs = spawnFrogs(game);
   }
 

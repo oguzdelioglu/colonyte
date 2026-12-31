@@ -59,14 +59,13 @@ const skinToMesh = (skin: Skin): Mesh =>
     skin.index,
   );
 
-/** Colour of the flower on which an animal sits, for the kinds that adapt to it. */
+/** A crab spider takes the colour of the flower on which it sits. */
 function updateTint(beast: Beast, state: CritterIn) {
-  const isCrab = state.kind === Kind.crab;
-  if (state.speed === undefined || !(isCrab || state.kind === Kind.grub)) return;
+  if (state.kind !== Kind.crab || state.speed === undefined) return;
   const flower = FLOWERS[state.speed];
   if (!flower) return;
   const [red, green, blue] = flower.color;
-  beast.tint = [lerp(0.2, 1, red), lerp(0.2, 1, green), lerp(0.2, 1, blue), isCrab ? 1 : 0.35];
+  beast.tint = [lerp(0.2, 1, red), lerp(0.2, 1, green), lerp(0.2, 1, blue), 1];
 }
 
 /** Rim light; a hit shows as a red flash. */

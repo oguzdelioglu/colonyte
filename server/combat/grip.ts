@@ -18,6 +18,8 @@ const KILL_SECONDS = 10;
 /** Progress of the struggle (1 = free): per key press, per second for bots, and the loss per second. */
 const PRESS_AGAINST_JAWS = 0.085;
 const PRESS_AGAINST_WEB = 0.075;
+/** A hornet is stronger than a bee and tears the threads sooner. */
+const HORNET_STRENGTH = 1.6;
 const BOT_AGAINST_JAWS = 0.055;
 const BOT_AGAINST_WEB = 0.05;
 const STRUGGLE_LOSS = 0.06;
@@ -141,7 +143,7 @@ export function struggle(game: Game, bee: Entity, dt: number) {
     if (bee.act) bee.setAct(Act.none);
     return;
   }
-  if (bee.act !== Act.struggle) bee.setAct(Act.struggle);
+  if (bee.act === Act.none) bee.setAct(Act.struggle);
   bee.struggle = Math.max(0, bee.struggle + effortOfKeys(bee) + effortOfBot(game, bee, dt) - dt * STRUGGLE_LOSS);
   bee.workProgress = Math.min(1, bee.struggle);
   if (bee.struggle < 1) return;
@@ -169,7 +171,8 @@ function attachToHolder(body: Body, holder: Body) {
 function effortOfKeys(bee: Entity): number {
   const hasPressed = bee.pressed(Button.up) || bee.pressed(Button.attack) || bee.pressed(Button.use);
   if (!hasPressed) return 0;
-  return bee.holder ? PRESS_AGAINST_JAWS : PRESS_AGAINST_WEB;
+  if (bee.holder) return PRESS_AGAINST_JAWS;
+  return bee.isHornet ? PRESS_AGAINST_WEB * HORNET_STRENGTH : PRESS_AGAINST_WEB;
 }
 
 function effortOfBot(game: Game, bee: Entity, dt: number): number {

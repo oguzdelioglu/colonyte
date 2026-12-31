@@ -78,9 +78,10 @@ export const tr: GuideMessages = {
   screen: {
     card: 'Görev kartı',
     cardNote: 'Ne yapacağın, ne kadarının bittiği ve hedefin uzaklığı.',
-    compassNote: 'Görevin ve kovanın yönü.',
+    compassNote: 'Görevin ve kovanın yönü. Yolu gösteren oklar da ara sıra belirir, {vision} açıkken hep görünür.',
     colony: 'Koloni',
     colonyNote: 'Mevsim, saat, nüfus, bal ve çevredeki eşek arıları.',
+    mapNote: 'Çevrenin kuş bakışı görünümü. {map} bütün bölgeleriyle çayırın haritasını açar.',
     gauges: 'Beden göstergeleri',
     gaugesNote: 'Enerji, can, ısı; üstte kursak ve polen sepeti.',
     dash: 'Atılma',
@@ -273,7 +274,7 @@ export const tr: GuideMessages = {
     dodge: 'Tam zamanında {dash}: saldırı boşa gider ve kısa bir süre daha sert vurursun.',
     guard: 'Yürürken {guard} basılı tutmak nöbettir. Isırık {share} az acıtır.',
     breakFree: 'Yakalanırsan ya da ağa düşersen tuşlara art arda bas.',
-    ball: 'Tek arı eşek arısını zor yener. {guard} ile ona sarıl; sekiz arı olunca topun içi {degrees} °C’yi aşar ve eşek arısı ölür. Yedi arı yetmez. Sarılıyken {warm} basılı tutmak ısınmayı hızlandırır.',
+    ball: 'Tek arı eşek arısını zor yener. {guard} ile ona sarıl; sekiz arı olunca topun içi {degrees} °C’yi aşar ve eşek arısı ölür. Yedi arı yetmez. Sarılıyken {warm} basılı tutmak ısınmayı hızlandırır. Eşek arısı silkelenip bazılarınızı atabilir, yeniden sarılın.',
   },
   death: {
     down: 'Canın bitince {n} saniye yaralı kalırsın. Başka bir arı yanında {use} basılı tutup seni 4 saniyede kaldırır ya da {guard} ile taşıyıp kovana götürür.',
@@ -296,7 +297,9 @@ export const tr: GuideMessages = {
     feedNote: 'Avını larvalara götür. Karşılığında salgılarını içersin: en hızlı enerji kaynağın budur.',
     steal: 'Bal çal',
     stealNote: 'Kovana girip bal gözlerinde çalış. En ölümcül işin bu.',
-    clinging: 'Sana sarılan arıları hemen ısır ya da hızla uzaklaş. Sekizi birden ölüm demektir.',
+    clinging:
+      'Sana sarılan arılar seni sokar ve ısıtır. {dash} ile silkelenip birkaçını birden at, {attack} ile tek tek ısır. {degrees} °C üstünde her saniye can kaybedersin.',
+    spider: 'Ağlar seni de tutar. Ağdaki örümceğe saldırabilirsin ama o da karşılık verir: {dash} ile sıyrıl.',
     resin: 'Arılar girişi reçineyle daraltır. Sıva arttıkça içeri girerken yavaşlarsın.',
     energy: 'Uzaktaysan ağaç özsuyu ya da çiçek de enerji verir.',
   },
@@ -308,7 +311,8 @@ export const tr: GuideMessages = {
     graphics: 'Kalite, çözünürlük, gölge, çimen, tüy, alan derinliği, kare hızı sınırı ve ölçer.',
     controls: 'Tuş atama, konma ve saldırı yardımı, hızlanma kilidi, düğme boyu, solak düzen.',
     sound: 'Efekt, vızıltı, doğa ve arayüz sesleri ayrı ayrı.',
-    interface: 'Gösterge boyu, adlar, hasar sayıları, pusula, ipuçları, renk körlüğü renkleri, az hareket.',
+    interface:
+      'Gösterge boyu, hedefe götüren oklar, adlar, hasar sayıları, pusula, ipuçları, renk körlüğü renkleri, az hareket.',
   },
   questions: {
     account: 'Ücretli mi, üyelik gerekir mi?',

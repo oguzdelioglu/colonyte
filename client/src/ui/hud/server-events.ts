@@ -127,6 +127,7 @@ function listenToFight(listen: Listen, context: HudContext, parts: HudParts) {
     evadeWarning.praiseDodge();
     context.cue('dodge');
   });
+  listen('shaken', () => context.cue('dodge'));
   listen('grabbed', () => context.cue('grabbed'));
   listen('alarm', () => {
     // A player who is hunted or has an urgent task knows already.

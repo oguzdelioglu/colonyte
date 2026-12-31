@@ -303,7 +303,12 @@ function theHornet({ g }: Text): Chapter {
           paragraphs(g('hornet.intro', { n: HORNET_RATIO })) +
           figure(image('nest', g('hornet.nestAlt'), 800, 500), g('hornet.nestCaption')) +
           steps(hunt) +
-          list(g('hornet.clinging'), g('hornet.resin'), g('hornet.energy')),
+          list(
+            g('hornet.clinging', { degrees: BALL.lethal }),
+            g('hornet.spider'),
+            g('hornet.resin'),
+            g('hornet.energy'),
+          ),
       },
     ],
   };

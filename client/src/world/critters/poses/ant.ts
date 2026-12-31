@@ -4,14 +4,16 @@ import { ANT_LEGS, AntBone } from '../../critter-mesh/ant.ts';
 import { IDENTITY } from '../matrix.ts';
 import { combine, type Poser, pitchBy, yawBy } from '../poser.ts';
 
-const SCALE = 1.1;
+/** Larger than in nature, so that it is easy to find; lifted so that its feet still touch the ground. */
+const SCALE = 1.5;
+const LIFT = 0.12;
 
 export function poseAnt(p: Poser) {
   const { beast } = p;
   const guard = p.updateGuard(12);
   const strike = p.strike(0.3);
   beast.gait += p.dt * p.speed * 5.2;
-  const root = p.stand(SCALE, 2, 0.05);
+  const root = p.stand(SCALE, 2.7, LIFT);
   const chest = p.bone(AntBone.chest, root, pitchBy(0.16 * guard));
   p.bone(AntBone.abdomen, chest, pitchBy(-0.35 * guard + 0.05 * p.swing(2)));
   const headTurn = combine(pitchBy(0.2 * guard - 0.3 * strike), yawBy(0.2 * p.swing(3.3) * (1 - guard)));

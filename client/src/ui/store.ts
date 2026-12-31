@@ -94,7 +94,11 @@ export interface Settings {
   nums: boolean;
   /** Markers in the world. */
   marks: boolean;
+  /** Arrows that lead to the goal: 0 never, 1 now and then, 2 always. */
+  arrows: number;
   compass: boolean;
+  /** The small map in the corner. */
+  minimap: boolean;
   tips: boolean;
   /** Colours for colour blindness. */
   cb: boolean;
@@ -149,7 +153,9 @@ export const DEFAULT_SETTINGS: Settings = {
   names: true,
   nums: true,
   marks: true,
+  arrows: 1,
   compass: true,
+  minimap: true,
   tips: true,
   cb: false,
   calm: false,
@@ -178,7 +184,7 @@ export const GROUPS = {
   ],
   control: ['keys', 'runLock', 'tap2', 'aidLand', 'aidFoe', 'buzz', 'pad', 'padA', 'lefty'],
   sound: ['vol', 'vFx', 'vWing', 'vAmb', 'vUi'],
-  hud: ['hud', 'names', 'nums', 'marks', 'compass', 'tips', 'cb', 'calm'],
+  hud: ['hud', 'names', 'nums', 'marks', 'arrows', 'compass', 'minimap', 'tips', 'cb', 'calm'],
 } as const satisfies Record<string, readonly (keyof Settings)[]>;
 
 type Range = readonly [min: number, max: number];
@@ -217,6 +223,7 @@ export const RANGE: Partial<Record<keyof Settings, Range>> = {
   vAmb: [0, 1],
   vUi: [0, 1],
   hud: [0.8, 1.35],
+  arrows: [0, 2],
 };
 
 const QUALITIES: unknown[] = ['', 'high', 'mid', 'low'];

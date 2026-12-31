@@ -142,7 +142,7 @@ export const HEAT = { takeoff: 30, sustain: 25.5 } as const;
  * Heat ball around a hornet. It settles at base + per × bees: 7 bees stay at 43.85 °C, 8 bees pass the lethal 44 °C.
  * tau: time constant (s); ground: bees that force the hornet to the ground; max: bees that find a place.
  */
-export const BALL = { base: 33, per: 1.55, tau: 14, lethal: 44, ground: 5, max: 18 } as const;
+export const BALL = { base: 33, per: 1.55, tau: 14, lethal: 44, ground: 5, max: 18, maxBots: 12 } as const;
 
 // ---- traits and jobs ----
 export const TRAITS = ['wings', 'sting', 'crop', 'warm', 'wise'] as const;

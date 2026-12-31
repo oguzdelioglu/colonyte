@@ -3,7 +3,15 @@
 import { drawMesh, gl, Program, type UniVal } from '../engine/gl.ts';
 import type { Camera } from '../engine/pipeline.ts';
 import type { Quality } from '../engine/quality.ts';
-import { BLADE_FRAGMENT, BLADE_VERTEX, CLOVER_FRAGMENT, CLOVER_VERTEX, TILE_SIZE } from './grass/shader.ts';
+import {
+  BLADE_FRAGMENT,
+  BLADE_VERTEX,
+  CLOVER_FRAGMENT,
+  CLOVER_VERTEX,
+  type Glade,
+  MAX_GLADES,
+  TILE_SIZE,
+} from './grass/shader.ts';
 import {
   addTile,
   addTileByDistance,
@@ -50,6 +58,9 @@ export class Grass {
   private bee = [0, 0, 0, 0];
   /** bee relative to the camera, half width of the line of sight that stays clear */
   private focus = [0, 0, 0, 0];
+  /** Short grass around small animals: position relative to the camera and radius of each, and their strengths. */
+  private readonly glades = new Float32Array(MAX_GLADES * 4);
+  private readonly gladeStrengths = new Float32Array(MAX_GLADES);
   private visible = false;
 
   constructor(q: Quality) {
@@ -81,9 +92,17 @@ export class Grass {
   /**
    * Sorts the visible tiles into the levels of detail.
    * ground: height below the camera; bee: relative to the camera; push: radius in which the bee pushes blades aside;
-   * wide: half width of the line of sight that stays clear.
+   * wide: half width of the line of sight that stays clear; glades: places with short grass.
    */
-  select(cam: Camera, ground: number, bee: [number, number, number], push: number, wide: number) {
+  select(
+    cam: Camera,
+    ground: number,
+    bee: [number, number, number],
+    push: number,
+    wide: number,
+    glades: readonly Glade[],
+  ) {
+    this.placeGlades(cam, glades);
     const altitude = Math.max(0, cam.pos.y - ground);
     const altitudeSquared = altitude * altitude;
     this.density = [this.bladesPerTile, FULL_DENSITY_DISTANCE, this.range, altitudeSquared];
@@ -101,6 +120,14 @@ export class Grass {
       for (let column = firstColumn; column <= lastColumn; column++)
         this.selectBlock(cam, ground, altitudeSquared, column, row);
     this.uploadTiles();
+  }
+
+  private placeGlades({ pos }: Camera, glades: readonly Glade[]) {
+    this.gladeStrengths.fill(0);
+    glades.forEach(({ x, y, z, radius, strength }, index) => {
+      this.glades.set([x - pos.x, y - pos.y, z - pos.z, radius], index * 4);
+      this.gladeStrengths[index] = strength;
+    });
   }
 
   private selectBlock(cam: Camera, ground: number, altitudeSquared: number, column: number, row: number) {
@@ -151,11 +178,13 @@ export class Grass {
   draw(u: Record<string, UniVal>) {
     if (!this.visible) return;
     gl.disable(gl.CULL_FACE);
-    this.bladeProgram.set({ ...u, uG: this.density, uBee: this.bee, uFocus: this.focus });
+    const glades = { uGlade: this.glades, uGladeOn: this.gladeStrengths };
+    this.bladeProgram.set({ ...u, ...glades, uG: this.density, uBee: this.bee, uFocus: this.focus });
     drawLevels(this.bladeProgram, this.bladeLevels, this.bladeLevels.length);
     const cloversPerTile = this.cloverLevels[0]!.plantsPerTile;
     this.cloverProgram.set({
       ...u,
+      ...glades,
       uG: [cloversPerTile, CLOVER_FULL_DENSITY_DISTANCE, CLOVER_RANGE, this.density[3]!],
       uBee: this.bee,
       uFocus: this.focus,
@@ -175,6 +204,8 @@ export class Grass {
       uG: this.density,
       uBee: this.bee,
       uFocus: this.focus,
+      uGlade: this.glades,
+      uGladeOn: this.gladeStrengths,
       uLight: light,
     });
     drawLevels(this.depthProgram, this.bladeLevels, cascade ? 2 : 1);

@@ -6,7 +6,7 @@ import type { HudContext } from './context.ts';
 
 const ARROWS = 3;
 /** Causes that come from no direction. */
-const CAUSES_WITHOUT_DIRECTION = new Set(['cold', 'hunger', 'heat', 'age']);
+const CAUSES_WITHOUT_DIRECTION = new Set(['cold', 'hunger', 'heat', 'age', 'ball']);
 
 function causeIcon(cause: string): IconName {
   if (cause === 'sting') return 'sting';

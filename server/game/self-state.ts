@@ -3,6 +3,7 @@ import { DOWN_S } from '../../shared/constants.ts';
 import { Flag, type SelfState } from '../../shared/protocol.ts';
 import { clamp } from '../../shared/rng.ts';
 import { Surface } from '../../shared/world.ts';
+import { canShake } from '../combat/ball.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 
@@ -25,7 +26,7 @@ function flagsOf(game: Game, entity: Entity): number {
     (entity.holding ? Flag.holding : 0) |
     (entity.holder ? Flag.held : 0) |
     (entity.web >= 0 ? Flag.web : 0) |
-    (entity.dash > 0 ? Flag.dash : 0) |
+    (entity.dash > 0 || canShake(entity) ? Flag.dash : 0) |
     (entity.has('quick') ? Flag.quick : 0) |
     (entity.cargo > 0 ? Flag.cargo : 0)
   );

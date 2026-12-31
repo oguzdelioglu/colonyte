@@ -3,7 +3,7 @@
 import { Act, Mode } from '../shared/actions.ts';
 import { BALL, Button, Kind } from '../shared/constants.ts';
 import { WILD } from '../shared/wild.ts';
-import { clingTo, heatUp, letGo, stayInBall } from './combat/ball.ts';
+import { clingTo, letGo, shakeOff, stayInBall, sufferInBall } from './combat/ball.ts';
 import { carryPrey, carryWounded, catchBee, dropCarried, liftWounded, struggle } from './combat/grip.ts';
 import { findOpponent, findTarget, isHornetTarget, isStingable } from './combat/targeting.ts';
 import type { Entity } from './entity.ts';
@@ -62,13 +62,15 @@ export class Combat {
     entity.venom = Math.max(0, entity.venom - dt * 0.35);
     if (mode === Mode.held) {
       struggle(this.game, entity, dt);
+      if (entity.web >= 0 && entity.client) this.fightFromWeb(entity);
       return;
     }
     if (mode === Mode.cling) {
+      if (entity.client && this.wantsToAttack(entity)) this.sting(entity);
       stayInBall(this.game, entity, dt);
       return;
     }
-    if (entity.isHornet) heatUp(this.game, entity, dt);
+    if (entity.isHornet) sufferInBall(this.game, entity, dt);
     if (!entity.isOnFeet || mode === Mode.cell || mode === Mode.dance) return;
     if (entity.isHornet) this.fightAsHornet(entity, dt);
     else if (entity.isBee) this.fightAsBee(entity, dt);
@@ -85,7 +87,16 @@ export class Combat {
     );
   }
 
+  /** Whoever hangs in a web can still strike at the spider that comes for it. */
+  private fightFromWeb(entity: Entity) {
+    if (entity.hp <= 0 || !entity.pressed(Button.attack) || entity.attackCooldown > 0) return;
+    if (!findOpponent(this.game, entity)) return;
+    if (entity.isHornet) this.bite(entity);
+    else this.sting(entity);
+  }
+
   private fightAsHornet(hornet: Entity, dt: number) {
+    if (hornet.pressed(Button.dash)) shakeOff(this.game, hornet);
     if (this.wantsToAttack(hornet)) this.bite(hornet);
     if (hornet.pressed(Button.guard)) {
       if (hornet.holding) this.drop(hornet, true);
@@ -108,7 +119,7 @@ export class Combat {
   /** Holds on to a hornet in reach, otherwise takes up the guard posture. */
   private guard(bee: Entity, dt: number) {
     const hornet = findTarget(this.game, bee, CLING_REACH, isGrabbableHornet);
-    if (hornet && hornet.clingers.size < BALL.max) {
+    if (hornet && hornet.clingers.size < BALL.max && bee.clingPauseEnds <= this.game.time) {
       this.cling(bee, hornet);
       return;
     }

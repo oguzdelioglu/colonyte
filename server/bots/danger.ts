@@ -107,7 +107,7 @@ export function defend(brain: Brain) {
 
 function canDefendAgainst(brain: Brain, hornet: Entity): boolean {
   if (hornet.gone || !hornet.isOnFeet || brain.timer < 0 || brain.entity.hp < 22) return false;
-  if (hornet.clingers.size >= BALL.max) return false;
+  if (hornet.clingers.size >= BALL.maxBots) return false;
   const entrance = { x: HIVE.x, y: brain.game.world.hiveY, z: HIVE.z + 60 };
   return hornet.distanceSquaredTo(entrance) <= PURSUIT_RADIUS * PURSUIT_RADIUS;
 }

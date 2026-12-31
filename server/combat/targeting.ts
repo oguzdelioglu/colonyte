@@ -16,7 +16,7 @@ const DISPLAY_DELAY_MS = 105;
 const TICK_MS = 33.3;
 const MAX_REWIND_TICKS = 8;
 
-/** What a bee can sting. Hornets attack every animal of the wild. Caterpillars are no business of the bees. */
+/** What a bee can sting. Caterpillars are no business of the bees. */
 const STINGABLE = new Set<number>([
   Kind.hornet,
   Kind.spider,
@@ -30,8 +30,9 @@ const STINGABLE = new Set<number>([
 
 export const isStingable = (other: Entity) => STINGABLE.has(other.kind) && other.isOnFeet;
 
+/** Hornets attack bees, spiders and every animal of the wild. Frogs and birds are too large for anyone. */
 export const isHornetTarget = (other: Entity) =>
-  other.isOnFeet && (other.isBee || other.kind === Kind.queen || other.kind > Kind.bird);
+  other.isOnFeet && !other.isHornet && other.kind !== Kind.frog && other.kind !== Kind.bird;
 
 /** An opponent in front of the player whom an attack would reach. A hornet can always bite the bees on its back. */
 export function findOpponent(game: Game, attacker: Entity): Entity | null {

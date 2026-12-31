@@ -1,4 +1,5 @@
 // What the tabs of the settings window contain.
+import { WayArrowsMode } from '../../game/way-arrows.ts';
 import { amount, language, type MessageKey, percent, setLanguage, t } from '../../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../../i18n/languages.ts';
 import { type IconName, usesTouch } from '../dom.ts';
@@ -114,9 +115,20 @@ export function createSettingsPage(tab: Tab, onChange: () => void): HTMLElement[
       ),
       slider('settings.displaySize', 'hud', percent),
       toggleRow('settings.markers', 'marks', 'settings.markersNote'),
+      choiceRow(
+        'settings.wayArrows',
+        settings.arrows,
+        [
+          [WayArrowsMode.off, t('settings.wayArrowsOff')],
+          [WayArrowsMode.sometimes, t('settings.wayArrowsSometimes')],
+          [WayArrowsMode.always, t('settings.wayArrowsAlways')],
+        ],
+        (arrows) => change({ arrows }),
+      ),
       toggleRow('settings.playerNames', 'names'),
       toggleRow('settings.damageNumbers', 'nums'),
       toggleRow('settings.compass', 'compass'),
+      toggleRow('settings.minimap', 'minimap', 'settings.minimapNote'),
       toggleRow('settings.tips', 'tips'),
       subheading('settings.accessibilityHeading'),
       toggleRow('settings.colourBlind', 'cb', 'settings.colourBlindNote'),

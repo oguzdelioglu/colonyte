@@ -19,6 +19,7 @@ export const controls: Messages['controls'] = {
   dance: 'Salınım dansı',
   vision: 'Arı görüşü',
   wheel: 'Feromon çarkı',
+  map: 'Harita',
   colony: 'Koloni',
   pause: 'Mola',
   skip: 'Başka görev iste',

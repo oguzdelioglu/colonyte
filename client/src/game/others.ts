@@ -71,8 +71,8 @@ const hit = new Hit();
 export class Others {
   private readonly game: GameClient;
   private readonly bodies = new Map<number, OtherBody>();
-  /** Animals of this frame. */
-  private readonly animals: OtherBody[] = [];
+  /** The animals of this frame. */
+  readonly animals: OtherBody[] = [];
   private frogPrey: { x: number; y: number; z: number } | null = null;
   private frogPreyDistance = 0;
 
@@ -367,7 +367,7 @@ export function animalGlow(game: GameClient, { id, kind, state }: OtherBody): nu
     return [2.2, 0.35 + 0.5 * progress, 0.12, 0.22 + 0.5 * flicker];
   }
   if (game.guide.step?.targetId === id)
-    return [1.5, 0.85, 0.2, (0.55 + 0.35 * Math.sin(time * 4.2)) * smooth(4, 14, distance) + 0.12];
+    return [1.5, 0.85, 0.2, (0.55 + 0.35 * Math.sin(time * 4.2)) * smooth(12, 40, distance) + 0.08];
   const threat = threats.list.find((candidate) => candidate.id === id);
   if (!threat) {
     const isRevealed = vision > 0.02 && kind >= Kind.crab;

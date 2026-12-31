@@ -7,8 +7,6 @@ import type { Beast } from './beast.ts';
 
 /** After a dodge the next sting is stronger for this long (s). */
 const RIPOSTE_SECONDS = 2.4;
-/** Animals with more health than this also attack hornets. */
-const HORNET_HUNTER_HP = 60;
 /** Bots count as further away than players (factor on the squared distance). */
 const BOT_DISTANCE_FACTOR = 2.2;
 /** Share of the damage that bots and new players take. */
@@ -29,10 +27,11 @@ export function dodged(game: Game, entity: Entity, by: Entity) {
   game.events.contribute(entity, 'dodge', by.kind, 1);
 }
 
-/** Whether the animal may hunt this one. Crab spiders, ants and moths leave hornets alone. */
+/** Whether the animal may hunt this one. An ant only fights the hornet that has bitten it. */
 export function isPreyOf(beast: Beast, other: Entity): boolean {
   const { mode } = other.body;
-  if (!other.isBee && !(other.isHornet && beast.spec.hp > HORNET_HUNTER_HP)) return false;
+  if (!other.isBee && !other.isHornet) return false;
+  if (other.isHornet && beast.animal.kind === Kind.ant && beast.animal.lastBy !== other) return false;
   if (!other.isOnFeet || mode === Mode.held || mode === Mode.cell || mode === Mode.cling) return false;
   if (beast.animal.kind !== Kind.ant && other.inside >= 0.3) return false;
   // each animal only hunts a third of the bots

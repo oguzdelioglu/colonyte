@@ -19,6 +19,7 @@ export const ACTION_NAMES: Record<Action, MessageKey> = {
   vision: 'controls.vision',
   wheel: 'controls.wheel',
   skip: 'controls.skip',
+  map: 'controls.map',
   colony: 'controls.colony',
   give: 'controls.giveUp',
   pause: 'controls.pause',

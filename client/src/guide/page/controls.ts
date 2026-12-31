@@ -26,6 +26,7 @@ const controlList = ({ g }: Text): Control[] => [
   { actions: ['dance'], name: 'controls.dance', gamepad: 'Y' },
   { actions: ['vision'], name: 'controls.vision', gamepad: NOT_ON_GAMEPAD },
   { actions: ['wheel'], name: 'controls.wheel', gamepad: NOT_ON_GAMEPAD },
+  { actions: ['map'], name: 'controls.map', gamepad: NOT_ON_GAMEPAD },
   { actions: ['colony'], name: 'controls.colony', gamepad: NOT_ON_GAMEPAD },
   { actions: ['skip'], name: 'controls.skip', gamepad: NOT_ON_GAMEPAD },
   { actions: ['give'], name: 'controls.giveUp', gamepad: NOT_ON_GAMEPAD },
@@ -61,11 +62,12 @@ export function controlTable(text: Text): string {
 export function screenTour({ g, t, language }: Text): string {
   const labels: { x: number; y: number; name: string; description: string }[] = [
     { x: 22.2, y: 9, name: g('screen.card'), description: g('screen.cardNote') },
-    { x: 63.4, y: 3.2, name: t('settings.compass'), description: g('screen.compassNote') },
+    { x: 66, y: 3.2, name: t('settings.compass'), description: g('screen.compassNote') },
     { x: 86.6, y: 5, name: g('screen.colony'), description: g('screen.colonyNote') },
+    { x: 88.4, y: 19, name: t('settings.minimap'), description: g('screen.mapNote') },
     { x: 13, y: 91, name: g('screen.gauges'), description: g('screen.gaugesNote') },
     { x: 19.8, y: 91, name: g('screen.dash'), description: g('screen.dashNote') },
-    { x: 37.4, y: 82, name: g('screen.marker'), description: g('screen.markerNote') },
+    { x: 58, y: 82, name: g('screen.marker'), description: g('screen.markerNote') },
     { x: 58.8, y: 95, name: g('screen.prompt'), description: g('screen.promptNote') },
   ];
   const numbers = labels.map(({ x, y }, index) => `<b style="left:${x}%;top:${y}%">${index + 1}</b>`).join('');

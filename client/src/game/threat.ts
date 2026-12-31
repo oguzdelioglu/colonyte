@@ -169,7 +169,7 @@ export class Threats {
     senses.isKeen = game.vision > 0.5 || game.has('scout');
     senses.quarry = QUARRY[game.guide.duty?.k ?? ''] ?? [];
     for (const [id, remote] of game.net.remotes) this.addAnimal(id, remote);
-    if (!senses.isInside && senses.isBee) this.addWebs();
+    if (!senses.isInside) this.addWebs();
     this.list.sort((a, b) => a.distance - b.distance);
     if (!senses.isBee) this.keepNearestBees();
     this.findWorst();

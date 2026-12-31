@@ -38,7 +38,7 @@ export const causes = {
   hornet: 'Fell to a hornet',
   sting: 'Killed by bee stings',
   ball: 'Cooked inside a heat ball',
-  spider: 'Never left the spider web',
+  spider: 'Bitten by a web spider',
   frog: 'Caught by a frog',
   bird: 'Caught by a bee-eater',
   poison: 'Poisoned by garden spray',

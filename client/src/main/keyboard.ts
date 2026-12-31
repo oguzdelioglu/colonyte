@@ -68,11 +68,15 @@ export function createKeyHandler(app: App): (code: string, isDown: boolean) => b
       case 'vision':
         app.toggleVision();
         return true;
+      case 'map':
+        hud.toggleMap();
+        return true;
       case 'colony':
         hud.toggleColony();
         return true;
       case 'pause':
         if (wheel.open) closeWheel();
+        else if (hud.isMapOpen) hud.toggleMap();
         else app.pause();
         return true;
     }

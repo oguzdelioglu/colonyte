@@ -21,6 +21,7 @@ export type Action =
   | 'vision'
   | 'wheel'
   | 'skip'
+  | 'map'
   | 'colony'
   | 'give'
   | 'pause';
@@ -43,6 +44,7 @@ export const DEFAULTS: Record<Action, readonly string[]> = {
   vision: ['KeyQ'],
   wheel: ['KeyT'],
   skip: ['KeyN'],
+  map: ['KeyM'],
   colony: ['Tab'],
   give: ['KeyX'],
   pause: ['KeyP', 'Escape'],

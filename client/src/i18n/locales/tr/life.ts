@@ -37,7 +37,7 @@ export const causes: Messages['causes'] = {
   hornet: 'Eşek arısına yenildi',
   sting: 'Arı iğneleriyle öldü',
   ball: 'Isı topunda kavruldu',
-  spider: 'Örümcek ağından kurtulamadı',
+  spider: 'Ağ örümceğine yenildi',
   frog: 'Kurbağaya yakalandı',
   bird: 'Arıkuşuna yakalandı',
   poison: 'Bahçedeki ilaçtan zehirlendi',

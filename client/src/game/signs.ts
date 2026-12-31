@@ -66,17 +66,20 @@ export class Signs {
     else if (isOutside && far > BEAM_RANGE) this.drawBeam(step, target, color);
     if (step.targetId !== undefined) {
       const radius = step.tone === Tone.urgent ? 3.4 : 1.9;
-      effects.halo(x, y, z, radius, color, (0.5 + 0.5 * this.blink) * smooth(140, 60, far));
+      const nearness = 0.2 + 0.8 * smooth(20, 60, far); // from near, the animal itself has to be seen
+      effects.halo(x, y, z, radius, color, (0.5 + 0.5 * this.blink) * smooth(140, 60, far) * nearness);
     }
     if (step.flower !== undefined && far < FLOWER_RANGE) this.drawFlowerAim(step.flower);
 
     const from = new V3(player.x + player.nx * 0.5, player.y + player.ny * 0.5, player.z + player.nz * 0.5);
     const to = new V3(x, y, z);
+    const opacity = this.game.wayArrows.strength;
+    if (!opacity) return;
     if (isOutside) {
       const aboveGround = (px: number, py: number, pz: number) => Math.max(py, world.height(px, pz) + 2.4);
-      effects.trail(from, to, clamp(far * 0.05, 3.2, 7), color, 0.85, aboveGround);
+      effects.trail(from, to, clamp(far * 0.05, 3.2, 7), color, 0.85 * opacity, aboveGround);
     } else {
-      effects.trail(from, to, player.mode === Mode.fly ? 2.4 : 1.15, color, 0.8, (_x, py) => py);
+      effects.trail(from, to, player.mode === Mode.fly ? 2.4 : 1.15, color, 0.8 * opacity, (_x, py) => py);
     }
   }
 
@@ -136,6 +139,7 @@ export class Signs {
   /** An enemy nearby is easy to see: the halo must not cover it. */
   private drawThreatHalo(threat: Threat) {
     const { kind, x, y, z, distance } = threat;
+    if (threat.id === this.game.guide.step?.targetId) return; // it already has the sign of the task
     const strength = this.haloStrength(threat);
     if (!(strength > 0.01)) return;
     const visibility = smooth(kind === 'hornet' ? 300 : 110, 40, distance);
