@@ -23,6 +23,8 @@ export interface Moves {
   buttons?: number;
   /** Direction of the view; default: that of the movement. */
   yaw?: number;
+  /** Upwards, in radians. */
+  pitch?: number;
 }
 export type Role = (seconds: number, self: SelfState) => Moves;
 
@@ -31,6 +33,10 @@ const STANDING: Role = () => ({ x: 0, y: 0, z: 0 });
 export class Actor {
   readonly name: string;
   self: SelfState | null = null;
+  /** Number of its body in the world. */
+  id = 0;
+  /** Called with every message that is not a picture of the world. */
+  onMessage: (message: Record<string, unknown>) => void = () => {};
   role: Role = STANDING;
   private readonly socket: WebSocket;
   private readonly writer = new Writer(64);
@@ -53,7 +59,7 @@ export class Actor {
       socket.on('open', () => actor.send({ t: 'join', name, kind, lang: 'en', v: PROTOCOL }));
       socket.on('message', (data: Buffer, isBinary: boolean) => {
         if (isBinary) actor.receive(new Reader(data));
-        else if (String(data).includes('"welcome"')) resolve();
+        else if (actor.hear(JSON.parse(String(data)))) resolve();
       });
     });
     return actor;
@@ -83,10 +89,11 @@ export class Actor {
       y,
       z,
       buttons = 0,
+      pitch = 0,
       yaw = Math.hypot(x, z) > 0.01 ? Math.atan2(-x, -z) : 0,
     } = this.role(this.seconds, this.self);
     this.sequence = (this.sequence + 1) & MAX_SEQUENCE;
-    const input: NetInput = { seq: this.sequence, wx: x, wy: y, wz: z, yaw, pitch: 0, btn: buttons };
+    const input: NetInput = { seq: this.sequence, wx: x, wy: y, wz: z, yaw, pitch, btn: buttons };
     this.writer.reset();
     writeInput(this.writer, input);
     this.socket.send(this.writer.done().slice());
@@ -94,6 +101,14 @@ export class Actor {
 
   leave() {
     this.socket.terminate();
+  }
+
+  /** Returns whether the message is the welcome to the world. */
+  private hear(message: Record<string, unknown>): boolean {
+    const isWelcome = message.t === 'welcome';
+    if (isWelcome) this.id = Number(message.id);
+    this.onMessage(message);
+    return isWelcome;
   }
 
   private receive(reader: Reader) {
