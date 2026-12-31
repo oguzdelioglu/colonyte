@@ -439,6 +439,13 @@
   width: 14px;
   height: 14px;
 }
+.phone .prompt.learn {
+  font-size: 15px;
+}
+.phone .prompt.learn:not(.work) .ring {
+  width: 32px;
+  height: 32px;
+}
 .phone .prompt.work .ring {
   width: 46px;
   height: 46px;

@@ -249,7 +249,7 @@ export class TouchPad {
     this.setClass('dash', 'lit', aim && cool <= 0);
     this.setClass('dash', 'dim', cool > 0);
 
-    this.setClass('use', 'lit', self.hint > Hint.land || land);
+    this.setClass('use', 'lit', !lift && (self.hint > Hint.land || land));
     this.setClass('dance', 'lit', canDance);
     this.setClass('up', 'lit', lift);
     this.setClass('warm', 'lit', warm);

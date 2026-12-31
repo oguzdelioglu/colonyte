@@ -15,8 +15,8 @@ export interface Duty {
   job: Job | '';
   /** number of the lesson, or PLAIN */
   step: number;
-  /** index of the lesson that is waiting for its conditions */
-  next?: number;
+  /** indexes of the lessons that are still to come */
+  left?: number[];
   at?: At;
   /** number of the zone, in the order of ZONE_KEYS */
   zone?: number;

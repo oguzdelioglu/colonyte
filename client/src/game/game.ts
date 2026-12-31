@@ -10,6 +10,7 @@ import { stats } from '../engine/gl.ts';
 import { clamp, damp, smooth, V3, wrapPi } from '../engine/math.ts';
 import { Pipeline, type PostFx } from '../engine/pipeline.ts';
 import { Governor, type Quality } from '../engine/quality.ts';
+import { NO_LESSON } from '../i18n/index.ts';
 import type { Net, Sample } from '../net/net.ts';
 import { settings } from '../ui/store.ts';
 import { Effects } from '../world/effects.ts';
@@ -22,6 +23,7 @@ import { contactShadows } from './contact-shadows.ts';
 import { Friends, type Question } from './friends.ts';
 import { Glades } from './glades.ts';
 import { Guide } from './guide.ts';
+import { Hatching } from './hatching.ts';
 import { Impacts } from './impacts.ts';
 import { Input } from './input.ts';
 import { animalGlow, axisDistance, type OtherBody, Others } from './others.ts';
@@ -33,6 +35,7 @@ import { isCarried, Ride } from './ride.ts';
 import { Signs } from './signs.ts';
 import { Threats } from './threat.ts';
 import { WayArrows } from './way-arrows.ts';
+import { turnToEntrance } from './way-out.ts';
 import { Wrestle } from './wrestle.ts';
 
 /** Work that is done at a cell of the comb: the chosen cell glows. */
@@ -84,6 +87,7 @@ export class GameClient {
   readonly others: Others;
   readonly impacts: Impacts;
   readonly own: OwnBody;
+  readonly hatching: Hatching;
   readonly wrestle = new Wrestle();
   /** Moves the player with the hornet it clings to or that holds it. */
   private readonly ride = new Ride();
@@ -150,6 +154,7 @@ export class GameClient {
     this.others = new Others(this);
     this.impacts = new Impacts(this);
     this.own = new OwnBody(this);
+    this.hatching = new Hatching(world);
     this.signs = new Signs(this);
     const walkers = AMBIENT_WALKERS[q.name] ?? FEW_AMBIENT_WALKERS;
     this.ambient = new Ambient(crew, world, walkers, Math.round(walkers / 4));
@@ -319,7 +324,12 @@ export class GameClient {
     const { net, predictor, input, crew, scene, world, others } = this;
     this.time += dt;
     input.poll(dt);
-    if (predictor.ready) this.turnView(predictor.body, dt);
+    if (predictor.ready) {
+      this.turnView(predictor.body, dt);
+      const { duty } = this.guide;
+      const isFirstFlight = duty?.k === 'exit' && duty.step !== NO_LESSON;
+      if (isFirstFlight && predictor.body.kind === Kind.bee) turnToEntrance(this.input, predictor.body, this.world, dt);
+    }
     net.measure(performance.now());
     this.watchDash();
     this.others.beginFrame(dt);
@@ -351,6 +361,8 @@ export class GameClient {
       this.ride.settle(player, self, others.carrier);
       this.own.add(self, player, this.motion, inside, dt);
     }
+    this.hatching.addOthers(others.all());
+    scene.comb.openCells = this.hatching.openCells;
     others.addAnimals(dt);
     this.glades.update(dt, others.animals, player, this.guide.duty?.k ?? '');
     scene.glades = this.glades.list;
@@ -424,6 +436,7 @@ export class GameClient {
     };
     predictor.update(dt, readInput, (step: NetInput) => net.input(step));
     this.wrestle.smooth(predictor.view, dt);
+    this.hatching.update(predictor.view, net.self, dt);
     if (net.self) this.ride.update(predictor.view, net.self, this.others.carrier, dt);
   }
 

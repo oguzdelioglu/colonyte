@@ -4,7 +4,7 @@ import { CELLS, COMB, HIVE, type World } from '../../../shared/world.ts';
 import { drawMesh, gl, type Mesh, Program, texture, type UniVal, updateTexture } from '../engine/gl.ts';
 import type { Camera } from '../engine/pipeline.ts';
 import { combMesh } from './comb/mesh.ts';
-import { COMB_VERTEX, combFragment } from './comb/shader.ts';
+import { COMB_VERTEX, combFragment, HATCHING, MAX_OPEN_CELLS } from './comb/shader.ts';
 
 /** Number of bees with a contact shadow on the comb. */
 const BEE_SHADOWS = 20;
@@ -12,6 +12,8 @@ const BEE_SHADOWS_LOW = 8;
 
 export class Comb {
   private readonly program: Program;
+  /** Used while a bee leaves its cell: writes the depth of the open cell, so that the body in it can be seen. */
+  private readonly hatchingProgram: Program;
   private readonly mesh: Mesh;
   /** one byte per cell; the faces lie below each other */
   private readonly cellTexture: WebGLTexture;
@@ -24,6 +26,9 @@ export class Comb {
   selectedCell = -1;
   /** cells that the current task needs: content, lowest and highest level, the nearest one */
   wantedCell: [number, number, number, number] = [-1, 0, 0, -1];
+  /** cells of hatching bees: number of the cell and size of the hole in its cap */
+  openCells: readonly (readonly [number, number])[] = [];
+  private readonly openBuffer = new Float32Array(MAX_OPEN_CELLS * 2);
   private clock = 0;
 
   constructor(world: World, low: boolean) {
@@ -31,6 +36,7 @@ export class Comb {
     this.shadowCount = low ? BEE_SHADOWS_LOW : BEE_SHADOWS;
     this.shadowBuffer = new Float32Array(this.shadowCount * 4);
     this.program = new Program('comb', COMB_VERTEX, combFragment(this.shadowCount));
+    this.hatchingProgram = new Program('hatching', COMB_VERTEX, combFragment(this.shadowCount), HATCHING);
     this.cellTexture = texture(COMB.cols, COMB.rows * COMB.sides, new Uint8Array(CELLS), {
       fmt: gl.R8UI,
       filter: 'nearest',
@@ -56,7 +62,10 @@ export class Comb {
     this.shadowBuffer.fill(0);
     this.shadowBuffer.set(bees.slice(0, this.shadowCount * 4));
     gl.disable(gl.CULL_FACE);
-    this.program.set({
+    this.openBuffer.fill(-1);
+    this.openBuffer.set(this.openCells.slice(0, MAX_OPEN_CELLS).flat());
+    const program = this.openCells.length ? this.hatchingProgram : this.program;
+    program.set({
       uComb: this.cellTexture,
       uNoise: u.uNoise,
       uEnv: u.uEnv,
@@ -65,6 +74,7 @@ export class Comb {
       uSel: this.selectedCell,
       uWant: this.wantedCell,
       uPulse: this.clock,
+      uOpen: this.openBuffer,
     });
     drawMesh(this.mesh);
   }

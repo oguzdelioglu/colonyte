@@ -27,6 +27,8 @@ export async function installProbe({ width, height }: PictureSize) {
   /** A material that rays ignore: flowers are not drawn either. */
   const SKIPPED_MATERIAL = 1;
   const NOTHING_HIT = 1e9;
+  /** Mode.fly */
+  const FLYING = 0;
   /** Closer to a surface than this, the camera would stand in it. */
   const MIN_FREE_DISTANCE = 0.6;
   /** The picture is sampled at the inner crossings of a grid of this many columns and rows. */
@@ -103,13 +105,16 @@ void main() {
   /** Draws one frame as if the player were at the camera, because the light and the culling depend on that place. */
   const drawFrame = () => {
     const player = predictor.view;
-    const { x, y, z } = player;
+    const { x, y, z, mode } = player;
+    // a bee in its cell would be put back into it
+    player.mode = FLYING;
     [player.x, player.y, player.z] = eye;
     predictor.ready = false;
     game.frame(0.0001);
     player.x = x;
     player.y = y;
     player.z = z;
+    player.mode = mode;
   };
 
   const readDepthPicture = () => {

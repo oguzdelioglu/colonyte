@@ -23,7 +23,7 @@ const TREE_SAP = 65535;
 export function offerWork(game: Game, entity: Entity) {
   const { mode } = entity.body;
   if (mode === Mode.cell) {
-    setHint(entity, Hint.emerge, 0);
+    setHint(entity, Hint.emerge, entity.cell);
     return;
   }
   const previous: Choice = { hint: entity.hint, target: entity.hintTarget };

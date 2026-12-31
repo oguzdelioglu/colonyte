@@ -22,6 +22,15 @@ const RECOVERY_DELAY_SECONDS = 6;
 /** Health lost for every day beyond the natural life span. */
 const OLD_AGE_LOSS_PER_DAY = 45;
 const SHELTER_CHECK_TICKS = 10;
+/** Below this air temperature the muscles of a flying or shivering bee work harder, °C. */
+const COLD_AIR = 14;
+/** The harder work makes up for this share of the missing warmth, up to a limit in °C. */
+const COLD_EFFORT = 0.85;
+const MAX_COLD_EFFORT = 14;
+/** A bee on foot in the cold gets this share of that. */
+const COLD_EFFORT_ON_FOOT = 0.45;
+/** What each °C of the harder work adds to the energy that a flight uses. */
+const COLD_ENERGY_USE = 0.03;
 /** Seconds of flight that wear the wings out completely. */
 const WING_LIFE_SECONDS = 5900;
 /** A flying bee eats from its crop when its energy falls below this value. */
@@ -41,6 +50,8 @@ const activity = {
   isShivering: false,
   isInside: false,
   speed: 0,
+  /** extra heat from harder work of the muscles in cold air, °C */
+  coldEffort: 0,
   /** weight of everything it carries */
   load: 0,
 };
@@ -142,21 +153,25 @@ function showShivering(entity: Entity) {
   } else if (entity.act === Act.shiver) entity.setAct(Act.none);
 }
 
+/** Extra heat in air of this temperature. It keeps a dry bee in the air even in winter. */
+const coldEffortIn = (air: number): number => Math.min(MAX_COLD_EFFORT, Math.max(0, COLD_AIR - air) * COLD_EFFORT);
+
 /** How far the muscles warm the body above the air, °C. */
 function muscleHeat(): number {
-  const { isFlying, isSprinting, isShivering, isInside, speed } = activity;
+  const { isFlying, isSprinting, isShivering, isInside, speed, coldEffort } = activity;
   if (isFlying) {
-    if (isInside) return 7;
-    return isSprinting ? 24 : 19;
+    if (isInside) return 7 + coldEffort;
+    return (isSprinting ? 24 : 19) + coldEffort;
   }
-  if (isShivering) return 27;
-  if (speed > 1) return isInside ? 3 : 6;
-  return isInside ? 1.5 : 3;
+  if (isShivering) return 27 + coldEffort;
+  if (speed > 1) return isInside ? 3 : 6 + coldEffort * COLD_EFFORT_ON_FOOT;
+  return isInside ? 1.5 : 3 + coldEffort * COLD_EFFORT_ON_FOOT;
 }
 
-/** How slowly the body follows the balance, as a time constant in seconds. */
-function heatInertia(): number {
+/** How slowly the body follows the balance, as a time constant in seconds. The hair keeps the heat in for a while. */
+function heatInertia(isCooling: boolean): number {
   if (activity.isShivering) return 13;
+  if (isCooling) return activity.isFlying ? 45 : 70;
   return activity.isFlying ? 30 : 46;
 }
 
@@ -165,6 +180,7 @@ function updateHeat(game: Game, entity: Entity, dt: number) {
   showShivering(entity);
   const hasWarmPerk = entity.has('warm');
   const air = activity.isInside ? game.homeTemp(entity) : game.sky.temp;
+  activity.coldEffort = coldEffortIn(air);
   let gain = muscleHeat();
   gain += (hasWarmPerk ? 4 : 0) - (hasWarmPerk ? 6.5 : 9) * entity.wet;
   let balance = air + gain;
@@ -176,7 +192,8 @@ function updateHeat(game: Game, entity: Entity, dt: number) {
     if (hasWater && balance > 41) entity.water = Math.max(0, entity.water - dt * 0.012);
   }
   // the heat ball sets the temperature of the bees that form it
-  if (entity.body.mode !== Mode.cling) entity.heat += (balance - entity.heat) * (1 - Math.exp(-dt / heatInertia()));
+  if (entity.body.mode !== Mode.cling)
+    entity.heat += (balance - entity.heat) * (1 - Math.exp(-dt / heatInertia(balance < entity.heat)));
   if (activity.isShivering && activity.isInside && game.sky.temp < CLUSTER_WARMING_BELOW) warmCluster(game, entity, dt);
 }
 
@@ -193,8 +210,8 @@ function warmCluster(game: Game, entity: Entity, dt: number) {
 
 /** Energy used per second. */
 function energyUse(): number {
-  const { isFlying, isSprinting, isShivering, isDancing, isInside, speed, load } = activity;
-  if (isFlying) return (isSprinting ? 0.9 : 0.28) * (1 + 0.22 * load);
+  const { isFlying, isSprinting, isShivering, isDancing, isInside, speed, load, coldEffort } = activity;
+  if (isFlying) return (isSprinting ? 0.9 : 0.28) * (1 + 0.22 * load) * (1 + COLD_ENERGY_USE * coldEffort);
   if (isShivering) return 0.55;
   if (speed > 1 || isDancing) return 0.07;
   return isInside ? 0.018 : 0.035;

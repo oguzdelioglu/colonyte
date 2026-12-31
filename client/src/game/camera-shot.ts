@@ -24,6 +24,8 @@ export class Shot {
   walking = 0;
   /** 0 outside, 1 in a cell, smoothed. */
   inCell = 0;
+  /** 1 on an upright wall inside the hive or the nest, smoothed. */
+  atWall = 0;
   /** Horizontal part of the surface normal: 0 on level ground, 1 on a wall. */
   steepness = 0;
   /** Compass direction of the surface normal. */

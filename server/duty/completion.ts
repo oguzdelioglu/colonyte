@@ -5,7 +5,7 @@ import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { countDeed } from '../ranking.ts';
 import { give, nextDuty, send } from './assign.ts';
-import { lessonAfter, lessonIndex, PLAIN } from './lessons.ts';
+import { lessonIndex, lessonsAfter, PLAIN } from './lessons.ts';
 import { offer } from './offers.ts';
 import { type Duty, isComplete } from './types.ts';
 
@@ -68,7 +68,7 @@ export function skip(game: Game, entity: Entity) {
     return true;
   }
   if (entity.isHornet && lessonIndex(entity, duty) >= 0) return false;
-  give(game, entity, lessonAfter(entity, duty), duty.k);
+  give(game, entity, lessonsAfter(entity, duty), duty.k);
   offer(game, entity);
   return true;
 }

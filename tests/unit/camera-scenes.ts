@@ -35,7 +35,7 @@ export const onComb = (cell: number): Point => {
   const [x, y, z, normalX] = world.cell(cell) as [number, number, number, number];
   return [x + normalX * 0.5, y, z];
 };
-const MIDDLE_OF_COMB = 2400;
+export const MIDDLE_OF_COMB = 2400;
 const EDGE_OF_COMB = 30;
 
 // ---- repeated movements ----

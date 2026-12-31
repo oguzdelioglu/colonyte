@@ -6,7 +6,8 @@ import type { Game } from '../game.ts';
 import { send } from './assign.ts';
 import { TOUGH_PREY } from './catalog.ts';
 import { finish } from './completion.ts';
-import { isAdvancedBy, lessonAfter, lessonIndex, lessonsOf, makeLesson } from './lessons.ts';
+import { possible } from './conditions.ts';
+import { isAdvancedBy, lessonIndex, lessonsAfter, lessonsOf, makeLesson } from './lessons.ts';
 import { type Duty, isComplete, stepsDone } from './types.ts';
 
 /** Seconds a race lasts after its first ring. */
@@ -57,7 +58,7 @@ function advanceUrgent(game: Game, entity: Entity, duty: Duty, deed: string, amo
 }
 
 function advanceWork(game: Game, entity: Entity, current: Duty, deed: string, amount: number) {
-  const duty = isAdvanced(entity, current, deed) ? current : jumpToLesson(entity, current, deed);
+  const duty = isAdvanced(entity, current, deed) ? current : jumpToLesson(game, entity, current, deed);
   if (!duty) return;
   const before = duty.n;
   duty.n = Math.min(duty.goal, duty.n + amount);
@@ -73,13 +74,20 @@ function isAdvanced(entity: Entity, duty: Duty, deed: string): boolean {
   return index >= 0 ? isAdvancedBy(lessonsOf(entity)[index]!, deed) : duty.k === deed;
 }
 
-/** A player who does the work of a later lesson on their own continues there. */
-function jumpToLesson(entity: Entity, duty: Duty, deed: string): Duty | null {
+/**
+ * A player who does the work of a later lesson on their own continues there. Lessons in between that were possible are
+ * not needed any more, those that had to wait stay.
+ */
+function jumpToLesson(game: Game, entity: Entity, duty: Duty, deed: string): Duty | null {
   if (deed === 'sap') return null;
-  const from = lessonAfter(entity, duty);
-  const index = lessonsOf(entity).findIndex((lesson, i) => i >= from && isAdvancedBy(lesson, deed));
-  if (index < 0) return null;
-  entity.duty = makeLesson(entity, index);
+  const lessons = lessonsOf(entity);
+  const left = lessonsAfter(entity, duty);
+  const lesson = left.find((index) => isAdvancedBy(lessons[index]!, deed));
+  if (lesson === undefined) return null;
+  const later = left.filter(
+    (index) => index > lesson || (index < lesson && !possible(game, entity, lessons[index]!.k)),
+  );
+  entity.duty = makeLesson(entity, lesson, later);
   return entity.duty;
 }
 

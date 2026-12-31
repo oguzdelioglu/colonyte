@@ -1,17 +1,17 @@
 // What a bee does for itself: leaving its cell and resting.
+import { HATCH } from '../../shared/hatching.ts';
 import { REST } from '../../shared/rules.ts';
 import type { WorkStep } from './work-step.ts';
 
-/** Seconds a young bee takes to open its cell. */
-const EMERGE_SECONDS = 6.5;
 /** Rest is slow at first and reaches its full speed after this time, in seconds. */
 const REST_WARMUP_SECONDS = 5;
 /** Wounds heal during rest up to this health, once the bee has been left in peace for a while. */
 const REST_HEALTH = 40;
 const PEACE_SECONDS = 3;
 
+/** A young bee chews through the cap and climbs out. */
 export function emerge({ game, entity, dt }: WorkStep) {
-  entity.work += dt / EMERGE_SECONDS;
+  entity.work += dt / HATCH.seconds;
   entity.workProgress = entity.work;
   if (entity.work < 1) return;
   entity.work = 0;

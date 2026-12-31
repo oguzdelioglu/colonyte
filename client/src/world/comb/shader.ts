@@ -16,6 +16,11 @@ void main() {
   gl_Position = uVP * vec4(vP, 1.);
 }`;
 
+/** Cells that can be shown with a hole in the cap at the same time. */
+export const MAX_OPEN_CELLS = 3;
+/** Line before the shaders for a comb on which bees hatch: such cells have a hole in the cap and real depth. */
+export const HATCHING = '#define HATCHING\n';
+
 /** blobCount: number of bees that cast a contact shadow. */
 export const combFragment = (blobCount: number) => `
 in vec3 vP, vN;
@@ -27,6 +32,9 @@ uniform vec4 uBlob[${blobCount}];
 uniform int uSel;
 uniform vec4 uWant; // content, lowest and highest level, nearest cell; content -1 means nothing is wanted
 uniform float uPulse;
+#ifdef HATCHING
+uniform vec2 uOpen[${MAX_OPEN_CELLS}]; // number of the cell and size of the hole; -1 for none
+#endif
 ${NOISE}
 ${PBR}
 ${ENV}
@@ -99,7 +107,7 @@ float capsule(vec3 ro, vec3 rd, vec3 pa, vec3 pb, float r) {
 
 // Colour of the wax. old: 0 fresh, 1 dark from use.
 vec3 waxCol(float old, float n) {
-  return mix(vec3(.66, .44, .155), vec3(.24, .115, .038), old) * (.82 + .36 * n);
+  return mix(vec3(.76, .485, .165), vec3(.46, .245, .080), old) * (.84 + .32 * n);
 }
 
 void main() {
@@ -111,6 +119,9 @@ void main() {
   vec4 nzv = texture(uNoise, vL.xy * .021 + float(face) * .17),
     nf = texture(uNoise, vL.xy * .23);
   vec3 N = Ng, al;
+#ifdef HATCHING
+  gl_FragDepth = gl_FragCoord.z;
+#endif
   float ro = .5, ao = 1., em = 0., tr = 0.;
   // edges of the comb are plain wax
   if (vL.w > .5) {
@@ -142,6 +153,22 @@ void main() {
     vec3 d = vec3(-V.z, -V.y, abs(dot(V, Ng)));
     d.z = max(d.z, .06);
     vec3 rp = vec3(q, 0.);
+    // chew: how close the edge of the hole is
+    float chew = 0.;
+#ifdef HATCHING
+    float hole = -1.;
+    for (int i = 0; i < ${MAX_OPEN_CELLS}; i++)
+      if (int(uOpen[i].x) == int(C.x) + 60 * int(C.y) + 4800 * face) hole = uOpen[i].y;
+    if (hole >= 0. && t == 5) {
+      // the jaws begin at one side and go around: the edge is ragged, and at the end only the rim is left
+      vec2 bite = vec2(cos(rn * 6.28), sin(rn * 6.28)) * .13 * (1. - hole),
+        c = q + d.xy / d.z * .02 - bite;
+      float an = atan(c.y, c.x),
+        r = hole * .37 * (.80 + .16 * sin(an * 3. + rn * 9.) + .10 * sin(an * 7. + rn * 40.) + .07 * sin(an * 13.));
+      if (length(c) < r) t = 2;
+      else chew = smoothstep(.055, 0., length(c) - r) * smoothstep(0., .08, hole);
+    }
+#endif
     // D: depth of the surface inside the cell, cap: closed cells
     float D = t == 0 ? .10 + .9 * lv : 1.0;
     bool cap = false;
@@ -154,6 +181,9 @@ void main() {
     } else if (t == 6) D = mix(.90, .16, lv);
     else if (t == 7 || t == 8) D = mix(.90, .10, lv);
     else if (t == 4) D = .93;
+#ifdef HATCHING
+    if (hole >= 0. && !cap) D = 1.12;
+#endif
     // nearest of the six walls
     float ai = .3 - WALL * .8,
       te = 1e9;
@@ -175,15 +205,23 @@ void main() {
     bool wall = te < tf && !cap;
     vec3 hp = rp + d * (wall ? te : tf);
     float dep = clamp(hp.z, 0., 1.);
+#ifdef HATCHING
+    if (hole >= 0.) {
+      vec4 clip = uVP * vec4(vP - V * (wall ? te : tf), 1.);
+      gl_FragDepth = clip.z / clip.w * .5 + .5;
+    }
+#endif
     vec2 lp = hp.xy;
     vec3 n = vec3(0., 0., 1.);
     vec3 ia = wax;
     float ir = .38,
-      ia0 = mix(1., .20, pow(dep, .8)) * (.55 + .45 * smoothstep(0., .18, .3 - hexD(lp) + .05));
+      ia0 = mix(1., .40, pow(dep, .8)) * (.62 + .38 * smoothstep(0., .18, .3 - hexD(lp) + .05));
     if (wall) {
       n = vec3(-wn, .12);
-      ia = wax * mix(1.06, .72, dep);
-      ia0 *= .92;
+      ia = wax * mix(1.08, .84, dep);
+      ia0 *= .95;
+      // thin wax lets the light of the neighbouring cells through
+      tr = .9 * (1. - .7 * old) * smoothstep(1., .1, dep);
       if ((t == 7 || t == 8) && dep > D - .10) ia *= mix(vec3(1.), vec3(.8, .5, .2), .7);
     // wax cap over a pupa
     } else if (t == 5) {
@@ -194,6 +232,9 @@ void main() {
       ia *= .75 + .25 * smoothstep(.3, .2, length(lp));
       ir = .72;
       ia0 = .95;
+      // the chewed edge: thin, light and torn
+      ia = mix(ia, vec3(.80, .60, .34), chew * .8);
+      n = normalize(n + vec3(-lp * 3. + nf.gb - .5, 0.) * chew);
     // wax cap over honey
     } else if (cap) {
       n = vec3(lp * .7, 1.) + vec3(texture(uNoise, p * .61 + rn).rg - .5, 0.) * 1.1;
@@ -320,7 +361,7 @@ void main() {
             ? vec3(.22, .12, .03)
             : t == 8
               ? (lv > .99 ? vec3(.66, .52, .28) : vec3(.24, .11, .02))
-              : t == 4 ? vec3(.42, .36, .27) : t == 0 ? wax * .85 : wax * .36;
+              : t == 4 ? vec3(.50, .43, .32) : t == 0 ? wax * .9 : wax * .56;
       al = mix(al, mix(mc, wax, .32), far);
       N = normalize(mix(N, Ng, far));
       ro = mix(ro, .55, far);
@@ -358,6 +399,6 @@ void main() {
   vec3 c = al * envAt(N, 1., 1.) * ao * 1.12;
   vec2 dg = dfg(N, V, ro);
   c += envAt(reflect(-V, N), ro, 1.) * (.04 * dg.x + dg.y) * mix(ao, 1., .25);
-  c += al * vec3(1., .55, .22) * (em + tr * .10) * 1.1 + al * vec3(.09, .040, .012) * ao;
+  c += al * vec3(1., .55, .22) * (em + tr * .10) * 1.1 + al * vec3(.15, .075, .025) * ao;
   o = vec4(c, 1.);
 }`;

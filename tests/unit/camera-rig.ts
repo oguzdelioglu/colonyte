@@ -1,7 +1,7 @@
 // Drives the follow camera like the client does, frame by frame in the real world, and measures the picture.
 
 import { wrapPi } from '../../client/src/engine/math.ts';
-import { ChaseCam } from '../../client/src/game/camera.ts';
+import { ChaseCam, openingX } from '../../client/src/game/camera.ts';
 import { Predictor } from '../../client/src/game/predict.ts';
 import { Mode } from '../../shared/actions.ts';
 import { Button, MOVE } from '../../shared/constants.ts';
@@ -203,8 +203,11 @@ export class CameraRig {
     const size = Math.hypot(yaw, pitch);
     this.ownTurn += size;
     this.fastestOwnTurn = Math.max(this.fastestOwnTurn, size / dt);
-    if (yaw * wrapPi(wanted.yaw - lastLook.yaw) < 0) this.opposedTurn += Math.abs(yaw);
-    if (pitch * (wanted.pitch - lastLook.pitch) < 0) this.opposedTurn += Math.abs(pitch);
+    // at a limit the view may stop, but it must not move back
+    const shownYaw = wrapPi(input.yaw - lastLook.yaw) * share;
+    const shownPitch = input.pitch - lastLook.pitch;
+    if (shownYaw * wrapPi(wanted.yaw - lastLook.yaw) < 0) this.opposedTurn += Math.abs(shownYaw);
+    if (shownPitch * (wanted.pitch - lastLook.pitch) < 0) this.opposedTurn += Math.abs(shownPitch);
   }
 
   private measure(dt: number, turned: number) {
@@ -212,8 +215,8 @@ export class CameraRig {
     const { cam } = this.camera;
     const { pos } = cam;
     const size = MOVE[bee.kind]!.scale / BEE_SCALE;
-    // a bee in its cell is watched at the cell cap, not at its body
-    const beeX = bee.x + (bee.mode === Mode.cell ? Math.sign(bee.hx) * 0.9 : 0);
+    // a bee in its cell is watched at the opening, not at its body
+    const beeX = bee.mode === Mode.cell ? openingX(bee) : bee.x;
     const offset: Point = [pos.x - beeX, pos.y - bee.y, pos.z - bee.z];
     const distance = Math.hypot(...offset);
     const step = this.measureStep(offset, dt);

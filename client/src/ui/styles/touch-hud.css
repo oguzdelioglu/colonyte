@@ -289,6 +289,20 @@
   width: 18px;
   height: 18px;
 }
+.touch .prompt .say {
+  display: block;
+}
+.touch .prompt .how:not(:empty)::after {
+  content: ' · ';
+}
+.touch .prompt.learn {
+  gap: 9px;
+  font-size: 17px;
+}
+.touch .prompt.learn:not(.work) .ring {
+  width: 38px;
+  height: 38px;
+}
 .touch .prompt.work .ring {
   width: 54px;
   height: 54px;

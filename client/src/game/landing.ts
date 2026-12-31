@@ -28,6 +28,8 @@ const MAX_CHECKED_FLOWERS = 4;
 /** A flower with more than this many levels of nectar or pollen is worth a visit. */
 const WORTHWHILE_LEVEL = 2;
 const WATER_CLEARANCE = 0.2;
+/** From this radius on a flower is a wall: whoever is behind it lands on its back, not in its middle. */
+const LARGE_FLOWER = 8;
 
 const nearestHit = new Hit();
 const lookHit = new Hit();
@@ -49,6 +51,9 @@ const flowerSpot = (flower: Flower, distance: number): Spot => ({
   distance,
   markerRadius: Math.max(1, Math.min(3.2, flower.radius)),
 });
+
+const isBehind = ({ x, y, z, nx, ny, nz, radius }: Flower, body: Body) =>
+  radius > LARGE_FLOWER && (body.x - x) * nx + (body.y - y) * ny + (body.z - z) * nz < 0;
 
 /** The point of the surface that is nearest to (x, y, z), where `hit` was measured. */
 const surfaceSpot = (x: number, y: number, z: number, hit: Hit, distance: number): Spot => ({
@@ -86,7 +91,7 @@ function bestFlower(game: GameClient, body: Body): Candidate | null {
   const goal = guide.step?.flower ?? -1;
   const candidates: Candidate[] = [];
   for (const flower of world.flowers) {
-    if (!world.open[flower.species]) continue;
+    if (!world.open[flower.species] || isBehind(flower, body)) continue;
     const x = flower.x - body.x;
     const y = flower.y - body.y;
     const z = flower.z - body.z;
@@ -141,5 +146,7 @@ function muchNearerSpot({ world }: GameClient, body: Body, best: Spot | null): S
   if (!(distance < 10) || (best && !(distance < best.distance * 0.45))) return null;
   if (!(body.y > world.water(body.x, body.z) + WATER_CLEARANCE)) return null;
   const flower = nearestHit.tag === Surface.flower ? world.flowers[nearestHit.ref] : null;
-  return flower ? flowerSpot(flower, distance) : surfaceSpot(body.x, body.y, body.z, nearestHit, distance);
+  return flower && !isBehind(flower, body)
+    ? flowerSpot(flower, distance)
+    : surfaceSpot(body.x, body.y, body.z, nearestHit, distance);
 }

@@ -10,7 +10,7 @@ import type { Game } from '../game.ts';
 import { live } from '../life.ts';
 import { continueDance, startDance } from './dance.ts';
 import { park } from './departure.ts';
-import { slideOutOfCell } from './placement.ts';
+import { climbOutOfCell } from './placement.ts';
 
 /** Bots think in every fourth tick, and work is chosen in every third. The id spreads this over the ticks. */
 const THINK_TICKS = 4;
@@ -53,7 +53,7 @@ export class EntityStep {
     live(this.game, entity, DT);
     if (!entity.alive || entity.gone) return;
     if (entity.body.mode === Mode.down && entity.hp > 0 && entity.kind <= Kind.queen) this.standUp(entity);
-    if (entity.body.mode === Mode.cell) slideOutOfCell(this.game, entity);
+    if (entity.body.mode === Mode.cell) climbOutOfCell(this.game, entity);
     if (entity.kind <= Kind.hornet) {
       if ((tick + entity.id) % CHOICE_TICKS === 0) acts.resolve(entity);
       acts.run(entity, DT);

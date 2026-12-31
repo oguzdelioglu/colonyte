@@ -16,8 +16,8 @@ const FIRST_TIP_AFTER_SECONDS = 3;
 /** The first tip of a new game. */
 const NEW_GAME_PAUSE_SECONDS = 2;
 const LAST_LESSON = 7;
-const LANDING_LESSON = 7;
-const FIRST_WALKING_LESSON = 3;
+const LANDING_LESSON = 3;
+const FIRST_WALKING_LESSON = 6;
 const WINTER = 3;
 /** Darkness from which it counts as night, 0..1. */
 const NIGHT = 0.62;
@@ -115,7 +115,7 @@ export class Tips {
     }
     if (self.heat > HOT && !self.clingers && self.mode !== Mode.cling) this.show('tips.hot');
     if (self.energy < LOW_ENERGY) this.show(isBee ? 'tips.tired' : 'tips.tiredHornet');
-    if (this.lesson >= 1 && isWalking) this.showOnce(usesTouch() ? 'controls.touchMove' : 'tips.move');
+    if (this.lesson >= LANDING_LESSON && isWalking) this.showOnce(usesTouch() ? 'controls.touchMove' : 'tips.move');
     if (self.mode === Mode.fly) this.showOnce('tips.air', 8);
   }
 

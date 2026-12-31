@@ -2,6 +2,7 @@
 
 import { Mode } from '../../../shared/actions.ts';
 import { Kind, MOVE } from '../../../shared/constants.ts';
+import { climbedShare, hatchDepth } from '../../../shared/hatching.ts';
 import { unpackLook } from '../../../shared/protocol.ts';
 import { FLOWERS, Hit, type World } from '../../../shared/world.ts';
 import type { AnimInput } from '../bee/animator.ts';
@@ -60,6 +61,7 @@ export function setPose(input: AnimInput, body: Posture, velocity?: V3) {
   input.vy = velocity ? velocity.y : body.vy;
   input.vz = velocity ? velocity.z : body.vz;
   input.mode = body.mode;
+  if (body.mode === Mode.cell) input.emerged = climbedShare(hatchDepth(body));
   input.ux = body.nx;
   input.uy = body.ny;
   input.uz = body.nz;

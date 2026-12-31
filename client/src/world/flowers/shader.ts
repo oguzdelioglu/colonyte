@@ -1,4 +1,5 @@
 // Shaders of the flowers. Every flower is an instance; its data is read from two small textures.
+import { STEM_DEPTH } from '../../../../shared/world/sunflower.ts';
 import { ENV, FOG, PBR, SHADOW } from '../../engine/light.ts';
 import { CLEAR, WIND, WORLD } from '../common/glsl.ts';
 
@@ -51,7 +52,7 @@ void main() {
   // stem and leaves follow a curve from the root to the head
   if (part >= 3) {
     float t = aQ.z, u = 1. - t;
-    vec3 E = uSp.y > .5 ? head - n * 2.5 - vec3(0., 1.5, 0.) : head - n * r * .02,
+    vec3 E = head - n * r * (uSp.y > .5 ? ${STEM_DEPTH.toFixed(3)} : .02),
       p1 = base + vec3(0., h * .5, 0.),
       p2 = E - n * h * .30;
     vec3 c = uSp.y > .5

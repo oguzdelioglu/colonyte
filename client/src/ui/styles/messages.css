@@ -56,6 +56,10 @@
   transition: opacity 0.4s;
   text-wrap: balance;
 }
+/* Above the large prompt of the lessons */
+#hud:has(.prompt.learn:not([hidden])) .tip {
+  bottom: calc(var(--sb) + 104px);
+}
 .tip.bye {
   opacity: 0;
 }

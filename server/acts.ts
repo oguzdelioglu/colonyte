@@ -3,6 +3,7 @@
 
 import { Act, Hint, Mode } from '../shared/actions.ts';
 import { Button } from '../shared/constants.ts';
+import { HATCH } from '../shared/hatching.ts';
 import { BRIGHT_ZONE, REST } from '../shared/rules.ts';
 import { Surface } from '../shared/world.ts';
 import { askForFood, feedQueen, giveFood, groomBee, rescueBee } from './acts/bee-work.ts';
@@ -109,7 +110,9 @@ export class Acts {
    */
   run(entity: Entity, dt: number) {
     const { mode } = entity.body;
-    const isHeld = entity.held(Button.use);
+    // a bee with its shoulders out of the cell climbs on by itself
+    const isClimbing = mode === Mode.cell && entity.work >= HATCH.open;
+    const isHeld = isClimbing || entity.held(Button.use);
     const canWork = entity.hint > Hint.land && (mode === Mode.walk || mode === Mode.cell);
     const isWellTimed = !isHeld && canWork && isInBrightZone(entity);
     entity.pace = 0;

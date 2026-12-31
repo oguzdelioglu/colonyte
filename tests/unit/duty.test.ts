@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Brain } from '../../server/bots.ts';
+import { give } from '../../server/duty/assign.ts';
 import { HORNET_TASKS } from '../../server/duty/catalog.ts';
 import { force, nextDuty, possible } from '../../server/duty.ts';
 import type { Entity } from '../../server/entity.ts';
@@ -14,6 +15,8 @@ import { advance, createGame, faceTowards, MIDDLE_CELL, Player } from './helpers
 
 /** Step of a task that is not a lesson. */
 const NO_LESSON = 99;
+/** The lesson in which the bee asks for food. */
+const ASK_LESSON = 5;
 /** First lesson of a hornet. */
 const HORNET_LESSONS_FROM = 20;
 
@@ -23,7 +26,8 @@ test('a lesson never blocks: a player who is not hungry can ask for food too, an
   const nurse = game.entities.find((other) => other.bot && other.isBee)!;
   nurse.bot = new Brain(game, nurse, 'idle');
   game.emerge(bee);
-  assert.equal(bee.duty!.k, 'ask');
+  assert.equal(bee.duty!.k, 'exit', 'the first way leads into the open');
+  give(game, bee, [ASK_LESSON, ASK_LESSON + 1]);
   game.stand(bee, game.world.cell(MIDDLE_CELL));
   game.stand(nurse, game.world.cell(MIDDLE_CELL + 2));
   faceTowards(bee, nurse);
@@ -31,7 +35,7 @@ test('a lesson never blocks: a player who is not hungry can ask for food too, an
   game.acts.resolve(bee);
   assert.equal(bee.hint, Hint.ask, 'asking is possible at energy 85');
   game.count(bee, 'eat', 1);
-  assert.equal(bee.duty!.step, 2);
+  assert.equal(bee.duty!.step, ASK_LESSON + 1);
   bee.energy = 85;
   game.acts.resolve(bee);
   assert.notEqual(bee.hint, Hint.ask, 'after the lesson a full bee does not ask for food');
@@ -42,15 +46,19 @@ test('a lesson does not wait: whoever does later work moves on to it and never g
   const bee = new Player(game).join().entity;
   const progress = () => [bee.duty!.k, bee.duty!.step, bee.duty!.n];
   game.emerge(bee);
-  game.count(bee, 'feed', 1);
-  assert.deepEqual(progress(), ['feed', 4, 1]);
-  game.count(bee, 'clean', 1);
-  assert.deepEqual(progress(), ['feed', 4, 1]);
+  assert.deepEqual(progress(), ['exit', 1, 0]);
+  game.count(bee, 'gather', 1);
+  assert.deepEqual(progress(), ['sip', 3, 1]);
   game.count(bee, 'exit', 1);
-  assert.deepEqual(progress(), ['orient', 6, 0]);
-  game.count(bee, 'gather', 2);
-  assert.deepEqual(progress(), ['nectar', 8, 0]);
+  assert.deepEqual(progress(), ['sip', 3, 1]);
+  bee.energy = 60;
   game.count(bee, 'pollen', 6);
+  assert.deepEqual(progress(), ['ask', 5, 0]);
+  game.count(bee, 'feed', 1);
+  assert.deepEqual(progress(), ['feed', 7, 1]);
+  game.count(bee, 'clean', 1);
+  assert.deepEqual(progress(), ['feed', 7, 1]);
+  game.count(bee, 'feed', 1);
   assert.equal(bee.duty!.step, NO_LESSON);
   assert.equal(bee.owner!.profile.meta.taught, 1);
 });
@@ -89,17 +97,16 @@ test('at night a flower task turns into work inside, the lesson goes on in the m
   const player = new Player(game).join();
   const bee = player.entity;
   game.emerge(bee);
-  bee.duty = { k: 'sip', goal: 2, n: 0, job: 'forager', step: 7 };
+  bee.duty = { k: 'sip', goal: 2, n: 0, job: 'forager', step: 3 };
   const seconds = advance(game, 30, [player], () => bee.duty!.k !== 'sip');
   assert.ok(seconds > 9 && seconds < 16, `${seconds.toFixed(0)} s`);
-  assert.equal(bee.duty!.next, 7);
-  advance(game, 0.2, [player]);
-  assert.equal(player.lastMessage('duty').step, NO_LESSON);
+  assert.ok(bee.duty!.left!.includes(3));
+  assert.ok(bee.duty!.step > 4, 'work in the hive meanwhile');
 
   game.offset += DAY_S * 0.4;
   advance(game, 1, [player]);
   nextDuty(game, bee);
-  assert.deepEqual([bee.duty!.k, bee.duty!.step], ['sip', 7]);
+  assert.deepEqual([bee.duty!.k, bee.duty!.step], ['sip', 3]);
 
   bee.duty = { k: 'nectar', goal: 40, n: 12, job: 'forager', step: NO_LESSON };
   game.offset += DAY_S * 0.6;

@@ -2,6 +2,7 @@
 import { Mode } from '../actions.ts';
 import { Button, DASH, type MoveSpec, WORLD_HALF } from '../constants.ts';
 import { clamp, lerp, smoothStep } from '../rng.ts';
+import { HIVE } from '../world/landmarks.ts';
 import { Hit, Surface } from '../world/surfaces.ts';
 import {
   advance,
@@ -26,12 +27,31 @@ const CEILING = 640;
 const SINK_SPEED = 16;
 /** A sprinting body that hits a surface faster than this bounces off instead of landing (cm/s). */
 const MAX_LANDING_SPEED = 58;
+/**
+ * A body lands without a key when it flies at least this steeply toward a surface (sine of the angle). In the narrow
+ * lanes between the combs it slides along instead of sticking to them, unless it really heads for the comb.
+ */
+const LANDING_ANGLE = 0.12;
+const LANDING_ANGLE_INSIDE = 0.5;
 /** Distance at which the use key guides the body to a surface. */
 const GUIDED_LANDING_REACH = 10;
+
+/** Where the tunnel of the hive guides a flying body: from and to, seen from the middle of the hive (cm). */
+const TUNNEL = [18, 68] as const;
+/** The front wall of the hollow is here. Inside of it the tunnel draws from farther away than outside. */
+const TUNNEL_WALL = 40;
+const TUNNEL_REACH_INSIDE = 24;
+const TUNNEL_REACH = 9;
+/** Speed toward the middle for each cm beside it (1/s). */
+const TUNNEL_PULL = 2.6;
+/** cm/s */
+const TUNNEL_MAX_PULL = 15;
 
 /** Velocity the flight tends to, and how quickly (1/s). It is reused in every step. */
 const target = { x: 0, y: 0, z: 0, response: 0 };
 const wind = { x: 0, z: 0 };
+/** Whether the body is on its way through the entrance: then it slides along the walls instead of landing on them. */
+let isInTunnel = false;
 const surface = new Hit();
 const landingPlace = new Hit();
 
@@ -85,7 +105,7 @@ export function stepFlight(
   body.nz = 0;
 
   touchWater(body, input, wish, env, dt);
-  collide(body, spec, input, wish, env, dashing);
+  collide(body, spec, input, wish, env, inside, dashing);
 }
 
 // ---- target velocity ----
@@ -107,6 +127,7 @@ function steer(body: Body, spec: MoveSpec, input: MoveInput, wish: Wish, env: Mo
   target.y = wish.y * speed * CLIMB_FACTOR;
   target.z = wish.z * speed;
   target.response = spec.accel * (wish.strength > 0.05 ? 1 : 0.85) + inside * 4;
+  followTunnel(body, wish, env);
   readWind(body, env, inside, wind);
   target.x += wind.x;
   target.z += wind.z;
@@ -116,6 +137,26 @@ function steer(body: Body, spec: MoveSpec, input: MoveInput, wish: Wish, env: Mo
     target.z *= 0.5;
     target.response = 2.4;
   }
+}
+
+/** The entrance of the hive is narrow: who flies in or out is drawn to its middle instead of hitting the wall beside it. */
+function followTunnel(body: Body, wish: Wish, env: MoveEnv) {
+  isInTunnel = false;
+  const depth = body.z - HIVE.z;
+  if (depth <= TUNNEL[0] || depth >= TUNNEL[1]) return;
+  const aside = body.x - HIVE.x;
+  const above = body.y - (env.world.hiveY + HIVE.mouthY);
+  const distance = Math.sqrt(aside * aside + above * above);
+  const isInHollow = depth < TUNNEL_WALL;
+  // In the hollow only a body on its way out is guided, one that comes home flies on to the combs.
+  if (isInHollow && wish.z < 0.3) return;
+  if (distance >= (isInHollow ? TUNNEL_REACH_INSIDE : TUNNEL_REACH)) return;
+  isInTunnel = Math.abs(wish.z) > 0.3;
+  const share = Math.abs(wish.z) * Math.min(1, (depth - TUNNEL[0]) / 6, (TUNNEL[1] - depth) / 6);
+  const pull = Math.min(distance * TUNNEL_PULL, TUNNEL_MAX_PULL) * share;
+  if (distance < 1e-6) return;
+  target.x -= (aside / distance) * pull;
+  target.y -= (above / distance) * pull;
 }
 
 /** A dash keeps its direction and its full speed. */
@@ -207,12 +248,20 @@ function swim(body: Body, waterY: number, input: MoveInput, wish: Wish, dt: numb
 // ---- collisions ----
 
 /** Lands on a surface or bounces off. Two rounds, because the first push can lead into another body. */
-function collide(body: Body, spec: MoveSpec, input: MoveInput, wish: Wish, env: MoveEnv, dashing: boolean) {
+function collide(
+  body: Body,
+  spec: MoveSpec,
+  input: MoveInput,
+  wish: Wish,
+  env: MoveEnv,
+  inside: number,
+  dashing: boolean,
+) {
   for (let round = 0; round < 2; round++) {
     env.world.nearest(body.x, body.y, body.z, surface);
     if (surface.d >= spec.radius) return;
     const speedAway = body.vx * surface.nx + body.vy * surface.ny + body.vz * surface.nz;
-    if (!dashing && wantsToLand(body, input, wish, env, speedAway)) {
+    if (!dashing && wantsToLand(body, input, wish, env, inside, speedAway)) {
       body.swim = 0;
       land(body, spec.stand);
       return;
@@ -226,13 +275,21 @@ function collide(body: Body, spec: MoveSpec, input: MoveInput, wish: Wish, env: 
   }
 }
 
-function wantsToLand(body: Body, input: MoveInput, wish: Wish, env: MoveEnv, speedAway: number): boolean {
+function wantsToLand(
+  body: Body,
+  input: MoveInput,
+  wish: Wish,
+  env: MoveEnv,
+  inside: number,
+  speedAway: number,
+): boolean {
   if (body.air <= 0.3 || input.btn & Button.up) return false;
   if (input.btn & Button.sprint && speedAway < -MAX_LANDING_SPEED) return false;
   if (!env.canFly || wish.strength < 0.1) return true;
   if (input.btn & (Button.use | Button.down | Button.attack)) return true;
+  if (isInTunnel) return false;
   const towardSurface = -(wish.x * surface.nx + wish.y * surface.ny + wish.z * surface.nz);
-  return towardSurface > 0.12;
+  return towardSurface > lerp(LANDING_ANGLE, LANDING_ANGLE_INSIDE, inside);
 }
 
 /** Puts the body on `surface` and takes most of its speed. */

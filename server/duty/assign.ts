@@ -9,7 +9,7 @@ import { openFields, outdoors, possible } from './conditions.ts';
 import {
   BEE_LESSONS,
   hasFinishedLessons,
-  lessonAfter,
+  lessonsAfter,
   lessonsOf,
   makeLesson,
   markLessonsFinished,
@@ -182,22 +182,22 @@ export function firstDuty(game: Game, entity: Entity) {
 
 export function nextDuty(game: Game, entity: Entity) {
   const { duty } = entity;
-  give(game, entity, duty ? lessonAfter(entity, duty) : lessonsOf(entity).length, duty?.k);
+  give(game, entity, duty ? lessonsAfter(entity, duty) : [], duty?.k);
 }
 
-/** Gives the first possible lesson from this index on, or ordinary work. A lesson that has to wait comes later. */
-export function give(game: Game, entity: Entity, fromLesson: number, previous?: string) {
+/** Gives the first of these lessons that is possible now, or ordinary work. The others come later. */
+export function give(game: Game, entity: Entity, lessonsLeft: readonly number[], previous?: string) {
   const lessons = lessonsOf(entity);
-  for (let index = fromLesson; index < lessons.length; index++) {
-    if (!possible(game, entity, lessons[index]!.k)) continue;
-    entity.duty = makeLesson(entity, index);
+  const lesson = lessonsLeft.find((index) => possible(game, entity, lessons[index]!.k));
+  if (lesson !== undefined) {
+    const later = lessonsLeft.filter((index) => index !== lesson);
+    entity.duty = makeLesson(entity, lesson, later);
     send(game, entity);
     return;
   }
-  const areLessonsOver = fromLesson >= lessons.length;
-  if (areLessonsOver) markLessonsFinished(entity);
+  if (!lessonsLeft.length) markLessonsFinished(entity);
   entity.duty = chooseWork(game, entity, previous);
-  if (!areLessonsOver) entity.duty.next = fromLesson;
+  if (lessonsLeft.length) entity.duty.left = [...lessonsLeft];
   send(game, entity);
 }
 

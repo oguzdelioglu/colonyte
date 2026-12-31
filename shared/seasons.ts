@@ -80,9 +80,9 @@ const SEASON_TEMPERATURES: readonly (readonly [number, number])[] = [
   [1.4, 26],
   [2, 22],
   [2.7, 13],
-  [3.05, 4],
-  [3.5, 0],
-  [3.95, 5],
+  [3.05, 6],
+  [3.5, 3],
+  [3.95, 6],
   [4, 6],
 ];
 const DEFAULT_TEMPERATURE = 13;

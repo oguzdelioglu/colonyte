@@ -4,7 +4,8 @@
 //  - It turns by itself only while the player leaves the view alone, slowly, and only when the bee walks: around a
 //    corner or a trunk, and until the bee is in the picture again. The turn is written to the input itself, so the
 //    forward key never leads anywhere else than the picture shows.
-//  - In a cell the view has a limit, because there is wax all around. It is a firm stop and does not spring back.
+//  - In a cell and on the upright walls of the hive the view has a limit: behind the bee there is only wax. It is a firm
+//    stop at the edge of the picture and does not spring back.
 //  - When something is in the way behind the bee, the camera first slips to the side or upwards, then it comes closer.
 //    When there is no room at all it looks through the eyes of the bee.
 //  - On a flower it does not follow the tilt of single petals: the picture stays calm while the bee walks around the edge.
@@ -12,8 +13,9 @@
 //    frame rate.
 
 import { Mode } from '../../../shared/actions.ts';
+import { combMiddle, hatchDepth, hatchFacing } from '../../../shared/hatching.ts';
 import type { Body } from '../../../shared/move.ts';
-import { Hit, Surface, type World } from '../../../shared/world.ts';
+import { COMB, Hit, Surface, type World } from '../../../shared/world.ts';
 import { clamp, damp, lerp, smooth, V3, wrapPi } from '../engine/math.ts';
 import { Camera } from '../engine/pipeline.ts';
 import { CameraBoom, freeDistance } from './camera-boom.ts';
@@ -36,6 +38,10 @@ const MODE_DISTANCE: Record<number, number> = {
   [Mode.dance]: 1.5,
 };
 const MIN_CLEARANCE = 0.25;
+/** While a bee leaves its cell the camera looks at the opening, and follows once the body is further out than this. */
+const OPENING_DISTANCE = 0.34;
+/** Lowest elevation of the camera above a surface, above an upright wall of the hive, and above a cell. */
+const LOWEST_VIEW = { surface: 0.06, wall: 0.34, cell: 0.62 } as const;
 /** Below this frame time speeds cannot be measured. */
 const MIN_FRAME_SECONDS = 1e-5;
 const MAX_TURN_RATE = 6;
@@ -156,8 +162,8 @@ export class ChaseCam {
     shot.isInCell = mode === Mode.cell;
     shot.isLying = mode === Mode.dead || mode === Mode.down;
     shot.isOnFlower = !shot.isFlying && !shot.isInCell && body.tag === Surface.flower;
-    // in a cell the camera follows the opening
-    shot.position.set(body.x + cellFacing(body) * 0.9, body.y, body.z);
+    // a bee in its cell cannot be seen: the camera watches the opening
+    shot.position.set(shot.isInCell ? openingX(body) : body.x, body.y, body.z);
     const jump = this.scratch.copy(shot.position).sub(this.lastPosition).length();
     shot.isFresh = this.isFirst || jump > 10 + 3 * shot.speed * dt;
   }
@@ -219,6 +225,7 @@ export class ChaseCam {
     normal.lerp(targetNormal, Math.min(damp(isInCell ? 20 : 8, dt), maxShare)).normalize();
     shot.steepness = Math.hypot(normal.x, normal.z);
     shot.normalYaw = Math.atan2(normal.x, normal.z);
+    shot.atWall = shot.walking * shot.inside * smooth(0.5, 0.8, shot.steepness);
   }
 
   // ---- the view ----
@@ -295,12 +302,17 @@ export class ChaseCam {
     const isOnGround = body.mode === Mode.walk && body.tag === Surface.ground;
     const grassTilt = isOnGround ? 0.6 * smooth(0.6, 0.9, body.ny) : 0;
     this.grassTilt += (grassTilt - this.grassTilt) * damp(3.5, shot.dt);
-    this.setAxes(look);
     shot.halfHeight = this.cam.fov / 2;
     shot.halfWidth = Math.atan(Math.tan(shot.halfHeight) * shot.aspect);
-    shot.minElevation = lerp(-1.65, lerp(0.06, 0.62, shot.inCell), shot.walking);
+    if (shot.atWall > 0.5 && !shot.isInCell) this.stopAtWall(look);
+    this.setAxes(look);
+    const onSurface = lerp(LOWEST_VIEW.surface, LOWEST_VIEW.wall, shot.atWall);
+    shot.minElevation = lerp(-1.65, lerp(onSurface, LOWEST_VIEW.cell, shot.inCell), shot.walking);
     const elevation = Math.asin(clamp(-fwd.dot(normal), -1, 1));
     const maxOffset = this.maxOffsetInPicture();
+    // looking up or down along a wall the camera rather comes closer to the wall than to lose the bee or to turn the view
+    const lowest = clamp(elevation + maxOffset - 0.02, LOWEST_VIEW.surface, shot.minElevation);
+    if (!shot.isInCell && shot.walking > 0.5) shot.minElevation = lerp(shot.minElevation, lowest, shot.atWall);
     const beyond = shot.minElevation - elevation - maxOffset;
     this.lookingAway = smooth(0, EYE_VIEW_ANGLE, beyond) * shot.walking * (1 - shot.inCell);
     if (beyond > 0) {
@@ -311,6 +323,33 @@ export class ChaseCam {
     look.pitch = clamp(look.pitch, -1.5, 1.45);
   }
 
+  /**
+   * On an upright wall of the hive the view stops where the bee would leave the picture at the side. The limit does not
+   * depend on the pitch: otherwise the view could turn away while it points up, and could not come down any more.
+   */
+  private stopAtWall(look: Look) {
+    const { shot } = this;
+    const limit = Math.PI / 2 - LOWEST_VIEW.wall + this.widestOffset();
+    const yawFromNormal = wrapPi(look.yaw - shot.normalYaw);
+    const excess = Math.abs(yawFromNormal) - limit;
+    if (excess > 0) look.yaw -= Math.sign(yawFromNormal) * this.turnBack(excess, this.playerYaw);
+  }
+
+  /** Angle by which the bee may leave the centre of the picture to the side. */
+  private widestOffset() {
+    const { size, halfWidth } = this.shot;
+    return clamp(halfWidth - this.bodyAngle() - (0.3 * size) / this.shownDistance(), 0.3 * halfWidth, 0.7 * halfWidth);
+  }
+
+  private shownDistance() {
+    const { size, targetDistance } = this.shot;
+    return Math.min(targetDistance, Math.max(this.boom.distance, 1.8 * size));
+  }
+
+  private bodyAngle() {
+    return (0.58 * this.shot.size) / this.shownDistance();
+  }
+
   /** Angle by which the bee may leave the centre of the picture, in the direction of the surface normal. */
   private maxOffsetInPicture() {
     const { shot, normal } = this;
@@ -318,8 +357,8 @@ export class ChaseCam {
     const nx = normal.dot(shot.right);
     const ny = normal.dot(shot.up);
     const length = Math.hypot(nx, ny) || 1;
-    const distance = Math.min(shot.targetDistance, Math.max(this.boom.distance, 1.8 * size));
-    const bodyAngle = (0.58 * size) / distance;
+    const distance = this.shownDistance();
+    const bodyAngle = this.bodyAngle();
     const maxX = clamp(halfWidth - bodyAngle, 0.36 * halfWidth, 0.76 * halfWidth);
     const maxY = clamp(halfHeight - bodyAngle, 0.45 * halfHeight, 0.72 * halfHeight);
     const inPicture = 1 / Math.hypot(nx / length / maxX, ny / length / maxY);
@@ -338,7 +377,9 @@ export class ChaseCam {
 
     const cosMaxYaw = (needed + normal.y * fwd.y) / (Math.max(steepness, 1e-3) * cosPitch);
     const yawExcess = Math.max(0, Math.abs(yawFromNormal) - Math.acos(clamp(cosMaxYaw, -1, 1)));
+    // at a wall of the hive `stopAtWall` has already turned the view
     const yawShare = smooth(0.3, 0.8, steepness);
+    const isYawDone = shot.atWall > 0.5 && !shot.isInCell;
 
     // -sin(pitch)·n.y + cos(pitch)·across ≥ needed holds between two pitch angles
     const across = steepness * Math.cos(yawFromNormal);
@@ -349,18 +390,20 @@ export class ChaseCam {
     const pitchBelow = centre - Math.PI + halfRange - pitch;
     const pitchShare = cosMaxYaw > 1 ? 1 : 1 - yawShare;
 
-    look.yaw -= Math.sign(yawFromNormal) * this.turnBack(yawExcess * yawShare, this.playerYaw);
+    if (!isYawDone) look.yaw -= Math.sign(yawFromNormal) * this.turnBack(yawExcess * yawShare, this.playerYaw);
     if (pitchAbove > 0) look.pitch -= this.turnBack(pitchAbove * pitchShare, this.playerPitch);
     else if (pitchBelow > 0) look.pitch += this.turnBack(pitchBelow * pitchShare, this.playerPitch);
   }
 
   /**
    * How much of an excess is taken back in this frame. On a surface only while the bee walks or has just landed, and the
-   * player leaves the view alone. In a cell the player's own movement stops at the limit, and only what is left over is turned gently.
+   * player leaves the view alone. In a cell and at a wall of the hive the player's own movement stops at the limit, and
+   * only what is left over is turned gently.
    */
   private turnBack(excess: number, playerTurn: number) {
     const { shot } = this;
-    if (shot.isInCell) return Math.max(this.ownTurn(excess, 4), Math.min(excess, Math.abs(playerTurn)));
+    if (shot.isInCell || shot.atWall > 0.5)
+      return Math.max(this.ownTurn(excess, 4) * this.freedom(), Math.min(excess, Math.abs(playerTurn)));
     const need = this.isSettling ? 1 : smooth(2, 8, shot.speed);
     return this.ownTurn(excess, 2.5) * this.freedom() * need;
   }
@@ -410,10 +453,10 @@ export class ChaseCam {
     const { dt, walking } = shot;
     this.modeDistance += ((MODE_DISTANCE[mode] ?? 1) - this.modeDistance) * damp(3, dt);
     this.zoom += (this.reach - this.zoom) * damp(10, dt);
-    const flying = 8.3 + 0.8 * this.rush * smooth(20, 85, shot.speed);
-    const outside = lerp(flying, shot.isLying ? 8 : 7.6, walking);
+    const flying = 10.6 + 1.2 * this.rush * smooth(20, 85, shot.speed);
+    const outside = lerp(flying, shot.isLying ? 9.5 : 9.6, walking);
     shot.wantedDistance =
-      lerp(lerp(outside, 6.8, shot.inside), 5.2, shot.inCell) *
+      lerp(lerp(outside, 9.2, shot.inside), 5, shot.inCell) *
       shot.size *
       this.modeDistance *
       this.zoom *
@@ -491,7 +534,7 @@ export class ChaseCam {
     this.hide = !shot.isInCell && distance < (this.hide ? 1.05 : 0.9) * size;
 
     const flying = 0.98 + 0.18 * this.rush * smooth(46, 82, shot.speed);
-    const onSurface = lerp(0.86, 0.78, inCell) + 0.42 * smooth(0, 0.28, shot.lift);
+    const onSurface = lerp(lerp(0.86, 0.94, shot.inside), 0.84, inCell) + 0.42 * smooth(0, 0.28, shot.lift);
     const fov = lerp(flying, onSurface, walking) * this.wide;
     this.fov = shot.isFresh ? fov : this.fov + (fov - this.fov) * damp(5, shot.dt);
     cam.fov = clamp(this.fov * (1 + tallness * lerp(0.32, 0.5, walking)), 0.4, 1.9);
@@ -499,7 +542,7 @@ export class ChaseCam {
     cam.focus = Math.max(0.5 * size, dx * fwd.x + dy * fwd.y + dz * fwd.z + 0.25 * size);
     const outside = lerp(lerp(0.24, 0.12, smooth(5, 45, shot.speed)), 0.42, walking);
     // very close to the bee its body must not blur
-    cam.aperture = lerp(outside, 0.4, shot.inside) * clamp((distance / size - 0.6) / 2.6, 0.12, 1);
+    cam.aperture = lerp(outside, 0.17, shot.inside) * clamp((distance / size - 0.6) / 2.6, 0.12, 1);
     // looking away from the bee: the surroundings are sharp
     const away = Math.max(this.lookingAway > 0 ? 0.5 : 0, this.eyeView);
     this.farFocus += (away - this.farFocus) * damp(8, shot.dt);
@@ -558,6 +601,10 @@ export class ChaseCam {
 
 /** Side to which the cell of the bee opens (-1 or 1), 0 outside of a cell. */
 function cellFacing(body: Body): number {
-  if (body.mode !== Mode.cell) return 0;
-  return body.hx < 0 ? -1 : 1;
+  return body.mode === Mode.cell ? hatchFacing(body) : 0;
+}
+
+/** Where the camera looks while a bee leaves its cell: at the opening, then at the body. */
+export function openingX(body: Body): number {
+  return combMiddle(body.x) + hatchFacing(body) * (COMB.halfT + Math.max(OPENING_DISTANCE, hatchDepth(body)));
 }

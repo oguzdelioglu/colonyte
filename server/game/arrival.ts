@@ -253,9 +253,12 @@ function sendWelcome(game: Game, client: Client, entity: Entity, token: string, 
   }
 }
 
+/** At a cell the camera looks past the opening along the comb, to the light of the entrance, by this angle. */
+const VIEW_ALONG_COMB = 0.62;
+
 /** Direction of the camera at the start: towards the opening of the cell or the comb, otherwise ahead. */
 function viewYaw({ body }: Entity): number {
-  if (body.mode === Mode.cell) return Math.asin(clamp(body.hx, -1, 1));
+  if (body.mode === Mode.cell) return Math.atan2(body.hx * Math.cos(VIEW_ALONG_COMB), -Math.sin(VIEW_ALONG_COMB));
   if (body.tag === Surface.comb) return Math.asin(clamp(body.nx, -1, 1));
   return Math.atan2(-body.hx, -body.hz);
 }

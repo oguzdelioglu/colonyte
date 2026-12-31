@@ -150,8 +150,10 @@ export class World {
       changed = true;
     });
     if (!changed) return false;
-    for (const prim of this.prims)
-      if (prim.tag === Surface.flower) prim.off = !this.open[this.flowers[prim.ref]!.species];
+    for (const prim of this.prims) {
+      const flower = prim.tag === Surface.flower ? prim.ref : prim.flower;
+      if (flower !== undefined) prim.off = !this.open[this.flowers[flower]!.species];
+    }
     return true;
   }
 

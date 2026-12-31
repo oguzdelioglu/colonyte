@@ -167,13 +167,30 @@ const clean: ActionPosture = (p, { time }) => {
   p.scrabble = 0.45;
 };
 
-const emerge: ActionPosture = (p, { time }) => {
+/**
+ * Hatching: first the jaws gnaw all around the cap while the head turns. Then the front legs feel for the edge, the legs
+ * pull and the body winds itself out, and in the end the young bee shakes its crumpled wings.
+ */
+const emerge: ActionPosture = (p, { time, input: { emerged } }) => {
   const t = p.target;
-  t[Ch.headP] = 0.1 * sin(time * 5);
-  t[Ch.headY] = 0.35 * sin(time * 3.3);
-  t[Ch.mand] = 0.5 + 0.5 * sin(time * 13);
-  t[Ch.yaw] = 0.16 * sin(time * 4.1);
-  p.scrabble = 0.6;
+  const chewing = 1 - smooth(0.02, 0.3, emerged);
+  const pulling = smooth(0.02, 0.2, emerged) * smooth(1, 0.85, emerged);
+  const free = smooth(0.8, 1, emerged);
+  t[Ch.ground] = smooth(0, 0.35, emerged);
+  t[Ch.headP] = chewing * (0.12 + 0.16 * sin(time * 9)) + pulling * 0.12 * sin(time * 5);
+  t[Ch.headY] = (0.4 * chewing + 0.12) * sin(time * 3.3);
+  t[Ch.headR] = 0.35 * chewing * sin(time * 2.1);
+  t[Ch.mand] = chewing * (0.5 + 0.5 * sin(time * 17)) + 0.15 * pulling;
+  t[Ch.yaw] = (0.1 * chewing + 0.14 * pulling) * sin(time * 4.1);
+  t[Ch.roll]! += (0.1 * chewing + 0.16 * pulling) * sin(time * 3.1 + 1);
+  t[Ch.abdP]! += 0.08 * pulling * sin(time * 6.5);
+  t[Ch.antE] = 0.7 * chewing + 0.1;
+  t[Ch.fold] = 1 - 0.3 * free;
+  p.scrabble = 0.6 * pulling;
+  p.antennaActivity = 0.4 + 1.6 * emerged;
+  p.buzz = 0.5 * free;
+  p.pump = 1.2;
+  p.pumpHz = 3;
 };
 
 const guard: ActionPosture = (p) => {

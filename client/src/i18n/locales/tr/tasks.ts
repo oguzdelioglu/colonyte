@@ -7,24 +7,8 @@ export const tasks: Messages['tasks'] = {
       text: '{use} basılı tut, mum kapağı kemir.',
     },
     {
-      title: 'İlk besinin',
-      text: 'Karnın aç. Yanına gelen bakıcıya dön ve {use} basılı tut.',
-    },
-    {
-      title: 'Beşiğini temizle',
-      text: 'Çıktığın hücrenin üstünde {use} basılı tut, halka parlak bölüme girince bırak.',
-    },
-    {
-      title: 'İki hücre daha',
-      text: 'Koyu tabanlı hücreler kirli. İşaretli olana yürü.',
-    },
-    {
-      title: 'Aç larvalar',
-      text: 'Kıvrık beyaz larvalara yürü. Her biri için yeniden bas, parlak bölümde bırak.',
-    },
-    {
       title: 'İlk uçuş',
-      text: '{up} ile havalan, işaretli çıkıştan dışarı uç.',
+      text: '{up} ile havalan, parlayan girişten dışarı uç.',
     },
     {
       title: 'Yön bulma uçuşu',
@@ -37,6 +21,18 @@ export const tasks: Messages['tasks'] = {
     {
       title: 'Eve taşı',
       text: 'Kovana dön, peteğe kon ve nektarı {use} ile boşalt.',
+    },
+    {
+      title: 'Bakıcıdan besin',
+      text: 'Uçmak acıktırır. Petekteki bir bakıcıya dön ve {use} basılı tut.',
+    },
+    {
+      title: 'İki hücre temizle',
+      text: 'Koyu tabanlı hücreler kirli. İşaretli olanın üstünde {use} basılı tut, halka parlak bölüme girince bırak.',
+    },
+    {
+      title: 'Aç larvalar',
+      text: 'Kıvrık beyaz larvalara yürü. Her biri için yeniden bas, parlak bölümde bırak.',
     },
   ],
   hornetLessons: [

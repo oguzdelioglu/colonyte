@@ -1,4 +1,12 @@
 import { clamp, lerp, smoothStep, TAU } from '../../../../shared/rng.ts';
+import {
+  LEAF_COUNT,
+  LEAF_STALK,
+  leafHeight,
+  leafMeasures,
+  leafProfile,
+  STALK_WIDTH,
+} from '../../../../shared/world/sunflower.ts';
 import { Part, type Point } from './builder.ts';
 import { mixColors, type RGB, scaleColor } from './colors.ts';
 import { leafColor, type Plant, spiralAngle } from './plant.ts';
@@ -10,10 +18,6 @@ const LEAF_GREEN: RGB = [0.07, 0.125, 0.028];
 const DISC_RADIUS = 0.6;
 const SEED_COUNT = 760;
 const SEPAL_COUNT = 26;
-const LEAF_COUNT = 7;
-
-/** Share of a leaf that is only stalk. */
-const LEAF_STALK = 0.24;
 
 /** Look of the seeds in the three rings of the disc, from the middle to the edge. */
 interface SeedRing {
@@ -40,7 +44,7 @@ const seedRing = (distance: number) => {
 const headHeight = (plant: Plant, radius: number) => plant.spec.curvature * radius * radius;
 
 export function buildSunflower(plant: Plant) {
-  plant.addStem(1.5, 1.05, scaleColor(STEM_GREEN, 0.8), STEM_GREEN);
+  plant.addStem(1.5, 1.05, scaleColor(STEM_GREEN, 0.8), STEM_GREEN, plant.byDetail(16, 12, 5));
   addPetals(plant);
   addDisc(plant);
   if (plant.isNear) for (let i = 0; i < SEED_COUNT; i++) addSeed(plant, i);
@@ -136,7 +140,7 @@ function addBack(plant: Plant) {
     rows: plant.isNear ? 5 : 2,
     point: (u, v): Point => {
       const angle = u * TAU;
-      const radius = lerp(0.64, 0.08, v);
+      const radius = lerp(0.64, 0, v);
       const y = headHeight(plant, radius) - 0.012 - 0.16 * Math.sin((v * Math.PI) / 2);
       return [Math.cos(angle) * radius, y, Math.sin(angle) * radius];
     },
@@ -169,9 +173,7 @@ function addSepal(plant: Plant, index: number) {
 /** Large heart-shaped leaf on a stalk of its own, with a toothed edge. */
 function addHeartLeaf(plant: Plant, index: number) {
   const { isNear } = plant;
-  const angle = index * 2.3 + 0.5;
-  const length = 0.27 - index * 0.022;
-  const width = 0.095 - index * 0.007;
+  const { angle, length, width, stemPosition } = leafMeasures(index);
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   const rows = plant.byDetail(13, 7, 4);
@@ -189,13 +191,13 @@ function addHeartLeaf(plant: Plant, index: number) {
       const across = u * 2 - 1;
       const along = alongLeaf(v);
       const alongBlade = clamp((along - LEAF_STALK) / (1 - LEAF_STALK));
-      const profile = Math.sin(Math.PI * clamp(alongBlade ** 0.62 * 0.97 + 0.02)) ** 0.8;
+      const profile = leafProfile(along);
       const teeth = isNear ? 1 + 0.07 * Math.sin(v * rows * Math.PI) : 1;
-      const halfWidth = alongBlade <= 0 ? length * 0.018 : width * profile * teeth;
+      const halfWidth = alongBlade <= 0 ? length * STALK_WIDTH : width * profile * teeth;
       const sideways = halfWidth * across;
       const out = length * along;
       const waves = isNear ? 0.006 * Math.sin(v * 9 + across * 4) * profile : 0;
-      const y = 0.09 * along - 0.17 * along * along + Math.abs(across) * width * 0.22 * profile + waves;
+      const y = leafHeight(along, across * width * profile) + waves;
       // the two lobes beside the stalk reach back
       const hasLobe = alongBlade > 0 && alongBlade < 0.25;
       const lobeAt = (direction: number) =>
@@ -207,6 +209,6 @@ function addHeartLeaf(plant: Plant, index: number) {
     translucency: 0.7,
     fold: () => 0,
     ultraviolet: () => 0,
-    stemPosition: 0.16 + index * 0.105,
+    stemPosition,
   });
 }

@@ -101,7 +101,8 @@ export const en = {
       'Drink nectar, eat honey in the hive, or ask a nurse for food. If none is near, land and hold {use}: your bee sips dew and recovers up to {limit} energy in about {seconds} seconds.',
     cold: 'Cold',
     coldWhy: 'Below {takeoff} °C you cannot take off; below {sustain} °C you cannot stay in the air.',
-    coldDo: 'Hold {warm} to shiver. Stay in the hive at night and in winter.',
+    coldDo:
+      'Hold {warm} to shiver. Flying keeps a dry bee warm even in winter, but uses more energy. Rain and rest outside cool you down.',
     hot: 'Overheating',
     hotWhy: 'Sprinting for long on a hot day.',
     hotDo: 'Land and rest, or collect water. Water in your crop cools you.',
@@ -119,7 +120,7 @@ export const en = {
   hive: {
     days: 'days {from}–{to}',
     life: 'One bee day is {day} and a whole life is {n} bee days: {total} of active play. When you leave, your bee sleeps in its cell and does not age.',
-    age: 'Age never locks a job, it sets how well you do it. Work that fits your age goes at full speed, anything else at about three quarters. After the first few minutes you may fly whenever you like.',
+    age: 'Age never locks a job, it sets how well you do it. Work that fits your age goes at full speed, anything else at about three quarters. You may fly from your first minute on.',
   },
   cells: {
     alt: 'Brood cells: eggs, curled larvae and capped cells',
@@ -202,7 +203,8 @@ export const en = {
       'A day lasts {day} and a year {n} hours, the same for everyone. Winter starts every four hours, at 02:00, 06:00, 10:00, 14:00, 18:00 and 22:00 UTC.',
     night: 'Nights are cold and bring no flower tasks. Work in the hive or hunt moths.',
     rain: 'Rain weighs wings down. Head home when the sky darkens.',
-    winter: 'Winter has no flowers. The colony clusters and takes turns shivering.',
+    winter:
+      'Winter has no flowers. The colony clusters and takes turns shivering. You can still fly out while you are dry and well fed.',
   },
   tasks: {
     farZone: 'far zone',

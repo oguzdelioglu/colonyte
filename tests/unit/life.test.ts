@@ -17,7 +17,7 @@ function roleForAge(age: number): Role {
 }
 
 test('a full life from cocoon to old age', () => {
-  const game = createGame({ season: 0.55, day: 0.3, bees: 8 });
+  const game = createGame({ season: 0.55, day: 0.3, bees: 8, seed: 9 });
   game.sky.force = null;
   const player = new Player(game).join({ name: 'Methuselah' });
   const bee = player.entity;

@@ -8,9 +8,12 @@
   display: flex;
   align-items: center;
   gap: 11px;
+  padding: 5px 20px 5px 8px;
   font-size: 17px;
   font-weight: 600;
   white-space: nowrap;
+  background: var(--ink-b);
+  border-radius: 40px;
 }
 .ring {
   position: relative;
@@ -47,14 +50,139 @@
   place-items: center;
   font-size: 17px;
 }
+.ring kbd {
+  --edge: 0.24em;
+  background: linear-gradient(#fffaf0, var(--cream) 55%, #e9d6ab);
+  box-shadow:
+    0 var(--edge) 0 #a87e34,
+    0 calc(var(--edge) + 0.16em) 0.3em rgb(0 0 0 / 0.45);
+  translate: 0 -0.1em;
+}
+.prompt .say {
+  display: grid;
+  gap: 1px;
+  line-height: 1.15;
+}
+.prompt .how {
+  font-size: 0.72em;
+  font-weight: 500;
+  color: var(--honey);
+}
+.prompt .how:empty {
+  display: none;
+}
 .prompt.on .a {
   fill: #4b3106;
+}
+
+/* How to press: the key goes down, a wave runs out of it, the ring fills, and the key comes up again. */
+.ring .w,
+.ring .d {
+  fill: none;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+.ring .w {
+  stroke: var(--honey);
+  stroke-width: 2.4;
+  transform-origin: 50% 50%;
+  transform-box: fill-box;
+}
+.ring .d {
+  stroke: rgb(255 214 120 / 0.75);
+  stroke-width: 4.6;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.prompt:not(.on, .spent) .ring kbd,
+.prompt:not(.on, .spent) .ring .tk {
+  animation: press-key 2.1s ease-in-out infinite;
+}
+.prompt:not(.on, .spent) .ring .w {
+  animation: press-wave 2.1s ease-out infinite;
+}
+.prompt:not(.on, .spent) .ring .d {
+  animation: press-ring 2.1s linear infinite;
+}
+.prompt.on .ring kbd {
+  translate: 0 0.12em;
+  background: var(--honey);
+  box-shadow: 0 0.04em 0 #a87e34;
+}
+@keyframes press-key {
+  0%,
+  16%,
+  84%,
+  100% {
+    transform: none;
+  }
+  24%,
+  74% {
+    transform: translateY(0.2em) scale(0.95);
+    box-shadow: 0 0.04em 0 #a87e34;
+  }
+}
+@keyframes press-wave {
+  0%,
+  20% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  26% {
+    opacity: 0.95;
+  }
+  62%,
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+@keyframes press-ring {
+  0%,
+  22% {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+  24% {
+    opacity: 1;
+    stroke-dashoffset: 1;
+  }
+  74% {
+    opacity: 1;
+    stroke-dashoffset: calc(1 - var(--demo, 1));
+  }
+  90%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: calc(1 - var(--demo, 1));
+  }
+}
+
+/* Large while the player learns what the key does */
+.prompt.learn {
+  gap: 16px;
+  font-size: 22px;
+}
+.prompt.learn .ring {
+  width: 74px;
+  height: 74px;
+}
+.prompt.learn .ring b {
+  font-size: 25px;
+}
+/* A long name such as "Space" stays inside its cell. */
+.ring b:has(kbd.long) {
+  font-size: 13px;
+}
+.prompt.learn .ring b:has(kbd.long) {
+  font-size: 18px;
 }
 .ring .z {
   fill: none;
   stroke: none;
 }
-.prompt.work .ring {
+.prompt.work:not(.learn) .ring {
   width: 62px;
   height: 62px;
 }
@@ -67,8 +195,22 @@
 .prompt.now {
   color: var(--leaf, #b9d66b);
 }
+.prompt.now .how {
+  color: inherit;
+}
 .prompt.now .ring .a {
   fill: #3f5212;
+}
+.prompt.now .ring {
+  animation: let-go 0.34s ease-in-out infinite alternate;
+}
+.prompt.now .ring kbd {
+  translate: 0 -0.24em;
+}
+@keyframes let-go {
+  to {
+    transform: scale(1.12);
+  }
 }
 .prompt.now .ring .p {
   stroke: #fff4d9;

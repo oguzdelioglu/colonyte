@@ -401,9 +401,9 @@ export class Hud {
     const isHelpless = self.mode === Mode.dead || self.hp <= 0 || self.mode === Mode.held;
     this.tips.updateTime(dt, isHelpless);
 
-    const hasPrompt = this.workPrompt.update(self);
-    this.canLand = this.workPrompt.canLand;
     this.shouldTakeOff = this.keyHints.shouldTakeOff(self);
+    const hasPrompt = this.workPrompt.update(self, dt, this.keyHints.isFlightLesson, this.shouldTakeOff);
+    this.canLand = this.workPrompt.canLand;
     this.keyHints.update(self, isInside, hasPrompt);
     this.statusScreens.update(self);
     this.updateMarkers(self, dt, isHelpless);

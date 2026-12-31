@@ -9,6 +9,13 @@ import type { Game } from '../game.ts';
 import { FLOWER_FIELDS } from '../zones.ts';
 import { TARGET_ANIMAL } from './catalog.ts';
 
+/** Below this temperature outside no flight is asked for, in °C. */
+const MIN_FLIGHT_TEMPERATURE = -2;
+/** The first flight is asked for down to this temperature, which only a winter night with rain falls below, °C. */
+const MIN_FIRST_FLIGHT_TEMPERATURE = -5;
+/** From this much rain on (0..1) not even the first flight is asked for. */
+const HEAVY_RAIN = 0.5;
+
 type Condition = (game: Game, entity: Entity) => boolean;
 
 /** A field is worth a duty when it has more open flowers than this. */
@@ -19,6 +26,14 @@ export function outdoors(game: Game): boolean {
   const { calendar, rain, night, temp } = game.sky;
   return calendar.season < 2.9 && rain < 0.3 && night < 0.6 && temp > 10;
 }
+
+/** Good enough for a flight that needs no flowers: also in winter and in the evening, but not in the rain. */
+export function flyable({ sky }: Game): boolean {
+  return sky.rain < 0.3 && sky.night < 0.8 && sky.temp > MIN_FLIGHT_TEMPERATURE;
+}
+
+/** The first flight waits for nothing but heavy rain and hard frost: nobody has to begin the game shut in. */
+const firstFlight = ({ sky }: Game): boolean => sky.rain < HEAVY_RAIN && sky.temp > MIN_FIRST_FLIGHT_TEMPERATURE;
 
 /** Flower fields in bloom. */
 export const openFields = (game: Game) =>
@@ -82,18 +97,18 @@ const CONDITIONS: Record<string, Condition> = {
   dance: (game, entity) => outdoors(game) && !!entity.site && entity.site.q > MIN_SITE_YIELD,
 
   // outside
-  exit: (game, entity) => entity.isHornet || outdoors(game),
+  exit: (game, entity) => entity.isHornet || firstFlight(game),
   sip: outdoors,
   nectar: outdoors,
   pollen: outdoors,
   water: outdoors,
   resin: outdoors,
-  orient: outdoors,
-  patrol: outdoors,
-  visit: outdoors,
+  orient: firstFlight,
+  patrol: flyable,
+  visit: flyable,
   flowers: outdoors,
   taste: outdoors,
-  race: outdoors,
+  race: flyable,
   field: (game) => outdoors(game) && openFields(game).length > 0,
   trip: (game, entity) => outdoors(game) && openFields(game).length > 0 && entity.resin <= 0,
   dew: (game, entity) => outdoors(game) && entity.nectar + entity.water < 0.45,

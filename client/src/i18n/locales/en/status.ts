@@ -46,9 +46,13 @@ export const status = {
 export const actions = {
   hold: 'hold',
   seconds: '{n} s',
-  land: 'Land (hold)',
-  landOn: 'Land: {flower} (hold)',
+  /** Small line above what the key of the prompt does. */
+  holdKey: 'Hold',
+  holdToZone: 'Let go in the bright part',
+  land: 'Land',
+  landOn: 'Land: {flower}',
   takeOff: 'Take off',
+  flyOut: 'Fly to the light',
   dance: 'Dance',
   carry: 'Carry',
   drop: 'Let go',

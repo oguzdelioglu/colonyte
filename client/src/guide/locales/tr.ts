@@ -102,7 +102,8 @@ export const tr: GuideMessages = {
       'Çiçekten nektar iç, kovanda bal ye ya da bir bakıcıdan besin iste. Hiçbiri yakında değilse kon ve {use} basılı tut: arın çiy yalayıp {limit} enerjiye kadar toparlanır. Bu {seconds} saniye kadar sürer.',
     cold: 'Üşüme',
     coldWhy: 'Göğüs {takeoff} °C altındaysa kalkamazsın, {sustain} °C altında havada kalamazsın.',
-    coldDo: '{warm} basılı tutup titre. Gece ve kışın kovanda kal.',
+    coldDo:
+      '{warm} basılı tutup titre. Kuru bir arı kışın bile uçarken üşümez, ama daha çok enerji harcar. Yağmur ve dışarıda beklemek üşütür.',
     hot: 'Aşırı ısınma',
     hotWhy: 'Sıcak günde uzun süre hızlı uçmak.',
     hotDo: 'Konup dinlen ya da su al. Kursağındaki su seni soğutur.',
@@ -120,7 +121,7 @@ export const tr: GuideMessages = {
   hive: {
     days: '{from}–{to}. gün',
     life: 'Bir arı günü {day}, bütün ömür {n} arı günü, yani {total} etkin oyundur. Çıkınca arın hücresinde uyur ve yaşlanmaz.',
-    age: 'Yaş işleri kilitlemez, verimi belirler. Yaşına uygun işi tam hızda, diğerlerini dörtte üç hızda yaparsın. Üçüncü dakikadan sonra istediğin zaman uçabilirsin.',
+    age: 'Yaş işleri kilitlemez, verimi belirler. Yaşına uygun işi tam hızda, diğerlerini dörtte üç hızda yaparsın. İlk dakikandan itibaren uçabilirsin.',
   },
   cells: {
     alt: 'Kuluçka gözleri: yumurtalar, kıvrık larvalar ve kapalı gözler',
@@ -203,7 +204,8 @@ export const tr: GuideMessages = {
       'Bir gün {day}, bir yıl {n} saat sürer ve herkes için aynıdır. Kış Türkiye saatiyle 01, 05, 09, 13, 17 ve 21’de başlar.',
     night: 'Gece soğuktur ve çiçek görevi verilmez. Kovanda çalış ya da güve avla.',
     rain: 'Yağmur kanatları ağırlaştırır. Gökyüzü kararınca dönmeye başla.',
-    winter: 'Kışın çiçek yoktur. Koloni salkım olur, herkes sırayla titreyip ısıtır.',
+    winter:
+      'Kışın çiçek yoktur. Koloni salkım olur, herkes sırayla titreyip ısıtır. Kuru ve toksan yine de dışarı uçabilirsin.',
   },
   tasks: {
     farZone: 'uzak bölge',

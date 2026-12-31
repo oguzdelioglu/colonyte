@@ -12,8 +12,10 @@ const WOUNDED_DISTANCE = 4.5;
 /** Body temperature in °C below which warming up is useful. */
 const CHILLY = 33;
 /** The lessons that teach a bee and a hornet to take off. */
-const TAKE_OFF_LESSON = 5;
+const TAKE_OFF_LESSON = 1;
 const HORNET_TAKE_OFF_LESSON = 20;
+/** The lesson with the flight through the rings. */
+const RINGS_LESSON = 2;
 
 /** Name of a key cap and what the key does. */
 type KeyHint = [key: string, label: string];
@@ -36,10 +38,19 @@ export class KeyHints {
     this.shown = '';
   }
 
+  /** Whether the lesson is the first flight. */
+  get isFirstFlight(): boolean {
+    return this.lesson === TAKE_OFF_LESSON || this.lesson === HORNET_TAKE_OFF_LESSON;
+  }
+
+  /** Whether the lesson is a flight without a landing. */
+  get isFlightLesson(): boolean {
+    return this.isFirstFlight || this.lesson === RINGS_LESSON;
+  }
+
   /** Whether the lesson is to take off, and the player can. */
   shouldTakeOff(self: SelfState): boolean {
-    const { lesson } = this;
-    return canAct(self) && canTakeOff(self) && (lesson === TAKE_OFF_LESSON || lesson === HORNET_TAKE_OFF_LESSON);
+    return this.isFirstFlight && canAct(self) && canTakeOff(self);
   }
 
   /** `hasPrompt`: the work key has something to do. */
@@ -79,8 +90,8 @@ export class KeyHints {
     else this.addForHornet(hints, self);
     const shouldWarmUp = self.heat < CHILLY || this.context.game.guide.duty?.k === 'warm';
     if (shouldWarmUp && self.mode === Mode.walk) hints.push(['warm', t('actions.warm')]);
-    const isTakeOffUseful =
-      !hasPrompt || self.hint === Hint.rest || !isBee || !isInside || this.lesson === TAKE_OFF_LESSON;
+    // In the lesson the large prompt already shows this key.
+    const isTakeOffUseful = !this.isFirstFlight && (!hasPrompt || self.hint === Hint.rest || !isBee || !isInside);
     if (canTakeOff(self) && isTakeOffUseful) hints.push(['up', t('actions.takeOff')]);
     return hints;
   }

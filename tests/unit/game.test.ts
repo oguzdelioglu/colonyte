@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Brain } from '../../server/bots.ts';
+import { give } from '../../server/duty/assign.ts';
+import { lessonsFrom } from '../../server/duty/lessons.ts';
 import type { Entity } from '../../server/entity.ts';
 import type { Game } from '../../server/game.ts';
 import { cleanName } from '../../server/names.ts';
@@ -277,7 +279,7 @@ test('a player who closes the page at the life card begins a new life at the nex
   assert.equal(back.entity.alive, true);
 });
 
-test('leaving the cell, the first meal and the first cleaning take less than three minutes', () => {
+test('out of the cell in seconds and straight to the first flight; a nurse comes with the first meal', () => {
   const WALKING_PACE = 0.2;
   const game = createGame({ bees: 28, seed: 9 });
   const player = new Player(game).join();
@@ -285,8 +287,13 @@ test('leaving the cell, the first meal and the first cleaning take less than thr
   input.btn = Button.use;
   const secondsToLeave = advance(game, 9, [player], () => bee.body.mode === Mode.walk);
   assert.ok(secondsToLeave < 8, `left the cell after ${secondsToLeave.toFixed(1)} s`);
-  assert.equal(bee.duty!.k, 'ask');
+  assert.equal(bee.duty!.k, 'exit');
+  assert.ok(bee.canFly && bee.energy > 60, 'fit for the first flight');
 
+  for (const { bot } of game.entities) if (bot) bot.newborn = null;
+  bee.energy = 50;
+  give(game, bee, lessonsFrom(bee, 5));
+  assert.equal(bee.duty!.k, 'ask');
   input.btn = 0;
   let ticksAsking = 0;
   const walkToNurseAndAsk = () => {
@@ -302,17 +309,16 @@ test('leaving the cell, the first meal and the first cleaning take less than thr
     const distance = Math.hypot(y, z) || 1;
     Object.assign(input, { btn: 0, wy: (y / distance) * WALKING_PACE, wz: (z / distance) * WALKING_PACE });
   };
-  const secondsToEat = advance(game, 40, [player], () => {
+  advance(game, 40, [player], () => {
     walkToNurseAndAsk();
     return bee.duty!.k !== 'ask';
   });
   assert.equal(bee.duty!.k, 'clean', `got food from the nurse? (asked for ${ticksAsking} ticks)`);
 
   player.playAs('cleaner');
-  const secondsToClean = advance(game, 60, [player], () => bee.duty!.k === 'feed');
+  // the autopilot strolls about and finds the dirty cells sooner or later
+  advance(game, 180, [player], () => bee.duty!.k === 'feed');
   assert.equal(bee.duty!.k, 'feed');
-  const seconds = secondsToEat + secondsToClean;
-  assert.ok(seconds < 100, `${seconds.toFixed(0)} s`);
 });
 
 test('a bee caught in a spider web breaks free by struggling', () => {

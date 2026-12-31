@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import type { Page } from 'playwright-core';
+import { wrapPi } from '../../client/src/engine/math.ts';
 import { Mode } from '../../shared/actions.ts';
 import { Button } from '../../shared/constants.ts';
-import { wrapPi } from '../../shared/rng.ts';
 import { inMode } from './lib/conditions.ts';
 import { connectFingers, type Finger } from './lib/fingers.ts';
 import { evaluate, sendDev, waitUntil } from './lib/page.ts';
@@ -175,14 +175,20 @@ await report.step(
       (window as any).beeOffsets = beeOffsets;
       (window as any).ownTurn = 0;
       let last = { yaw: input.yaw, pitch: input.pitch };
+      let own = { yaw: 0, pitch: 0 };
       input.enabled = true;
       let time = 0;
       game.onFrame = (dt: number) => {
         time += dt;
-        const turned = Math.abs(Math.sin(input.yaw - last.yaw)) + Math.abs(input.pitch - last.pitch);
+        // At the wall of wax the view stops: taking back what the player has just turned is not a turn of its own.
+        const turnBeyond = (turn: number, player: number) =>
+          Math.max(0, Math.abs(turn) - (turn * player < 0 ? Math.abs(player) : 0));
+        const turned =
+          turnBeyond(Math.sin(input.yaw - last.yaw), own.yaw) + turnBeyond(input.pitch - last.pitch, own.pitch);
         if (time > 0.5) (window as any).ownTurn += turned;
-        input.yaw += 1.6 * dt;
-        input.pitch += 1.5 * Math.cos(time * 1.3) * dt;
+        own = { yaw: 1.6 * dt, pitch: 1.5 * Math.cos(time * 1.3) * dt };
+        input.yaw += own.yaw;
+        input.pitch += own.pitch;
         last = { yaw: input.yaw, pitch: input.pitch };
         const place = cam.cam.project(predictor.view.x, predictor.view.y, predictor.view.z, 2, 2);
         const offset = place ? Math.max(Math.abs(place[0] - 1), Math.abs(place[1] - 1)) : NOT_VISIBLE;
@@ -220,6 +226,8 @@ await report.step('two fingers: spreading moves closer, letting go does not thro
 });
 
 await report.step('one finger looks around; the stick alone turns too', async () => {
+  // the bee may have come down on an upright stem, where the stick walks without turning the view
+  await hoverAboveMeadow(phone);
   const start = await readYaw(phone);
   await fingers.press({ id: 1, x: 250, y: 300 });
   for (let i = 1; i <= 5; i++) await fingers.move({ id: 1, x: 250 + i * 10, y: 300 });
@@ -229,7 +237,7 @@ await report.step('one finger looks around; the stick alone turns too', async ()
   await fingers.press({ id: 1, x: 80, y: 600 });
   await fingers.move({ id: 1, x: 130, y: 600 });
   await phone.waitForTimeout(1500);
-  const stickTurn = afterFinger - (await readYaw(phone));
+  const stickTurn = wrapPi(afterFinger - (await readYaw(phone)));
   await fingers.lift();
   assert.ok(stickTurn > 0.4, `turned by ${stickTurn.toFixed(3)} with the stick`);
   await phone.screenshot({ path: '.shots/camera-phone.png' });

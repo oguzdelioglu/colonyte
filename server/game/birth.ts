@@ -6,7 +6,7 @@ import { clamp } from '../../shared/rng.ts';
 import { CELLS_PER_SIDE, COMB } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
-import { placeInCell, standOnCell } from './placement.ts';
+import { placeInCell, standOnCell, stepOntoComb } from './placement.ts';
 
 /** Who fed a larva, and how often. */
 export interface NursingBond {
@@ -21,6 +21,8 @@ const CELL_SAMPLES = 160;
 const UNSUITABLE = -1e9;
 /** The combs in the middle of the hive. */
 const INNER_SIDES = [2, 3];
+/** Around here the young bees of the players hatch. */
+const FRONT_CELL = { column: 46, row: 20 } as const;
 /** Used when the hive has no cell to be born in. */
 const FALLBACK_CELL = 2 * CELLS_PER_SIDE + CORE_ROW * COMB.cols + 30;
 /** Where a friend is assumed to be when it does not have a cell. */
@@ -45,7 +47,7 @@ export function beBorn(game: Game, bee: Entity, friendCode: string) {
   colony.set(cell, Cell.brood, 0);
   const care = colony.care[cell]!;
   placeInCell(game, bee, cell);
-  bee.energy = 52 + care * 3;
+  bee.energy = Math.min(90, 74 + care * 3);
   bee.heat = 34;
   bee.jelly = 0.25;
   bee.wax = 0.1;
@@ -80,10 +82,14 @@ function closenessTo({ world }: Game, friend: Entity): (cell: number) => number 
   };
 }
 
-/** Prefers larvae that a player has fed, then well cared ones in the middle of the brood. */
+/**
+ * Prefers larvae that a player has fed, then well cared ones at the lower front of the brood nest: from there the light
+ * of the entrance can be seen, and the way into the open is short.
+ */
 function comfortOf({ colony, bonds, rng }: Game, cell: number): number {
   if (!INNER_SIDES.includes(cellSide(cell))) return UNSUITABLE;
-  return (bonds.has(cell) ? 6 : 0) + colony.care[cell]! * 0.4 - colony.zone[cell]! * 2 + rng.next();
+  const wayToFront = Math.hypot(cellColumn(cell) - FRONT_CELL.column, cellRow(cell) - FRONT_CELL.row);
+  return (bonds.has(cell) ? 6 : 0) + colony.care[cell]! * 0.2 - wayToFront * 0.2 + rng.next();
 }
 
 function thankNurse(game: Game, bee: Entity, { nurse, feedings }: NursingBond) {
@@ -120,10 +126,9 @@ function sendNurse(game: Game, bee: Entity, cell: number) {
 
 /** Leaves the cell, which has to be cleaned afterwards. */
 export function emerge(game: Game, bee: Entity) {
-  const { colony, world } = game;
-  const cell = world.cell(bee.cell);
+  const { colony } = game;
   if (bee.cell >= 0 && colony.type(bee.cell) === Cell.brood) colony.set(bee.cell, Cell.dirty, 0);
-  standOnCell(bee, cell);
+  stepOntoComb(game, bee);
   bee.setAct(Act.none);
   bee.busy = 0;
   bee.age = Math.max(bee.age, 0.01);

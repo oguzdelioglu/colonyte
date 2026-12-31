@@ -5,13 +5,12 @@ import type { World } from '../world.ts';
 import { FLOWERS, type Flower, Species } from './flowers.ts';
 import { distanceTo, GARDEN, HIVE, POND } from './landmarks.ts';
 import { capsule, dish, ellipsoid } from './sdf.ts';
+import { addSunflowerBody } from './sunflower.ts';
 import { Hit, Surface } from './surfaces.ts';
 import { oakRadius, treeRadius } from './trees.ts';
 
 /** Third number of the hash that gives every flower its seed. */
 const FLOWER_SEED = 77;
-/** `ref` of the stem of a sunflower, which is the only stem that is solid. */
-const STEM_REF = 900;
 /** No flower grows closer than this to the edge of the world. */
 const EDGE_MARGIN = 80;
 
@@ -165,8 +164,8 @@ function addFlower(world: World, species: number, x: number, z: number, random: 
   world.flowers.push(flower);
   if (spec.shape === 'ball') addBallHead(world, flower, 0.9);
   else if (spec.shape === 'spike') addSpikeHead(world, flower);
+  else if (isSunflower) addSunflowerBody(world, flower);
   else addDishHead(world, flower);
-  if (isSunflower) addStem(world, flower);
 }
 
 /** @param flattening vertical radius as a fraction of the horizontal one */
@@ -198,8 +197,7 @@ function domeHeight(species: number): number {
 
 function addDishHead(world: World, { id, species, x, y, z, nx, ny, nz, radius }: Flower) {
   const spec = FLOWERS[species]!;
-  const halfThickness = species === Species.sunflower ? 0.7 : 0.16;
-  const petals = { cx: x, cy: y, cz: z, nx, ny, nz, radius, curve: spec.curvature, halfThickness };
+  const petals = { cx: x, cy: y, cz: z, nx, ny, nz, radius, curve: spec.curvature, halfThickness: 0.16 };
   world.add(dish(Surface.flower, id, petals, { type: 'flower' }));
   if (!spec.domeRadius) return;
   const domeRadius = radius * spec.domeRadius;
@@ -213,20 +211,6 @@ function addDishHead(world: World, { id, species, x, y, z, nx, ny, nz, radius }:
     yaw: 0,
   };
   world.add(ellipsoid(Surface.flower, id, dome, { type: 'flower' }));
-}
-
-function addStem(world: World, { rootX, rootY, rootZ, x, y, z, nx, ny, nz }: Flower) {
-  const measures = {
-    ax: rootX,
-    ay: rootY,
-    az: rootZ,
-    bx: x - nx * 2.5,
-    by: y - ny * 2.5 - 1.5,
-    bz: z - nz * 2.5,
-    ra: 1.5,
-    rb: 1.05,
-  };
-  world.add(capsule(Surface.wood, STEM_REF, measures, { type: 'flower' }));
 }
 
 // ---- ivy ----

@@ -1,16 +1,12 @@
 // Puts a being at a place in the world: on the comb, in a cell or in the nest of the hornets.
-import { Mode } from '../../shared/actions.ts';
+import { Hint, Mode } from '../../shared/actions.ts';
 import { cellSide } from '../../shared/comb.ts';
 import { Kind, MOVE } from '../../shared/constants.ts';
-import { clamp } from '../../shared/rng.ts';
+import { CRADLE_DEPTH, hatchPose } from '../../shared/hatching.ts';
 import { CELLS_PER_SIDE, COMB, HIVE, Hit, NEST, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 
-/** Position of an unborn bee along the axis of its cell: its face touches the cap. */
-const CRADLE_DEPTH = -0.56;
-/** Way from there to the opening of the cell, in cm. */
-const CRADLE_TRAVEL = 0.72;
 /** Sides of the combs in the middle of the hive, with the inner ones twice. */
 const COMMON_SIDES = [1, 2, 2, 3, 3, 4];
 
@@ -70,12 +66,20 @@ export function placeInCell({ world }: Game, bee: Entity, cell: number) {
     ref: cellSide(cell) >> 1,
   });
   bee.inside = 1;
+  // the page needs the cell from the first moment on
+  bee.hint = Hint.emerge;
+  bee.hintTarget = cell;
 }
 
-/** Moves a bee that is opening its cell towards the opening. */
-export function slideOutOfCell({ world }: Game, bee: Entity) {
-  const [x, , , outward] = world.cell(bee.cell) as [number, number, number, number];
-  bee.body.x = x + outward * (CRADLE_DEPTH + CRADLE_TRAVEL * clamp(bee.work));
+/** Moves a bee that leaves its cell along its way to the comb. */
+export function climbOutOfCell({ world }: Game, bee: Entity, progress = bee.work) {
+  hatchPose(world.cell(bee.cell), progress, MOVE[bee.kind]!.stand, bee.body);
+}
+
+/** Stands a bee where its way out of the cell ends. */
+export function stepOntoComb(game: Game, bee: Entity) {
+  standOnCell(bee, game.world.cell(bee.cell));
+  climbOutOfCell(game, bee, 1);
 }
 
 export function placeInNest({ rng, world }: Game, hornet: Entity) {

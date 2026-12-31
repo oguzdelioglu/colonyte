@@ -27,6 +27,8 @@ const CAMERA_RADIUS = 0.28;
 /** After an obstacle the camera waits this long before it moves away again. */
 const HOLD_SECONDS = 0.18;
 const FAR_AWAY = 1e9;
+/** Tries to leave an object step by step before the camera jumps in front of it. */
+const MAX_STEPS_OUT = 12;
 
 const hit = new Hit();
 
@@ -138,15 +140,21 @@ export class CameraBoom {
     if (isFresh) this.distance = clearDistance;
     else if (clearDistance < this.distance) {
       this.holdTime = HOLD_SECONDS;
-      const x = pivot.x + direction.x * this.distance;
-      const y = pivot.y + direction.y * this.distance;
-      const z = pivot.z + direction.z * this.distance;
-      world.nearest(x, y, z, hit, Surface.flower);
-      if (hit.d < CAMERA_RADIUS * 0.4) this.distance = clearDistance;
-      else this.distance += (clearDistance - this.distance) * damp(26, dt);
+      this.distance += (clearDistance - this.distance) * damp(26, dt);
+      // the camera must not be inside something: it comes just as close as it has to
+      for (let i = 0; i < MAX_STEPS_OUT && this.distance > clearDistance; i++) {
+        const x = pivot.x + direction.x * this.distance;
+        const y = pivot.y + direction.y * this.distance;
+        const z = pivot.z + direction.z * this.distance;
+        world.nearest(x, y, z, hit, Surface.flower);
+        const missing = CAMERA_RADIUS * 0.4 - hit.d;
+        if (missing <= 0) break;
+        this.distance =
+          i === MAX_STEPS_OUT - 1 ? clearDistance : Math.max(clearDistance, this.distance - missing - 0.03);
+      }
     } else if (clearSoon < this.distance - 0.05) {
       this.holdTime = HOLD_SECONDS;
-      this.distance += (clearSoon - this.distance) * damp(7, dt);
+      this.distance += (clearSoon - this.distance) * damp(5.5, dt);
     } else {
       this.holdTime -= dt;
       const rate = this.distance < wantedDistance * 0.75 ? 3 : 6;

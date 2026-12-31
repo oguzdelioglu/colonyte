@@ -20,6 +20,7 @@ const KEY_CAPS: Record<string, KeyCap> = {
   vision: { action: 'vision', icon: 'eye' },
   wheel: { action: 'wheel', icon: 'wheel' },
   sprint: { action: 'sprint', icon: 'sprint' },
+  fwd: { action: 'fwd', icon: 'up' },
   wasd: { icon: 'up' },
   map: { action: 'map', icon: 'map' },
   tab: { action: 'colony', icon: 'queen' },
@@ -40,7 +41,8 @@ export const keycap = (name: string) => {
   const cap = KEY_CAPS[name];
   if (!cap) return '';
   if (usesTouch()) return `<i class="tk">${svg(cap.icon)}</i>`;
-  return `<kbd>${cap.action ? escapeHtml(keyName(primary(cap.action))) : moveKeys()}</kbd>`;
+  const label = cap.action ? keyName(primary(cap.action)) : moveKeys();
+  return `<kbd${label.length > 2 ? ' class="long"' : ''}>${escapeHtml(label)}</kbd>`;
 };
 
 /** Markup of a text whose placeholders are names of keys. */

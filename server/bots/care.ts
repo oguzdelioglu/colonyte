@@ -5,6 +5,13 @@ import { Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Brain } from './brain.ts';
 
+/** Mouth to mouth two bees are this far apart, in cm. Closer than that the nurse steps back. */
+const TOO_CLOSE = 0.8;
+
+/** Whether both stand on the same side of the same comb. */
+export const isOnSameFace = ({ body: a }: Entity, { body: b }: Entity) =>
+  a.tag === Surface.comb && b.tag === Surface.comb && a.nx * b.nx >= 0.5 && Math.abs(a.x - b.x) < 4;
+
 /** Walks to a newborn player and stays next to them. False once they are fed: the bot goes back to work. */
 export function visitNewborn(brain: Brain, newborn: Entity): boolean {
   if (!canVisit(brain.entity, newborn)) return false;
@@ -18,7 +25,9 @@ export function visitNewborn(brain: Brain, newborn: Entity): boolean {
     return true;
   }
   const distance = Math.hypot(y, z) || 1;
-  const pace = distance > 2.1 ? Math.min(1, (distance - 1.6) * 0.5) : 0.12;
+  let pace = 0.12;
+  if (distance > 2.1) pace = Math.min(1, (distance - 1.6) * 0.5);
+  else if (distance < TOO_CLOSE) pace = -0.3;
   input.wy = (y / distance) * pace;
   input.wz = (z / distance) * pace;
   return true;
@@ -29,7 +38,7 @@ function canVisit(bee: Entity, newborn: Entity): boolean {
   if (newborn.gone || !newborn.client || !newborn.isOnFeet || newborn.energy > 88) return false;
   if (body.tag !== Surface.comb || body.mode !== Mode.walk || newborn.inside < 0.5) return false;
   if (newborn.body.mode === Mode.cell) return true;
-  return newborn.body.tag === Surface.comb && newborn.body.nx * body.nx >= 0.5;
+  return isOnSameFace(newborn, bee);
 }
 
 /** Waits next to the cell until the young bee hatches, without covering its face; (y, z) points to the cell. */

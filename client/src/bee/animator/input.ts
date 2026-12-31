@@ -47,5 +47,7 @@ export class AnimInput {
   sz = 0;
   /** estimated seconds until landing; large if it is far away */
   secondsToLanding = 9;
+  /** how far a young bee has climbed out of its cell, 0..1 */
+  emerged = 0.4;
   id = 0;
 }

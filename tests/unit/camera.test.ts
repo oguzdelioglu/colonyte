@@ -10,7 +10,7 @@ import { Mode } from '../../shared/actions.ts';
 import { Button } from '../../shared/constants.ts';
 import type { SelfState } from '../../shared/protocol.ts';
 import { CameraRig, type RigSetup, rootMeanSquare, world } from './camera-rig.ts';
-import { inAir, ON_GROUND, onComb, onHiveTree, SCENES, TIGHT_SCENES } from './camera-scenes.ts';
+import { inAir, MIDDLE_OF_COMB, ON_GROUND, onComb, onHiveTree, SCENES, TIGHT_SCENES } from './camera-scenes.ts';
 
 const SETUPS: Record<string, RigSetup> = {
   desktop: {},
@@ -65,6 +65,20 @@ test('camera: in straight flight the bee does not tremble on the screen, even wi
   assert.ok(rig.jitter() < 0.05, `${rig.jitter().toFixed(3)} pixels`);
 });
 
+test('camera: in the air and on the comb the field of view stays natural', () => {
+  const start = inAir(300, 1200, 120);
+  const rigs = {
+    hovering: new CameraRig({}).put(...start),
+    cruising: new CameraRig({}).put(...start).move(1),
+    sprinting: new CameraRig({}).put(...start).move(1, 0, Button.sprint),
+    walking: new CameraRig({}).put(...onComb(MIDDLE_OF_COMB), Mode.walk).look(),
+  };
+  for (const [name, rig] of Object.entries(rigs)) {
+    const { fov } = rig.run(2).camera.cam;
+    assert.ok(fov > 0.8 && fov < 1.25, `${name}: ${fov.toFixed(2)}`);
+  }
+});
+
 test('camera: never turns against the player, and by itself only slowly', () => {
   const problems: string[] = [];
   for (const [setupName, setup] of Object.entries(SETUPS)) {
@@ -81,10 +95,30 @@ test('camera: never turns against the player, and by itself only slowly', () => 
   assert.deepEqual(problems, []);
 });
 
-test('camera: on the comb the player can look anywhere and the view stays there', () => {
-  for (const turn of [0.5, 1.5, 2.5, Math.PI, -2]) {
+test('camera: on the comb the view stops where the bee would leave the picture, and stays there', () => {
+  for (const turn of [0.5, 1.5, 2.5, -0.8, -2]) {
     const rig = new CameraRig({})
       .put(...onComb(2400), Mode.walk)
+      .look()
+      .run(1);
+    const start = rig.input.yaw;
+    rig.run(0.5, (_elapsed, dt) => {
+      rig.input.yaw = wrapPi(rig.input.yaw + turn * 2 * dt);
+    });
+    const { yaw } = rig.input;
+    const turned = Math.abs(wrapPi(yaw - start));
+    if (Math.abs(turn) < 1) assert.ok(Math.abs(turned - Math.abs(turn)) < 0.05, `turned ${turned} instead of ${turn}`);
+    else assert.ok(turned > 1.2 && turned < 2.2, `limit ${turned}`);
+    rig.run(2);
+    assert.ok(Math.abs(wrapPi(rig.input.yaw - yaw)) < 0.02, `the view turned back by ${wrapPi(rig.input.yaw - yaw)}`);
+    assert.ok(!rig.camera.hide && rig.camera.lookingAway === 0, 'the bee is out of the picture');
+  }
+});
+
+test('camera: on a tree the player can look anywhere and the view stays there', () => {
+  for (const turn of [0.5, 2.5, Math.PI, -2]) {
+    const rig = new CameraRig({})
+      .put(...onHiveTree(150, 0.6), Mode.walk)
       .look()
       .run(1);
     const start = rig.input.yaw;
@@ -224,8 +258,8 @@ test('camera: the default distance shows the surroundings; in the grass it looks
     .put(...ON_GROUND, Mode.walk)
     .look(0.4)
     .run(3);
-  assert.ok(distance(flying) > 7.5 && distance(flying) < 10, `flying ${distance(flying)}`);
-  assert.ok(distance(onTheComb) > 6 && distance(onTheComb) < 9, `comb ${distance(onTheComb)}`);
+  assert.ok(distance(flying) > 9.5 && distance(flying) < 12.5, `flying ${distance(flying)}`);
+  assert.ok(distance(onTheComb) > 8.5 && distance(onTheComb) < 11.5, `comb ${distance(onTheComb)}`);
   const [, heightAboveBee] = onTheGround.cameraOffset;
   assert.ok(heightAboveBee > 3.4, `height above the ground bee ${heightAboveBee}`);
   assert.ok(

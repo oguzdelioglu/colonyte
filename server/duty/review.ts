@@ -1,11 +1,13 @@
 // Once per second: urgent calls, moving targets, the clock of a race and duties that have become impossible.
 import { Mode } from '../../shared/actions.ts';
+import { Surface } from '../../shared/world.ts';
+import { isOnSameFace } from '../bots/care.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { give, send } from './assign.ts';
 import { TARGET_ANIMAL } from './catalog.ts';
 import { dancers, possible } from './conditions.ts';
-import { lessonIndex, lessonsOf } from './lessons.ts';
+import { lessonIndex, lessonsAfter } from './lessons.ts';
 import { aim } from './places.ts';
 import type { Duty } from './types.ts';
 import { callIfNeeded, reviewUrgent } from './urgent.ts';
@@ -16,6 +18,8 @@ const RAIN_PATIENCE_SECONDS = 75;
 /** The place on the compass is refreshed when the animal has moved this far, in cm. */
 const ANIMAL_MOVED = 10;
 const MOTH_MOVED = 2;
+/** A player with more energy than this needs no nurse. */
+const FED_FROM = 85;
 
 export function review(game: Game, entity: Entity) {
   const { duty } = entity;
@@ -27,6 +31,7 @@ export function review(game: Game, entity: Entity) {
   if (!entity.isOnFeet || entity.body.mode === Mode.cell) return;
   if (entity.isBee && callIfNeeded(game, entity)) return;
   if (duty.k === 'follow' && entity.inside > 0.5) askForDance(game, entity);
+  if (duty.k === 'ask' && entity.inside > 0.5) callNurse(game, entity);
   if (duty.k === 'race') runRaceClock(game, entity, duty);
   if (isAboutAnimal(duty)) followAnimal(game, entity, duty);
   replaceIfImpossible(game, entity, duty);
@@ -42,6 +47,20 @@ function askForDance(game: Game, entity: Entity) {
     .filter(({ bot }) => bot)
     .sort((a, b) => a.distanceSquaredTo(entity.body) - b.distanceSquaredTo(entity.body));
   if (nearest?.bot && nearest.bot.state !== 'dance') nearest.bot.perform();
+}
+
+/** Lets the nearest nurse bot on the same face of the comb walk to a hungry player. */
+function callNurse(game: Game, entity: Entity) {
+  if (entity.body.tag !== Surface.comb || entity.energy > FED_FROM) return;
+  let nearest: Entity | null = null;
+  for (const other of game.entities) {
+    const { bot } = other;
+    if (!bot || !other.isBee || !other.isOnFeet) continue;
+    if (bot.newborn === entity) return;
+    if (bot.role !== 'nurse' || bot.newborn || !isOnSameFace(other, entity)) continue;
+    if (!nearest || other.distanceSquaredTo(entity.body) < nearest.distanceSquaredTo(entity.body)) nearest = other;
+  }
+  if (nearest) nearest.bot!.newborn = entity;
 }
 
 /** The race starts again when its time is over. */
@@ -90,5 +109,6 @@ function replaceIfImpossible(game: Game, entity: Entity, duty: Duty) {
   if (entity.impossibleSeconds < (isOnlyRaining(game) ? RAIN_PATIENCE_SECONDS : PATIENCE_SECONDS)) return;
   entity.impossibleSeconds = 0;
   const index = lessonIndex(entity, duty);
-  give(game, entity, index >= 0 ? index : (duty.next ?? lessonsOf(entity).length), duty.k);
+  const lessonsLeft = lessonsAfter(entity, duty);
+  give(game, entity, index >= 0 ? [index, ...lessonsLeft] : lessonsLeft, duty.k);
 }

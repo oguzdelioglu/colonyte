@@ -67,7 +67,7 @@ function assertRingIsFree(world: World, flight: string, index: number) {
 test('orientation flight: the lesson ends after four rings in order', () => {
   const { game, player, bee } = start();
   force(game, bee, 'orient');
-  assert.equal(bee.duty!.step, 6);
+  assert.equal(bee.duty!.step, 2);
   advance(game, 0.1, [player]);
   for (let index = 0; index < 4; index++) {
     assert.equal(bee.duty!.k, 'orient');
@@ -77,7 +77,7 @@ test('orientation flight: the lesson ends after four rings in order', () => {
     Object.assign(bee, { energy: 90, heat: 37 });
     advance(game, 0.1, [player]);
   }
-  assert.deepEqual([bee.duty!.k, bee.duty!.step], ['sip', 7]);
+  assert.deepEqual([bee.duty!.k, bee.duty!.step], ['sip', 3]);
   const done = player.lastMessage('done');
   assert.equal(done.k, 'orient');
   assert.ok(done.total >= 1);
@@ -105,7 +105,7 @@ test('tasks vary: the same work never comes twice in a row', () => {
     let previous = '';
     for (let i = 0; i < 60; i++) {
       bee.age = age;
-      bee.duty = { ...bee.duty!, step: NO_LESSON, next: undefined };
+      bee.duty = { ...bee.duty!, step: NO_LESSON, left: undefined };
       nextDuty(game, bee);
       assert.notEqual(bee.duty!.k, previous, `age ${age}`);
       previous = bee.duty!.k;
@@ -189,9 +189,9 @@ test('old saves: a lesson goes on at its new position in the order, an urgent ta
     return bee.duty;
   };
   const sip = load({ k: 'sip', goal: 2, n: 1, job: 'forager', step: 6 })!;
-  assert.deepEqual([sip.step, sip.n], [7, 1]);
-  assert.equal(load({ k: 'nectar', goal: 6, n: 2, job: 'forager', step: 7 })!.step, 8);
-  assert.equal(load({ k: 'feed', goal: 2, n: 0, job: 'nurse', step: 4 })!.step, 4);
+  assert.deepEqual([sip.step, sip.n], [3, 1]);
+  assert.equal(load({ k: 'nectar', goal: 6, n: 2, job: 'forager', step: 7 })!.step, 4);
+  assert.equal(load({ k: 'feed', goal: 2, n: 0, job: 'nurse', step: 4 })!.step, 7);
   const interrupted: Duty = { k: 'clean', goal: 4, n: 2, job: 'cleaner', step: NO_LESSON };
   const rescue: Duty = { k: 'rescue', goal: 1, n: 0, job: 'nurse', step: NO_LESSON, who: 5, ttl: 9, back: interrupted };
   assert.equal(load(rescue), interrupted);

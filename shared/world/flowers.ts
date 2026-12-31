@@ -114,7 +114,8 @@ export const FLOWERS: FlowerSpec[] = [
     bloom: [1.25, 2.45],
     color: [0.86, 0.44, 0.012],
     pollenColor: [0.86, 0.4, 0.01],
-    sway: 0.9,
+    // the stem is as thick as a branch, and its solid body does not move
+    sway: 0.1,
   },
   {
     key: 'dandelion',

@@ -120,8 +120,12 @@ await report.step('camera: every slider is applied at once', async () => {
   const before = await findBee();
   await setSlider(desktop, settings.shoulder, 1);
   await setSlider(desktop, settings.height, 1);
-  await desktop.waitForTimeout(900);
-  const after = await findBee();
+  // the camera glides to its new place, on a busy computer more slowly
+  let after = before;
+  for (let i = 0; i < 12 && Math.abs(after.x - before.x) < 0.12; i++) {
+    await desktop.waitForTimeout(450);
+    after = await findBee();
+  }
   assert.ok(Math.abs(after.x - before.x) > 0.08, `shoulder ${before.x} → ${after.x}`);
   assert.ok(after.y - before.y > 0.04, `height ${before.y} → ${after.y}`);
   assert.ok(after.x > 0.12 && after.x < 0.88 && after.y < 0.92, `bee out of the picture ${after.x},${after.y}`);

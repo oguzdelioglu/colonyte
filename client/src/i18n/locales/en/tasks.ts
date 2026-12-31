@@ -6,24 +6,8 @@ export const tasks = {
       text: 'Hold {use} to chew through the wax cap.',
     },
     {
-      title: 'Your first meal',
-      text: 'You are hungry. Face the nurse coming to you and hold {use}.',
-    },
-    {
-      title: 'Clean your cradle',
-      text: 'Hold {use} over the cell you came from and release it in the bright part of the ring.',
-    },
-    {
-      title: 'Two more cells',
-      text: 'Cells with a dark floor are dirty. Walk to the marked one.',
-    },
-    {
-      title: 'Hungry larvae',
-      text: 'Walk to the curled white larvae. Press again for each one and release in the bright part.',
-    },
-    {
       title: 'First flight',
-      text: 'Take off with {up} and fly out through the marked exit.',
+      text: 'Take off with {up} and fly out through the glowing entrance.',
     },
     {
       title: 'Orientation flight',
@@ -36,6 +20,18 @@ export const tasks = {
     {
       title: 'Bring it home',
       text: 'Return to the hive, land on the comb and unload with {use}.',
+    },
+    {
+      title: 'A meal from a nurse',
+      text: 'Flying makes hungry. Face a nurse on the comb and hold {use}.',
+    },
+    {
+      title: 'Clean two cells',
+      text: 'Cells with a dark floor are dirty. Hold {use} over the marked one and release it in the bright part of the ring.',
+    },
+    {
+      title: 'Hungry larvae',
+      text: 'Walk to the curled white larvae. Press again for each one and release in the bright part.',
     },
   ],
   hornetLessons: [

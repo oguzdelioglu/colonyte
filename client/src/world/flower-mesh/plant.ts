@@ -91,9 +91,9 @@ export class Plant {
     return this.isFar ? far : middle;
   }
 
-  addStem(rootRadius: number, headRadius: number, rootColor: RGB, headColor: RGB) {
+  addStem(rootRadius: number, headRadius: number, rootColor: RGB, headColor: RGB, columns = this.byDetail(6, 4, 3)) {
     this.builder.addStem(
-      this.byDetail(6, 4, 3),
+      columns,
       this.byDetail(9, 5, 2),
       (t) => lerp(rootRadius, headRadius, t),
       (t) => mixColors(rootColor, headColor, t),
