@@ -5,7 +5,7 @@ import { WORLD_SEED } from './constants.ts';
 import { clamp, Rng, smoothStep } from './rng.ts';
 import { bloomAt } from './seasons.ts';
 import { cellPosition, nearestCell } from './world/cells.ts';
-import { FLOWERS, type Flower } from './world/flowers.ts';
+import { FLOWERS, type Flower, OPEN_BLOOM, Species } from './world/flowers.ts';
 import { addAllLimbs, addForest } from './world/forest.ts';
 import { addGarden, birdbathWater } from './world/garden.ts';
 import { addGroundCover } from './world/ground-cover.ts';
@@ -45,8 +45,6 @@ const GRID_SIZE = Math.ceil((HEIGHTMAP_HALF * 2) / GRID_CELL);
 /** Bodies count as nearby within this distance of their box. */
 const GRID_MARGIN = 11;
 
-/** A flower is open for bees above this share of its bloom. */
-const OPEN_BLOOM = 0.3;
 /** The water of the pond is within this distance of its middle. */
 const WATER_RADIUS = 420;
 const NO_WATER = -1e9;
@@ -97,6 +95,8 @@ export class World {
   open: boolean[] = FLOWERS.map(() => true);
   /** Share of the landing board in the surface: 0 is the trunk, 1 the board, between them is the transition. */
   landingBoardShare: (x: number, y: number, z: number) => number = () => 0;
+  /** Brings the bodies of each sunflower into line with its bloom: they stay solid when it has withered. */
+  sunflowers: ((bloom: number) => void)[] = [];
   /** Height and normal of the ground of the current query. */
   private ground = [0, 0, 1, 0];
 
@@ -142,6 +142,8 @@ export class World {
 
   /** Opens and closes the flowers for a season (0..4). Returns whether anything changed. */
   setSeason(season: number) {
+    const sunflowerBloom = bloomAt(FLOWERS[Species.sunflower]!.bloom, season);
+    for (const followBloom of this.sunflowers) followBloom(sunflowerBloom);
     let changed = false;
     FLOWERS.forEach((species, index) => {
       const isOpen = bloomAt(species.bloom, season) > OPEN_BLOOM;
@@ -151,8 +153,7 @@ export class World {
     });
     if (!changed) return false;
     for (const prim of this.prims) {
-      const flower = prim.tag === Surface.flower ? prim.ref : prim.flower;
-      if (flower !== undefined) prim.off = !this.open[this.flowers[flower]!.species];
+      if (prim.tag === Surface.flower) prim.off = !this.open[this.flowers[prim.ref]!.species];
     }
     return true;
   }

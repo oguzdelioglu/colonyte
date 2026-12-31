@@ -1,10 +1,22 @@
 // Shaders of the flowers. Every flower is an instance; its data is read from two small textures.
+import {
+  OPENING,
+  PETAL_CLOSED_ANGLE,
+  WITHERED_BLOOM,
+  WITHERED_DROP,
+  WITHERED_SIZE,
+} from '../../../../shared/world/flowers.ts';
 import { STEM_DEPTH } from '../../../../shared/world/sunflower.ts';
 import { ENV, FOG, PBR, SHADOW } from '../../engine/light.ts';
 import { CLEAR, WIND, WORLD } from '../common/glsl.ts';
 
 /** Sideways movement of the head: height × this factor × sway of the species. */
 export const HEAD_SWAY = 0.03;
+
+/** Withered heads of the small flowers are not solid: they are as small as a bud. */
+const WITHERED_BUD_SIZE = 0.22;
+
+const glsl = (value: number) => value.toFixed(3);
 
 export const FLOWER_VERTEX = `
 layout(location = 0) in vec3 aP;
@@ -41,8 +53,8 @@ void main() {
   n = normalize(n + dis / h * 1.6);
   vec3 head = Hd.xyz + dis - uCam.xyz,
     base = A.xyz - uCam.xyz;
-  float gone = 1. - smoothstep(0., .12, bl);
-  head.y -= gone * h * .12;
+  float gone = 1. - smoothstep(0., ${glsl(WITHERED_BLOOM)}, bl);
+  head.y -= gone * h * ${glsl(WITHERED_DROP)};
   float an = sd * 6.2831853;
   vec3 X = normalize(cross(n, vec3(cos(an), .2, sin(an)))),
     Z = cross(X, n);
@@ -52,7 +64,7 @@ void main() {
   // stem and leaves follow a curve from the root to the head
   if (part >= 3) {
     float t = aQ.z, u = 1. - t;
-    vec3 E = head - n * r * (uSp.y > .5 ? ${STEM_DEPTH.toFixed(3)} : .02),
+    vec3 E = head - n * r * (1. - gone * uSp.y * ${glsl(1 - WITHERED_SIZE)}) * (uSp.y > .5 ? ${glsl(STEM_DEPTH)} : .02),
       p1 = base + vec3(0., h * .5, 0.),
       p2 = E - n * h * .30;
     vec3 c = uSp.y > .5
@@ -73,14 +85,15 @@ void main() {
       float a2 = sd * 17.;
       q.xz = mat2(cos(a2), sin(a2), -sin(a2), cos(a2)) * q.xz;
       nn.xz = mat2(cos(a2), sin(a2), -sin(a2), cos(a2)) * nn.xz;
-      p = c + q * (1. - .85 * uSea.z);
+      // under snow the leaves lie flat; those of the sunflower are solid and stay
+      p = c + q * (1. - .85 * uSea.z * (1. - uSp.y));
       N = nn;
     }
   } else {
     float S = uSp.z > .5 ? r / 1.4 : r;
     if (part == 0 && bl < .995 && uSp.z < .5) {
       // half-open flower: the petals close from their own base
-      float th = (1. - bl) * mix(1.25, 1.5, step(.1, uSp.w)) * smoothstep(0., .35, aQ.x),
+      float th = (1. - smoothstep(${glsl(OPENING[0])}, ${glsl(OPENING[1])}, bl)) * mix(1.25, ${glsl(PETAL_CLOSED_ANGLE)}, step(.1, uSp.w)) * smoothstep(0., .35, aQ.x),
         ct = cos(th),
         st = sin(th),
         rr = length(q.xz),
@@ -92,7 +105,7 @@ void main() {
       nn.xz += e * (nr * ct - nn.y * st - nr);
       nn.y = nr * st + nn.y * ct;
     }
-    float k = mix(1., .42, gone);
+    float k = mix(1., uSp.y > .5 ? ${glsl(WITHERED_SIZE)} : ${glsl(WITHERED_BUD_SIZE)}, gone);
     // withered heads shrink, distant ones grow a little to stay visible
     float g2 = max(1., 1.1 * dist * uPx / max(r * 2., .01) * .5);
     S *= k * min(g2, 2.2);

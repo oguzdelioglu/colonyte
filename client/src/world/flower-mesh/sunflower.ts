@@ -62,7 +62,7 @@ function addPetals(plant: Plant) {
     for (let i = 0; i < petalCount; i++) {
       const angle = ((i + layer * 0.5) / petalCount) * TAU + random.range(-0.06, 0.06);
       const end = random.range(0.92, 1.02) - layer * 0.03;
-      const curl = random.range(-0.05, 0.1);
+      const curl = random.range(-0.02, 0.06);
       plant.addPetal({
         angle,
         start: 0.5,
@@ -196,7 +196,7 @@ function addHeartLeaf(plant: Plant, index: number) {
       const halfWidth = alongBlade <= 0 ? length * STALK_WIDTH : width * profile * teeth;
       const sideways = halfWidth * across;
       const out = length * along;
-      const waves = isNear ? 0.006 * Math.sin(v * 9 + across * 4) * profile : 0;
+      const waves = isNear ? 0.0015 * Math.sin(v * 9 + across * 4) * profile : 0;
       const y = leafHeight(along, across * width * profile) + waves;
       // the two lobes beside the stalk reach back
       const hasLobe = alongBlade > 0 && alongBlade < 0.25;

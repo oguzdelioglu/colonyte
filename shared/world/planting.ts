@@ -164,7 +164,7 @@ function addFlower(world: World, species: number, x: number, z: number, random: 
   world.flowers.push(flower);
   if (spec.shape === 'ball') addBallHead(world, flower, 0.9);
   else if (spec.shape === 'spike') addSpikeHead(world, flower);
-  else if (isSunflower) addSunflowerBody(world, flower);
+  else if (isSunflower) world.sunflowers.push(addSunflowerBody(world, flower));
   else addDishHead(world, flower);
 }
 

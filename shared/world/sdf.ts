@@ -321,6 +321,50 @@ export function dish(tag: number, ref: number, measures: DishMeasures, draw?: Dr
   };
 }
 
+// ---- outline of a body of revolution ----
+
+/**
+ * Distance of a point to an outline, a row of points [distance from the axis, height]. The direction away from it is
+ * written to `out` and `up`.
+ * @param isSolid the outline goes from the axis back to the axis and is filled: the distance is negative inside
+ */
+export function outlineDistance(
+  outline: readonly (readonly number[])[],
+  fromAxis: number,
+  height: number,
+  isSolid: boolean,
+  result: { distance: number; out: number; up: number },
+) {
+  let nearest = Number.POSITIVE_INFINITY;
+  let isInside = false;
+  let edgeOut = 0;
+  let edgeUp = 0;
+  for (let i = 1; i < outline.length; i++) {
+    const [ar, ah] = outline[i - 1]! as [number, number];
+    const [br, bh] = outline[i]! as [number, number];
+    const dr = br - ar;
+    const dh = bh - ah;
+    const along = clamp(((fromAxis - ar) * dr + (height - ah) * dh) / (dr * dr + dh * dh));
+    const r = fromAxis - ar - dr * along;
+    const h = height - ah - dh * along;
+    const squared = r * r + h * h;
+    if (squared < nearest) {
+      nearest = squared;
+      result.out = r;
+      result.up = h;
+      edgeOut = -dh;
+      edgeUp = dr;
+    }
+    if (isSolid && ah > height !== bh > height && fromAxis < ar + ((height - ah) / dh) * dr) isInside = !isInside;
+  }
+  const distance = Math.sqrt(nearest);
+  result.distance = isInside ? -distance : distance;
+  // exactly on the outline the direction is that of the edge
+  const length = distance > 1e-7 ? result.distance : Math.hypot(edgeOut, edgeUp);
+  result.out = (distance > 1e-7 ? result.out : edgeOut) / length;
+  result.up = (distance > 1e-7 ? result.up : edgeUp) / length;
+}
+
 // ---- cylinder ----
 
 export interface CylinderMeasures {

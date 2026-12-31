@@ -68,8 +68,6 @@ export interface Prim {
   z1: number;
   distance: DistanceFunction;
   draw?: DrawMeasures;
-  /** Number of the flower that this body belongs to, when `ref` does not say it. */
-  flower?: number;
   /** A flower out of season: it does not exist for queries. */
   off?: boolean;
 }

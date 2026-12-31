@@ -2,6 +2,7 @@
 // season).
 import { clamp } from '../../../shared/rng.ts';
 import { bloomAt } from '../../../shared/seasons.ts';
+import { PETAL_HINGE } from '../../../shared/world/sunflower.ts';
 import { FLOWERS, Species, type World } from '../../../shared/world.ts';
 import { drawMesh, gl, type Mesh, mesh, Program, texture, type UniVal, updateTexture } from '../engine/gl.ts';
 import type { Camera } from '../engine/pipeline.ts';
@@ -16,6 +17,9 @@ const SYNC_INTERVAL = 0.25;
 
 /** Period of the shader clock in seconds. */
 const CLOCK_PERIOD = 3600;
+
+/** Seasons between the first and the last flower of a species to open. */
+const SEASON_DEVIATION = 0.08;
 
 /** Farther away only sunflowers are drawn. */
 const VIEW_DISTANCE = 1700;
@@ -56,7 +60,7 @@ function createDetailLevel(species: number, level: number, flowerCount: number):
 
 /** Radius in the mesh where the petals are attached, as a share of the radius of the flower. */
 function petalRoot(species: number): number {
-  if (species === Species.sunflower) return 0.56;
+  if (species === Species.sunflower) return PETAL_HINGE;
   return species === Species.daisy ? FLOWERS[species]!.domeRadius * 0.8 : 0;
 }
 
@@ -110,8 +114,9 @@ export class Flowers {
     for (const flower of this.world.flowers) {
       const offset = flower.id * 4;
       const byte = bytes?.[flower.id] ?? 255;
-      // every flower is a little ahead of the season or behind it
-      const ownSeason = clamp(season + (flower.seed - 0.5) * 0.14, 0, 3.999);
+      // every flower is a little ahead of the season or behind it, but the sunflowers are solid and keep in step
+      const deviation = flower.species === Species.sunflower ? 0 : (flower.seed - 0.5) * SEASON_DEVIATION;
+      const ownSeason = clamp(season + deviation, 0, 3.999);
       state[offset] = (byte & 15) * 17;
       state[offset + 1] = (byte >> 4) * 17;
       state[offset + 2] = Math.round(255 * bloomAt(FLOWERS[flower.species]!.bloom, ownSeason));

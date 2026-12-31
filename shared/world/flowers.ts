@@ -1,4 +1,5 @@
 // The species of flowers that give nectar and pollen.
+import { smoothStep } from '../rng.ts';
 
 export type Shape = 'ball' | 'spike' | 'dish';
 
@@ -186,6 +187,26 @@ export const FLOWERS: FlowerSpec[] = [
     sway: 0.15,
   },
 ];
+
+// ---- opening and withering, drawn by the shader of the flowers and solid in sunflower.ts ----
+
+/** A flower is open for bees above this share of its bloom. */
+export const OPEN_BLOOM = 0.3;
+/** Below this share of its bloom a flower withers: the head hangs lower and shrinks. */
+export const WITHERED_BLOOM = 0.12;
+/** How far a withered head sinks, as a share of the height of the plant. */
+export const WITHERED_DROP = 0.12;
+/** Size of a withered sunflower, 1 in bloom. */
+export const WITHERED_SIZE = 0.42;
+/** The petals open between these shares of the bloom: a flower that bees can land on looks open. */
+export const OPENING = [0.08, 0.38] as const;
+/** Angle by which the petals stand up on a closed flower (radians). */
+export const PETAL_CLOSED_ANGLE = 1.5;
+
+/** 0 in bloom, 1 withered. */
+export const witheredShare = (bloom: number) => 1 - smoothStep(0, WITHERED_BLOOM, bloom);
+/** 0 with open petals, 1 closed. */
+export const closedShare = (bloom: number) => 1 - smoothStep(OPENING[0], OPENING[1], bloom);
 
 /** Index of each species in FLOWERS. */
 export const Species = {
