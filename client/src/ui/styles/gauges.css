@@ -74,6 +74,13 @@
 .gz.low {
   animation: beat 0.9s ease-in-out infinite;
 }
+.gz.ready .r {
+  stroke: #fff1c4;
+  stroke-width: 3;
+}
+.gz.ready {
+  animation: beat 1.4s ease-in-out infinite;
+}
 .gz.cold .r {
   stroke: var(--cold);
   stroke-width: 2.6;

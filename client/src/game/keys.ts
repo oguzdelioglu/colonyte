@@ -26,6 +26,7 @@ export type Action =
   | 'party'
   | 'chat'
   | 'give'
+  | 'surge'
   | 'pause';
 
 /** The first key is the main one, the others are spares. The mouse buttons are Mouse0, Mouse1 and Mouse2. */
@@ -51,6 +52,7 @@ export const DEFAULTS: Record<Action, readonly string[]> = {
   party: ['KeyY'],
   chat: ['Enter', 'NumpadEnter'],
   give: ['KeyX'],
+  surge: ['KeyB'],
   pause: ['KeyP', 'Escape'],
 };
 export const ACTIONS = Object.keys(DEFAULTS) as Action[];

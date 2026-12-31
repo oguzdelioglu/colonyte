@@ -29,6 +29,7 @@ const controlList = ({ g }: Text): Control[] => [
   { actions: ['map'], name: 'controls.map', gamepad: NOT_ON_GAMEPAD },
   { actions: ['colony'], name: 'controls.colony', gamepad: NOT_ON_GAMEPAD },
   { actions: ['party'], name: 'controls.party', gamepad: NOT_ON_GAMEPAD },
+  { actions: ['surge'], name: 'controls.surge', gamepad: NOT_ON_GAMEPAD },
   { actions: ['chat'], name: 'controls.chat', gamepad: NOT_ON_GAMEPAD },
   { actions: ['skip'], name: 'controls.skip', gamepad: NOT_ON_GAMEPAD },
   { actions: ['give'], name: 'controls.giveUp', gamepad: NOT_ON_GAMEPAD },

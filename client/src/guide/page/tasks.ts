@@ -1,6 +1,7 @@
 // Tables of tasks, abilities and colony events.
 import { DOWN_S, JOBS, type Job, PERKS } from '../../../../shared/constants.ts';
 import { DUTY_RISK, REWARDS } from '../../../../shared/rules.ts';
+import { STORM, STORM_SECONDS } from '../../../../shared/storm.ts';
 import { SYNERGIES, type SynergyName } from '../../../../shared/synergy.ts';
 import type { MessageKey } from '../../i18n/types.ts';
 import type { IconName } from '../../ui/dom.ts';
@@ -38,6 +39,7 @@ const EVENT_SECONDS: readonly (readonly [EventName, number])[] = [
   ['moths', 150],
   ['swarm', 130],
   ['robbers', 150],
+  ['storm', STORM_SECONDS],
 ];
 const PERK_ICON: Record<Perk, IconName> = {
   wings: 'wing',
@@ -116,6 +118,7 @@ export function eventTable({ g, game, rich, seconds }: Text): string {
   const description = (event: EventName) => {
     if (event === 'flow') return g('events.flow');
     if (event === 'swarm') return g('events.swarm');
+    if (event === 'storm') return g('events.storm', { warning: STORM.warning, floor: STORM.floor });
     return rich(game.tasks.events[event].text);
   };
   const rows = EVENT_SECONDS.map(([event, duration]) => [

@@ -1,14 +1,18 @@
 // World events: every few minutes the whole colony shares a task. A flow of nectar, a raid of ants, a night of moths, a
-// swarm of dragonflies or robber bees from another colony. They start only while players are present. All contributions add up, and everyone who helped is rewarded.
+// swarm of dragonflies, robber bees from another colony, or a storm front (shared/storm.ts). They start only while
+// players are present. All contributions add up, and everyone who helped is rewarded.
 import { Kind, ROBBER } from '../shared/constants.ts';
+import { distanceToHive, frontRadius, STORM, STORM_SECONDS } from '../shared/storm.ts';
 import { AREAS, blooms } from '../shared/wild.ts';
+import { tellHaul } from './acts/haul.ts';
 import type { Client } from './client.ts';
+import { hasFinishedLessons } from './duty.ts';
 import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
 import { FLOWER_FIELDS, Zone } from './zones.ts';
 
-export type EventKind = 'flow' | 'ants' | 'moths' | 'swarm' | 'robbers';
-const EVENT_KINDS: readonly EventKind[] = ['flow', 'ants', 'moths', 'swarm', 'robbers'];
+export type EventKind = 'flow' | 'ants' | 'moths' | 'swarm' | 'robbers' | 'storm';
+const EVENT_KINDS: readonly EventKind[] = ['flow', 'ants', 'moths', 'swarm', 'robbers', 'storm'];
 
 /** A place: x, y, z and radius. */
 type Place = [number, number, number, number];
@@ -28,7 +32,14 @@ interface CurrentEvent {
   lost: number;
 }
 
-const DURATION_SECONDS: Record<EventKind, number> = { flow: 180, ants: 160, moths: 150, swarm: 130, robbers: 150 };
+const DURATION_SECONDS: Record<EventKind, number> = {
+  flow: 180,
+  ants: 160,
+  moths: 150,
+  swarm: 130,
+  robbers: 150,
+  storm: STORM_SECONDS,
+};
 /** Range of the pause before the first event and between two events, in seconds. */
 const FIRST_PAUSE = [100, 160] as const;
 const PAUSE = [210, 380] as const;
@@ -42,6 +53,12 @@ const REINFORCEMENT_CHANCE = 0.4;
 /** Robbers that are around at the same time. */
 const MAX_ROBBERS = 5;
 const DRAGONFLY_FIELDS: readonly number[] = [Zone.clover, Zone.lavender, Zone.poppy, Zone.daisy];
+/** The storm ends early when everybody is at home, but not before the front has come closer. */
+const SHORTEST_STORM = STORM.warning + 25;
+/** Players inside the hive by more than this are safe from the storm. */
+const SAFE_INSIDE = 0.5;
+/** Pause between two messages to a player whom the storm has caught, in seconds. */
+const STORM_WARNING_PAUSE = 9;
 const REWARD = { xp: 14, energy: 30, hp: 25 } as const;
 
 /** Each kind counts one deed, on one target: a zone for nectar, otherwise a kind of animal. */
@@ -57,6 +74,9 @@ function isContribution(event: CurrentEvent, deed: string, target: number): bool
       return deed === 'kill' && target === ROBBER;
     case 'swarm':
       return target === Kind.dragonfly && deed !== 'sip';
+    case 'storm':
+      // coming home counts, see countAtHome
+      return false;
   }
 }
 
@@ -67,10 +87,14 @@ export class Events {
   next = 0;
   private lastKind = '';
   /** progress the players were last told about */
-  private announcedProgress = -1;
+  private announcedProgress = '';
 
   constructor(game: Game) {
     this.game = game;
+  }
+
+  get isStorm() {
+    return this.current?.k === 'storm';
   }
 
   /** Players who can take part. */
@@ -78,6 +102,12 @@ export class Events {
     let count = 0;
     for (const { entity } of this.game.clients) if (entity?.isBee && !entity.rookie) count++;
     return count;
+  }
+
+  /** Beginners are spared the storm. */
+  private get isAnyoneTrained() {
+    for (const { entity } of this.game.clients) if (entity?.isBee && hasFinishedLessons(entity)) return true;
+    return false;
   }
 
   /** Once per second. */
@@ -104,12 +134,42 @@ export class Events {
 
   private continueEvent(event: CurrentEvent) {
     this.sendReinforcements(event);
-    if (this.game.time > event.until) this.end(false);
-    else if (this.announcedProgress !== event.n) {
-      this.announcedProgress = event.n;
+    if (event.k === 'storm') this.stepStorm(event);
+    if (!this.current) return;
+    if (this.game.time > event.until) this.end(event.k === 'storm' && event.n > 0);
+    else if (this.announcedProgress !== progressOf(event)) {
+      this.announcedProgress = progressOf(event);
       this.announce();
     }
   }
+
+  /** Hurts whoever is behind the front, and counts who is at home. */
+  private stepStorm(event: CurrentEvent) {
+    const secondsLeft = event.until - this.game.time;
+    const radius = frontRadius(secondsLeft);
+    event.who.clear();
+    let players = 0;
+    for (const { entity } of this.game.clients) {
+      if (!entity?.isBee || !entity.alive || !hasFinishedLessons(entity)) continue;
+      players++;
+      if (entity.inside > SAFE_INSIDE) event.who.set(entity, 1);
+      else if (distanceToHive(entity.body) > radius) this.batter(entity);
+    }
+    event.n = event.who.size;
+    event.goal = Math.max(1, players);
+    const isOld = secondsLeft < STORM_SECONDS - SHORTEST_STORM;
+    if (isOld && event.n >= event.goal) this.end(true);
+  }
+
+  /** The storm hurts, but it leaves enough health to reach the hive. */
+  private batter(entity: Entity) {
+    const { time } = this.game;
+    if (entity.hp > STORM.floor) entity.hp = Math.max(STORM.floor, entity.hp - STORM.hurt);
+    if (time < entity.nextStormWarning) return;
+    entity.nextStormWarning = time + STORM_WARNING_PAUSE;
+    entity.client?.event({ t: 'caught' });
+  }
+
   /** Keeps enough ants, moths or robbers around to reach the goal. */
   private sendReinforcements(event: CurrentEvent) {
     const { wild, rng, robbers } = this.game;
@@ -135,6 +195,7 @@ export class Events {
     const { night, rain, temp, calendar } = this.game.sky;
     const { season } = calendar;
     if (kind === 'moths') return night > 0.6 && season > 0.2 && season < 2.8;
+    if (kind === 'storm' && !this.isAnyoneTrained) return false;
     const isFairWeather = season > 0.1 && season < 2.8 && rain < 0.25 && temp > 11;
     return isFairWeather && night < (kind === 'ants' ? 0.9 : 0.35);
   }
@@ -159,11 +220,18 @@ export class Events {
       this.current.at = [area.x, world.height(area.x, area.z) + 22, area.z, kind === 'flow' ? area.r * 0.8 : 190];
     }
     this.lastKind = kind;
-    this.announcedProgress = 0;
+    this.announcedProgress = progressOf(this.current);
     this.sendAnimals(this.current, helpers);
     this.announce(1);
+    if (kind === 'storm') this.changeStorm('front');
     this.game.chat.tell('event', kind);
   }
+  /** The weather follows the event, and the bonus of every flight changes. */
+  private changeStorm(weather: string) {
+    this.game.sky.begin(weather, this.game.now());
+    for (const { entity } of this.game.clients) if (entity) tellHaul(this.game, entity);
+  }
+
   /** Null when no field has enough open flowers. */
   private chooseZone(kind: EventKind): number | null {
     const { world, rng } = this.game;
@@ -227,6 +295,8 @@ export class Events {
     this.next = time + rng.range(...PAUSE);
     flora.boost = -1;
     this.sendGuestsAway(event, isWon);
+    // the rain that the front has brought
+    if (event.k === 'storm') this.changeStorm('rain');
     this.game.chat.tell(isWon ? 'won' : 'lost', event.k);
     for (const client of clients) this.finishFor(client, event, isWon);
   }
@@ -245,7 +315,7 @@ export class Events {
     if (!player?.isBee) return;
     const isRewarded = isWon && (event.who.get(player) ?? 0) > 0;
     if (isRewarded) {
-      this.game.gain(player, event.k === 'flow' ? 'forager' : 'guard', REWARD.xp);
+      this.game.gain(player, event.k === 'flow' || event.k === 'storm' ? 'forager' : 'guard', REWARD.xp);
       player.energy = Math.min(100, player.energy + REWARD.energy);
       if (player.hp > 0) player.hp = Math.min(100, player.hp + REWARD.hp);
       player.stat.event = (player.stat.event ?? 0) + 1;
@@ -281,6 +351,8 @@ export class Events {
   }
 }
 
+const progressOf = ({ n, goal }: CurrentEvent) => `${n}/${goal}`;
+
 /** The goal grows with the number of players. */
 function goalFor(kind: EventKind, helpers: number): number {
   switch (kind) {
@@ -294,5 +366,7 @@ function goalFor(kind: EventKind, helpers: number): number {
       return Math.min(10, 3 + helpers);
     case 'robbers':
       return Math.min(12, 2 + 2 * helpers);
+    case 'storm':
+      return helpers;
   }
 }

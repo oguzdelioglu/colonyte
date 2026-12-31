@@ -5,6 +5,7 @@
 import { Act, Mode } from '../shared/actions.ts';
 import { placeInJaws, placeOnHornet } from '../shared/carrying.ts';
 import { BALL, Button, Kind, STRIKE } from '../shared/constants.ts';
+import { SURGE } from '../shared/surge.ts';
 import { SYNERGY } from '../shared/synergy.ts';
 import { WILD } from '../shared/wild.ts';
 import { clingTo, letGo, shakeOff, stayInBall, sufferInBall } from './combat/ball.ts';
@@ -290,7 +291,7 @@ export class Combat {
   /** Every kind of damage goes through here. `cause` names it in the messages to the players. */
   hurt(victim: Entity, fullDamage: number, by: Entity | null, cause: string, notes: BlowNotes = {}) {
     if (!victim.alive) return;
-    const damage = victim.has('armor') ? fullDamage * 0.85 : fullDamage;
+    const damage = fullDamage * (victim.has('armor') ? 0.85 : 1) * (victim.surgeSeconds > 0 ? SURGE.damage : 1);
     const isWildAnimal = victim.kind > Kind.bird;
     if (by && (isWildAnimal || victim.isRival)) victim.hitters.set(by, this.game.time);
     if (by && isWildAnimal) {

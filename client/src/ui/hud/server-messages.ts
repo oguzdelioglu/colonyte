@@ -74,6 +74,8 @@ export interface ServerMessages {
   event: { k: string; n: number; goal: number; s: number; zone?: number; fresh?: number };
   /** An event ended. mine: the player had a share, lost: honey that was stolen. */
   evend: { k: string; ok: Bit; mine: Bit; lost?: number };
+  /** The storm front has reached the player. */
+  caught: object;
   colony: { e: string };
   col: Colony;
   /** State of the hazards when the player joins. */

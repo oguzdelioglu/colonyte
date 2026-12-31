@@ -133,8 +133,8 @@
   width: 16px;
   height: 16px;
 }
-/* Empty loads need no place, and the button for the dash shows itself when it is ready. */
-.touch .gz:is(.gone, [data-symbol='dash']) {
+/* Empty loads need no place, and the buttons for the dash and the royal jelly show themselves when they are ready. */
+.touch .gz:is(.gone, [data-symbol='dash'], [data-symbol='surge']) {
   display: none;
 }
 .touch .life {

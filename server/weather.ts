@@ -21,6 +21,8 @@ const REGIMES: Record<string, Regime> = {
   storm: { cloud: 1, rain: 1, fog: 0.45, wind: 2.1, seconds: [40, 75] },
   mist: { cloud: 0.5, rain: 0, fog: 1, wind: 0.25, seconds: [60, 120] },
   windy: { cloud: 0.5, rain: 0, fog: 0, wind: 1.9, seconds: [70, 150] },
+  /** a dry wall of clouds, only for the colony event */
+  front: { cloud: 0.96, rain: 0, fog: 0.2, wind: 2.1, seconds: [160, 160] },
   snow: { cloud: 0.9, rain: 0.6, fog: 0.3, wind: 0.7, seconds: [80, 170] },
 };
 
@@ -82,6 +84,8 @@ export class Sky {
   windZ = 0;
   /** Fixed regime, for tests. */
   force: string | null = null;
+  /** The next regime, when an event decides about it. */
+  private wished: string | null = null;
   /** A new regime has begun: the game sends it to the players and clears the flag. */
   changed = true;
   /** 0 day, 1 night. */
@@ -110,11 +114,19 @@ export class Sky {
     this.windZ = roundToQuarter(this.wind * (4 * Math.cos(now / 43) + 2 * Math.sin(now / 7)));
   }
 
+  /** Begins a certain regime now. */
+  begin(name: string, now: number) {
+    this.wished = name;
+    this.until = now - 1;
+  }
+
   private startRegime(now: number) {
     const { season } = this.calendar;
     this.name = this.chooseRegime(season);
     // winter begins with snow
     if (season >= 3 && season < 3.1) this.name = 'snow';
+    if (this.wished) this.name = this.wished;
+    this.wished = null;
     if (this.force) this.name = this.force;
     const [shortest, longest] = REGIMES[this.name]!.seconds;
     this.until = now + this.rng.range(shortest, longest);

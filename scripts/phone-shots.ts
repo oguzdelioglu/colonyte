@@ -8,7 +8,9 @@ import type { Page } from 'playwright-core';
 import { WebSocket } from 'ws';
 import { GHOST_RATE, PathRecorder } from '../shared/ghost.ts';
 import { RINGS, ringAt } from '../shared/rings.ts';
-import { World } from '../shared/world.ts';
+import { STORM_SECONDS } from '../shared/storm.ts';
+import { SURGE } from '../shared/surge.ts';
+import { HIVE, World } from '../shared/world.ts';
 import { collectErrors, launch } from './browser.ts';
 import { offsetFor, stage } from './stage.ts';
 import { exitAfter } from './timeout.ts';
@@ -286,6 +288,54 @@ const SCREENS: Record<string, Screen> = {
     wait: 900,
   },
   event: { part: 'game', open: ({ dev }) => dev({ event: 'flow' }), wait: 5200 },
+  // Royal jelly that waits, and then at work.
+  jelly: { part: 'game', open: ({ emit }) => emit('surge', { n: SURGE.tasks, s: 0 }), wait: 1500 },
+  surge: {
+    part: 'game',
+    open: async ({ fly, emit }) => {
+      await fly(300, 100, 30);
+      await emit('surge', { n: 0, s: SURGE.seconds });
+    },
+    wait: 1500,
+    close: ({ emit }) => emit('surge', { n: 2, s: 0 }),
+  },
+  // The storm front halfway, seen from the free area, on the map, and from behind.
+  storm: {
+    part: 'game',
+    open: async ({ dev, emit, evaluate, fly }) => {
+      await dev({ clear: 1, wx: 'front' });
+      await fly(HIVE.x + 900, HIVE.z + 300, 60);
+      await emit('event', {
+        k: 'storm',
+        s: STORM_SECONDS / 2,
+        n: 1,
+        goal: 3,
+        zone: 0,
+        at: [HIVE.x, 120, HIVE.z, 190],
+        fresh: 1,
+      });
+      await evaluate('game.input.yaw=-Math.PI/2');
+    },
+    wait: 6500,
+  },
+  stormmap: {
+    part: 'game',
+    open: ({ evaluate }) => evaluate('hud.toggleMap()'),
+    wait: 700,
+    close: ({ evaluate }) => evaluate('hud.toggleMap()'),
+  },
+  caught: {
+    part: 'game',
+    open: async ({ emit, fly }) => {
+      await fly(HIVE.x + 2300, HIVE.z + 300, 60);
+      await emit('caught', {});
+    },
+    wait: 1500,
+    close: async ({ dev, emit }) => {
+      await dev({ wx: 'clear' });
+      await emit('evend', { k: 'storm', ok: 1, mine: 1 });
+    },
+  },
   // Everything at once: a colony event, a new ability, a new task and a message.
   busy: {
     part: 'game',

@@ -10,7 +10,7 @@ import { hasFlag } from './player-state.ts';
 import { onSettings, settings } from './store.ts';
 
 type HeldButton = 'down' | 'use' | 'up' | 'sprint' | 'attack' | 'guard' | 'dash' | 'dance' | 'warm';
-type MenuButton = 'wheel' | 'vision' | 'league' | 'chat';
+type MenuButton = 'wheel' | 'vision' | 'league' | 'chat' | 'surge';
 type ButtonName = HeldButton | MenuButton;
 
 interface HeldButtonDefinition {
@@ -71,6 +71,7 @@ export class TouchPad {
   onPause: () => void = () => {};
   onLeague: () => void = () => {};
   onChat: () => void = () => {};
+  onSurge: () => void = () => {};
 
   constructor(input: Input) {
     this.input = input;
@@ -94,6 +95,7 @@ export class TouchPad {
     chat.classList.add('talk');
     chat.append(this.unread);
     this.buttons.set('chat', chat);
+    this.buttons.set('surge', this.createSurgeButton());
     this.createTapButton('sm', 'pause', 0, 'controls.pause', () => this.onPause());
     document.body.append(this.root);
     setVisible(this.root, false);
@@ -182,6 +184,18 @@ export class TouchPad {
     return button;
   }
 
+  /** The drop of royal jelly takes the place of the dance or of warming up. */
+  private createSurgeButton() {
+    const style = `--x:${2 * COLUMN_WIDTH}px;--y:${2 * ROW_HEIGHT}px;--s:calc(${BUTTON_SIZE}px*var(--pf,1))`;
+    const button = this.createButton('tb big lit', 'surge', style, 'controls.surge');
+    button.dataset.name = 'surge';
+    button.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      this.onSurge();
+    });
+    return button;
+  }
+
   /** These buttons lie where the thumbs steer and look around: a finger that slides away does that, a tap presses. */
   private pressWithoutSliding(button: HTMLButtonElement, onPress: () => void) {
     let start: { id: number; x: number; y: number } | null = null;
@@ -215,6 +229,11 @@ export class TouchPad {
 
   showUnread(count: number) {
     setText(this.unread, count ? String(Math.min(count, MAX_UNREAD_SHOWN)) : '');
+  }
+
+  showSurge(self: SelfState, isReady: boolean) {
+    const isTaken = (['dance', 'warm'] as const).some((name) => !this.buttons.get(name)!.hidden);
+    this.setVisible('surge', isReady && !isTaken && self.hp > 0);
   }
 
   private setVisible(name: ButtonName, visible: boolean) {

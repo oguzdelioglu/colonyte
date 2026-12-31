@@ -9,6 +9,7 @@ import { titleFor } from '../shared/ranking.ts';
 import { Rng } from '../shared/rng.ts';
 import { calendar } from '../shared/seasons.ts';
 import { Surface, World } from '../shared/world.ts';
+import { showGlow } from './acts/surge.ts';
 import { Acts } from './acts.ts';
 import { Journal } from './admin/journal.ts';
 import type { Role } from './bots.ts';
@@ -445,6 +446,7 @@ export class Game {
     for (const { entity } of this.clients) {
       if (!entity) continue;
       entity.sendSummary();
+      showGlow(this, entity);
       review(this, entity);
     }
   }

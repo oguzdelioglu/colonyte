@@ -57,6 +57,7 @@ export function listenToServer(context: HudContext, parts: HudParts) {
   listenToRaces(listen, context, parts);
   listenToHaul(listen, context, parts);
   listenToGold(listen, context);
+  listenToSurge(context, parts);
   listenToMastery(listen, context, parts);
   listenToFight(listen, context, parts);
   listenToEnemies(listen, context);
@@ -135,6 +136,18 @@ function listenToGold(listen: Listen, { toasts, cue }: HudContext) {
     toasts.show(t('notices.goldTaken', { points: pts }), 'star', { tone: 'good', seconds: 6, key: 'gold' });
     cue('level');
   });
+}
+
+function listenToSurge({ game, toasts, cue }: HudContext, { tips }: HudParts) {
+  game.surge.onReady = () => {
+    toasts.show(t('notices.surgeReady'), 'surge', { tone: 'good', seconds: 6, key: 'surge' });
+    tips.showOnce('tips.surge', 9);
+    cue('offer');
+  };
+  game.surge.onStart = () => {
+    toasts.show(t('notices.surgeTaken'), 'surge', { tone: 'good', seconds: 4, key: 'surge' });
+    cue('level');
+  };
 }
 
 function listenToMastery(listen: Listen, context: HudContext, { choice, gauges }: HudParts) {
@@ -283,6 +296,10 @@ function listenToColonyEvents(listen: Listen, context: HudContext, { eventStrip 
       seconds: 4,
     });
     context.cue('event');
+  });
+  listen('caught', () => {
+    toasts.show(t('notices.stormCaught'), 'storm', { tone: 'bad', seconds: 6, key: 'storm' });
+    context.cue('warn');
   });
   listen('evend', (message) => {
     eventStrip.stop();

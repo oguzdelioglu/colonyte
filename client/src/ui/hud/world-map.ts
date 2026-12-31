@@ -188,8 +188,27 @@ export class WorldMap {
     }
   }
 
+  /** The storm front: everything outside of the circle around the hive is dark. */
+  private drawStorm(view: View) {
+    const { painter, size, scale } = view;
+    const { storm } = this.context.game;
+    if (!storm.isOn) return;
+    const [x, y] = placeOn(view, HIVE.x, HIVE.z);
+    painter.beginPath();
+    painter.rect(0, 0, size, size);
+    painter.arc(x, y, storm.radius * scale, 0, Math.PI * 2, true);
+    painter.fillStyle = 'rgb(24 30 44 / .62)';
+    painter.fill();
+    painter.beginPath();
+    painter.arc(x, y, storm.radius * scale, 0, Math.PI * 2);
+    painter.strokeStyle = '#b8c8e8';
+    painter.lineWidth = 2;
+    painter.stroke();
+  }
+
   private drawSymbols(view: View, self: SelfState) {
     const { game } = this.context;
+    this.drawStorm(view);
     this.drawSymbol(view, HIVE.x, HIVE.z, 'home', HOME_COLOR, true);
     this.drawSymbol(view, NEST.x, NEST.z, 'hornet', '#ff9d80', false);
     let goal: Mark | null = null;

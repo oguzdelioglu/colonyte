@@ -252,6 +252,10 @@ export const tasks: Messages['tasks'] = {
       title: 'Yağmacı arılar',
       text: 'Başka bir koloninin arıları balın peşinde. Girişte durdurun.',
     },
+    storm: {
+      title: 'Fırtına cephesi',
+      text: 'Fırtına her yandan yaklaşıyor. Geldiğinde kovanda ol. O zamana dek uçuş primi iki kat.',
+    },
   },
 };
 

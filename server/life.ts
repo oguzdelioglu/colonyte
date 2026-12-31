@@ -3,6 +3,7 @@
 import { Act, Mode } from '../shared/actions.ts';
 import { BEE_DAY_S, Button, HEAT, Kind, LIFE_DAYS } from '../shared/constants.ts';
 import { clamp } from '../shared/rng.ts';
+import { SURGE } from '../shared/surge.ts';
 import { SYNERGY } from '../shared/synergy.ts';
 import { HIVE } from '../shared/world.ts';
 import type { Entity } from './entity.ts';
@@ -78,6 +79,7 @@ export function live(game: Game, entity: Entity, dt: number) {
     entity.age += dt / BEE_DAY_S;
     return;
   }
+  entity.surgeSeconds = Math.max(0, entity.surgeSeconds - dt);
   updateWetness(game, entity, dt);
   updateHeat(game, entity, dt);
   updateEnergy(entity, dt);
@@ -229,7 +231,11 @@ function updateEnergy(entity: Entity, dt: number) {
   const kindFactor = entity.isHornet ? 1.35 : 1;
   const thriftFactor = entity.has('thrift') ? 0.85 : 1;
   const sprintFactor = activity.isSprinting && entity.combines('gale') ? SYNERGY.gale : 1;
-  entity.energy = Math.max(0, entity.energy - dt * kindFactor * thriftFactor * sprintFactor * energyUse());
+  const isFree = activity.isFlying && entity.surgeSeconds > 0;
+  entity.energy = Math.max(
+    0,
+    entity.energy - dt * kindFactor * thriftFactor * sprintFactor * (isFree ? 0 : energyUse()),
+  );
   if (entity.energy < CROP_MEAL_BELOW && entity.nectar > 0 && !activity.isInside) {
     const meal = Math.min(entity.nectar, dt * 0.05);
     entity.nectar -= meal;
@@ -311,6 +317,7 @@ function updateFlight(game: Game, entity: Entity) {
     entity.stun <= 0;
   const speed =
     (entity.has('swift') ? 1.06 : 1) *
+    (entity.surgeSeconds > 0 ? SURGE.speed : 1) *
     entranceFactor(game, entity) *
     (1 - 0.1 * Math.min(activity.load, 2)) *
     (1 - 0.32 * entity.wear) *

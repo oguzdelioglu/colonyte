@@ -187,6 +187,11 @@ export class App {
     else partySheet(session, game, this.makeRoomForWindow());
   }
 
+  takeSurge() {
+    const { surge } = this.parts.game;
+    if (this.isSteering()) surge.take();
+  }
+
   /** The mouse is free while the player writes, so that names and tabs can be pressed. */
   openChat() {
     const { hud, sound, wheel, pad } = this.parts;
@@ -441,6 +446,7 @@ export class App {
     };
     pad.onLeague = () => hud.toggleBoard();
     pad.onChat = () => this.openChat();
+    pad.onSurge = () => this.takeSurge();
     net.listen('ranking', ({ week }) => pad.showPlace(week.me?.place ?? 0));
   }
 
@@ -516,6 +522,7 @@ export class App {
       game.predictor.body.dash,
     );
     pad.showUnread(game.chat.unread);
+    pad.showSurge(self, game.surge.isReady);
   }
 
   private isWoundedBeeNear({ x, y, z }: SelfState) {

@@ -1,6 +1,7 @@
 // Requests of the players. Every value is checked, because a client may send anything.
 import type { Channel } from '../../shared/chat.ts';
 import { PERKS, SIGNALS, TRAITS } from '../../shared/constants.ts';
+import { startSurge } from '../acts/surge.ts';
 import type { Client } from '../client.ts';
 import { skip, take } from '../duty.ts';
 import type { Entity, SavedLife } from '../entity.ts';
@@ -51,6 +52,9 @@ export function handleMessage(game: Game, client: Client, message: ClientMessage
       break;
     case 'pick':
       if (entity && typeof message.k === 'string') pick(game, entity, message.k);
+      break;
+    case 'surge':
+      if (entity) startSurge(game, entity);
       break;
     case 'help':
       if (entity) requestHelp(game, client, entity);

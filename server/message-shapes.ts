@@ -45,6 +45,7 @@ const SHAPES: Readonly<Record<string, Shape>> = {
   giveup: {},
   skip: {},
   help: {},
+  surge: {},
   code: {},
   sig: { k: whole(0, 15) },
   take: { i: whole(0, 15) },

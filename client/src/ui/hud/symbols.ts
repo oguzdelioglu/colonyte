@@ -52,6 +52,7 @@ const EVENT_ICON: Record<string, IconName> = {
   moths: 'moth',
   swarm: 'dragonfly',
   robbers: 'sting',
+  storm: 'storm',
 };
 export const eventIcon = (event: string): IconName => EVENT_ICON[event] ?? 'star';
 

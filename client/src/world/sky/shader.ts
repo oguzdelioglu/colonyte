@@ -104,5 +104,8 @@ void main() {
   }
   // haze at the horizon
   c = mix(c, fogColor(d), (1. - smoothstep(-.02, .10, d.y)) * .35 * uFogP.w);
+  // the wall of the storm front stands up to a good height
+  float band = smoothstep(.62, .05, d.y + .10 * vnoise(vec2(az * 5., uCam.w * .06)) - .05);
+  c = mix(c, frontColor() * (.8 + .5 * vnoise(vec2(az * 9. + uCam.w * .05, d.y * 14.))), band * .92 * uEnvK.w);
   o = vec4(c, 1.);
 }`;

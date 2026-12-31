@@ -1,6 +1,7 @@
 // The end of a duty: reward, message and what comes next.
 import { POINTS_PER_XP } from '../../shared/ranking.ts';
 import { REWARDS } from '../../shared/rules.ts';
+import { chargeSurge } from '../acts/surge.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { countDeed } from '../ranking.ts';
@@ -19,7 +20,10 @@ export function finish(game: Game, entity: Entity, duty: Duty) {
   if (entity.owner) countDeed(entity.owner.profile, 'duty', 1);
   const reward = REWARDS[duty.risk ?? 1];
   const countsForStreak = duty.step === PLAIN && duty.k !== 'emerge';
-  if (countsForStreak) entity.streak = Math.min(STREAK, entity.streak + 1);
+  if (countsForStreak) {
+    entity.streak = Math.min(STREAK, entity.streak + 1);
+    chargeSurge(entity);
+  }
   const factor = 1 + STREAK_BONUS * Math.max(0, entity.streak - 1);
   const xp = duty.job ? Math.round(reward.xp * factor) : 0;
   const energy = Math.min(Math.round(reward.energy * factor), 100 - entity.energy);

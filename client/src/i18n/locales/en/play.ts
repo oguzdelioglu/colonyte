@@ -104,6 +104,9 @@ export const notices = {
   raceFirst: 'First time: {time}. Next time you race against it',
   raceBest: 'New best time: {time}, {difference} faster',
   raceDone: '{time}. Your best is {best}',
+  surgeReady: 'Royal jelly is ready',
+  surgeTaken: 'Royal jelly! Faster and tougher for 20 seconds',
+  stormCaught: 'The storm has reached you. Fly to the hive!',
   goldNear: 'Golden dew glitters on a flower nearby',
   goldTaken: 'Golden dew! +{points} points, energy and health',
   haulPaid: {
@@ -144,6 +147,8 @@ export const tips = {
   carry: 'Do not let go. Once it stops struggling, carry it to the nest',
   full: 'You are fully loaded. Return to the hive',
   haul: 'Every new flower raises your bonus. It counts once your load is in the hive. If you are knocked down, it is gone',
+  surge:
+    'A drop of royal jelly is ready. {surge} makes you faster and tougher for 20 seconds, and flying costs nothing',
   vision: '{vision}: see nectar guides on flowers and the way to your goal',
   hot: 'Overheating. Find water or land and rest',
   land: 'Fly close to a flower, look at it and hold {use}. Your bee lands by itself',

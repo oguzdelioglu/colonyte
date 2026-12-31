@@ -43,7 +43,7 @@ export interface Particle {
   length: number;
 }
 
-export type Burst = 'hit' | 'bite' | 'venom' | 'heal' | 'dust' | 'done' | 'level' | 'splash' | 'fall';
+export type Burst = 'hit' | 'bite' | 'venom' | 'heal' | 'dust' | 'done' | 'level' | 'splash' | 'fall' | 'spark';
 
 /** Place, direction (a unit vector), force (1 is normal) and body scale of a burst. */
 interface Impact {
@@ -142,6 +142,9 @@ export class Particles {
         break;
       case 'splash':
         this.splash(impact);
+        break;
+      case 'spark':
+        this.sparkle(impact);
         break;
       case 'fall':
         this.fall(impact);
@@ -311,6 +314,20 @@ export class Particles {
         life: random(0.4, 0.8),
         gravity: 38,
       });
+  }
+
+  /** One golden spark that stays behind a bee with royal jelly in its veins. */
+  private sparkle({ x, y, z, scale }: Impact) {
+    const around = 0.5 * scale;
+    this.spawn(Shape.glow, x + random(-around, around), y + random(-around, around), z + random(-around, around), {
+      vy: random(-0.6, 0.9),
+      size: random(0.1, 0.2) * scale,
+      growth: -0.08 * scale,
+      color: GOLD,
+      strength: 1,
+      cover: 0,
+      life: random(0.5, 1),
+    });
   }
 
   /** Fluff that a dying bee loses. */

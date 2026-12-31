@@ -35,6 +35,8 @@ import { isAnimal, relativeSize } from './pose.ts';
 import { Predictor } from './predict.ts';
 import { isCarried, Ride } from './ride.ts';
 import { Signs } from './signs.ts';
+import { Storm } from './storm.ts';
+import { Surge } from './surge.ts';
 import { Threats } from './threat.ts';
 import { WayArrows } from './way-arrows.ts';
 import { turnToEntrance } from './way-out.ts';
@@ -83,6 +85,8 @@ export class GameClient {
   readonly party: Party;
   readonly friends: Friends;
   readonly chat: Chat;
+  readonly storm: Storm;
+  readonly surge: Surge;
   guide: Guide;
   threats: Threats;
   assist: Assist;
@@ -151,6 +155,8 @@ export class GameClient {
     this.party = new Party(net);
     this.friends = new Friends(net);
     this.chat = new Chat(net);
+    this.storm = new Storm(net);
+    this.surge = new Surge(this);
     // these three listen to messages before the game does
     this.guide = new Guide(world, net, this.party);
     this.threats = new Threats(this);
@@ -361,6 +367,8 @@ export class GameClient {
     const isShown = self !== null && predictor.ready;
     const isRiding = isShown && isCarried(self);
     if (isShown && !isRiding) this.own.add(self, player, this.motion, inside, dt);
+    this.surge.update(dt);
+    this.storm.update(dt);
     this.effects.tick(dt, scene.wind, (x, z) => world.height(x, z));
     others.update(dt);
     if (isRiding) {
@@ -532,6 +540,7 @@ export class GameClient {
     // the eye gets used to the dark and amber hive
     const adaptation = fx.interior * 0.85;
     fx.tint = [1 - 0.05 * adaptation, 1 + 0.04 * adaptation, 1 + 0.26 * adaptation];
+    fx.front = [this.storm.radius, this.storm.strength * (1 - fx.interior)];
     fx.vision = this.vision;
     fx.hurt = this.hurt;
     fx.sat = 1.06 - 0.42 * weakness;

@@ -81,6 +81,8 @@ export interface PostFx {
   hit?: [number, number, number, number];
   /** area of the task: position in the world and radius */
   goal?: [number, number, number, number];
+  /** the storm front: radius of the free area around the hive, and visibility of the wall */
+  front?: [number, number];
   /** colour and strength of its highlight */
   goalColor?: [number, number, number, number];
 }
@@ -303,13 +305,14 @@ export class Pipeline {
     frame.set('uSunCol', [...atmosphere.sunColor, atmosphere.sky[3]!]);
     frame.set('uRimDir', [rim.x, rim.y, rim.z, 0]);
     frame.set('uRimCol', [...atmosphere.rimColor, 0]);
-    frame.set('uFogCol', [...atmosphere.fog, 0]);
+    const [frontRadius, frontStrength] = fx.front ?? [0, 0];
+    frame.set('uFogCol', [...atmosphere.fog, frontRadius]);
     frame.set('uFogP', [atmosphere.fogDensity, FOG_HEIGHT_FALLOFF, FOG_BASE_HEIGHT, FOG_MAX]);
     frame.set('uWind', wind);
     frame.set('uMisc', [fx.vision, wetness, HIVE_RIM_LIGHT, 1 / this.q.shadow]);
     frame.set('uSplit', texelSizes);
     frame.set('uAmb', [...atmosphere.ambient, 0]);
-    frame.set('uEnvK', [atmosphere.reflectionStrength, hiveLight, exposure, 0]);
+    frame.set('uEnvK', [atmosphere.reflectionStrength, hiveLight, exposure, frontStrength]);
     frame.set('uGoal', fx.goal ?? NONE);
     frame.set('uGoalC', fx.goalColor ?? NONE);
     frame.upload();

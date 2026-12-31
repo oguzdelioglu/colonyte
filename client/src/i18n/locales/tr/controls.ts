@@ -23,6 +23,7 @@ export const controls: Messages['controls'] = {
   colony: 'Bal Ligi ve koloni',
   party: 'Parti: aç, daveti kabul et',
   chat: 'Sohbet',
+  surge: 'Arı sütü iç',
   pause: 'Mola',
   skip: 'Başka görev iste',
   giveUp: 'Yaralıyken vazgeç (basılı)',

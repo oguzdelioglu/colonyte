@@ -33,9 +33,10 @@ export function fall(game: Game, entity: Entity, by: Entity | null) {
   if (!entity.alive) return;
   entity.hp = 0;
   entity.streak = 0;
+  entity.surgeSeconds = 0;
   entity.offers = [];
   entity.cargo = 0;
-  loseHaul(entity);
+  loseHaul(game, entity);
   game.combat.drop(entity, true);
   letGo(game, entity);
   if (!entity.isBee || entity.cause === 'age') {

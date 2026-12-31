@@ -262,6 +262,10 @@ export const en = {
       'In the game, {colony} opens the ranking: your place, whom you can pass next, and which task is enough for it. The first hundred of the week carry a badge beside their names: three crowns, then purple, gold, silver and bronze.',
     titles: 'Your title follows your points of all time:',
   },
+  surge: {
+    title: 'Royal jelly',
+    text: 'A drop of royal jelly is ready after every {n} tasks. Lessons do not count, and skipping a task takes nothing away. Take it with {surge}: for {seconds} seconds you fly {speed} faster, flying costs no energy, and blows hurt {damage} less. You can keep one drop at a time, so choose the moment well. Others see the golden sparks behind you.',
+  },
   events: {
     intro:
       'Every few minutes the whole colony gets a shared goal that scales with the number of players. If you helped and it succeeds, you earn +30 energy, +25 health and +14 skill.',
@@ -270,6 +274,8 @@ export const en = {
     time: 'Time',
     flow: 'A field is overflowing. Every sip you take there counts.',
     swarm: 'Dragonflies hunt over a field. Strike or dodge them.',
+    storm:
+      'A storm closes in on the hive from all sides. It is announced {warning} seconds before. Outside it slowly takes health, but never the last {floor}. Whoever is in the hive at the end gets the reward, and the bonus of every flight is worth double until then. Beginners in their lessons are spared.',
   },
   creatures: {
     dragonflySwarm: 'dragonfly swarm event',

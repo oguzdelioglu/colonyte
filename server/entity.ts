@@ -77,6 +77,7 @@ const SAVED_FIELDS = [
   'picks',
   'haul',
   'sinceGold',
+  'surge',
 ] as const;
 type SavedField = (typeof SAVED_FIELDS)[number];
 
@@ -230,6 +231,11 @@ export class Entity {
   // ---- duties ----
   /** duties finished in a row */
   streak = 0;
+  /** tasks collected for a drop of royal jelly, and seconds that one still works, see acts/surge.ts */
+  surge = 0;
+  surgeSeconds = 0;
+  /** no message about the storm before this game time */
+  nextStormWarning = 0;
   offers: Duty[] = [];
   offerEndsAt = 0;
   cargo = 0;

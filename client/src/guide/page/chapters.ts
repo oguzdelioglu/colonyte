@@ -21,6 +21,7 @@ import { HAUL_FROM, HAUL_FULL } from '../../../../shared/haul.ts';
 import { HORNET_PLACES, MAX_PLAYERS } from '../../../../shared/places.ts';
 import { MIN_POINTS, POINTS_PER_XP, TITLE_POINTS } from '../../../../shared/ranking.ts';
 import { REST } from '../../../../shared/rules.ts';
+import { SURGE } from '../../../../shared/surge.ts';
 import { GROUNDS } from '../../../../shared/wild.ts';
 import { ZONE_KEYS } from '../../../../shared/world.ts';
 import type { MessageKey } from '../../i18n/types.ts';
@@ -227,7 +228,13 @@ function theMeadow(text: Text): Chapter {
 }
 
 function tasksAndGrowth(text: Text): Chapter {
-  const { g, percent } = text;
+  const { g, percent, number } = text;
+  const surge = {
+    n: SURGE.tasks,
+    seconds: number(SURGE.seconds),
+    speed: percent(SURGE.speed - 1),
+    damage: percent(1 - SURGE.damage),
+  };
   const levels = { levels: LEVEL_SKILL.join(', '), share: percent(LEVEL_BONUS), n: MAX_PERKS };
   return {
     title: g('chapters.tasks'),
@@ -249,7 +256,9 @@ function tasksAndGrowth(text: Text): Chapter {
           abilityList(text) +
           heading('synergies', g('synergies.title')) +
           paragraphs(g('synergies.intro')) +
-          synergyList(text),
+          synergyList(text) +
+          heading('surge', g('surge.title')) +
+          paragraphs(g('surge.text', surge)),
       },
       { id: 'league', title: g('sections.league'), body: leagueRules(text) },
       { id: 'events', title: g('sections.events'), body: paragraphs(g('events.intro')) + eventTable(text) },

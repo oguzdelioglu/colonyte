@@ -1,7 +1,9 @@
 // The body of the player: comb cells that fill like honey, and below them the age or, for a hornet, the nest.
 import { DASH, jobForAge, Kind, LIFE_DAYS } from '../../../../shared/constants.ts';
 import { Flag, type SelfState } from '../../../../shared/protocol.ts';
+import { SURGE } from '../../../../shared/surge.ts';
 import { clamp } from '../../engine/math.ts';
+import { keyName, primary } from '../../game/keys.ts';
 import { jobName, type MessageKey, t } from '../../i18n/index.ts';
 import { createElement, flash, HEXAGON_PATH, hexSvg, type IconName, setText, svg } from '../dom.ts';
 import { perkRow } from '../perks.ts';
@@ -73,6 +75,7 @@ function createGauges() {
     resin: gauge('resin', '#a3502a', 3, UPPER_ROW, 'status.resin'),
     jelly: gauge('queen', '#e8dcb8', 3, LOWER_ROW, 'status.royalJelly'),
     dash: gauge('dash', '#ffe9b0', 4, LOWER_ROW, 'actions.dash'),
+    surge: gauge('surge', '#ffc93d', 5, LOWER_ROW, 'controls.surge'),
   };
 }
 
@@ -144,6 +147,7 @@ export class Gauges {
     this.setLoad(resin, self.resin, self.resin > MIN_LOAD);
     this.setLoad(jelly, self.jelly, isBee && isInside && self.jelly > MIN_JELLY);
     this.updateDash(self);
+    this.updateSurge();
     this.updateLife(self, isBee);
   }
 
@@ -158,6 +162,15 @@ export class Gauges {
     if (secondsLeft > 0) state = 'wait';
     else if (!hasFlag(self, Flag.dash)) state = 'gone';
     this.gauges.dash.set(1 - secondsLeft / pause, '', state);
+  }
+
+  /** Collected tasks; then the key that takes the drop; then the seconds it lasts. */
+  private updateSurge() {
+    const { surge: gauge } = this.gauges;
+    const { charge, left, isReady } = this.context.game.surge;
+    if (left > 0) gauge.set(left / SURGE.seconds, String(Math.ceil(left)), 'ready');
+    else if (isReady) gauge.set(1, keyName(primary('surge')), 'ready');
+    else gauge.set(charge / SURGE.tasks, `${charge}/${SURGE.tasks}`, charge ? '' : 'gone');
   }
 
   private updateLife(self: SelfState, isBee: boolean) {

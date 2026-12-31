@@ -78,7 +78,7 @@ function visitFlower(game: Game, entity: Entity, flowerId: number) {
   entity.lastFlower = flowerId;
   const { zone, species } = game.world.flowers[flowerId]!;
   game.count(entity, 'flowers', 1);
-  extendHaul(entity, flowerId);
+  extendHaul(game, entity, flowerId);
   lookForGold(game, entity, flowerId);
   if (entity.duty?.k === 'field' && zone === entity.duty.zone) unique(game, entity, 'field', flowerId);
   unique(game, entity, 'taste', species);

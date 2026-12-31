@@ -1,4 +1,5 @@
 // Pieces of GLSL for the lighting, shared by all shaders of the game: shadow, fog, reflection, noise and environment.
+import { HIVE } from '../../../shared/world/landmarks.ts';
 import { ATLAS } from './pmrem.ts';
 
 /** Cascaded shadow of the sun. The cascades lie side by side in one atlas. */
@@ -83,6 +84,16 @@ vec3 goalTint(vec3 c, vec3 rel) {
   return mix(c, uGoalC.rgb * (.78 / max(uEnvK.z, .12) + y * .9), a);
 }
 
+// The storm front: everything behind it is swallowed by dark clouds. What is close stays visible, so that a bee that was
+// caught still finds its way.
+const vec2 FRONT_CENTRE = vec2(${HIVE.x.toFixed(1)}, ${HIVE.z.toFixed(1)});
+vec3 frontColor() { return uFogCol.rgb * vec3(.30, .33, .40); }
+vec3 stormFront(vec3 c, vec3 rel, float l) {
+  float r = length(rel.xz + uCam.xz - FRONT_CENTRE);
+  float wall = smoothstep(uFogCol.w - 40., uFogCol.w + 420., r) * smoothstep(20., 380., l);
+  return mix(c, frontColor(), wall * .93 * uEnvK.w);
+}
+
 // Fog without the highlight of the task. rel: position relative to the camera.
 vec3 fogOnly(vec3 c, vec3 rel) {
   float l = length(rel);
@@ -90,7 +101,8 @@ vec3 fogOnly(vec3 c, vec3 rel) {
   // the fog gets thinner with height
   float h = max(uCam.y + rel.y * .5 - uFogP.z, 0.);
   float a = 1. - exp(-pow(l * uFogP.x, 1.35) * mix(.35, 1., exp(-h * uFogP.y)));
-  return mix(c, fogColor(d), clamp(a, 0., uFogP.w));
+  c = mix(c, fogColor(d), clamp(a, 0., uFogP.w));
+  return uEnvK.w > 0. ? stormFront(c, rel, l) : c;
 }
 
 vec3 applyFog(vec3 c, vec3 rel) {

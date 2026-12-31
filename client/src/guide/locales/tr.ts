@@ -264,6 +264,10 @@ export const tr: GuideMessages = {
       'Oyunda {colony} sıralamayı açar: yerin, sırada kimi geçeceğin ve bunun için hangi görevin yettiği. Haftanın ilk yüz oyuncusu adının yanında rozet taşır: üç taç, sonra mor, altın, gümüş ve bronz.',
     titles: 'Unvanın tüm zamanlardaki puanına göre yükselir:',
   },
+  surge: {
+    title: 'Arı sütü',
+    text: 'Her {n} görevde bir damla arı sütü hazır olur. Dersler sayılmaz, görev atlamak da bir şey eksiltmez. {surge} ile içersin: {seconds} saniye boyunca {speed} daha hızlı uçarsın, uçmak enerji harcamaz ve darbeler {damage} daha az acıtır. Yanında tek damla taşırsın, o yüzden anını iyi seç. Diğerleri arkandaki altın kıvılcımları görür.',
+  },
   events: {
     intro:
       'Birkaç dakikada bir bütün koloninin ortak işi başlar. Hedef oyuncu sayısına göre büyür. Başarıya katkın varsa ödülü alırsın: +30 enerji, +25 can, +14 ustalık.',
@@ -272,6 +276,8 @@ export const tr: GuideMessages = {
     time: 'Süre',
     flow: 'Bir tarla bal damlatıyor. Orada topladığın her öz sayılır.',
     swarm: 'Bir tarla üstünde yusufçuklar avlanıyor. Vur ya da sıyrıl.',
+    storm:
+      'Fırtına her yandan kovana yaklaşır, {warning} saniye önce haber verilir. Dışarıda kalanın canı yavaşça azalır ama son {floor} cana dokunmaz. Sonunda kovanda olan ödülü alır, o zamana dek uçuş primi iki kat sayılır. Derslerdeki yeni oyuncular etkilenmez.',
   },
   creatures: {
     dragonflySwarm: 'yusufçuk sürüsü olayı',

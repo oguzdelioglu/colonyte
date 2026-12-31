@@ -81,6 +81,9 @@ export function createKeyHandler(app: App): (code: string, isDown: boolean) => b
       case 'party':
         app.openParty();
         return true;
+      case 'surge':
+        app.takeSurge();
+        return true;
       case 'chat':
         app.openChat();
         return true;

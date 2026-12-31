@@ -36,6 +36,7 @@ export const ACTION_ICON: Partial<Record<Action, IconName>> = {
   colony: 'queen',
   skip: 'skip',
   chat: 'chat',
+  surge: 'surge',
 };
 
 /** What is written on a key. `mouseButtons` holds the names of the left, middle and right button. */

@@ -23,6 +23,7 @@ export const ACTION_NAMES: Record<Action, MessageKey> = {
   colony: 'controls.colony',
   party: 'controls.party',
   chat: 'controls.chat',
+  surge: 'controls.surge',
   give: 'controls.giveUp',
   pause: 'controls.pause',
 };

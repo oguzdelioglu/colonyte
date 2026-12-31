@@ -6,6 +6,7 @@ import { clamp } from '../../shared/rng.ts';
 import { Surface } from '../../shared/world.ts';
 import { tellGold } from '../acts/golden-dew.ts';
 import { tellHaul } from '../acts/haul.ts';
+import { tellSurge } from '../acts/surge.ts';
 import type { Client } from '../client.ts';
 import { firstDuty, hasFinishedLessons, nextDuty, send } from '../duty.ts';
 import type { Entity } from '../entity.ts';
@@ -253,7 +254,8 @@ function sendWelcome(game: Game, client: Client, entity: Entity, token: string, 
   client.bin(game.colony.all());
   entity.toldRace = null;
   if (entity.duty) send(game, entity);
-  tellHaul(entity);
+  tellHaul(game, entity);
+  tellSurge(entity);
   tellGold(game, entity);
   entity.sendSummary();
   propose(game, entity);

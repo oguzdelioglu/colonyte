@@ -271,6 +271,11 @@ export interface ServerMessages {
   /** Flower `i` nearby carries golden dew for `s` seconds; then the points for taking it. */
   gold: { i: number; s: number };
   goldgot: { pts: number };
+  /** Royal jelly. n: tasks collected, s: seconds that it still works. glow: the same for a bee nearby. */
+  /** The storm front has reached the player. */
+  caught: object;
+  surge: { n: number; s: number };
+  glow: { id: number; s: number };
   offer: { s: number; cur: number; l: TaskOffer[] };
   perk: { l: string[]; n: number };
   perked: { k: string };

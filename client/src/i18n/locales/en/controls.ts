@@ -22,6 +22,7 @@ export const controls = {
   colony: 'Honey League and colony',
   party: 'Party: open, accept an invitation',
   chat: 'Chat',
+  surge: 'Take royal jelly',
   pause: 'Pause',
   skip: 'Ask for another task',
   giveUp: 'Give up when down (hold)',

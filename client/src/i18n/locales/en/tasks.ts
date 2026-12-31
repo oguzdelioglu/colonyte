@@ -251,6 +251,10 @@ export const tasks = {
       title: 'Robber bees',
       text: 'Bees of another colony want the honey. Stop them at the entrance.',
     },
+    storm: {
+      title: 'Storm front',
+      text: 'A storm is closing in from all sides. Be in the hive when it arrives. Until then loads earn a double bonus.',
+    },
   },
 };
 
