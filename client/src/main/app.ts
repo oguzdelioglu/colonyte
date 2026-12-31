@@ -289,9 +289,9 @@ export class App {
     };
     session.onPeek = () => menu.refresh();
     session.onRanking = () => menu.updateRanking();
-    session.onRefused = (reason) => {
+    session.onRefused = (reason, details) => {
       this.returnToMenu();
-      menu.say(refusalText(reason, session.sentAway?.minutes), true);
+      menu.say(refusalText(reason, details), true);
     };
     session.onRest = () => this.greetAfterRest();
   }

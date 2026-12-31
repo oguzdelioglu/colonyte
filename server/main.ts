@@ -3,10 +3,13 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { resolve } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
+import { Admin } from './admin.ts';
 import { Client } from './client.ts';
 import { Game } from './game.ts';
-import { Guard, type Refusal } from './guard.ts';
+import { Guard, networkOf, type Refusal } from './guard.ts';
+import { banMessage } from './moderation.ts';
 import { addresses, isLocal, isLoopback } from './net.ts';
+import { originOf } from './origin.ts';
 import { Store } from './persist.ts';
 import { serveStatic } from './static.ts';
 import { forwardUsage } from './usage.ts';
@@ -29,6 +32,8 @@ const USAGE_URL = process.env.USAGE_URL ?? '';
 const MAX_PLAYERS = Number(process.env.MAX_PLAYERS) || undefined;
 /** Seconds without a sign of life after which a player gives up the place; 0: never. */
 const AWAY_LIMIT = process.env.AWAY_LIMIT ? Number(process.env.AWAY_LIMIT) : undefined;
+/** Opens the admin page at /admin/. Without it there is none. */
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? '';
 const MAX_MESSAGE_BYTES = 2048;
 const PING_INTERVAL_MS = 15000;
 const TIDY_INTERVAL_MS = 60_000;
@@ -73,19 +78,38 @@ function forwardedAddress(request: IncomingMessage): string | undefined {
 const addressOf = (request: IncomingMessage) =>
   (TRUSTED_PROXIES && forwardedAddress(request)) || request.socket.remoteAddress || '?';
 
+const refusalMessage = (why: Refusal, ip: string) => ({
+  t: 'refused',
+  why,
+  s: Math.max(guard.banLeft(ip), RETRY_SECONDS),
+});
+
+/** The journal shows a refused network once in a while, not with every attempt. */
+const refusalNotedAt = new Map<string, number>();
+function noteRefusal(why: Refusal, ip: string) {
+  const network = networkOf(ip);
+  if (Date.now() - (refusalNotedAt.get(network) ?? 0) < TIDY_INTERVAL_MS) return;
+  refusalNotedAt.set(network, Date.now());
+  game.journal.add('refused', null, why);
+}
+
 /** Tells the page why it cannot connect. A browser would not learn it from a refused handshake. */
-function turnAway(request: IncomingMessage, socket: Duplex, head: Buffer, why: Refusal, ip: string) {
+function turnAway(request: IncomingMessage, socket: Duplex, head: Buffer, message: { why: string }) {
   webSockets.handleUpgrade(request, socket, head, (webSocket) => {
     webSocket.on('error', () => webSocket.terminate());
-    webSocket.send(JSON.stringify({ t: 'refused', why, s: Math.max(guard.banLeft(ip), RETRY_SECONDS) }));
-    webSocket.close(TURNED_AWAY, why);
+    webSocket.send(JSON.stringify(message));
+    webSocket.close(TURNED_AWAY, message.why);
     setTimeout(() => webSocket.terminate(), CLOSE_TIMEOUT_MS).unref();
   });
 }
 
 function acceptWebSocket(request: IncomingMessage, socket: Duplex, head: Buffer) {
   const ip = addressOf(request);
-  const path = (request.url ?? '').split('?')[0];
+  const path = (request.url ?? '').split('?')[0]!;
+  if (admin.isResponsibleFor(path)) {
+    admin.acceptUpgrade(request, socket, head);
+    return;
+  }
   const refusal = path === '/ws' && hasOwnOrigin(request) ? guard.admit(ip) : 'hasty';
   // a flood of attempts gets no answer
   if (refusal === 'hasty') {
@@ -93,13 +117,21 @@ function acceptWebSocket(request: IncomingMessage, socket: Duplex, head: Buffer)
     return;
   }
   if (refusal) {
-    turnAway(request, socket, head, refusal, ip);
+    noteRefusal(refusal, ip);
+    turnAway(request, socket, head, refusalMessage(refusal, ip));
     return;
   }
   // counted once, also when the handshake fails
   socket.once('close', () => guard.release(ip));
+  const ban = game.moderation.banOfNetwork(ip);
+  if (ban) {
+    turnAway(request, socket, head, banMessage(ban, true));
+    return;
+  }
   webSockets.handleUpgrade(request, socket, head, (webSocket) => {
-    game.clients.add(new Client(webSocket, game, ip));
+    const client = new Client(webSocket, game, ip, originOf(request.headers));
+    game.clients.add(client);
+    game.journal.add('visit', client);
   });
 }
 
@@ -126,6 +158,10 @@ function handleRequest(request: IncomingMessage, response: ServerResponse) {
   }
   if (request.url === '/api/addr') {
     sendJson(response, shareableAddresses(request));
+    return;
+  }
+  if (admin.isResponsibleFor(request.url ?? '')) {
+    void admin.handleRequest(request, response);
     return;
   }
   const isUsage = request.url === '/api/milestone' && passOnUsage && hasOwnOrigin(request);
@@ -155,6 +191,7 @@ function listen(port: number, isMainPort: boolean) {
   return server;
 }
 
+const admin = new Admin({ game, guard, webSockets, password: ADMIN_PASSWORD, addressOf, hasOwnOrigin });
 const servers = PORTS.map((port, index) => listen(port, index === 0));
 
 // ---- regular work ----
@@ -171,7 +208,12 @@ function pingClients() {
   }
 }
 setInterval(pingClients, PING_INTERVAL_MS).unref();
-setInterval(() => guard.tidy(), TIDY_INTERVAL_MS).unref();
+function tidy() {
+  guard.tidy();
+  game.moderation.tidy();
+  for (const [network, at] of refusalNotedAt) if (Date.now() - at > TIDY_INTERVAL_MS) refusalNotedAt.delete(network);
+}
+setInterval(tidy, TIDY_INTERVAL_MS).unref();
 
 function backUp(directory: string) {
   try {
@@ -194,6 +236,7 @@ function shutDown() {
   isShuttingDown = true;
   game.stop();
   game.saveAll(true);
+  admin.close();
   for (const client of game.clients) client.ws.close(1001, 'the server is restarting');
   for (const server of servers) server.close();
   setTimeout(() => {

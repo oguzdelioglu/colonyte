@@ -161,3 +161,17 @@
 .nm.hr {
   color: #ffb39c;
 }
+/* a bot with a name */
+.nm.bo {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.nm .bt {
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: var(--ink-a);
+  color: var(--soft);
+  font-size: 9.5px;
+  font-style: normal;
+}

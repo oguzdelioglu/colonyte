@@ -1,6 +1,7 @@
 // The authoritative world: the 30 Hz tick, all beings in it, and the entrance to everything that happens to them.
 // The parts are in game/: arrival and departure of players, birth, population, dance, casualties and messages.
 
+import { type BotSettings, readBotSettings } from '../shared/bots.ts';
 import { AWAY, DT, type Job, Kind, MIN_BEES, SNAP_EVERY, TICK } from '../shared/constants.ts';
 import { MAX_PLAYERS } from '../shared/places.ts';
 import type { SelfState } from '../shared/protocol.ts';
@@ -8,6 +9,7 @@ import { Rng } from '../shared/rng.ts';
 import { calendar } from '../shared/seasons.ts';
 import { Surface, World } from '../shared/world.ts';
 import { Acts } from './acts.ts';
+import { Journal } from './admin/journal.ts';
 import type { Role } from './bots.ts';
 import type { Client } from './client.ts';
 import { Colony } from './colony.ts';
@@ -35,6 +37,7 @@ import { describeSelf } from './game/self-state.ts';
 import { isUnderTree, temperatureAtHome } from './game/surroundings.ts';
 import type { Guard } from './guard.ts';
 import { Hazards } from './hazards.ts';
+import { Moderation } from './moderation.ts';
 import { earn } from './perks.ts';
 import { Store } from './persist.ts';
 import { countDeed, countExperience } from './ranking.ts';
@@ -65,6 +68,9 @@ interface SavedWorld {
   colony: Parameters<Colony['load']>[0];
   nest: Game['nest'];
 }
+
+/** As long as nobody has changed them on the admin page. */
+const USUAL_BOTS: BotSettings = { bees: MIN_BEES, hornets: 3, named: 16 };
 
 const TICK_MS = 1000 / TICK;
 /** Durations of the last ticks that are kept for the statistics. */
@@ -128,7 +134,10 @@ export class Game {
   guard: Guard | null;
   /** the nest of the hornets */
   nest = { sugar: 60, larvae: 12, fed: 0 };
-  minBees: number;
+  bots: BotSettings;
+  moderation: Moderation;
+  /** what has happened lately, for the admin page */
+  journal = new Journal();
   maxPlayers: number;
   awayLimit: number;
   /** whether bot hornets live in this world */
@@ -141,11 +150,13 @@ export class Game {
   constructor(options: GameOptions = {}) {
     this.rng = new Rng(options.seed ?? Date.now());
     this.epoch = options.epoch ?? Date.now() / 1000;
-    this.minBees = options.bees ?? MIN_BEES;
     this.maxPlayers = options.maxPlayers ?? MAX_PLAYERS;
     this.awayLimit = options.awayLimit ?? AWAY.limit;
     this.hasHornets = options.hornets ?? true;
     this.store = options.store ?? new Store(':memory:');
+    this.moderation = new Moderation(this.store);
+    this.bots = readBotSettings(this.store.world('bots'), USUAL_BOTS);
+    if (options.bees !== undefined) this.bots = { ...USUAL_BOTS, bees: options.bees };
     this.flora = new Flora(this.world);
     this.sky = new Sky(this.rng, this.now());
     this.world.setSeason(this.sky.calendar.season);
@@ -268,6 +279,15 @@ export class Game {
   /** `isAbroad`: a forager may start in the meadow instead of the hive. */
   spawnBot(kind: number, role?: Role, isAbroad = false): Entity {
     return spawnBot(this, kind, role, isAbroad);
+  }
+
+  /** The least number of bees. */
+  get minBees() {
+    return this.bots.bees;
+  }
+  setBots(settings: unknown) {
+    this.bots = readBotSettings(settings, this.bots);
+    this.store.setWorld('bots', this.bots);
   }
 
   // ---- players ----
@@ -419,7 +439,7 @@ export class Game {
   private sendSnapshots() {
     for (const entity of this.entities) entity.refresh();
     for (const client of this.clients) {
-      if ((this.tick + client.phase) % SNAP_EVERY === 0) client.snapshot(this.entities);
+      if ((this.tick + client.id) % SNAP_EVERY === 0) client.snapshot(this.entities);
     }
   }
 

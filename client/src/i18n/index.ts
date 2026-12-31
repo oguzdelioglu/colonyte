@@ -120,5 +120,8 @@ export function distance(centimetres: number): string {
 }
 
 export const lowerCase = (text: string) => text.toLocaleLowerCase(languageInfo().locale);
+/** A moment, for example '31 Dec, 14:05'. */
+export const dateAndTime = (date: Date) =>
+  date.toLocaleString(languageInfo().locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 export const longDate = (date: Date) =>
   date.toLocaleDateString(languageInfo().locale, { day: 'numeric', month: 'long', year: 'numeric' });

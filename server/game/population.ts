@@ -2,6 +2,7 @@
 import { HORNET_RATIO, hornetCap, Kind } from '../../shared/constants.ts';
 import { clamp } from '../../shared/rng.ts';
 import { HIVE } from '../../shared/world.ts';
+import { chooseBotName } from '../bots/names.ts';
 import { Brain, type Role } from '../bots.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
@@ -26,8 +27,6 @@ const ROLE_AGES: Partial<Record<Role, AgeRange>> = {
 const FORAGER_AGE: AgeRange = [21, 36];
 
 const QUEEN_SIDE = 2;
-/** Bot hornets hunt from the end of spring until autumn, at most this many. */
-const MAX_WILD_HORNETS = 2;
 /** With more surplus bees than this, one may disappear in front of a player. */
 const TOLERATED_SURPLUS = 6;
 /** Nobody disappears within this distance of a player, in cm. */
@@ -117,6 +116,28 @@ export function fillPopulation(game: Game, atOnce = false) {
   const hasQueen = game.entities.some((entity) => entity.kind === Kind.queen && entity.alive);
   if (game.colony.queenless <= 0 && !hasQueen) spawnBot(game, Kind.queen);
   adjustHornets(game, bees);
+  adjustNames(game, atOnce);
+}
+
+/** Bots that are not on the way home for a player who has disconnected. */
+const isFreeBot = ({ bot, owner, alive, isRival }: Entity) => !!bot && !owner && alive && !isRival;
+
+/** Gives names to all hornets and to as many bees as wanted, foragers first: they are seen most. */
+function adjustNames(game: Game, atOnce: boolean) {
+  const taken = new Set(game.entities.map(({ name }) => name));
+  const nameIt = (entity: Entity) => {
+    entity.name = chooseBotName(entity.isHornet, taken, (names) => game.rng.pick(names));
+    taken.add(entity.name);
+  };
+  for (const entity of game.entities) if (entity.isHornet && isFreeBot(entity) && !entity.name) nameIt(entity);
+  const bees = game.entities.filter((entity) => entity.isBee && isFreeBot(entity));
+  const named = bees.filter(({ name }) => name);
+  const missing = game.bots.named - named.length;
+  if (missing < 0) named[0]!.name = '';
+  const nameless = bees.filter(({ name }) => !name);
+  const isForager = ({ bot }: Entity) => bot!.role === 'forager';
+  nameless.sort((a, b) => Number(isForager(b)) - Number(isForager(a)));
+  for (const bee of nameless.slice(0, atOnce ? Math.max(0, missing) : Math.min(1, Math.max(0, missing)))) nameIt(bee);
 }
 
 function withdrawBee(game: Game, surplus: number) {
@@ -127,9 +148,9 @@ function withdrawBee(game: Game, surplus: number) {
     return false;
   };
   const isWithdrawable = (entity: Entity) => entity.bot && entity.isBee && !entity.owner && entity.isOnFeet;
-  const unseen = game.entities.find(
-    (entity) => isWithdrawable(entity) && !entity.holder && !entity.cling && !isWatched(entity),
-  );
+  const unseen = game.entities
+    .filter((entity) => isWithdrawable(entity) && !entity.holder && !entity.cling && !isWatched(entity))
+    .sort((a, b) => Number(!!a.name) - Number(!!b.name))[0];
   if (unseen) game.remove(unseen);
   else if (surplus > TOLERATED_SURPLUS) {
     const anyone = game.entities.find(isWithdrawable);
@@ -154,7 +175,7 @@ function adjustHornets(game: Game, bees: number) {
 function wantedBotHornets(game: Game, bees: number): number {
   if (!game.hasHornets) return 0;
   const { season } = game.sky.calendar;
-  const inSeason = season > 0.9 && season < 2.8 ? MAX_WILD_HORNETS : 0;
+  const inSeason = season > 0.9 && season < 2.8 ? game.bots.hornets : 0;
   const allowed = hornetCap(Math.max(bees, game.minBees));
   return Math.max(0, Math.min(inSeason, allowed) - game.hornetPlayers);
 }

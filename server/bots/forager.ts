@@ -4,6 +4,7 @@ import { Cell } from '../../shared/comb.ts';
 import { Button } from '../../shared/constants.ts';
 import { type Flower, HIVE, Surface } from '../../shared/world.ts';
 import { FULL_LEVEL, POLLEN_ZONE, UNSUITABLE } from '../colony/cells.ts';
+import type { Site } from '../entity.ts';
 import type { Brain } from './brain.ts';
 import { workOnCells } from './cell-work.ts';
 import { sleepOrShiver } from './house.ts';
@@ -12,6 +13,10 @@ import { sleepOrShiver } from './house.ts';
 const FLOWER_CANDIDATES = 26;
 /** Below this pollen store (cell levels) flowers with pollen are worth more. */
 const POLLEN_SHORTAGE = 3000;
+/** Bots with a name see more of the meadow: after this many flowers they fly on to another part of it. */
+const VISITS_PER_PATCH = 4;
+/** How far from the hive they go, in cm. */
+const MAX_PATCH_DISTANCE = 1100;
 
 export function forage(brain: Brain, dt: number, isBadWeather: boolean) {
   switch (brain.state) {
@@ -69,6 +74,8 @@ function seekFlower(brain: Brain, isBadWeather: boolean) {
     return;
   }
   const { world, flora, colony, rng } = brain.game;
+  const isPatchDone = !brain.tip || (brain.visits > 0 && brain.visits % VISITS_PER_PATCH === 0);
+  if (brain.entity.name && isPatchDone) brain.tip = anyPatch(brain);
   const pollenValue = colony.pollen < POLLEN_SHORTAGE ? 1 : 0.4;
   let best = -1;
   let bestCost = 1e9;
@@ -83,9 +90,19 @@ function seekFlower(brain: Brain, isBadWeather: boolean) {
     }
   }
   brain.target = best;
-  if (brain.tip && brain.visits > 6) brain.tip = null;
+  if (brain.tip && brain.visits > 6 && !brain.entity.name) brain.tip = null;
   brain.state = best < 0 ? 'home' : 'go';
   brain.timer = 40;
+}
+
+/** Some place with open flowers, or null when the bee has found none in a few tries. */
+function anyPatch({ game: { world, rng } }: Brain): Site | null {
+  for (let k = 0; k < FLOWER_CANDIDATES; k++) {
+    const { x, z, species } = rng.pick(world.flowers);
+    if (world.open[species] && Math.hypot(x - HIVE.x, z - HIVE.z) < MAX_PATCH_DISTANCE)
+      return { x, z, sp: species, q: 0 };
+  }
+  return null;
 }
 
 /** The way to the flower and part of the way home; with a tip only the distance to the place of the tip counts. */

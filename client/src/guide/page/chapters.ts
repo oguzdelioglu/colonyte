@@ -347,6 +347,7 @@ function questions({ g }: Text): string {
     ],
     [g('questions.slow'), g('questions.slowAnswer')],
     [g('questions.lost'), g('questions.lostAnswer')],
+    [g('questions.privacy'), g('questions.privacyAnswer')],
     [g('questions.browsers'), g('questions.browsersAnswer')],
   ];
   return answers

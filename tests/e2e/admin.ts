@@ -1,0 +1,110 @@
+// The admin page: sign in, watch players come, take one out, ban and lift the ban, change the bots. And in the game: the
+// names of the bots carry their mark. Silent, opens no window.
+import assert from 'node:assert/strict';
+import { en as adminEn } from '../../client/src/admin/locales/en.ts';
+import { HIVE } from '../../shared/world.ts';
+import { evaluate, sendDev, waitUntil } from './lib/page.ts';
+import { limitTime, Report } from './lib/report.ts';
+import { DESKTOP, FIT, joinFromMenu, PHONE, TestGame } from './lib/test-game.ts';
+import { en, messagePattern } from './lib/texts.ts';
+
+const PASSWORD = 'a-long-test-password';
+const WIDE = { width: 1440, height: 900 };
+const READY = 'window.ready===true';
+
+limitTime(80);
+const report = new Report();
+const testGame = await TestGame.start({ ADMIN_PASSWORD: PASSWORD });
+const [admin, player] = await Promise.all([testGame.openPage(WIDE), testGame.openPage(DESKTOP)]);
+
+const person = (name: string) => admin.locator('.person', { hasText: name });
+
+await report.step('a wrong password is refused, the right one opens the panel and is remembered', async () => {
+  await admin.goto(`${testGame.stage.url}/admin/`);
+  await admin.fill('input[type=password]', 'not the password');
+  await admin.click('button.main');
+  await admin.getByText(adminEn.login.wrong).waitFor();
+  await admin.fill('input[type=password]', PASSWORD);
+  await admin.click('button.main');
+  await admin.locator('.panel').waitFor();
+  await admin.reload();
+  await admin.locator('.live.on').waitFor();
+  assert.equal(await admin.locator('.person').count(), 0);
+});
+
+await report.step('a visitor appears at once, and as a player with name and place', async () => {
+  await player.goto(testGame.stage.url);
+  await person(adminEn.people.menu).waitFor();
+  await waitUntil(player, READY, 30_000);
+  await joinFromMenu(player, 'Ada');
+  await person('Ada').getByText(adminEn.place.hive, { exact: false }).waitFor();
+  assert.equal(await admin.locator('.t-players b').textContent(), '1');
+  await admin.locator('.journal').getByText('Ada joined for the first time').waitFor();
+});
+
+await report.step('bots have names with a mark above them', async () => {
+  // in front of the hive, where the foragers come and go, with a view of the entrance
+  await sendDev(player, { set: FIT, tp: [0, 60, HIVE.z + 170] });
+  await evaluate(player, 'game.input.yaw=0');
+  await player.locator('.nm.bo .bt').first().waitFor({ state: 'attached', timeout: 20_000 });
+  const marks = await evaluate<string[]>(player, `[...document.querySelectorAll('.nm .bt')].map(e=>e.textContent)`);
+  assert.ok(marks.every((mark) => mark === 'bot'));
+});
+
+await report.step('kicked: back on the start screen with the reason, and gone from the panel', async () => {
+  await person('Ada').getByRole('button', { name: adminEn.people.kick }).click();
+  await player.getByText(en.app.kicked).waitFor();
+  await person('Ada').waitFor({ state: 'detached' });
+});
+
+await report.step('banned while away: cannot come in and reads why, until the ban is lifted', async () => {
+  const account = admin.locator('.c-accounts li', { hasText: 'Ada' });
+  await account.getByRole('button').click();
+  await admin.locator('dialog input[name=reason]').fill('Spoils the game');
+  await admin.locator('dialog button[type=submit]').click();
+  await admin.locator('.c-bans li', { hasText: 'Ada' }).waitFor();
+  await player.click('.btn.go');
+  await player.getByText(messagePattern(en.app.reason, { reason: 'Spoils the game' })).waitFor();
+  const lift = admin.locator('.c-bans button');
+  await lift.click();
+  await lift.click();
+  await admin.getByText(adminEn.bans.empty).waitFor();
+});
+
+await report.step('a visitor can be banned by the network and comes back when the ban is lifted', async () => {
+  await person(adminEn.people.menu).getByRole('button', { name: adminEn.people.ban }).click();
+  await admin.locator('dialog button[type=submit]').click();
+  await player.getByText(/You have been banned from the game until/).waitFor();
+  await waitUntil(player, `session.status==='offline'`);
+  const lift = admin.locator('.c-bans button');
+  await lift.click();
+  await lift.click();
+  await admin.getByText(adminEn.bans.empty).waitFor();
+  await player.reload();
+  await person(adminEn.people.menu).waitFor();
+});
+
+await report.step('the number of bots can be changed', async () => {
+  await admin.locator('input[name=bees]').fill('12');
+  await admin.locator('.c-bots button').click();
+  await waitUntil(admin, `Number(document.querySelector('.t-bots b').textContent)<30`, 15_000);
+  await admin.reload();
+  await admin.locator('.live.on').waitFor();
+  await waitUntil(admin, `document.querySelector('input[name=bees]').value==='12'`);
+});
+
+await report.step('the page fits on a phone', async () => {
+  await admin.setViewportSize(PHONE);
+  assert.equal(await evaluate(admin, 'document.documentElement.scrollWidth'), PHONE.width);
+});
+
+await report.step('after signing out the panel is closed', async () => {
+  await admin.getByRole('button', { name: adminEn.login.leave }).click();
+  await admin.locator('.login').waitFor();
+  await admin.reload();
+  await admin.locator('.login').waitFor();
+});
+
+report.checkConsole(testGame.consoleErrors(/401|WebSocket/));
+await testGame.close();
+report.finish();

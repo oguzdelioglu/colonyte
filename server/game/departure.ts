@@ -16,7 +16,7 @@ export function park(game: Game, entity: Entity) {
 
 /** The connection has ended. */
 export function leave(game: Game, client: Client) {
-  game.clients.delete(client);
+  if (game.clients.delete(client)) game.journal.add(client.entity ? 'leave' : 'gone', client);
   release(game, client);
 }
 

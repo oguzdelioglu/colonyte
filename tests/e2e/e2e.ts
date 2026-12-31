@@ -82,9 +82,11 @@ await step('invitation link: the friend is born in a cell next door', async () =
   await waitUntil(bora, PAGE_IS_READY, 25_000);
   await joinFromMenu(bora, 'Bora', POLLING_MS);
   await waitUntil(bora, showsToast('Ada'));
-  await waitUntil(bora, '(game.guide.marks.get("friend")?.y??-9999)>-999');
+  // whoever follows an invitation is in the party at once; then the mark of the party takes the place of this one
+  await waitUntil(bora, '(game.guide.marks.get("friend")?.y??-9999)>-999||game.party.mates.some(m=>m.isPlaced)');
   const distance = await bora.evaluate(() => {
-    const friend = game.guide.marks.get('friend');
+    const mark = game.guide.marks.get('friend');
+    const friend = mark && mark.y > -999 ? mark : game.party.mates[0];
     const { self } = game;
     return friend ? Math.hypot(friend.x - self.x, friend.y - self.y, friend.z - self.z) : 99;
   });

@@ -26,7 +26,7 @@ export const menu = {
     one: '{n} player in the hive',
     other: '{n} players in the hive',
   },
-  onlyBots: 'Bots are tending the hive',
+  bots: { one: '{n} bot', other: '{n} bots' },
   consent: 'We count visits with Google Analytics and PostHog, which sets cookies. Your name is never sent.',
   consentMore: 'Details:',
   consentYes: 'OK',

@@ -73,7 +73,7 @@ export async function stage(env: Record<string, string> = {}, plugins: Plugin[] 
       strictPort: true,
       hmr: false,
       host: '127.0.0.1',
-      proxy: { '/ws': { target: `ws://${target}`, ws: true }, '/api': `http://${target}` },
+      proxy: { '/ws': { target: `ws://${target}`, ws: true }, '/api': { target: `http://${target}`, ws: true } },
     },
     logLevel: 'silent',
   });

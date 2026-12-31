@@ -8,6 +8,8 @@ services:
     restart: unless-stopped
     init: true
     stop_grace_period: 10s
+    # ADMIN_PASSWORD for the page /admin/. deploy.ts creates the file once, on the server; it is nowhere else
+    env_file: [admin.env]
     environment:
       PORT: "8787"
       HOST: 0.0.0.0

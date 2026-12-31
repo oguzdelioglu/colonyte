@@ -59,6 +59,7 @@ export function createColonyFacts(colony: Colony, now: number): HTMLElement {
   const nextSeason = t(SEASONS[(Math.floor(season) + 1) % SEASONS.length]!);
   const minutes = Math.max(1, Math.round(left / 60));
   const players = t('status.players', { n: colony.players });
+  const bots = t('menu.bots', { n: Math.max(0, colony.bees + colony.hornets - colony.players) });
   return createElement(
     'section',
     'facts',
@@ -68,7 +69,7 @@ export function createColonyFacts(colony: Colony, now: number): HTMLElement {
       '',
       {},
       t('status.colony'),
-      createElement('small', '', {}, `${t('status.generation', { n: colony.gen })} · ${players}`),
+      createElement('small', '', {}, `${t('status.generation', { n: colony.gen })} · ${players} · ${bots}`),
     ),
     createElement('ul', '', {}, ...factsOf(colony).map(createFact)),
     createElement('p', colony.queen ? '' : 'warn', {}, t(colony.queen ? 'status.queenAlive' : 'status.queenDead')),

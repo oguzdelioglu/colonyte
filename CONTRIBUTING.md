@@ -73,6 +73,7 @@ If you changed something that players see or feel, also run the matching browser
 | `npm run e2e:loop` | hunting, evading, traits, events and long trips, played with real keys |
 | `npm run e2e:party` | the party: invitations, list, marks, link of a friend |
 | `npm run e2e:friends` | friends, blocked players, and who may invite |
+| `npm run e2e:admin` | the admin page: sign-in, live list, kicks, bans, number of bots |
 | `npm run e2e:cling` | bees stay on the body of a flying hornet, on every screen |
 | `npm run e2e:away` | players who are away: the question, the rest and the return |
 | `npm run e2e:tour` | tour of the screen for new players |

@@ -3,8 +3,8 @@
 import { jobForAge } from '../../../shared/constants.ts';
 import type { MeadowPlaces } from '../../../shared/places.ts';
 import { calendar } from '../../../shared/seasons.ts';
-import type { Peek, Refusal, Session } from '../game/session.ts';
-import { jobName, language, languageInfo, type MessageKey, setLanguage, t } from '../i18n/index.ts';
+import type { Peek, Refusal, RefusalDetails, Session } from '../game/session.ts';
+import { dateAndTime, jobName, language, languageInfo, type MessageKey, setLanguage, t } from '../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
 import { REPO } from '../links.ts';
 import { createElement, icon, logo, setText, setVisible } from './dom.ts';
@@ -30,10 +30,15 @@ const REFUSALS: Record<Refusal, MessageKey> = {
   crowded: 'app.networkCrowded',
   banned: 'app.networkBanned',
   lives: 'app.tooManyLives',
+  excluded: 'app.excluded',
+  kicked: 'app.kicked',
 };
 /** Why the player is not let in. */
-export const refusalText = (reason: Refusal, minutes = 0) =>
-  t(REFUSALS[reason], reason === 'banned' ? { n: Math.max(1, minutes) } : {});
+export function refusalText(why: Refusal, { s = 0, until = 0, reason = '' }: RefusalDetails = {}): string {
+  const key = why === 'excluded' && !until ? 'app.excludedForGood' : REFUSALS[why];
+  const text = t(key, { n: Math.max(1, Math.ceil(s / 60)), time: dateAndTime(new Date(until)) });
+  return reason ? `${text} ${t('app.reason', { reason })}` : text;
+}
 
 export class Menu {
   root = createElement('div', '', { id: 'menu' });
@@ -340,7 +345,7 @@ export class Menu {
     this.updateRanking();
     const { sentAway } = this.session;
     if (sentAway) {
-      this.say(refusalText(sentAway.why, sentAway.minutes), true);
+      this.say(refusalText(sentAway.why, sentAway), true);
       this.isNoteAboutConnection = true;
     } else if (status === 'offline') {
       this.say(t('menu.serverUnreachable'), true);
@@ -370,11 +375,12 @@ export class Menu {
 
   private updateWorldState(peek: Peek) {
     const season = Math.floor(calendar(peek.now).season);
-    const players = peek.players ? t('menu.playersOnline', { n: peek.players }) : t('menu.onlyBots');
+    const players = peek.players ? t('menu.playersOnline', { n: peek.players }) : '';
+    const bots = t('menu.bots', { n: Math.max(0, peek.col.bees + peek.col.hornets - peek.players) });
     const bees = t('status.bees', { n: peek.col.pop });
     this.worldState.replaceChildren(
       icon(SEASON_ICONS[season]!),
-      createElement('span', '', {}, `${t(SEASONS[season]!)} · ${bees} · ${players}`),
+      createElement('span', '', {}, [t(SEASONS[season]!), bees, players, bots].filter(Boolean).join(' · ')),
     );
   }
 

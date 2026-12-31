@@ -16,6 +16,7 @@ import { HIVE } from '../shared/world.ts';
 import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
 import { readMessage } from './message-shapes.ts';
+import { type Origin, UNKNOWN_ORIGIN } from './origin.ts';
 
 // ---- view: squared distances in cm ----
 /** Up to here others are sent in every snapshot, up to MIDDLE in every second one, beyond that in every fourth. */
@@ -71,6 +72,9 @@ export class Client {
   known = new Map<number, NetEntity>();
   lang: 'tr' | 'en' = 'en';
   ip: string;
+  origin: Origin;
+  /** ms since 1970 */
+  readonly connectedAt = Date.now();
   /** round trip time, ms */
   rtt = 60;
   /** bytes sent */
@@ -95,8 +99,8 @@ export class Client {
   alive = true;
   /** malformed messages */
   badMessages = 0;
-  /** decides in which tick the snapshot is written, so that the work is spread */
-  phase = connectionCount++;
+  /** Also decides in which tick the snapshot is written, so that the work is spread. */
+  readonly id = connectionCount++;
 
   private messageTokens = 80;
   private tokensUpdatedAt = Date.now();
@@ -108,10 +112,11 @@ export class Client {
   private queuedEvents: unknown[] = [];
   private noticeSentAt = new Map<string, number>();
 
-  constructor(ws: WebSocket, game: Game, ip: string) {
+  constructor(ws: WebSocket, game: Game, ip: string, origin = UNKNOWN_ORIGIN) {
     this.ws = ws;
     this.game = game;
     this.ip = ip;
+    this.origin = origin;
     ws.binaryType = 'nodebuffer';
     ws.on('message', (data: Buffer, isBinary: boolean) => this.receive(data, isBinary));
     ws.on('close', () => {

@@ -348,7 +348,7 @@ export const en = {
       'In the same window, press the person with the plus beside a name. When the other player says yes, both see each other in the list of friends and get a message when the friend joins. Invitations can come from everyone, only from friends, or from nobody. A blocked player can neither invite you nor ask to be your friend, and does not learn about it.',
     players: 'How many can play?',
     playersAnswer:
-      'Up to {n} at the same time. The meadow grows with its players: every newcomer opens more places on both sides, so there is always room for a friend. Bots fill the gaps, and there are always at least {bees} bees.',
+      'Up to {n} at the same time. The meadow grows with its players: every newcomer opens more places on both sides, so there is always room for a friend. Bots fill the gaps, so that there are usually at least {bees} bees. A bot has the word “bot” beside its name.',
     away: 'What happens when I leave my device?',
     awayAnswer:
       'After {minutes} minutes without a sign of life the game asks whether you are still there. If nobody answers within {seconds} seconds, your bee goes home to sleep and leaves its place to someone else. Nothing is lost: wake it up when you are back. When the meadow is nearly full, the game asks sooner.',
@@ -357,6 +357,9 @@ export const en = {
     lost: 'I cannot find my task.',
     lostAnswer:
       'Follow the icon on the compass. From afar you see a beam of light, up close a blinking flower or cell. If it does not work out, ask for another task.',
+    privacy: 'What do the operators of the game see?',
+    privacyAnswer:
+      'While you are connected: your name, your bee and where it is, your country, the kind of device, and the first half of your internet address. The list of who came and went stays in the memory of the server for a day at most. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address, not the address itself.',
     browsers: 'Which browsers work?',
     browsersAnswer: 'Current versions of Chrome, Safari, Firefox and Edge with WebGL 2.',
   },

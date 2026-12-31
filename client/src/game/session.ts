@@ -2,14 +2,15 @@
 import { PROTOCOL } from '../../../shared/protocol.ts';
 import type { Ranking } from '../../../shared/ranking.ts';
 import { language } from '../i18n/index.ts';
-import type { Colony, Peek, Welcome } from '../net/messages.ts';
+import type { Colony, Peek, RefusalReport, Welcome } from '../net/messages.ts';
 import type { Net } from '../net/net.ts';
 import { load, save } from '../ui/store.ts';
 
 export type { Card, Colony, Peek, Welcome } from '../net/messages.ts';
 
 /** Why the server does not let the player in. */
-export type Refusal = 'full' | 'nohornet' | 'banned' | 'crowded' | 'lives';
+export type Refusal = 'full' | 'nohornet' | RefusalReport['why'];
+export type RefusalDetails = Partial<RefusalReport>;
 
 /** other: the bee was opened in another tab. version: the page is older than the server. */
 export type Status = 'connecting' | 'online' | 'offline' | 'other' | 'version';
@@ -52,9 +53,9 @@ export class Session {
   onPeek: (peek: Peek) => void = () => {};
   onRanking: (ranking: Ranking) => void = () => {};
   onWelcome: (welcome: Welcome) => void = () => {};
-  /** The guard of the server has not even let this network connect. `minutes`: until it may come back. */
-  sentAway: { why: 'banned' | 'crowded' | 'lives'; minutes: number } | null = null;
-  onRefused: (reason: Refusal) => void = () => {};
+  /** The server has not even let this network connect. */
+  sentAway: RefusalReport | null = null;
+  onRefused: (reason: Refusal, details?: RefusalDetails) => void = () => {};
   /** The player was away for too long: the bee has gone to rest. */
   onRest: () => void = () => {};
   onRecover: (succeeded: boolean) => void = () => {};
@@ -127,12 +128,13 @@ export class Session {
         this.playing = false;
         this.onRefused(reason);
       });
-    net.listen('refused', ({ why, s }) => {
+    net.listen('refused', (refusal) => {
       const wasPlaying = this.playing;
       this.playing = false;
-      if (s) this.sentAway = { why, minutes: Math.ceil(s / 60) };
-      this.retryPause = s;
-      if (wasPlaying) this.onRefused(why);
+      this.hasPlace = false;
+      if (refusal.s) this.sentAway = refusal;
+      this.retryPause = refusal.s;
+      if (wasPlaying) this.onRefused(refusal.why, refusal);
     });
     net.listen('peek', () => {
       this.sentAway = null;

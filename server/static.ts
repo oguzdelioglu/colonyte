@@ -185,6 +185,7 @@ export function serveStatic(root: string) {
     response.setHeader('x-content-type-options', 'nosniff');
     response.setHeader('referrer-policy', 'same-origin');
     response.setHeader('cache-control', cacheControl(path, isPage));
+    if (path.startsWith('/admin')) response.setHeader('x-robots-tag', 'noindex, nofollow');
     if (isPage) await sendPage(request, response, content.raw);
     else sendFile(request, response, content);
   };

@@ -349,7 +349,7 @@ export const tr: GuideMessages = {
       'Aynı pencerede, ismin yanındaki artılı kişi simgesine bas. Karşı taraf kabul edince ikiniz de birbirinizi arkadaş listesinde görür, arkadaşın oyuna girince haber alırsın. Seni partiye herkes, yalnız arkadaşların ya da hiç kimse çağırabilir; bunu sen seçersin. Engellediğin oyuncu seni çağıramaz, arkadaşlık da isteyemez; engellendiği ona söylenmez.',
     players: 'Kaç kişi oynayabilir?',
     playersAnswer:
-      'Aynı anda en çok {n} kişi. Çayır oyuncularla birlikte büyür: her yeni gelen iki tarafta da yeni yer açar, yani bir arkadaşa hep yer vardır. Boşlukları botlar doldurur, dünyada en az {bees} arı bulunur.',
+      'Aynı anda en çok {n} kişi. Çayır oyuncularla birlikte büyür: her yeni gelen iki tarafta da yeni yer açar, yani bir arkadaşa hep yer vardır. Boşlukları botlar doldurur; dünyada genellikle en az {bees} arı bulunur. Botların adının yanında “bot” yazar.',
     away: 'Cihazın başından kalkarsam ne olur?',
     awayAnswer:
       '{minutes} dakika boyunca hiçbir şey yapmazsan oyun hâlâ orada olup olmadığını sorar. {seconds} saniye içinde yanıt gelmezse arın uyumak için eve gider ve yerini başkasına bırakır. Hiçbir şey kaybolmaz: döndüğünde arını uyandırman yeter. Çayır dolmak üzereyse oyun daha erken sorar.',
@@ -358,6 +358,9 @@ export const tr: GuideMessages = {
     lost: 'Görevin yerini bulamıyorum.',
     lostAnswer:
       'Pusuladaki simgeyi izle. Uzaktaysa ışık sütunu, yakındaysa yanıp sönen çiçek ya da göz görürsün. Bir türlü olmuyorsa başka görev iste.',
+    privacy: 'Oyunu işletenler neleri görür?',
+    privacyAnswer:
+      'Bağlı olduğun sürece: adını, arını ve nerede olduğunu, ülkeni, cihazının türünü ve internet adresinin ilk yarısını. Kimin gelip gittiğinin listesi en çok bir gün, yalnız sunucunun belleğinde durur. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresin kendisi değil, ondan üretilen bir kod da saklanır.',
     browsers: 'Hangi tarayıcılar çalışır?',
     browsersAnswer: 'WebGL 2 destekleyen güncel Chrome, Safari, Firefox ve Edge.',
   },

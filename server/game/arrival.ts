@@ -9,6 +9,7 @@ import { firstDuty, nextDuty, send } from '../duty.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import type { Refusal } from '../guard.ts';
+import { banMessage } from '../moderation.ts';
 import { cleanName } from '../names.ts';
 import { propose } from '../perks.ts';
 import type { Profile } from '../persist.ts';
@@ -40,6 +41,15 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   const kind = message.kind === 1 ? Kind.hornet : Kind.bee;
   client.lang = message.lang === 'tr' ? 'tr' : 'en';
   let token = readToken(message.token);
+  const ban = game.moderation.banOfPlayer(token) ?? game.moderation.banOfNetwork(client.ip);
+  if (ban) {
+    client.raw(banMessage(ban, false));
+    return;
+  }
+  if (game.moderation.wasKicked(token)) {
+    client.raw({ t: 'refused', why: 'kicked', s: 0 });
+    return;
+  }
   let profile = token ? game.store.get(token) : null;
   let entity = token ? game.owned.get(token) : undefined;
   if (entity) {
@@ -71,6 +81,7 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   }
   profile.name = cleanName(String(message.name ?? ''), profile.name || (client.lang === 'en' ? 'Bee' : 'Arı'));
   profile.meta.seen = Math.round(Date.now() / 1000);
+  const isBack = !!entity;
   if (entity) takeOver(entity);
   else {
     entity = game.spawn(kind);
@@ -79,6 +90,7 @@ export function join(game: Game, client: Client, message: ClientMessage) {
     enterWorld(game, entity, profile, typeof message.with === 'string' ? message.with : '');
   }
   connect(client, entity, profile);
+  game.journal.add('join', client, isBack ? 'back' : describeVisit(profile));
   noteActivity(game, client, secondsAway);
   game.save(entity);
   if (entity.isBee) fillPopulation(game);
@@ -94,6 +106,9 @@ function refuse({ guard, clients }: Game, client: Client, entity: Entity | undef
   if (!guard.hasRoomFor(client.ip, playing)) return 'crowded';
   return isNew && !guard.allowsNewLife(client.ip) ? 'lives' : null;
 }
+
+/** For the journal: whether this is somebody's very first life. */
+const describeVisit = ({ bee, hornet, meta }: Profile) => (bee || hornet || meta.lives ? '' : 'new');
 
 export const readToken = (token: unknown) =>
   typeof token === 'string' && token.length > 20 && token.length < 80 ? token : '';

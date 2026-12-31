@@ -1,4 +1,5 @@
-// Names above other players. Bots have none, they are the crowd. The best three of the week wear a crown.
+// Names above other players, and above the bots that have one: those are marked. The best three of the week wear a crown.
+import { plainBotName } from '../../../../shared/bots.ts';
 import { Kind, MOVE } from '../../../../shared/constants.ts';
 import { EntFlag, type SelfState } from '../../../../shared/protocol.ts';
 import { clamp } from '../../engine/math.ts';
@@ -10,8 +11,9 @@ import type { HudContext } from './context.ts';
 const MAX_DISTANCE = 190;
 
 /** Hornets see each other's names; bees do not see the names of hornets. */
-function hasTag({ net: { flags, kind } }: Remote, self: SelfState): boolean {
-  if (flags & EntFlag.bot || kind > Kind.hornet) return false;
+function hasTag({ net: { flags, kind, name } }: Remote, self: SelfState): boolean {
+  // without the mark it is the body of a player who has left, on its way home
+  if ((flags & EntFlag.bot && plainBotName(name) === null) || kind > Kind.hornet) return false;
   return kind !== Kind.hornet || self.kind === Kind.hornet;
 }
 
@@ -79,7 +81,11 @@ export class NameTags {
     if (!tag) {
       const friendClass = net.flags & EntFlag.friend ? ' fr' : '';
       const hornetClass = net.kind === Kind.hornet ? ' hr' : '';
-      tag = createElement('div', `nm${friendClass}${hornetClass}`, {}, createElement('span', 'sh', {}, net.name));
+      const botName = net.flags & EntFlag.bot ? plainBotName(net.name) : null;
+      const isBot = botName !== null;
+      const label = createElement('span', 'sh', {}, isBot ? botName : net.name);
+      if (isBot) label.append(createElement('i', 'bt', {}, 'bot'));
+      tag = createElement('div', `nm${friendClass}${hornetClass}${isBot ? ' bo' : ''}`, {}, label);
       this.tags.set(id, tag);
       this.root.append(tag);
     }

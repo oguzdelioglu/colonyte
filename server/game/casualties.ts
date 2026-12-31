@@ -174,6 +174,7 @@ function endLife(game: Game, entity: Entity, { token, profile }: Owner, by: Enti
   meta.perks = [...entity.perks];
   if (entity.isBee) profile.bee = null;
   else profile.hornet = null;
+  if (entity.client) game.journal.add('death', entity.client, entity.cause || 'age');
   // a player who is away sees the card at the next visit
   if (entity.client) entity.client.event({ t: 'death', card });
   else meta.card = card;

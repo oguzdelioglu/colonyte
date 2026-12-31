@@ -19,6 +19,6 @@ Only the version that currently runs at https://colonyte.com and the `main` bran
 - Do not access or change other players' data. If this happens by accident, stop and tell us.
 - Do not use social engineering.
 
-Of interest are, for example: actions that the server accepts although the rules forbid them, takeover of another player's identity or recovery code, crashes caused by crafted messages, bypassed connection limits, and script injection through names or chat.
+Of interest are, for example: actions that the server accepts although the rules forbid them, takeover of another player's identity or recovery code, crashes caused by crafted messages, bypassed connection limits or bans, access to the admin page without its password, and script injection through names or chat.
 
 There is no bug bounty and no payment for reports. If you want to submit a fix as a pull request, first agree with us on the time, because pull requests are public. [CONTRIBUTING.md](CONTRIBUTING.md) applies to the fix.

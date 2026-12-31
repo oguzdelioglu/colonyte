@@ -182,6 +182,16 @@ interface Point {
   z: number;
 }
 
+/** banned: by the guard, for a while. excluded: banned by the admin. kicked: taken out by the admin. */
+export interface RefusalReport {
+  why: 'banned' | 'crowded' | 'lives' | 'excluded' | 'kicked';
+  /** Seconds until the page may connect again, or 0 when the connection stays. */
+  s: number;
+  /** End of a ban by the admin, ms since 1970; 0: for good. */
+  until?: number;
+  reason?: string;
+}
+
 /** Content of every message, by its name. */
 export interface ServerMessages {
   // ---- session ----
@@ -194,9 +204,8 @@ export interface ServerMessages {
   full: object;
   /** There is no place for another hornet. */
   nohornet: object;
-  /** The guard of the server lets nobody in from this network. `s`: seconds until the page may connect
-   *  again, or 0 when the connection stays. */
-  refused: { why: 'banned' | 'crowded' | 'lives'; s: number };
+  /** The server does not let the player in, or has taken the player out of the game. */
+  refused: RefusalReport;
   /** The player seems to be away and has `s` seconds to show a sign of life. */
   away: { s: number };
   /** The player was away for too long: the bee rests, and its place is free. */

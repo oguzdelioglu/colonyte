@@ -4,6 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { Ban } from '../shared/admin.ts';
 import type { Inviters } from '../shared/friends.ts';
 import type { Period, Standing } from '../shared/ranking.ts';
 import type { SavedLife } from './entity.ts';
@@ -26,11 +27,23 @@ const RANKING_COLUMNS = ['points INTEGER', 'week INTEGER', 'week_points INTEGER'
 const RANKING_INDEXES =
   'CREATE INDEX IF NOT EXISTS ppoints ON players(points);CREATE INDEX IF NOT EXISTS pweek ON players(week,week_points);';
 
+/** `player` is the id in the other table, `network` a code (see moderation.ts); each can be empty. until 0: for good. */
+const BANS =
+  'CREATE TABLE IF NOT EXISTS bans(id INTEGER PRIMARY KEY AUTOINCREMENT,player TEXT,network TEXT,name TEXT,reason TEXT,at INTEGER,until INTEGER);';
+const NOT_BANNED = 'id NOT IN (SELECT player FROM bans)';
+const IN_FORCE = '(until=0 OR until>:now)';
+const BAN_COLUMNS = 'id,name,reason,at,until,player,network';
+
 /** The column to sort by, and which rows belong to the board. */
 const BOARDS: Record<Period, { points: string; condition: string }> = {
-  all: { points: 'points', condition: 'points>=:min AND :week=:week' },
-  week: { points: 'week_points', condition: 'week=:week AND week_points>=:min' },
+  all: { points: 'points', condition: `points>=:min AND :week=:week AND ${NOT_BANNED}` },
+  week: { points: 'week_points', condition: `week=:week AND week_points>=:min AND ${NOT_BANNED}` },
 };
+
+export interface NewBan extends Pick<Ban, 'name' | 'reason' | 'at' | 'until'> {
+  player: string;
+  network: string;
+}
 
 export interface RankedProfile {
   /** the hash of the key */
@@ -86,12 +99,22 @@ function randomCode(length: number): string {
   return code;
 }
 
+const readBan = (row: Record<string, unknown>): Ban => ({
+  id: Number(row.id),
+  name: String(row.name),
+  reason: String(row.reason),
+  at: Number(row.at),
+  until: Number(row.until),
+  hasPlayer: !!row.player,
+  hasNetwork: !!row.network,
+});
+
 export class Store {
   private db: DatabaseSync;
   constructor(file: string) {
     if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
-    this.db.exec(SCHEMA);
+    this.db.exec(SCHEMA + BANS);
     this.addRanking();
   }
 
@@ -215,7 +238,62 @@ export class Store {
     if (!player) return null;
     const token = this.token();
     this.db.prepare('UPDATE players SET id=?,code=NULL WHERE id=?').run(hashOf(token), player.id);
+    // a ban goes with the account
+    this.db.prepare('UPDATE bans SET player=? WHERE player=?').run(hashOf(token), player.id);
     return token;
+  }
+
+  // ---- for the admin page ----
+  countPlayers(): number {
+    return Number(this.db.prepare('SELECT COUNT(*) AS n FROM players').get()!.n);
+  }
+  nameOf(id: string): string {
+    const row = this.db.prepare('SELECT data FROM players WHERE id=?').get(id) as { data: string } | undefined;
+    return row ? JSON.parse(row.data).name : '';
+  }
+  /** Players with this text in their name, last seen first. SQLite only ignores the case of plain letters. */
+  findPlayers(text: string, limit: number): (RankedProfile & { updated: number })[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id,data,updated FROM players WHERE :text='' OR json_extract(data,'$.name') LIKE :pattern ESCAPE '\\'
+         ORDER BY updated DESC LIMIT :limit`,
+      )
+      .all({ text, pattern: `%${text.replace(/[\\%_]/g, '\\$&')}%`, limit });
+    return (rows as { id: string; data: string; updated: number }[]).map(({ id, data, updated }) => ({
+      id,
+      updated,
+      profile: JSON.parse(data),
+    }));
+  }
+
+  // ---- bans ----
+  addBan({ player, network, name, reason, at, until }: NewBan) {
+    this.db
+      .prepare('INSERT INTO bans(player,network,name,reason,at,until) VALUES(?,?,?,?,?,?)')
+      .run(player, network, name, reason, at, until);
+  }
+  removeBan(id: number): boolean {
+    return Number(this.db.prepare('DELETE FROM bans WHERE id=?').run(id).changes) > 0;
+  }
+  removeOldBans(now: number) {
+    this.db.prepare('DELETE FROM bans WHERE until>0 AND until<=?').run(now);
+  }
+  /** The bans in force, newest first. */
+  bans(): Ban[] {
+    const now = Date.now();
+    return this.db
+      .prepare(`SELECT ${BAN_COLUMNS} FROM bans WHERE ${IN_FORCE} ORDER BY id DESC`)
+      .all({ now })
+      .map(readBan);
+  }
+  /** The ban of an account or a network that lasts longest. */
+  findBan(what: 'player' | 'network', key: string): Ban | null {
+    const row = this.db
+      .prepare(
+        `SELECT ${BAN_COLUMNS} FROM bans WHERE ${what}=:key AND ${IN_FORCE} ORDER BY until=0 DESC,until DESC LIMIT 1`,
+      )
+      .get({ key, now: Date.now() });
+    return row ? readBan(row) : null;
   }
 
   /** A stored part of the world, as it was given to setWorld. The caller knows its shape. */

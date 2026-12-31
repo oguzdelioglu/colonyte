@@ -23,7 +23,7 @@ export const menu: Messages['menu'] = {
   savedBee: '{day}. gün · {job}',
   savedHornet: 'Eşek arın yuvada bekliyor',
   playersOnline: '{n} oyuncu kovanda',
-  onlyBots: 'Kovanda botlar çalışıyor',
+  bots: '{n} bot',
   consent:
     'Ziyaretleri Google Analytics ve PostHog ile sayıyoruz, bunun için çerez kullanılıyor. Adın hiçbir zaman gönderilmez.',
   consentMore: 'Ayrıntı:',

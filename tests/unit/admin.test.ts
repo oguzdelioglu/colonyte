@@ -1,0 +1,223 @@
+// The admin page behind the server: the door, bans that last, taking players out, and what the page is told.
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { WebSocket } from 'ws';
+import { server } from '../../scripts/stage.ts';
+import { readCommand, runCommand } from '../../server/admin/commands.ts';
+import { describeNow } from '../../server/admin/state.ts';
+import { Guard } from '../../server/guard.ts';
+import { originOf } from '../../server/origin.ts';
+import { hashOf, Store } from '../../server/persist.ts';
+import { advance, createGame, Player } from './helpers.ts';
+
+const PASSWORD = 'a-long-test-password';
+const gameServer = await server({ ADMIN_PASSWORD: PASSWORD, TRUST_PROXY: '1' });
+after(() => gameServer.close());
+
+const ORIGIN = `http://127.0.0.1:${gameServer.port}`;
+const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+  fetch(`${gameServer.api}/admin/${path}`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: { origin: ORIGIN, ...headers },
+  });
+const cookieOf = (response: Response) => response.headers.get('set-cookie')?.split(';')[0] ?? '';
+
+/** Opens the live connection, or returns null when it is refused. */
+const openLive = (headers: Record<string, string>) =>
+  new Promise<WebSocket | null>((resolve) => {
+    const socket = new WebSocket(`${gameServer.ws.replace('/ws', '/api/admin/live')}`, { headers });
+    socket.once('open', () => resolve(socket));
+    socket.once('error', () => resolve(null));
+  });
+
+// ---- the door ----
+
+test('only the password opens the page, and only from the own site', async () => {
+  assert.equal((await post('login', { password: 'wrong' })).status, 401);
+  assert.equal((await post('login', {})).status, 401);
+  assert.equal((await post('login', { password: PASSWORD }, { origin: 'https://other.example' })).status, 403);
+  const response = await post('login', { password: PASSWORD }, { 'x-forwarded-proto': 'https' });
+  assert.equal(response.status, 200);
+  const cookie = response.headers.get('set-cookie')!;
+  for (const part of ['HttpOnly', 'SameSite=Strict', 'Secure', 'Path=/api/admin'])
+    assert.ok(cookie.includes(part), part);
+  assert.ok(!cookie.includes(PASSWORD));
+});
+
+test('guessing the password is stopped after a few attempts from a network', async () => {
+  const attempt = async () => (await post('login', { password: 'x' }, { 'x-forwarded-for': '5.5.5.5' })).status;
+  const answers: number[] = [];
+  for (let i = 0; i < 8; i++) answers.push(await attempt());
+  assert.deepEqual(answers, [401, 401, 401, 401, 401, 401, 429, 429]);
+  // the right password does not help any more either
+  assert.equal((await post('login', { password: PASSWORD }, { 'x-forwarded-for': '5.5.5.5' })).status, 429);
+});
+
+test('the live connection needs a session, a real one, from the own page', async () => {
+  const cookie = cookieOf(await post('login', { password: PASSWORD }));
+  assert.equal(await openLive({ origin: ORIGIN }), null);
+  assert.equal(await openLive({ origin: ORIGIN, cookie: 'colonyte_admin=9999999999.aa.bb' }), null);
+  assert.equal(await openLive({ origin: ORIGIN, cookie: `${cookie}x` }), null);
+  assert.equal(await openLive({ origin: 'https://other.example', cookie }), null);
+  assert.equal(await openLive({ cookie }), null);
+
+  const live = await openLive({ origin: ORIGIN, cookie });
+  assert.ok(live);
+  const received: any[] = [];
+  live.on('message', (data) => received.push(JSON.parse(String(data))));
+  const visitor = new WebSocket(gameServer.ws, { headers: { 'cf-ipcountry': 'TR', 'user-agent': 'iPhone Safari' } });
+  await new Promise((resolve) => visitor.once('open', resolve));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const visit = received.find(({ t }) => t === 'news')?.entry;
+  assert.deepEqual([visit?.what, visit?.country, visit?.device], ['visit', 'TR', 'iPhone · Safari']);
+  assert.ok(received.some(({ t, people }) => t === 'state' && people.length === 1));
+  visitor.terminate();
+  live.terminate();
+
+  await post('logout', {}, { cookie });
+  assert.equal(await openLive({ origin: ORIGIN, cookie }), null);
+});
+
+// ---- commands ----
+
+test('commands: everything that is not complete is ignored', () => {
+  const ban = { t: 'ban', id: 1, network: false, hours: 1, reason: '' };
+  assert.ok(readCommand(JSON.stringify(ban)));
+  const bad = [
+    { ...ban, hours: -1 },
+    { ...ban, hours: null },
+    { ...ban, id: 'x' },
+    { ...ban, reason: 5 },
+    { t: 'kick' },
+    7,
+    null,
+  ];
+  for (const message of bad) assert.equal(readCommand(JSON.stringify(message)), null);
+  assert.equal(readCommand('{'), null);
+});
+
+test('kick: the page is told, the life is saved, and it takes a minute to come back', () => {
+  const game = createGame();
+  const player = new Player(game).join({ name: 'Ada' });
+  advance(game, 1, [player]);
+  const { client, token } = player;
+  assert.deepEqual(runCommand(game, { t: 'kick', id: client.id }), { t: 'done', what: 'kick', ok: true });
+  assert.equal(client.entity, null);
+  assert.equal(player.lastMessage('refused').why, 'kicked');
+  player.join({ token });
+  assert.equal(client.entity, null);
+  assert.deepEqual(runCommand(game, { t: 'kick', id: client.id }), { t: 'done', what: 'kick', ok: false });
+  assert.ok(game.store.get(token));
+});
+
+test('ban of an account: out at once, not back in, not in the ranking, until it is lifted', () => {
+  const store = new Store(':memory:');
+  const game = createGame({ store });
+  const player = new Player(game).join({ name: 'Ada' });
+  const other = new Player(game).join({ name: 'Bea' });
+  game.gain(player.entity, 'forager', 100);
+  game.save(player.entity);
+  const { token } = player;
+  assert.equal(store.countRanked('all', 0, 1), 1);
+
+  runCommand(game, { t: 'ban', id: player.client.id, network: false, hours: 1, reason: 'cheating' });
+  const { why, reason, s, until } = player.lastMessage('refused');
+  assert.deepEqual([why, reason, s], ['excluded', 'cheating', 0]);
+  assert.ok(Math.abs(until - Date.now() - 3600_000) < 5000);
+  assert.ok(other.entity, 'others in the same network stay');
+  assert.equal(store.countRanked('all', 0, 1), 0);
+
+  player.join({ token });
+  assert.equal(player.client.entity, null);
+  // a ban also holds after a restart, and goes along with a recovery code
+  assert.ok(createGame({ store }).moderation.banOfPlayer(token));
+  const moved = store.recover(store.code(token))!;
+  assert.ok(game.moderation.banOfPlayer(moved));
+
+  assert.equal(game.moderation.lift(game.moderation.list()[0]!.id), true);
+  player.join({ token: moved });
+  assert.ok(player.client.entity);
+});
+
+test('ban of a network: everyone in it is sent away, and nobody can read the address in the database', () => {
+  const game = createGame();
+  const home = new Player(game);
+  const neighbour = new Player(game).join();
+  const stranger = new Player(game).join();
+  home.client.ip = '88.1.2.3';
+  neighbour.client.ip = '::ffff:88.1.2.3';
+  stranger.client.ip = '88.1.2.4';
+  runCommand(game, { t: 'ban', id: home.client.id, network: true, hours: 0, reason: '' });
+  for (const player of [home, neighbour]) assert.equal(player.lastMessage('refused').why, 'excluded');
+  assert.ok(neighbour.lastMessage('refused').s > 0);
+  assert.ok(!game.clients.has(home.client) && !game.clients.has(neighbour.client));
+  assert.ok(stranger.entity);
+  assert.ok(!JSON.stringify(game.moderation.list()).includes('88.1'));
+  assert.ok(game.moderation.banOfNetwork('88.1.2.3') && !game.moderation.banOfNetwork('88.1.2.4'));
+});
+
+test('a ban ends by itself; the longest one counts', () => {
+  const store = new Store(':memory:');
+  const now = Date.now();
+  const entry = { player: 'p', network: '', name: '', reason: '', at: now };
+  store.addBan({ ...entry, until: now - 1 });
+  assert.equal(store.findBan('player', 'p'), null);
+  store.addBan({ ...entry, until: now + 1000 });
+  store.addBan({ ...entry, until: 0 });
+  assert.equal(store.findBan('player', 'p')?.until, 0);
+  store.removeOldBans(now);
+  assert.equal(store.bans().length, 2);
+});
+
+test('accounts: found by a part of the name, also by odd characters, and banned while they are away', () => {
+  const game = createGame();
+  for (const name of ['Ada', 'Bada', '100%']) new Player(game).join({ name }).leave();
+  const search = (q: string) => {
+    const answer = runCommand(game, { t: 'accounts', q });
+    return answer.t === 'accounts' ? answer.list : [];
+  };
+  assert.equal(search('').length, 3);
+  assert.deepEqual(
+    search('ada')
+      .map(({ name }) => name)
+      .sort(),
+    ['Ada', 'Bada'],
+  );
+  assert.deepEqual(
+    search('%').map(({ name }) => name),
+    ['100%'],
+  );
+  assert.equal(search("' OR 1=1 --").length, 0);
+  const { key } = search('100')[0]!;
+  runCommand(game, { t: 'ban', key, network: true, hours: 24, reason: '' });
+  assert.equal(search('100')[0]!.banned, true);
+  assert.equal(game.moderation.list()[0]!.name, '100%');
+});
+
+test('the state names players, hides their address and their key', () => {
+  const game = createGame({ bees: 10 });
+  const player = new Player(game).join({ name: 'Ada' });
+  player.client.ip = '88.77.66.55';
+  const state = describeNow(game);
+  const person = state.people[0]!;
+  assert.deepEqual(
+    [person.name, person.state, person.network, person.key],
+    ['Ada', 'playing', '88.77.…', hashOf(player.token)],
+  );
+  const text = JSON.stringify(state);
+  assert.ok(!text.includes(player.token) && !text.includes('66.55'));
+  // nine bees and the queen; the player is not among the bots
+  assert.equal(state.dots.length, 10);
+});
+
+test('logins are limited, and devices are named without details', () => {
+  const guard = new Guard({}, () => 0);
+  assert.equal(Array.from({ length: 20 }, () => guard.allowsLogin('6.6.6.6')).filter(Boolean).length, 6);
+  const windows = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36 OPR/120.0';
+  assert.deepEqual(originOf({ 'user-agent': windows, 'cf-ipcountry': 'XX' }), {
+    device: 'Windows · Opera',
+    country: '',
+  });
+  assert.deepEqual(originOf({}), { device: '', country: '' });
+});

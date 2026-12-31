@@ -26,6 +26,7 @@ interface Supply {
 const CONNECTIONS: Supply = { size: 40, refill: 2 };
 const NEW_LIVES: Supply = { size: 10, refill: 90 };
 const CODES: Supply = { size: 8, refill: 60 };
+const LOGINS: Supply = { size: 6, refill: 60 };
 
 /** Points for bad behaviour. With this many the address is banned; they are forgotten one after the other. */
 const BAN_POINTS = 3;
@@ -128,6 +129,11 @@ export class Guard {
   /** Whether one more recovery code can be tried. */
   allowsCode(address: string): boolean {
     return this.isExempt(address) || this.use(this.visitorAt(address), CODES);
+  }
+
+  /** Whether one more password for the admin page can be tried. */
+  allowsLogin(address: string): boolean {
+    return this.isExempt(address) || this.use(this.visitorAt(address), LOGINS);
   }
 
   // ---- bad behaviour ----

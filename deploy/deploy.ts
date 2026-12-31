@@ -78,9 +78,18 @@ function sendImage(): string {
   return tag;
 }
 
+/** The password of the admin page is made on the server and stays there. A new one: delete the file and deploy again. */
+const createAdminPassword = [
+  `f=${DIRECTORY}/admin.env`,
+  `[ -s $f ] || (umask 077; printf 'ADMIN_PASSWORD=%s\\n' "$(head -c 24 /dev/urandom | base64 | tr '+/' '-_')" > $f)`,
+].join('; ');
+
 function sendComposeFile() {
   const prepare = `mkdir -p ${DIRECTORY} /data/colonyte; chown 1000:1000 /data/colonyte`;
-  runOnServer(`set -e; ${prepare}; cat > ${DIRECTORY}/compose.yml`, run('cat', ['deploy/compose.yml']));
+  runOnServer(
+    `set -e; ${prepare}; ${createAdminPassword}; cat > ${DIRECTORY}/compose.yml`,
+    run('cat', ['deploy/compose.yml']),
+  );
 }
 
 /** Starts the image, waits until it is healthy, and then deletes the oldest images. */
