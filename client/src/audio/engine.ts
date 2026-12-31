@@ -6,6 +6,7 @@ import { onSettings, settings } from '../ui/store.ts';
 import { Ambience } from './ambience.ts';
 import { BodySounds } from './body-sounds.ts';
 import { createWingWave } from './buzz.ts';
+import { FightSounds } from './fight-sounds.ts';
 import { MenuMusic } from './nature.ts';
 import { createPinkNoise, createRoomEcho, createWhiteNoise } from './noise.ts';
 import { busLevel, Voices } from './voices.ts';
@@ -41,6 +42,7 @@ export class Sound {
   private wings!: Wings;
   private ambience!: Ambience;
   private bodySounds!: BodySounds;
+  private fight!: FightSounds;
   private music!: MenuMusic;
 
   constructor() {
@@ -117,6 +119,7 @@ export class Sound {
     this.voices = new Voices(context, this.out, this.echo, white);
     this.wings = new Wings(context, wingWave, this.wingBus);
     this.ambience = new Ambience(context, this.voices, this.natureBus, { white, pink }, wingWave);
+    this.fight = new FightSounds(context, this.voices);
     this.bodySounds = new BodySounds(this.voices, (effect) => this.cue(effect));
     this.music = new MenuMusic(this.voices);
   }
@@ -135,7 +138,8 @@ export class Sound {
     this.wings.update(this.time, game);
     this.echo.gain.setTargetAtTime(0.1 + game.scene.inside * 0.5, ctx.currentTime, 0.25);
     this.ambience.update(dt, this.time, game);
-    this.bodySounds.update(dt, self, game.predictor.view);
+    this.bodySounds.update(dt, self, game.own.act, game.predictor.view);
+    this.fight.update(dt, game);
   }
 
   /**
@@ -144,7 +148,7 @@ export class Sound {
    */
   cue(name: string, value = 0) {
     if (!this.ctx) return;
-    const { voices } = this;
+    const { voices, fight } = this;
     switch (name) {
       // ---- interface and progress ----
       case 'tap':
@@ -216,43 +220,33 @@ export class Sound {
         break;
 
       // ---- fight and danger ----
-      case 'grabbed':
-        voices.tone(180, 60, 0.3, 0.34, { type: 'triangle' });
-        voices.hiss(0.2, 700, 0.8, 0.34, { to: 200 });
+      case 'sting':
+      case 'bite':
+        fight.attack();
         break;
-      case 'end2':
-        voices.tone(520, 130, 0.16, 0.2, { type: 'square' });
-        voices.hiss(0.16, 2200, 0.9, 0.26, { to: 500 });
-        voices.melody([523, 784], 0.07, 0.11);
-        break;
-      case 'hurt': {
-        const strength = clamp(value / 30, 0.25, 1);
-        voices.tone(150, 52, 0.22, 0.34 * strength, { type: 'triangle' });
-        voices.hiss(0.12, 900, 0.8, 0.3 * strength, { to: 240 });
-        break;
-      }
       case 'hit':
-        voices.hiss(0.05, 2600, 1.2, 0.2);
-        voices.tone(420, 190, 0.07, 0.16, { type: 'square' });
+        fight.hit(false);
+        break;
+      case 'soften':
+        fight.hit(true);
         break;
       case 'crit':
-        voices.hiss(0.07, 3200, 1.4, 0.26);
-        voices.tone(660, 220, 0.12, 0.2, { type: 'square' });
-        voices.melody([784, 1175], 0.05, 0.1);
+        fight.hit(true, true);
         break;
-      case 'sting':
-        voices.tone(310, 640, 0.13, 0.1, { type: 'sawtooth' });
-        voices.hiss(0.06, 4200, 2, 0.12);
+      case 'end2':
+        fight.beat();
         break;
-      case 'bite':
-        voices.hiss(0.05, 1500, 3, 0.26);
-        voices.hiss(0.05, 1100, 3, 0.26, { at: 0.06 });
+      case 'hurt':
+        fight.hurt(clamp(value / 30, 0.25, 1));
+        break;
+      case 'grabbed':
+        fight.grabbed();
+        break;
+      case 'clasp':
+        fight.clasp();
         break;
       case 'alarm':
-        for (let i = 0; i < 5; i++) {
-          const isLow = i % 2 === 1;
-          voices.tone(isLow ? 415 : 494, isLow ? 392 : 466, 0.11, 0.1, { type: 'sawtooth', at: i * 0.1 });
-        }
+        fight.alarm();
         break;
       case 'warn':
         voices.tone(330, 311, 0.16, 0.12, { type: 'triangle' });

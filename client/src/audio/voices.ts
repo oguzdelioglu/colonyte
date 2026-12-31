@@ -30,6 +30,13 @@ interface HissOptions {
   pan?: number;
 }
 
+interface SampleOptions {
+  at?: number;
+  pan?: number;
+  /** Speed: above 1 it is higher and shorter. */
+  rate?: number;
+}
+
 export class Voices {
   private readonly context: AudioContext;
   private readonly output: AudioNode;
@@ -85,6 +92,24 @@ export class Voices {
     source.connect(filter).connect(envelope).connect(panner).connect(this.output);
     this.countUntilEnd(source, panner);
     source.start(start, Math.random() * 2, seconds + 0.05);
+  }
+
+  /** A computed sound. */
+  sample(buffer: AudioBuffer, gain: number, options: SampleOptions = {}) {
+    const { context } = this;
+    const { at = 0, pan = 0, rate = 1 } = options;
+    if (this.liveCount > MAX_LIVE_SOUNDS) return;
+    const level = gain * busLevel('vFx');
+    if (level < INAUDIBLE_GAIN) return;
+    const source = new AudioBufferSourceNode(context, { buffer, playbackRate: rate });
+    const panner = new StereoPannerNode(context, { pan });
+    source
+      .connect(new GainNode(context, { gain: level }))
+      .connect(panner)
+      .connect(this.output);
+    panner.connect(this.echo);
+    this.countUntilEnd(source, panner);
+    source.start(context.currentTime + at);
   }
 
   /** Kalimba: the main sound of the interface and of the music. */

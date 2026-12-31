@@ -5,6 +5,7 @@ import { Kind } from '../../../shared/constants.ts';
 import type { Body } from '../../../shared/move.ts';
 import { clamp, wrapPi } from '../engine/math.ts';
 import type { GameClient } from '../game/game.ts';
+import { isAttack } from '../game/lunge.ts';
 import type { MovingSample, Remote } from '../net/net.ts';
 import { Buzz } from './buzz.ts';
 
@@ -15,6 +16,8 @@ const HORNET_FREQUENCY = 98;
 /** Hornets are heard from far away. */
 const BEE_RANGE = 62;
 const HORNET_RANGE = 190;
+/** An attacking insect beats its wings so much faster. */
+const ANGER_PITCH = 0.16;
 /** Speed of sound for the Doppler effect. */
 const SOUND_SPEED = 900;
 
@@ -46,7 +49,7 @@ export class Wings {
 
   update(time: number, game: GameClient) {
     const self = game.self!;
-    this.updateOwn(time, game.predictor.view, self.kind === Kind.hornet, self.act);
+    this.updateOwn(time, game.predictor.view, self.kind === Kind.hornet, game.own.act);
     this.updateOthers(time, game);
   }
 
@@ -57,9 +60,13 @@ export class Wings {
     const { own } = this;
     const { mode } = body;
     const base = isHornet ? HORNET_FREQUENCY : BEE_FREQUENCY;
-    if (mode === Mode.fly) {
+    if (mode === Mode.grapple) {
+      const struggle = wrestlingNoise(time);
+      own.set(base * (1.1 + 0.22 * struggle), 0.03 + 0.032 * struggle, 0, 1500, 0.02);
+    } else if (mode === Mode.fly) {
       const speed = Math.hypot(body.vx, body.vy, body.vz);
-      const effort = 1 + 0.1 * clamp(speed / 80) + 0.07 * clamp(body.vy / 30, -1, 1);
+      const anger = isAttack(act) ? ANGER_PITCH : 0;
+      const effort = 1 + 0.1 * clamp(speed / 80) + 0.07 * clamp(body.vy / 30, -1, 1) + anger;
       const gain = (isHornet ? 0.062 : 0.036) * (0.75 + 0.5 * clamp(speed / 80));
       own.set(base * effort + Math.sin(time * 1.7) * 2, gain, 0, 760 + speed * 9);
     } else if (act === Act.fan) own.set(196, 0.05, 0, 900);
@@ -105,9 +112,15 @@ export class Wings {
   }
 }
 
+/** Bees that hold each other whirr in irregular bursts, 0..1. */
+const wrestlingNoise = (time: number) =>
+  clamp(0.5 + 0.35 * Math.sin(time * 11.3) + 0.3 * Math.sin(time * 27.1) + 0.2 * Math.sin(time * 4.7));
+
 function hasMovingWings({ net }: Remote, { mode }: MovingSample) {
   if (net.kind > Kind.queen) return false;
-  return mode === Mode.fly || mode === Mode.cling || net.act === Act.fan || net.act === Act.waggle;
+  return (
+    mode === Mode.fly || mode === Mode.cling || mode === Mode.grapple || net.act === Act.fan || net.act === Act.waggle
+  );
 }
 
 /** Calculates how the player hears the wings, or null when they are too far away. */
@@ -124,12 +137,14 @@ function hear(id: number, { net }: Remote, state: MovingSample, player: Body, ya
   const departingSpeed =
     ((state.vx - player.vx) * x + (state.vy - player.vy) * y + (state.vz - player.vz) * z) / (distance + 1);
   const nearness = (1 - distance / range) ** 2 / (1 + distance * (isHornet ? 0.016 : 0.07));
+  const struggle = state.mode === Mode.grapple ? wrestlingNoise(time + id) : 0;
+  const anger = 1 + 0.25 * struggle + (isAttack(net.act) ? ANGER_PITCH : 0);
   const waggleRhythm = Math.sin(time * 84 + id) > 0 ? 1.4 : 0.1;
   return {
     id,
     weight: nearness * (isHornet ? 3 : 1),
-    frequency: wingFrequency(id, isHornet, isWaggling) * (1 - clamp(departingSpeed / SOUND_SPEED, -0.12, 0.12)),
-    gain: (isHornet ? 0.17 : 0.032) * nearness * (isWaggling ? waggleRhythm : 1),
+    frequency: wingFrequency(id, isHornet, isWaggling) * anger * (1 - clamp(departingSpeed / SOUND_SPEED, -0.12, 0.12)),
+    gain: (isHornet ? 0.17 : 0.032) * nearness * (isWaggling ? waggleRhythm : 1 + struggle),
     pan: -Math.sin(angle) * clamp(distance / 6) * 0.85,
     // from behind it sounds duller
     brightness: (isHornet ? 900 : 1300) * (Math.cos(angle) < 0 ? 0.6 : 1),

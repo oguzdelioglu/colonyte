@@ -27,10 +27,11 @@ export class BodySounds {
     this.cue = cue;
   }
 
-  update(dt: number, self: SelfState, body: Body) {
+  /** act: the action that is shown, which begins before the server confirms it. */
+  update(dt: number, self: SelfState, act: number, body: Body) {
     if (this.lastMode !== UNKNOWN_MODE) this.soundOfChange(this.lastMode, body.mode);
     this.lastMode = body.mode;
-    this.soundOfWork(dt, self.act);
+    this.soundOfWork(dt, act);
     this.soundOfSteps(dt, self.kind === Kind.hornet, body);
   }
 
