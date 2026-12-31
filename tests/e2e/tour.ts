@@ -73,8 +73,9 @@ const [computer, phone, sideways] = await Promise.all([
 await report.step('computer: keys turn the pages, afterwards the player steers', async () => {
   await waitUntil(computer, VEIL_IS_GONE);
   const titles = await walkThrough(computer, () => computer.keyboard.press('ArrowRight'));
-  const { taskTitle, bodyTitle, moveTitle, workTitle, mapTitle, leagueTitle, sensesTitle } = en.tour;
-  assert.deepEqual(titles, [taskTitle, bodyTitle, moveTitle, workTitle, mapTitle, leagueTitle, sensesTitle]);
+  const { taskTitle, bodyTitle, moveTitle, workTitle, mapTitle, leagueTitle, chatTitle, sensesTitle } = en.tour;
+  const expected = [taskTitle, bodyTitle, moveTitle, workTitle, mapTitle, leagueTitle, chatTitle, sensesTitle];
+  assert.deepEqual(titles, expected);
   assert.equal(await evaluate(computer, SEEN), '1');
   await waitUntil(computer, 'game.input.enabled');
 });
@@ -84,9 +85,9 @@ await report.step('phone, upright and sideways: a touch anywhere goes on, every 
     walkThrough(phone, () => phone.tap('.tour .go')),
     walkThrough(sideways, () => sideways.touchscreen.tap(370, 6)),
   ]);
-  assert.equal(upright.length, 9, upright.join());
+  assert.equal(upright.length, 10, upright.join());
   assert.equal(upright[0], tr.tour.taskTitle);
-  assert.equal(across.length, 9, across.join());
+  assert.equal(across.length, 10, across.join());
   assert.equal(await evaluate(phone, `document.querySelector('#touch').hidden`), false);
   // the small map belongs to the meadow again
   await waitUntil(phone, `document.querySelector('.minimap').hidden`);
