@@ -16,7 +16,10 @@ export default defineConfig({
     // A changed file must not reload the tab and throw the player out. New code arrives with a manual reload.
     hmr: false,
     fs: { allow: [import.meta.dirname] },
-    proxy: { '/ws': { target: `ws://127.0.0.1:${serverPort}`, ws: true }, '/api': { target: `http://127.0.0.1:${serverPort}`, ws: true } },
+    proxy: {
+      '/ws': { target: `ws://127.0.0.1:${serverPort}`, ws: true },
+      '/api': { target: `http://127.0.0.1:${serverPort}`, ws: true },
+    },
   },
   worker: { format: 'es' },
   build: {
