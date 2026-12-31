@@ -48,6 +48,8 @@ export class Sound {
   constructor() {
     const start = () => this.start();
     addEventListener('pointerdown', start, true);
+    // Safari allows sound only when the finger is lifted
+    addEventListener('pointerup', start, true);
     addEventListener('keydown', start, true);
     onSettings(() => {
       if (settings.vol > 0) {
@@ -58,7 +60,7 @@ export class Sound {
     document.addEventListener('visibilitychange', () => {
       if (!this.ctx) return;
       if (document.hidden || settings.vol <= 0) void this.ctx.suspend();
-      else void this.ctx.resume();
+      else this.resume();
     });
   }
 
@@ -78,7 +80,7 @@ export class Sound {
     const isTest = navigator.webdriver && !location.search.includes('sound');
     if (settings.vol <= 0 || isTest) return;
     if (this.ctx) {
-      if (this.ctx.state === 'suspended' && !document.hidden) void this.ctx.resume();
+      if (this.ctx.state !== 'running' && !document.hidden) this.resume();
       return;
     }
     let context: AudioContext;
@@ -90,6 +92,11 @@ export class Sound {
     this.ctx = context;
     this.build(context);
     this.applyVolume();
+  }
+
+  /** A phone can refuse, for example during a call. The next touch tries again. */
+  private resume() {
+    this.ctx?.resume().catch(() => {});
   }
 
   private build(context: AudioContext) {
