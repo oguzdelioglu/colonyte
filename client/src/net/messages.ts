@@ -5,6 +5,7 @@ import type { FriendInfo, Inviters } from '../../../shared/friends.ts';
 import type { MatePlace, PartyCandidate, PartyMember, PartyNews } from '../../../shared/party.ts';
 import type { MeadowPlaces } from '../../../shared/places.ts';
 import type { Ranking } from '../../../shared/ranking.ts';
+import type { RecordLine } from '../../../shared/records.ts';
 
 /** State of the colony, and of the players in the meadow. */
 export interface Colony {
@@ -73,6 +74,8 @@ export interface Card {
   hunts?: number;
   life: number;
   date: number;
+  /** Comparison with the best results of all lives before. */
+  rec?: RecordLine[];
 }
 
 /** The player has entered a body. */
@@ -98,6 +101,8 @@ export interface Duty {
   /** [x, y, z, radius] */
   at?: [number, number, number, number];
   zone?: number;
+  /** Number of the course of a race. */
+  course?: number;
   seen?: number[];
   who?: number;
   ttl?: number;
@@ -248,6 +253,16 @@ export interface ServerMessages {
   };
   calm: { k: string };
   late: object;
+  /** The best flight of the course of this race: its time, 0 when there is none, and its way, see shared/ghost.ts. */
+  ghost: { ms: number; path: number[] };
+  /** Difference to the best flight at a ring, in ms. */
+  split: { d: number };
+  /** A race is finished: its time and the best one before, 0 when there was none. */
+  raced: { ms: number; best: number };
+  /** Different flowers of this flight and the points they are worth, see shared/haul.ts; then paid, and lost. */
+  haul: { n: number; pts: number };
+  haulpaid: { n: number; pts: number };
+  haullost: { n: number; pts: number };
   offer: { s: number; cur: number; l: TaskOffer[] };
   perk: { l: string[]; n: number };
   perked: { k: string };

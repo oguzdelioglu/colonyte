@@ -1,8 +1,9 @@
 // Turns the messages of the server into announcements, short notices and changes of the HUD.
+import { HAUL_FROM } from '../../../../shared/haul.ts';
 import type { PartyNews } from '../../../../shared/party.ts';
 import { FLOWERS } from '../../../../shared/world.ts';
 import { KIND_OF } from '../../game/threat.ts';
-import { distance, eventText, flowerName, jobName, type MessageKey, t } from '../../i18n/index.ts';
+import { amount, distance, eventText, flowerName, jobName, type MessageKey, t } from '../../i18n/index.ts';
 import type { Choice } from '../choice.ts';
 import { type IconName, rich } from '../dom.ts';
 import { FOE_LOOKS, type FoeMarks } from '../foes.ts';
@@ -12,6 +13,7 @@ import type { DamageFeedback } from './damage.ts';
 import type { EvadeWarning } from './evade-warning.ts';
 import type { EventStrip } from './event-strip.ts';
 import type { Gauges } from './gauges.ts';
+import type { HaulChip } from './haul-chip.ts';
 import type { ServerMessages } from './server-messages.ts';
 import type { SprayWarning } from './spray-warning.ts';
 import { DANGER_SIGNAL, eventIcon, SIGNAL_LOOKS } from './symbols.ts';
@@ -27,6 +29,7 @@ export interface HudParts {
   eventStrip: EventStrip;
   foeMarks: FoeMarks;
   gauges: Gauges;
+  haulChip: HaulChip;
   sprayWarning: SprayWarning;
   taskCard: TaskCard;
   tips: Tips;
@@ -49,6 +52,8 @@ const nameOf = ({ by }: { by?: string }) => by || t('work.aBee');
 export function listenToServer(context: HudContext, parts: HudParts) {
   const listen: Listen = (name, listener) => context.game.net.listen(name, listener);
   listenToTasks(listen, context, parts);
+  listenToRaces(listen, context, parts);
+  listenToHaul(listen, context, parts);
   listenToMastery(listen, context, parts);
   listenToFight(listen, context, parts);
   listenToEnemies(listen, context);
@@ -73,6 +78,49 @@ function listenToTasks(listen: Listen, context: HudContext, { choice, taskCard, 
   });
   listen('calm', () => toasts.show(t('play.calm'), 'check', { tone: 'good', key: 'calm' }));
   listen('work', (message) => workPrompt.showGrade(message.q, message.n));
+}
+
+const seconds = (ms: number, decimals: number) => t('actions.seconds', { n: amount(ms / 1000, decimals) });
+
+/** What a finished race says: the first time, a new best one, or how it compares. */
+function raceText(ms: number, best: number): string {
+  const time = seconds(ms, 2);
+  if (!best) return t('notices.raceFirst', { time });
+  if (ms < best) return t('notices.raceBest', { time, difference: seconds(best - ms, 2) });
+  return t('notices.raceDone', { time, best: seconds(best, 2) });
+}
+
+function listenToRaces(listen: Listen, { toasts, cue }: HudContext, { taskCard }: HudParts) {
+  // the heading of the card shows the time to beat
+  listen('ghost', () => taskCard.refresh(false));
+  listen('split', ({ d }) => {
+    const isAhead = d <= 0;
+    const difference = seconds(Math.abs(d), 1);
+    toasts.show(t(isAhead ? 'notices.raceAhead' : 'notices.raceBehind', { difference }), 'flag', {
+      tone: isAhead ? 'good' : '',
+      seconds: 1.8,
+      key: 'race',
+    });
+  });
+  listen('raced', ({ ms, best }) => {
+    const isBest = !best || ms < best;
+    toasts.show(raceText(ms, best), 'flag', { tone: isBest ? 'good' : '', seconds: 7, key: 'race' });
+    if (best && isBest) cue('level');
+  });
+}
+
+function listenToHaul(listen: Listen, { toasts, cue }: HudContext, { haulChip, tips }: HudParts) {
+  listen('haul', ({ n, pts }) => {
+    haulChip.show(n, pts);
+    if (n >= HAUL_FROM) tips.showOnce('tips.haul', 9);
+  });
+  listen('haulpaid', ({ n, pts }) => {
+    toasts.show(t('notices.haulPaid', { n, points: pts }), 'flower', { tone: 'good', seconds: 6, key: 'haul' });
+    cue('soft');
+  });
+  listen('haullost', ({ n, pts }) => {
+    toasts.show(t('notices.haulLost', { n, points: pts }), 'flower', { tone: 'bad', seconds: 7, key: 'haul' });
+  });
 }
 
 function listenToMastery(listen: Listen, context: HudContext, { choice, gauges }: HudParts) {

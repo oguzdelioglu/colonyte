@@ -11,15 +11,37 @@ const ORIENTATION_FLIGHT: Ring[] = [
   [0, 32, 128, 18],
   [-70, 12, 86, 17],
 ];
-/** Slalom from the entrance to the clover field, in the same form. */
-const RACE: Ring[] = [
-  [-60, -14, 130, 20],
-  [70, -34, 240, 20],
-  [-90, -46, 350, 20],
-  [10, -30, 470, 21],
-  [120, -44, 350, 20],
-  [30, -18, 200, 20],
+/** The courses of the race, in the same form. Records belong to them, so a course must not change any more. */
+const RACES: Ring[][] = [
+  // slalom from the entrance to the clover field and back
+  [
+    [-60, -14, 130, 20],
+    [70, -34, 240, 20],
+    [-90, -46, 350, 20],
+    [10, -30, 470, 21],
+    [120, -44, 350, 20],
+    [30, -18, 200, 20],
+  ],
+  // one wide curve, for full speed
+  [
+    [-90, -16, 120, 20],
+    [-230, -34, 190, 20],
+    [-300, -40, 320, 21],
+    [-190, -30, 440, 21],
+    [-50, -44, 350, 20],
+    [10, -18, 200, 20],
+  ],
+  // up into the sky and down again
+  [
+    [70, 6, 110, 20],
+    [170, 32, 210, 20],
+    [210, 58, 340, 22],
+    [80, 30, 430, 21],
+    [-20, -34, 330, 20],
+    [-40, -20, 190, 20],
+  ],
 ];
+export const RACE_COURSES = RACES.length;
 /** One round about the tree: height of each ring above the entrance. */
 const PATROL_HEIGHTS = [6, 16, 22, 14, 4];
 const PATROL_DISTANCE = 104;
@@ -31,7 +53,7 @@ const MIN_HEIGHT = 18;
 export const RINGS: Record<string, number> = {
   orient: ORIENTATION_FLIGHT.length,
   patrol: PATROL_HEIGHTS.length,
-  race: RACE.length,
+  race: RACES[0]!.length,
 };
 
 function patrolRing(entranceY: number, index: number): Ring {
@@ -44,10 +66,11 @@ function patrolRing(entranceY: number, index: number): Ring {
   ];
 }
 
-export function ringAt(world: World, flight: string, index: number): Ring {
+/** course: which race it is. Older tasks have none. */
+export function ringAt(world: World, flight: string, index: number, course = 0): Ring {
   const entrance = world.gate(0);
   if (flight !== 'orient' && flight !== 'race') return patrolRing(entrance[1], index);
-  const rings = flight === 'race' ? RACE : ORIENTATION_FLIGHT;
+  const rings = flight === 'race' ? (RACES[course] ?? RACES[0]!) : ORIENTATION_FLIGHT;
   const [sideways, up, forward, radius] = rings[Math.min(index, rings.length - 1)]!;
   const x = entrance[0] + sideways;
   const z = entrance[2] + forward;

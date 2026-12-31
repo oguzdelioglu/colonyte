@@ -1,16 +1,32 @@
 import { JOBS, LIFE_DAYS } from '../../shared/constants.ts';
+import type { Results } from '../../shared/records.ts';
 import type { Entity } from '../entity.ts';
+
+const countOf = ({ stat }: Entity, name: string) => +(stat[name] ?? 0).toFixed(0);
+const ageOf = ({ age }: Entity) => +age.toFixed(1);
+
+/** What this life has reached, for the comparison with the records of the player. */
+export function resultsOf(entity: Entity): Results {
+  return {
+    age: ageOf(entity),
+    duty: countOf(entity, 'duty'),
+    flowers: countOf(entity, 'flowers'),
+    feed: countOf(entity, 'feed'),
+    prey: countOf(entity, 'prey'),
+    hunt: countOf(entity, 'hunt'),
+  };
+}
 
 /** The card that sums up a life. */
 export function makeLifeCard(entity: Entity, killer: Entity | null, generation: number) {
-  const statistic = (name: string) => +(entity.stat[name] ?? 0).toFixed(0);
+  const statistic = (name: string) => countOf(entity, name);
   const mainJob = JOBS.reduce((best, job) => (entity.xp[job] > entity.xp[best] ? job : best));
   return {
     name: entity.name,
     kind: entity.kind,
     cause: entity.cause || 'age',
     by: killer?.name ?? '',
-    age: +entity.age.toFixed(1),
+    age: ageOf(entity),
     full: entity.age >= LIFE_DAYS,
     gen: generation,
     job: mainJob,

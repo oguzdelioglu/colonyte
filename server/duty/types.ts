@@ -20,6 +20,8 @@ export interface Duty {
   at?: At;
   /** number of the zone, in the order of ZONE_KEYS */
   zone?: number;
+  /** number of the course of a race */
+  course?: number;
   /** species already tasted, or bees already groomed */
   seen?: number[];
   /** urgent duty: id of the target */

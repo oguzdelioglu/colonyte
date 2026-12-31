@@ -54,6 +54,40 @@ export const causes = {
   age: 'Died of old age, work done',
 };
 
+/** Comparison of a life with the best results of all lives before. */
+export const records = {
+  age: {
+    one: '{n} day',
+    other: '{n} days',
+  },
+  duty: {
+    one: '{n} task',
+    other: '{n} tasks',
+  },
+  flowers: {
+    one: '{n} flower',
+    other: '{n} flowers',
+  },
+  feed: {
+    one: '{n} larva',
+    other: '{n} larvae',
+  },
+  prey: {
+    one: '{n} catch',
+    other: '{n} catches',
+  },
+  hunt: {
+    one: '{n} hunter',
+    other: '{n} hunters',
+  },
+  first: 'First record: {result}',
+  broken: 'New record: {result}',
+  before: '(before: {best})',
+  equal: 'Record matched: {result}',
+  missed: '{difference} short of your record',
+  best: '(record: {best})',
+};
+
 /** The card shown when a life ends. */
 export const lifeCard = {
   title: 'Life Card',

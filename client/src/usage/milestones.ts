@@ -22,9 +22,27 @@ export function watchMilestones(net: Net, session: Session) {
   net.listen('death', ({ card }) =>
     countMilestone('life_end', { side: sideOf(card.kind), cause: card.cause, age_days: Math.floor(card.age) }),
   );
+  watchNextLives(net);
   if (!isCounted()) return;
   watchErrors();
   if (!load('flown')) watchFirstFlight(net, session);
+}
+
+/** How many players go on after a life, and how fast. */
+function watchNextLives(net: Net) {
+  let endedAt = 0;
+  net.listen('death', () => {
+    endedAt = performance.now();
+  });
+  net.listen('welcome', ({ kind, lives }) => {
+    if (!endedAt) return;
+    countMilestone('next_life', {
+      side: sideOf(kind),
+      lives,
+      seconds: Math.round((performance.now() - endedAt) / 1000),
+    });
+    endedAt = 0;
+  });
 }
 
 function watchFirstFlight(net: Net, session: Session) {

@@ -1,6 +1,7 @@
 // Chooses the next duty: the lessons first, then short and varied work that suits the age and what the colony needs.
 import { Cell } from '../../shared/comb.ts';
 import { JOBS, type Job, jobForAge } from '../../shared/constants.ts';
+import { RACE_COURSES } from '../../shared/rings.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { Zone } from '../zones.ts';
@@ -16,6 +17,7 @@ import {
   PLAIN,
 } from './lessons.ts';
 import { aim, placeOfZone } from './places.ts';
+import { tellRecord } from './race.ts';
 import type { Duty } from './types.ts';
 
 /** How many of the last duties are remembered, so that they do not repeat. */
@@ -55,6 +57,7 @@ export function send(game: Game, entity: Entity) {
   const { duty } = entity;
   if (!duty) return;
   aim(game, duty, entity);
+  tellRecord(entity, duty);
   entity.client?.event({
     t: 'duty',
     k: duty.k,
@@ -64,6 +67,7 @@ export function send(game: Game, entity: Entity) {
     step: duty.step,
     at: duty.at?.map((value) => Math.round(value * 10) / 10),
     zone: duty.zone,
+    course: duty.course,
     seen: duty.seen,
     who: duty.who,
     ttl: duty.ttl === undefined ? undefined : Math.round(duty.ttl),
@@ -103,6 +107,7 @@ export function makeDuty(game: Game, entity: Entity, name: string, goal: number,
     duty.zone = chooseVisit(game, entity);
     entity.lastZone = duty.zone;
   }
+  if (name === 'race') duty.course = game.rng.int(RACE_COURSES);
   duty.risk = riskOf(name, duty.zone);
   return duty;
 }

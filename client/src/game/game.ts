@@ -21,6 +21,7 @@ import { measureFrames } from './benchmark.ts';
 import { ChaseCam } from './camera.ts';
 import { contactShadows } from './contact-shadows.ts';
 import { Friends, type Question } from './friends.ts';
+import { Ghost } from './ghost.ts';
 import { Glades } from './glades.ts';
 import { Guide } from './guide.ts';
 import { Hatching } from './hatching.ts';
@@ -88,6 +89,7 @@ export class GameClient {
   readonly impacts: Impacts;
   readonly own: OwnBody;
   readonly hatching: Hatching;
+  readonly ghost: Ghost;
   readonly wrestle = new Wrestle();
   /** Moves the player with the hornet it clings to or that holds it. */
   private readonly ride = new Ride();
@@ -155,6 +157,7 @@ export class GameClient {
     this.impacts = new Impacts(this);
     this.own = new OwnBody(this);
     this.hatching = new Hatching(world);
+    this.ghost = new Ghost(this);
     this.signs = new Signs(this);
     const walkers = AMBIENT_WALKERS[q.name] ?? FEW_AMBIENT_WALKERS;
     this.ambient = new Ambient(crew, world, walkers, Math.round(walkers / 4));
@@ -361,6 +364,7 @@ export class GameClient {
       this.ride.settle(player, self, others.carrier);
       this.own.add(self, player, this.motion, inside, dt);
     }
+    this.ghost.update(dt);
     this.hatching.addOthers(others.all());
     scene.comb.openCells = this.hatching.openCells;
     others.addAnimals(dt);

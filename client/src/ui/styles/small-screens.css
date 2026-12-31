@@ -6,7 +6,7 @@
 
 /* Windows that are higher than wide */
 @media (max-aspect-ratio: 1 / 1) {
-  #hud.isdown :is(.duty, .compass, .cells, .life, .colony) {
+  #hud.isdown :is(.duty, .compass, .haul, .cells, .life, .colony) {
     visibility: hidden;
   }
   .down {

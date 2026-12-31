@@ -13,6 +13,8 @@ interface Milestones {
   /** The game has loaded and the player can start. */
   game_ready: { load_seconds: number; quality: string };
   join_game: { side: Side };
+  /** The player has begun another life after the life card. lives: how many have ended. */
+  next_life: { side: Side; lives: number; seconds: number };
   first_flight: { side: Side };
   duty_done: { duty: string };
   life_end: { side: Side; cause: string; age_days: number };

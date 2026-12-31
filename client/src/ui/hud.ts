@@ -19,6 +19,7 @@ import { introduceEnemies } from './hud/enemy-introductions.ts';
 import { EvadeWarning } from './hud/evade-warning.ts';
 import { EventStrip } from './hud/event-strip.ts';
 import { Gauges } from './hud/gauges.ts';
+import { HaulChip } from './hud/haul-chip.ts';
 import { KeyHints } from './hud/key-hints.ts';
 import { NameTags } from './hud/name-tags.ts';
 import { PartyPanel } from './hud/party-panel.ts';
@@ -103,6 +104,7 @@ export class Hud {
   private readonly compass: Compass;
   private readonly map: WorldMap;
   private readonly eventStrip: EventStrip;
+  private readonly haulChip = new HaulChip();
   private readonly zoneTitle: ZoneTitle;
   private readonly colonyInfo: ColonyInfo;
   private readonly partyPanel: PartyPanel;
@@ -176,6 +178,7 @@ export class Hud {
       eventStrip: this.eventStrip,
       foeMarks: this.foeMarks,
       gauges: this.gauges,
+      haulChip: this.haulChip,
       sprayWarning: this.sprayWarning,
       taskCard: this.taskCard,
       tips: this.tips,
@@ -270,6 +273,7 @@ export class Hud {
     for (const element of [this.workPrompt.root, this.evadeWarning.root, this.zoneTitle.root])
       setVisible(element, false);
     this.eventStrip.rebuild();
+    this.haulChip.rebuild();
     this.keyHints.reset();
     this.partyPanel.rebuild();
     this.scoreboard.rebuild();
@@ -278,13 +282,14 @@ export class Hud {
 
   /** On touch screens these groups are laid out beside and below each other, so that nothing covers anything else. */
   private createGroups(): HTMLElement {
-    const { gauges, colonyInfo, map, eventStrip, choice, fest, zoneTitle, toasts, tips, statusScreens } = this;
+    const { gauges, colonyInfo, map, eventStrip, haulChip, choice, fest, zoneTitle, toasts, tips, statusScreens } =
+      this;
     gauges.life.append(colonyInfo.clock);
     const group = (name: string, ...parts: Node[]) => createElement('div', name, {}, ...parts);
     return group(
       'hud-top',
       group('hud-own', this.taskCard.root, group('hud-body', gauges.cells, gauges.life), this.partyPanel.root),
-      group('hud-extra', eventStrip.root, choice.root),
+      group('hud-extra', eventStrip.root, haulChip.root, choice.root),
       group('hud-side', map.small),
       group(
         'hud-news',
@@ -461,6 +466,7 @@ export class Hud {
       [this.zoneTitle.root],
       [this.map.small],
       [this.gauges.cells, this.gauges.life],
+      [this.haulChip.root],
       [this.partyPanel.root],
       ...this.statusScreens.roots.map((root) => [root]),
       [...this.fest.root.children],

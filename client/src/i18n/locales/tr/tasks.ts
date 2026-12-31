@@ -172,7 +172,7 @@ export const tasks: Messages['tasks'] = {
     },
     race: {
       title: 'Halka yarışı',
-      text: 'Altı halkayı 28 saniyede geç.',
+      text: 'Altı halkayı 28 saniyede geç, kendi rekorunu kır.',
     },
     dew: {
       title: 'Çam balı',

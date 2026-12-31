@@ -1,10 +1,42 @@
 /* What the player chose in the settings: gauge size, colors for color blindness, calm motion. */
 
-#hud :is(.duty, .cells, .life, .colony, .prompt, .chips, .choice, .evt, .tip, .toasts, .compass, .ground, .minimap) {
+#hud
+  :is(
+    .duty,
+    .cells,
+    .life,
+    .colony,
+    .prompt,
+    .chips,
+    .choice,
+    .evt,
+    .haul,
+    .tip,
+    .toasts,
+    .compass,
+    .ground,
+    .minimap
+  ) {
   zoom: var(--hz, 1);
 }
 @media (max-aspect-ratio: 1 / 1) {
-  #hud :is(.duty, .cells, .life, .colony, .prompt, .chips, .choice, .evt, .tip, .toasts, .compass, .ground, .minimap) {
+  #hud
+    :is(
+      .duty,
+      .cells,
+      .life,
+      .colony,
+      .prompt,
+      .chips,
+      .choice,
+      .evt,
+      .haul,
+      .tip,
+      .toasts,
+      .compass,
+      .ground,
+      .minimap
+    ) {
     zoom: min(var(--hz, 1), 1.08);
   }
 }

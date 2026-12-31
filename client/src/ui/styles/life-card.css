@@ -65,6 +65,47 @@
   width: 100%;
 }
 
+/* The comparison with the records of the player */
+.records {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14.5px;
+  line-height: 1.3;
+  color: var(--soft);
+}
+.records li {
+  position: relative;
+  padding: 8px 14px 8px 40px;
+  background: rgb(143 211 238 / 0.12);
+  border-radius: 9px;
+}
+.records .iw {
+  position: absolute;
+  left: 13px;
+  top: 8px;
+  color: var(--water);
+}
+.records .ic {
+  width: 18px;
+  height: 18px;
+}
+.records b {
+  font-weight: 600;
+  color: var(--cream);
+}
+.records .new {
+  background: rgb(120 72 8 / 0.5);
+}
+.records .new :is(.iw, b) {
+  color: var(--pollen);
+}
+.finale .go kbd {
+  margin-left: 0.7em;
+}
+
 /* Traits */
 .traits {
   display: grid;
@@ -195,6 +236,25 @@
   }
   .touch .finale h2 {
     font-size: 20px;
+  }
+  .touch .records {
+    gap: 4px;
+    font-size: 13px;
+  }
+  .touch .records li {
+    padding: 4px 10px 4px 32px;
+  }
+  .touch .records .iw {
+    left: 9px;
+    top: 4px;
+  }
+  .touch .records .ic {
+    width: 15px;
+    height: 15px;
+  }
+  /* the line with a record says the most */
+  .touch .records li:nth-child(n + 3) {
+    display: none;
   }
   .touch .finale p {
     font-size: 13.5px;

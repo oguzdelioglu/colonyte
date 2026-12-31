@@ -16,6 +16,7 @@ import {
   WORLD_HALF,
   YEAR_S,
 } from '../../../../shared/constants.ts';
+import { HAUL_FROM, HAUL_FULL } from '../../../../shared/haul.ts';
 import { HORNET_PLACES, MAX_PLAYERS } from '../../../../shared/places.ts';
 import { MIN_POINTS, POINTS_PER_XP, TITLE_POINTS } from '../../../../shared/ranking.ts';
 import { REST } from '../../../../shared/rules.ts';
@@ -205,7 +206,8 @@ function theMeadow(text: Text): Chapter {
       {
         id: 'flowers',
         title: g('sections.flowers'),
-        body: paragraphs(g('flowers.intro')) + bloomCalendar(text),
+        body:
+          paragraphs(g('flowers.intro'), g('flowers.haul', { from: HAUL_FROM, full: HAUL_FULL })) + bloomCalendar(text),
       },
       {
         id: 'seasons',

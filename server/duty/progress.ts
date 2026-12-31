@@ -8,6 +8,7 @@ import { TOUGH_PREY } from './catalog.ts';
 import { finish } from './completion.ts';
 import { possible } from './conditions.ts';
 import { isAdvancedBy, lessonIndex, lessonsAfter, lessonsOf, makeLesson } from './lessons.ts';
+import { passRing, recordFlight } from './race.ts';
 import { type Duty, isComplete, stepsDone } from './types.ts';
 
 /** Seconds a race lasts after its first ring. */
@@ -132,9 +133,14 @@ export function reach(game: Game, entity: Entity) {
     return;
   }
   if (!RING_AND_ZONE_DUTIES.includes(duty.k)) return;
+  const isRace = duty.k === 'race';
+  if (isRace) recordFlight(game, entity, duty);
   const [x, y, z, radius] = duty.at;
   if (entity.distanceSquaredTo({ x, y, z }) >= radius * radius) return;
-  if (duty.k === 'race' && duty.n < 1) duty.ttl = RACE_S;
+  if (isRace) {
+    if (duty.n < 1) duty.ttl = RACE_S;
+    passRing(game, entity, duty, stepsDone(duty));
+  }
   game.count(entity, duty.k, 1);
 }
 

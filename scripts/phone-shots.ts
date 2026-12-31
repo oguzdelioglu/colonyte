@@ -6,6 +6,9 @@
 import { mkdirSync } from 'node:fs';
 import type { Page } from 'playwright-core';
 import { WebSocket } from 'ws';
+import { GHOST_RATE, PathRecorder } from '../shared/ghost.ts';
+import { RINGS, ringAt } from '../shared/rings.ts';
+import { World } from '../shared/world.ts';
 import { collectErrors, launch } from './browser.ts';
 import { offsetFor, stage } from './stage.ts';
 import { exitAfter } from './timeout.ts';
@@ -75,6 +78,25 @@ const FRIENDS = [
   { key: 'e', name: 'Marigold', is: 'asked', id: 8, kind: 0 },
   { key: 'f', name: 'Nettle', is: 'blocked', id: 0, kind: 0 },
 ];
+
+/** Seconds between two rings for the best flight in the pictures. */
+const GHOST_LAP_SECONDS = 1.7;
+
+/** A flight in straight lines through the first course of the race. */
+function straightRace() {
+  const world = new World();
+  const rings = Array.from({ length: RINGS.race! }, (_, index) => ringAt(world, 'race', index));
+  const recorder = new PathRecorder();
+  const steps = Math.round(GHOST_LAP_SECONDS * GHOST_RATE);
+  for (const [index, [x, y, z]] of rings.entries()) {
+    const [nextX, nextY, nextZ] = rings[index + 1] ?? [x, y, z];
+    for (let step = 0; step < steps; step++) {
+      const share = step / steps;
+      recorder.add(x + (nextX - x) * share, y + (nextY - y) * share, z + (nextZ - z) * share);
+    }
+  }
+  return { rings, path: recorder.packed };
+}
 
 type Actions = ReturnType<typeof actionsOf>;
 interface Screen {
@@ -174,6 +196,32 @@ const SCREENS: Record<string, Screen> = {
     },
     wait: 700,
     close: ({ choose }) => choose(),
+  },
+  // The bonus for different flowers, and the own best flight at the start of a race.
+  bonus: {
+    part: 'game',
+    open: async ({ dev, emit, fly }) => {
+      await fly(300, 100, 30);
+      await dev({ set: { ...FIT, nectar: 0.7, pollen: 0.5 } });
+      await emit('haul', { n: 7, pts: 29 });
+    },
+    wait: 1500,
+    close: ({ emit }) => emit('haul', { n: 0, pts: 0 }),
+  },
+  race: {
+    part: 'game',
+    open: async ({ dev, emit, evaluate, until }) => {
+      const { rings, path } = straightRace();
+      const [x, y, z] = rings[0]!;
+      await dev({ duty: 'race', set: FIT });
+      await dev({ tp: [x + 4, y + 2, z - 34] });
+      await until(`Math.abs(game.self.z-(${z - 34}))<20`);
+      await evaluate('game.input.yaw=Math.PI');
+      await emit('ghost', { ms: 9840, path });
+      await emit('duty', { k: 'race', n: 0, goal: 6, job: 'forager', step: 99, at: rings[0], course: 0, risk: 1 });
+      await emit('split', { d: -420 });
+    },
+    wait: 900,
   },
   event: { part: 'game', open: ({ dev }) => dev({ event: 'flow' }), wait: 5200 },
   // Everything at once: a colony event, a new ability, a new task and a message.
@@ -320,7 +368,23 @@ const SCREENS: Record<string, Screen> = {
     },
     wait: 2200,
   },
-  card: { part: 'game', open: ({ dev }) => dev({ kill: 'hornet' }), wait: 7000 },
+  card: {
+    part: 'game',
+    open: ({ dev }) => dev({ set: { stat: { duty: 9, flowers: 34, feed: 6 } }, kill: 'hornet' }),
+    wait: 5500,
+  },
+  // The end of the next life, which has records to beat.
+  records: {
+    part: 'game',
+    open: async ({ dev, hasMouse, page, press, until }) => {
+      if (hasMouse) await page.keyboard.press('Enter');
+      else await press('.finale .go');
+      await until('game.joined&&game.self?.hp>0');
+      await page.waitForTimeout(900);
+      await dev({ set: { stat: { duty: 7, flowers: 51, feed: 1 } }, kill: 'age' });
+    },
+    wait: 5500,
+  },
 };
 
 /** Lets players without a page earn experience, so that the ranking has rows. */

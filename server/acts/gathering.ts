@@ -4,6 +4,7 @@ import { REST, SIP } from '../../shared/rules.ts';
 import { unique } from '../duty.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
+import { extendHaul } from './haul.ts';
 import type { WorkStep } from './work-step.ts';
 
 /** Less than this counts as nothing. */
@@ -72,6 +73,7 @@ function visitFlower(game: Game, entity: Entity, flowerId: number) {
   entity.lastFlower = flowerId;
   const { zone, species } = game.world.flowers[flowerId]!;
   game.count(entity, 'flowers', 1);
+  extendHaul(entity, flowerId);
   if (entity.duty?.k === 'field' && zone === entity.duty.zone) unique(game, entity, 'field', flowerId);
   unique(game, entity, 'taste', species);
 }

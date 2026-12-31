@@ -8,7 +8,7 @@ export { firstDuty, force, nextDuty, send } from './duty/assign.ts';
 export { riskOf } from './duty/catalog.ts';
 export { STREAK, skip } from './duty/completion.ts';
 export { possible } from './duty/conditions.ts';
-export { adopt, HORNET_STEP, PLAIN } from './duty/lessons.ts';
+export { adopt, HORNET_STEP, hasFinishedLessons, PLAIN } from './duty/lessons.ts';
 export { OFFER_S, offer, take } from './duty/offers.ts';
 export { progress, RACE_S, reach, unique } from './duty/progress.ts';
 export { review } from './duty/review.ts';

@@ -1,11 +1,14 @@
 // Being wounded, rescue and death.
 import { Act, Mode } from '../../shared/actions.ts';
 import { DOWN_BOT_S, DOWN_S, JOBS, Kind } from '../../shared/constants.ts';
+import { compareWithRecords, raiseRecords } from '../../shared/records.ts';
 import { WILD } from '../../shared/wild.ts';
+import { loseHaul } from '../acts/haul.ts';
 import { endGrapple } from '../combat/grapple.ts';
 import { call } from '../duty.ts';
 import type { Entity, Owner } from '../entity.ts';
 import type { Game } from '../game.ts';
+import { resultsOf } from './life-card.ts';
 
 /** Players within this distance hear a call for help, in cm. */
 const CALL_DISTANCE = 500;
@@ -32,6 +35,7 @@ export function fall(game: Game, entity: Entity, by: Entity | null) {
   entity.streak = 0;
   entity.offers = [];
   entity.cargo = 0;
+  loseHaul(entity);
   game.combat.drop(entity, true);
   letGo(game, entity);
   if (!entity.isBee || entity.cause === 'age') {
@@ -167,7 +171,10 @@ function rewardHunters(game: Game, animal: Entity, by: Entity | null) {
 /** Closes the life of a player: the card, the inheritance and the profile. */
 function endLife(game: Game, entity: Entity, { token, profile }: Owner, by: Entity | null) {
   const { meta } = profile;
-  const card = game.card(entity, by);
+  const results = resultsOf(entity);
+  const records = { ...meta.records, age: meta.best };
+  const card = { ...game.card(entity, by), rec: compareWithRecords(entity.kind, results, records) };
+  meta.records = raiseRecords(records, results);
   meta.lives++;
   meta.best = Math.max(meta.best, entity.age);
   meta.heir = Object.fromEntries(JOBS.map((job) => [job, Math.round(entity.xp[job] * INHERITED_SHARE * 10) / 10]));

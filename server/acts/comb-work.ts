@@ -2,6 +2,7 @@
 import { Cell } from '../../shared/comb.ts';
 import { WORK } from '../../shared/rules.ts';
 import { send } from '../duty.ts';
+import { payHaul } from './haul.ts';
 import { BASKET_LV, CROP_LV } from './hints.ts';
 import type { WorkStep } from './work-step.ts';
 
@@ -104,6 +105,7 @@ export function storeNectar(step: WorkStep) {
     if (entity.nectar < MIN_NECTAR) entity.nectar = 0;
     game.gain(entity, 'forager', stored * 0.1);
     game.count(entity, 'nectar', stored);
+    if (!entity.nectar) payHaul(game, entity);
     if (!stored || colony.level(target) >= FULL_LEVEL || !entity.nectar) step.reselect();
   }
   entity.workProgress = colony.level(target) / FULL_LEVEL;
@@ -120,6 +122,7 @@ export function storePollen(step: WorkStep) {
     if (entity.pollen < MIN_POLLEN) entity.pollen = 0;
     game.gain(entity, 'forager', stored * 0.12);
     game.count(entity, 'pollen', stored);
+    if (!entity.pollen) payHaul(game, entity);
     if (!stored || colony.level(target) >= FULL_LEVEL || !entity.pollen) step.reselect();
   }
   entity.workProgress = colony.level(target) / FULL_LEVEL;

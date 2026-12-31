@@ -197,6 +197,7 @@ export const en = {
     flower: 'Flower',
     intro:
       'Every flower has its season. An empty one refills within minutes. {vision} switches on bee vision: full flowers glow with ultraviolet guides.',
+    haul: 'From {from} different flowers on, a flight earns a bonus, and it grows faster with every new one, up to {full} flowers. It is paid when your load is stored in the hive. If you are knocked down on the way, you lose the bonus and half of the load. The lessons at the beginning are free of this.',
   },
   seasons: {
     length:
@@ -238,7 +239,7 @@ export const en = {
     nectar: 'Sunflowers, ivy and lavender hold the most.',
     pollen: 'Poppies and sunflowers carry the most.',
     trip: 'A full crop or full baskets complete the load.',
-    race: 'The clock starts at the first ring.',
+    race: 'The clock starts at the first ring. There are three courses, and your best flight on each comes along as a see-through bee. Beat it for extra skill.',
     dew: 'Found on pine trunks, even when flowers are scarce.',
     dance: 'You must have found a good patch first.',
     water: 'The bird bath is in the human garden.',
@@ -303,8 +304,9 @@ export const en = {
   death: {
     down: 'At zero health you stay down for {n} seconds. Another bee can revive you in 4 seconds by holding {use}, or carry you home with {guard}.',
     call: 'While down, call for help with {wheel}.',
-    end: 'If nobody comes, that life ends and you get a Life Card you can save as an image.',
-    reborn: 'You are born again from a new egg. A quarter of your skill and one ability of your choice carry over.',
+    end: 'If nobody comes, that life ends and you get a Life Card you can save as an image. Beside it you see which of your records you broke, or how much was missing.',
+    reborn:
+      'You are born again from a new egg. A quarter of your skill and one ability of your choice carry over. Whoever knows the game starts at the entrance, ready to fly; in bad weather, on the comb.',
     disconnect: 'If you disconnect outside, your bee flies home by itself for 60 seconds.',
   },
   hornet: {

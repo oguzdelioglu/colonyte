@@ -20,6 +20,15 @@ export interface ServerMessages {
   done: DoneMessage;
   /** Too slow for a race. */
   late: object;
+  ghost: object;
+  /** Difference to the best flight at a ring, in ms. */
+  split: { d: number };
+  /** A race is finished. best: the best time before, or 0. */
+  raced: { ms: number; best: number };
+  /** Bonus of this flight. n: different flowers, pts: points. */
+  haul: { n: number; pts: number };
+  haulpaid: { n: number; pts: number };
+  haullost: { n: number; pts: number };
   calm: object;
   /** A timed press. q: grade, n: good ones in a row. */
   work: { q: number; n: number };

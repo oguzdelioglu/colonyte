@@ -4,6 +4,7 @@ import { ZONE_KEYS } from '../../../../shared/world.ts';
 import { clamp } from '../../engine/math.ts';
 import type { Duty, Step } from '../../game/guide.ts';
 import {
+  amount,
   distance,
   jobName,
   lessonProgress,
@@ -253,8 +254,16 @@ export class TaskCard {
     const { streak } = this.context.game;
     const news = `<span class="nw">${t('play.newTask')}</span>`;
     const series = streak > 1 ? `<span>${t('play.streak', { n: streak })}</span>` : '';
-    setMarkup(heading, `${news}${risk > 1 ? pips(risk) : ''}${series}`);
-    setVisible(heading, risk > 1 || streak > 1 || usesPhone());
+    const best = duty.k === 'race' ? this.bestTimeText() : '';
+    setMarkup(heading, `${news}${risk > 1 ? pips(risk) : ''}${best}${series}`);
+    setVisible(heading, risk > 1 || streak > 1 || !!best || usesPhone());
+  }
+
+  private bestTimeText(): string {
+    const { best } = this.context.game.ghost;
+    if (!best) return '';
+    const time = t('actions.seconds', { n: amount(best / 1000, 2) });
+    return `<span>${t('play.raceBest', { time })}</span>`;
   }
 
   private announce(duty: Duty, task: TitledText) {

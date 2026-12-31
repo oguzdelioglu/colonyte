@@ -198,6 +198,7 @@ export const tr: GuideMessages = {
     flower: 'Çiçek',
     intro:
       'Her çiçek kendi mevsiminde açar. Boşalan çiçek birkaç dakikada yeniden dolar. {vision} arı görüşünü açar: dolu çiçeklerin morötesi izleri parlar.',
+    haul: 'Bir uçuşta {from} farklı çiçekten sonra prim başlar ve {full} çiçeğe kadar her yeni çiçekte daha hızlı büyür. Yükünü kovana bırakınca ödenir. Yolda yere düşersen primi ve yükünün yarısını kaybedersin. Baştaki derslerde bu kural geçmez.',
   },
   seasons: {
     length:
@@ -239,7 +240,7 @@ export const tr: GuideMessages = {
     nectar: 'En çok nektar ayçiçeğinde, sarmaşıkta ve lavantada.',
     pollen: 'En çok polen gelincikte ve ayçiçeğinde.',
     trip: 'Kursağın ya da sepetlerin dolunca yük tamamdır.',
-    race: 'İlk halkayı geçince süre başlar.',
+    race: 'İlk halkayı geçince süre başlar. Üç parkur var; her birindeki en iyi uçuşun yarı saydam bir arı olarak yanında uçar. Onu geçersen fazladan ustalık kazanırsın.',
     dew: 'Çam gövdesine konulur, çiçek açmasa da bulunur.',
     dance: 'Önce verimli bir çiçek yeri bulmuş olmalısın.',
     water: 'Kuş banyosu insan bahçesindedir.',
@@ -305,8 +306,9 @@ export const tr: GuideMessages = {
   death: {
     down: 'Canın bitince {n} saniye yaralı kalırsın. Başka bir arı yanında {use} basılı tutup seni 4 saniyede kaldırır ya da {guard} ile taşıyıp kovana götürür.',
     call: 'Yaralıyken {wheel} ile yardım çağırabilirsin.',
-    end: 'Kurtulmazsan ömrün biter ve Yaşam Kartın çıkar. Kartı görsel olarak kaydedebilirsin.',
-    reborn: 'Yeni yumurtadan doğarsın. Ustalığının dörtte biri ve seçtiğin bir yetenek yavruna geçer.',
+    end: 'Kurtulmazsan ömrün biter ve Yaşam Kartın çıkar. Kartı görsel olarak kaydedebilirsin. Yanında hangi rekorunu kırdığın ya da rekoruna ne kaldığı yazar.',
+    reborn:
+      'Yeni yumurtadan doğarsın. Ustalığının dörtte biri ve seçtiğin bir yetenek yavruna geçer. Oyunu bilen arı girişte, uçmaya hazır başlar; hava kötüyse petekte.',
     disconnect: 'Bağlantın dışarıda koparsa arın 60 saniye boyunca kendisi eve döner.',
   },
   hornet: {

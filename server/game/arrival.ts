@@ -4,8 +4,9 @@ import { JOBS, Kind } from '../../shared/constants.ts';
 import { PROTOCOL } from '../../shared/protocol.ts';
 import { clamp } from '../../shared/rng.ts';
 import { Surface } from '../../shared/world.ts';
+import { tellHaul } from '../acts/haul.ts';
 import type { Client } from '../client.ts';
-import { firstDuty, nextDuty, send } from '../duty.ts';
+import { firstDuty, hasFinishedLessons, nextDuty, send } from '../duty.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { plainAddress, type Refusal } from '../guard.ts';
@@ -14,7 +15,7 @@ import { cleanName } from '../names.ts';
 import { propose } from '../perks.ts';
 import { hashOf, type Profile } from '../persist.ts';
 import { awayLimit, noteActivity } from './attendance.ts';
-import { beBorn } from './birth.ts';
+import { beBorn, beBornAgain } from './birth.ts';
 import { park } from './departure.ts';
 import type { ClientMessage } from './messages.ts';
 import { placeInNest, placeOnComb } from './placement.ts';
@@ -214,6 +215,10 @@ function beginLife(game: Game, entity: Entity, { meta }: Profile, friendCode: st
   if (entity.isHornet) {
     entity.age = 0.2;
     placeInNest(game, entity);
+  } else if (hasFinishedLessons(entity) && !friendCode) {
+    beBornAgain(game, entity);
+    nextDuty(game, entity);
+    return;
   } else beBorn(game, entity, friendCode);
   firstDuty(game, entity);
 }
@@ -242,7 +247,9 @@ function sendWelcome(game: Game, client: Client, entity: Entity, token: string, 
   client.raw({ t: 'col', ...game.summary() });
   client.bin(game.flora.all());
   client.bin(game.colony.all());
+  entity.toldRace = null;
   if (entity.duty) send(game, entity);
+  tellHaul(entity);
   entity.sendSummary();
   propose(game, entity);
   const event = entity.isBee ? game.events.state() : null;

@@ -2,7 +2,7 @@
 import { HINT_NAMES } from '../../../shared/actions.ts';
 import { ZONE_KEYS } from '../../../shared/world.ts';
 import { load, save } from '../ui/store.ts';
-import { findMessage, formatMessage, formatNumber, formatPercent } from './format.ts';
+import { findMessage, formatMessage, formatNumber, formatPercent, formatShortNumber } from './format.ts';
 import { isLanguage, LANGUAGES, type Language, matchLanguage } from './languages.ts';
 import type { Message, MessageKey, Messages, MessageValues } from './types.ts';
 
@@ -107,6 +107,8 @@ export function eventText(event: string, zone = ANYWHERE): TitledText {
 // ---- numbers and units ----
 
 export const amount = (value: number, decimals = 0) => formatNumber(languageInfo(), value, decimals);
+/** With at most this many decimals: 4, 4.2. */
+export const shortAmount = (value: number, decimals = 0) => formatShortNumber(languageInfo(), value, decimals);
 export const percent = (share: number) => formatPercent(languageInfo(), share);
 
 /** Kilograms in a number of cell levels. */

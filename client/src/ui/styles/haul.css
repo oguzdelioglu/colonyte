@@ -1,0 +1,43 @@
+/* The bonus of a flight for different flowers, above the comb cells. */
+
+.haul {
+  position: absolute;
+  left: var(--sl);
+  bottom: calc(var(--sb) + 150px);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px 5px 9px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--soft);
+  background: var(--ink-a);
+  border-radius: 8px;
+}
+.haul .ic {
+  width: 18px;
+  height: 18px;
+}
+.haul span:empty {
+  display: none;
+}
+.haul.paid {
+  color: var(--cream);
+  background: rgb(116 74 8 / 0.82);
+}
+.haul.paid :is(.ic, span) {
+  color: var(--pollen);
+}
+.haul.on {
+  animation: tick 0.4s ease-out;
+}
+.phone .haul {
+  gap: 5px;
+  padding: 4px 10px 4px 7px;
+  font-size: 12.5px;
+}
+.phone .haul .ic {
+  width: 15px;
+  height: 15px;
+}

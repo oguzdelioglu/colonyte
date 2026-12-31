@@ -8,7 +8,9 @@ import type { Ban } from '../shared/admin.ts';
 import { Kind } from '../shared/constants.ts';
 import type { Inviters } from '../shared/friends.ts';
 import type { Period, Standing } from '../shared/ranking.ts';
+import type { Results } from '../shared/records.ts';
 import { Accounts } from './accounts.ts';
+import type { RaceRecord } from './duty/race.ts';
 import type { SavedLife } from './entity.ts';
 import type { StoredFriend } from './game/friends.ts';
 import { pointsOf, type Tallies, talliesOf, tallyFromLives } from './ranking.ts';
@@ -70,6 +72,10 @@ interface ProfileMeta {
   lives: number;
   /** the greatest age reached, in bee days */
   best: number;
+  /** the best results of all finished lives */
+  records?: Results;
+  /** the best flight through each course of the race, by its number */
+  races?: Record<number, RaceRecord>;
   /** mastery that passes on to the next life */
   heir: Record<string, number> | null;
   /** perks of the last life, one of which can pass on */

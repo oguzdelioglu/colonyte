@@ -52,7 +52,7 @@ export interface AppOptions {
 const COVER_SECONDS = 0.45;
 /** Life cards wait this long: a missed one, one after the death, and one after the death in a scripted game. */
 const MISSED_CARD_DELAY_MS = 700;
-const CARD_DELAY_MS = 3600;
+const CARD_DELAY_MS = 2600;
 const MANUAL_CARD_DELAY_MS = 300;
 /** A wounded bee can be helped within this distance. */
 const HELP_RANGE = 5;

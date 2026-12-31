@@ -346,8 +346,8 @@ export class Guide {
     const gate = world.gate(6);
     const current = Math.floor(duty.n + 1e-6);
     for (let i = current; i < count && rings.length < VISIBLE_RINGS; i++) {
-      const [x, y, z, radius] = i === current ? duty.at : ringAt(world, duty.k, i);
-      const previous = i > 0 ? ringAt(world, duty.k, i - 1) : gate;
+      const [x, y, z, radius] = i === current ? duty.at : ringAt(world, duty.k, i, duty.course);
+      const previous = i > 0 ? ringAt(world, duty.k, i - 1, duty.course) : gate;
       const dx = x - previous[0];
       const dy = (y - previous[1]) * 0.4;
       const dz = z - previous[2];

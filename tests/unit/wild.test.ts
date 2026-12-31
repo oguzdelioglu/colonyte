@@ -226,7 +226,7 @@ test('the tasks waste, ring race, field round and expedition can be done from st
   const { game, player, entity } = startAdult();
   const { world } = game;
   const flyThroughRing = (index: number, seconds: number) => {
-    const [x, y, z] = ringAt(world, 'race', index);
+    const [x, y, z] = ringAt(world, 'race', index, entity.duty!.course);
     placeInAir(entity, x, y, z);
     advance(game, seconds, [player]);
   };

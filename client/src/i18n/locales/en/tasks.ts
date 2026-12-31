@@ -171,7 +171,7 @@ export const tasks = {
     },
     race: {
       title: 'Ring race',
-      text: 'Clear six rings in 28 seconds.',
+      text: 'Clear six rings in 28 seconds and beat your own best flight.',
     },
     dew: {
       title: 'Pine honeydew',

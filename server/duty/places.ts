@@ -77,7 +77,7 @@ export function aim(game: Game, duty: Duty, entity: Entity) {
     case 'race':
     case 'orient':
     case 'patrol':
-      duty.at = ringAt(world, duty.k, stepsDone(duty));
+      duty.at = ringAt(world, duty.k, stepsDone(duty), duty.course);
       return;
     case 'visit':
       duty.at = placeOfZone(game, duty.zone ?? 0);

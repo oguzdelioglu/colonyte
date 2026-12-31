@@ -4,9 +4,10 @@ import { Cell, CORE_ROW, cellColumn, cellRow, cellSide } from '../../shared/comb
 import { JOBS } from '../../shared/constants.ts';
 import { clamp } from '../../shared/rng.ts';
 import { CELLS_PER_SIDE, COMB } from '../../shared/world.ts';
+import { flyable } from '../duty/conditions.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
-import { placeInCell, standOnCell, stepOntoComb } from './placement.ts';
+import { placeAtEntrance, placeInCell, standOnCell, stepOntoComb } from './placement.ts';
 
 /** Who fed a larva, and how often. */
 export interface NursingBond {
@@ -57,6 +58,26 @@ export function beBorn(game: Game, bee: Entity, friendCode: string) {
   bonds.delete(cell);
   if (friend) introduceFriends(bee, friend);
   sendNurse(game, bee, cell);
+}
+
+/**
+ * The next life of a player who knows the game: it begins at the entrance, ready to fly, because nobody wants to wait
+ * after a death. When the weather is against it, the bee stands on the comb.
+ */
+export function beBornAgain(game: Game, bee: Entity) {
+  const { colony, bonds } = game;
+  const cell = chooseBirthCell(game, undefined);
+  colony.set(cell, Cell.dirty, 0);
+  const bond = bonds.get(cell);
+  if (bond) thankNurse(game, bee, bond);
+  bonds.delete(cell);
+  bee.energy = 90;
+  bee.heat = 36;
+  bee.jelly = 0.25;
+  bee.wax = 0.1;
+  bee.age = 0.01;
+  if (flyable(game)) placeAtEntrance(game, bee);
+  else standOnCell(bee, game.world.cell(cell));
 }
 
 const findFriend = (game: Game, bee: Entity, code: string) =>

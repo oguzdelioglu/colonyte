@@ -1,7 +1,8 @@
 // The screen after a life: the life card to share or save, and the choice of what the next life inherits.
 import { TRAITS } from '../../../shared/constants.ts';
+import type { RecordLine, RecordName } from '../../../shared/records.ts';
 import type { Card, Session } from '../game/session.ts';
-import { causeOfDeath, type MessageKey, t } from '../i18n/index.ts';
+import { causeOfDeath, type MessageKey, shortAmount, t } from '../i18n/index.ts';
 import type { Backdrop } from './backdrop.ts';
 import { createElement, type IconName, icon, usesTouch } from './dom.ts';
 import { CARD_HEIGHT, CARD_WIDTH, drawCard } from './life-card.ts';
@@ -15,6 +16,35 @@ const HORNET = 1;
 const DOWNLOAD_MS = 4000;
 /** Longer lists of abilities stand in two columns. */
 const MAX_IN_ONE_COLUMN = 5;
+/** The key for the next life. It works after a moment, because the player may still be pressing keys of the game. */
+const REBIRTH_KEY = 'Enter';
+const KEY_DELAY_MS = 900;
+
+const RECORD_TEXTS: Record<RecordName, MessageKey> = {
+  age: 'records.age',
+  duty: 'records.duty',
+  flowers: 'records.flowers',
+  feed: 'records.feed',
+  prey: 'records.prey',
+  hunt: 'records.hunt',
+};
+
+/** One result against the record: beaten, reached or missed by so much. */
+function createRecordLine({ k, v, best }: RecordLine): HTMLElement {
+  const result = (n: number) => t(RECORD_TEXTS[k], { n: shortAmount(n, 1) });
+  const line = (className: string, symbol: IconName, text: string, note = '') =>
+    createElement('li', className, {}, icon(symbol), createElement('b', '', {}, text), note ? ` ${note}` : null);
+  if (!best) return line('new', 'star', t('records.first', { result: result(v) }));
+  const before = t('records.before', { best: shortAmount(best, 1) });
+  if (v > best) return line('new', 'star', t('records.broken', { result: result(v) }), before);
+  if (v === best) return line('new', 'star', t('records.equal', { result: result(v) }));
+  return line(
+    '',
+    'flag',
+    t('records.missed', { difference: result(best - v) }),
+    t('records.best', { best: shortAmount(best, 1) }),
+  );
+}
 
 const fileName = (name: string) => `colonyte-${name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')}.png`;
 
@@ -37,10 +67,24 @@ export class EndScreen {
   /** Ability the next life inherits. */
   private inherited = '';
   onUi: () => void = () => {};
+  /** Begins the next life with a key; null while there is no choice of it. */
+  private goOn: (() => void) | null = null;
+  private keysFrom = 0;
 
   constructor(back: Backdrop, session: Session) {
     this.backdrop = back;
     this.session = session;
+    document.addEventListener('keydown', (event) => this.pressKey(event));
+  }
+
+  private pressKey(event: KeyboardEvent) {
+    if (event.key !== REBIRTH_KEY || event.repeat || !this.root || !this.goOn) return;
+    if (performance.now() < this.keysFrom) return;
+    // the other buttons keep the key for themselves
+    const focused = document.activeElement?.closest('button');
+    if (focused && this.root.contains(focused) && !focused.matches('.trait, .go')) return;
+    event.preventDefault();
+    this.goOn();
   }
 
   get open() {
@@ -67,11 +111,13 @@ export class EndScreen {
       createElement('div', 'side2', {}, ...side, isOnPicture ? null : pictureButtons),
     );
     document.body.append(this.root);
+    this.keysFrom = performance.now() + KEY_DELAY_MS;
   }
 
   hide() {
     this.root?.remove();
     this.root = null;
+    this.goOn = null;
   }
 
   private createPictureButtons(picture: HTMLCanvasElement, life: Card): HTMLElement {
@@ -146,7 +192,10 @@ export class EndScreen {
       this.onUi();
       this.session.reborn(this.inherited, kind);
     };
+    this.goOn = () => beBornAs(life.kind);
+    const records = life.rec ?? [];
     return [
+      ...(records.length ? [createElement('ul', 'records', {}, ...records.map(createRecordLine))] : []),
       createElement('h2', '', {}, t('lifeCard.inherit')),
       createElement('p', 'hint', {}, t(own.length ? 'lifeCard.inheritAbility' : 'lifeCard.inheritTrait')),
       ...this.createInheritance(own),
@@ -159,6 +208,7 @@ export class EndScreen {
           'btn go',
           { type: 'button', onclick: () => beBornAs(life.kind) },
           t(isHornet ? 'menu.playHornet' : 'lifeCard.bornAgain'),
+          usesTouch() ? null : createElement('kbd', '', {}, REBIRTH_KEY),
         ),
         createElement(
           'button',

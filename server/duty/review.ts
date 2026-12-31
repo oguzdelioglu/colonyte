@@ -70,6 +70,7 @@ function runRaceClock(game: Game, entity: Entity, duty: Duty) {
   if (duty.ttl > 0) return;
   duty.n = 0;
   duty.ttl = undefined;
+  entity.race = null;
   entity.client?.event({ t: 'late' });
   send(game, entity);
 }

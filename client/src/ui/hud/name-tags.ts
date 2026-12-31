@@ -3,8 +3,9 @@ import { plainBotName } from '../../../../shared/bots.ts';
 import { Kind, MOVE } from '../../../../shared/constants.ts';
 import { EntFlag, type SelfState } from '../../../../shared/protocol.ts';
 import { clamp } from '../../engine/math.ts';
+import { t } from '../../i18n/index.ts';
 import type { Remote } from '../../net/net.ts';
-import { createElement, icon } from '../dom.ts';
+import { createElement, icon, setText, setVisible } from '../dom.ts';
 import { settings } from '../store.ts';
 import type { HudContext } from './context.ts';
 
@@ -24,9 +25,12 @@ export class NameTags {
   readonly root = createElement('div');
   private readonly context: HudContext;
   private readonly tags = new Map<number, HTMLElement>();
+  /** Name of the own best flight in a race. */
+  private readonly ghostTag = createElement('div', 'nm gh', {}, createElement('span', 'sh'));
 
   constructor(context: HudContext) {
     this.context = context;
+    this.root.append(this.ghostTag);
   }
 
   update(self: SelfState, hide: boolean) {
@@ -56,6 +60,19 @@ export class NameTags {
       tag.remove();
       this.tags.delete(id);
     }
+    this.updateGhost(self, hide);
+  }
+
+  private updateGhost(self: SelfState, hide: boolean) {
+    const { game } = this.context;
+    const { place, opacity } = game.ghost;
+    const point = hide || opacity < 0.05 ? null : game.project(place.x, place.y - tagHeight(Kind.bee), place.z);
+    setVisible(this.ghostTag, !!point);
+    if (!point) return;
+    const range = Math.hypot(place.x - self.x, place.y - self.y, place.z - self.z);
+    setText(this.ghostTag.firstElementChild as HTMLElement, t('play.ghost'));
+    this.ghostTag.style.transform = `translate(${point[0].toFixed(1)}px,${point[1].toFixed(1)}px)`;
+    this.ghostTag.style.opacity = (clamp(range / 6) * opacity * 1.4).toFixed(2);
   }
 
   private isMate = (id: number) => this.context.game.party.mateOf(id) !== undefined;

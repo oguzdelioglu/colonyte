@@ -18,6 +18,7 @@ import { WILD } from '../shared/wild.ts';
 import type { Brain } from './bots.ts';
 import type { Client } from './client.ts';
 import type { Grapple } from './combat/grapple.ts';
+import type { RaceRun } from './duty/race.ts';
 import { adopt, type Duty } from './duty.ts';
 import type { Profile } from './persist.ts';
 
@@ -72,6 +73,7 @@ const SAVED_FIELDS = [
   'born',
   'perks',
   'picks',
+  'haul',
 ] as const;
 type SavedField = (typeof SAVED_FIELDS)[number];
 
@@ -249,6 +251,11 @@ export class Entity {
 
   // ---- work, duty and identity ----
   lastFlower = -1;
+  /** different flowers visited since the last delivery, see acts/haul.ts */
+  haul: number[] = [];
+  /** the race that is going on, and the one whose record the player has been told */
+  race: RaceRun | null = null;
+  toldRace: Duty | null = null;
   stat: Record<string, number> = {};
   duty: Duty | null = null;
   /** how long the duty has been impossible, in seconds */

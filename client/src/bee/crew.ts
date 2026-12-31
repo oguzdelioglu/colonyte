@@ -25,6 +25,8 @@ export class Actor {
   seen = false;
   /** visibility 0..1: falls when the animal is right at the camera or in the line of sight */
   see = 1;
+  /** a ghost stays below 1 */
+  opacity = 1;
   /** time and frames since the last update of the animation */
   private waitingTime = 0;
   private waitingFrames = 99;
@@ -141,7 +143,7 @@ export class Crew {
     actor.dist = distance;
     actor.px = pixels;
     const visibility = isHero ? 1 : this.clear(x, y, z, distance, scale / PLANS[SPECIES.bee]!.scale);
-    actor.see += (visibility - actor.see) * damp(11, dt);
+    actor.see += (visibility * actor.opacity - actor.see) * damp(11, dt);
     if (actor.see < MIN_VISIBILITY) {
       actor.tick(dt, time, ground, 2);
       return;

@@ -53,6 +53,21 @@ export const causes: Messages['causes'] = {
   age: 'Yaşlılıktan, işini bitirerek öldü',
 };
 
+export const records: Messages['records'] = {
+  age: '{n} gün',
+  duty: '{n} görev',
+  flowers: '{n} çiçek',
+  feed: '{n} larva',
+  prey: '{n} av',
+  hunt: '{n} avcı',
+  first: 'İlk rekorun: {result}',
+  broken: 'Yeni rekor: {result}',
+  before: '(önceki: {best})',
+  equal: 'Rekoruna ulaştın: {result}',
+  missed: 'Rekoruna {difference} kaldı',
+  best: '(rekorun: {best})',
+};
+
 export const lifeCard: Messages['lifeCard'] = {
   title: 'Yaşam Kartı',
   shareText: '{name} {n} gün yaşadı. Sen de bir arı ol:',

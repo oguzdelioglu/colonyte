@@ -155,6 +155,13 @@
 .nm.fr {
   color: var(--water);
 }
+/* The own best flight in a race. Its name is below it, because the sign of the ring is above. */
+.nm.gh {
+  color: #cfe6ff;
+}
+.nm.gh span {
+  transform: translate(-50%, 0);
+}
 .nm.mt {
   font-size: 13.5px;
 }
