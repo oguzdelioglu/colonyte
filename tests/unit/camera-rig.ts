@@ -38,6 +38,11 @@ export class CameraRig {
 
   /** Measured frames, and how many of them had a problem. */
   frames = 0;
+  /** Turns of the view that the player has not made, in total and against the player's own movement (rad). */
+  ownTurn = 0;
+  opposedTurn = 0;
+  /** Fastest turn that the player has not made (rad/s). */
+  fastestOwnTurn = 0;
   framesOutOfView = 0;
   framesHidden = 0;
   framesInsideObject = 0;
@@ -158,7 +163,9 @@ export class CameraRig {
     );
     this.time += dt;
     this.moveBody(dt);
+    const wanted = { yaw: input.yaw, pitch: input.pitch };
     this.moveCamera(dt);
+    this.measureOwnTurn(wanted, dt);
     this.lastLook = { yaw: input.yaw, pitch: input.pitch };
     this.measure(dt, turned);
   }
@@ -187,6 +194,19 @@ export class CameraRig {
     cam.update();
   }
 
+  /** Compares the view after the camera has run with the one the player has asked for. */
+  private measureOwnTurn(wanted: { yaw: number; pitch: number }, dt: number) {
+    const { input, lastLook } = this;
+    const share = Math.cos(input.pitch);
+    const yaw = wrapPi(input.yaw - wanted.yaw) * share;
+    const pitch = input.pitch - wanted.pitch;
+    const size = Math.hypot(yaw, pitch);
+    this.ownTurn += size;
+    this.fastestOwnTurn = Math.max(this.fastestOwnTurn, size / dt);
+    if (yaw * wrapPi(wanted.yaw - lastLook.yaw) < 0) this.opposedTurn += Math.abs(yaw);
+    if (pitch * (wanted.pitch - lastLook.pitch) < 0) this.opposedTurn += Math.abs(pitch);
+  }
+
   private measure(dt: number, turned: number) {
     const bee = this.predictor.view;
     const { cam } = this.camera;
@@ -209,15 +229,18 @@ export class CameraRig {
     const screenX = projected ? projected[0] - 1 : 9;
     const screenY = projected ? 1 - projected[1] : 9;
     this.screenPath.push([screenX, screenY]);
-    if (!this.camera.hide && Math.max(Math.abs(screenX), Math.abs(screenY)) > 0.95) this.framesOutOfView++;
-    if (distance < 1.4 * size) this.framesTooClose++;
+    // a player who looks away from the surface sees with the eyes of the bee
+    const isLookingAway = this.camera.lookingAway > 0;
+    if (!isLookingAway && !this.camera.hide && Math.max(Math.abs(screenX), Math.abs(screenY)) > 0.95)
+      this.framesOutOfView++;
+    if (!isLookingAway && distance < 1.4 * size) this.framesTooClose++;
     if (this.isBeeHidden(beeX, size)) this.framesHidden++;
     world.nearest(pos.x, pos.y, pos.z, nearest, Surface.flower);
     if (nearest.d < 0.08 || pos.y < world.water(pos.x, pos.z) + 0.1) this.framesInsideObject++;
 
     // what the eye notices is the size of a jump in relation to the distance
     const allowed =
-      (0.085 * Math.max(distance / size, 3.5) + 14 * dt) * size * Math.max(1, this.setup.reach * 0.8) +
+      (0.095 * Math.max(distance / size, 3.5) + 16 * dt) * size * Math.max(1, this.setup.reach * 0.8) +
       turned * distance * 1.3;
     this.largestJump = Math.max(this.largestJump, step / allowed);
     if (step > allowed) this.jumps++;

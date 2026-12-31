@@ -4,6 +4,7 @@ import { clamp, wrapPi } from '../engine/math.ts';
 import { settings } from '../ui/store.ts';
 import { GamepadReader } from './gamepad.ts';
 import { ACTION_BUTTONS, type Action, actionOf } from './keys.ts';
+import { MouseFilter } from './mouse-filter.ts';
 
 const START_PITCH = -0.12;
 const MIN_PITCH = -1.5;
@@ -105,8 +106,7 @@ export class Input {
 
   private lockChangedAt = 0;
   private failedLocks = 0;
-  /** Usual size of a mouse movement in pixels. */
-  private usualMove = 0;
+  private readonly mouseFilter = new MouseFilter();
   private isDragging = false;
   private edgeX = 0;
   private edgeY = 0;
@@ -180,7 +180,7 @@ export class Input {
     const { element } = this;
     document.addEventListener('pointerlockchange', () => {
       this.lockChangedAt = performance.now();
-      this.usualMove = 0;
+      this.mouseFilter.reset();
       this.isDragging = false;
       this.onLock(this.locked);
     });
@@ -218,18 +218,11 @@ export class Input {
       this.capture(x, y);
       return;
     }
-    if (this.isRealMove(Math.hypot(x, y))) this.turn(x * MOUSE_RADIANS_PER_PIXEL, y * MOUSE_RADIANS_PER_PIXEL);
-  }
-
-  /**
-   * Browsers sometimes invent a large jump while the pointer is locked, and the first movement
-   * after locking means nothing. Both are left out.
-   */
-  private isRealMove(pixels: number) {
-    const isJump = pixels > 260 && pixels > this.usualMove * 7 + 90;
-    const isReal = performance.now() - this.lockChangedAt > LOCK_SETTLE_MS && !isJump;
-    this.usualMove += ((isReal ? pixels : this.usualMove) - this.usualMove) * 0.35;
-    return isReal;
+    const now = performance.now();
+    // the first movement after locking means nothing
+    if (now - this.lockChangedAt <= LOCK_SETTLE_MS) return;
+    const move = this.mouseFilter.read({ x, y }, now);
+    if (move) this.turn(move.x * MOUSE_RADIANS_PER_PIXEL, move.y * MOUSE_RADIANS_PER_PIXEL);
   }
 
   get locked() {

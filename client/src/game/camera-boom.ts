@@ -142,8 +142,8 @@ export class CameraBoom {
       const y = pivot.y + direction.y * this.distance;
       const z = pivot.z + direction.z * this.distance;
       world.nearest(x, y, z, hit, Surface.flower);
-      if (hit.d < CAMERA_RADIUS * 0.8) this.distance = clearDistance;
-      else this.distance += (clearDistance - this.distance) * damp(20, dt);
+      if (hit.d < CAMERA_RADIUS * 0.4) this.distance = clearDistance;
+      else this.distance += (clearDistance - this.distance) * damp(26, dt);
     } else if (clearSoon < this.distance - 0.05) {
       this.holdTime = HOLD_SECONDS;
       this.distance += (clearSoon - this.distance) * damp(7, dt);

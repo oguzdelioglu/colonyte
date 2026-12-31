@@ -65,7 +65,62 @@ test('camera: in straight flight the bee does not tremble on the screen, even wi
   assert.ok(rig.jitter() < 0.05, `${rig.jitter().toFixed(3)} pixels`);
 });
 
-test('camera: leaves the view alone in the air, writes its limit into the input while walking', () => {
+test('camera: never turns against the player, and by itself only slowly', () => {
+  const problems: string[] = [];
+  for (const [setupName, setup] of Object.entries(SETUPS)) {
+    for (const [sceneName, play] of Object.entries(SCENES)) {
+      const rig = new CameraRig(setup);
+      play(rig);
+      if (rig.opposedTurn > 0.02 || rig.fastestOwnTurn > 2.7)
+        problems.push(
+          `${setupName}, ${sceneName}: ${rig.opposedTurn.toFixed(2)} rad against the player, ` +
+            `fastest ${rig.fastestOwnTurn.toFixed(1)} rad/s`,
+        );
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
+test('camera: on the comb the player can look anywhere and the view stays there', () => {
+  for (const turn of [0.5, 1.5, 2.5, Math.PI, -2]) {
+    const rig = new CameraRig({})
+      .put(...onComb(2400), Mode.walk)
+      .look()
+      .run(1);
+    const start = rig.input.yaw;
+    rig.run(0.5, (_elapsed, dt) => {
+      rig.input.yaw = wrapPi(rig.input.yaw + turn * 2 * dt);
+    });
+    const { yaw } = rig.input;
+    assert.ok(Math.abs(wrapPi(yaw - start - turn)) < 0.15, `turned ${wrapPi(yaw - start)} instead of ${turn}`);
+    rig.run(2);
+    assert.ok(Math.abs(wrapPi(rig.input.yaw - yaw)) < 1e-6, 'the view turned back');
+  }
+});
+
+test('camera: in a cell the view stops at its limit and does not spring back', () => {
+  const [x, y, z, normalX] = world.cell(2400) as [number, number, number, number];
+  const rig = new CameraRig({}).put(x - normalX * 0.5, y, z, Mode.cell);
+  Object.assign(rig.body, { nx: normalX, ny: 0, hx: normalX, hy: 0, hz: 0 });
+  rig.look((normalX * Math.PI) / 2).run(1);
+  const start = rig.input.yaw;
+  let largest = 0;
+  rig.run(1.5, (_elapsed, dt) => {
+    largest = Math.max(largest, wrapPi(rig.input.yaw - start));
+    rig.input.yaw = wrapPi(rig.input.yaw + 2 * dt);
+  });
+  rig.run(1);
+  assert.ok(largest > 0.5 && largest < 1.6, `limit ${largest}`);
+  assert.ok(largest - wrapPi(rig.input.yaw - start) < 0.02, `sprang back from ${largest} to ${rig.input.yaw - start}`);
+});
+
+test('camera: after landing with the back to a trunk the bee comes back into the picture', () => {
+  const rig = new CameraRig({});
+  SCENES['landing with the back to the trunk']!(rig);
+  assert.ok(rig.camera.lookingAway < 0.05 && !rig.camera.hide, `looking away ${rig.camera.lookingAway}`);
+});
+
+test('camera: leaves the view alone in the air and on the ground', () => {
   const flying = new CameraRig({}).put(...inAir(300, 100, 60));
   for (const pitch of [-1.5, -0.7, 0, 0.8, 1.45]) {
     flying.look(1, pitch).run(0.4);
@@ -75,14 +130,11 @@ test('camera: leaves the view alone in the air, writes its limit into the input 
       `in the air ${pitch} → ${input.pitch}`,
     );
   }
-  const walking = new CameraRig({})
+  const standing = new CameraRig({})
     .put(...ON_GROUND, Mode.walk)
     .look(0.4, 1.45)
     .run(1.5);
-  assert.ok(walking.input.pitch < 1.2 && walking.input.pitch > 0.2, `looking up on the ground ${walking.input.pitch}`);
-  const { yaw } = walking.input;
-  walking.run(0.5);
-  assert.ok(Math.abs(wrapPi(walking.input.yaw - yaw)) < 1e-6);
+  assert.ok(standing.input.pitch > 1.44, `looking up on the ground ${standing.input.pitch}`);
 });
 
 test('camera: comes to rest at the same place at 30 and 120 frames per second', () => {

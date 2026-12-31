@@ -6,7 +6,7 @@ import type { Voices } from './voices.ts';
 
 /** One of four songs. closeness: 0 far away … 1 near. */
 export function singBird(voices: Voices, pan: number, closeness: number) {
-  const gain = 0.05 * closeness;
+  const gain = 0.022 * closeness;
   const song = Math.random();
   if (song < 0.32) singTwoNotes(voices, pan, gain);
   else if (song < 0.6) singFallingTrill(voices, pan, gain);
@@ -56,7 +56,7 @@ export function croak(voices: Voices, pan: number, gain: number) {
   for (let i = 0; i < croakCount; i++) {
     for (let pulse = 0; pulse < 7; pulse++) {
       const at = i * 0.5 + pulse * 0.034;
-      voices.tone(frequency, frequency * 0.92, 0.024, gain, { type: 'square', at, pan, echo: false, bus: 'vAmb' });
+      voices.tone(frequency, frequency * 0.92, 0.024, gain, { type: 'triangle', at, pan, echo: false, bus: 'vAmb' });
     }
   }
 }

@@ -1,8 +1,10 @@
-// The camera that follows the bee. Where to look is always up to the player; the camera only chooses its own place
-// and keeps the bee in the picture.
-//  - While walking it stays outside the surface under the bee. When the view turns so far that the bee would leave the
-//    picture, it is pushed back gently. The limit is written to the input itself: no dead zone remains, and the
+// The camera that follows the bee. Where to look is always up to the player; the camera only chooses its own place.
+//  - It never turns against the player. When the player looks away from the surface under the bee, there is no place
+//    behind the bee: the camera then glides to the eyes of the bee instead of pushing the view back.
+//  - It turns by itself only while the player leaves the view alone, slowly, and only when the bee walks: around a
+//    corner or a trunk, and until the bee is in the picture again. The turn is written to the input itself, so the
 //    forward key never leads anywhere else than the picture shows.
+//  - In a cell the view has a limit, because there is wax all around. It is a firm stop and does not spring back.
 //  - When something is in the way behind the bee, the camera first slips to the side or upwards, then it comes closer.
 //    When there is no room at all it looks through the eyes of the bee.
 //  - On a flower it does not follow the tilt of single petals: the picture stays calm while the bee walks around the edge.
@@ -36,6 +38,12 @@ const MIN_CLEARANCE = 0.25;
 /** Below this frame time speeds cannot be measured. */
 const MIN_FRAME_SECONDS = 1e-5;
 const MAX_TURN_RATE = 6;
+/** The camera turns by itself at most this fast (rad/s). */
+const MAX_OWN_TURN = 1.3;
+/** Between these speeds of the player's own turning the camera stops turning by itself (rad/s). */
+const PLAYER_TURNS = [0.08, 0.4] as const;
+/** From the limit of the picture on, the camera reaches the eyes of the bee within this angle. */
+const EYE_VIEW_ANGLE = 1.1;
 const UP = new V3(0, 1, 0);
 
 const hit = new Hit();
@@ -68,6 +76,13 @@ export class ChaseCam {
   private readonly lag = new V3();
   /** Smoothed normal of the surface under the bee. */
   private readonly normal = new V3(0, 1, 0);
+  /** Smoothed speed at which the player turns the view (rad/s). */
+  private playerTurning = 0;
+  /** What the player has turned in this frame (rad). */
+  private playerYaw = 0;
+  private playerPitch = 0;
+  /** Turn of the surface that the view has not followed yet. */
+  private owedTurn = 0;
   private lastNormalYaw = 0;
   private lastSteepness = 0;
   private walking = 0;
@@ -77,6 +92,12 @@ export class ChaseCam {
   private fov = 1;
   /** 1: looks through the eyes of the bee. */
   private eyeView = 0;
+  /** 0..1: how far the player looks away from the surface under the bee. */
+  lookingAway = 0;
+  /** Just landed: until the player looks around, the view may turn to the bee even though it stands still. */
+  private isSettling = false;
+  /** 0: the bee is sharp, 1: the distance is. */
+  private farFocus = 0;
   private roll = 0;
   private lastYaw = 0;
   private lastPitch = 0;
@@ -104,6 +125,7 @@ export class ChaseCam {
     this.findTargetNormal(body);
     if (this.shot.isFresh) this.restart(look);
     this.follow(body);
+    this.watchPlayer(look);
     this.turnWithSurface(body, look);
     this.limitView(body, look);
     this.choosePlace(body);
@@ -159,6 +181,10 @@ export class ChaseCam {
     this.inCell = shot.isInCell ? 1 : 0;
     this.boom.restart();
     this.eyeView = 0;
+    this.farFocus = 0;
+    this.playerTurning = 0;
+    this.owedTurn = 0;
+    this.isSettling = false;
     shot.yawRate = 0;
     shot.pitchRate = 0;
     this.roll = 0;
@@ -180,7 +206,7 @@ export class ChaseCam {
     lag.scale(rest).addScaled(step, -gain);
     this.lastPosition.copy(shot.position);
 
-    this.walking += ((shot.isFlying ? 0 : 1) - this.walking) * damp(8, dt);
+    this.walking += ((shot.isFlying ? 0 : 1) - this.walking) * damp(shot.isFlying ? 5 : 8, dt);
     this.inCell += ((isInCell ? 1 : 0) - this.inCell) * damp(isInCell ? 12 : 4, dt);
     shot.walking = smooth(0, 1, this.walking);
     shot.inCell = this.inCell;
@@ -189,27 +215,60 @@ export class ChaseCam {
     if (normal.dot(targetNormal) < -0.9) normal.addScaled(shot.right, 0.35);
     const angle = Math.acos(clamp(normal.dot(targetNormal), -1, 1));
     const maxShare = shot.isOnFlower && angle > 1e-3 ? (2.4 * dt) / angle : 1;
-    normal.lerp(targetNormal, Math.min(damp(isInCell ? 20 : 9, dt), maxShare)).normalize();
+    normal.lerp(targetNormal, Math.min(damp(isInCell ? 20 : 8, dt), maxShare)).normalize();
     shot.steepness = Math.hypot(normal.x, normal.z);
     shot.normalYaw = Math.atan2(normal.x, normal.z);
   }
 
   // ---- the view ----
 
+  /** The view has changed since the last frame: that was the player. */
+  private watchPlayer(look: Look) {
+    const { dt } = this.shot;
+    this.playerYaw = wrapPi(look.yaw - this.lastYaw);
+    this.playerPitch = look.pitch - this.lastPitch;
+    if (dt <= MIN_FRAME_SECONDS) return;
+    const speed = Math.hypot(this.playerYaw * Math.cos(look.pitch), this.playerPitch) / dt;
+    if (this.shot.isFlying) this.isSettling = true;
+    else if (speed > PLAYER_TURNS[1]) this.isSettling = false;
+    // reacts at once and forgets slowly
+    if (speed > this.playerTurning) this.playerTurning = speed;
+    else this.playerTurning += (speed - this.playerTurning) * damp(5, dt);
+    this.playerTurning = Math.min(this.playerTurning, MAX_TURN_RATE);
+  }
+
+  /** 1 while the player leaves the view alone, 0 while the player turns it. */
+  private freedom() {
+    return 1 - smooth(PLAYER_TURNS[0], PLAYER_TURNS[1], this.playerTurning);
+  }
+
   /** Walking around a steep surface turns the view along with it. */
   private turnWithSurface(body: Body, look: Look) {
     const { shot } = this;
+    const { dt } = shot;
+    const freedom = this.freedom();
     if (!shot.isInCell) {
       // over the top to the other side the direction flips at once: there the view stays where it is
       const steepness = Math.min(shot.steepness, this.lastSteepness);
-      look.yaw += wrapPi(shot.normalYaw - this.lastNormalYaw) * smooth(0.35, 0.8, steepness) * shot.walking;
+      this.owedTurn += wrapPi(shot.normalYaw - this.lastNormalYaw) * smooth(0.35, 0.8, steepness) * shot.walking;
+      // what the player turns meanwhile replaces it
+      this.owedTurn *= freedom * shot.walking;
+      const turn = this.ownTurn(this.owedTurn, 5);
+      look.yaw += turn;
+      this.owedTurn -= turn;
     }
     this.lastNormalYaw = shot.normalYaw;
     this.lastSteepness = shot.steepness;
     if (!shot.isLying) return;
     const maxPitch = body.mode === Mode.dead ? -0.62 : -0.72;
-    if (look.pitch > maxPitch) look.pitch += (maxPitch - look.pitch) * damp(5, shot.dt);
-    if (body.mode === Mode.dead) look.yaw += shot.dt * 0.16;
+    if (look.pitch > maxPitch) look.pitch += this.ownTurn(maxPitch - look.pitch, 3) * freedom;
+    if (body.mode === Mode.dead) look.yaw += dt * 0.16 * freedom;
+  }
+
+  /** The part of a turn that the camera makes by itself in this frame. */
+  private ownTurn(angle: number, rate: number) {
+    const { dt } = this.shot;
+    return clamp(angle * damp(rate, dt), -MAX_OWN_TURN * dt, MAX_OWN_TURN * dt);
   }
 
   private viewPitch(look: Look) {
@@ -228,7 +287,7 @@ export class ChaseCam {
     this.shot.up.set(sinYaw * sinPitch, cosPitch, cosYaw * sinPitch);
   }
 
-  /** Pushes the view back when the bee would leave the picture. */
+  /** Finds out how far the bee is from leaving the picture, and what to do about it. */
   private limitView(body: Body, look: Look) {
     const { shot, normal } = this;
     const { fwd } = this.cam;
@@ -241,10 +300,12 @@ export class ChaseCam {
     shot.minElevation = lerp(-1.65, lerp(0.06, 0.62, shot.inCell), shot.walking);
     const elevation = Math.asin(clamp(-fwd.dot(normal), -1, 1));
     const maxOffset = this.maxOffsetInPicture();
-    if (shot.minElevation - elevation > maxOffset) {
-      this.pushViewBack(look, maxOffset);
+    const beyond = shot.minElevation - elevation - maxOffset;
+    this.lookingAway = smooth(0, EYE_VIEW_ANGLE, beyond) * shot.walking * (1 - shot.inCell);
+    if (beyond > 0) {
+      this.turnToBee(look, maxOffset);
       this.setAxes(look);
-    }
+    } else if (shot.walking > 0.9) this.isSettling = false;
     look.yaw = wrapPi(look.yaw);
     look.pitch = clamp(look.pitch, -1.5, 1.45);
   }
@@ -265,7 +326,7 @@ export class ChaseCam {
   }
 
   /** Turns until fwd·normal ≤ -sin(minElevation - maxOffset): sideways on a steep surface, downwards on a level one. */
-  private pushViewBack(look: Look, maxOffset: number) {
+  private turnToBee(look: Look, maxOffset: number) {
     const { shot, normal } = this;
     const { steepness } = shot;
     const { fwd } = this.cam;
@@ -287,14 +348,20 @@ export class ChaseCam {
     const pitchBelow = centre - Math.PI + halfRange - pitch;
     const pitchShare = cosMaxYaw > 1 ? 1 : 1 - yawShare;
 
-    look.yaw -= Math.sign(yawFromNormal) * this.softTurn(yawExcess * yawShare);
-    if (pitchAbove > 0) look.pitch -= this.softTurn(pitchAbove * pitchShare);
-    else if (pitchBelow > 0) look.pitch += this.softTurn(pitchBelow * pitchShare);
+    look.yaw -= Math.sign(yawFromNormal) * this.turnBack(yawExcess * yawShare, this.playerYaw);
+    if (pitchAbove > 0) look.pitch -= this.turnBack(pitchAbove * pitchShare, this.playerPitch);
+    else if (pitchBelow > 0) look.pitch += this.turnBack(pitchBelow * pitchShare, this.playerPitch);
   }
 
-  private softTurn(angle: number) {
-    const { dt, halfWidth } = this.shot;
-    return Math.min(angle * damp(12 * clamp(0.45 / halfWidth, 1, 2.6), dt), 7 * dt);
+  /**
+   * How much of an excess is taken back in this frame. On a surface only while the bee walks or has just landed, and the
+   * player leaves the view alone. In a cell the player's own movement stops at the limit, and only what is left over is turned gently.
+   */
+  private turnBack(excess: number, playerTurn: number) {
+    const { shot } = this;
+    if (shot.isInCell) return Math.max(this.ownTurn(excess, 4), Math.min(excess, Math.abs(playerTurn)));
+    const need = this.isSettling ? 1 : smooth(2, 8, shot.speed);
+    return this.ownTurn(excess, 2.5) * this.freedom() * need;
   }
 
   // ---- the wanted place ----
@@ -309,7 +376,8 @@ export class ChaseCam {
     const excess = (elevation - minElevation) / 0.07;
     // soft maximum of the elevation and its lower limit
     const softElevation = excess > 20 ? elevation : minElevation + 0.07 * Math.log1p(Math.exp(excess));
-    shot.lift = Math.max(0, softElevation - elevation) * Math.max(0, normal.dot(shot.up));
+    const upFromSurface = normal.dot(shot.up);
+    shot.lift = Math.max(0, softElevation - elevation) * Math.max(0, upFromSurface);
 
     const along = this.scratch.set(
       -fwd.x - normal.x * sinElevation,
@@ -324,7 +392,8 @@ export class ChaseCam {
     }
     backward.set(0, 0, 0).addScaled(along, Math.cos(softElevation)).addScaled(normal, Math.sin(softElevation));
     backward.normalize();
-    shot.tilt = this.chooseTilt();
+    // the tilt goes upwards in the picture: with the surface above, it would lead into the surface
+    shot.tilt = this.chooseTilt() * (1 - smooth(0.2, -0.2, upFromSurface) * smooth(0.5, 0, elevation) * shot.walking);
     this.chooseDistance(body.mode);
   }
 
@@ -391,7 +460,7 @@ export class ChaseCam {
     const { shot } = this;
     const { size, followed } = shot;
     const { pos, fwd } = this.cam;
-    this.eyeView += ((this.needsEyeView() ? 1 : 0) - this.eyeView) * damp(9, shot.dt);
+    this.eyeView += ((this.needsEyeView() ? 1 : this.lookingAway) - this.eyeView) * damp(9, shot.dt);
     const distance = Math.max(this.boom.distance, 1.05 * size * (1 - this.eyeView));
     pos.copy(shot.pivot).addScaled(shot.direction, distance);
     if (this.eyeView > 0.01) {
@@ -430,6 +499,11 @@ export class ChaseCam {
     const outside = lerp(lerp(0.24, 0.12, smooth(5, 45, shot.speed)), 0.42, walking);
     // very close to the bee its body must not blur
     cam.aperture = lerp(outside, 0.4, shot.inside) * clamp((distance / size - 0.6) / 2.6, 0.12, 1);
+    // looking away from the bee: the surroundings are sharp
+    const away = Math.max(this.lookingAway > 0 ? 0.5 : 0, this.eyeView);
+    this.farFocus += (away - this.farFocus) * damp(8, shot.dt);
+    cam.focus = lerp(cam.focus, 30 * size, this.farFocus);
+    cam.aperture *= 1 - 0.7 * this.farFocus;
   }
 
   private bankInTurns(body: Body, look: Look) {

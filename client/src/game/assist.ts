@@ -2,7 +2,7 @@
 // for the server the result is ordinary input.
 //  - While the work key is held, a flying bee slows down and lands on the best flower or surface in view.
 //  - While the attack key is held, the bee turns to the nearest enemy, catches up and stays in reach;
-//    the view turns to the target gently. A walking bee walks up to an enemy on the same surface.
+//    the view turns to the target slowly, and only while the player leaves it alone. A walking bee walks up to an enemy on the same surface.
 //  - The last few steps to the blinking cell or bee are walked for the player. Getting near it is up to the player.
 //    A press that has done its work neither walks nor lands again: the key must be released first.
 
@@ -11,7 +11,7 @@ import { Button, Kind, MOVE } from '../../../shared/constants.ts';
 import { type Body, CLIMB_FACTOR, readWind } from '../../../shared/move.ts';
 import { Flag, type SelfState } from '../../../shared/protocol.ts';
 import { Hit, Surface } from '../../../shared/world.ts';
-import { clamp, damp, wrapPi } from '../engine/math.ts';
+import { clamp, damp, smooth, wrapPi } from '../engine/math.ts';
 import { settings } from '../ui/store.ts';
 import type { GameClient } from './game.ts';
 import { findLandingSpot, lookDirection, type Spot } from './landing.ts';
@@ -28,6 +28,11 @@ const SEARCH_INTERVAL_SECONDS = 0.09;
 const LANDING_BREAK_SECONDS = 0.8;
 /** A target that moves is aimed at where it will be. */
 const LEAD_SECONDS = 0.16;
+/** The view turns to the enemy at most this fast (rad/s), and not when the enemy is further aside than this (rad). */
+const MAX_AIM_TURN = 1.4;
+const MAX_AIM_ANGLE = 1.3;
+/** Nearer than this an enemy passes by so quickly that following it would only make the player dizzy. */
+const MIN_AIM_DISTANCE = 3.5;
 /** Work that may wait while the bee walks to the place of its task. */
 const MINOR_HINTS = new Set<number>([Hint.none, Hint.eat, Hint.eatPollen, Hint.ripen, Hint.rest]);
 
@@ -240,11 +245,13 @@ export class Assist {
 
   private turnViewTo(x: number, y: number, z: number, distance: number, dt: number) {
     const { input } = this.game;
-    const yaw = Math.atan2(-x, -z);
-    const pitch = clamp(Math.asin(clamp(y / distance, -1, 1)), -1.1, 1.1);
-    const share = damp(distance < 2 ? 2 : 5.5, dt);
-    input.yaw = wrapPi(input.yaw + wrapPi(yaw - input.yaw) * share);
-    input.pitch += (pitch - input.pitch) * share * 0.7;
+    const yaw = wrapPi(Math.atan2(-x, -z) - input.yaw);
+    if (distance < MIN_AIM_DISTANCE || Math.abs(yaw) > MAX_AIM_ANGLE) return;
+    const pitch = clamp(Math.asin(clamp(y / distance, -1, 1)), -1.1, 1.1) - input.pitch;
+    const share = damp(3, dt) * smooth(0.25, 0.7, input.secondsSinceLook);
+    const maxTurn = MAX_AIM_TURN * dt;
+    input.yaw = wrapPi(input.yaw + clamp(yaw * share, -maxTurn, maxTurn));
+    input.pitch += clamp(pitch * share * 0.7, -maxTurn, maxTurn);
   }
 
   private land(wish: number[], wishLength: number, buttons: number, body: Body, spot: Spot): number {

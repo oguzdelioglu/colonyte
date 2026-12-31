@@ -161,35 +161,45 @@ await report.step('settings: distance and field of view are applied at once', as
   await waitUntil(desktop, 'game.input.enabled', 4000);
 });
 
-await report.step('walking around: the bee stays in the picture wherever the view turns', async () => {
-  await sendDev(desktop, { cell: MIDDLE_CELL });
-  await waitUntil(desktop, inMode(Mode.walk));
-  await desktop.waitForTimeout(500);
-  await desktop.evaluate(() => {
-    const NOT_VISIBLE = 9;
-    const { input, predictor, cam } = game;
-    /** Per frame: distance of the bee from the middle of the picture, 1 is the edge. */
-    const beeOffsets: number[] = [];
-    (window as any).beeOffsets = beeOffsets;
-    input.enabled = true;
-    let time = 0;
-    game.onFrame = (dt: number) => {
-      time += dt;
-      input.yaw += 1.6 * dt;
-      input.pitch += 1.5 * Math.cos(time * 1.3) * dt;
-      const place = cam.cam.project(predictor.view.x, predictor.view.y, predictor.view.z, 2, 2);
-      const offset = place ? Math.max(Math.abs(place[0] - 1), Math.abs(place[1] - 1)) : NOT_VISIBLE;
-      beeOffsets.push(cam.hide ? 0 : offset);
-    };
-  });
-  await desktop.keyboard.down('KeyW');
-  await desktop.waitForTimeout(4000);
-  await desktop.keyboard.up('KeyW');
-  const offsets = await evaluate<number[]>(desktop, '(game.onFrame=()=>{},window.beeOffsets)');
-  const outside = offsets.filter((offset) => offset > 0.97).length;
-  assert.ok(offsets.length > 60, `only ${offsets.length} frames`);
-  assert.ok(outside <= offsets.length * 0.02, `out of the picture in ${outside} of ${offsets.length} frames`);
-});
+await report.step(
+  'walking around: the view turns only as the player turns it, the bee is in the picture unless the player looks away',
+  async () => {
+    await sendDev(desktop, { cell: MIDDLE_CELL });
+    await waitUntil(desktop, inMode(Mode.walk));
+    await desktop.waitForTimeout(500);
+    await desktop.evaluate(() => {
+      const NOT_VISIBLE = 9;
+      const { input, predictor, cam } = game;
+      /** Per frame: distance of the bee from the middle of the picture, 1 is the edge. */
+      const beeOffsets: number[] = [];
+      (window as any).beeOffsets = beeOffsets;
+      (window as any).ownTurn = 0;
+      let last = { yaw: input.yaw, pitch: input.pitch };
+      input.enabled = true;
+      let time = 0;
+      game.onFrame = (dt: number) => {
+        time += dt;
+        const turned = Math.abs(Math.sin(input.yaw - last.yaw)) + Math.abs(input.pitch - last.pitch);
+        if (time > 0.5) (window as any).ownTurn += turned;
+        input.yaw += 1.6 * dt;
+        input.pitch += 1.5 * Math.cos(time * 1.3) * dt;
+        last = { yaw: input.yaw, pitch: input.pitch };
+        const place = cam.cam.project(predictor.view.x, predictor.view.y, predictor.view.z, 2, 2);
+        const offset = place ? Math.max(Math.abs(place[0] - 1), Math.abs(place[1] - 1)) : NOT_VISIBLE;
+        beeOffsets.push(cam.hide || cam.lookingAway > 0 ? 0 : offset);
+      };
+    });
+    await desktop.keyboard.down('KeyW');
+    await desktop.waitForTimeout(4000);
+    await desktop.keyboard.up('KeyW');
+    const offsets = await evaluate<number[]>(desktop, '(game.onFrame=()=>{},window.beeOffsets)');
+    const outside = offsets.filter((offset) => offset > 0.97).length;
+    assert.ok(offsets.length > 60, `only ${offsets.length} frames`);
+    const ownTurn = await evaluate<number>(desktop, 'window.ownTurn');
+    assert.ok(ownTurn < 0.05, `the camera turned by itself: ${ownTurn}`);
+    assert.ok(outside <= offsets.length * 0.02, `out of the picture in ${outside} of ${offsets.length} frames`);
+  },
+);
 
 const fingers = await connectFingers(phone);
 

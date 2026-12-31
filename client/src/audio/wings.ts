@@ -60,7 +60,7 @@ export class Wings {
     if (mode === Mode.fly) {
       const speed = Math.hypot(body.vx, body.vy, body.vz);
       const effort = 1 + 0.1 * clamp(speed / 80) + 0.07 * clamp(body.vy / 30, -1, 1);
-      const gain = (isHornet ? 0.085 : 0.052) * (0.75 + 0.5 * clamp(speed / 80));
+      const gain = (isHornet ? 0.062 : 0.036) * (0.75 + 0.5 * clamp(speed / 80));
       own.set(base * effort + Math.sin(time * 1.7) * 2, gain, 0, 760 + speed * 9);
     } else if (act === Act.fan) own.set(196, 0.05, 0, 900);
     else if (act === Act.shiver || mode === Mode.cling) own.set(236 + Math.sin(time * 40) * 4, 0.034, 0, 480);
@@ -129,7 +129,7 @@ function hear(id: number, { net }: Remote, state: MovingSample, player: Body, ya
     id,
     weight: nearness * (isHornet ? 3 : 1),
     frequency: wingFrequency(id, isHornet, isWaggling) * (1 - clamp(departingSpeed / SOUND_SPEED, -0.12, 0.12)),
-    gain: (isHornet ? 0.2 : 0.045) * nearness * (isWaggling ? waggleRhythm : 1),
+    gain: (isHornet ? 0.17 : 0.032) * nearness * (isWaggling ? waggleRhythm : 1),
     pan: -Math.sin(angle) * clamp(distance / 6) * 0.85,
     // from behind it sounds duller
     brightness: (isHornet ? 900 : 1300) * (Math.cos(angle) < 0 ? 0.6 : 1),

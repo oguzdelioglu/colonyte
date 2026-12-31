@@ -43,15 +43,15 @@ await page.mouse.click(300, 200);
 await waitUntil(page, `sound.ctx&&sound.ctx.state==='running'`, 5000, 'raf').catch(() => {});
 report.check('the audio context runs', (await evaluate(page, 'sound.ctx?.state')) === 'running');
 
-// Puts `measureLevel(milliseconds)` into the page, which listens to the output of the engine.
+// Puts `measureLevel(milliseconds, node)` into the page, which listens to the output of the engine or of one of its nodes.
 await page.evaluate(() => {
   const SAMPLES = 2048;
   /** Louder values than this are broken numbers. */
   const LARGEST_SAMPLE = 9;
-  const analyser = new AnalyserNode(sound.ctx, { fftSize: SAMPLES });
   const samples = new Float32Array(SAMPLES);
-  sound.out.connect(analyser);
-  (window as any).measureLevel = async (milliseconds: number) => {
+  (window as any).measureLevel = async (milliseconds: number, node: AudioNode = sound.out) => {
+    const analyser = new AnalyserNode(sound.ctx, { fftSize: SAMPLES });
+    node.connect(analyser);
     let peak = 0;
     let sumOfSquares = 0;
     let count = 0;
@@ -68,6 +68,7 @@ await page.evaluate(() => {
       }
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
+    node.disconnect(analyser);
     return { peak: Number(peak.toFixed(3)), rms: Number(Math.sqrt(sumOfSquares / count).toFixed(4)) };
   };
 });
@@ -84,6 +85,9 @@ await sendDev(page, { cell: MIDDLE_CELL, set: { heat: 36, energy: 90 } });
 await checkScene('inside the hive', 0.004, 1.2);
 await sendDev(page, { tp: [0, 60, -300] });
 const flight = await checkScene('flying over the meadow', 0.004, 1.2);
+const nature = await evaluate<Level>(page, 'measureLevel(1500,sound.natureBus)');
+const wings = await evaluate<Level>(page, 'measureLevel(1500,sound.wingBus)');
+report.check('nature stays behind the wings', nature.rms < wings.rms * 0.8, `${nature.rms} < ${wings.rms}`);
 await sendDev(page, { hornet: [0, 0, -5], still: 1 });
 const besideHornet = await checkScene('beside a hornet', 0.004, 1.3);
 report.check('the hornet can be heard', besideHornet.rms > flight.rms * 1.08, `${flight.rms} → ${besideHornet.rms}`);
