@@ -102,6 +102,7 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   sendWelcome(game, client, entity, token, profile);
   game.friends.welcome(entity);
   game.parties.welcome(entity, typeof message.with === 'string' ? message.with : '');
+  game.chat.welcome(client, entity, isBack);
 }
 
 /** One network cannot fill the meadow. Whoever still has a bee in the world gets it back in any case. */

@@ -1,0 +1,261 @@
+// The chat: messages to everyone, to the own side and to the party, and the news of the meadow. The last lines stay in
+// memory for players who arrive later; nothing is written to the database. Bots never write.
+import type { AdminChatLine } from '../../shared/admin.ts';
+import {
+  type Channel,
+  type ChatLine,
+  type ChatRefusal,
+  MAX_CHAT_LENGTH,
+  MAX_CHAT_LINES,
+  type NewsKind,
+} from '../../shared/chat.ts';
+import type { Client } from '../client.ts';
+import type { Entity } from '../entity.ts';
+import type { Game } from '../game.ts';
+import { hashOf } from '../persist.ts';
+import { cleanMessage, hasLink } from '../words.ts';
+import { keyOf } from './friends.ts';
+import { leaderOfWeek, rankedBeings } from './league.ts';
+
+const MAX_NEWS_KEPT = 60;
+const MAX_AGE_MS = 12 * 3600_000;
+/** Lines that somebody who arrives is shown. */
+const WELCOME_LINES = 60;
+
+/** A player can write this many messages in a row, then one in so many seconds. */
+const BURST = 4;
+const SECONDS_PER_MESSAGE = 2.5;
+/** The same message cannot be sent again for so long (s). */
+const REPEAT_SECONDS = 30;
+/** So many players have to report somebody before the server acts by itself. */
+const REPORTS_FOR_SILENCE = 3;
+const SILENCE_MINUTES = 10;
+const MINUTE_MS = 60_000;
+const HOUR_MS = 3600_000;
+
+/** Somebody who comes back within this time (s) is no news. */
+const ABSENCE_FOR_NEWS = 600;
+/** Titles below this one come within the first minutes and are no news. */
+const FIRST_TITLE_TOLD = 3;
+
+interface StoredLine {
+  line: ChatLine;
+  /** Hash of the key of the player, as the admin page knows it; '' for news. */
+  account: string;
+  /** Who can read it; null: see `canRead`. */
+  party: ReadonlySet<string> | null;
+  /** Who has reported it. */
+  reporters: Set<string>;
+}
+
+/** How much somebody has written lately. */
+interface Pace {
+  left: number;
+  at: number;
+  last: string;
+  lastAt: number;
+}
+
+export class Chat {
+  /** For the admin page: a message is new or was reported. */
+  onLine: (line: AdminChatLine) => void = () => {};
+  private readonly game: Game;
+  private messages: StoredLine[] = [];
+  private news: StoredLine[] = [];
+  private count = 0;
+  /** By the key of the player. */
+  private readonly paces = new Map<string, Pace>();
+  private readonly seenAt = new Map<string, number>();
+  private season = -1;
+  private leader: string | null = null;
+
+  constructor(game: Game) {
+    this.game = game;
+  }
+
+  // ---- messages ----
+
+  say(client: Client, channel: Channel, raw: string) {
+    const { entity } = client;
+    if (!entity?.owner) return;
+    const { token, profile } = entity.owner;
+    const minutes = Math.ceil(((profile.meta.muted ?? 0) - Date.now()) / MINUTE_MS);
+    if (minutes > 0) {
+      this.refuse(client, 'muted', minutes);
+      return;
+    }
+    const text = cleanMessage(raw, MAX_CHAT_LENGTH);
+    if (!text) return;
+    const party = channel === 'party' ? new Set(this.game.parties.tokensWith(token)) : null;
+    const refusal = this.refusalFor(token, text, party);
+    if (refusal) {
+      this.refuse(client, refusal);
+      return;
+    }
+    const place = rankedBeings(this.game).find(([id]) => id === entity.id)?.[1];
+    const line: ChatLine = { ...this.lineAbout(entity), ch: channel, m: text, ...(place ? { place } : {}) };
+    const stored: StoredLine = { line, account: hashOf(token), party, reporters: new Set() };
+    this.messages.push(stored);
+    if (this.messages.length > MAX_CHAT_LINES) this.messages.shift();
+    this.deliver(stored);
+    this.onLine(describe(stored));
+  }
+
+  private refusalFor(token: string, text: string, party: ReadonlySet<string> | null): ChatRefusal | null {
+    if (party && party.size < 2) return 'alone';
+    if (hasLink(text)) return 'link';
+    const { time } = this.game;
+    const pace = this.paces.get(token) ?? { left: BURST, at: time, last: '', lastAt: 0 };
+    this.paces.set(token, pace);
+    pace.left = Math.min(BURST, pace.left + (time - pace.at) / SECONDS_PER_MESSAGE);
+    pace.at = time;
+    if (pace.left < 1) return 'slow';
+    const same = text.toLocaleLowerCase('tr');
+    if (same === pace.last && time - pace.lastAt < REPEAT_SECONDS) return 'repeat';
+    pace.left--;
+    pace.last = same;
+    pace.lastAt = time;
+    return null;
+  }
+
+  private refuse(client: Client, why: ChatRefusal, minutes = 0) {
+    client.raw({ t: 'chatno', why, n: minutes });
+  }
+
+  private lineAbout(entity: Entity | null) {
+    return {
+      n: ++this.count,
+      at: Date.now(),
+      name: entity?.name ?? '',
+      kind: entity?.kind ?? -1,
+      key: entity?.owner ? keyOf(entity) : '',
+      id: entity?.id ?? 0,
+    };
+  }
+
+  // ---- news ----
+
+  tell(what: NewsKind, note = '', entity: Entity | null = null) {
+    const line: ChatLine = { ...this.lineAbout(entity), ch: 'news', what, note };
+    const stored: StoredLine = { line, account: '', party: null, reporters: new Set() };
+    this.news.push(stored);
+    if (this.news.length > MAX_NEWS_KEPT) this.news.shift();
+    this.deliver(stored);
+  }
+
+  tellTitle(entity: Entity, title: number) {
+    if (title >= FIRST_TITLE_TOLD) this.tell('title', String(title), entity);
+  }
+
+  // ---- who reads what ----
+
+  private canRead({ line, party }: StoredLine, reader: Entity): boolean {
+    if (!reader.owner) return false;
+    if (party) return party.has(reader.owner.token);
+    if (line.ch === 'side' && line.kind !== reader.kind) return false;
+    return !line.key || !this.game.friends.hasBlocked(reader, line.key);
+  }
+
+  private deliver(stored: StoredLine) {
+    for (const client of this.game.clients) {
+      if (client.entity && this.canRead(stored, client.entity))
+        client.raw({ t: 'chat', l: [forReader(stored.line, client.entity)] });
+    }
+  }
+
+  /** Somebody has joined, or has come back to the own bee. */
+  welcome(client: Client, entity: Entity, isBack: boolean) {
+    const key = keyOf(entity);
+    const { time } = this.game;
+    const l = [...this.news, ...this.messages]
+      .filter((stored) => this.canRead(stored, entity))
+      .map(({ line }) => forReader(line, entity))
+      .sort((a, b) => a.n - b.n)
+      .slice(-WELCOME_LINES);
+    client.raw({ t: 'chat', l, old: 1 });
+    const wasHere = time - (this.seenAt.get(key) ?? -ABSENCE_FOR_NEWS) < ABSENCE_FOR_NEWS;
+    this.seenAt.set(key, time);
+    if (!isBack && !wasHere) this.tell('join', '', entity);
+  }
+
+  /** The name under which somebody has written, also when the player has left. */
+  nameOf(key: string): string | undefined {
+    return this.messages.findLast(({ line }) => line.key === key)?.line.name;
+  }
+
+  // ---- order ----
+
+  report(client: Client, number: number) {
+    const { entity } = client;
+    const stored = this.messages.find(({ line }) => line.n === number);
+    if (!entity?.owner || !stored || !this.canRead(stored, entity) || stored.line.key === keyOf(entity)) return;
+    stored.reporters.add(entity.owner.token);
+    this.onLine(describe(stored));
+    const reporters = new Set(
+      this.messages.filter(({ account }) => account === stored.account).flatMap((one) => [...one.reporters]),
+    );
+    if (reporters.size < REPORTS_FOR_SILENCE) return;
+    // the same reports must not count again after the silence
+    for (const one of this.messages) if (one.account === stored.account) one.reporters.clear();
+    this.silence(stored.account, SILENCE_MINUTES / 60);
+  }
+
+  /** Keeps an account from writing for so many hours; 0 lifts it. */
+  silence(account: string, hours: number): boolean {
+    const until = hours ? Date.now() + hours * HOUR_MS : 0;
+    for (const [token, entity] of this.game.owned) {
+      if (hashOf(token) !== account || !entity.owner) continue;
+      entity.owner.profile.meta.muted = until;
+      this.game.save(entity);
+      if (entity.client && until) this.refuse(entity.client, 'muted', Math.ceil(hours * 60));
+      return true;
+    }
+    return this.game.store.accounts.change(account, ({ meta }) => {
+      meta.muted = until;
+    });
+  }
+
+  /** For the admin page, oldest first. */
+  list(): AdminChatLine[] {
+    return this.messages.map(describe);
+  }
+
+  // ---- regular work ----
+
+  /** Once per second. */
+  step() {
+    const { time, sky, clients } = this.game;
+    const season = Math.floor(sky.calendar.season);
+    if (season !== this.season && this.season >= 0) this.tell('season', String(season));
+    this.season = season;
+    if (clients.size) this.watchLeader();
+    for (const { entity } of clients) if (entity?.owner) this.seenAt.set(keyOf(entity), time);
+    const isRecent = ({ line }: StoredLine) => Date.now() - line.at < MAX_AGE_MS;
+    if (this.messages[0] && !isRecent(this.messages[0])) this.messages = this.messages.filter(isRecent);
+    if (this.news[0] && !isRecent(this.news[0])) this.news = this.news.filter(isRecent);
+    for (const [key, at] of this.seenAt) if (time - at > ABSENCE_FOR_NEWS) this.seenAt.delete(key);
+    for (const [token, { at }] of this.paces) if (time - at > REPEAT_SECONDS) this.paces.delete(token);
+  }
+
+  private watchLeader() {
+    const { account, being } = leaderOfWeek(this.game);
+    const isNews = this.leader !== null && account !== this.leader;
+    this.leader = account;
+    const entity = this.game.byId.get(being);
+    if (isNews && entity) this.tell('leader', '', entity);
+  }
+}
+
+const forReader = (line: ChatLine, reader: Entity): ChatLine =>
+  line.key && line.key === keyOf(reader) ? { ...line, me: 1 } : line;
+
+const describe = ({ line, account, reporters }: StoredLine): AdminChatLine => ({
+  n: line.n,
+  at: line.at,
+  channel: line.ch as Channel,
+  name: line.name,
+  kind: line.kind,
+  key: account,
+  text: line.m ?? '',
+  reports: reporters.size,
+});

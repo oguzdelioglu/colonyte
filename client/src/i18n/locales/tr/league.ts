@@ -35,6 +35,20 @@ export const league: Messages['league'] = {
   close: 'Kapat',
   invite: 'Zirveye çıkabilir misin?',
   inviteNote: 'Her görev puan kazandırır. Girmek için {n} puan yeter.',
+  range: '{from}–{to}',
+  toTier: '{tier} için {n} sıra kaldı',
+  freePlaces: '{from}. sıradan 100. sıraya kadar yerler boş',
+  showAll: 'Tüm sıralamayı göster ({n})',
+  scroll: 'Fare tekerleği: diğer sıralar',
+};
+
+export const tiers: Messages['tiers'] = {
+  throne: 'Taht',
+  crown: 'Taç sahipleri',
+  royal: 'Kraliyet halkası',
+  gold: 'Altın petek',
+  silver: 'Gümüş petek',
+  bronze: 'Bronz petek',
 };
 
 export const titles: Messages['titles'] = {

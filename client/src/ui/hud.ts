@@ -5,11 +5,12 @@ import { Flag, type SelfState } from '../../../shared/protocol.ts';
 import type { GameClient } from '../game/game.ts';
 import { type RankNews, RankTracker } from '../game/rank-tracker.ts';
 import type { Colony, Session } from '../game/session.ts';
-import { onLanguageChange, t } from '../i18n/index.ts';
+import { onLanguageChange, t, tierName } from '../i18n/index.ts';
 import { Choice } from './choice.ts';
 import { createElement, HEXAGON_PATH, type IconName, setVisible, usesTouch } from './dom.ts';
 import { type Announcement, AnnouncementStage } from './fest.ts';
 import { FoeMarks } from './foes.ts';
+import { ChatBox } from './hud/chat-box.ts';
 import { ColonyInfo } from './hud/colony-info.ts';
 import { Compass } from './hud/compass.ts';
 import type { HudContext } from './hud/context.ts';
@@ -56,6 +57,8 @@ function rankNewsText(news: RankNews): string {
       return t('notices.rankFirst');
     case 'entered':
       return t('notices.rankEntered', { place });
+    case 'tier':
+      return t('notices.rankTier', { tier: tierName(news.tier), place });
     case 'lost':
       return t('notices.rankLost', { name: news.name, place });
     case 'passed':
@@ -108,6 +111,7 @@ export class Hud {
   private readonly zoneTitle: ZoneTitle;
   private readonly colonyInfo: ColonyInfo;
   private readonly partyPanel: PartyPanel;
+  readonly chat: ChatBox;
   private readonly rankTracker = new RankTracker();
   private readonly scoreboard: Scoreboard;
   private readonly tips: Tips;
@@ -152,6 +156,7 @@ export class Hud {
     this.colonyInfo = new ColonyInfo(context);
     this.scoreboard = new Scoreboard(context, this.rankTracker, () => this.onCue('tap'));
     this.partyPanel = new PartyPanel(context, () => this.onParty());
+    this.chat = new ChatBox(context);
     this.tips = new Tips(context);
     this.workPrompt = new WorkPrompt(context, this.tips);
     this.keyHints = new KeyHints(context);
@@ -265,6 +270,7 @@ export class Hud {
       this.workPrompt.root,
       this.workPrompt.grade,
       this.keyHints.root,
+      this.chat.root,
       this.map.large,
       this.scoreboard.root,
       ...this.statusScreens.roots,
@@ -278,6 +284,7 @@ export class Hud {
     this.keyHints.reset();
     this.partyPanel.rebuild();
     this.scoreboard.rebuild();
+    this.chat.rebuild();
     this.taskCard.refresh(false);
   }
 
@@ -307,6 +314,7 @@ export class Hud {
   /** A new life begins. */
   private reset() {
     this.rankNews = null;
+    this.chat.reset();
     this.choice.clear();
     this.eventStrip.stop();
     this.evadeWarning.endPraise();
@@ -329,8 +337,9 @@ export class Hud {
     this.closePanels();
   }
 
-  /** Closes the league and the large map. */
+  /** Closes the league, the large map and the chat. */
   closePanels() {
+    this.chat.close();
     this.scoreboard.toggle(false);
     this.map.toggle(false);
   }
@@ -394,6 +403,11 @@ export class Hud {
     this.scoreboard.toggle();
   }
 
+  /** Moves the list of the open league. Returns false when there is nothing to move. */
+  scrollBoard(pixels: number): boolean {
+    return this.scoreboard.scroll(pixels);
+  }
+
   /** 0: the ranking of this week, 1: of all time. */
   chooseRankingPeriod(index: number) {
     this.scoreboard.choosePeriod(index);
@@ -414,6 +428,7 @@ export class Hud {
     this.statusScreens.update(self);
     this.updateMarkers(self, dt, isHelpless);
     this.partyPanel.update(self);
+    this.chat.update();
     this.evadeWarning.update(self, dt);
     this.choice.update(dt);
     this.root.classList.toggle('choosing', this.choice.isSpread);
@@ -469,6 +484,7 @@ export class Hud {
       [this.gauges.cells, this.gauges.life],
       [this.haulChip.root],
       [this.partyPanel.root],
+      [this.chat.root],
       ...this.statusScreens.roots.map((root) => [root]),
       [...this.fest.root.children],
       [...this.toasts.root.children],

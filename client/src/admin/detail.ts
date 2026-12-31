@@ -30,6 +30,7 @@ import { countryName, duration, languageName, text } from './texts.ts';
 const REFRESH_MS = 3000;
 const COPIED_MS = 1500;
 const MAX_LEVEL = 5;
+const MUTE_HOURS = 24;
 const CM_PER_M = 100;
 const INVITERS = { all: 'party.fromAll', friends: 'party.fromFriends', none: 'party.fromNobody' } as const;
 
@@ -38,6 +39,8 @@ export interface DetailActions {
   onKick: (person: AdminPerson) => void;
   onBan: (person: AdminPerson | null, detail: AdminAccountDetail | null) => void;
   onLift: (id: number) => void;
+  /** hours 0: the player can write in the chat again */
+  onMute: (key: string, hours: number) => void;
 }
 
 /** A part of the window that is only drawn again when its data has changed. */
@@ -66,6 +69,9 @@ export class DetailWindow {
   private readonly name = createElement('h2');
   private readonly status = createElement('span', 'status');
   private readonly kick = createElement('button', '', { type: 'button' }, text('people.kick'));
+  private readonly mute = createSureButton(text('chat.muteDay'), text('chat.muteSure'), () =>
+    this.actions.onMute(this.key, MUTE_HOURS),
+  );
   private readonly ban = createElement('button', 'danger', { type: 'button' }, text('people.ban'));
   private readonly health = createElement('i', 'meter');
   private readonly energy = createElement('i', 'meter energy');
@@ -115,6 +121,7 @@ export class DetailWindow {
     inviters: text('detail.inviters'),
   });
   private readonly banned = new Section('s-banned', text('accounts.banned'));
+  private readonly muted = new Section('s-banned', text('chat.muted'));
   private readonly bee = new Section('s-life', kindName(Kind.bee));
   private readonly hornet = new Section('s-life', kindName(Kind.hornet));
   private readonly deeds = new Section('s-deeds', text('detail.deeds'));
@@ -181,9 +188,10 @@ export class DetailWindow {
           {},
           this.symbol,
           createElement('div', '', {}, this.name, this.status),
-          createElement('div', 'c-actions', {}, this.kick, this.ban, close),
+          createElement('div', 'c-actions', {}, this.kick, this.mute, this.ban, close),
         ),
         this.banned.root,
+        this.muted.root,
         createElement(
           'div',
           'sections',
@@ -262,6 +270,7 @@ export class DetailWindow {
     setText(this.status, status);
     this.status.classList.toggle('on', !!person);
     setVisible(this.kick, !!person && person.state !== 'menu');
+    setVisible(this.mute, !!detail && !detail.muted);
     setVisible(this.ban, !detail?.ban && !!(person || detail));
   }
 
@@ -327,6 +336,10 @@ export class DetailWindow {
       const facts = createElement('span', '', {}, [end, ban.reason].filter(Boolean).join(' · '));
       return [facts, createSureButton(text('bans.lift'), text('bans.liftSure'), () => this.actions.onLift(ban.id))];
     });
+    this.muted.show(detail?.muted || null, (until) => [
+      createElement('span', '', {}, text('bans.until', { time: dateAndTime(new Date(until)) })),
+      createSureButton(text('chat.unmute'), text('bans.liftSure'), () => this.actions.onMute(this.key, 0)),
+    ]);
     this.bee.show(detail?.bee ?? null, describeLife);
     this.hornet.show(detail?.hornet ?? null, describeLife);
     this.deeds.show(detail && Object.values(detail.deeds).some(Boolean) ? detail.deeds : null, (deeds) => [

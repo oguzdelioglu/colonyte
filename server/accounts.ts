@@ -77,6 +77,15 @@ export class Accounts {
     return row ? readRow(row, this.profileOf(id)) : null;
   }
 
+  /** Changes the profile of somebody who is not in the game. Returns whether the account exists. */
+  change(id: string, edit: (profile: Profile) => void): boolean {
+    if (!this.db.prepare('SELECT 1 FROM players WHERE id=?').get(id)) return false;
+    const profile = this.profileOf(id);
+    edit(profile);
+    this.db.prepare('UPDATE players SET data=? WHERE id=?').run(JSON.stringify(profile), id);
+    return true;
+  }
+
   private profileOf(id: string): Profile {
     return JSON.parse(String(this.db.prepare('SELECT data FROM players WHERE id=?').get(id)!.data));
   }

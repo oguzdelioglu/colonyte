@@ -110,7 +110,8 @@ export class App {
 
   /** The player steers: no window is open. */
   isSteering() {
-    return this.isPlaying() && !sheetOpen() && !this.tour.isOpen && !this.parts.end.open;
+    const { end, hud } = this.parts;
+    return this.isPlaying() && !sheetOpen() && !this.tour.isOpen && !end.open && !hud.chat.isOpen;
   }
 
   /** Takes the player into the game right away, or back into the last life. */
@@ -184,6 +185,18 @@ export class App {
     const { session, game } = this.parts;
     if (game.question) game.question.accept();
     else partySheet(session, game, this.makeRoomForWindow());
+  }
+
+  /** The mouse is free while the player writes, so that names and tabs can be pressed. */
+  openChat() {
+    const { hud, sound, wheel, pad } = this.parts;
+    if (!this.isSteering() || !settings.chat) return;
+    wheel.hide();
+    hud.closePanels();
+    hud.chat.open();
+    this.suspendInput();
+    pad.showUnread(0);
+    sound.cue('tap');
   }
 
   pause() {
@@ -272,6 +285,11 @@ export class App {
       net.send({ t: 'pick', k: perk });
     };
     hud.onParty = () => this.openParty();
+    hud.chat.onClose = () => {
+      if (!this.isPlaying() || sheetOpen() || end.open) return;
+      this.parts.pad.show(game.input.touch);
+      this.resumeInput();
+    };
     hud.onSkip = () => {
       tap();
       net.send({ t: 'skip' });
@@ -409,6 +427,7 @@ export class App {
       setTouchLayout(isTouch);
       if (this.isPlaying()) pad.show(isTouch && !sheetOpen());
     };
+    input.onScroll = (pixels) => this.isSteering() && this.parts.hud.scrollBoard(pixels);
     input.onKey = createKeyHandler(this);
   }
 
@@ -421,6 +440,7 @@ export class App {
       else wheel.show(true);
     };
     pad.onLeague = () => hud.toggleBoard();
+    pad.onChat = () => this.openChat();
     net.listen('ranking', ({ week }) => pad.showPlace(week.me?.place ?? 0));
   }
 
@@ -495,6 +515,7 @@ export class App {
       game.threats.aim !== null,
       game.predictor.body.dash,
     );
+    pad.showUnread(game.chat.unread);
   }
 
   private isWoundedBeeNear({ x, y, z }: SelfState) {

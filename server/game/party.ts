@@ -278,6 +278,11 @@ export class Parties {
     this.parties.delete(party.id);
   }
 
+  /** The keys of everyone in the party of a player, with the player; empty without a party. */
+  tokensWith(token: string): string[] {
+    return this.partyOfToken.get(token)?.members.map((member) => member.token) ?? [];
+  }
+
   /** Names of the others in the party of a player. */
   matesOf(token: string): string[] {
     const members = this.partyOfToken.get(token)?.members ?? [];

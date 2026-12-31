@@ -17,13 +17,13 @@ There is nothing to install and no account. Type a name and you are in the hive.
 
 - **Live a whole life.** One bee day takes 4 minutes, a life takes 168 minutes of play. You start as a cleaner and grow into nurse, builder, guard and forager. Your bee sleeps in its cell while you are away.
 - **Work for one colony.** Nectar, pollen, brood, comb and temperature are shared by everyone. Winter comes every four hours and the stored honey decides how the colony gets through it.
-- **Talk like bees.** There is no text chat. Dance on the comb and the bees behind you learn the direction and distance of your flowers.
+- **Talk like bees, or type.** Dance on the comb and the bees behind you learn the direction and distance of your flowers. The chat has a channel for everyone, one for each side, one for your party, and the news of the meadow.
 - **Form a party.** Up to six players of one side see each other everywhere, on the screen, on the compass and on the map. Invite players nearby or send a friend the link.
 - **Keep your friends.** Add the players you like and see when they are in the game. You choose who may invite you, and you can block a player.
 - **Hunt and be hunted.** Mantises wait in the lavender, frogs on the pond, lizards on the poppy slope. Dodge at the right moment and strike back.
 - **Beat the hornet together.** One bee cannot. Eight bees that cling to it and shiver can: the ball passes 44 °C and the hornet dies.
 - **Or be the hornet.** Every few players open one more place for a hornet, and bots keep seven bees for each of them.
-- **Race in the Honey League.** Every task earns points. While you play, the league shows your place and whom you can pass next. The weekly ranking starts from zero each Monday, and only real players are in it.
+- **Race in the Honey League.** Every task earns points. While you play, the league shows your place and whom you can pass next. The first hundred carry a badge beside their name. The weekly ranking starts from zero each Monday, and only real players are in it.
 
 <table>
   <tr>

@@ -5,6 +5,7 @@ import { type BotSettings, readBotSettings } from '../shared/bots.ts';
 import { AWAY, DT, type Job, Kind, MIN_BEES, SNAP_EVERY, TICK } from '../shared/constants.ts';
 import { MAX_PLAYERS } from '../shared/places.ts';
 import type { SelfState } from '../shared/protocol.ts';
+import { titleFor } from '../shared/ranking.ts';
 import { Rng } from '../shared/rng.ts';
 import { calendar } from '../shared/seasons.ts';
 import { Surface, World } from '../shared/world.ts';
@@ -22,10 +23,11 @@ import { join } from './game/arrival.ts';
 import { reviewAttendance } from './game/attendance.ts';
 import { emerge, type NursingBond, rememberNurse } from './game/birth.ts';
 import { die, fall, letGo, revive } from './game/casualties.ts';
+import { Chat } from './game/chat.ts';
 import { leave, save, saveAll } from './game/departure.ts';
 import { EntityStep } from './game/entity-step.ts';
 import { Friends } from './game/friends.ts';
-import { crownedBeings } from './game/league.ts';
+import { rankedBeings } from './game/league.ts';
 import { makeLifeCard } from './game/life-card.ts';
 import { handleMessage } from './game/messages.ts';
 import { Parties } from './game/party.ts';
@@ -39,8 +41,8 @@ import type { Guard } from './guard.ts';
 import { Hazards } from './hazards.ts';
 import { Moderation } from './moderation.ts';
 import { earn } from './perks.ts';
-import { Store } from './persist.ts';
-import { countDeed, countExperience } from './ranking.ts';
+import { type Profile, Store } from './persist.ts';
+import { countDeed, countExperience, pointsOf, talliesOf } from './ranking.ts';
 import { Sky } from './weather.ts';
 import { Wild } from './wild.ts';
 
@@ -130,6 +132,7 @@ export class Game {
   robbers: Robbers;
   parties: Parties;
   friends: Friends;
+  chat: Chat;
   /** Limits for each address. Null in simulations and unit tests. */
   guard: Guard | null;
   /** the nest of the hornets */
@@ -169,6 +172,7 @@ export class Game {
     this.robbers = new Robbers(this, options.hornets ?? true);
     this.parties = new Parties(this);
     this.friends = new Friends(this);
+    this.chat = new Chat(this);
     this.guard = options.guard ?? null;
     this.entityStep = new EntityStep(this);
     this.loadWorld();
@@ -190,6 +194,7 @@ export class Game {
 
   private onColonyEvent(event: string) {
     this.broadcast({ t: 'colony', e: event });
+    this.chat.tell('colony', event);
     if (event === 'collapse') for (const entity of this.entities) if (entity.kind === Kind.queen) this.remove(entity);
     fillPopulation(this, true);
   }
@@ -325,12 +330,19 @@ export class Game {
     const levelBefore = entity.level(job);
     const gained = experience * entity.learning;
     entity.xp[job] += gained;
-    if (entity.owner) countExperience(entity.owner.profile, entity.kind, job, gained);
+    if (entity.owner) this.countPoints(entity, entity.owner.profile, job, gained);
     const level = entity.level(job);
     if (level <= levelBefore) return;
     entity.client?.event({ t: 'level', job, lv: level });
     if (entity.bot) return;
     for (let i = levelBefore; i < level; i++) earn(this, entity);
+  }
+  /** Experience of a player counts for the ranking. A new title is news for everyone. */
+  private countPoints(entity: Entity, profile: Profile, job: Job, gained: number) {
+    const before = titleFor(pointsOf(talliesOf(profile).all));
+    countExperience(profile, entity.kind, job, gained);
+    const title = titleFor(pointsOf(talliesOf(profile).all));
+    if (title > before) this.chat.tellTitle(entity, title);
   }
   /** Raises a counter of the life, which may advance the duty. */
   count(entity: Entity, counter: string, amount: number) {
@@ -429,6 +441,7 @@ export class Game {
     this.parties.tidy();
     this.friends.step();
     this.friends.tidy();
+    this.chat.step();
     for (const { entity } of this.clients) {
       if (!entity) continue;
       entity.sendSummary();
@@ -447,7 +460,7 @@ export class Game {
   broadcast(message: unknown) {
     for (const client of this.clients) if (client.entity) client.event(message);
   }
-  /** The state of the colony, and who among those in the meadow leads the ranking of the week. */
+  /** The state of the colony, and which place in the ranking of the week everyone in the meadow has. */
   summary() {
     return {
       ...this.colony.summary(),
@@ -455,7 +468,7 @@ export class Game {
       hornets: this.countAlive(Kind.hornet),
       players: countPlayers(this),
       nest: Math.round(this.nest.sugar),
-      crowned: crownedBeings(this),
+      ranked: rankedBeings(this),
     };
   }
   selfState(entity: Entity): SelfState {

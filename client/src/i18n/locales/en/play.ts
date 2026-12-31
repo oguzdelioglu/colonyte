@@ -117,6 +117,7 @@ export const notices = {
   rankEntered: 'You are in the Honey League: place {place}',
   rankPassed: 'You passed {name}: place {place} this week',
   rankClimbed: 'You climbed {n} places: place {place} this week',
+  rankTier: '{tier}! Place {place} this week',
   rankFirst: 'You lead the Honey League this week!',
   rankLost: '{name} passed you: place {place} this week',
 };

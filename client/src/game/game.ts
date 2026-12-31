@@ -19,6 +19,7 @@ import { Ambient } from './ambient.ts';
 import { Assist } from './assist.ts';
 import { measureFrames } from './benchmark.ts';
 import { ChaseCam } from './camera.ts';
+import { Chat } from './chat.ts';
 import { contactShadows } from './contact-shadows.ts';
 import { Friends, type Question } from './friends.ts';
 import { Ghost } from './ghost.ts';
@@ -81,6 +82,7 @@ export class GameClient {
   resolutionGovernor = new Governor();
   readonly party: Party;
   readonly friends: Friends;
+  readonly chat: Chat;
   guide: Guide;
   threats: Threats;
   assist: Assist;
@@ -148,6 +150,7 @@ export class GameClient {
     this.scene = new Scene(world, q, Date.now() / 1000);
     this.party = new Party(net);
     this.friends = new Friends(net);
+    this.chat = new Chat(net);
     // these three listen to messages before the game does
     this.guide = new Guide(world, net, this.party);
     this.threats = new Threats(this);

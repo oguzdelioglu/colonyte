@@ -1,0 +1,107 @@
+// The chat in the browser: opened with a key and by touch, a message to everyone, a private one among bees, the news, the
+// actions beside a name, a refused message, and the switch in the settings. Silent, opens no window.
+import assert from 'node:assert/strict';
+import type { Page } from 'playwright-core';
+import { HAS_JOINED, PAGE_IS_READY, VEIL_IS_GONE } from './lib/conditions.ts';
+import { sendDev, waitUntil } from './lib/page.ts';
+import { limitTime, Report } from './lib/report.ts';
+import { DESKTOP, FIT, PHONE, type Screen, TestGame } from './lib/test-game.ts';
+import { en } from './lib/texts.ts';
+
+limitTime(60);
+const report = new Report();
+const testGame = await TestGame.start();
+
+async function open(name: string, screen: Screen) {
+  const page = await testGame.openPage(screen);
+  page.setDefaultTimeout(6000);
+  await page.goto(`${testGame.stage.url}/?auto=${name}&q=low`, { timeout: 30_000 });
+  await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`, 30_000);
+  await sendDev(page, { set: FIT });
+  return page;
+}
+const isOpen = (page: Page) => waitUntil(page, 'hud.chat.isOpen');
+const isClosed = (page: Page) => waitUntil(page, '!hud.chat.isOpen');
+const logged = (page: Page, text: string) => page.locator('.ch-log .cl', { hasText: text });
+const passing = (page: Page, text: string) => page.locator('.ch-feed .cl', { hasText: text });
+
+const [ada, bora] = await Promise.all([open('Ada', DESKTOP), open('Bora', PHONE)]);
+
+await report.step('Enter opens, writes and closes; the bee does not move meanwhile', async () => {
+  await ada.keyboard.press('Enter');
+  await isOpen(ada);
+  assert.equal(await ada.evaluate('game.input.enabled'), false);
+  // letters that are keys of the game
+  await ada.keyboard.type('we may fly');
+  assert.equal(await ada.locator('.ch-write input').inputValue(), 'we may fly');
+  assert.equal(await ada.locator('dialog').count(), 0);
+  await ada.keyboard.press('Enter');
+  await isClosed(ada);
+  assert.equal(await ada.evaluate('game.input.enabled'), true);
+  await Promise.all([passing(ada, 'we may fly').waitFor(), passing(bora, 'we may fly').waitFor()]);
+});
+
+await report.step('the button on the phone counts messages and opens the window', async () => {
+  assert.equal(await bora.locator('.tb.talk .un').textContent(), '1');
+  await bora.tap('.tb.talk');
+  await isOpen(bora);
+  await logged(bora, 'we may fly').waitFor();
+  assert.equal(await bora.evaluate('game.chat.unread'), 0);
+});
+
+await report.step('a message to the own side, and the window stays open on the phone', async () => {
+  await bora.getByRole('tab', { name: en.chat.bees }).tap();
+  await bora.locator('.ch-write input').fill('only for bees');
+  await bora.tap('.ch-send');
+  await logged(bora, 'only for bees').waitFor();
+  assert.ok(await bora.evaluate('hud.chat.isOpen'));
+  await passing(ada, 'only for bees').waitFor();
+  assert.ok(await ada.evaluate(`game.chat.lines.at(-1).ch==='side'`));
+});
+
+await report.step('the news have their own tab', async () => {
+  await bora.getByRole('tab', { name: en.chat.news }).tap();
+  await waitUntil(bora, `document.querySelectorAll('.ch-log .c-news').length>0`);
+  assert.equal(await logged(bora, 'only for bees').count(), 0);
+});
+
+await report.step('a name leads to a friendship', async () => {
+  await bora.getByRole('tab', { name: en.chat.any }).tap();
+  await logged(bora, 'we may fly').locator('.who').tap();
+  await bora.getByRole('button', { name: en.chat.befriend }).tap();
+  await ada.locator('.party.ask').waitFor();
+});
+
+await report.step('a link is refused, and the words are not lost', async () => {
+  await bora.locator('.ch-write input').fill('come to www.example.com');
+  await bora.tap('.ch-send');
+  await logged(bora, en.chat.noLinks).waitFor();
+  assert.equal(await bora.locator('.ch-write input').inputValue(), 'come to www.example.com');
+  await bora.tap('.ch-x');
+  await isClosed(bora);
+  assert.ok(await bora.locator('#touch').isVisible());
+});
+
+await report.step('Escape and a click beside the window close it', async () => {
+  await ada.keyboard.press('Enter');
+  await isOpen(ada);
+  await ada.keyboard.press('Escape');
+  await isClosed(ada);
+  assert.equal(await ada.locator('dialog').count(), 0);
+  await ada.keyboard.press('Enter');
+  await isOpen(ada);
+  await ada.mouse.click(700, 200);
+  await isClosed(ada);
+});
+
+await report.step('the switch in the settings takes the chat away', async () => {
+  await ada.keyboard.press('Escape');
+  await ada.getByText(en.pause.settings, { exact: true }).first().click();
+  await ada.getByRole('tab', { name: en.settings.tabInterface }).click();
+  await ada.getByRole('switch', { name: en.settings.chat, exact: true }).click();
+  await waitUntil(ada, `document.querySelector('.chat').hidden`);
+});
+
+assert.deepEqual(testGame.consoleErrors(), []);
+await testGame.close();
+report.finish();

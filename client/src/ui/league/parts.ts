@@ -1,14 +1,23 @@
 // What the honey league looks like on the start screen and in the game: cells full of honey, the best three, the rows
 // below them, and what a player has done.
-import { MIN_POINTS, type Neighbour, type Period, type RankedPlayer } from '../../../../shared/ranking.ts';
-import { amount, deedName, jobName, t, titleName } from '../../i18n/index.ts';
+import {
+  BOARD_SIZE,
+  lastPlaceOf,
+  MIN_POINTS,
+  type Neighbour,
+  type Period,
+  type RankedPlayer,
+  TIERS,
+  tierIndex,
+} from '../../../../shared/ranking.ts';
+import { amount, deedName, jobName, t, tierName, titleName } from '../../i18n/index.ts';
 import { createElement, HEXAGON_PATH, type IconName, icon } from '../dom.ts';
+import { createBadge, tierClass } from './badge.ts';
 
 export const PERIODS: Period[] = ['week', 'all'];
 /** Places on the podium. */
 export const PODIUM = 3;
 const HORNET = 1;
-const SHOWN_DEEDS = 3;
 const DEED_ICONS: Record<string, IconName> = {
   duty: 'flag',
   flowers: 'flower',
@@ -131,20 +140,48 @@ export function createPodium(top: RankedPlayer[], known: boolean, selection: Sel
 
 function rowParts(place: number, player: Pick<RankedPlayer, 'name' | 'kind' | 'points' | 'online'>) {
   return [
-    createElement('span', 'no', {}, amount(place)),
+    createBadge(place, true),
     createElement('b', '', {}, player.name),
     ...createMarks(player),
     createElement('span', 'pts', {}, amount(player.points)),
   ];
 }
 
-/** The places below the podium. */
-export function createRows(top: RankedPlayer[], selection: Selection | null): HTMLElement {
-  const rows = top.slice(PODIUM).map((player, position) => {
-    const index = position + PODIUM;
-    return createElement('li', '', {}, createPlayer('lg-row', index, player, rowParts(index + 1, player), selection));
-  });
-  return createElement('ol', 'lg-rows', { start: PODIUM + 1 }, ...rows);
+/** Name and places of a tier, above its rows. */
+function createTierHead(index: number): HTMLElement {
+  const { key, from } = TIERS[index]!;
+  return createElement(
+    'li',
+    `lg-tier ${tierClass(from)}`,
+    {},
+    createElement('b', '', {}, tierName(key)),
+    createElement('span', '', {}, t('league.range', { from, to: lastPlaceOf(index) })),
+  );
+}
+
+/**
+ * The places below the podium, tier by tier. `limit`: only the places up to this one. The bar behind a row compares the
+ * points with those of the leader.
+ */
+export function createRows(top: RankedPlayer[], selection: Selection | null, limit = BOARD_SIZE): HTMLElement {
+  const best = top[0]?.points ?? 1;
+  const list = createElement('ul', 'lg-rows');
+  let tier = -1;
+  for (const [index, player] of top.slice(0, limit).entries()) {
+    if (index < PODIUM) continue;
+    const place = index + 1;
+    if (tierIndex(place) !== tier) {
+      tier = tierIndex(place);
+      list.append(createTierHead(tier));
+    }
+    const row = createPlayer('lg-row', index, player, rowParts(place, player), selection);
+    row.style.setProperty('--v', `${((player.points / best) * 100).toFixed(1)}%`);
+    list.append(createElement('li', tierClass(place), {}, row));
+  }
+  const next = top.length + 1;
+  if (next <= Math.min(limit, BOARD_SIZE))
+    list.append(createElement('li', 'lg-open', {}, t('league.freePlaces', { from: next, n: BOARD_SIZE - top.length })));
+  return list;
 }
 
 /** The own place further down, between its neighbours. */
@@ -160,8 +197,6 @@ export function createNeighbours(neighbours: Neighbour[]): HTMLElement {
 export function createDetails(player: RankedPlayer): HTMLElement {
   const deeds = Object.entries(player.deeds)
     .filter(([, count]) => count > 0)
-    .sort(([a, x], [b, y]) => Number(b === 'duty') - Number(a === 'duty') || y - x)
-    .slice(0, SHOWN_DEEDS)
     .map(([deed, count]) =>
       createElement(
         'li',

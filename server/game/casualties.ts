@@ -144,6 +144,7 @@ export function die(game: Game, entity: Entity, by: Entity | null) {
   if (entity.kind === Kind.queen) {
     game.colony.queenless = QUEENLESS_SECONDS;
     game.broadcast({ t: 'colony', e: 'queendead' });
+    game.chat.tell('colony', 'queendead');
   }
   if (entity.owner) endLife(game, entity, entity.owner, by);
 }
@@ -181,7 +182,10 @@ function endLife(game: Game, entity: Entity, { token, profile }: Owner, by: Enti
   meta.perks = [...entity.perks];
   if (entity.isBee) profile.bee = null;
   else profile.hornet = null;
-  if (entity.client) game.journal.add('death', entity.client, entity.cause || 'age');
+  if (entity.client) {
+    game.journal.add('death', entity.client, entity.cause || 'age');
+    game.chat.tell('death', entity.cause || 'age', entity);
+  }
   // a player who is away sees the card at the next visit
   if (entity.client) entity.client.event({ t: 'death', card });
   else meta.card = card;

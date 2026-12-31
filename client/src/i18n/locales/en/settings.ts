@@ -81,6 +81,8 @@ export const settings = {
   markers: 'World markers',
   markersNote: 'Icons for tasks, the hive and flowers',
   playerNames: 'Player names',
+  chat: 'Chat',
+  chatNote: 'Messages of other players, and your own',
   damageNumbers: 'Damage numbers',
   wayArrows: 'Arrows to the goal',
   wayArrowsOff: 'Off',

@@ -26,6 +26,7 @@ const KEY_CAPS: Record<string, KeyCap> = {
   tab: { action: 'colony', icon: 'queen' },
   party: { action: 'party', icon: 'friend' },
   give: { action: 'give', icon: 'down' },
+  chat: { action: 'chat', icon: 'chat' },
   skip: { action: 'skip', icon: 'skip' },
 };
 const MOVEMENT = ['fwd', 'left', 'back', 'right'] as const;

@@ -99,6 +99,8 @@ interface ProfileMeta {
   /** names the player in the lists of others (see game/friends.ts) */
   key?: string;
   friends?: StoredFriend[];
+  /** until when the player cannot write in the chat, ms since 1970 */
+  muted?: number;
   /** who can invite the player to a party; without a choice everyone can */
   inviters?: Inviters;
   /** where the player was when the server restarted */

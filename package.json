@@ -41,6 +41,7 @@
     "e2e:solid": "Q=high node tests/e2e/solid.ts && Q=mid node tests/e2e/solid.ts && Q=low node tests/e2e/solid.ts",
     "e2e:party": "node tests/e2e/party.ts",
     "e2e:friends": "node tests/e2e/friends.ts",
+    "e2e:chat": "node tests/e2e/chat.ts",
     "e2e:admin": "node tests/e2e/admin.ts",
     "e2e:cling": "node tests/e2e/cling.ts",
     "e2e:away": "node tests/e2e/away.ts",

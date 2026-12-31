@@ -51,6 +51,11 @@ export class PartyPanel {
       if (!context.game.question) onOpen();
     });
     setVisible(this.root, false);
+    // on a computer the chat stands above the party
+    new ResizeObserver(() => {
+      const height = this.root.offsetHeight;
+      document.documentElement.style.setProperty('--party', height ? `${height + 8}px` : '0px');
+    }).observe(this.root);
   }
 
   /** The language or the keys have changed. */

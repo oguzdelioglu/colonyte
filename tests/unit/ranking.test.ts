@@ -5,12 +5,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { crownedBeings } from '../../server/game/league.ts';
+import { rankedBeings } from '../../server/game/league.ts';
 import type { Profile } from '../../server/persist.ts';
 import { Store } from '../../server/persist.ts';
 import { countExperience, currentWeek, pointsOf, talliesOf } from '../../server/ranking.ts';
 import { Kind } from '../../shared/constants.ts';
-import { endOfWeek, MIN_POINTS, type Ranking, titleFor, weekOf } from '../../shared/ranking.ts';
+import {
+  BOARD_SIZE,
+  endOfWeek,
+  lastPlaceOf,
+  MIN_POINTS,
+  type Ranking,
+  TIERS,
+  tierOf,
+  titleFor,
+  weekOf,
+} from '../../shared/ranking.ts';
 import { createGame, Player } from './helpers.ts';
 
 const profileOf = (name: string): Profile => ({
@@ -29,8 +39,8 @@ function addPlayer(store: Store, name: string, points: number, kind: number = Ki
   return { token, profile };
 }
 
-const rankingFor = (player: Player, game: ReturnType<typeof createGame>, token = player.token): Ranking => {
-  game.message(player.client, { t: 'ranking', token });
+const rankingFor = (player: Player, game: ReturnType<typeof createGame>, token = player.token, long = 0): Ranking => {
+  game.message(player.client, { t: 'ranking', token, long });
   return player.lastMessage('ranking');
 };
 
@@ -127,6 +137,58 @@ test('someone further down sees the players right ahead and right behind', () =>
   assert.equal(rankingFor(visitor, createGame({ store }), leader).all.near, undefined);
 });
 
+test('whoever looks at the board gets the best hundred, with their tiers', () => {
+  const store = new Store(':memory:');
+  for (let n = 1; n <= 120; n++) addPlayer(store, `Bee ${n}`, 1000 + n * 10);
+  const { token } = addPlayer(store, 'Middle', 1700);
+  const game = createGame({ store });
+  const visitor = new Player(game);
+  const long = rankingFor(visitor, game, token, 1).all;
+  assert.equal(long.top.length, BOARD_SIZE);
+  assert.equal(long.top[long.me!.place - 1]!.me, 1);
+  assert.equal(long.near, undefined);
+  const short = rankingFor(visitor, game, token).all;
+  assert.equal(short.top.length, 10);
+  assert.equal(short.near!.length, 3);
+  assert.ok(JSON.stringify(long).length < 16_000, 'a board is a small message');
+});
+
+test('the own points move only the own row, and push the last one from a full board', () => {
+  const store = new Store(':memory:');
+  for (let n = 1; n <= 100; n++) addPlayer(store, `Bee ${n}`, 1000 + n * 10);
+  const game = createGame({ store });
+  const player = new Player(game).join();
+  assert.equal(rankingFor(player, game, player.token, 1).all.top.length, 100);
+  game.gain(player.entity, 'forager', 150);
+  player.client.pointsSavedAt = 0;
+  const { top, me, players } = rankingFor(player, game, player.token, 1).all;
+  assert.deepEqual([top.length, me!.place, players], [100, 52, 101]);
+  assert.equal(top[51]!.me, 1);
+  assert.equal(top.at(-1)!.name, 'Bee 2');
+  assert.ok(top.every(({ points }, index) => !index || points <= top[index - 1]!.points));
+});
+
+test('the tiers cover the places from 1 to 100 without a gap', () => {
+  assert.deepEqual([1, 2, 3, 4, 10, 11, 30, 31, 60, 61, 100].map(tierOf), [
+    'throne',
+    'crown',
+    'crown',
+    'royal',
+    'royal',
+    'gold',
+    'gold',
+    'silver',
+    'silver',
+    'bronze',
+    'bronze',
+  ]);
+  assert.deepEqual([tierOf(0), tierOf(101)], [null, null]);
+  assert.deepEqual(
+    TIERS.map((_, index) => lastPlaceOf(index)),
+    [1, 3, 10, 30, 60, 100],
+  );
+});
+
 test('a player who asks during the game sees the points of the last task at once', () => {
   const game = createGame();
   const player = new Player(game).join();
@@ -136,7 +198,7 @@ test('a player who asks during the game sees the points of the last task at once
   assert.equal(week.top[0]!.points, 120);
 });
 
-test('the best three of the week who are in the game wear a crown', (context) => {
+test('everyone in the game who is on the board of the week shows the place', (context) => {
   const game = createGame();
   const players = [5, 40, 30, 20].map((experience) => {
     const player = new Player(game).join();
@@ -144,10 +206,13 @@ test('the best three of the week who are in the game wear a crown', (context) =>
     game.save(player.entity);
     return player;
   });
-  const [, first, second, third] = players;
+  const [last, first, second, third] = players;
   // the board is read again after some seconds
   context.mock.timers.enable({ apis: ['Date'], now: Date.now() + 5000 });
-  assert.deepEqual(crownedBeings(game), [first!.entity.id, second!.entity.id, third!.entity.id]);
+  assert.deepEqual(
+    rankedBeings(game),
+    [first!, second!, third!, last!].map(({ entity }, index) => [entity.id, index + 1]),
+  );
 });
 
 test('a new week starts from zero, the total stays', () => {

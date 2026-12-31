@@ -54,6 +54,7 @@ export class Admin {
       this.broadcast({ t: 'news', entry });
       this.sendStateSoon();
     };
+    options.game.chat.onLine = (line) => this.broadcast({ t: 'said', line });
     setInterval(() => this.sendState(), STATE_INTERVAL_MS).unref();
     setInterval(() => this.sample(), SAMPLE_INTERVAL_MS).unref();
   }
@@ -115,6 +116,7 @@ export class Admin {
     });
     send(page, { t: 'state', ...describeNow(game) });
     send(page, { t: 'journal', list: game.journal.list() });
+    send(page, { t: 'chat', list: game.chat.list() });
     send(page, { t: 'history', list: this.history.list() });
     send(page, { t: 'bans', list: game.moderation.list() });
   }

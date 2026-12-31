@@ -1,11 +1,13 @@
 // Follows the player's place in the honey league while the game is open: what this visit has brought, and who was
 // passed or came by.
-import type { Period, Ranking, Standing } from '../../../shared/ranking.ts';
+import { type Period, type Ranking, type Standing, type Tier, tierIndex, tierOf } from '../../../shared/ranking.ts';
 
 export type RankNews =
   | { kind: 'entered' | 'first'; place: number }
   /** The player passed someone, or several at once. */
   | { kind: 'passed'; place: number; name: string; places: number }
+  /** The player has reached a higher tier. */
+  | { kind: 'tier'; place: number; tier: Tier }
   | { kind: 'lost'; place: number; name: string };
 
 /** What has changed since the game was opened. */
@@ -62,6 +64,8 @@ function compare(before: Standing, now: Standing): RankNews | null {
   if (!before.place) return { kind: place === 1 ? 'first' : 'entered', place };
   if (place < before.place) {
     if (place === 1) return { kind: 'first', place };
+    const tier = tierOf(place);
+    if (tier && tierIndex(place) !== tierIndex(before.place)) return { kind: 'tier', place, tier };
     return { kind: 'passed', place, name: before.rival?.name ?? '', places: before.place - place };
   }
   // the one who is ahead now has come by

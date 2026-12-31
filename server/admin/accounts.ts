@@ -74,6 +74,7 @@ export function describeAccount(game: Game, key: string): AdminAccountDetail | n
       .neighboursOf(key, NEIGHBOURS_SHOWN)
       .map((id) => ({ key: id, name: store.accounts.nameOf(id) })),
     ban: store.findBan('player', key),
+    muted: (meta.muted ?? 0) > Date.now() ? meta.muted! : 0,
   };
 }
 

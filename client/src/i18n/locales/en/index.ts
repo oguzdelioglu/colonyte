@@ -1,8 +1,9 @@
 import { app } from './app.ts';
 import { away } from './away.ts';
+import { chat } from './chat.ts';
 import { controls, signals } from './controls.ts';
 import { creatures } from './creatures.ts';
-import { deeds, league, titles } from './league.ts';
+import { deeds, league, tiers, titles } from './league.ts';
 import { abilities, causes, jobs, lifeCard, records, synergies } from './life.ts';
 import { menu } from './menu.ts';
 import { party } from './party.ts';
@@ -20,9 +21,11 @@ export const en = {
   away,
   menu,
   league,
+  tiers,
   titles,
   deeds,
   party,
+  chat,
   pause,
   settings,
   controls,

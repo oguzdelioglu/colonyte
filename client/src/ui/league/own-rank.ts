@@ -1,10 +1,20 @@
 // The own place in the honey league, as the panel in the game shows it: whom to pass next and how, what this visit has
 // brought, and the way to the next title.
-import { type Standing, TITLE_POINTS, titleFor } from '../../../../shared/ranking.ts';
+import {
+  BOARD_SIZE,
+  lastPlaceOf,
+  type Standing,
+  TIERS,
+  TITLE_POINTS,
+  tierIndex,
+  tierOf,
+  titleFor,
+} from '../../../../shared/ranking.ts';
 import type { Duty } from '../../game/guide.ts';
 import type { Gains } from '../../game/rank-tracker.ts';
-import { amount, t, titleName } from '../../i18n/index.ts';
+import { amount, t, tierName, titleName } from '../../i18n/index.ts';
 import { createElement, HEXAGON_PATH, hexSvg, icon } from '../dom.ts';
+import { tierClass } from './badge.ts';
 import { describeGoal, describeWay } from './goal.ts';
 import { honeyCell, honeyLevel } from './parts.ts';
 
@@ -20,12 +30,25 @@ export interface OwnRank {
   isHornet: boolean;
 }
 
+/** The tier, or the place below all tiers. The number itself stands in the cell. */
+function describePlace(place: number): string {
+  const tier = tierOf(place);
+  return tier ? tierName(tier) : t('league.place', { place });
+}
+
+/** How many places are missing to the next tier; '' for the leader. */
+function describeNextTier(place: number): string {
+  const index = place > BOARD_SIZE ? TIERS.length : tierIndex(place);
+  const next = TIERS[index - 1];
+  return next ? t('league.toTier', { n: place - lastPlaceOf(index - 1), tier: tierName(next.key) }) : '';
+}
+
 export function createOwnRank({ name, me, total, gains, duty, isHornet }: OwnRank): HTMLElement {
   const goal = describeGoal(me);
   const way = describeWay(goal.gap, duty, isHornet);
   return createElement(
     'section',
-    `own${me?.place === 1 ? ' first' : ''}`,
+    `own ${tierClass(me?.place ?? BOARD_SIZE + 1)}`,
     { 'aria-label': goal.title },
     honeyCell(me?.place ?? 0, honeyLevel(goal.share)),
     createElement(
@@ -33,7 +56,7 @@ export function createOwnRank({ name, me, total, gains, duty, isHornet }: OwnRan
       'own-who',
       {},
       createElement('b', '', {}, name),
-      createElement('span', '', {}, me?.place ? t('league.place', { place: me.place }) : titleName(titleFor(total))),
+      createElement('span', '', {}, me?.place ? describePlace(me.place) : titleName(titleFor(total))),
     ),
     createElement(
       'div',
@@ -50,6 +73,7 @@ export function createOwnRank({ name, me, total, gains, duty, isHornet }: OwnRan
       me?.place ? null : createElement('p', '', {}, goal.text),
       createElement('i', '', { style: `--v:${Math.round(goal.share * 100)}%` }),
       way || gains.places ? createElement('p', '', {}, way, createClimb(gains.places)) : null,
+      me?.place && me.place > 1 ? createElement('p', 'nx', {}, describeNextTier(me.place)) : null,
     ),
     createLadder(total),
   );

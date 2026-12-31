@@ -1,4 +1,6 @@
 // The shape of every text message that a page can send. Whatever does not fit has not been sent by our page.
+import { CHANNELS } from '../shared/chat.ts';
+
 type Check = (value: unknown) => boolean;
 type Shape = Readonly<Record<string, Check>>;
 
@@ -35,7 +37,8 @@ const JOIN: Shape = {
 const SHAPES: Readonly<Record<string, Shape>> = {
   ping: { c: isNumber, rtt: optional(isNumber) },
   peek: { token: optional(TOKEN) },
-  ranking: { token: optional(TOKEN) },
+  // long: 1 for all rows of the boards
+  ranking: { token: optional(TOKEN), long: optional(whole(0, 1)) },
   join: JOIN,
   reborn: { ...JOIN, trait: optional(text(40)) },
   here: {},
@@ -47,6 +50,9 @@ const SHAPES: Readonly<Record<string, Shape>> = {
   take: { i: whole(0, 15) },
   pick: { k: text(40) },
   recover: { code: text(60) },
+  // a message is cut later; an emoji can count as several characters
+  chat: { ch: oneOf(...CHANNELS), m: text(400) },
+  report: { n: whole(1, Number.MAX_SAFE_INTEGER) },
   party: {
     do: oneOf('list', 'invite', 'accept', 'decline', 'leave', 'remove'),
     id: optional(whole(0, MAX_ID)),

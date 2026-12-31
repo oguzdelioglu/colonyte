@@ -141,7 +141,8 @@ export class Friends {
   }
 
   private block(client: Client, entity: Entity, key: string) {
-    const name = this.find(key)?.name ?? this.entry(entity, key)?.name;
+    // somebody who has written and left again can be blocked as well
+    const name = this.find(key)?.name ?? this.entry(entity, key)?.name ?? this.game.chat.nameOf(key);
     if (!name || key === keyOf(entity) || count(entity, 'blocked') >= MAX_BLOCKED) return;
     this.end(entity, key, 'blocked', name);
     this.game.parties.withdraw(entity, key);
@@ -161,7 +162,10 @@ export class Friends {
   // ---- questions of the rest of the game ----
 
   isBlocked(entity: Entity, other: Entity): boolean {
-    return this.relation(entity, keyOf(other)) === 'blocked';
+    return this.hasBlocked(entity, keyOf(other));
+  }
+  hasBlocked(entity: Entity, key: string): boolean {
+    return this.relation(entity, key) === 'blocked';
   }
 
   /** Whether `host` can invite `guest` to a party. */

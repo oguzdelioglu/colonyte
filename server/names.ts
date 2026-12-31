@@ -51,12 +51,17 @@ const LOOKALIKES: Record<string, string> = {
 
 const collapseRepeats = (text: string) => text.replace(/(.)\1+/gu, '$1');
 
-function isOffensive(name: string): boolean {
-  const letters = [...name.toLocaleLowerCase('tr')]
+/** Only the letters, with their look-alikes and without repetitions: what a swear word is compared with. */
+export function flatten(text: string): string {
+  const letters = [...text.toLocaleLowerCase('tr')]
     .map((character) => LOOKALIKES[character] ?? character)
     .join('')
     .replace(/[^\p{L}]/gu, '');
-  const flattened = collapseRepeats(letters);
+  return collapseRepeats(letters);
+}
+
+function isOffensive(name: string): boolean {
+  const flattened = flatten(name);
   return BLOCKED_WORDS.some((word) => flattened.includes(collapseRepeats(word)));
 }
 

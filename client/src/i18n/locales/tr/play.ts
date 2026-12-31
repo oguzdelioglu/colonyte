@@ -96,6 +96,7 @@ export const notices: Messages['notices'] = {
   rankEntered: 'Bal Ligi sıralamasındasın: {place}. sıra',
   rankPassed: '{name} geride kaldı: bu hafta {place}. sıradasın',
   rankClimbed: '{n} sıra yükseldin: bu hafta {place}. sıradasın',
+  rankTier: '{tier}! Bu hafta {place}. sıradasın',
   rankFirst: 'Bu hafta Bal Ligi lideri sensin!',
   rankLost: '{name} seni geçti: bu hafta {place}. sıradasın',
 };

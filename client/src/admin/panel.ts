@@ -8,6 +8,7 @@ import { askForBan, type BanTarget } from './ban-dialog.ts';
 import { BanList } from './bans.ts';
 import { BotForm } from './bot-form.ts';
 import { createLogo } from './card.ts';
+import { ChatList } from './chat.ts';
 import { Connection, logOut } from './connection.ts';
 import { DetailWindow } from './detail.ts';
 import { ServerFacts, Tiles } from './figures.ts';
@@ -41,6 +42,10 @@ export class Panel {
   });
   private readonly map = new LiveMap();
   private readonly journal = new JournalList((key) => this.open(key));
+  private readonly chat = new ChatList({
+    onOpen: (key) => this.open(key),
+    onMute: (key, hours) => this.send({ t: 'mute', key, hours }),
+  });
   private readonly history = new HistoryChart();
   private readonly bans = new BanList((id) => this.send({ t: 'unban', id }));
   private readonly accounts = new AccountList({
@@ -56,6 +61,7 @@ export class Panel {
       else if (detail) this.banAccount(detail.account);
     },
     onLift: (id) => this.send({ t: 'unban', id }),
+    onMute: (key, hours) => this.send({ t: 'mute', key, hours }),
   });
   /** What the server has told last. */
   private state: AdminState | null = null;
@@ -77,6 +83,7 @@ export class Panel {
         {},
         this.map.root,
         this.accounts.sources.root,
+        this.chat.root,
         this.journal.root,
         this.bots.root,
         this.server.root,
@@ -139,6 +146,12 @@ export class Panel {
       case 'news':
         this.journal.add(message.entry);
         break;
+      case 'chat':
+        this.chat.replace(message.list);
+        break;
+      case 'said':
+        this.chat.add(message.line);
+        break;
       case 'history':
         this.tiles.showHistory(message.list);
         this.history.update(message.list);
@@ -156,6 +169,7 @@ export class Panel {
         break;
       case 'done':
         this.tell(text(message.ok ? `done.${message.what}` : 'done.failed'), message.ok);
+        this.detail.refresh();
         break;
     }
   }

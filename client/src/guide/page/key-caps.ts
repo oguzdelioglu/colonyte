@@ -11,6 +11,7 @@ const KEY_LABELS: Readonly<Record<string, string>> = {
   ShiftRight: 'Shift',
   ControlLeft: 'Ctrl',
   Tab: 'Tab',
+  Enter: 'Enter',
   Escape: 'Esc',
   ArrowUp: '↑',
   ArrowDown: '↓',
@@ -34,6 +35,7 @@ export const ACTION_ICON: Partial<Record<Action, IconName>> = {
   map: 'map',
   colony: 'queen',
   skip: 'skip',
+  chat: 'chat',
 };
 
 /** What is written on a key. `mouseButtons` holds the names of the left, middle and right button. */

@@ -31,7 +31,8 @@ const TOUCH_STOPS: Stop[] = [
   { title: 'tour.flyTitle', text: 'tour.flyTouch', parts: '.tb[data-name=up], .tb[data-name=sprint]' },
   { title: 'tour.sensesTitle', text: 'tour.sensesTouch', parts: '.tb.thumb' },
   { title: 'tour.mapTitle', text: 'tour.mapTouch', parts: '.minimap' },
-  { title: 'tour.leagueTitle', text: 'tour.leagueTouch', parts: '.tb.sm' },
+  { title: 'tour.leagueTitle', text: 'tour.leagueTouch', parts: '.tb.sm:not(.talk)' },
+  { title: 'tour.chatTitle', text: 'tour.chatTouch', parts: '.tb.talk' },
 ];
 const COMPUTER_STOPS: Stop[] = [
   { title: 'tour.taskTitle', text: 'tour.task', parts: '.duty' },
@@ -40,6 +41,7 @@ const COMPUTER_STOPS: Stop[] = [
   { title: 'tour.workTitle', text: 'tour.work', parts: '.prompt' },
   { title: 'tour.mapTitle', text: 'tour.map', parts: '.minimap' },
   { title: 'tour.leagueTitle', text: 'tour.league', parts: '.colony' },
+  { title: 'tour.chatTitle', text: 'tour.chat' },
   { title: 'tour.sensesTitle', text: 'tour.senses' },
 ];
 

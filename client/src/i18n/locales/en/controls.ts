@@ -21,6 +21,7 @@ export const controls = {
   map: 'Map',
   colony: 'Honey League and colony',
   party: 'Party: open, accept an invitation',
+  chat: 'Chat',
   pause: 'Pause',
   skip: 'Ask for another task',
   giveUp: 'Give up when down (hold)',

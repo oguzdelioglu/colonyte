@@ -3,18 +3,20 @@
 import {
   BOARD_SIZE,
   type Board,
-  CROWNED_PLACES,
+  DEEDS,
   endOfWeek,
   MIN_POINTS,
   type Neighbour,
   type Period,
   type RankedPlayer,
+  SHORT_BOARD_SIZE,
+  SHOWN_DEEDS,
   titleFor,
 } from '../../shared/ranking.ts';
 import type { Client } from '../client.ts';
 import type { Game } from '../game.ts';
 import { hashOf, type RankedProfile } from '../persist.ts';
-import { currentWeek, mainJobOf, mainKindOf, pointsOf, talliesOf } from '../ranking.ts';
+import { currentWeek, mainJobOf, mainKindOf, pointsOf, type Tally, talliesOf } from '../ranking.ts';
 
 /** The boards are read again after this time. Everyone who looks in between gets the same ones. */
 const CACHE_MS = 4000;
@@ -35,6 +37,13 @@ function onlinePlayers(game: Game): Map<string, number> {
   return online;
 }
 
+/** The most frequent deeds, tasks first. */
+function mainDeedsOf({ deeds }: Tally): RankedPlayer['deeds'] {
+  const counted = DEEDS.map((deed) => [deed, Math.floor(deeds[deed] ?? 0)] as const).filter(([, count]) => count > 0);
+  counted.sort(([a, x], [b, y]) => Number(b === 'duty') - Number(a === 'duty') || y - x);
+  return Object.fromEntries(counted.slice(0, SHOWN_DEEDS));
+}
+
 function describe({ id, profile }: RankedProfile, period: Period, online: ReadonlyMap<string, number>): RankedPlayer {
   const tallies = talliesOf(profile);
   const tally = tallies[period];
@@ -44,20 +53,20 @@ function describe({ id, profile }: RankedProfile, period: Period, online: Readon
     points: pointsOf(tally),
     title: titleFor(pointsOf(tallies.all)),
     job: mainJobOf(tally),
-    deeds: Object.fromEntries(Object.entries(tally.deeds).map(([deed, count]) => [deed, Math.floor(count)])),
+    deeds: mainDeedsOf(tally),
     lives: profile.meta.lives + 1,
     ...(online.has(id) ? { online: 1 as const } : {}),
   };
 }
 
-function readBoard(game: Game, period: Period, mustBeFresh = false): CachedBoard {
+function readBoard(game: Game, period: Period): CachedBoard {
   let cache = caches.get(game);
   if (!cache) {
     cache = new Map();
     caches.set(game, cache);
   }
   const known = cache.get(period);
-  if (known && !mustBeFresh && Date.now() - known.readAt < CACHE_MS) return known;
+  if (known && Date.now() - known.readAt < CACHE_MS) return known;
   const online = onlinePlayers(game);
   const board = {
     rows: game.store
@@ -70,25 +79,43 @@ function readBoard(game: Game, period: Period, mustBeFresh = false): CachedBoard
   return board;
 }
 
-function boardFor(game: Game, period: Period, token: string): Board {
+/** Whoever plays sees the own points at once, not those of a few seconds ago: only the own row is read again. */
+function withFreshRow(game: Game, period: Period, token: string, points: number): CachedBoard {
   const board = readBoard(game, period);
-  const me = token ? game.store.standing(token, period, currentWeek(), MIN_POINTS) : null;
-  if (!me) return { top: board.rows.map(({ player }) => player), players: board.players, me: null };
   const id = hashOf(token);
-  const placeOnBoard = ({ rows }: CachedBoard) => rows.findIndex((row) => row.id === id);
-  // whoever plays sees the own points at once, not those of a few seconds ago
-  const known = placeOnBoard(board);
-  const isOutdated =
-    known < 0 ? me.place > 0 && me.place <= BOARD_SIZE : board.rows[known]!.player.points !== me.points;
-  const { rows, players } = isOutdated ? readBoard(game, period, true) : board;
-  const index = isOutdated ? placeOnBoard({ rows, players, readAt: 0 }) : known;
+  const known = board.rows.find((row) => row.id === id);
+  if (known ? known.player.points === points : points < MIN_POINTS) return board;
+  const profile = game.store.get(token);
+  const rows = board.rows.filter((row) => row !== known);
+  if (profile && points >= MIN_POINTS) {
+    // with equal points the one who was there first stays ahead
+    const position = rows.findIndex(({ player }) => player.points < points);
+    rows.splice(position < 0 ? rows.length : position, 0, {
+      id,
+      player: describe({ id, profile }, period, onlinePlayers(game)),
+    });
+  }
+  const players = known ? board.players : game.store.countRanked(period, currentWeek(), MIN_POINTS);
+  const fresh = { ...board, rows: rows.slice(0, BOARD_SIZE), players };
+  caches.get(game)!.set(period, fresh);
+  return fresh;
+}
+
+function boardFor(game: Game, period: Period, token: string, size: number): Board {
+  const me = token ? game.store.standing(token, period, currentWeek(), MIN_POINTS) : null;
+  const { rows, players } = me ? withFreshRow(game, period, token, me.points) : readBoard(game, period);
+  const shown = rows.slice(0, size);
+  if (!me) return { top: shown.map(({ player }) => player), players, me: null };
+  const id = hashOf(token);
+  const index = rows.findIndex((row) => row.id === id);
   // with equal points the order on the board counts
   if (index >= 0) me.place = index + 1;
+  const isBelow = me.place > 0 && (index < 0 || index >= size);
   return {
-    top: rows.map((row) => (row.id === id ? { ...row.player, me: 1 } : row.player)),
+    top: shown.map((row) => (row.id === id ? { ...row.player, me: 1 } : row.player)),
     players,
     me,
-    ...(index < 0 && me.place > 0 ? { near: neighboursOf(game, period, token, me.place, me.points) } : {}),
+    ...(isBelow ? { near: neighboursOf(game, period, token, me.place, me.points) } : {}),
   };
 }
 
@@ -112,9 +139,11 @@ function neighboursOf(game: Game, period: Period, token: string, place: number, 
   return rows;
 }
 
-export function sendRanking(game: Game, client: Client, token: unknown) {
+/** isWatched: the player looks at the boards and gets all rows. */
+export function sendRanking(game: Game, client: Client, token: unknown, isWatched: boolean) {
   const { entity } = client;
   const key = entity?.owner?.token ?? (typeof token === 'string' ? token : '');
+  const size = isWatched ? BOARD_SIZE : SHORT_BOARD_SIZE;
   if (entity?.owner && Date.now() - client.pointsSavedAt > FRESH_POINTS_MS) {
     client.pointsSavedAt = Date.now();
     game.save(entity);
@@ -122,16 +151,23 @@ export function sendRanking(game: Game, client: Client, token: unknown) {
   client.raw({
     t: 'ranking',
     left: Math.max(0, Math.round(endOfWeek(currentWeek()) - Date.now() / 1000)),
-    week: boardFor(game, 'week', key),
-    all: boardFor(game, 'all', key),
+    week: boardFor(game, 'week', key, size),
+    all: boardFor(game, 'all', key, size),
   });
 }
 
-/** The beings of the best players of the week, by place; 0 for someone who is not in the game. */
-export function crownedBeings(game: Game): number[] {
+/** Everyone in the game who is on the board of the week: number of the being and place. */
+export function rankedBeings(game: Game): [id: number, place: number][] {
   const online = onlinePlayers(game);
   if (!online.size) return [];
-  return readBoard(game, 'week')
-    .rows.slice(0, CROWNED_PLACES)
-    .map(({ id }) => online.get(id) ?? 0);
+  return readBoard(game, 'week').rows.flatMap(({ id }, index) => {
+    const being = online.get(id);
+    return being === undefined ? [] : [[being, index + 1] as [number, number]];
+  });
+}
+
+/** Who leads the week: the account, and its being in the game or 0. */
+export function leaderOfWeek(game: Game): { account: string; being: number } {
+  const account = readBoard(game, 'week').rows[0]?.id ?? '';
+  return { account, being: onlinePlayers(game).get(account) ?? 0 };
 }

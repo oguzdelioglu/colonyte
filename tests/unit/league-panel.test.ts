@@ -41,6 +41,13 @@ test('the first ranking tells nothing, later ones tell who was passed', () => {
   assert.deepEqual(tracker.update(ranking(standing(1, 2000, 'Bombus', 1500))), { kind: 'first', place: 1 });
 });
 
+test('a higher tier is news of its own', () => {
+  const tracker = new RankTracker();
+  tracker.update(ranking(standing(33, 300)));
+  assert.deepEqual(tracker.update(ranking(standing(29, 420))), { kind: 'tier', place: 29, tier: 'gold' });
+  assert.equal(tracker.update(ranking(standing(28, 440)))!.kind, 'passed');
+});
+
 test('entering the ranking is news, and a new week is not', () => {
   const tracker = new RankTracker();
   tracker.update(ranking({ place: 0, points: 20, rival: null }, 600));

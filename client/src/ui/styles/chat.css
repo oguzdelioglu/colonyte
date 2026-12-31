@@ -1,0 +1,376 @@
+/* The chat: the last lines above the gauges, and the window with all channels to write in. */
+
+.chat {
+  --all: var(--cream);
+  --bees: var(--pollen);
+  --hornets: #ff9a6b;
+  --mates: #9fd8ff;
+  position: absolute;
+  left: var(--sl);
+  bottom: calc(var(--sb) + 156px + var(--party, 0px));
+  width: min(350px, 40vw);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.chat :is(ol, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chat button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* Lines */
+.chat .cl {
+  overflow-wrap: anywhere;
+}
+.chat .cl :is(.bdg, .iw) {
+  display: inline-block;
+  vertical-align: -3px;
+  margin-right: 5px;
+}
+.chat .cl .iw,
+.chat .cl .iw .ic {
+  width: 14px;
+  height: 14px;
+}
+.chat .cl .bdg {
+  width: 17px;
+  height: auto;
+}
+.chat .cl .bdg.cr {
+  vertical-align: -1px;
+}
+.chat .who {
+  font-weight: 650;
+  color: var(--to);
+}
+.chat .who::after {
+  content: ':';
+  margin-right: 5px;
+}
+.chat .c-all {
+  --to: var(--honey);
+}
+.chat .c-side {
+  --to: var(--bees);
+  color: var(--bees);
+}
+.chat .c-side.hornet {
+  --to: var(--hornets);
+  color: var(--hornets);
+}
+.chat .c-party {
+  --to: var(--mates);
+  color: var(--mates);
+}
+.chat .c-news,
+.chat .c-note {
+  font-size: 12.5px;
+  color: var(--soft);
+}
+.chat .c-note kbd {
+  margin-left: 6px;
+}
+.chat .c-news .ic {
+  color: var(--honey);
+}
+
+/* Closed: no window, only the lines, readable on grass and sky */
+.ch-feed {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+}
+.ch-feed .cl {
+  max-width: 100%;
+  padding: 2px 10px 3px 8px;
+  background: rgb(23 16 7 / 0.58);
+  border-radius: 9px;
+  border-bottom-left-radius: 2px;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+  transition: opacity 0.7s;
+  animation: chat-in 0.22s var(--ease);
+}
+.ch-feed .cl.fade {
+  opacity: 0;
+}
+.chat.open .ch-feed,
+.panel-on .chat,
+.map-open .chat {
+  display: none;
+}
+@keyframes chat-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+
+/* Open */
+.chat.open {
+  bottom: calc(var(--sb) + 156px);
+  width: min(430px, calc(100vw - var(--sl) - var(--sr)));
+  z-index: 6;
+  pointer-events: auto;
+}
+.chat-on .party {
+  visibility: hidden;
+}
+.ch-panel {
+  --to: var(--honey);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  height: min(330px, calc(100dvh - 330px));
+  min-height: 190px;
+  background: rgb(23 16 7 / 0.9);
+  border-radius: 14px;
+  border-bottom-left-radius: 3px;
+  overflow: hidden;
+}
+.ch-panel[data-to='side'] {
+  --to: var(--bees);
+}
+.ch-panel[data-to='hornets'] {
+  --to: var(--hornets);
+}
+.ch-panel[data-to='party'] {
+  --to: var(--mates);
+}
+.ch-panel[hidden] {
+  display: none;
+}
+.ch-panel header {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line);
+}
+.ch-tabs {
+  flex: 1;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ch-tabs button {
+  --to: var(--honey);
+  flex: none;
+  padding: 9px 10px 8px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--soft);
+  box-shadow: inset 0 0 0 var(--to);
+  white-space: nowrap;
+}
+.ch-tabs button:first-child {
+  padding-left: 14px;
+}
+.ch-tabs .t-side {
+  --to: var(--bees);
+}
+.ch-tabs .t-side.hornet {
+  --to: var(--hornets);
+}
+.ch-tabs .t-party {
+  --to: var(--mates);
+}
+.ch-tabs button:hover {
+  color: var(--cream);
+}
+.ch-tabs button[aria-selected='true'] {
+  color: var(--to);
+  box-shadow: inset 0 -2.5px 0 var(--to);
+}
+.ch-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+}
+.chat .ch-x .ic {
+  width: 15px;
+  height: 15px;
+}
+.ch-log {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  outline: 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 244 217 / 0.25) transparent;
+}
+.chat .ch-log {
+  padding: 8px 14px;
+}
+.ch-log .cl {
+  padding: 2px 0;
+}
+.ch-log button.who:hover {
+  text-decoration: underline;
+}
+.ch-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0 7px;
+}
+.chat .ch-acts button {
+  padding: 5px 11px 6px;
+  font-size: 12.5px;
+  font-weight: 550;
+  background: rgb(255 244 217 / 0.12);
+  border-radius: 8px;
+}
+.chat .ch-acts button:hover {
+  background: rgb(255 244 217 / 0.22);
+}
+.ch-write {
+  display: flex;
+  margin: 0 10px;
+  background: rgb(255 244 217 / 0.09);
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--to) 55%, transparent);
+}
+.ch-write:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--to);
+}
+.ch-write input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 4px 9px 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--cream);
+  background: none;
+  border: 0;
+  outline: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.ch-write input::placeholder {
+  color: var(--soft);
+}
+.ch-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  color: var(--to);
+}
+.chat .ch-send {
+  color: var(--to);
+}
+.chat .ch-send .ic {
+  width: 18px;
+  height: 18px;
+}
+.chat .ch-help {
+  padding: 5px 14px 8px;
+  font-size: 11.5px;
+  color: var(--soft);
+}
+
+/* Touch screens: the button, with the number of messages that were not read yet */
+.tb.talk .un {
+  position: absolute;
+  right: -3px;
+  top: -1px;
+  min-width: 17px;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 17px;
+  text-align: center;
+  color: var(--ink);
+  background: var(--honey);
+  border-radius: 9px;
+}
+.tb.talk .un:empty,
+.touch .ch-help {
+  display: none;
+}
+.touch .chat {
+  /* above the prompt */
+  bottom: calc(var(--sb) + 56px);
+  left: calc(var(--sl) + 170px);
+  width: min(300px, 30vw);
+}
+.touch.lefty .chat:not(.open) {
+  left: auto;
+  right: calc(var(--sr) + 170px);
+}
+/* The window takes the part of the screen that the keyboard leaves free. */
+.touch .chat.open {
+  position: fixed;
+  z-index: 30;
+  inset: calc(var(--vt, 0px) + max(6px, env(safe-area-inset-top))) max(6px, env(safe-area-inset-right)) auto
+    max(6px, env(safe-area-inset-left));
+  width: auto;
+  max-width: 640px;
+  margin: 0 auto;
+  height: min(420px, calc(var(--vh, 100dvh) - 14px - env(safe-area-inset-top)));
+}
+.touch .ch-panel {
+  background: rgb(23 16 7 / 0.96);
+  height: 100%;
+  min-height: 0;
+  padding-bottom: 9px;
+  border-radius: 14px;
+}
+/* A page zooms in when the text of its input is smaller than 16 px. */
+.touch .ch-write input {
+  font-size: 16px;
+}
+.touch .ch-tabs button {
+  padding-block: 12px 11px;
+}
+.touch .chat .ch-acts button {
+  padding: 9px 14px;
+  font-size: 13.5px;
+}
+.touch .ch-x {
+  width: 46px;
+}
+.touch.chat-on #touch {
+  visibility: hidden;
+}
+/* Three buttons in a row need a wider column. */
+.touch:not(.no-chat) .hud-top {
+  grid-template-columns: 300px minmax(0, 1fr) 160px;
+}
+
+.phone .chat:not(.open) {
+  font-size: 12.5px;
+}
+.phone .ch-feed .cl {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.phone:not(.no-chat) .hud-top {
+  grid-template-columns: 264px minmax(0, 1fr) 127px;
+}
+/* Upright: the button below the small map, the lines above the buttons for the left thumb */
+@media (max-aspect-ratio: 1 / 1) {
+  .phone:not(.no-chat) .hud-top {
+    grid-template-columns: minmax(0, 1fr) 84px;
+  }
+  .phone .tb.talk {
+    top: calc(var(--st) + 141px);
+    right: calc(var(--sr) - 1px);
+  }
+  .phone .chat:not(.open) {
+    left: var(--sl);
+    bottom: calc(var(--sb) + 52px + 196px * var(--pf));
+    width: 62vw;
+  }
+  .phone.lefty .chat:not(.open) {
+    left: auto;
+    right: var(--sr);
+  }
+}

@@ -27,6 +27,7 @@
 .bd-league {
   grid-area: league;
   min-height: 0;
+  max-height: 560px;
   overflow: hidden;
 }
 .bd-own {
@@ -89,13 +90,20 @@
   gap: 0 13px;
   padding: 13px 16px 14px;
   background: linear-gradient(120deg, rgb(150 92 10 / 0.5), rgb(84 52 8 / 0.36));
+  border: 1.5px solid color-mix(in srgb, var(--tr) 60%, transparent);
   border-radius: 12px;
 }
-.own.first {
+.own.tr-throne {
   background: linear-gradient(120deg, rgb(196 124 12 / 0.62), rgb(108 66 8 / 0.42));
 }
 .own .lg-cell {
+  --c: var(--tr);
+}
+.own.tr-none .lg-cell {
   --c: var(--honey);
+}
+.own-goal .nx {
+  color: var(--tr);
 }
 .own .lg-cell svg {
   width: 54px;
@@ -226,11 +234,11 @@
   padding-top: 8px !important;
   border-top: 1px dashed rgb(255 244 217 / 0.22);
 }
-.lg-near .no {
-  width: 30px;
-}
-.board .lg-row.me {
+.board .lg-near .lg-row.me {
   background: rgb(150 92 10 / 0.46);
+}
+.board .lg-tier {
+  background: #1a1309;
 }
 
 /* The figures of the colony */
@@ -310,6 +318,7 @@
 }
 .touch .bd-league {
   min-height: auto;
+  max-height: none;
   overflow: visible;
 }
 .touch .board .lg-rows {

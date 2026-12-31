@@ -35,4 +35,7 @@ export const tour = {
   league: 'How the colony is doing, and your place among all players. {tab} opens the Honey League.',
   leagueTouch:
     'The crown opens the Honey League with your place among all players. Beside it: pause, settings and this tour.',
+  chatTitle: 'Chat',
+  chat: '{chat} opens the chat. Write to everyone, only to your own side or only to your party, or read what has happened.',
+  chatTouch: 'Write to everyone, only to your own side or only to your party, or read what has happened.',
 };

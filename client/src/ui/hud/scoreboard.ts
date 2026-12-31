@@ -1,5 +1,5 @@
 // The panel behind Tab: the honey league with the own place, and the figures of the colony. On touch screens it covers
-// the picture and can be scrolled. With a captured mouse everything is visible at once, and keys switch the period.
+// the picture and can be scrolled. With a captured mouse the wheel moves the list, and keys switch the period.
 import { Kind } from '../../../../shared/constants.ts';
 import type { Period } from '../../../../shared/ranking.ts';
 import type { RankTracker } from '../../game/rank-tracker.ts';
@@ -24,6 +24,8 @@ import type { HudContext } from './context.ts';
 const NOBODY = -1;
 /** The honey is poured into the cells when they appear. What is drawn again after this time (s) stands still. */
 const POURING_SECONDS = 0.1;
+/** On touch screens the list begins with this many places, so that the colony below it is not far away. */
+const SHORT_LIST = 10;
 
 export class Scoreboard {
   readonly root = createElement('aside', 'board');
@@ -37,6 +39,10 @@ export class Scoreboard {
   private readonly colony = createElement('div', 'bd-colony');
   private period: Period = 'week';
   private selected = NOBODY;
+  /** On a touch screen: all places are shown. */
+  private isListComplete = false;
+  /** The list has just appeared and still has to move to the own row. */
+  private mustFindOwnRow = false;
   /** When the panel was opened or the period was changed. */
   private pouredAt = 0;
   /** What the parts show at the moment, to build them again only after a change. */
@@ -67,6 +73,8 @@ export class Scoreboard {
 
   private pourAgain() {
     this.selected = NOBODY;
+    this.isListComplete = false;
+    this.mustFindOwnRow = true;
     this.pouredAt = this.context.time;
     this.root.classList.remove('still');
   }
@@ -139,7 +147,7 @@ export class Scoreboard {
   private updateLeague() {
     const { ranking } = this.context.session;
     const board = ranking?.[this.period];
-    const state = [board && { ...board, me: null }, this.period, this.selected, innerHeight];
+    const state = [board && { ...board, me: null }, this.period, this.selected, this.isListComplete];
     this.updatePart('league', state, () => {
       if (!board) {
         this.league.replaceChildren(createPodium([], false, null));
@@ -150,26 +158,68 @@ export class Scoreboard {
         this.selected = index === this.selected ? NOBODY : index;
         this.updateLeague();
       };
-      const selection = usesTouch() ? { index: this.selected, choose } : null;
+      const isTouch = usesTouch();
+      const isShort = isTouch && !this.isListComplete && board.top.length > SHORT_LIST;
+      const scrolled = this.rows?.scrollTop ?? 0;
+      const selection = isTouch ? { index: this.selected, choose } : null;
       const { top, near } = board;
       const player = top[this.selected];
       this.league.replaceChildren(
         createPodium(top, true, selection),
         ...(top.length ? [] : [createEmptyNote()]),
         ...(player ? [createDetails(player)] : []),
-        ...(top.length > PODIUM ? [createRows(top, selection)] : []),
+        ...(top.length > PODIUM ? [createRows(top, selection, isShort ? SHORT_LIST : undefined)] : []),
+        ...(isShort ? [this.createMoreButton(top.length)] : []),
         ...(near?.length ? [createNeighbours(near)] : []),
       );
-      this.dropHiddenRows();
+      this.placeList(scrolled);
     });
   }
 
-  /** With a captured mouse nothing can be scrolled: the last places give way in a low window. */
-  private dropHiddenRows() {
-    if (usesTouch()) return;
-    const { league } = this;
-    const rows = league.querySelector('.lg-rows');
-    while (rows?.lastElementChild && league.scrollHeight > league.clientHeight + 1) rows.lastElementChild.remove();
+  private get rows() {
+    return this.league.querySelector('.lg-rows');
+  }
+
+  private createMoreButton(places: number): HTMLElement {
+    const onclick = () => {
+      this.onTap();
+      this.isListComplete = true;
+      this.updateLeague();
+    };
+    return createElement('button', 'btn lg-more', { type: 'button', onclick }, t('league.showAll', { n: places }));
+  }
+
+  /** The list opens at the own row. After that it stays where the player has moved it. */
+  private placeList(scrolled: number) {
+    const { rows } = this;
+    if (!rows || usesTouch()) return;
+    const own = rows.querySelector<HTMLElement>('.me');
+    if (this.mustFindOwnRow && own) rows.scrollTop = own.offsetTop - (rows.clientHeight - own.offsetHeight) / 2;
+    else rows.scrollTop = scrolled;
+    // the first answer after opening can be the short one, without the own row
+    if (own || scrolled) this.mustFindOwnRow = false;
+    this.markRest();
+    if (rows.scrollHeight > rows.clientHeight + 1)
+      this.league.append(createElement('p', 'lg-hint', {}, t('league.scroll')));
+  }
+
+  /** The list fades out where it goes on. */
+  private markRest() {
+    const { rows } = this;
+    if (!rows) return;
+    rows.classList.toggle('more', rows.scrollTop + rows.clientHeight < rows.scrollHeight - 2);
+  }
+
+  /** Moves the list, also while the mouse is captured. Returns false when the panel is closed. */
+  scroll(pixels: number): boolean {
+    const { rows } = this;
+    if (!this.isOpen || usesTouch()) return false;
+    if (rows) {
+      rows.scrollTop += pixels;
+      this.mustFindOwnRow = false;
+      this.markRest();
+    }
+    return true;
   }
 
   private updateOwnRank() {

@@ -59,8 +59,15 @@ const LEAGUE: [name: string, kind: number, experience: number][] = [
   ['Pollen Pete', 0, 23],
   ['Drone 7', 0, 12],
 ];
+/** More names for the lower tiers, with less and less experience. */
+const CROWD = 'Amber,Basil,Clover,Dandy,Elder,Fennel,Ginger,Hazel,Iris,Juniper,Kestrel,Linden,Maple,Nettle,Olive,Poppy'
+  .split(',')
+  .flatMap((name, i, names) => [1, 2, 3, 4].map((n) => [`${name} ${n}`, 0, 104 - (i + (n - 1) * names.length) * 1.4]));
+const LEAGUE_FULL = [...LEAGUE, ...(CROWD as typeof LEAGUE)];
+/** So many of them join at the same time. */
+const CROWD_AT_ONCE = 15;
 /** Experience of the player in the pictures. */
-const OWN_EXPERIENCE = 106;
+const OWN_EXPERIENCE = 78;
 
 /** The party in the pictures. */
 const MEMBERS = ['Elif', 'Mira', 'Bombus', 'Papatya', 'Kiraz'].map((name, i) => ({ n: i + 1, id: 900 + i, name }));
@@ -78,6 +85,22 @@ const FRIENDS = [
   { key: 'e', name: 'Marigold', is: 'asked', id: 8, kind: 0 },
   { key: 'f', name: 'Nettle', is: 'blocked', id: 0, kind: 0 },
 ];
+
+/** The chat in the pictures: channel, name, side, place and text, or a piece of news. */
+const CHAT = [
+  { ch: 'news', what: 'join', name: 'Lavender' },
+  { ch: 'all', name: 'Mira', place: 1, m: 'Good morning, meadow!' },
+  { ch: 'all', name: 'Vespa', kind: 1, place: 3, m: 'I can smell your honey from here' },
+  { ch: 'side', name: 'Kiraz', place: 4, m: 'Two hornets at the gate, we need guards' },
+  { ch: 'news', what: 'death', name: 'Bombus', note: 'frog' },
+  { ch: 'party', name: 'Elif', place: 27, m: 'Follow me to the sunflowers' },
+  {
+    ch: 'all',
+    name: 'Pollen Pete',
+    m: 'Which flowers have the most nectar in autumn? I have been looking for a while now',
+  },
+  { ch: 'side', name: 'You', me: 1, place: 64, m: 'On my way' },
+].map((line, i) => ({ n: 100_000 + i, at: 0, kind: 0, key: `k${i}`, id: 0, ...line }));
 
 /** Seconds between two rings for the best flight in the pictures. */
 const GHOST_LAP_SECONDS = 1.7;
@@ -175,6 +198,16 @@ const SCREENS: Record<string, Screen> = {
     part: 'game',
     open: ({ dev }) => dev({ cell: MIDDLE_CELL, duty: 'clean', set: FIT }),
     wait: 6500,
+  },
+  chat: { part: 'game', open: ({ emit }) => emit('chat', { l: CHAT }), wait: 700 },
+  chatting: {
+    part: 'game',
+    open: async ({ evaluate, hasMouse, press, page }) => {
+      await (hasMouse ? page.keyboard.press('Enter') : press('.tb.talk'));
+      await evaluate(`document.querySelector('.ch-log button.who')?.click()`);
+    },
+    wait: 600,
+    close: ({ evaluate }) => evaluate('hud.chat.close()'),
   },
   panel: {
     part: 'game',
@@ -432,7 +465,8 @@ async function fillLeague(address: string) {
         }, 250);
       });
     });
-  await Promise.all(LEAGUE.map(play));
+  for (let first = 0; first < LEAGUE_FULL.length; first += CROWD_AT_ONCE)
+    await Promise.all(LEAGUE_FULL.slice(first, first + CROWD_AT_ONCE).map(play));
 }
 
 const [devicesWanted = '-', screensWanted = '-'] = process.argv.slice(2);

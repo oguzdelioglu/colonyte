@@ -18,6 +18,8 @@ const ICONS: Record<JournalEntry['what'], IconName> = {
   kick: 'exit',
   ban: 'block',
   unban: 'check',
+  mute: 'block',
+  unmute: 'check',
   login: 'key',
 };
 

@@ -5,7 +5,29 @@ export const POINTS_PER_XP = 10;
 /** Whoever has fewer points is not on the board yet. */
 export const MIN_POINTS = 50;
 /** Rows of a board. */
-export const BOARD_SIZE = 10;
+export const BOARD_SIZE = 100;
+/** Rows that are sent to someone who does not look at the board. */
+export const SHORT_BOARD_SIZE = 10;
+/** Deeds that are told about one player: the most frequent ones. */
+export const SHOWN_DEEDS = 3;
+
+/** The tiers of a board, from the throne down, each with its first place. The last one ends with the board. */
+export const TIERS = [
+  { key: 'throne', from: 1 },
+  { key: 'crown', from: 2 },
+  { key: 'royal', from: 4 },
+  { key: 'gold', from: 11 },
+  { key: 'silver', from: 31 },
+  { key: 'bronze', from: 61 },
+] as const;
+export type Tier = (typeof TIERS)[number]['key'];
+
+/** Position in the tiers for a place, or -1 without one. */
+export const tierIndex = (place: number) =>
+  place > BOARD_SIZE ? -1 : TIERS.findLastIndex(({ from }) => place >= from);
+export const tierOf = (place: number): Tier | null => TIERS[tierIndex(place)]?.key ?? null;
+/** The last place of a tier. */
+export const lastPlaceOf = (index: number) => (TIERS[index + 1]?.from ?? BOARD_SIZE + 1) - 1;
 
 /** Points from which a player carries each title, from egg to legend. */
 export const TITLE_POINTS = [0, 100, 400, 1000, 2500, 6000, 15000, 40000] as const;
@@ -65,9 +87,6 @@ export interface Board {
   /** The own row with the players right ahead and right behind, for someone who is on the board but not in `top`. */
   near?: Neighbour[];
 }
-
-/** Places that are crowned in the game: the best players of the week. */
-export const CROWNED_PLACES = 3;
 
 export interface Ranking {
   /** Seconds until the week ends. */

@@ -22,6 +22,7 @@ export const controls: Messages['controls'] = {
   map: 'Harita',
   colony: 'Bal Ligi ve koloni',
   party: 'Parti: aç, daveti kabul et',
+  chat: 'Sohbet',
   pause: 'Mola',
   skip: 'Başka görev iste',
   giveUp: 'Yaralıyken vazgeç (basılı)',

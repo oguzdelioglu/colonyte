@@ -43,6 +43,28 @@ export const league = {
   close: 'Close',
   invite: 'Can you make it to the top?',
   inviteNote: 'Every task earns points. {n} are enough to enter.',
+  /** Heading of a tier: its first and last place. */
+  range: '{from}–{to}',
+  toTier: {
+    one: '{n} place to {tier}',
+    other: '{n} places to {tier}',
+  },
+  freePlaces: {
+    one: 'Place {from} of the top 100 is still free',
+    other: 'Places {from} to 100 are still free',
+  },
+  showAll: 'Show all {n} places',
+  scroll: 'Mouse wheel: more places',
+};
+
+/** Tiers of the ranking, from the first place down to the hundredth. */
+export const tiers = {
+  throne: 'The throne',
+  crown: 'Crown bearers',
+  royal: 'Royal circle',
+  gold: 'Golden comb',
+  silver: 'Silver comb',
+  bronze: 'Bronze comb',
 };
 
 /** From the first points to the greatest honour. */

@@ -4,12 +4,13 @@ import type { PartyNews } from '../../../../shared/party.ts';
 import { completedBy } from '../../../../shared/synergy.ts';
 import { FLOWERS } from '../../../../shared/world.ts';
 import { KIND_OF } from '../../game/threat.ts';
-import { amount, distance, eventText, flowerName, jobName, type MessageKey, t } from '../../i18n/index.ts';
+import { amount, distance, eventText, flowerName, jobName, t } from '../../i18n/index.ts';
 import type { Choice } from '../choice.ts';
-import { type IconName, rich } from '../dom.ts';
+import { rich } from '../dom.ts';
 import { FOE_LOOKS, type FoeMarks } from '../foes.ts';
 import { partyNewsText } from '../party-news.ts';
 import { SYNERGY_LOOKS } from '../perks.ts';
+import { colonyNotice } from './colony-notices.ts';
 import type { HudContext } from './context.ts';
 import type { DamageFeedback } from './damage.ts';
 import type { EvadeWarning } from './evade-warning.ts';
@@ -21,7 +22,6 @@ import type { SprayWarning } from './spray-warning.ts';
 import { DANGER_SIGNAL, eventIcon, SIGNAL_LOOKS } from './symbols.ts';
 import type { TaskCard } from './task-card.ts';
 import type { Tips } from './tips.ts';
-import type { ToastTone } from './toasts.ts';
 import type { WorkPrompt } from './work-prompt.ts';
 
 export interface HudParts {
@@ -248,22 +248,10 @@ function listenToEnemies(listen: Listen, { toasts, cue }: HudContext) {
   });
 }
 
-interface Notice {
-  text: MessageKey;
-  icon: IconName;
-  tone: ToastTone;
-}
-const COLONY_NOTICES: Record<string, Notice> = {
-  queendead: { text: 'notices.queenDied', icon: 'queen', tone: 'bad' },
-  newqueen: { text: 'notices.queenNew', icon: 'queen', tone: 'good' },
-  swarm: { text: 'notices.swarmed', icon: 'hex', tone: 'good' },
-  collapse: { text: 'notices.collapsed', icon: 'hex', tone: 'bad' },
-};
-
 function listenToColony(listen: Listen, { toasts, cue }: HudContext, { sprayWarning, updateColony }: HudParts) {
   listen('col', (colony) => updateColony(colony));
   listen('colony', (message) => {
-    const notice = COLONY_NOTICES[message.e];
+    const notice = colonyNotice(message.e);
     if (!notice) return;
     toasts.show(t(notice.text), notice.icon, { tone: notice.tone, seconds: 8 });
     cue(notice.tone === 'bad' ? 'warn' : 'level');

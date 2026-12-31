@@ -82,6 +82,8 @@ export const settings: Messages['settings'] = {
   markers: 'Dünya işaretleri',
   markersNote: 'Görev, kovan ve çiçek simgeleri',
   playerNames: 'Oyuncu adları',
+  chat: 'Sohbet',
+  chatNote: 'Diğer oyuncuların mesajları ve seninkiler',
   damageNumbers: 'Hasar sayıları',
   wayArrows: 'Hedefe götüren oklar',
   wayArrowsOff: 'Kapalı',

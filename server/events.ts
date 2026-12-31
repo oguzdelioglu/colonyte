@@ -162,6 +162,7 @@ export class Events {
     this.announcedProgress = 0;
     this.sendAnimals(this.current, helpers);
     this.announce(1);
+    this.game.chat.tell('event', kind);
   }
   /** Null when no field has enough open flowers. */
   private chooseZone(kind: EventKind): number | null {
@@ -226,6 +227,7 @@ export class Events {
     this.next = time + rng.range(...PAUSE);
     flora.boost = -1;
     this.sendGuestsAway(event, isWon);
+    this.game.chat.tell(isWon ? 'won' : 'lost', event.k);
     for (const client of clients) this.finishFor(client, event, isWon);
   }
   /** Animals that came with an event leave, except after a lost night of moths, which stay as well when another event ends. */

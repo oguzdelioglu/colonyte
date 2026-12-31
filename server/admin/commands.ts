@@ -62,10 +62,12 @@ export function readCommand(source: string): AdminCommand | null {
   }
   const isAccount = typeof key === 'string' && ACCOUNT_KEY.test(key);
   if (t === 'account') return isAccount ? { t, key } : null;
+  const isTime = typeof hours === 'number' && hours >= 0 && hours <= MAX_BAN_HOURS;
+  if (t === 'mute') return isAccount && isTime ? { t, key, hours } : null;
   // the values are checked where they are used
   if (t === 'bots' && isRecord(settings)) return { t, settings: settings as never };
   if (t !== 'ban' || typeof reason !== 'string' || typeof network !== 'boolean') return null;
-  if (typeof hours !== 'number' || !(hours >= 0 && hours <= MAX_BAN_HOURS)) return null;
+  if (!isTime) return null;
   const rest = { network, hours, reason: reason.slice(0, MAX_REASON_LENGTH).trim() };
   if (hasId) return { t, id: id as number, ...rest };
   return isAccount ? { t, key, ...rest } : null;
@@ -81,6 +83,12 @@ export function runCommand(game: Game, command: AdminCommand): AdminMessage {
       const ok = game.moderation.lift(command.id);
       if (ok) game.journal.add('unban', null);
       return { t: 'done', what: 'unban', ok };
+    }
+    case 'mute': {
+      const { key, hours } = command;
+      const ok = game.chat.silence(key, hours);
+      if (ok) game.journal.add(hours ? 'mute' : 'unmute', null, '', game.store.accounts.nameOf(key));
+      return { t: 'done', what: hours ? 'mute' : 'unmute', ok };
     }
     case 'bots':
       game.setBots(command.settings);

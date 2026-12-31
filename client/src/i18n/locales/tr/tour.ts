@@ -35,4 +35,7 @@ export const tour: Messages['tour'] = {
   leagueTitle: 'Lig ve koloni',
   league: 'Koloninin durumu ve oyuncular arasındaki sıran. {tab} Bal Ligi’ni açar.',
   leagueTouch: 'Taç, Bal Ligi’ni ve oyuncular arasındaki sıranı açar. Yanındaki düğmede mola, ayarlar ve bu tur var.',
+  chatTitle: 'Sohbet',
+  chat: '{chat} sohbeti açar. Herkese, yalnız kendi tarafına ya da yalnız partine yaz; olan biteni de oradan oku.',
+  chatTouch: 'Herkese, yalnız kendi tarafına ya da yalnız partine yaz; olan biteni de buradan oku.',
 };

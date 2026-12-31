@@ -9,6 +9,86 @@
   color: var(--cream);
   font-variant-numeric: tabular-nums;
 }
+
+/* The sign of a place, in the colour of its tier */
+:root {
+  --tr-throne: #ffc93f;
+  --tr-crown2: #e6e9ec;
+  --tr-crown3: #e39a58;
+  --tr-royal: #c9a4ff;
+  --tr-gold: #f0b429;
+  --tr-silver: #bcc8cf;
+  --tr-bronze: #c58a5c;
+}
+.tr-throne {
+  --tr: var(--tr-throne);
+}
+.tr-crown2 {
+  --tr: var(--tr-crown2);
+}
+.tr-crown3 {
+  --tr: var(--tr-crown3);
+}
+.tr-royal {
+  --tr: var(--tr-royal);
+}
+.tr-gold {
+  --tr: var(--tr-gold);
+}
+.tr-silver {
+  --tr: var(--tr-silver);
+}
+.tr-bronze {
+  --tr: var(--tr-bronze);
+}
+.tr-none {
+  --tr: rgb(255 244 217 / 0.42);
+}
+.bdg {
+  flex: none;
+  display: inline-block;
+  height: 27px;
+  color: var(--tr);
+}
+.bdg svg {
+  display: block;
+  width: auto;
+  height: 100%;
+}
+.bdg path {
+  fill: rgb(18 13 5 / 0.82);
+  stroke: var(--tr);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.bdg text {
+  fill: var(--tr);
+  font:
+    700 28px Rubik,
+    sans-serif;
+  text-anchor: middle;
+}
+.bdg .n3 {
+  font-size: 22px;
+}
+.bdg .n4 {
+  font-size: 17px;
+}
+.bdg.cr :is(.iw, .ic) {
+  display: block;
+  width: auto;
+  height: 100%;
+  aspect-ratio: 1;
+}
+/* The royal circle is filled: it stands out from the combs below it. */
+.tr-royal > .bdg path,
+.bdg.tr-royal path {
+  fill: #4a2c78;
+}
+.bdg.tr-royal text {
+  fill: #f1e6ff;
+}
+
 .m-league {
   position: absolute;
   top: calc(var(--st) + 54px);
@@ -255,6 +335,7 @@
 
 /* The other places */
 .lg-rows {
+  position: relative;
   flex: 0 1 auto;
   min-height: 0;
   overflow: auto;
@@ -279,11 +360,66 @@
 .lg-row[aria-pressed='true'] {
   background: rgb(255 244 217 / 0.09);
 }
-.lg-row .no {
-  flex: none;
-  width: 22px;
+.lg-row .bdg {
+  width: 25px;
+}
+/* The bar behind a row: its points beside those of the leader */
+.lg-rows .lg-row {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--tr) 17%, transparent) var(--v, 0%),
+    transparent var(--v, 0%)
+  );
+}
+.lg-rows .lg-row:is(:hover, [aria-pressed='true']) {
+  background-color: rgb(255 244 217 / 0.09);
+}
+.lg-rows .lg-row.me {
+  outline: 1.5px solid var(--honey);
+  outline-offset: -1.5px;
+  background-color: rgb(150 92 10 / 0.5);
+}
+.lg-rows li + li:not(.lg-tier) {
+  margin-top: 1px;
+}
+.lg-tier {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px 5px 6px;
+  background: #17120a;
+  border-bottom: 1px solid color-mix(in srgb, var(--tr) 45%, transparent);
+  font-size: 12.5px;
+}
+.lg-tier b {
+  font-weight: 650;
+  color: var(--tr);
+}
+.lg-tier span {
+  color: var(--soft);
+}
+.lg-open,
+.league .lg-hint {
+  padding: 9px 8px 7px;
+  font-size: 12.5px;
   text-align: center;
   color: var(--soft);
+}
+.league .lg-hint {
+  flex: none;
+  padding: 0;
+}
+.lg-rows.more {
+  mask-image: linear-gradient(0deg, transparent, #000 34px);
+}
+.lg-more {
+  flex: none;
+  justify-content: center;
+  width: 100%;
 }
 .lg-row b {
   overflow: hidden;

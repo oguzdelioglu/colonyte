@@ -90,6 +90,8 @@ export interface Settings {
   hud: number;
   /** Names of other players. */
   names: boolean;
+  /** The chat with other players. */
+  chat: boolean;
   /** Numbers of damage. */
   nums: boolean;
   /** Markers in the world. */
@@ -151,6 +153,7 @@ export const DEFAULT_SETTINGS: Settings = {
   vUi: 1,
   hud: 1,
   names: true,
+  chat: true,
   nums: true,
   marks: true,
   arrows: 1,
@@ -184,7 +187,7 @@ export const GROUPS = {
   ],
   control: ['keys', 'runLock', 'tap2', 'aidLand', 'aidFoe', 'buzz', 'pad', 'padA', 'lefty'],
   sound: ['vol', 'vFx', 'vWing', 'vAmb', 'vUi'],
-  hud: ['hud', 'names', 'nums', 'marks', 'arrows', 'compass', 'minimap', 'tips', 'cb', 'calm'],
+  hud: ['hud', 'names', 'chat', 'nums', 'marks', 'arrows', 'compass', 'minimap', 'tips', 'cb', 'calm'],
 } as const satisfies Record<string, readonly (keyof Settings)[]>;
 
 type Range = readonly [min: number, max: number];

@@ -81,6 +81,9 @@ export function createKeyHandler(app: App): (code: string, isDown: boolean) => b
       case 'party':
         app.openParty();
         return true;
+      case 'chat':
+        app.openChat();
+        return true;
       case 'pause':
         if (wheel.open) closeWheel();
         else if (hud.isMapOpen || hud.isBoardOpen) hud.closePanels();

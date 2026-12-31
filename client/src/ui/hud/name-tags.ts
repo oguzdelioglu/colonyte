@@ -1,11 +1,13 @@
-// Names above other players, and above the bots that have one: those are marked. The best three of the week wear a crown.
+// Names above other players, and above the bots that have one: those are marked. Whoever is among the best hundred
+// of the week carries the sign of that place.
 import { plainBotName } from '../../../../shared/bots.ts';
 import { Kind, MOVE } from '../../../../shared/constants.ts';
 import { EntFlag, type SelfState } from '../../../../shared/protocol.ts';
 import { clamp } from '../../engine/math.ts';
 import { t } from '../../i18n/index.ts';
 import type { Remote } from '../../net/net.ts';
-import { createElement, icon, setText, setVisible } from '../dom.ts';
+import { createElement, setText, setVisible } from '../dom.ts';
+import { createBadge } from '../league/badge.ts';
 import { settings } from '../store.ts';
 import type { HudContext } from './context.ts';
 
@@ -48,7 +50,7 @@ export class NameTags {
         if (!point || point[0] < 0 || point[0] > width || point[1] < 0 || point[1] > height) continue;
         seen.add(id);
         const tag = this.tagOf(id, remote);
-        this.crown(tag, id);
+        this.showPlace(tag, id);
         this.colorMate(tag, id);
         const { style } = tag;
         style.transform = `translate(${point[0].toFixed(1)}px,${point[1].toFixed(1)}px)`;
@@ -85,12 +87,12 @@ export class NameTags {
     tag.classList.toggle('mt', !!color);
   }
 
-  private crown(tag: HTMLElement, id: number) {
-    const place = String((this.context.session.colony?.crowned.indexOf(id) ?? -1) + 1);
-    if ((tag.dataset.place ?? '0') === place) return;
-    tag.dataset.place = place;
-    tag.querySelector('.iw')?.remove();
-    if (place !== '0') tag.firstElementChild!.prepend(icon('queen', 'ic crown'));
+  private showPlace(tag: HTMLElement, id: number) {
+    const place = this.context.session.placeOf(id);
+    if (Number(tag.dataset.place ?? 0) === place) return;
+    tag.dataset.place = String(place);
+    tag.querySelector('.bdg')?.remove();
+    if (place) tag.firstElementChild!.prepend(createBadge(place));
   }
 
   private tagOf(id: number, { net }: Remote): HTMLElement {

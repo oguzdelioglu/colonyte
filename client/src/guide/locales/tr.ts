@@ -165,7 +165,7 @@ export const tr: GuideMessages = {
       '{colony} koloninin durumunu Bal Ligi ile yan yana gösterir: nüfus, bal, polen, kuluçka, sıcaklık ve giriş sıvası.',
   },
   dance: {
-    intro: 'Metin sohbeti yok. Arılar gibi dansla ve kokuyla anlaşırsınız.',
+    intro: 'Arılar gibi dansla ve kokuyla anlaşırsınız. Söz gerekince sohbet var.',
     diagram: 'Salınım dansı şeması',
     up: 'Yukarı = güneşin yönü',
     find: 'Verimli bir çiçek yeri bul, kovana dön.',
@@ -261,7 +261,7 @@ export const tr: GuideMessages = {
     enter:
       'Sıralamaya {n} puanla girersin. Açılış sayfasında bir oyuncuya dokununca unvanını, mesleğini ve başarılarını görürsün.',
     panel:
-      'Oyunda {colony} sıralamayı açar: yerin, sırada kimi geçeceğin ve bunun için hangi görevin yettiği. Haftanın ilk üçü adının üstünde taç taşır.',
+      'Oyunda {colony} sıralamayı açar: yerin, sırada kimi geçeceğin ve bunun için hangi görevin yettiği. Haftanın ilk yüz oyuncusu adının yanında rozet taşır: üç taç, sonra mor, altın, gümüş ve bronz.',
     titles: 'Unvanın tüm zamanlardaki puanına göre yükselir:',
   },
   events: {
@@ -346,7 +346,7 @@ export const tr: GuideMessages = {
     controls: 'Tuş atama, konma ve saldırı yardımı, hızlanma kilidi, düğme boyu, solak düzen.',
     sound: 'Efekt, vızıltı, doğa ve arayüz sesleri ayrı ayrı.',
     interface:
-      'Gösterge boyu, hedefe götüren oklar, adlar, hasar sayıları, pusula, ipuçları, renk körlüğü renkleri, az hareket.',
+      'Gösterge boyu, hedefe götüren oklar, adlar, sohbet, hasar sayıları, pusula, ipuçları, renk körlüğü renkleri, az hareket.',
   },
   questions: {
     account: 'Ücretli mi, üyelik gerekir mi?',
@@ -357,6 +357,9 @@ export const tr: GuideMessages = {
     block: 'Nasıl arkadaş eklerim, davetleri nasıl durdururum?',
     blockAnswer:
       'Aynı pencerede, ismin yanındaki artılı kişi simgesine bas. Karşı taraf kabul edince ikiniz de birbirinizi arkadaş listesinde görür, arkadaşın oyuna girince haber alırsın. Seni partiye herkes, yalnız arkadaşların ya da hiç kimse çağırabilir; bunu sen seçersin. Engellediğin oyuncu seni çağıramaz, arkadaşlık da isteyemez; engellendiği ona söylenmez.',
+    chat: 'Sohbet nasıl çalışır?',
+    chatAnswer:
+      'Enter’a, dokunmatik ekranda konuşma balonuna bas. “Genel” herkese, “Bal arıları” ya da “Eşek arıları” yalnız kendi tarafına, “Parti” yalnız partine gider; “Olaylar” olup biteni anlatır. Bir isme basınca o oyuncuyu arkadaş ekleyebilir, partine çağırabilir, şikâyet edebilir ya da engelleyebilirsin. Birkaç oyuncunun şikâyet ettiği kişi bir süre yazamaz. Bağlantılar gönderilmez, küfürler gizlenir. Sohbeti Ayarlar → Arayüz bölümünden kapatabilirsin.',
     players: 'Kaç kişi oynayabilir?',
     playersAnswer:
       'Aynı anda en çok {n} kişi. Çayır oyuncularla birlikte büyür: her yeni gelen iki tarafta da yeni yer açar, yani bir arkadaşa hep yer vardır. Boşlukları botlar doldurur; dünyada genellikle en az {bees} arı bulunur. Botların adının yanında “bot” yazar.',
@@ -370,7 +373,7 @@ export const tr: GuideMessages = {
       'Pusuladaki simgeyi izle. Uzaktaysa ışık sütunu, yakındaysa yanıp sönen çiçek ya da göz görürsün. Bir türlü olmuyorsa başka görev iste.',
     privacy: 'Oyunu işletenler neleri görür?',
     privacyAnswer:
-      'Adını, arını ve nerede olduğunu, puanını, arkadaşlarını ve partini; her girişin için de ne zaman başlayıp bittiğini, internet adresini (IP), ülkeni, dilini, cihazının türünü ve tarayıcın söylüyorsa seni buraya getiren sayfayı ya da uygulamayı. İlk geliş yolun hesabınla birlikte saklanır. Giriş kayıtları 30 gün sonra silinir; yedeklerde yaklaşık bir hafta daha kalabilir. Bu bilgiler oyunu başkaları için bozanları bulmaya yarar. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresten üretilen bir kod da saklanır.',
+      'Adını, arını ve nerede olduğunu, puanını, arkadaşlarını ve partini, sohbette yazdıklarını; her girişin için de ne zaman başlayıp bittiğini, internet adresini (IP), ülkeni, dilini, cihazının türünü ve tarayıcın söylüyorsa seni buraya getiren sayfayı ya da uygulamayı. İlk geliş yolun hesabınla birlikte saklanır. Sohbet mesajları diske hiç yazılmaz: sunucu son 200 mesajı en çok on iki saat tutar. Giriş kayıtları 30 gün sonra silinir; yedeklerde yaklaşık bir hafta daha kalabilir. Bu bilgiler oyunu başkaları için bozanları bulmaya yarar. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresten üretilen bir kod da saklanır.',
     browsers: 'Hangi tarayıcılar çalışır?',
     browsersAnswer: 'WebGL 2 destekleyen güncel Chrome, Safari, Firefox ve Edge.',
   },

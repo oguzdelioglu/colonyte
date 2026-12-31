@@ -64,6 +64,8 @@ export class Session {
   private readonly url: string;
   private failedAttempts = 0;
   private rankingAskedAt = 0;
+  /** The last answer has all rows of the boards. */
+  private hasLongRanking = false;
   /** The panel with the ranking is open. */
   private isRankingWatched = false;
   /** The server keeps a place for this player, in the game or at the life card. */
@@ -250,11 +252,22 @@ export class Session {
     this.askForRanking(RANKING_INTERVAL_MS);
   }
 
-  /** Asks for the ranking, unless it was asked for less than `pause` milliseconds ago. */
+  /**
+   * Asks for the ranking, unless it was asked for less than `pause` milliseconds ago. All rows are only sent to someone
+   * who sees them.
+   */
   private askForRanking(pause: number) {
+    const isLong = !this.playing || this.isRankingWatched;
+    if (isLong && !this.hasLongRanking) pause = 0;
     if (!this.net.open || Date.now() - this.rankingAskedAt < pause) return;
     this.rankingAskedAt = Date.now();
-    this.net.send({ t: 'ranking', token: this.token });
+    this.hasLongRanking = isLong;
+    this.net.send({ t: 'ranking', token: this.token, long: isLong ? 1 : 0 });
+  }
+
+  /** Place of a being in the ranking of the week, or 0. */
+  placeOf(id: number): number {
+    return this.colony?.ranked.find(([being]) => being === id)?.[1] ?? 0;
   }
 
   /** While the panel with the ranking is open, its numbers follow the game. */

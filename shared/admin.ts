@@ -1,5 +1,6 @@
 // What the admin page and the server tell each other. The page gets everything once per second.
 import type { BotSettings } from './bots.ts';
+import type { Channel } from './chat.ts';
 import type { Job } from './constants.ts';
 import type { Inviters } from './friends.ts';
 import type { Deed } from './ranking.ts';
@@ -84,7 +85,7 @@ export interface AdminServerState {
 }
 
 export type JournalKind =
-  'visit' | 'join' | 'leave' | 'gone' | 'death' | 'refused' | 'kick' | 'ban' | 'unban' | 'login';
+  'visit' | 'join' | 'leave' | 'gone' | 'death' | 'refused' | 'kick' | 'ban' | 'unban' | 'mute' | 'unmute' | 'login';
 export interface JournalEntry {
   n: number;
   /** ms since 1970 */
@@ -209,6 +210,8 @@ export interface AdminAccountDetail {
   /** other accounts that came from the same address */
   neighbours: { key: string; name: string }[];
   ban: Ban | null;
+  /** until when the player cannot write in the chat, ms since 1970; 0: can write */
+  muted: number;
 }
 
 /** What one source has brought in the last VISIT_DAYS days. */
@@ -222,6 +225,23 @@ export interface AdminSource {
   seconds: number;
   /** the pages that led here most often */
   pages: { address: string; players: number }[];
+}
+
+/** A message of the chat. */
+export interface AdminChatLine {
+  /** number of the line; a line that is sent again has been reported */
+  n: number;
+  /** ms since 1970 */
+  at: number;
+  channel: Channel;
+  name: string;
+  /** see `Kind` */
+  kind: number;
+  /** the account */
+  key: string;
+  text: string;
+  /** players who have reported it */
+  reports: number;
 }
 
 /** One sample per minute. */
@@ -241,6 +261,8 @@ export type AdminMessage =
   | { t: 'news'; entry: JournalEntry }
   | { t: 'history'; list: HistorySample[] }
   | { t: 'bans'; list: Ban[] }
+  | { t: 'chat'; list: AdminChatLine[] }
+  | { t: 'said'; line: AdminChatLine }
   | {
       t: 'accounts';
       query: AccountQuery;
@@ -255,13 +277,15 @@ export type AdminMessage =
       sources: AdminSource[];
     }
   | { t: 'account'; key: string; detail: AdminAccountDetail | null }
-  | { t: 'done'; what: 'kick' | 'ban' | 'unban' | 'bots'; ok: boolean };
+  | { t: 'done'; what: 'kick' | 'ban' | 'unban' | 'bots' | 'mute' | 'unmute'; ok: boolean };
 
 export type AdminCommand =
   | { t: 'kick'; id: number }
   /** `id`: a connection, `key`: an account. `network`: also the address, for an account the last one. hours 0: for good */
   | { t: 'ban'; id?: number; key?: string; network: boolean; hours: number; reason: string }
   | { t: 'unban'; id: number }
+  /** Keeps an account from writing in the chat for so many hours; 0 lifts it. */
+  | { t: 'mute'; key: string; hours: number }
   | { t: 'accounts'; query: AccountQuery }
   | { t: 'account'; key: string }
   | { t: 'bots'; settings: BotSettings };

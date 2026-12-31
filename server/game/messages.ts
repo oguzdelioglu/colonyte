@@ -1,4 +1,5 @@
 // Requests of the players. Every value is checked, because a client may send anything.
+import type { Channel } from '../../shared/chat.ts';
 import { PERKS, SIGNALS, TRAITS } from '../../shared/constants.ts';
 import type { Client } from '../client.ts';
 import { skip, take } from '../duty.ts';
@@ -60,6 +61,12 @@ export function handleMessage(game: Game, client: Client, message: ClientMessage
     case 'friends':
       game.friends.request(client, message);
       break;
+    case 'chat':
+      game.chat.say(client, message.ch as Channel, String(message.m));
+      break;
+    case 'report':
+      game.chat.report(client, Number(message.n));
+      break;
     case 'code':
       sendRecoveryCode(game, client);
       break;
@@ -70,7 +77,7 @@ export function handleMessage(game: Game, client: Client, message: ClientMessage
       sendOverview(game, client, message.token);
       break;
     case 'ranking':
-      sendRanking(game, client, message.token);
+      sendRanking(game, client, message.token, message.long === 1);
       break;
     case 'dev':
       if (process.env.DEV === '1' && entity) runDevCommand(game, entity, message);

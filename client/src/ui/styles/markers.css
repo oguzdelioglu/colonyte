@@ -168,6 +168,12 @@
 .nm.hr {
   color: #ffb39c;
 }
+/* The sign of the place, on the line of the name */
+.nm .bdg {
+  height: 17px;
+  margin: 0 4px 0 0;
+  vertical-align: -4px;
+}
 /* a bot with a name */
 .nm.bo {
   font-size: 11.5px;

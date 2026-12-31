@@ -1,5 +1,7 @@
 // Texts of the game in the language of the player. See locales/en for the source texts.
+
 import { HINT_NAMES } from '../../../shared/actions.ts';
+import type { Tier } from '../../../shared/ranking.ts';
 import { ZONE_KEYS } from '../../../shared/world.ts';
 import { load, save } from '../ui/store.ts';
 import { findMessage, formatMessage, formatNumber, formatPercent, formatShortNumber } from './format.ts';
@@ -56,6 +58,8 @@ export const jobName = (job: string) => format(lookup(messages().jobs, job) ?? '
 export const deedName = (deed: string) => format(lookup(messages().deeds, deed) ?? '');
 /** Title of a player in the ranking, by its position in TITLE_POINTS. */
 export const titleName = (title: number) => format(messages().titles.list[title] ?? '');
+/** Name of a tier of the ranking. */
+export const tierName = (tier: Tier) => format(messages().tiers[tier]);
 export const zoneName = (zone: number) => format(lookup(messages().places, ZONE_KEYS[zone]) ?? '');
 export const flowerName = (key: string | undefined) => format(lookup(messages().flowers, key) ?? '');
 export const causeOfDeath = (cause: string) => format(lookup(messages().causes, cause) ?? messages().causes.age);

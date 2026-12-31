@@ -94,6 +94,8 @@ export class Input {
   onTouch: (touch: boolean) => void = () => {};
   /** Factor for the distance of the camera; 0 goes to the next preset distance (gamepad). */
   onZoom: (factor: number) => void = () => {};
+  /** The mouse wheel, before it zooms. Returns whether something else has used it. */
+  onScroll: (pixels: number) => boolean = () => false;
 
   private readonly element: HTMLElement;
   /** Keys and mouse buttons that are held. */
@@ -270,6 +272,7 @@ export class Input {
         event.preventDefault();
         const pixels = event.deltaY * (event.deltaMode ? WHEEL_LINE_PIXELS : 1);
         const step = clamp(pixels, -MAX_WHEEL_STEP, MAX_WHEEL_STEP);
+        if (this.onScroll(step)) return;
         // Browsers report the pinch of a trackpad as a wheel with the control key.
         if (!event.ctrlKey && !this.isDeliberateScroll(step)) return;
         this.onZoom(Math.exp(step * (event.ctrlKey ? PINCH_WHEEL_ZOOM : WHEEL_ZOOM)));

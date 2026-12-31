@@ -164,7 +164,7 @@ export const en = {
       '{colony} shows how the colony is doing: population, honey, pollen, brood, temperature and entrance seal, beside the Honey League.',
   },
   dance: {
-    intro: 'There is no text chat. You communicate as bees do, by dance and scent.',
+    intro: 'You communicate as bees do, by dance and scent. For words there is the chat.',
     diagram: 'Waggle dance diagram',
     up: 'Up = direction of the sun',
     find: 'Find a good patch and return to the hive.',
@@ -259,7 +259,7 @@ export const en = {
     all: 'Adds up all your lives, as a bee and as a hornet. Death takes no points away.',
     enter: 'You enter the ranking with {n} points. On the start page, tap a player to see title, job and deeds.',
     panel:
-      'In the game, {colony} opens the ranking: your place, whom you can pass next, and which task is enough for it. The best three of the week wear a crown over their names.',
+      'In the game, {colony} opens the ranking: your place, whom you can pass next, and which task is enough for it. The first hundred of the week carry a badge beside their names: three crowns, then purple, gold, silver and bronze.',
     titles: 'Your title follows your points of all time:',
   },
   events: {
@@ -344,7 +344,7 @@ export const en = {
     controls: 'Key binding, landing and attack assist, sprint lock, button size, left-handed layout.',
     sound: 'Separate levels for effects, wing buzz, nature and interface.',
     interface:
-      'Display size, arrows to the goal, names, damage numbers, compass, tips, colour-blind colours, reduced motion.',
+      'Display size, arrows to the goal, names, chat, damage numbers, compass, tips, colour-blind colours, reduced motion.',
   },
   questions: {
     account: 'Is it paid? Do I need an account?',
@@ -356,6 +356,9 @@ export const en = {
     block: 'How do I add friends, and how do I stop invitations?',
     blockAnswer:
       'In the same window, press the person with the plus beside a name. When the other player says yes, both see each other in the list of friends and get a message when the friend joins. Invitations can come from everyone, only from friends, or from nobody. A blocked player can neither invite you nor ask to be your friend, and does not learn about it.',
+    chat: 'How does the chat work?',
+    chatAnswer:
+      'Press Enter, or the speech bubble on a touch screen. “Global” reaches everyone, “Bees” or “Hornets” only your own side, “Party” only your party, and “News” tells what has happened. Press a name to add the player as a friend, to invite, report or block them. Whoever is reported by several players cannot write for a while. Links are not sent and swear words are covered. The chat can be switched off under Settings → Interface.',
     players: 'How many can play?',
     playersAnswer:
       'Up to {n} at the same time. The meadow grows with its players: every newcomer opens more places on both sides, so there is always room for a friend. Bots fill the gaps, so that there are usually at least {bees} bees. A bot has the word “bot” beside its name.',
@@ -369,7 +372,7 @@ export const en = {
       'Follow the icon on the compass. From afar you see a beam of light, up close a blinking flower or cell. If it does not work out, ask for another task.',
     privacy: 'What do the operators of the game see?',
     privacyAnswer:
-      'Your name, your bee and where it is, your points, friends and party, and for every visit when it began and ended, your internet address, your country, the language, the kind of device, and the page or app that led you here if your browser tells it. The first way you came is kept with your account. The visits are deleted after 30 days; a backup can hold them about a week longer. They help to find out who spoils the game for others. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address.',
+      'Your name, your bee and where it is, your points, friends and party, what you write in the chat, and for every visit when it began and ended, your internet address, your country, the language, the kind of device, and the page or app that led you here if your browser tells it. The first way you came is kept with your account. Chat messages are never written to a disk: the server keeps the last 200 for at most twelve hours. The visits are deleted after 30 days; a backup can hold them about a week longer. They help to find out who spoils the game for others. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address.',
     browsers: 'Which browsers work?',
     browsersAnswer: 'Current versions of Chrome, Safari, Firefox and Edge with WebGL 2.',
   },

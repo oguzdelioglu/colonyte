@@ -10,7 +10,7 @@ import { hasFlag } from './player-state.ts';
 import { onSettings, settings } from './store.ts';
 
 type HeldButton = 'down' | 'use' | 'up' | 'sprint' | 'attack' | 'guard' | 'dash' | 'dance' | 'warm';
-type MenuButton = 'wheel' | 'vision' | 'league';
+type MenuButton = 'wheel' | 'vision' | 'league' | 'chat';
 type ButtonName = HeldButton | MenuButton;
 
 interface HeldButtonDefinition {
@@ -48,6 +48,8 @@ const KNOB_TRAVEL = 34;
 /** A finger that moves farther than this does not tap but slide, in pixels. */
 const MAX_TAP_TRAVEL = 10;
 
+const MAX_UNREAD_SHOWN = 99;
+
 /** Below this body temperature the button for warming up appears. */
 const CHILLY = 33.5;
 
@@ -61,11 +63,14 @@ export class TouchPad {
   private readonly input: Input;
   /** The own place in the ranking, on the button that opens it. */
   private readonly place = createElement('b', 'pl');
+  /** Messages that were not read yet, on the button of the chat. */
+  private readonly unread = createElement('b', 'un');
   private stickWasUsed = false;
   onVision: () => void = () => {};
   onWheel: () => void = () => {};
   onPause: () => void = () => {};
   onLeague: () => void = () => {};
+  onChat: () => void = () => {};
 
   constructor(input: Input) {
     this.input = input;
@@ -85,6 +90,10 @@ export class TouchPad {
     const league = this.createTapButton('sm', 'queen', 1, 'controls.colony', () => this.onLeague());
     league.append(this.place);
     this.buttons.set('league', league);
+    const chat = this.createTapButton('sm', 'chat', 2, 'controls.chat', () => this.onChat());
+    chat.classList.add('talk');
+    chat.append(this.unread);
+    this.buttons.set('chat', chat);
     this.createTapButton('sm', 'pause', 0, 'controls.pause', () => this.onPause());
     document.body.append(this.root);
     setVisible(this.root, false);
@@ -93,6 +102,7 @@ export class TouchPad {
       page.style.setProperty('--pk', String(settings.pad));
       page.style.setProperty('--pa', String(settings.padA));
       page.classList.toggle('lefty', settings.lefty);
+      page.classList.toggle('no-chat', !settings.chat);
     });
     input.onStick = (x, y, originX, originY, isHeld) => this.moveStick(x, y, originX, originY, isHeld);
   }
@@ -203,6 +213,10 @@ export class TouchPad {
     this.setClass('league', 'ranked', place > 0);
   }
 
+  showUnread(count: number) {
+    setText(this.unread, count ? String(Math.min(count, MAX_UNREAD_SHOWN)) : '');
+  }
+
   private setVisible(name: ButtonName, visible: boolean) {
     setVisible(this.buttons.get(name)!, visible);
   }
@@ -236,6 +250,7 @@ export class TouchPad {
 
     for (const name of ALWAYS_USEFUL) this.setVisible(name, canAct);
     this.setVisible('league', true);
+    this.setVisible('chat', settings.chat);
     this.setVisible('down', canAct && isFlying);
     this.setVisible('attack', canAct && (foe || isHornet));
     this.setVisible(

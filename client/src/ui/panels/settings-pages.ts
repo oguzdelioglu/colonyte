@@ -127,6 +127,7 @@ export function createSettingsPage(tab: Tab, onChange: () => void): HTMLElement[
         (arrows) => change({ arrows }),
       ),
       toggleRow('settings.playerNames', 'names'),
+      toggleRow('settings.chat', 'chat', 'settings.chatNote'),
       toggleRow('settings.damageNumbers', 'nums'),
       toggleRow('settings.compass', 'compass'),
       toggleRow('settings.minimap', 'minimap', 'settings.minimapNote'),

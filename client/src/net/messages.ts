@@ -1,6 +1,7 @@
 // The JSON messages of the server. Frequent data (snapshots, flowers, cells) is binary, see shared/protocol.ts.
 // Every message also carries its name in the field `t`.
 
+import type { ChatLine, ChatRefusal } from '../../../shared/chat.ts';
 import type { FriendInfo, Inviters } from '../../../shared/friends.ts';
 import type { MatePlace, PartyCandidate, PartyMember, PartyNews } from '../../../shared/party.ts';
 import type { MeadowPlaces } from '../../../shared/places.ts';
@@ -26,8 +27,8 @@ export interface Colony {
   hornets: number;
   players: number;
   nest: number;
-  /** Beings of the best players of the week, by place; 0 for someone who is not in the game. */
-  crowned: number[];
+  /** Beings in the game that are on the board of the week, with their places. */
+  ranked: [id: number, place: number][];
 }
 
 /** What the menu shows before the player joins. */
@@ -203,6 +204,10 @@ export interface ServerMessages {
   welcome: Welcome;
   peek: Peek;
   ranking: Ranking;
+  /** Messages and news. old: from the time before the player came; they replace what the page has. */
+  chat: { l: ChatLine[]; old?: 1 };
+  /** The last message was not sent. n: minutes, for a player who is muted. */
+  chatno: { why: ChatRefusal; n: number };
   /** The bee was opened in another tab. */
   other: object;
   /** Nobody else fits into the meadow. */
