@@ -7,6 +7,7 @@ import { Admin } from './admin.ts';
 import { Client } from './client.ts';
 import { Game } from './game.ts';
 import { Guard, networkOf, type Refusal } from './guard.ts';
+import { answerKeys, KEYS_PATH } from './key-cookie.ts';
 import { banMessage } from './moderation.ts';
 import { addresses, isLocal, isLoopback } from './net.ts';
 import { originOf } from './origin.ts';
@@ -164,12 +165,21 @@ function handleRequest(request: IncomingMessage, response: ServerResponse) {
     void admin.handleRequest(request, response);
     return;
   }
-  const isUsage = request.url === '/api/milestone' && passOnUsage && hasOwnOrigin(request);
-  const answer = isUsage ? passOnUsage(request, response, addressOf(request)) : serveFile(request, response);
-  answer.catch(() => {
+  answerPage(request, response).catch(() => {
     if (!response.headersSent) response.statusCode = 500;
     response.end();
   });
+}
+
+/** What the page sends besides the WebSocket, and its files. */
+function answerPage(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  const isOwnPage = hasOwnOrigin(request);
+  // a browser always names the page that sends something
+  if (request.url === KEYS_PATH && request.headers.origin && isOwnPage)
+    return answerKeys(store.keys, request, response);
+  if (request.url === '/api/milestone' && passOnUsage && isOwnPage)
+    return passOnUsage(request, response, addressOf(request));
+  return serveFile(request, response);
 }
 
 function listen(port: number, isMainPort: boolean) {
@@ -212,6 +222,7 @@ function tidy() {
   guard.tidy();
   game.moderation.tidy();
   store.visits.removeOld();
+  store.keys.removeOldCodes();
   for (const [network, at] of refusalNotedAt) if (Date.now() - at > TIDY_INTERVAL_MS) refusalNotedAt.delete(network);
 }
 setInterval(tidy, TIDY_INTERVAL_MS).unref();

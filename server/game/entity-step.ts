@@ -9,7 +9,7 @@ import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { live } from '../life.ts';
 import { continueDance, startDance } from './dance.ts';
-import { park } from './departure.ts';
+import { hasArrived, park } from './departure.ts';
 import { climbOutOfCell } from './placement.ts';
 
 /** Bots think in every fourth tick, and work is chosen in every third. The id spreads this over the ticks. */
@@ -47,7 +47,7 @@ export class EntityStep {
     }
     if (entity.bot) {
       this.stepBot(entity);
-      if (entity.orphan > 0 && this.stepOrphan(entity)) return;
+      if (entity.owner && this.stepOrphan(entity)) return;
     } else if (entity.client) this.stepPlayer(entity);
     if (entity.gone) return;
     live(this.game, entity, DT);
@@ -81,8 +81,8 @@ export class EntityStep {
   /** A bee without its player leaves the world at home or when the time is up. True when the step ends here. */
   private stepOrphan(entity: Entity): boolean {
     entity.orphan -= DT;
-    if (entity.inside <= 0.8 && entity.orphan > 0) return false;
-    if (entity.hp > 0) park(this.game, entity);
+    if (!hasArrived(this.game, entity)) return false;
+    park(this.game, entity);
     return true;
   }
 

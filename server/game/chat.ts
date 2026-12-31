@@ -12,7 +12,6 @@ import {
 import type { Client } from '../client.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
-import { hashOf } from '../persist.ts';
 import { cleanMessage, hasLink } from '../words.ts';
 import { keyOf } from './friends.ts';
 import { leaderOfWeek, rankedBeings } from './league.ts';
@@ -40,11 +39,11 @@ const FIRST_TITLE_TOLD = 3;
 
 interface StoredLine {
   line: ChatLine;
-  /** Hash of the key of the player, as the admin page knows it; '' for news. */
+  /** The account that has written it; '' for news. */
   account: string;
-  /** Who can read it; null: see `canRead`. */
+  /** The accounts that can read it; null: see `canRead`. */
   party: ReadonlySet<string> | null;
-  /** Who has reported it. */
+  /** The accounts that have reported it. */
   reporters: Set<string>;
 }
 
@@ -63,7 +62,7 @@ export class Chat {
   private messages: StoredLine[] = [];
   private news: StoredLine[] = [];
   private count = 0;
-  /** By the key of the player. */
+  /** By account. */
   private readonly paces = new Map<string, Pace>();
   private readonly seenAt = new Map<string, number>();
   private season = -1;
@@ -78,7 +77,7 @@ export class Chat {
   say(client: Client, channel: Channel, raw: string) {
     const { entity } = client;
     if (!entity?.owner) return;
-    const { token, profile } = entity.owner;
+    const { id, profile } = entity.owner;
     const minutes = Math.ceil(((profile.meta.muted ?? 0) - Date.now()) / MINUTE_MS);
     if (minutes > 0) {
       this.refuse(client, 'muted', minutes);
@@ -86,27 +85,27 @@ export class Chat {
     }
     const text = cleanMessage(raw, MAX_CHAT_LENGTH);
     if (!text) return;
-    const party = channel === 'party' ? new Set(this.game.parties.tokensWith(token)) : null;
-    const refusal = this.refusalFor(token, text, party);
+    const party = channel === 'party' ? new Set(this.game.parties.accountsWith(id)) : null;
+    const refusal = this.refusalFor(id, text, party);
     if (refusal) {
       this.refuse(client, refusal);
       return;
     }
-    const place = rankedBeings(this.game).find(([id]) => id === entity.id)?.[1];
+    const place = rankedBeings(this.game).find(([being]) => being === entity.id)?.[1];
     const line: ChatLine = { ...this.lineAbout(entity), ch: channel, m: text, ...(place ? { place } : {}) };
-    const stored: StoredLine = { line, account: hashOf(token), party, reporters: new Set() };
+    const stored: StoredLine = { line, account: id, party, reporters: new Set() };
     this.messages.push(stored);
     if (this.messages.length > MAX_CHAT_LINES) this.messages.shift();
     this.deliver(stored);
     this.onLine(describe(stored));
   }
 
-  private refusalFor(token: string, text: string, party: ReadonlySet<string> | null): ChatRefusal | null {
+  private refusalFor(account: string, text: string, party: ReadonlySet<string> | null): ChatRefusal | null {
     if (party && party.size < 2) return 'alone';
     if (hasLink(text)) return 'link';
     const { time } = this.game;
-    const pace = this.paces.get(token) ?? { left: BURST, at: time, last: '', lastAt: 0 };
-    this.paces.set(token, pace);
+    const pace = this.paces.get(account) ?? { left: BURST, at: time, last: '', lastAt: 0 };
+    this.paces.set(account, pace);
     pace.left = Math.min(BURST, pace.left + (time - pace.at) / SECONDS_PER_MESSAGE);
     pace.at = time;
     if (pace.left < 1) return 'slow';
@@ -151,7 +150,7 @@ export class Chat {
 
   private canRead({ line, party }: StoredLine, reader: Entity): boolean {
     if (!reader.owner) return false;
-    if (party) return party.has(reader.owner.token);
+    if (party) return party.has(reader.owner.id);
     if (line.ch === 'side' && line.kind !== reader.kind) return false;
     return !line.key || !this.game.friends.hasBlocked(reader, line.key);
   }
@@ -189,7 +188,7 @@ export class Chat {
     const { entity } = client;
     const stored = this.messages.find(({ line }) => line.n === number);
     if (!entity?.owner || !stored || !this.canRead(stored, entity) || stored.line.key === keyOf(entity)) return;
-    stored.reporters.add(entity.owner.token);
+    stored.reporters.add(entity.owner.id);
     this.onLine(describe(stored));
     const reporters = new Set(
       this.messages.filter(({ account }) => account === stored.account).flatMap((one) => [...one.reporters]),
@@ -203,8 +202,8 @@ export class Chat {
   /** Keeps an account from writing for so many hours; 0 lifts it. */
   silence(account: string, hours: number): boolean {
     const until = hours ? Date.now() + hours * HOUR_MS : 0;
-    for (const [token, entity] of this.game.owned) {
-      if (hashOf(token) !== account || !entity.owner) continue;
+    const entity = this.game.owned.get(account);
+    if (entity?.owner) {
       entity.owner.profile.meta.muted = until;
       this.game.save(entity);
       if (entity.client && until) this.refuse(entity.client, 'muted', Math.ceil(hours * 60));
@@ -234,7 +233,7 @@ export class Chat {
     if (this.messages[0] && !isRecent(this.messages[0])) this.messages = this.messages.filter(isRecent);
     if (this.news[0] && !isRecent(this.news[0])) this.news = this.news.filter(isRecent);
     for (const [key, at] of this.seenAt) if (time - at > ABSENCE_FOR_NEWS) this.seenAt.delete(key);
-    for (const [token, { at }] of this.paces) if (time - at > REPEAT_SECONDS) this.paces.delete(token);
+    for (const [account, { at }] of this.paces) if (time - at > REPEAT_SECONDS) this.paces.delete(account);
   }
 
   private watchLeader() {

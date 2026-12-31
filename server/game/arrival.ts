@@ -1,6 +1,6 @@
 // A player joins: with a new life, with the stored one, or by taking over a bee that is still in the world.
 import { Mode } from '../../shared/actions.ts';
-import { JOBS, Kind } from '../../shared/constants.ts';
+import { Kind } from '../../shared/constants.ts';
 import { PROTOCOL } from '../../shared/protocol.ts';
 import { clamp } from '../../shared/rng.ts';
 import { Surface } from '../../shared/world.ts';
@@ -12,17 +12,20 @@ import { firstDuty, hasFinishedLessons, nextDuty, send } from '../duty.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { plainAddress, type Refusal } from '../guard.ts';
+import { readToken } from '../keys.ts';
+import { inherit, openCard } from '../legacy.ts';
 import { banMessage } from '../moderation.ts';
 import { cleanName } from '../names.ts';
 import { propose } from '../perks.ts';
-import { hashOf, type Profile } from '../persist.ts';
+import type { Profile } from '../persist.ts';
 import { awayLimit, noteActivity } from './attendance.ts';
 import { beBorn, beBornAgain } from './birth.ts';
-import { park } from './departure.ts';
+import { sendHome } from './departure.ts';
 import type { ClientMessage } from './messages.ts';
 import { placeInNest, placeOnComb } from './placement.ts';
 import { countPlaces, roomForMore } from './places.ts';
 import { fillPopulation } from './population.ts';
+import { depthAtHome } from './surroundings.ts';
 
 /** How long the place of a player is kept when the server restarts. */
 const RETURN_WINDOW_MS = 120 * 1000;
@@ -43,72 +46,89 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   }
   const kind = message.kind === 1 ? Kind.hornet : Kind.bee;
   client.lang = message.lang === 'tr' ? 'tr' : 'en';
-  let token = readToken(message.token);
-  const ban = game.moderation.banOfPlayer(token) ?? game.moderation.banOfNetwork(client.ip);
-  if (ban) {
-    client.raw(banMessage(ban, false));
-    return;
-  }
-  if (game.moderation.wasKicked(token)) {
-    client.raw({ t: 'refused', why: 'kicked', s: 0 });
-    return;
-  }
-  let profile = token ? game.store.get(token) : null;
-  let entity = token ? game.owned.get(token) : undefined;
-  if (entity) {
-    closeOtherTab(entity);
-    if (profile) profile = entity.owner!.profile;
-  } else if (!roomForMore(game)) {
-    client.raw({ t: 'full' });
-    return;
-  }
-  const refusal = refuse(game, client, entity, !profile);
+  const visitor = recognize(game, readToken(message.token));
+  const refusal = refuse(game, client, visitor, kind);
   if (refusal) {
-    client.raw({ t: 'refused', why: refusal, s: 0 });
+    client.raw(refusal);
     return;
   }
-  if (entity && (entity.kind !== kind || !entity.alive)) {
-    retire(game, entity, token);
-    entity = undefined;
-  }
-  if (kind === Kind.hornet && !entity) {
-    const { hornets } = countPlaces(game);
-    if (hornets.taken >= hornets.total) {
-      client.raw({ t: 'nohornet' });
-      return;
-    }
-  }
-  if (!profile) {
-    token = game.store.token();
-    profile = newProfile(game.store.invite());
-    const { source, referrer, campaign, invited } = client.origin;
-    profile.meta.from = { source, referrer, campaign, invited, at: Date.now() };
-  }
+  const { id, token, profile } = visitor.profile ? (visitor as Account) : openAccount(game, client);
   profile.name = cleanName(String(message.name ?? ''), profile.name || (client.lang === 'en' ? 'Bee' : 'Arı'));
   profile.meta.seen = Math.round(Date.now() / 1000);
+  leaveOtherBody(game, id, kind);
+  const friendCode = typeof message.with === 'string' ? message.with : '';
+  let entity = bodyOf(game, id, kind);
   const isBack = !!entity;
   if (entity) takeOver(entity);
   else {
     entity = game.spawn(kind);
-    entity.owner = { token, profile };
-    game.owned.set(token, entity);
-    enterWorld(game, entity, profile, typeof message.with === 'string' ? message.with : '');
+    entity.owner = { id, profile };
+    enterWorld(game, entity, profile, friendCode);
   }
+  game.owned.set(id, entity);
   connect(client, entity, profile);
-  noteVisit(game, client, entity, token);
+  client.token = token;
+  game.store.keys.noteUse(token);
+  noteVisit(game, client, entity, id);
   game.journal.add('join', client, isBack ? 'back' : describeVisit(profile));
   noteActivity(game, client, secondsAway);
   game.save(entity);
   if (entity.isBee) fillPopulation(game);
   sendWelcome(game, client, entity, token, profile);
   game.friends.welcome(entity);
-  game.parties.welcome(entity, typeof message.with === 'string' ? message.with : '');
+  game.parties.welcome(entity, friendCode);
   game.chat.welcome(client, entity, isBack);
 }
 
+// ---- accounts ----
+
+interface Account {
+  id: string;
+  /** the key of this browser */
+  token: string;
+  profile: Profile;
+}
+/** Whoever stands at the door: `profile` is null for somebody new. */
+type Visitor = Omit<Account, 'profile'> & { profile: Profile | null };
+
+function recognize(game: Game, token: string): Visitor {
+  const id = game.store.keys.accountOf(token);
+  return { id, token, profile: id ? game.profileOf(id) : null };
+}
+
+function openAccount({ store }: Game, { origin }: Client): Account {
+  const profile = newProfile(store.invite());
+  const { source, referrer, campaign, invited } = origin;
+  profile.meta.from = { source, referrer, campaign, invited, at: Date.now() };
+  return { ...store.keys.create(), profile };
+}
+
+// ---- who may come in ----
+
+/** The message for somebody who cannot play now; null: the way is free. */
+function refuse(game: Game, client: Client, { id, profile }: Visitor, kind: number): object | null {
+  const { moderation } = game;
+  const ban = moderation.banOfPlayer(id) ?? moderation.banOfNetwork(client.ip);
+  if (ban) return banMessage(ban, false);
+  if (moderation.wasKicked(id)) return { t: 'refused', why: 'kicked', s: 0 };
+  // a life has ended while the player was away: the next one begins when the player has seen the card
+  const card = profile && openCard(profile, kind);
+  if (card) return { t: 'missed', card };
+  if (!game.owned.has(id)) {
+    if (!roomForMore(game)) return { t: 'full' };
+    const why = findCrowd(game, client, !profile);
+    if (why) return { t: 'refused', why, s: 0 };
+  }
+  if (kind === Kind.hornet && !bodyOf(game, id, kind)) {
+    const { hornets } = countPlaces(game);
+    if (hornets.taken >= hornets.total) return { t: 'nohornet' };
+  }
+  return null;
+}
+
 /** One network cannot fill the meadow. Whoever still has a bee in the world gets it back in any case. */
-function refuse({ guard, clients }: Game, client: Client, entity: Entity | undefined, isNew: boolean): Refusal | null {
-  if (!guard || entity) return null;
+function findCrowd({ guard, clients }: Game, client: Client, isNew: boolean): Refusal | null {
+  if (!guard) return null;
   const playing = [...clients].filter((other) => other.entity).map(({ ip }) => ip);
   if (!guard.hasRoomFor(client.ip, playing)) return 'crowded';
   return isNew && !guard.allowsNewLife(client.ip) ? 'lives' : null;
@@ -116,9 +136,6 @@ function refuse({ guard, clients }: Game, client: Client, entity: Entity | undef
 
 /** For the journal: whether this is somebody's very first life. */
 const describeVisit = ({ bee, hornet, meta }: Profile) => (bee || hornet || meta.lives ? '' : 'new');
-
-export const readToken = (token: unknown) =>
-  typeof token === 'string' && token.length > 20 && token.length < 80 ? token : '';
 
 /** After a lost connection the page returns by itself, also when nobody is there any more. */
 function isAwayTooLong(game: Game, secondsAway: number): boolean {
@@ -131,7 +148,7 @@ function newProfile(invite: string): Profile {
     name: '',
     bee: null,
     hornet: null,
-    meta: { lives: 0, best: 0, heir: null, trait: '', seen: 0, inv: invite, card: null },
+    meta: { lives: 0, best: 0, seen: 0, inv: invite },
   };
 }
 
@@ -146,11 +163,19 @@ function closeOtherTab(entity: Entity) {
   other.ws.close(1000, 'opened in another tab');
 }
 
-/** Gives up a bee that is dead or of the other kind. */
-function retire(game: Game, entity: Entity, token: string) {
-  if (entity.alive) park(game, entity);
-  else entity.owner = null;
-  game.owned.delete(token);
+// ---- bodies ----
+
+/** The living being of an account that is of this kind. After a change of the side there can be one of each. */
+const bodyOf = (game: Game, id: string, kind: number) =>
+  game.entities.find((entity) => entity.owner?.id === id && entity.kind === kind && entity.alive);
+
+/** One player steers one being: another page lets go of its own, and a being of the other side finds its way home. */
+function leaveOtherBody(game: Game, id: string, kind: number) {
+  const other = game.owned.get(id);
+  if (!other) return;
+  closeOtherTab(other);
+  const isWanted = other.kind === kind && other.alive;
+  if (!isWanted && !other.bot) sendHome(game, other);
 }
 
 /** The player gets back control of a bee that was flying home on its own. */
@@ -170,10 +195,9 @@ function connect(client: Client, entity: Entity, profile: Profile) {
   entity.dash = 0;
 }
 
-function noteVisit(game: Game, client: Client, { name, kind }: Entity, token: string) {
-  const key = hashOf(token);
-  client.account = { key, name };
-  client.visit = game.store.visits.begin(key, {
+function noteVisit(game: Game, client: Client, { name, kind }: Entity, id: string) {
+  client.account = { id, name };
+  client.visit = game.store.visits.begin(id, {
     ip: plainAddress(client.ip),
     ...client.origin,
     lang: client.lang,
@@ -206,16 +230,14 @@ function returnToPlace(game: Game, entity: Entity, at: Profile['meta']['at']) {
     else if (body.mode !== Mode.walk) Object.assign(body, { mode: Mode.fly, nx: 0, ny: 1, nz: 0, air: 1 });
   } else if (entity.isBee) placeOnComb(game, entity, game.rng.pick(RETURN_SIDES));
   else placeInNest(game, entity);
-  if (entity.inside > 0.5) {
+  if (depthAtHome(game, entity) > 0.5) {
     entity.energy = Math.max(entity.energy, HOME_ENERGY);
     entity.heat = Math.max(entity.heat, HOME_HEAT);
   }
 }
 
-/** A new life inherits part of the mastery and one perk of the last one. */
-function beginLife(game: Game, entity: Entity, { meta }: Profile, friendCode: string) {
-  if (meta.heir) for (const job of JOBS) entity.xp[job] = meta.heir[job] ?? 0;
-  entity.trait = meta.trait || '';
+function beginLife(game: Game, entity: Entity, profile: Profile, friendCode: string) {
+  inherit(entity, profile);
   entity.born = Date.now();
   if (entity.isHornet) {
     entity.age = 0.2;
@@ -261,10 +283,6 @@ function sendWelcome(game: Game, client: Client, entity: Entity, token: string, 
   propose(game, entity);
   const event = entity.isBee ? game.events.state() : null;
   if (event) client.raw(event);
-  if (meta.card) {
-    client.raw({ t: 'missed', card: meta.card });
-    meta.card = null;
-  }
 }
 
 /** At a cell the camera looks past the opening along the comb, to the light of the entrance, by this angle. */

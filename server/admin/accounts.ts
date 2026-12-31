@@ -12,7 +12,7 @@ const NEIGHBOURS_SHOWN = 12;
 const USUAL_HEALTH = 100;
 
 export function listAccounts({ clients, store }: Game, query: AccountQuery) {
-  const online = [...clients].flatMap(({ account }) => (account ? [account.key] : []));
+  const online = [...clients].flatMap(({ account }) => (account ? [account.id] : []));
   const { rows, counts, kinds } = store.accounts.find(query, online);
   const here = new Set(online);
   return {
@@ -42,7 +42,7 @@ export function describeAccount(game: Game, key: string): AdminAccountDetail | n
   const { store, clients } = game;
   const row = store.accounts.get(key);
   if (!row) return null;
-  const connections = [...clients].filter(({ account }) => account?.key === key);
+  const connections = [...clients].filter(({ account }) => account?.id === key);
   for (const { visit } of connections) if (visit) store.visits.extend(visit);
   const entity = connections.find((client) => client.entity?.owner)?.entity ?? null;
   // whoever plays is further than what was stored last
@@ -65,7 +65,7 @@ export function describeAccount(game: Game, key: string): AdminAccountDetail | n
     weekPlace: placeOf('week', week),
     deeds: Object.fromEntries(Object.entries(all.deeds).map(([deed, count]) => [deed, Math.floor(count)])),
     friends: (meta.friends ?? []).filter(({ is }) => is === 'friend').map(({ name }) => name),
-    party: entity?.owner ? game.parties.matesOf(entity.owner.token) : [],
+    party: entity?.owner ? game.parties.matesOf(entity.owner.id) : [],
     inviters: meta.inviters ?? 'all',
     visits: store.visits.of(key, VISITS_SHOWN).map(({ lang, ...visit }) => visit),
     visitCount: visits,

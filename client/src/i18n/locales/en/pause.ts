@@ -1,4 +1,4 @@
-/** Pause menu, invitations and moving to another device. */
+/** Pause menu and invitations. */
 export const pause = {
   title: 'Paused',
   goesOn: 'The meadow lives on while you are here',
@@ -20,12 +20,5 @@ export const pause = {
   inviteTailnet: 'For people on your tailnet',
   copyLink: 'Copy the link',
   linkCopied: 'Link copied',
-  recover: 'Continue from another device',
-  recoverPlaceholder: 'Recovery code',
-  recoverSubmit: 'Bring my bee',
-  recoverFailed: 'That code is invalid or already used.',
-  recoverDone: 'Your bee is here.',
-  recoveryCode: 'Recovery code',
-  recoveryCodeNote: 'To continue with the same bee on another device. Works once.',
   share: 'Share',
 };

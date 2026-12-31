@@ -192,3 +192,61 @@ input[type='range']::-moz-range-thumb {
   -webkit-user-select: text;
   font-variant-numeric: tabular-nums;
 }
+
+/* Codes for other devices */
+.sheet h3 {
+  font-size: 17px;
+  font-weight: 650;
+}
+.transfer {
+  display: grid;
+  grid-template-columns: 148px 1fr;
+  gap: 16px;
+  align-items: center;
+}
+.transfer > div:last-child {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  text-align: center;
+}
+.transfer .qr {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: rgb(255 244 217 / 0.08);
+}
+.transfer .code {
+  padding: 14px 4px;
+  font-size: 23px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.signed-in {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.sheet .replaces {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: rgb(120 72 8 / 0.42);
+  color: var(--cream);
+}
+.replaces .ic {
+  width: 21px;
+  height: 21px;
+  color: var(--pollen);
+}
+@media (max-width: 380px) {
+  .transfer {
+    grid-template-columns: 116px 1fr;
+  }
+  .transfer .code {
+    font-size: 21px;
+  }
+}

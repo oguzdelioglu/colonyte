@@ -1,11 +1,10 @@
 // Perks: a player who gains a level in a job chooses one of three. It stays for life, and one may pass on to the offspring.
 import { MAX_PERKS, PERKS } from '../shared/constants.ts';
+import { isUsefulFor } from '../shared/perks.ts';
 import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
 
 const CHOICES_PER_PICK = 3;
-/** Perks that are of no use to a hornet. */
-const BEE_ONLY = ['crop', 'healer'];
 
 /** Grants the right to choose one more perk. */
 export function earn(game: Game, player: Entity) {
@@ -28,7 +27,7 @@ export function propose(game: Game, player: Entity) {
 }
 
 function drawChoices(game: Game, player: Entity) {
-  const available = PERKS.filter((perk) => !player.has(perk) && !(player.isHornet && BEE_ONLY.includes(perk)));
+  const available = PERKS.filter((perk) => !player.has(perk) && isUsefulFor(perk, player.kind));
   while (player.choice.length < CHOICES_PER_PICK && available.length) {
     const [drawn] = available.splice(game.rng.int(available.length), 1);
     player.choice.push(drawn!);

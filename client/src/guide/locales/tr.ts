@@ -78,7 +78,7 @@ export const tr: GuideMessages = {
     onScreen: 'Ekrandaki düğme',
     note: 'Klavye tuşlarını Ayarlar → Kontrol bölümünden değiştirebilirsin. Fare tekerleği ya da ekranın sağında iki parmak kamerayı yakınlaştırır.',
     pause:
-      '{pause} mola menüsünü açar: enerjin, canın ve ısın, parti, ayarlar, kontroller, bu rehber ve kurtarma kodu orada. Çayırda hayat bu sırada sürer, önce güvenli bir yere kon. Sohbet, harita ya da Bal Ligi açıkken Esc yalnız onu kapatır.',
+      '{pause} mola menüsünü açar: enerjin, canın ve ısın, parti, ayarlar, kontroller, bu rehber ve başka cihazların orada. Çayırda hayat bu sırada sürer, önce güvenli bir yere kon. Sohbet, harita ya da Bal Ligi açıkken Esc yalnız onu kapatır.',
   },
   screen: {
     card: 'Görev kartı',
@@ -392,7 +392,11 @@ export const tr: GuideMessages = {
   },
   questions: {
     account: 'Ücretli mi, üyelik gerekir mi?',
-    accountAnswer: 'Hayır. Arın bu tarayıcıda saklanır. Başka cihazda sürdürmek için mola ekranından kurtarma kodu al.',
+    accountAnswer:
+      'Hayır. Üyelik de parola da yok: arın, oynadığın tarayıcıya bağlıdır. Başka cihazda da oynamak için mola menüsünden “Başka cihaz”ı seç, oradaki resmi okut ya da kodu yaz. Arın hep en son açtığın cihazdadır. Aynı pencere sana bir yere yazacağın bir kod da verir. Bütün cihazlarını kaybetsen bile hesabını o kodla geri alırsın.',
+    connection: 'Bağlantım koparsa ne olur?',
+    connectionAnswer:
+      'Dışarıdaysan arın kendi başına eve uçar ve yolda ona hiçbir şey zarar veremez. Bir dakika içinde dönersen olduğu yerden sürdürürsün, daha geç dönersen evde uyuyordur. Kopmadan önce yaralandıysa ya da yakalandıysa o durum sürer, yardımcılar yine gelir. Sen yokken ölürse kartını bir sonraki girişinde görür, yavrusuna ne kalacağını yine sen seçersin.',
     friend: 'Arkadaşımla nasıl oynarım?',
     friendAnswer:
       '“Parti ve arkadaşlar” penceresini aç (Y tuşu ya da mola ekranı). Bağlantıyı gönder: bağlantıyla gelen, komşu hücrende doğar ve hemen partine girer. O sırada çayırda olan oyuncular listede görünür, oradan da çağırabilirsin. Aynı taraftan altı kişiye kadar parti kurulur. Üyeler birbirini her yerde görür: ekranda adı, canı ve uzaklığıyla, ayrıca pusulada ve haritada.',
@@ -412,7 +416,7 @@ export const tr: GuideMessages = {
       'Pusuladaki simgeyi izle. Uzaktaysa ışık sütunu, yakındaysa yanıp sönen çiçek ya da göz görürsün. Bir türlü olmuyorsa başka görev iste.',
     privacy: 'Oyunu işletenler neleri görür?',
     privacyAnswer:
-      'Adını, arını ve nerede olduğunu, puanını, arkadaşlarını ve partini, sohbette yazdıklarını; her girişin için de ne zaman başlayıp bittiğini, internet adresini (IP), ülkeni, dilini, cihazının türünü ve tarayıcın söylüyorsa seni buraya getiren sayfayı ya da uygulamayı. İlk geliş yolun hesabınla birlikte saklanır. Sohbet mesajları diske hiç yazılmaz: sunucu son 200 mesajı en çok on iki saat tutar. Giriş kayıtları 30 gün sonra silinir; yedeklerde yaklaşık bir hafta daha kalabilir. Bu bilgiler oyunu başkaları için bozanları bulmaya yarar. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresten üretilen bir kod da saklanır.',
+      'Adını, arını ve nerede olduğunu, puanını, arkadaşlarını ve partini, sohbette yazdıklarını; her girişin için de ne zaman başlayıp bittiğini, internet adresini (IP), ülkeni, dilini, cihazının türünü ve tarayıcın söylüyorsa seni buraya getiren sayfayı ya da uygulamayı. İlk geliş yolun hesabınla birlikte saklanır. Sohbet mesajları diske hiç yazılmaz: sunucu son 200 mesajı en çok on iki saat tutar. Giriş kayıtları 30 gün sonra silinir; yedeklerde yaklaşık bir hafta daha kalabilir. Bu bilgiler oyunu başkaları için bozanları bulmaya yarar. Hesap anahtarının ikinci bir kopyası çerezde durur; tarayıcı deposunu boşaltsa da arın böylece yerinde kalır, çerez başka hiçbir işe yaramaz. Puanı olmayan bir hesap {days} gün hiç açılmazsa silinir, ilerlemesi olan hesap kalır. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresten üretilen bir kod da saklanır.',
     browsers: 'Hangi tarayıcılar çalışır?',
     browsersAnswer: 'WebGL 2 destekleyen güncel Chrome, Safari, Firefox ve Edge.',
   },

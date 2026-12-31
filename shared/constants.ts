@@ -188,6 +188,8 @@ export const hornetCap = (bees: number) => Math.floor(bees / HORNET_RATIO);
  * place; scarce: the same while places are short; answer: before that the player is asked and has this time to answer.
  */
 export const AWAY = { limit: 660, scarce: 300, answer: 60 } as const;
+/** An account without points or a finished life is deleted after this time without a visit (days). */
+export const ACCOUNT_DAYS = 180;
 /** The pheromone wheel. */
 export const SIGNALS = ['come', 'food', 'danger', 'empty', 'thanks', 'follow'] as const;
 /** How long the injured stay down (s): players and bots. */

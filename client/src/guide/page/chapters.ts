@@ -2,6 +2,7 @@
 
 import { BROOD } from '../../../../shared/comb.ts';
 import {
+  ACCOUNT_DAYS,
   AWAY,
   BALL,
   BEE_DAY_S,
@@ -420,6 +421,7 @@ function theHornet({ g }: Text): Chapter {
 function questions({ g }: Text): string {
   const answers = [
     [g('questions.account'), g('questions.accountAnswer')],
+    [g('questions.connection'), g('questions.connectionAnswer')],
     [g('questions.friend'), g('questions.friendAnswer')],
     [g('questions.block'), g('questions.blockAnswer')],
     [g('questions.players'), g('questions.playersAnswer', { n: MAX_PLAYERS, bees: MIN_BEES })],
@@ -429,7 +431,7 @@ function questions({ g }: Text): string {
     ],
     [g('questions.slow'), g('questions.slowAnswer')],
     [g('questions.lost'), g('questions.lostAnswer')],
-    [g('questions.privacy'), g('questions.privacyAnswer')],
+    [g('questions.privacy'), g('questions.privacyAnswer', { days: ACCOUNT_DAYS })],
     [g('questions.browsers'), g('questions.browsersAnswer')],
   ];
   return answers

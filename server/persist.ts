@@ -1,26 +1,23 @@
-// Permanent storage: players under an anonymous key and the colony in a single row. One file, through node:sqlite.
-
-import { createHash, randomBytes } from 'node:crypto';
+// Permanent storage: the players, the keys that open their accounts, and the colony in a single row. One file, through
+// node:sqlite.
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { AdminArrival, Ban } from '../shared/admin.ts';
-import { Kind } from '../shared/constants.ts';
+import { ACCOUNT_DAYS, Kind } from '../shared/constants.ts';
 import type { Inviters } from '../shared/friends.ts';
-import type { Period, Standing } from '../shared/ranking.ts';
+import { MIN_POINTS, type Period, type Standing } from '../shared/ranking.ts';
 import type { Results } from '../shared/records.ts';
 import { Accounts } from './accounts.ts';
 import type { RaceRecord } from './duty/race.ts';
 import type { SavedLife } from './entity.ts';
 import type { StoredFriend } from './game/friends.ts';
+import { KEYS_SCHEMA, Keys, randomCode } from './keys.ts';
+import type { Legacies, SharedLegacy } from './legacy.ts';
 import { pointsOf, type Tallies, talliesOf, tallyFromLives } from './ranking.ts';
 import { VISITS_SCHEMA, Visits } from './visits.ts';
 
-/** Without the characters that are easily mistaken for one another (0 and O, 1, I and L). */
-const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
-const TOKEN_BYTES = 24;
 const INVITE_LENGTH = 6;
-const RECOVERY_CODE_LENGTH = 10;
 const DAY_MS = 86400000;
 const BACKUP_FILE = /^colonyte-\d{17}\.db$/;
 
@@ -54,7 +51,7 @@ export interface NewBan extends Pick<Ban, 'name' | 'reason' | 'at' | 'until'> {
 }
 
 export interface RankedProfile {
-  /** the hash of the key */
+  /** of the account */
   id: string;
   profile: Profile;
 }
@@ -67,7 +64,7 @@ export interface Profile {
   meta: ProfileMeta;
 }
 
-interface ProfileMeta {
+interface ProfileMeta extends SharedLegacy {
   /** number of finished lives */
   lives: number;
   /** the greatest age reached, in bee days */
@@ -76,12 +73,12 @@ interface ProfileMeta {
   records?: Results;
   /** the best flight through each course of the race, by its number */
   races?: Record<number, RaceRecord>;
-  /** mastery that passes on to the next life */
-  heir: Record<string, number> | null;
-  /** perks of the last life, one of which can pass on */
-  perks?: string[];
-  /** what the next life inherits: a trait or a perk */
-  trait: string;
+  /** what the last life of each side leaves to the next one (see legacy.ts) */
+  legacies?: Legacies;
+  /** seconds in the game, in all lives together (see game/played-time.ts) */
+  time?: number;
+  /** the player has been told how to keep the account */
+  offered?: 1;
   /** finished lessons, as bits: 1 those of the bee, 2 those of the hornet */
   taught?: number;
   /** how the player found the game the very first time, with the moment in ms since 1970 */
@@ -90,8 +87,6 @@ interface ProfileMeta {
   seen: number;
   /** code of the link that invites friends */
   inv: string;
-  /** card of a life that ended while the player was away */
-  card: unknown;
   /** points for the ranking */
   tally?: Tallies;
   /** the party of the player and when it was last seen in it, ms since 1970 (see game/party.ts) */
@@ -103,16 +98,8 @@ interface ProfileMeta {
   muted?: number;
   /** who can invite the player to a party; without a choice everyone can */
   inviters?: Inviters;
-  /** where the player was when the server restarted */
+  /** where the player was when the server restarted or the connection was lost at home */
   at?: { t: number; kind: number; body: Record<string, number> } | null;
-}
-
-export const hashOf = (secret: string) => createHash('sha256').update(secret).digest('hex');
-
-function randomCode(length: number): string {
-  let code = '';
-  for (const byte of randomBytes(length)) code += CODE_ALPHABET[byte % CODE_ALPHABET.length];
-  return code;
 }
 
 const readBan = (row: Record<string, unknown>): Ban => ({
@@ -127,14 +114,16 @@ const readBan = (row: Record<string, unknown>): Ban => ({
 
 export class Store {
   readonly accounts: Accounts;
+  readonly keys: Keys;
   readonly visits: Visits;
   private db: DatabaseSync;
   constructor(file: string) {
     if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
-    this.db.exec(SCHEMA + BANS + VISITS_SCHEMA);
+    this.db.exec(SCHEMA + BANS + VISITS_SCHEMA + KEYS_SCHEMA);
     this.addColumns();
     this.accounts = new Accounts(this.db);
+    this.keys = new Keys(this.db);
     this.visits = new Visits(this.db);
   }
 
@@ -164,21 +153,17 @@ export class Store {
     }
   }
 
-  /** A new key for a player. The database holds only its hash, never the key itself. */
-  token() {
-    return randomBytes(TOKEN_BYTES).toString('base64url');
-  }
+  /** The code in the link with which a player invites others. */
   invite() {
     return randomCode(INVITE_LENGTH);
   }
 
-  get(token: string): Profile | null {
-    const row = this.db.prepare('SELECT data FROM players WHERE id=?').get(hashOf(token)) as
-      | { data: string }
-      | undefined;
+  /** The profile of an account. */
+  get(id: string): Profile | null {
+    const row = this.db.prepare('SELECT data FROM players WHERE id=?').get(id) as { data: string } | undefined;
     return row ? JSON.parse(row.data) : null;
   }
-  put(token: string, profile: Profile) {
+  put(id: string, profile: Profile) {
     const { all, week, no } = talliesOf(profile);
     this.db
       .prepare(
@@ -188,7 +173,7 @@ export class Store {
          name=excluded.name,kind=excluded.kind`,
       )
       .run(
-        hashOf(token),
+        id,
         Date.now(),
         JSON.stringify(profile),
         pointsOf(all),
@@ -213,10 +198,9 @@ export class Store {
     const row = this.db.prepare(`SELECT COUNT(*) AS n FROM players WHERE ${condition}`).get({ week, min });
     return Number(row!.n);
   }
-  /** Where a player stands, and who is right ahead (for the leader: right behind). Null for an unknown key. */
-  standing(token: string, period: Period, week: number, min: number): Standing | null {
+  /** Where a player stands, and who is right ahead (for the leader: right behind). Null for an unknown account. */
+  standing(id: string, period: Period, week: number, min: number): Standing | null {
     const { points } = BOARDS[period];
-    const id = hashOf(token);
     const own = this.db.prepare('SELECT points,week,week_points FROM players WHERE id=?').get(id);
     if (!own) return null;
     const isCurrent = period === 'all' || own.week === week;
@@ -254,28 +238,6 @@ export class Store {
       )
       .get({ week, min, mine, id }) as { id: string; data: string; points: number } | undefined;
     return row ? { id: row.id, points: row.points, profile: JSON.parse(row.data) } : null;
-  }
-
-  /** A code that moves the player to another device. It works once. */
-  code(token: string): string {
-    const code = randomCode(RECOVERY_CODE_LENGTH);
-    this.db.prepare('UPDATE players SET code=? WHERE id=?').run(hashOf(code), hashOf(token));
-    return `${code.slice(0, 5)}-${code.slice(5)}`;
-  }
-  /** Exchanges a code for a new key. The old key stops working. */
-  recover(typedCode: string): string | null {
-    const code = typedCode.toUpperCase().replace(/[^0-9A-Z]/g, '');
-    if (code.length !== RECOVERY_CODE_LENGTH) return null;
-    const player = this.db.prepare('SELECT id FROM players WHERE code=?').get(hashOf(code)) as
-      | { id: string }
-      | undefined;
-    if (!player) return null;
-    const token = this.token();
-    this.db.prepare('UPDATE players SET id=?,code=NULL WHERE id=?').run(hashOf(token), player.id);
-    // bans and visits go with the account
-    this.db.prepare('UPDATE bans SET player=? WHERE player=?').run(hashOf(token), player.id);
-    this.visits.move(player.id, hashOf(token));
-    return token;
   }
 
   // ---- bans ----
@@ -319,9 +281,19 @@ export class Store {
       .run(key, JSON.stringify(value));
   }
 
-  /** Deletes players who have not come back for a long time, so that personal data does not pile up. */
-  prune(days = 180) {
-    this.db.prepare('DELETE FROM players WHERE updated<?').run(Date.now() - days * DAY_MS);
+  /**
+   * Deletes the accounts of people who only had a short look and never came back, so that personal data does not pile
+   * up. Whoever has finished a life or has points finds everything again, however long it takes.
+   */
+  prune(days = ACCOUNT_DAYS) {
+    this.db
+      .prepare(
+        `DELETE FROM players WHERE updated<? AND COALESCE(points,0)<?
+         AND COALESCE(json_extract(data,'$.meta.lives'),0)=0`,
+      )
+      .run(Date.now() - days * DAY_MS, MIN_POINTS);
+    this.keys.removeOldCodes();
+    this.keys.removeOrphans();
     this.visits.removeOld();
     this.visits.removeOrphans();
   }

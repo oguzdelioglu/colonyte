@@ -113,7 +113,7 @@ function kick(game: Game, id: number): boolean {
   const owner = client?.entity?.owner;
   if (!client || !owner) return false;
   game.journal.add('kick', client);
-  game.moderation.kick(owner.token);
+  game.moderation.kick(owner.id);
   takeOut(game, client, { t: 'refused', why: 'kicked', s: 0 });
   return true;
 }
@@ -121,7 +121,7 @@ function kick(game: Game, id: number): boolean {
 function ban(game: Game, { id, key = '', network, hours, reason }: AdminCommand & { t: 'ban' }): boolean {
   const { moderation } = game;
   const client = id === undefined ? undefined : clientWith(game, id);
-  const player = client ? (client.account?.key ?? '') : key;
+  const player = client ? (client.account?.id ?? '') : key;
   const address = network ? (client?.ip ?? game.store.accounts.get(key)?.ip ?? '') : '';
   if (!player && !address) return false;
   const name = client?.account?.name ?? game.store.accounts.nameOf(player);
@@ -136,7 +136,7 @@ function expelBanned(game: Game) {
   const { moderation } = game;
   for (const client of [...game.clients]) {
     const networkBan = moderation.banOfNetwork(client.ip);
-    const found = networkBan ?? moderation.banOfPlayer(client.entity?.owner?.token ?? '');
+    const found = networkBan ?? moderation.banOfPlayer(client.entity?.owner?.id ?? '');
     if (!found) continue;
     takeOut(game, client, banMessage(found, !!networkBan));
     if (networkBan) client.ws.close(TURNED_AWAY, 'banned');

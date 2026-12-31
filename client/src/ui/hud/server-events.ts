@@ -67,6 +67,10 @@ export function listenToServer(context: HudContext, parts: HudParts) {
   listenToOtherBees(listen, context);
   listenToParty(listen, context);
   listenToDances(listen, context);
+  listen('keepsafe', ({ h }) => {
+    context.toasts.show(t('account.offerInGame', { n: h }), 'key', { tone: 'good', seconds: 14, key: 'keepsafe' });
+    context.cue('soft');
+  });
 }
 
 function listenToTasks(listen: Listen, context: HudContext, { choice, taskCard, workPrompt }: HudParts) {

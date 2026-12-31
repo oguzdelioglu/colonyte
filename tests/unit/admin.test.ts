@@ -10,7 +10,7 @@ import { describeNow } from '../../server/admin/state.ts';
 import type { Game } from '../../server/game.ts';
 import { Guard } from '../../server/guard.ts';
 import { originOf, UNKNOWN_ORIGIN } from '../../server/origin.ts';
-import { hashOf, Store } from '../../server/persist.ts';
+import { Store } from '../../server/persist.ts';
 import type { AccountQuery, Ban } from '../../shared/admin.ts';
 import { advance, createGame, Player } from './helpers.ts';
 
@@ -138,7 +138,7 @@ test('details of an account: connection, visits, lives and who shares the addres
   const player = playerFrom(game, '88.1.2.3', 'TR').join({ name: 'Ada' });
   playerFrom(game, '88.1.2.3', 'TR').join({ name: 'Bea' }).leave();
   game.gain(player.entity, 'forager', 100);
-  const detail = look(game, hashOf(player.token));
+  const detail = look(game, player.account);
   const { ip, country, device, online, points } = detail.account;
   assert.deepEqual([ip, country, device, online], ['88.1.2.3', 'TR', 'iPhone · Safari', true]);
   assert.ok(points > 0 && detail.place === 1, 'points of this moment, not those stored last');
@@ -156,7 +156,7 @@ test('details of an account: connection, visits, lives and who shares the addres
   });
 });
 
-test('visits: a short pause does not count, old ones are deleted, and they follow a recovery code', () => {
+test('visits: a short pause does not count, and old ones are deleted', () => {
   const store = new Store(':memory:');
   const from = {
     ip: '88.1.2.3',
@@ -176,22 +176,16 @@ test('visits: a short pause does not count, old ones are deleted, and they follo
   assert.deepEqual(store.visits.sumOf('p'), { visits: 2, seconds: 60 });
   store.visits.removeOld();
   assert.equal(store.visits.of('p', 9).length, 0);
-
-  const game = createGame({ store });
-  const { token } = new Player(game).join({ name: 'Ada' }).playAs('forager');
-  const moved = store.recover(store.code(token))!;
-  assert.equal(store.visits.of(hashOf(token), 9).length, 0);
-  assert.equal(store.visits.of(hashOf(moved), 9).length, 1);
 });
 
 test('somebody who comes back is named at the start screen already', () => {
   const game = createGame();
-  const { token } = new Player(game).join({ name: 'Ada' });
+  const { token, account } = new Player(game).join({ name: 'Ada' });
   const visitor = new Player(game);
   const named = () => describeNow(game).people.find(({ id }) => id === visitor.client.id)!;
   assert.deepEqual([named().name, named().key], ['', '']);
   game.message(visitor.client, { t: 'peek', token });
-  assert.deepEqual([named().name, named().state, named().key], ['Ada', 'menu', hashOf(token)]);
+  assert.deepEqual([named().name, named().state, named().key], ['Ada', 'menu', account]);
 });
 
 // ---- commands ----
@@ -220,14 +214,14 @@ test('kick: the page is told, the life is saved, and it takes a minute to come b
   const game = createGame();
   const player = new Player(game).join({ name: 'Ada' });
   advance(game, 1, [player]);
-  const { client, token } = player;
+  const { client, token, account } = player;
   assert.deepEqual(runCommand(game, { t: 'kick', id: client.id }), { t: 'done', what: 'kick', ok: true });
   assert.equal(client.entity, null);
   assert.equal(player.lastMessage('refused').why, 'kicked');
   player.join({ token });
   assert.equal(client.entity, null);
   assert.deepEqual(runCommand(game, { t: 'kick', id: client.id }), { t: 'done', what: 'kick', ok: false });
-  assert.ok(game.store.get(token));
+  assert.ok(game.store.get(account));
 });
 
 test('ban of an account: out at once, not back in, not in the ranking, until it is lifted', () => {
@@ -237,7 +231,7 @@ test('ban of an account: out at once, not back in, not in the ranking, until it 
   const other = new Player(game).join({ name: 'Bea' });
   game.gain(player.entity, 'forager', 100);
   game.save(player.entity);
-  const { token } = player;
+  const { token, account } = player;
   assert.equal(store.countRanked('all', 0, 1), 1);
 
   runCommand(game, { t: 'ban', id: player.client.id, network: false, hours: 1, reason: 'cheating' });
@@ -249,13 +243,13 @@ test('ban of an account: out at once, not back in, not in the ranking, until it 
 
   player.join({ token });
   assert.equal(player.client.entity, null);
-  // a ban also holds after a restart, and goes along with a recovery code
-  assert.ok(createGame({ store }).moderation.banOfPlayer(token));
-  const moved = store.recover(store.code(token))!;
-  assert.ok(game.moderation.banOfPlayer(moved));
+  // a ban also holds after a restart, and on another device
+  assert.ok(createGame({ store }).moderation.banOfPlayer(account));
+  player.join({ token: store.keys.redeem(store.keys.transferCode(account)) });
+  assert.equal(player.client.entity, null);
 
   assert.equal(game.moderation.lift(game.moderation.list()[0]!.id), true);
-  player.join({ token: moved });
+  player.join({ token });
   assert.ok(player.client.entity);
 });
 
@@ -320,7 +314,7 @@ test('the state shows players with their address, but never their key', () => {
   const person = state.people[0]!;
   assert.deepEqual(
     [person.name, person.state, person.ip, person.key],
-    ['Ada', 'playing', '88.77.66.55', hashOf(player.token)],
+    ['Ada', 'playing', '88.77.66.55', player.account],
   );
   const text = JSON.stringify(state);
   assert.ok(!text.includes(player.token));

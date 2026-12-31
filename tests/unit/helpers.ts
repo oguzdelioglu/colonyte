@@ -105,6 +105,11 @@ export class Player {
     return this.client.entity!;
   }
 
+  /** The id of the account, as the database and the admin page know it. */
+  get account(): string {
+    return this.game.store.keys.accountOf(this.token);
+  }
+
   join(options: Record<string, unknown> = {}) {
     this.game.message(this.client, { t: 'join', name: 'Test', kind: 0, ...options });
     return this;

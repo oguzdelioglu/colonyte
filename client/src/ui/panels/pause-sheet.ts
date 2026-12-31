@@ -12,8 +12,8 @@ import { tierClass } from '../league/badge.ts';
 import { honeyCell } from '../league/parts.ts';
 import { hasFlag } from '../player-state.ts';
 import { controlsSheet } from './controls-sheet.ts';
+import { deviceSheet } from './device-sheets.ts';
 import { partySheet } from './party-sheet.ts';
-import { codeSheet } from './recovery-sheets.ts';
 import { settingsSheet } from './settings-sheet.ts';
 import { closeSheet, sheet } from './sheet.ts';
 
@@ -163,7 +163,7 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
       tile('keys', 'pause.controls', () => controlsSheet(reopen)),
       createElement('a', 'pz-tile', guideLink, ...tileContent('book', 'menu.guide')),
       tile('eye', 'pause.tour', closeAnd(actions.tour)),
-      tile('key', 'pause.recoveryCode', () => codeSheet(session, reopen)),
+      tile('key', 'account.devices', () => deviceSheet(session, reopen)),
     );
   };
 

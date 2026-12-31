@@ -1,4 +1,5 @@
 import type { Messages } from '../../types.ts';
+import { account } from './account.ts';
 import { app } from './app.ts';
 import { away } from './away.ts';
 import { chat } from './chat.ts';
@@ -18,6 +19,7 @@ import { compass, flowers, places, seasons } from './world.ts';
 
 /** Turkish. */
 export const tr: Messages = {
+  account,
   app,
   away,
   menu,

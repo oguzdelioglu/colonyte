@@ -80,7 +80,6 @@ export const notices: Messages['notices'] = {
   raisedYou: 'Seni {name} büyüttü',
   friendNear: 'Arkadaşın {name} yanında',
   ballKilled: 'Isı topu eşek arısını öldürdü!',
-  diedAway: 'Sen yokken arın öldü',
   defeated: '{animal} yenildi',
   defeatedTogether: '{animal} birlikte yenildi',
   ringsRestart: 'Süre doldu. Halkalar baştan',

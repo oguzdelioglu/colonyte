@@ -1,6 +1,6 @@
 // Being wounded, rescue and death.
 import { Act, Mode } from '../../shared/actions.ts';
-import { DOWN_BOT_S, DOWN_S, JOBS, Kind } from '../../shared/constants.ts';
+import { DOWN_BOT_S, DOWN_S, Kind } from '../../shared/constants.ts';
 import { compareWithRecords, raiseRecords } from '../../shared/records.ts';
 import { WILD } from '../../shared/wild.ts';
 import { loseHaul } from '../acts/haul.ts';
@@ -8,6 +8,8 @@ import { endGrapple } from '../combat/grapple.ts';
 import { call } from '../duty.ts';
 import type { Entity, Owner } from '../entity.ts';
 import type { Game } from '../game.ts';
+import { bequeath } from '../legacy.ts';
+import { offerCode } from './account.ts';
 import { resultsOf } from './life-card.ts';
 
 /** Players within this distance hear a call for help, in cm. */
@@ -23,8 +25,6 @@ const QUEENLESS_SECONDS = 480;
 const HUNT_SHARE_SECONDS = 25;
 /** Counter and experience for a robber bee. */
 const ROBBER_REWARD = { key: 'robber', xp: 8 } as const;
-/** Share of the mastery that passes on to the next life. */
-const INHERITED_SHARE = 0.25;
 
 // ---- wounded ----
 
@@ -171,7 +171,8 @@ function rewardHunters(game: Game, animal: Entity, by: Entity | null) {
 }
 
 /** Closes the life of a player: the card, the inheritance and the profile. */
-function endLife(game: Game, entity: Entity, { token, profile }: Owner, by: Entity | null) {
+function endLife(game: Game, entity: Entity, owner: Owner, by: Entity | null) {
+  const { id, profile } = owner;
   const { meta } = profile;
   const results = resultsOf(entity);
   const records = { ...meta.records, age: meta.best };
@@ -179,20 +180,17 @@ function endLife(game: Game, entity: Entity, { token, profile }: Owner, by: Enti
   meta.records = raiseRecords(records, results);
   meta.lives++;
   meta.best = Math.max(meta.best, entity.age);
-  meta.heir = Object.fromEntries(JOBS.map((job) => [job, Math.round(entity.xp[job] * INHERITED_SHARE * 10) / 10]));
-  meta.perks = [...entity.perks];
+  // the card stays until the player has chosen what passes on, also when the connection is lost before
+  bequeath(profile, entity, card);
   if (entity.isBee) profile.bee = null;
   else profile.hornet = null;
-  if (entity.client) {
-    game.journal.add('death', entity.client, entity.cause || 'age');
+  const { client } = entity;
+  if (client) {
+    game.journal.add('death', client, entity.cause || 'age');
     game.chat.tell('death', entity.cause || 'age', entity);
+    client.event({ t: 'death', card, ...(offerCode(game, owner) && { offer: 1 }) });
   }
   // a player who is away sees the card at the next visit
-  if (entity.client) entity.client.event({ t: 'death', card });
-  else meta.card = card;
-  game.store.put(token, profile);
-  if (!entity.client) {
-    game.owned.delete(token);
-    entity.owner = null;
-  }
+  else game.disown(entity);
+  game.store.put(id, profile);
 }

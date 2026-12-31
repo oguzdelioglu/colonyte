@@ -183,7 +183,7 @@ function chooseLair(brain: Brain) {
   brain.lairUntil = time + rng.range(14, 24);
   if (brain.target === AT_HIVE) return;
   const bee = rng.pick(entities);
-  if (bee?.isBee && bee.inside < 0.1 && bee.isOnFeet && !bee.rookie) {
+  if (bee?.isBee && bee.inside < 0.1 && bee.isOnFeet && !bee.rookie && !bee.isUntouchable) {
     const { x, y, z } = bee.body;
     brain.lair = [x, Math.max(y, world.height(x, z)) + 28, z];
   } else brain.target = AT_HIVE;
@@ -202,7 +202,7 @@ function findPrey(brain: Brain): Entity | null {
   let best: Entity | null = null;
   let bestDistance = SIGHT * SIGHT;
   for (const bee of brain.game.entities) {
-    if (!bee.isBee || !bee.isOnFeet || bee.inside >= 0.2 || bee.holder) continue;
+    if (!bee.isBee || !bee.isOnFeet || bee.isUntouchable || bee.inside >= 0.2 || bee.holder) continue;
     if (bee.body.mode === Mode.cling || bee.age <= 0.2 || !isFairGame(brain, bee)) continue;
     const distance = bee.distanceSquaredTo(body) * (bee.client ? 0.6 : 1);
     if (distance < bestDistance) {
@@ -265,7 +265,7 @@ function chase(brain: Brain, dt: number) {
 }
 
 function hasLostPrey(brain: Brain, bee: Entity): boolean {
-  if (bee.gone || !bee.alive || bee.inside > 0.4 || brain.timer < 0) return true;
+  if (bee.gone || !bee.alive || bee.isUntouchable || bee.inside > 0.4 || brain.timer < 0) return true;
   if (bee.holder && bee.holder !== brain.entity) return true;
   return bee.owner !== null && bee.hp <= 0;
 }

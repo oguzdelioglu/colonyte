@@ -84,6 +84,11 @@ export function live(game: Game, entity: Entity, dt: number) {
   updateHeat(game, entity, dt);
   updateEnergy(entity, dt);
   if (activity.isInside && entity.isBee) fillGlands(entity, dt);
+  // while its player is away nothing on the way home wears it out
+  if (entity.isUntouchable) {
+    updateFlight(game, entity);
+    return;
+  }
   const overdue = daysOverdue(entity);
   const healthRate = updateHealth(game, entity, overdue, dt);
   if (activity.isFlying) {

@@ -60,7 +60,7 @@ export function findTarget(
   let nearest: Entity | null = null;
   let nearestDistance = 1e9;
   for (const other of game.entities) {
-    if (other === attacker || !isSuitable(other)) continue;
+    if (other === attacker || other.isUntouchable || !isSuitable(other)) continue;
     // the animals of the wild are larger: their body counts too
     const size = other.kind > Kind.bird ? MOVE[other.kind]!.stand * 1.3 : 0;
     const past = rewind ? other.positionAt(game.tick - rewind, game.tick) : null;

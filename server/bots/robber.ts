@@ -93,7 +93,8 @@ function findOffender(brain: Brain): Entity | null {
   let nearest: Entity | null = null;
   let nearestSquared = TEMPER_DISTANCE * TEMPER_DISTANCE;
   for (const bee of game.entities) {
-    if (!bee.isBee || !bee.isOnFeet || bee.rookie || bee.holder || bee.grapple || bee.inside > 0.6) continue;
+    if (!bee.isBee || !bee.isOnFeet || bee.rookie || bee.isUntouchable) continue;
+    if (bee.holder || bee.grapple || bee.inside > 0.6) continue;
     const squared = bee.distanceSquaredTo(robber.body);
     if (squared < nearestSquared && countDuelists(game, bee) === 0) {
       nearest = bee;
@@ -112,8 +113,8 @@ export function attack(brain: Brain, bee: Entity) {
 
 function fight(brain: Brain, dt: number) {
   const { game, entity: robber, opponent } = brain;
-  const isOver =
-    !opponent || opponent.gone || !opponent.isOnFeet || opponent.body.mode === Mode.cell || brain.timer < 0;
+  const hasOpponent = !!opponent && !opponent.gone && opponent.isOnFeet && !opponent.isUntouchable;
+  const isOver = !hasOpponent || opponent.body.mode === Mode.cell || brain.timer < 0;
   if (isOver || opponent.distanceSquaredTo(robber.body) > 90 * 90) {
     brain.opponent = null;
     brain.peaceUntil = game.time + PEACE_SECONDS;

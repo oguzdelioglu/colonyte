@@ -1,3 +1,4 @@
+import { account } from './account.ts';
 import { app } from './app.ts';
 import { away } from './away.ts';
 import { chat } from './chat.ts';
@@ -17,6 +18,7 @@ import { compass, flowers, places, seasons } from './world.ts';
 
 /** English: the source language. Every other language must have exactly these keys. */
 export const en = {
+  account,
   app,
   away,
   menu,

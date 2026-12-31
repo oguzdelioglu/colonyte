@@ -15,7 +15,7 @@ import {
 } from '../../shared/ranking.ts';
 import type { Client } from '../client.ts';
 import type { Game } from '../game.ts';
-import { hashOf, type RankedProfile } from '../persist.ts';
+import type { RankedProfile } from '../persist.ts';
 import { currentWeek, mainJobOf, mainKindOf, pointsOf, type Tally, talliesOf } from '../ranking.ts';
 
 /** The boards are read again after this time. Everyone who looks in between gets the same ones. */
@@ -30,10 +30,10 @@ interface CachedBoard {
 }
 const caches = new WeakMap<Game, Map<Period, CachedBoard>>();
 
-/** The keys, as the database knows them, of everyone who is in the game. */
+/** The accounts of everyone who is in the game, with their beings. */
 function onlinePlayers(game: Game): Map<string, number> {
   const online = new Map<string, number>();
-  for (const { entity } of game.clients) if (entity?.owner) online.set(hashOf(entity.owner.token), entity.id);
+  for (const { entity } of game.clients) if (entity?.owner) online.set(entity.owner.id, entity.id);
   return online;
 }
 
@@ -80,12 +80,11 @@ function readBoard(game: Game, period: Period): CachedBoard {
 }
 
 /** Whoever plays sees the own points at once, not those of a few seconds ago: only the own row is read again. */
-function withFreshRow(game: Game, period: Period, token: string, points: number): CachedBoard {
+function withFreshRow(game: Game, period: Period, id: string, points: number): CachedBoard {
   const board = readBoard(game, period);
-  const id = hashOf(token);
   const known = board.rows.find((row) => row.id === id);
   if (known ? known.player.points === points : points < MIN_POINTS) return board;
-  const profile = game.store.get(token);
+  const profile = game.store.get(id);
   const rows = board.rows.filter((row) => row !== known);
   if (profile && points >= MIN_POINTS) {
     // with equal points the one who was there first stays ahead
@@ -101,12 +100,11 @@ function withFreshRow(game: Game, period: Period, token: string, points: number)
   return fresh;
 }
 
-function boardFor(game: Game, period: Period, token: string, size: number): Board {
-  const me = token ? game.store.standing(token, period, currentWeek(), MIN_POINTS) : null;
-  const { rows, players } = me ? withFreshRow(game, period, token, me.points) : readBoard(game, period);
+function boardFor(game: Game, period: Period, id: string, size: number): Board {
+  const me = id ? game.store.standing(id, period, currentWeek(), MIN_POINTS) : null;
+  const { rows, players } = me ? withFreshRow(game, period, id, me.points) : readBoard(game, period);
   const shown = rows.slice(0, size);
   if (!me) return { top: shown.map(({ player }) => player), players, me: null };
-  const id = hashOf(token);
   const index = rows.findIndex((row) => row.id === id);
   // with equal points the order on the board counts
   if (index >= 0) me.place = index + 1;
@@ -115,15 +113,14 @@ function boardFor(game: Game, period: Period, token: string, size: number): Boar
     top: shown.map((row) => (row.id === id ? { ...row.player, me: 1 } : row.player)),
     players,
     me,
-    ...(isBelow ? { near: neighboursOf(game, period, token, me.place, me.points) } : {}),
+    ...(isBelow ? { near: neighboursOf(game, period, id, me.place, me.points) } : {}),
   };
 }
 
 /** The own row between the players right ahead and right behind. */
-function neighboursOf(game: Game, period: Period, token: string, place: number, points: number): Neighbour[] {
+function neighboursOf(game: Game, period: Period, id: string, place: number, points: number): Neighbour[] {
   const { store } = game;
   const week = currentWeek();
-  const id = hashOf(token);
   const online = onlinePlayers(game);
   const rowOf = (row: RankedProfile, at: number): Neighbour => {
     const { name, kind, title, points: theirs } = describe(row, period, online);
@@ -131,7 +128,7 @@ function neighboursOf(game: Game, period: Period, token: string, place: number, 
   };
   const ahead = store.next('ahead', { id, points }, period, week, MIN_POINTS);
   const behind = store.next('behind', { id, points }, period, week, MIN_POINTS);
-  const profile = store.get(token);
+  const profile = store.get(id);
   const rows: Neighbour[] = [];
   if (ahead) rows.push(rowOf(ahead, Math.min(place - 1, store.placeOf(ahead.points, period, week, MIN_POINTS))));
   if (profile) rows.push({ ...rowOf({ id, profile }, place), me: 1 });
@@ -142,7 +139,7 @@ function neighboursOf(game: Game, period: Period, token: string, place: number, 
 /** isWatched: the player looks at the boards and gets all rows. */
 export function sendRanking(game: Game, client: Client, token: unknown, isWatched: boolean) {
   const { entity } = client;
-  const key = entity?.owner?.token ?? (typeof token === 'string' ? token : '');
+  const id = entity?.owner?.id ?? game.store.keys.accountOf(typeof token === 'string' ? token : '');
   const size = isWatched ? BOARD_SIZE : SHORT_BOARD_SIZE;
   if (entity?.owner && Date.now() - client.pointsSavedAt > FRESH_POINTS_MS) {
     client.pointsSavedAt = Date.now();
@@ -151,8 +148,8 @@ export function sendRanking(game: Game, client: Client, token: unknown, isWatche
   client.raw({
     t: 'ranking',
     left: Math.max(0, Math.round(endOfWeek(currentWeek()) - Date.now() / 1000)),
-    week: boardFor(game, 'week', key, size),
-    all: boardFor(game, 'all', key, size),
+    week: boardFor(game, 'week', id, size),
+    all: boardFor(game, 'all', id, size),
   });
 }
 

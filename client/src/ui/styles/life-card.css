@@ -39,8 +39,12 @@
 .finale .side2 .row {
   order: 1;
 }
-.finale .link {
+.finale .links {
   order: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 26px;
 }
 .finale h2 {
   font-size: 22px;
@@ -63,6 +67,23 @@
 }
 .finale .btn.go {
   width: 100%;
+}
+
+.finale .news {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--pollen);
+}
+.finale .keep {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.finale :is(.news, .keep) .ic {
+  width: 18px;
+  height: 18px;
 }
 
 /* The comparison with the records of the player */
@@ -311,11 +332,19 @@
   .touch .finale .side2 {
     width: min(440px, 100%);
   }
+  /* two links stand one above the other, so that the button keeps its width */
   .touch .finale .end {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(170px, 1fr) auto;
     align-items: center;
     gap: 14px;
     padding-top: 6px;
+  }
+  .touch .finale .links {
+    gap: 0 26px;
+  }
+  .touch .finale .link:not(:only-child) {
+    min-height: 36px;
+    white-space: nowrap;
   }
   .touch .finale .btn.go {
     min-height: 46px;

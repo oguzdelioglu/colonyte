@@ -168,10 +168,6 @@ export class Brain extends Pilot {
     }
     if (this.reactToDanger(dt)) return;
     if (this.answerCallForHelp(dt)) return;
-    if (this.role === 'homing') {
-      if (this.landOnComb(this.side, this.game.world.hiveY + 4, HIVE.z)) this.stop();
-      return;
-    }
     if (this.satisfyHunger()) return;
     this.doRoleWork(dt);
   }
@@ -261,9 +257,8 @@ export class Brain extends Pilot {
       this.stop();
       return true;
     }
-    if (this.role === 'homing' && this.entity.isHornet) {
-      if (this.state !== 'nest') this.state = 'home';
-      huntAsHornet(this, dt);
+    if (this.role === 'homing') {
+      this.goHome(dt);
       return true;
     }
     if (this.role === 'hornet') {
@@ -279,6 +274,16 @@ export class Brain extends Pilot {
       return true;
     }
     return false;
+  }
+
+  /** The body of a player who is away does nothing but fly home. */
+  private goHome(dt: number) {
+    if (!this.entity.isHornet) {
+      if (this.landOnComb(this.side, this.game.world.hiveY + 4, HIVE.z)) this.stop();
+      return;
+    }
+    if (this.state !== 'nest' && this.state !== 'escape') this.state = 'home';
+    huntAsHornet(this, dt);
   }
 
   private reactToDanger(dt: number): boolean {

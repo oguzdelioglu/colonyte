@@ -107,7 +107,8 @@ function goForPrey(game: Game, spider: Spider, web: Web, prey: Entity, dt: numbe
 
 const canBeStruck = (other: Entity) => {
   const { mode } = other.body;
-  return !other.gone && other.isOnFeet && mode !== Mode.held && mode !== Mode.cling && mode !== Mode.cell;
+  if (other.gone || !other.isOnFeet || other.isUntouchable) return false;
+  return mode !== Mode.held && mode !== Mode.cling && mode !== Mode.cell;
 };
 
 function findOpponent(game: Game, { animal }: Spider): Entity | null {

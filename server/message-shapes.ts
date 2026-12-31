@@ -46,7 +46,7 @@ const SHAPES: Readonly<Record<string, Shape>> = {
   skip: {},
   help: {},
   surge: {},
-  code: {},
+  account: { do: oneOf('transfer', 'backup', 'signout'), token: TOKEN },
   sig: { k: whole(0, 15) },
   take: { i: whole(0, 15) },
   pick: { k: text(40) },

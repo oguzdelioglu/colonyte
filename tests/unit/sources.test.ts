@@ -4,7 +4,6 @@ import { test } from 'node:test';
 import { listAccounts } from '../../server/admin/accounts.ts';
 import type { Origin } from '../../server/origin.ts';
 import { originOf, UNKNOWN_ORIGIN } from '../../server/origin.ts';
-import { hashOf } from '../../server/persist.ts';
 import type { AccountQuery } from '../../shared/admin.ts';
 import { NO_ARRIVAL, sourceOf } from '../../shared/sources.ts';
 import { createGame, Player } from './helpers.ts';
@@ -77,7 +76,7 @@ test('the admin sees what every platform has brought, and the first way of a pla
   visit(game, 'Beate', { source: 'reddit', referrer: page });
   visit(game, 'Cem', { source: 'invite', invited: true });
   ada.leave();
-  game.store.visits.begin(hashOf(ada.token), {
+  game.store.visits.begin(ada.account, {
     ...UNKNOWN_ORIGIN,
     ip: '9.9.9.9',
     lang: 'en',
@@ -91,7 +90,7 @@ test('the admin sees what every platform has brought, and the first way of a pla
   assert.deepEqual(reddit.pages, [{ address: page, players: 2 }]);
   assert.equal(sources[0], reddit, 'the source with the most players is first');
   assert.equal(list.find(({ name }) => name === 'Ada')!.source, 'direct', 'the list shows the last visit');
-  assert.equal(game.store.accounts.get(hashOf(ada.token))!.profile.meta.from!.source, 'reddit');
+  assert.equal(game.store.accounts.get(ada.account)!.profile.meta.from!.source, 'reddit');
   const found = listAccounts(game, { ...EVERYONE, source: 'reddit' });
   assert.deepEqual(
     found.list.map(({ name }) => name),

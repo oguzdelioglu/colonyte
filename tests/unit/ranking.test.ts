@@ -27,16 +27,16 @@ const profileOf = (name: string): Profile => ({
   name,
   bee: null,
   hornet: null,
-  meta: { lives: 0, best: 0, heir: null, trait: '', seen: 0, inv: '', card: null },
+  meta: { lives: 0, best: 0, seen: 0, inv: '' },
 });
 
 /** Stores a player with this many points. */
 function addPlayer(store: Store, name: string, points: number, kind: number = Kind.bee) {
   const profile = profileOf(name);
   countExperience(profile, kind, 'forager', points / 10);
-  const token = store.token();
-  store.put(token, profile);
-  return { token, profile };
+  const { id, token } = store.keys.create();
+  store.put(id, profile);
+  return { id, token, profile };
 }
 
 const rankingFor = (player: Player, game: ReturnType<typeof createGame>, token = player.token, long = 0): Ranking => {
@@ -105,7 +105,7 @@ test('everyone sees the best ten, the own place and the next rival', () => {
   const stranger = rankingFor(visitor, game, 'unknown');
   assert.equal(stranger.all.me, null);
   assert.ok(!JSON.stringify(stranger).includes(token));
-  const leader = store.standing(addPlayer(store, 'Leader', 5000).token, 'all', currentWeek(), MIN_POINTS);
+  const leader = store.standing(addPlayer(store, 'Leader', 5000).id, 'all', currentWeek(), MIN_POINTS);
   assert.deepEqual(leader, { place: 1, points: 5000, rival: { name: 'Bee 14', points: 1400 } });
 });
 
@@ -217,16 +217,16 @@ test('everyone in the game who is on the board of the week shows the place', (co
 
 test('a new week starts from zero, the total stays', () => {
   const store = new Store(':memory:');
-  const { token, profile } = addPlayer(store, 'Veteran', 900);
+  const { id, profile } = addPlayer(store, 'Veteran', 900);
   talliesOf(profile).no -= 1;
   countExperience(profile, Kind.bee, 'nurse', 10);
-  store.put(token, profile);
+  store.put(id, profile);
   const [ofWeek] = store.best('week', currentWeek(), MIN_POINTS, 10);
   assert.equal(pointsOf(talliesOf(ofWeek!.profile).week), 100);
   const [ofAll] = store.best('all', currentWeek(), MIN_POINTS, 10);
   assert.equal(pointsOf(talliesOf(ofAll!.profile).all), 1000);
   assert.deepEqual(store.best('week', currentWeek() + 1, MIN_POINTS, 10), []);
-  assert.equal(store.standing(token, 'week', currentWeek() + 1, MIN_POINTS)!.place, 0);
+  assert.equal(store.standing(id, 'week', currentWeek() + 1, MIN_POINTS)!.place, 0);
 });
 
 test('a database from before the ranking gives its players the points of their stored lives', () => {

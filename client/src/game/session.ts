@@ -1,8 +1,9 @@
-// The session: secret token, connection, reconnecting and joining. The interface only listens to the callbacks.
+// The session: the key of the account, connection, reconnecting and joining. The interface only listens to the callbacks.
 import { PROTOCOL } from '../../../shared/protocol.ts';
 import type { Ranking } from '../../../shared/ranking.ts';
 import { language } from '../i18n/index.ts';
-import type { Colony, Peek, RefusalReport, Welcome } from '../net/messages.ts';
+import { backUpKey } from '../net/account-keys.ts';
+import type { AccountAnswer, AccountRequest, Colony, Peek, RefusalReport, Welcome } from '../net/messages.ts';
 import type { Net } from '../net/net.ts';
 import { load, save } from '../ui/store.ts';
 
@@ -59,7 +60,9 @@ export class Session {
   /** The player was away for too long: the bee has gone to rest. */
   onRest: () => void = () => {};
   onRecover: (succeeded: boolean) => void = () => {};
-  onCode: (code: string) => void = () => {};
+  /** This browser belongs to another account from now on. */
+  onSwitch: () => void = () => {};
+  onAccount: (answer: AccountAnswer) => void = () => {};
   onColony: (colony: Colony) => void = () => {};
   private readonly url: string;
   private failedAttempts = 0;
@@ -145,21 +148,20 @@ export class Session {
     net.listen('death', () => {
       this.playing = false;
     });
+    net.listen('missed', () => {
+      this.playing = false;
+      this.hasPlace = false;
+    });
     net.listen('rest', () => {
       this.playing = false;
       this.hasPlace = false;
       this.onRest();
     });
     net.listen('recovered', ({ token }) => {
-      if (token) {
-        this.token = token;
-        save('token', token);
-        this.rankingAskedAt = 0;
-        this.ask();
-      }
+      if (token) this.openAccount(token);
       this.onRecover(!!token);
     });
-    net.listen('code', ({ code }) => this.onCode(code));
+    net.listen('account', (answer) => this.onAccount(answer));
     net.listen('done', () => setTimeout(() => this.askForRanking(FRESH_RANKING_MS), REWARD_COUNTED_MS));
     net.listen('welcome', (welcome) => this.enter(welcome));
   }
@@ -189,11 +191,24 @@ export class Session {
     this.kind = welcome.kind;
     this.lives = welcome.lives;
     save('token', welcome.token);
+    void backUpKey(welcome.token);
     this.friend = '';
     this.inherited = null;
     this.playing = true;
     this.hasPlace = true;
     this.onWelcome(welcome);
+  }
+
+  /** This browser plays with another account: a code has brought it, or its key was found again. */
+  openAccount(token: string) {
+    this.token = token;
+    this.name = '';
+    save('token', token);
+    save('name', '');
+    void backUpKey(token);
+    this.rankingAskedAt = 0;
+    this.onSwitch();
+    if (this.net.open) this.ask();
   }
 
   private setStatus(status: Status) {
@@ -336,8 +351,8 @@ export class Session {
     this.net.send({ t: 'recover', code });
   }
 
-  code() {
-    this.net.send({ t: 'code' });
+  manageAccount(request: AccountRequest) {
+    this.net.send({ t: 'account', do: request, token: this.token });
   }
 
   signal(k: number) {

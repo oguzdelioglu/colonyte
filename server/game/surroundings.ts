@@ -12,6 +12,11 @@ const NEST_TEMPERATURE = 30;
 /** Below this outside temperature the bees form a cluster, °C. */
 const CLUSTER_BELOW = 12;
 
+/** How deep a being is in the home of its own kind, 0..1: a hornet in the hive is not at home. */
+export function depthAtHome({ world }: Game, { body, isHornet }: Entity): number {
+  return isHornet ? world.inNest(body.x, body.y, body.z) : world.inHive(body.x, body.y, body.z);
+}
+
 /** Whether the crown of a tree keeps the rain off. */
 export function isUnderTree({ world }: Game, x: number, y: number, z: number): boolean {
   for (const tree of world.trees) {

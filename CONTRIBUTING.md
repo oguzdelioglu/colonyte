@@ -158,7 +158,7 @@ List everything that you did not create yourself, with source, author, license a
 
 ## Reporting bugs
 
-Use the bug report form. Good reports contain the steps, what you expected, what happened, the device, the browser and, if possible, a short video. Remove your recovery code and other private data from screenshots. Report security problems and exploitable cheats privately ([SECURITY.md](SECURITY.md)).
+Use the bug report form. Good reports contain the steps, what you expected, what happened, the device, the browser and, if possible, a short video. Remove account codes and other private data from screenshots. Report security problems and exploitable cheats privately ([SECURITY.md](SECURITY.md)).
 
 ## Proposing features
 

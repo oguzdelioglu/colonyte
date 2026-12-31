@@ -12,11 +12,13 @@ import { onLanguageChange, t } from './i18n/index.ts';
 import { App, drawMenu } from './main/app.ts';
 import { canvas, cover, labelPage, nextFrame, parameters, preparePage, setTouchLayout } from './main/page.ts';
 import { applySettings, zoomCamera } from './main/player-settings.ts';
+import { restoreKey, takeCodeFromAddress } from './net/account-keys.ts';
 import { Net } from './net/net.ts';
 import { Backdrop, meadowOnly } from './ui/backdrop.ts';
 import { EndScreen } from './ui/card.ts';
 import { Hud } from './ui/hud.ts';
 import { Menu } from './ui/menu.ts';
+import { recoverSheet } from './ui/panels.ts';
 import { load, onSettings, settings } from './ui/store.ts';
 import { TouchPad } from './ui/touch.ts';
 import { Wheel } from './ui/wheel.ts';
@@ -63,6 +65,24 @@ async function warmUpPrograms(menu: Menu) {
   }
 }
 
+/** Finds the account again when the browser has emptied its storage. */
+async function findAccount(session: Session) {
+  if (session.token) return;
+  const key = await restoreKey();
+  // the player may have been faster
+  if (key && !session.token) session.openAccount(key);
+}
+
+/** Somebody has come with a code from another device. The window needs the server. */
+function acceptCode(net: Net, session: Session, code: string) {
+  let isWaiting = true;
+  net.listen('peek', () => {
+    if (isWaiting) recoverSheet(session, code);
+    isWaiting = false;
+  });
+  if (net.open) session.ask();
+}
+
 /** ?day and ?season fix the time in the meadow. */
 function forceTime(game: GameClient) {
   const { force } = game.scene;
@@ -75,6 +95,7 @@ async function boot() {
   const automaticName = parameters.get('auto');
   const isAutomatic = automaticName !== null;
   const isManual = parameters.has('manual');
+  const code = takeCodeFromAddress();
   preparePage();
   if (isAutomatic) cover(true, t('app.loading'));
   setTouchLayout(matchMedia('(pointer:coarse)').matches);
@@ -94,11 +115,14 @@ async function boot() {
     session.signal(signal);
     if (net.self) sound.cue('sig', signal);
   });
+  session.onSwitch = () => menu.forgetName();
   if (isAutomatic) menu.close();
   else meadowOnly();
   askForConsent(document.body);
   watchMilestones(net, session);
   session.connect();
+  const accountFound = isAutomatic ? Promise.resolve() : findAccount(session);
+  if (code) void accountFound.then(() => acceptCode(net, session, code));
 
   // ---- models and world, in parts while the menu is open ----
   await nextFrame();
@@ -133,6 +157,7 @@ async function boot() {
   });
 
   backdrop.draw(0.016);
+  await accountFound;
   menu.setReady();
   countMilestone('game_ready', {
     load_seconds: Math.round((performance.now() - startedAt) / 100) / 10,

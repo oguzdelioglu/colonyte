@@ -21,7 +21,7 @@ export class Journal {
       country: client?.origin.country ?? '',
       device: client?.origin.device ?? '',
       ip: client ? plainAddress(client.ip) : '',
-      key: client?.account?.key ?? '',
+      key: client?.account?.id ?? '',
       note,
       source: client?.origin.source ?? '',
     };

@@ -76,7 +76,9 @@ export class Client {
   /** ms since 1970 */
   readonly connectedAt = Date.now();
   /** The account of whoever is behind this connection, also at the start screen; null: not known yet. */
-  account: { key: string; name: string } | null = null;
+  account: { id: string; name: string } | null = null;
+  /** the key with which the page has opened the account; '': not in the game yet */
+  token = '';
   /** number of the visit in the database (see visits.ts); 0: not in the game */
   visit = 0;
   /** round trip time, ms */
@@ -86,7 +88,7 @@ export class Client {
 
   // ---- when each request was last granted ----
   sigAt = 0;
-  codeAt = -99;
+  accountAt: Record<string, number> = {};
   recoverAt = 0;
   helpAt = -99;
   skipAt = -99;

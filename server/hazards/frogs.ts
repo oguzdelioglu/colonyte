@@ -117,7 +117,8 @@ function findPrey(game: Game, frog: Frog): Entity | null {
   let nearest: Entity | null = null;
   let nearestSquared = TONGUE_REACH * TONGUE_REACH;
   for (const insect of game.entities) {
-    if ((!insect.isBee && !insect.isHornet) || !insect.isOnFeet || insect.inside > 0.3) continue;
+    if ((!insect.isBee && !insect.isHornet) || !insect.isOnFeet) continue;
+    if (insect.isUntouchable || insect.inside > 0.3) continue;
     const squared = insect.distanceSquaredTo(body);
     if (squared < nearestSquared && insect.body.y < body.y + TONGUE_HEIGHT) {
       nearestSquared = squared;

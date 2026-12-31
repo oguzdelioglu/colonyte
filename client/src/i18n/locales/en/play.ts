@@ -95,7 +95,6 @@ export const notices = {
   raisedYou: '{name} raised you',
   friendNear: 'Your friend {name} is next to you',
   ballKilled: 'The heat ball killed the hornet!',
-  diedAway: 'Your bee died while you were away',
   defeated: '{animal} defeated',
   defeatedTogether: '{animal} brought down together',
   ringsRestart: 'Out of time. The rings start over',

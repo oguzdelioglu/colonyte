@@ -3,7 +3,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import type { Ban } from '../shared/admin.ts';
 import { networkOf } from './guard.ts';
-import { hashOf, type Store } from './persist.ts';
+import type { Store } from './persist.ts';
 
 /** Somebody who was taken out of the game cannot come back at once. */
 const KICK_MS = 60_000;
@@ -51,19 +51,18 @@ export class Moderation {
     return this.store.bans();
   }
 
-  /** The ban of an account, by the key of the player. */
-  banOfPlayer(token: string): Ban | null {
-    return token ? this.store.findBan('player', hashOf(token)) : null;
+  banOfPlayer(account: string): Ban | null {
+    return account ? this.store.findBan('player', account) : null;
   }
   banOfNetwork(address: string): Ban | null {
     return this.store.findBan('network', this.codeOf(address));
   }
 
-  kick(token: string) {
-    this.kicked.set(hashOf(token), Date.now() + KICK_MS);
+  kick(account: string) {
+    this.kicked.set(account, Date.now() + KICK_MS);
   }
-  wasKicked(token: string): boolean {
-    return (this.kicked.get(hashOf(token)) ?? 0) > Date.now();
+  wasKicked(account: string): boolean {
+    return (this.kicked.get(account) ?? 0) > Date.now();
   }
 
   /** From time to time: forgets what is over. */

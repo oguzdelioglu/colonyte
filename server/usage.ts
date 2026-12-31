@@ -2,6 +2,7 @@
 // because many browsers block every request to a counting service, also when the player has said yes.
 // Works only where USAGE_URL is set. Nothing is stored or logged here.
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { readText } from './request.ts';
 
 /** This key can only send events. It is set here, so nobody can use the server to reach another project. */
 const PROJECT_KEY = 'phc_v7xcrC9oVqBj93B2CtWLbncNgddzWFgStpfMFX7SZDfB';
@@ -57,22 +58,6 @@ export function readEvent(body: string): UsageEvent | null {
   return { event, distinct_id, timestamp, properties: cleanProperties(properties) };
 }
 
-/** The text of a request, or null when it is too long or breaks off. */
-async function readBody(request: IncomingMessage): Promise<string | null> {
-  const parts: Buffer[] = [];
-  let size = 0;
-  try {
-    for await (const part of request) {
-      size += part.length;
-      if (size > MAX_BODY_BYTES) return null;
-      parts.push(part);
-    }
-  } catch {
-    return null;
-  }
-  return Buffer.concat(parts).toString('utf8');
-}
-
 /** A request handler that passes events on to `url`. */
 export function forwardUsage(url: string) {
   const countPerIp = new Map<string, number>();
@@ -114,7 +99,7 @@ export function forwardUsage(url: string) {
     };
     if (request.method !== 'POST') return answer(405);
     if (isOverLimit(ip)) return answer(429);
-    const body = await readBody(request);
+    const body = await readText(request, MAX_BODY_BYTES);
     const event = body === null ? null : readEvent(body);
     if (!event) return answer(400);
     answer(204);

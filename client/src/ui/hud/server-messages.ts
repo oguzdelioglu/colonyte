@@ -107,6 +107,8 @@ export interface ServerMessages {
   partynews: { k: PartyNews; by: string };
   friendask: { key: string; by: string; s: number };
   invited: FromBee;
+  /** The player has played for `h` hours, and nothing but this browser opens the account. */
+  keepsafe: { h: number };
 
   /** A new life begins. */
   welcome: object;

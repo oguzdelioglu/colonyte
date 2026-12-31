@@ -1,0 +1,33 @@
+/** Playing on several devices, and the codes that open the account there. */
+export const account = {
+  devices: 'Other devices',
+  title: 'Play on another device',
+  note: 'Scan the picture with the other device, or open this page there and type the code. Your bee goes to the device you opened last, and this one stays signed in.',
+  lasts: 'Works once, within ten minutes.',
+  keepTitle: 'A code to write down',
+  keepNote: 'It brings your account back even when you have lost all your devices. A new code ends the one before.',
+  write: 'Get a code to write down',
+  writeAnew: 'Get a new code to write down',
+  copy: 'Copy the code',
+  copied: 'Copied',
+  onlyHere: 'Your account is open on this device only.',
+  openOn: {
+    one: 'Your account is open on {n} device.',
+    other: 'Your account is open on {n} devices.',
+  },
+  signOut: 'Sign out the others',
+  signOutSure: 'Sign out? The codes end as well',
+  enter: 'Continue from another device',
+  enterNote: 'Open the pause menu on the other device and choose “Other devices”. The code you see there goes here.',
+  code: 'Code',
+  submit: 'Bring my bee',
+  failed: 'This code is wrong, used or too old.',
+  done: 'Your bee is here.',
+  replaces: '{name} lives in this browser. The account of the code takes that place.',
+  keepOther: 'Get a code for this one first',
+  offer: 'Keep your progress',
+  offerInGame: {
+    one: 'You have played for {n} hour! A code keeps your progress safe: pause menu, “Other devices”',
+    other: 'You have played for {n} hours! A code keeps your progress safe: pause menu, “Other devices”',
+  },
+};

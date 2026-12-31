@@ -1,0 +1,28 @@
+import type { Messages } from '../../types.ts';
+
+export const account: Messages['account'] = {
+  devices: 'Başka cihaz',
+  title: 'Başka cihazda oyna',
+  note: 'Resmi öteki cihazın kamerasıyla okut ya da orada bu sayfayı açıp kodu yaz. Arın en son açtığın cihaza geçer, bu cihaz da hesabında kalır.',
+  lasts: 'Bir kez, on dakika içinde kullanılır.',
+  keepTitle: 'Bir yere yazacağın kod',
+  keepNote: 'Bütün cihazlarını kaybetsen bile hesabını geri getirir. Yeni kod alınca eskisi geçersiz olur.',
+  write: 'Yazılacak kod al',
+  writeAnew: 'Yeni bir yazılacak kod al',
+  copy: 'Kodu kopyala',
+  copied: 'Kopyalandı',
+  onlyHere: 'Hesabın yalnız bu cihazda açık.',
+  openOn: 'Hesabın {n} cihazda açık.',
+  signOut: 'Diğerlerini çıkar',
+  signOutSure: 'Çıkarılsın mı? Kodlar da geçersiz olur',
+  enter: 'Başka cihazdan devam et',
+  enterNote: 'Öteki cihazda mola menüsünü açıp “Başka cihaz”ı seç. Orada gördüğün kodu buraya yaz.',
+  code: 'Kod',
+  submit: 'Arımı getir',
+  failed: 'Bu kod yanlış, kullanılmış ya da süresi dolmuş.',
+  done: 'Arın burada.',
+  replaces: 'Bu tarayıcıda {name} yaşıyor. Koddaki hesap onun yerine geçer.',
+  keepOther: 'Önce bunun için kod al',
+  offer: 'İlerlemeni güvene al',
+  offerInGame: '{n} saattir oynuyorsun! İlerlemeni bir kodla güvene al: mola menüsü, “Başka cihaz”',
+};

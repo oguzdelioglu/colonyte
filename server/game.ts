@@ -20,6 +20,7 @@ import { progress, review } from './duty.ts';
 import { Entity } from './entity.ts';
 import { Events } from './events.ts';
 import { Flora } from './flora.ts';
+import { countPlayedTime } from './game/account.ts';
 import { join } from './game/arrival.ts';
 import { reviewAttendance } from './game/attendance.ts';
 import { emerge, type NursingBond, rememberNurse } from './game/birth.ts';
@@ -109,7 +110,7 @@ export class Game {
   entities: Entity[] = [];
   byId = new Map<number, Entity>();
   clients = new Set<Client>();
-  /** the being that belongs to each key of a player */
+  /** the being with which each account plays, also while its player is away */
   owned = new Map<string, Entity>();
   /** who fed the larva in each cell */
   bonds = new Map<number, NursingBond>();
@@ -251,7 +252,16 @@ export class Game {
     this.byId.delete(entity.id);
     const index = this.entities.indexOf(entity);
     if (index >= 0) this.entities.splice(index, 1);
-    if (entity.owner && this.owned.get(entity.owner.token) === entity) this.owned.delete(entity.owner.token);
+    this.disown(entity);
+  }
+  /** The player gives up the being. When the account has another one in the world, that one counts from now on. */
+  disown(entity: Entity) {
+    const { owner } = entity;
+    entity.owner = null;
+    if (!owner || this.owned.get(owner.id) !== entity) return;
+    const other = this.entities.find((one) => one.owner?.id === owner.id);
+    if (other) this.owned.set(owner.id, other);
+    else this.owned.delete(owner.id);
   }
   /** Everyone within this distance of a point. */
   near(x: number, y: number, z: number, radius: number): Entity[] {
@@ -311,6 +321,10 @@ export class Game {
   }
   save(entity: Entity) {
     save(this, entity);
+  }
+  /** The profile of an account as it is right now: that of its being, otherwise the stored one. */
+  profileOf(id: string): Profile | null {
+    return this.owned.get(id)?.owner?.profile ?? this.store.get(id);
   }
   /** `isRestarting`: connected players who come back in time continue where they were. */
   saveAll(isRestarting = false) {
@@ -443,8 +457,10 @@ export class Game {
     this.friends.step();
     this.friends.tidy();
     this.chat.step();
-    for (const { entity } of this.clients) {
+    for (const client of this.clients) {
+      const { entity } = client;
       if (!entity) continue;
+      if (entity.owner && entity.alive) countPlayedTime(this, client, entity.owner);
       entity.sendSummary();
       showGlow(this, entity);
       review(this, entity);

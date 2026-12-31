@@ -107,6 +107,8 @@ export const records = {
 /** The card shown when a life ends. */
 export const lifeCard = {
   title: 'Life Card',
+  diedAway: 'Your bee died while you were away.',
+  hornetDiedAway: 'Your hornet died while you were away.',
   shareText: {
     one: '{name} lived {n} day. Be a bee too:',
     other: '{name} lived {n} days. Be a bee too:',
@@ -124,7 +126,6 @@ export const lifeCard = {
   inherit: 'What will you pass on?',
   inheritAbility: 'A quarter of your skill and one ability from this life carry over.',
   inheritTrait: 'A quarter of your skill and one trait carry over.',
-  continue: 'Continue',
   flowers: 'flowers',
   nectar: 'nectar',
   pollen: 'pollen',

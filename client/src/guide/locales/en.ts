@@ -77,7 +77,7 @@ export const en = {
     onScreen: 'On-screen button',
     note: 'You can rebind the keyboard under Settings → Controls. The mouse wheel, or a two-finger pinch on the right half of the screen, zooms the camera.',
     pause:
-      '{pause} opens the pause menu: energy, health and heat, party, settings, controls, this guide and the recovery code. The meadow lives on meanwhile, so land somewhere safe first. When the chat, the map or the league is open, Esc closes only that.',
+      '{pause} opens the pause menu: energy, health and heat, party, settings, controls, this guide and your other devices. The meadow lives on meanwhile, so land somewhere safe first. When the chat, the map or the league is open, Esc closes only that.',
   },
   screen: {
     card: 'Task card',
@@ -393,7 +393,10 @@ export const en = {
   questions: {
     account: 'Is it paid? Do I need an account?',
     accountAnswer:
-      'No. Your bee is stored in this browser. To continue on another device, get a recovery code from the pause screen.',
+      'No. There is no sign-up and no password: your bee belongs to the browser you play in. To play on another device as well, open the pause menu, choose “Other devices”, and scan the picture there or type the code. Your bee is always on the device you opened last. The same window gives you a code to write down. It brings your account back even when you have lost all your devices.',
+    connection: 'What happens when my connection drops?',
+    connectionAnswer:
+      'Outside, your bee flies home by itself, and nothing can hurt it on the way. If you are back within a minute, you go on where it is; later it sleeps at home. If it was wounded or caught before, that goes on, and helpers come as usual. Should it die while you are away, you see its card at your next visit and still choose what passes on.',
     friend: 'How do I play with a friend?',
     friendAnswer:
       'Open “Party and friends” (key Y, or the pause screen). Send the link: whoever opens it is born in the cell next to yours and is in your party at once. Players who are already in the meadow are in the list and can be invited there. Up to six on the same side form a party and see each other everywhere: with name, health and distance on the screen, on the compass and on the map.',
@@ -413,7 +416,7 @@ export const en = {
       'Follow the icon on the compass. From afar you see a beam of light, up close a blinking flower or cell. If it does not work out, ask for another task.',
     privacy: 'What do the operators of the game see?',
     privacyAnswer:
-      'Your name, your bee and where it is, your points, friends and party, what you write in the chat, and for every visit when it began and ended, your internet address, your country, the language, the kind of device, and the page or app that led you here if your browser tells it. The first way you came is kept with your account. Chat messages are never written to a disk: the server keeps the last 200 for at most twelve hours. The visits are deleted after 30 days; a backup can hold them about a week longer. They help to find out who spoils the game for others. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address.',
+      'Your name, your bee and where it is, your points, friends and party, what you write in the chat, and for every visit when it began and ended, your internet address, your country, the language, the kind of device, and the page or app that led you here if your browser tells it. The first way you came is kept with your account. Chat messages are never written to a disk: the server keeps the last 200 for at most twelve hours. The visits are deleted after 30 days; a backup can hold them about a week longer. They help to find out who spoils the game for others. A cookie holds a second copy of the key to your account, so that your bee is still there when the browser empties its storage; it serves nothing else. An account without points is deleted after {days} days without a visit, one with progress is kept. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address.',
     browsers: 'Which browsers work?',
     browsersAnswer: 'Current versions of Chrome, Safari, Firefox and Edge with WebGL 2.',
   },

@@ -1,5 +1,5 @@
-// The start screen: the macro scene behind it, on the left the name, the side to play and the button to begin. There are
-// no accounts.
+// The start screen: the macro scene behind it, on the left the name, the side to play and the button to begin. Nobody has to
+// sign up.
 import { jobForAge } from '../../../shared/constants.ts';
 import type { MeadowPlaces } from '../../../shared/places.ts';
 import { calendar } from '../../../shared/seasons.ts';
@@ -120,6 +120,12 @@ export class Menu {
   /** Where the insect of the picture has room. */
   room() {
     return this.freeSpace;
+  }
+
+  /** Another account has been opened: its bee has a name of its own. */
+  forgetName() {
+    this.nameInput.value = '';
+    this.nameWasTyped = false;
   }
 
   updateRanking() {
@@ -243,7 +249,7 @@ export class Menu {
         icon('github'),
         t('menu.source'),
       ),
-      createElement('button', 'link', { type: 'button', onclick: recover }, t('pause.recover')),
+      createElement('button', 'link', { type: 'button', onclick: recover }, t('account.enter')),
     );
   }
 

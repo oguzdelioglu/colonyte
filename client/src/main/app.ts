@@ -26,7 +26,8 @@ import { FrameMeter } from './frame-meter.ts';
 import { createKeyHandler } from './keyboard.ts';
 import { cover, meterElement, setTouchLayout } from './page.ts';
 
-type State = 'menu' | 'joining' | 'play' | 'dead';
+/** card: a life has ended while the player was away, and its card is open without a game behind it. */
+type State = 'menu' | 'joining' | 'play' | 'dead' | 'card';
 
 export interface AppParts {
   net: Net;
@@ -50,8 +51,7 @@ export interface AppOptions {
 
 /** After a birth the page stays covered at least this long (s). */
 const COVER_SECONDS = 0.45;
-/** Life cards wait this long: a missed one, one after the death, and one after the death in a scripted game. */
-const MISSED_CARD_DELAY_MS = 700;
+/** The life card waits this long after the death, also in a scripted game. */
 const CARD_DELAY_MS = 2600;
 const MANUAL_CARD_DELAY_MS = 300;
 /** A wounded bee can be helped within this distance. */
@@ -131,8 +131,17 @@ export class App {
   }
 
   private returnToMenu() {
-    const { game, hud, pad, wheel, end, sound, menu } = this.parts;
-    this.state = 'menu';
+    const { end, menu } = this.parts;
+    this.leaveGame('menu');
+    end.hide();
+    menu.open();
+    menu.refresh();
+  }
+
+  /** The picture of the menu takes the place of the meadow. */
+  private leaveGame(state: 'menu' | 'card') {
+    const { game, hud, pad, wheel, sound } = this.parts;
+    this.state = state;
     this.attendance.dismiss();
     this.dismissTour();
     game.stop();
@@ -141,11 +150,8 @@ export class App {
     hud.status('');
     pad.show(false);
     wheel.hide();
-    end.hide();
     sound.menu = true;
     game.visionOn = false;
-    menu.open();
-    menu.refresh();
     cover(false);
   }
 
@@ -391,18 +397,14 @@ export class App {
   }
 
   private connectLifeCards() {
-    const { net, end, pad, game, wheel, sound, hud } = this.parts;
-    // the bee died while the player was away and a new life has begun
+    const { net, end, pad, game, wheel, sound, hud, menu } = this.parts;
     net.listen('missed', ({ card }) => {
-      setTimeout(() => {
-        this.suspendInput();
-        void end.show(card, true, () => {
-          pad.show(game.input.touch);
-          this.resumeInput();
-        });
-      }, MISSED_CARD_DELAY_MS);
+      closeSheet(true);
+      this.leaveGame('card');
+      menu.close();
+      void end.show(card, { isMissed: true });
     });
-    net.listen('death', ({ card }) => {
+    net.listen('death', ({ card, offer }) => {
       this.state = 'dead';
       closeSheet(true);
       this.attendance.dismiss();
@@ -416,7 +418,7 @@ export class App {
       const showCard = () => {
         if (this.state !== 'dead') return;
         game.input.release();
-        void end.show(card);
+        void end.show(card, { offersCode: offer === 1 });
       };
       setTimeout(showCard, this.options.isManual ? MANUAL_CARD_DELAY_MS : CARD_DELAY_MS);
     });
@@ -471,7 +473,7 @@ export class App {
   frame(dt: number, frameMs: number) {
     const { sound, backdrop, game, hud, net } = this.parts;
     this.attendance.update();
-    if (this.state === 'menu' || this.state === 'joining') {
+    if (this.state !== 'play' && this.state !== 'dead') {
       drawMenu(backdrop, sound, dt);
       return;
     }

@@ -85,6 +85,8 @@ export const records: Messages['records'] = {
 
 export const lifeCard: Messages['lifeCard'] = {
   title: 'Yaşam Kartı',
+  diedAway: 'Sen yokken arın öldü.',
+  hornetDiedAway: 'Sen yokken eşek arın öldü.',
   shareText: '{name} {n} gün yaşadı. Sen de bir arı ol:',
   life: '{n}. ömür',
   generation: '{n}. kuşak',
@@ -96,7 +98,6 @@ export const lifeCard: Messages['lifeCard'] = {
   inherit: 'Yavruna ne kalsın?',
   inheritAbility: 'Ustalığının dörtte biri ve bu ömürde kazandığın bir yetenek geçer.',
   inheritTrait: 'Ustalığının dörtte biri ve seçtiğin özellik geçer.',
-  continue: 'Devam et',
   flowers: 'çiçek',
   nectar: 'nektar',
   pollen: 'polen',

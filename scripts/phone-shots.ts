@@ -1,7 +1,7 @@
 // Takes pictures of all screens on phones, tablets and computers, to look at their layout: start screen, windows, hive,
 // meadow, fights and the ends of a life.
 // node scripts/phone-shots.ts [devices] [screens]     for example: iphone,sideways fly,panel     (nothing or '-': all)
-// Environment: LOCALE (language of the browser), LIMIT (seconds)
+// Environment: LOCALE (language of the browser), LIMIT (seconds), OUT (folder)
 // The pictures are in .shots/phone/<device>-<screen>.png. Silent, opens no window.
 import { mkdirSync } from 'node:fs';
 import type { Page } from 'playwright-core';
@@ -45,7 +45,7 @@ const MIDDLE_CELL = 17130;
 /** Damage that brings a bee down without killing it at once. */
 const LAST_BLOW = { set: { hp: 4 }, hurt: 8 };
 const PAGES_AT_ONCE = 5;
-const OUT_DIR = '.shots/phone';
+const OUT_DIR = process.env.OUT ?? '.shots/phone';
 
 /** Players for the ranking: name, side and experience. */
 const LEAGUE: [name: string, kind: number, experience: number][] = [
@@ -66,6 +66,24 @@ const CROWD = 'Amber,Basil,Clover,Dandy,Elder,Fennel,Ginger,Hazel,Iris,Juniper,K
   .split(',')
   .flatMap((name, i, names) => [1, 2, 3, 4].map((n) => [`${name} ${n}`, 0, 104 - (i + (n - 1) * names.length) * 1.4]));
 const LEAGUE_FULL = [...LEAGUE, ...(CROWD as typeof LEAGUE)];
+/** A finished life. */
+const LIFE = {
+  name: 'Elif',
+  kind: 0,
+  cause: 'spider',
+  by: '',
+  age: 23.4,
+  full: false,
+  gen: 3,
+  job: 'forager',
+  lv: [1, 2, 0, 1, 3],
+  ...{ flowers: 143, nectar: 38, pollen: 12, fed: 21, clean: 9, built: 0, honey: 4, dances: 6, rescues: 2, balls: 1 },
+  ...{ prey: 0, km: 4.18, trait: 'wings', perks: ['swift', 'healer', 'armor'], hunts: 3, life: 4, date: 1767225600 },
+  rec: [
+    { k: 'age', v: 23.4, best: 18.2 },
+    { k: 'flowers', v: 143, best: 160 },
+  ],
+};
 /** So many of them join at the same time. */
 const CROWD_AT_ONCE = 15;
 /** Experience of the player in the pictures. */
@@ -192,6 +210,22 @@ const SCREENS: Record<string, Screen> = {
   settings: {
     part: 'menu',
     open: ({ press }) => press('.m-top .btn:last-child'),
+    wait: 500,
+    close: ({ page }) => page.keyboard.press('Escape'),
+  },
+  // The way into an account from another device: for somebody new, and for a browser in which somebody plays already.
+  enter: {
+    part: 'menu',
+    open: ({ press }) => press('.m-foot button.link'),
+    wait: 500,
+    close: ({ page }) => page.keyboard.press('Escape'),
+  },
+  replace: {
+    part: 'menu',
+    open: async ({ evaluate, press }) => {
+      await evaluate(`session.peek.me={name:'Papatya',bee:null,hornet:null,lives:2}`);
+      await press('.m-foot button.link');
+    },
     wait: 500,
     close: ({ page }) => page.keyboard.press('Escape'),
   },
@@ -408,6 +442,29 @@ const SCREENS: Record<string, Screen> = {
       await evaluate(`document.querySelector('dialog .go')?.click()`);
     },
   },
+  devices: {
+    part: 'game',
+    open: async ({ page, pause, press }) => {
+      await pause();
+      await page.waitForTimeout(200);
+      await press('dialog .pz-tile:nth-child(6)');
+    },
+    wait: 700,
+  },
+  written: {
+    part: 'game',
+    open: async ({ press, emit }) => {
+      await press('.devices .sheet>.btn:not([hidden])');
+      await emit('account', { do: 'backup', code: 'H7QKM-3XPRT', devices: 3, backup: 1 });
+    },
+    wait: 600,
+    close: async ({ page, evaluate }) => {
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(150);
+      await evaluate(`document.querySelector('dialog .go')?.click()`);
+    },
+  },
+  safe: { part: 'game', open: ({ emit }) => emit('keepsafe', { h: 2 }), wait: 700 },
   // The tour of the screen: the greeting and its stops.
   tour: {
     part: 'game',
@@ -485,6 +542,13 @@ const SCREENS: Record<string, Screen> = {
     open: ({ dev }) => dev({ set: { stat: { duty: 9, flowers: 34, feed: 6 } }, kill: 'hornet' }),
     wait: 5500,
   },
+  // The first card of an account offers a code that keeps it.
+  offered: {
+    part: 'game',
+    open: ({ emit }) => emit('death', { card: LIFE, offer: 1 }),
+    wait: 3600,
+  },
+  missed: { part: 'game', open: ({ emit }) => emit('missed', { card: LIFE }), wait: 1200 },
   // The end of the next life, which has records to beat.
   records: {
     part: 'game',

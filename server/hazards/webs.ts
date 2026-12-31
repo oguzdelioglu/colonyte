@@ -46,6 +46,7 @@ function holdPrey(hazards: Hazards, i: number, web: Web, dt: number): Entity | n
       continue;
     }
     if (insect.body.mode !== Mode.fly || insect.kind > Kind.hornet || !insect.isOnFeet) continue;
+    if (insect.isUntouchable) continue;
     if (!touchesWeb(insect, web, dt)) continue;
     if (insect.isHornet && insect.bot) {
       // hornets of the nest know the webs and tear through them

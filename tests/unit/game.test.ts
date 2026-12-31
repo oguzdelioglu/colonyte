@@ -190,9 +190,9 @@ test('after an update of the server a flying player goes on in place, a late one
   assert.ok(Math.abs(returned.entity.nectar - 0.6) < 0.01);
   stopForUpdate(secondGame, returned);
 
-  const profile = store.get(token)!;
+  const profile = store.get(player.account)!;
   profile.meta.at!.t -= 1e6;
-  store.put(token, profile);
+  store.put(player.account, profile);
   const thirdGame = createGame({ store });
   const late = new Player(thirdGame).join({ name, token });
   const { x, z, mode } = late.entity.body;
@@ -263,7 +263,7 @@ test('a hurt bee can be saved; otherwise it dies after 60 s and is born again wi
   assert.ok(secondBee.age < 0.01);
 });
 
-test('a player who closes the page at the life card begins a new life at the next visit', () => {
+test('a player who closes the page at the life card sees it again at the next visit, and then the next life begins', () => {
   const game = createGame();
   const player = new Player(game).join({ name: 'Zeynep' });
   const { token } = player;
@@ -274,9 +274,11 @@ test('a player who closes the page at the life card begins a new life at the nex
   assert.ok(player.lastMessage('death'), 'the player sees the life card');
   player.leave();
   const back = new Player(game).join({ token, name: 'Zeynep' });
-  assert.ok(back.lastMessage('welcome'), 'the same token opens the game again');
+  assert.equal(back.lastMessage('missed').card.name, 'Zeynep');
+  assert.equal(back.client.entity, null);
+  game.message(back.client, { t: 'reborn', trait: 'wise', kind: Kind.bee, token, name: 'Zeynep' });
   assert.equal(back.lastMessage('welcome').lives, 1);
-  assert.equal(back.entity.alive, true);
+  assert.deepEqual([back.entity.alive, back.entity.trait], [true, 'wise']);
 });
 
 test('out of the cell in seconds and straight to the first flight; a nurse comes with the first meal', () => {
@@ -347,29 +349,6 @@ test('a bee caught in a spider web breaks free by struggling', () => {
   });
   assert.equal(bee.body.mode, Mode.fly);
   assert.ok(seconds > 1.5 && seconds < 9, `${seconds.toFixed(1)} s`);
-});
-
-test('a recovery code opens the same life on another device and ends the old token', () => {
-  const game = createGame();
-  const player = new Player(game).join({ name: 'Wanderer' });
-  game.emerge(player.entity);
-  player.entity.age = 9;
-  advance(game, 6, [player]);
-  game.message(player.client, { t: 'code' });
-  const { code } = player.lastMessage('code');
-  assert.match(code, /^[0-9A-Z]{5}-[0-9A-Z]{5}$/);
-  player.leave();
-  advance(game, 61);
-
-  const otherDevice = new Player(game);
-  game.message(otherDevice.client, { t: 'recover', code: code.toLowerCase() });
-  const { token } = otherDevice.lastMessage('recovered');
-  assert.ok(token && token !== player.token);
-  otherDevice.join({ token, name: '' });
-  assert.equal(otherDevice.entity.name, 'Wanderer');
-  assert.ok(otherDevice.entity.age >= 9);
-  assert.equal(game.store.get(player.token), null);
-  assert.equal(game.store.recover(code), null, 'a code works once');
 });
 
 test('name filter', () => {

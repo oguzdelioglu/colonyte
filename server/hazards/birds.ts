@@ -52,7 +52,7 @@ export function watchHighFlyers(game: Game, birds: Bird[], highFlyers: Map<Entit
   const areBirdsActive = sky.night < 0.4 && season > 0.25 && season < 2.75 && sky.rain < 0.4;
   for (const insect of game.entities) {
     const { body } = insect;
-    if ((!insect.isBee && !insect.isHornet) || body.mode !== Mode.fly) {
+    if ((!insect.isBee && !insect.isHornet) || body.mode !== Mode.fly || insect.isUntouchable) {
       highFlyers.delete(insect);
       continue;
     }
@@ -101,7 +101,8 @@ export function updateBirds(game: Game, birds: Bird[], dt: number) {
 
 /** The prey is safe near the ground, in the hive and in the nest. */
 function canChase(game: Game, { hit, age, target: prey }: Bird): boolean {
-  if (hit || age >= CHASE_SECONDS || !prey.isOnFeet || prey.gone || prey.inside >= 0.3) return false;
+  if (hit || age >= CHASE_SECONDS || prey.gone) return false;
+  if (!prey.isOnFeet || prey.isUntouchable || prey.inside >= 0.3) return false;
   return prey.body.y > game.world.height(prey.body.x, prey.body.z) + 25;
 }
 

@@ -39,7 +39,7 @@ function decideForToday(game: Game, spray: Hazards['spray']) {
 function poisonInsects(game: Game, dt: number) {
   for (const insect of game.entities) {
     const { x, y, z } = insect.body;
-    if ((!insect.isBee && !insect.isHornet) || !insect.alive) continue;
+    if ((!insect.isBee && !insect.isHornet) || !insect.alive || insect.isUntouchable) continue;
     if (Math.hypot(x - GARDEN.x, z - GARDEN.z) >= CLOUD_RADIUS) continue;
     if (y >= game.world.height(x, z) + CLOUD_HEIGHT) continue;
     game.combat.hurt(insect, 1.7 * dt * 2, null, 'poison');

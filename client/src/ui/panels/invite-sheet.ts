@@ -5,6 +5,7 @@ import { countMilestone } from '../../usage/analytics.ts';
 import { createElement, setText, usesTouch } from '../dom.ts';
 import { qrSvg } from '../qr.ts';
 import { copyText } from './clipboard.ts';
+import { loadServerAddresses } from './server-addresses.ts';
 import { backButton, heading, paragraph, rebuildSheet, sheet } from './sheet.ts';
 
 interface InviteLink {
@@ -12,14 +13,6 @@ interface InviteLink {
   /** Which network the link is for; not needed for a public address. */
   network?: MessageKey;
 }
-/** An address of this computer, from the server. */
-interface ServerAddress {
-  net: string;
-  url: string;
-}
-
-/** Nobody else can open a link to these hosts. */
-const LOCAL_HOST = /^(localhost|127\.|\[?::1)/;
 
 async function share(url: string) {
   try {
@@ -53,10 +46,8 @@ function createLink({ url, network }: InviteLink, canShare: boolean): HTMLElemen
   return createElement('div', 'invite', {}, code, createElement('div', '', {}, networkName, field, button));
 }
 
-/** The addresses under which other devices reach this server. */
 async function loadNetworkLinks(invite: string): Promise<InviteLink[]> {
-  const response = await fetch('/api/addr');
-  const addresses = (await response.json()) as ServerAddress[];
+  const addresses = await loadServerAddresses();
   return addresses.map(({ net, url }) => ({
     url: `${url}/?with=${invite}`,
     network: net === 'tailscale' ? 'pause.inviteTailnet' : 'pause.inviteLan',
@@ -75,14 +66,9 @@ export function inviteSheet(session: Session, onClose: () => void) {
     ],
     onClose,
   );
-  if (!LOCAL_HOST.test(location.hostname)) return;
-  loadNetworkLinks(session.inv)
-    .then((found) => {
-      if (!found.length) return;
-      links = found;
-      rebuildSheet(opened);
-    })
-    .catch(() => {
-      // Without an answer the local link stays.
-    });
+  void loadNetworkLinks(session.inv).then((found) => {
+    if (!found.length) return;
+    links = found;
+    rebuildSheet(opened);
+  });
 }

@@ -1,5 +1,4 @@
-// The accounts as the admin page looks for them: with the last visit, filters and the number of hits. Accounts are named
-// by the id in the database, the hash of the key of the player.
+// The accounts as the admin page looks for them: with the last visit, filters and the number of hits.
 import type { DatabaseSync } from 'node:sqlite';
 import { ACCOUNT_STATUSES, type AccountQuery, type AccountSort, type AccountStatus } from '../shared/admin.ts';
 import type { Profile } from './persist.ts';

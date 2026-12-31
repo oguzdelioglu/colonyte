@@ -10,6 +10,7 @@ import { History } from './admin/history.ts';
 import { describeNow } from './admin/state.ts';
 import type { Game } from './game.ts';
 import type { Guard } from './guard.ts';
+import { isSecure, readObject } from './request.ts';
 
 const PATH = '/api/admin/';
 const LIVE_PATH = `${PATH}live`;
@@ -83,7 +84,7 @@ export class Admin {
   private async logIn(request: IncomingMessage, response: ServerResponse) {
     const { guard, addressOf, game } = this.options;
     if (!guard.allowsLogin(addressOf(request))) return answer(response, 429, { why: 'wait' });
-    const body = await readBody(request);
+    const body = await readObject(request, MAX_BODY_BYTES);
     if (!this.auth.isPassword(body?.password)) return answer(response, 401, { why: 'password' });
     game.journal.add('login', null);
     response.setHeader('set-cookie', this.auth.open(isSecure(request)));
@@ -156,8 +157,6 @@ export class Admin {
   }
 }
 
-const isSecure = ({ headers }: IncomingMessage) => String(headers['x-forwarded-proto'] ?? '').startsWith('https');
-
 function answer(response: ServerResponse, status: number, value: unknown) {
   response.statusCode = status;
   response.setHeader('content-type', 'application/json');
@@ -166,19 +165,4 @@ function answer(response: ServerResponse, status: number, value: unknown) {
 
 function send(page: WebSocket, message: AdminMessage) {
   if (page.readyState === SOCKET_OPEN && page.bufferedAmount < MAX_UNSENT_BYTES) page.send(JSON.stringify(message));
-}
-
-/** A small JSON object, or null. */
-async function readBody(request: IncomingMessage): Promise<Record<string, unknown> | null> {
-  let text = '';
-  try {
-    for await (const part of request) {
-      text += part;
-      if (text.length > MAX_BODY_BYTES) return null;
-    }
-    const value: unknown = JSON.parse(text);
-    return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
 }

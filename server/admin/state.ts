@@ -16,7 +16,7 @@ function describePerson(game: Game, client: Client): AdminPerson {
   return {
     id: client.id,
     state: describeState(client),
-    key: client.account?.key ?? '',
+    key: client.account?.id ?? '',
     name: entity?.name ?? client.account?.name ?? '',
     kind: entity?.kind ?? -1,
     age: entity?.age ?? 0,

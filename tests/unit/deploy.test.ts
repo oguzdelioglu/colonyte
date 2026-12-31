@@ -36,11 +36,11 @@ const connectVia = (...addresses: string[]) => connect({ 'x-forwarded-for': addr
 test('backup: a readable copy of the open database, only the newest are kept, other files stay', async () => {
   const store = new Store(join(folder, 'a.db'));
   const backups = join(folder, 'backups');
-  store.put('token', {
+  store.put('ada', {
     name: 'Ada',
     bee: null,
     hornet: null,
-    meta: { lives: 1, best: 0, heir: null, trait: '', seen: 0, inv: 'X', card: null },
+    meta: { lives: 1, best: 0, seen: 0, inv: 'X' },
   });
   store.setWorld('colony', { a: 1 });
   let newest = '';
@@ -55,7 +55,7 @@ test('backup: a readable copy of the open database, only the newest are kept, ot
   assert.ok(files.includes('note.txt'));
 
   const copy = new Store(newest);
-  assert.equal(copy.get('token')?.name, 'Ada');
+  assert.equal(copy.get('ada')?.name, 'Ada');
   assert.deepEqual(copy.world('colony'), { a: 1 });
   copy.close();
 });

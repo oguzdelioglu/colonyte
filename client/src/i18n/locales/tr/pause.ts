@@ -20,12 +20,5 @@ export const pause: Messages['pause'] = {
   inviteTailnet: 'Tailscale kullananlar için',
   copyLink: 'Bağlantıyı kopyala',
   linkCopied: 'Bağlantı kopyalandı',
-  recover: 'Başka cihazdan devam et',
-  recoverPlaceholder: 'Kurtarma kodu',
-  recoverSubmit: 'Arımı getir',
-  recoverFailed: 'Bu kod geçersiz ya da kullanılmış.',
-  recoverDone: 'Arın bulundu.',
-  recoveryCode: 'Kurtarma kodu',
-  recoveryCodeNote: 'Başka bir cihazda aynı arıyla devam etmek için. Bir kez kullanılır.',
   share: 'Paylaş',
 };

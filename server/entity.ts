@@ -34,9 +34,13 @@ export interface Site {
   q: number;
 }
 
-/** The lasting identity of a player. It stays with the bee when the connection is lost. */
+/**
+ * The player to whom a body belongs, also while the connection is lost. After a change of the side an account has two
+ * bodies for a while, which share the profile.
+ */
 export interface Owner {
-  token: string;
+  /** of the account */
+  id: string;
   profile: Profile;
 }
 
@@ -78,6 +82,9 @@ const SAVED_FIELDS = [
   'haul',
   'sinceGold',
   'surge',
+  'surgeSeconds',
+  'streak',
+  'choice',
 ] as const;
 type SavedField = (typeof SAVED_FIELDS)[number];
 
@@ -280,7 +287,7 @@ export class Entity {
   called: Record<string, number> = {};
   trait = '';
   owner: Owner | null = null;
-  /** seconds a bee without connection stays in the world */
+  /** without its player: seconds until it leaves the world, wherever it is */
   orphan = 0;
   cell = -1;
   friend: Entity | null = null;
@@ -346,6 +353,17 @@ export class Entity {
   /** Alive and not wounded. */
   get isOnFeet() {
     return this.body.mode !== Mode.dead && this.body.mode !== Mode.down;
+  }
+  /** Held, trapped, wrestling, surrounded or wounded. */
+  get isInTrouble() {
+    return this.hp <= 0 || !!this.holder || this.web >= 0 || !!this.grapple || this.clingers.size > 0;
+  }
+  /**
+   * On the way home while its player is away: nobody can touch it, and the way does it no harm. What had begun before
+   * takes its course.
+   */
+  get isUntouchable() {
+    return !!this.owner && !!this.bot && !this.isInTrouble;
   }
   /** A player in the first days of the first life. Bot hornets leave such a bee alone until it uses its sting. */
   get rookie() {

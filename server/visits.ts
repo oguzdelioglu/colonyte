@@ -136,10 +136,6 @@ export class Visits {
       }));
   }
 
-  /** The player has a new key. */
-  move(from: string, to: string) {
-    this.db.prepare('UPDATE visits SET player=? WHERE player=?').run(to, from);
-  }
   /** Deletes what is too old, and what belongs to deleted players. */
   removeOld(now = Date.now()) {
     this.db.prepare('DELETE FROM visits WHERE until<?').run(now - VISIT_DAYS * DAY_MS);

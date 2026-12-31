@@ -198,6 +198,19 @@ export interface RefusalReport {
   reason?: string;
 }
 
+/** transfer: a code for a device that is at hand. backup: a code to write down. signout: only this device stays. */
+export type AccountRequest = 'transfer' | 'backup' | 'signout';
+export interface AccountAnswer {
+  do: AccountRequest;
+  code?: string;
+  /** Seconds until the code is worth nothing. The one to write down has no such end. */
+  s?: number;
+  /** Browsers that are signed in. */
+  devices: number;
+  /** Whether there is a code that the player has written down. */
+  backup: 0 | 1;
+}
+
 /** Content of every message, by its name. */
 export interface ServerMessages {
   // ---- session ----
@@ -220,11 +233,15 @@ export interface ServerMessages {
   away: { s: number };
   /** The player was away for too long: the bee rests, and its place is free. */
   rest: object;
-  /** Code that moves the bee to another device. */
-  code: { code: string };
+  account: AccountAnswer;
+  /** The key for the account of a code. Null: the code opens nothing. */
   recovered: { token: string | null };
+  /** Instead of `welcome`: a life has ended while the player was away. The next one begins when the player has chosen. */
   missed: { card: Card };
-  death: { card: Card };
+  /** offer: the player should hear now that a code keeps the account. */
+  death: { card: Card; offer?: 1 };
+  /** The same for somebody who has played for `h` hours without dying. */
+  keepsafe: { h: number };
 
   // ---- world ----
   col: Colony;

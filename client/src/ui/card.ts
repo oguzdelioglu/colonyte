@@ -1,11 +1,13 @@
 // The screen after a life: the life card to share or save, and the choice of what the next life inherits.
 import { TRAITS } from '../../../shared/constants.ts';
+import { isUsefulFor } from '../../../shared/perks.ts';
 import type { RecordLine, RecordName } from '../../../shared/records.ts';
 import type { Card, Session } from '../game/session.ts';
 import { causeOfDeath, type MessageKey, shortAmount, t } from '../i18n/index.ts';
 import type { Backdrop } from './backdrop.ts';
 import { createElement, type IconName, icon, usesTouch } from './dom.ts';
 import { CARD_HEIGHT, CARD_WIDTH, drawCard } from './life-card.ts';
+import { deviceSheet } from './panels/device-sheets.ts';
 import { PERK_LOOKS } from './perks.ts';
 
 export { drawCard } from './life-card.ts';
@@ -60,6 +62,13 @@ async function download(canvas: HTMLCanvasElement, name: string) {
 /** The abilities this bee has chosen, which exist in the interface. */
 const ownPerks = (life: Card) => [...new Set(life.perks ?? [])].filter((perk) => PERK_LOOKS[perk]);
 
+export interface CardOptions {
+  /** The life has ended while the player was away. */
+  isMissed?: boolean;
+  /** Offers a code that keeps the account. */
+  offersCode?: boolean;
+}
+
 export class EndScreen {
   private root: HTMLElement | null = null;
   private readonly backdrop: Backdrop;
@@ -91,15 +100,14 @@ export class EndScreen {
     return this.root !== null;
   }
 
-  /** missed: the bee died while the player was away. The next life has begun already, so only the card is shown. */
-  async show(life: Card, missed = false, done: () => void = () => {}) {
+  async show(life: Card, options: CardOptions = {}) {
     await document.fonts.load('700 40px Rubik').catch(() => {});
     this.hide();
     const picture = drawCard(this.backdrop.photo(life.kind, CARD_WIDTH, CARD_HEIGHT), life);
     picture.className = 'photo';
     picture.setAttribute('role', 'img');
     picture.setAttribute('aria-label', `${life.name}: ${causeOfDeath(life.cause)}`);
-    const side = missed ? this.createMissedSide(life, done) : this.createRebirthSide(life);
+    const side = this.createRebirthSide(life, options);
     const pictureButtons = this.createPictureButtons(picture, life);
     // On touch screens the buttons lie on the picture, so that the way to the next life needs no scrolling.
     const isOnPicture = usesTouch();
@@ -167,25 +175,7 @@ export class EndScreen {
     }
   }
 
-  private createMissedSide(life: Card, done: () => void): HTMLElement[] {
-    const goOn = () => {
-      this.onUi();
-      this.hide();
-      done();
-    };
-    return [
-      createElement('h2', '', {}, t('notices.diedAway')),
-      createElement('p', '', {}, causeOfDeath(life.cause)),
-      createElement(
-        'div',
-        'end',
-        {},
-        createElement('button', 'btn go', { type: 'button', onclick: goOn }, t('lifeCard.continue')),
-      ),
-    ];
-  }
-
-  private createRebirthSide(life: Card): HTMLElement[] {
+  private createRebirthSide(life: Card, { isMissed, offersCode }: CardOptions): HTMLElement[] {
     const isHornet = life.kind === HORNET;
     const own = ownPerks(life);
     const beBornAs = (kind: number) => {
@@ -194,11 +184,13 @@ export class EndScreen {
     };
     this.goOn = () => beBornAs(life.kind);
     const records = life.rec ?? [];
+    const news = isMissed && t(isHornet ? 'lifeCard.hornetDiedAway' : 'lifeCard.diedAway');
     return [
+      ...(news ? [createElement('p', 'news', {}, icon('moon'), news)] : []),
       ...(records.length ? [createElement('ul', 'records', {}, ...records.map(createRecordLine))] : []),
       createElement('h2', '', {}, t('lifeCard.inherit')),
       createElement('p', 'hint', {}, t(own.length ? 'lifeCard.inheritAbility' : 'lifeCard.inheritTrait')),
-      ...this.createInheritance(own),
+      ...this.createInheritance(own, life.kind),
       createElement(
         'div',
         'end',
@@ -211,21 +203,35 @@ export class EndScreen {
           usesTouch() ? null : createElement('kbd', '', {}, REBIRTH_KEY),
         ),
         createElement(
-          'button',
-          'link',
-          { type: 'button', onclick: () => beBornAs(isHornet ? BEE : HORNET) },
-          t(isHornet ? 'menu.bee' : 'lifeCard.asHornet'),
+          'div',
+          'links',
+          {},
+          createElement(
+            'button',
+            'link',
+            { type: 'button', onclick: () => beBornAs(isHornet ? BEE : HORNET) },
+            t(isHornet ? 'menu.bee' : 'lifeCard.asHornet'),
+          ),
+          offersCode ? this.createCodeOffer() : null,
         ),
       ),
     ];
+  }
+
+  private createCodeOffer(): HTMLElement {
+    const onclick = () => {
+      this.onUi();
+      deviceSheet(this.session, () => this.onUi());
+    };
+    return createElement('button', 'link keep', { type: 'button', onclick }, icon('key'), t('account.offer'));
   }
 
   /**
    * The abilities to choose from: first those of this life, then the ones every bee can have. Small screens show only
    * their names, and what the chosen one does in a line below.
    */
-  private createInheritance(own: string[]): HTMLElement[] {
-    const choices = [...own, ...TRAITS.filter((trait) => !own.includes(trait))];
+  private createInheritance(own: string[], kind: number): HTMLElement[] {
+    const choices = [...own, ...TRAITS.filter((trait) => !own.includes(trait) && isUsefulFor(trait, kind))];
     this.inherited = choices[0]!;
     const note = createElement('p', 'chosen', { 'aria-hidden': 'true' }, t(PERK_LOOKS[choices[0]!]!.note));
     const buttons = choices.map((key, index) => {
