@@ -1,16 +1,13 @@
-// PostHog: sends the milestones straight to its capture API. Its own script is not used, because that would also bring
-// screen recordings, surveys and automatic tracking into the game. Every event carries the prefix
-// of the game, and no profiles of persons are made.
+// PostHog: the milestones go to our own server, which passes them on (server/usage.ts). The script of PostHog is not
+// used, because that would also bring screen recordings, surveys and automatic tracking into the game. No profiles of
+// persons are made.
 import { load, save } from '../ui/storage.ts';
 import { countedAddress, countedReferrer } from './address.ts';
 import type { Counter } from './analytics.ts';
 import { browserName, deviceType, systemName } from './device.ts';
 import { timeOrderedId } from './time-ordered-id.ts';
 
-const CAPTURE_URL = 'https://us.i.posthog.com/i/v0/e/';
-/** This key can only send events. It is meant to be public. */
-const PROJECT_KEY = 'phc_v7xcrC9oVqBj93B2CtWLbncNgddzWFgStpfMFX7SZDfB';
-const PREFIX = 'colonyte_';
+const MILESTONE_URL = '/api/milestone';
 /** The random number of this browser, stored after the player has allowed the counting. */
 const VISITOR_KEY = 'visitor';
 
@@ -19,16 +16,15 @@ let context: object = {};
 
 function send(name: string, values: object) {
   const event = {
-    api_key: PROJECT_KEY,
-    event: PREFIX + name,
+    event: name,
     distinct_id: visitor,
     timestamp: new Date().toISOString(),
     properties: { ...context, ...values },
   };
-  // as plain text the browser needs no extra request to ask for permission; keepalive lets it finish on a closed page
-  const headers = { 'content-type': 'text/plain' };
-  void fetch(CAPTURE_URL, { method: 'POST', body: JSON.stringify(event), headers, keepalive: true }).catch(() => {
-    // Blocked or offline: the game does not depend on it.
+  const headers = { 'content-type': 'application/json' };
+  // keepalive lets the request finish on a closed page
+  void fetch(MILESTONE_URL, { method: 'POST', body: JSON.stringify(event), headers, keepalive: true }).catch(() => {
+    // Offline: the game does not depend on it.
   });
 }
 

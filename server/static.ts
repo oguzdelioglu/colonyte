@@ -26,9 +26,8 @@ const MIN_COMPRESSED_BYTES = 900;
 const FILE_BROTLI_QUALITY = 10;
 const PAGE_BROTLI_QUALITY = 5;
 const HSTS = 'max-age=15552000';
-/** Google Analytics and PostHog, which the page uses only after the player has allowed it. */
+/** Google Analytics, which the page uses only after the player has allowed it. PostHog is reached through usage.ts. */
 const ANALYTICS_SCRIPTS = 'https://*.googletagmanager.com';
-const POSTHOG_SERVER = 'https://us.i.posthog.com';
 const ANALYTICS_SERVERS = `${ANALYTICS_SCRIPTS} https://*.google-analytics.com https://*.analytics.google.com`;
 /** Everything else comes from our own origin, and no other site can embed the page. */
 const CONTENT_SECURITY_POLICY = [
@@ -37,7 +36,7 @@ const CONTENT_SECURITY_POLICY = [
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${ANALYTICS_SERVERS}`,
-  `connect-src 'self' ws: wss: ${ANALYTICS_SERVERS} ${POSTHOG_SERVER}`,
+  `connect-src 'self' ws: wss: ${ANALYTICS_SERVERS}`,
   "font-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

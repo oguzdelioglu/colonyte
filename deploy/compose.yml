@@ -16,6 +16,8 @@ services:
       # Cloudflare → Traefik → game: the address of the player is the last but one in the list
       TRUST_PROXY: "2"
       MAX_PER_IP: "24"
+      # Milestones of players who have allowed the counting go through the game server to PostHog (server/usage.ts)
+      USAGE_URL: https://us.i.posthog.com/i/v0/e/
     volumes: ["${DATA_DIR:-/data/colonyte}:/data"]
     networks: [coolify]
     # Other live projects run on the same machine: the game cannot take more than its share

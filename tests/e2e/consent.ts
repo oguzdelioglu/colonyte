@@ -15,7 +15,8 @@ import { ENGLISH, en, TURKISH } from './lib/texts.ts';
 
 const SITE = 'colonyte.com';
 const GOOGLE = /^https:\/\/[^/]*(google|googletagmanager|google-analytics)\.com\//;
-const POSTHOG = /^https:\/\/us\.i\.posthog\.com\//;
+/** Our own server passes these on to PostHog. The server of the test would refuse them. */
+const MILESTONES = /\/api\/milestone$/;
 const QUESTION = 'section.consent';
 /** Stands for the script of Google: leaves the cookie and sends one request, which the content policy has to allow. */
 const STAND_IN = `document.cookie='_ga=test;path=/;domain=.${SITE}';document.cookie='_ga_TEST=test;path=/';
@@ -49,9 +50,9 @@ async function visit(screen: Screen, { host = SITE, locale = ENGLISH, path = '/'
     return route.fulfill({ contentType: 'text/javascript', body: STAND_IN });
   });
   const events: PosthogEvent[] = [];
-  await page.context().route(POSTHOG, (route) => {
+  await page.context().route(MILESTONES, (route) => {
     events.push(JSON.parse(route.request().postData()!));
-    return route.fulfill({ json: { status: 'Ok' }, headers: { 'access-control-allow-origin': '*' } });
+    return route.fulfill({ status: 204 });
   });
   await page.goto(`http://${host}:${game.port}${path}`);
   await page.waitForSelector('.btn.go');
@@ -126,11 +127,11 @@ await report.step('nothing is sent before the answer; yes starts the counting wi
   await waitUntil(page, 'window.standIn');
   const names = events.map(({ event }) => event);
   for (const name of ['visit', 'game_ready', 'join_game', 'play_time'])
-    assert.ok(names.includes(`colonyte_${name}`), `${name} is missing in ${names}`);
+    assert.ok(names.includes(name), `${name} is missing in ${names}`);
   assert.doesNotMatch(JSON.stringify(events), /Hidden Name|SECRET/);
   assert.equal(new Set(events.map((event) => event.distinct_id)).size, 1);
   assert.ok(events.every(({ properties }) => properties.$process_person_profile === false));
-  const visits = events.filter(({ event }) => event === 'colonyte_visit');
+  const visits = events.filter(({ event }) => event === 'visit');
   assert.deepEqual(
     visits.map(({ properties }) => properties.is_returning),
     [false, true],

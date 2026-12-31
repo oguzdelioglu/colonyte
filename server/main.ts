@@ -8,6 +8,7 @@ import { Game } from './game.ts';
 import { addresses, isLocal, isLoopback } from './net.ts';
 import { Store } from './persist.ts';
 import { serveStatic } from './static.ts';
+import { forwardUsage } from './usage.ts';
 
 /** Several ports are separated by commas. The first one is the main address. */
 const PORTS = (process.env.PORT ?? '8787').split(',').map(Number);
@@ -19,6 +20,8 @@ const MAX_PER_IP = Number(process.env.MAX_PER_IP ?? 12);
 const TRUSTED_PROXIES = Number(process.env.TRUST_PROXY ?? 0);
 /** LAN=1: only this computer, the local network and Tailscale can connect. */
 const IS_LAN_ONLY = process.env.LAN === '1';
+/** Where counted milestones go. Without it this server counts nothing. */
+const USAGE_URL = process.env.USAGE_URL ?? '';
 const MAX_MESSAGE_BYTES = 2048;
 const PING_INTERVAL_MS = 15000;
 const FIRST_BACKUP_MS = 600_000;
@@ -82,6 +85,7 @@ function acceptWebSocket(request: IncomingMessage, socket: Duplex, head: Buffer)
 // ---- pages ----
 
 const serveFile = serveStatic(DIST);
+const passOnUsage = USAGE_URL ? forwardUsage(USAGE_URL) : null;
 
 function sendJson(response: ServerResponse, value: unknown) {
   response.setHeader('content-type', 'application/json');
@@ -103,7 +107,9 @@ function handleRequest(request: IncomingMessage, response: ServerResponse) {
     sendJson(response, shareableAddresses(request));
     return;
   }
-  serveFile(request, response).catch(() => {
+  const isUsage = request.url === '/api/milestone' && passOnUsage && hasOwnOrigin(request);
+  const answer = isUsage ? passOnUsage(request, response, addressOf(request)) : serveFile(request, response);
+  answer.catch(() => {
     if (!response.headersSent) response.statusCode = 500;
     response.end();
   });
