@@ -155,7 +155,8 @@ export class Pilot {
     input.wx = -outward;
     input.wy = 0;
     input.wz = 0;
-    input.btn = Button.use;
+    // the use key would steer to the nearest surface, which may be the comb on the other side of the lane
+    input.btn = 0;
   }
 
   private flyThroughEntrance() {

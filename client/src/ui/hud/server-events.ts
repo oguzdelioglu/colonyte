@@ -15,6 +15,7 @@ import type { ServerMessages } from './server-messages.ts';
 import type { SprayWarning } from './spray-warning.ts';
 import { DANGER_SIGNAL, eventIcon, SIGNAL_LOOKS } from './symbols.ts';
 import type { TaskCard } from './task-card.ts';
+import type { Tips } from './tips.ts';
 import type { ToastTone } from './toasts.ts';
 import type { WorkPrompt } from './work-prompt.ts';
 
@@ -28,6 +29,7 @@ export interface HudParts {
   gauges: Gauges;
   sprayWarning: SprayWarning;
   taskCard: TaskCard;
+  tips: Tips;
   workPrompt: WorkPrompt;
 }
 
@@ -89,9 +91,10 @@ function listenToMastery(listen: Listen, context: HudContext, { choice, gauges }
   listen('me', ({ perks, trait }) => gauges.showPerks([...(perks ?? []), ...(trait ? [trait] : [])]));
 }
 
-function hitCue(isEnd: boolean, isCritical: boolean): string {
-  if (isEnd) return 'end2';
-  return isCritical ? 'crit' : 'hit';
+function hitCue({ end, crit, soft }: ServerMessages['hit']): string {
+  if (end) return 'end2';
+  if (crit) return 'crit';
+  return soft ? 'soften' : 'hit';
 }
 
 function listenToFight(listen: Listen, context: HudContext, parts: HudParts) {
@@ -107,8 +110,9 @@ function listenToFight(listen: Listen, context: HudContext, parts: HudParts) {
     const isEnd = !!message.end;
     const isCritical = !!message.crit;
     damage.showHit(isEnd);
-    foeMarks.hit(message.id, message.d, message.hp, isEnd, isCritical);
-    context.cue(hitCue(isEnd, isCritical), message.d);
+    foeMarks.hit(message.id, message.d, message.hp, isEnd, isCritical || !!message.soft);
+    if (message.soft) parts.tips.showOnce('tips.behind');
+    context.cue(hitCue(message), message.d);
     if (isCritical) evadeWarning.endPraise();
   });
   listen('slain', (message) => {
@@ -127,6 +131,10 @@ function listenToFight(listen: Listen, context: HudContext, parts: HudParts) {
     evadeWarning.praiseDodge();
     context.cue('dodge');
   });
+  listen('pinned', () => {
+    context.toasts.show(t('play.pinned'), 'sting', { tone: 'good', key: 'pinned' });
+  });
+  listen('grapple', () => context.cue('clasp'));
   listen('shaken', () => context.cue('dodge'));
   listen('grabbed', () => context.cue('grabbed'));
   listen('alarm', () => {
@@ -142,9 +150,9 @@ function listenToEnemies(listen: Listen, { toasts, cue }: HudContext) {
     toasts.show(t('notices.frogWatching'), 'frog', { tone: 'bad', key: 'frog' });
     cue('warn');
   });
-  listen('hunt', () => {
+  listen('hunt', ({ rival }) => {
     toasts.remove('alarm');
-    toasts.show(t('notices.hunted'), 'sting', { tone: 'bad', key: 'hunt' });
+    toasts.show(t(rival ? 'notices.robberAttacks' : 'notices.hunted'), 'sting', { tone: 'bad', key: 'hunt' });
     cue('warn');
   });
   listen('bird', (message) => {

@@ -260,6 +260,7 @@ export const tr: GuideMessages = {
     birdWhere: '2,3 metrenin üstü, gündüz',
     moth: 'Peteği kemirir, sana saldırmaz. Yaklaşınca kaçar.',
     mothWhere: 'Kovan, çoğunlukla gece',
+    robberWhere: 'Kovan girişi, en çok yaz sonunda',
     grub: 'Eşek arılarının avı. Arılar ona dokunmaz.',
     spray: 'İlaç bulutu',
     sprayNote:
@@ -273,8 +274,18 @@ export const tr: GuideMessages = {
     attack: '{attack} basılı tut: arın baktığın düşmana yönelir ve menzile girince vurur.',
     dodge: 'Tam zamanında {dash}: saldırı boşa gider ve kısa bir süre daha sert vurursun.',
     guard: 'Yürürken {guard} basılı tutmak nöbettir. Isırık {share} az acıtır.',
+    behind:
+      'Her böceğin sert plakaları vardır. Arkadan sokulan iğne aralarına girer ve {factor} kat hasar verir; önden gelen iğne savuşturulur.',
     breakFree: 'Yakalanırsan ya da ağa düşersen tuşlara art arda bas.',
     ball: 'Tek arı eşek arısını zor yener. {guard} ile ona sarıl; sekiz arı olunca topun içi {degrees} °C’yi aşar ve eşek arısı ölür. Yedi arı yetmez. Sarılıyken {warm} basılı tutmak ısınmayı hızlandırır. Eşek arısı silkelenip bazılarınızı atabilir, yeniden sarılın.',
+  },
+  duel: {
+    title: 'Arıya karşı arı',
+    circle:
+      'Yağmacı arı çevrende döner ve birden atılıp sokar. Onunla birlikte dön, atılışından {dash} ile sıyrıl, sonra karşılık ver.',
+    clasp:
+      '{guard} ile yağmacıyı kavrarsın. Birlikte havada yuvarlanırsınız; üste çıkmak için art arda {attack} bas. Kazanan son iğneyi sokar.',
+    venom: 'Zehir sokulanı yavaşlatır. Birkaç saniyede geçer.',
   },
   death: {
     down: 'Canın bitince {n} saniye yaralı kalırsın. Başka bir arı yanında {use} basılı tutup seni 4 saniyede kaldırır ya da {guard} ile taşıyıp kovana götürür.',

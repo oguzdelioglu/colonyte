@@ -1,18 +1,20 @@
 // The mind of a bot: decides what matters most right now (danger, an injured player, hunger) and otherwise hands over
-// to the behaviour of its role. Roles: forager, nurse, cleaner, builder, guard, queen and hornet.
+// to the behaviour of its role. Roles: forager, nurse, cleaner, builder, guard, queen, hornet and robber.
 import { Act, Mode } from '../../shared/actions.ts';
 import { Button } from '../../shared/constants.ts';
 import { FLOWERS, HIVE, Surface } from '../../shared/world.ts';
 import type { Entity, Site } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { giveFirstAid, visitNewborn } from './care.ts';
-import { defend, flee, noticeDanger } from './danger.ts';
+import { defend, fightRobber, flee, noticeDanger } from './danger.ts';
+import { Duel, startDuel } from './duel.ts';
 import { forage } from './forager.ts';
 import { guardEntrance } from './guard.ts';
 import { huntAsHornet, startChase } from './hornet.ts';
 import { eatFromComb, workIndoors } from './house.ts';
 import { laneX, Pilot } from './pilot.ts';
 import { ruleAsQueen } from './queen.ts';
+import { attack, rob } from './robber.ts';
 
 export type Role =
   | 'forager'
@@ -22,6 +24,8 @@ export type Role =
   | 'guard'
   | 'queen'
   | 'hornet'
+  /** a bee of another colony that comes for the honey */
+  | 'robber'
   /** on the way home: the player of this body has disconnected */
   | 'homing'
   /** for tests: stands still */
@@ -32,6 +36,10 @@ const STUCK_SECONDS = 9;
 /** How long a bot tries to reach an injured player (s). */
 const RESCUE_SECONDS = 52;
 const DANCE_SECONDS = 24;
+/** A bee that was stung by a robber fights it for this long (s). */
+const DUEL_SECONDS = 9;
+
+const HELPLESS_MODES = new Set<number>([Mode.dead, Mode.down, Mode.cling, Mode.held, Mode.cell, Mode.grapple]);
 
 export class Brain extends Pilot {
   role: Role;
@@ -51,6 +59,10 @@ export class Brain extends Pilot {
   tip: Site | null = null;
   /** The opponent being attacked. */
   opponent: Entity | null = null;
+  /** The fight against a bee of another colony. */
+  readonly duel = new Duel(this);
+  /** Robber: game time until which it picks no fight. */
+  peaceUntil = 0;
   /** Newborn player: the bot goes there and feeds them. */
   newborn: Entity | null = null;
   /** Injured player the bot is on the way to rescue. */
@@ -111,12 +123,21 @@ export class Brain extends Pilot {
     this.helpDelay = this.game.rng.range(3, 8);
   }
 
-  /** Hornet: goes after this bee; a player is told about it. */
+  /** Hornet or robber: goes after this bee; a player is told about it. */
   hunt(opponent: Entity, seconds: number) {
-    startChase(this, opponent, seconds);
+    if (this.role === 'robber') attack(this, opponent);
+    else startChase(this, opponent, seconds);
   }
 
   onHurt(by: Entity | null) {
+    if (this.role === 'robber') {
+      if (by?.isBee) attack(this, by);
+      return;
+    }
+    if (by?.isRival && this.entity.isBee && this.role !== 'idle') {
+      startDuel(this, by, DUEL_SECONDS);
+      return;
+    }
     if (!by?.isHornet || this.role === 'queen' || this.role === 'hornet') return;
     if (this.role === 'guard' || this.game.rng.chance(0.25)) {
       this.opponent = by;
@@ -145,7 +166,7 @@ export class Brain extends Pilot {
       if (visitNewborn(this, this.newborn)) return;
       this.newborn = null;
     }
-    if (this.reactToDanger()) return;
+    if (this.reactToDanger(dt)) return;
     if (this.answerCallForHelp(dt)) return;
     if (this.role === 'homing') {
       if (this.landOnComb(this.side, this.game.world.hiveY + 4, HIVE.z)) this.stop();
@@ -155,10 +176,9 @@ export class Brain extends Pilot {
     this.doRoleWork(dt);
   }
 
-  /** Dead, injured, clinging to a hornet, held or still in the cell. */
+  /** Dead, injured, clinging to a hornet, held, wrestling or still in the cell. */
   private get isHelpless() {
-    const { mode } = this.entity.body;
-    return mode === Mode.dead || mode === Mode.down || mode === Mode.cling || mode === Mode.held || mode === Mode.cell;
+    return HELPLESS_MODES.has(this.entity.body.mode);
   }
 
   private actHelpless() {
@@ -250,6 +270,10 @@ export class Brain extends Pilot {
       huntAsHornet(this, dt);
       return true;
     }
+    if (this.role === 'robber') {
+      rob(this, dt);
+      return true;
+    }
     if (this.role === 'queen') {
       ruleAsQueen(this, dt);
       return true;
@@ -257,8 +281,13 @@ export class Brain extends Pilot {
     return false;
   }
 
-  private reactToDanger(): boolean {
-    if (this.state !== 'defend' && this.state !== 'flee' && this.thoughts % 4 === 0) noticeDanger(this);
+  private reactToDanger(dt: number): boolean {
+    const isAware = this.state === 'defend' || this.state === 'flee' || this.state === 'duel';
+    if (!isAware && this.thoughts % 4 === 0) noticeDanger(this);
+    if (this.state === 'duel') {
+      fightRobber(this, dt);
+      return true;
+    }
     if (this.state === 'defend') {
       defend(this);
       return true;

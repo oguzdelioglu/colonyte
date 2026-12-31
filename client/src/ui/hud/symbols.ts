@@ -40,7 +40,13 @@ export const MARK_COLOR: Record<MarkKind, string> = {
   event: LEAF,
 };
 
-const EVENT_ICON: Record<string, IconName> = { flow: 'flower', ants: 'ant', moths: 'moth', swarm: 'dragonfly' };
+const EVENT_ICON: Record<string, IconName> = {
+  flow: 'flower',
+  ants: 'ant',
+  moths: 'moth',
+  swarm: 'dragonfly',
+  robbers: 'sting',
+};
 export const eventIcon = (event: string): IconName => EVENT_ICON[event] ?? 'star';
 
 interface SignalLook {

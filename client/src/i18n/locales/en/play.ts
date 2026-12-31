@@ -16,6 +16,10 @@ export const play = {
   downNote: 'A bee can save you by feeding you or carrying you home.',
   heldByHornet: 'A hornet has you',
   caughtInWeb: 'Caught in a web',
+  wrestling: 'Wrestling',
+  wrestlingAhead: 'You are on top',
+  wrestlingBehind: 'It is on top of you',
+  pinned: 'You found the gap!',
   heatBall: 'Heat ball',
   heatBallBees: {
     one: '{n} bee · 8 are needed',
@@ -34,8 +38,8 @@ export const play = {
   eventWonOthers: 'Join in next time',
   eventLate: 'The event is over, the goal was missed',
   eventHoneyLost: {
-    one: 'The ants stole {n} level of honey',
-    other: 'The ants stole {n} levels of honey',
+    one: 'The raiders got away with {n} level of honey',
+    other: 'The raiders got away with {n} levels of honey',
   },
   chooseTask: 'Your next task',
   chooseTaskCurrent: 'Current',
@@ -54,6 +58,7 @@ export const notices = {
   done: 'Done',
   alarm: 'Alarm! The hive is under attack',
   hunted: 'A hornet is after you! Flee to the hive or to other bees',
+  robberAttacks: 'A robber bee attacks you! Sting it from behind',
   helpComing: 'Help is on the way: {n}',
   helpAlone: 'No bees nearby. Only players heard your call',
   frogWatching: 'A frog is watching you. Speed up!',
@@ -102,6 +107,7 @@ export const tips = {
   tiredHornet:
     'Low energy. Drink larval secretion in the nest, or sap on a tree. If those are far, land and hold {use} to rest',
   attack: 'Look at the enemy and hold {attack}. Your bee gives chase and strikes once in reach',
+  behind: 'That one went between the plates. Stings from behind hurt far more than those from the front',
   skip: 'Stuck? {skip} brings you another task',
   skipTouch: 'Stuck? Tap the arrow on the task card for another one',
   walk: 'Walk to the blinking cell and hold {use}. Every job needs its own press',

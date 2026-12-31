@@ -64,6 +64,7 @@ export class KeyHints {
   }
 
   private collect(self: SelfState, isInside: boolean, hasPrompt: boolean): KeyHint[] {
+    if (self.mode === Mode.grapple) return [];
     if (self.mode === Mode.cling) {
       return [
         ['warm', t('actions.shiverBall')],
@@ -89,6 +90,7 @@ export class KeyHints {
     const isNear = !!foe && foe.distance < ENEMY_DISTANCE;
     if (isNear) hints.push(['attack', t('actions.attack')]);
     if (isNear && foe.kind === 'hornet') hints.push(['guard', t('actions.cling')]);
+    if (isNear && foe.kind === 'robber') hints.push(['guard', t('actions.clasp')]);
     if (isNear && !foe.isHarmless && hasFlag(self, Flag.dash)) hints.push(['dash', t('controls.dash')]);
     if (hasFlag(self, Flag.holding)) hints.push(['guard', t('actions.drop')]);
     else if (!isNear && this.isWoundedNear(self)) hints.push(['guard', t('actions.carry')]);

@@ -117,6 +117,7 @@ export class TouchPad {
     const { input } = this;
     const style = `--x:${x * COLUMN_WIDTH}px;--y:${y * ROW_HEIGHT}px;--s:calc(${BUTTON_SIZE}px*var(--pk,1))`;
     const button = this.createButton('tb big', icon, style, label);
+    button.dataset.name = name;
     const press = () => {
       if (name === 'sprint') {
         input.touchButtons ^= bit;
@@ -186,7 +187,8 @@ export class TouchPad {
     aim = false,
     cool = 0,
   ) {
-    const canAct = self.hp > 0 && self.mode !== Mode.held && self.mode !== Mode.dead;
+    const isWrestling = self.mode === Mode.grapple;
+    const canAct = self.hp > 0 && self.mode !== Mode.held && self.mode !== Mode.dead && !isWrestling;
     const isFlying = self.mode === Mode.fly;
     const isHornet = self.kind === Kind.hornet;
     const canDance = canAct && !isHornet && (self.mode === Mode.dance || hasFlag(self, Flag.danceReady));
@@ -200,7 +202,7 @@ export class TouchPad {
       'guard',
       canAct && (foe || hurt || isHornet || hasFlag(self, Flag.holding) || hasFlag(self, Flag.guard)),
     );
-    this.setVisible('dash', canAct && (hasFlag(self, Flag.dash) || cool > 0));
+    this.setVisible('dash', (canAct || isWrestling) && (hasFlag(self, Flag.dash) || cool > 0));
     this.setVisible('dance', canDance);
     this.setVisible('warm', canAct && !canDance && !isFlying && canWarm);
 

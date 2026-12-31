@@ -40,6 +40,8 @@ interface DevCommand {
   duty?: unknown;
   /** adds a hornet at a distance from the player, which stands still or hunts the player */
   hornet?: Offset;
+  /** the same with a robber bee */
+  robber?: Offset;
   still?: unknown;
   chase?: number;
   /** starts spraying the garden */
@@ -69,7 +71,8 @@ export function runDevCommand(game: Game, entity: Entity, message: ClientMessage
   if (command.beast) addAnimal(game, entity, command);
   if (typeof command.duty === 'string') force(game, entity, command.duty);
   else if (command.duty) nextDuty(game, entity);
-  if (command.hornet) addHornet(game, entity, command.hornet, command);
+  if (command.hornet) addOpponent(game.spawnBot(Kind.hornet), entity, command.hornet, command);
+  if (command.robber) addOpponent(game.robbers.send(), entity, command.robber, command);
   if (command.spray) startSpraying(game);
 }
 
@@ -88,17 +91,16 @@ function addAnimal(game: Game, entity: Entity, { beast: kind, zone, at, ref }: D
   animal.seat = ref ?? animal.seat;
 }
 
-function addHornet(game: Game, entity: Entity, [x, y, z]: Offset, { still, chase }: DevCommand) {
-  const hornet = game.spawnBot(Kind.hornet);
-  Object.assign(hornet.body, {
+function addOpponent(opponent: Entity, entity: Entity, [x, y, z]: Offset, { still, chase }: DevCommand) {
+  Object.assign(opponent.body, {
     x: entity.body.x + x,
     y: entity.body.y + y,
     z: entity.body.z + z,
     mode: Mode.fly,
     air: 1,
   });
-  if (still) hornet.bot!.role = 'idle';
-  if (chase) hornet.bot!.hunt(entity, Number(chase));
+  if (still) opponent.bot!.role = 'idle';
+  if (chase) opponent.bot!.hunt(entity, Number(chase));
 }
 
 function startSpraying(game: Game) {

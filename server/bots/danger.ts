@@ -1,9 +1,11 @@
-// How bees react to hornets: answering an alarm, joining the ball of bees around the hornet, or fleeing into the hive.
+// How bees react to hornets and robbers: answering an alarm, joining the ball of bees around the hornet, stopping a robber
+// at the entrance, or fleeing into the hive.
 import { Mode } from '../../shared/actions.ts';
 import { BALL, Button } from '../../shared/constants.ts';
 import { HIVE, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Brain } from './brain.ts';
+import { countDuelists, startDuel } from './duel.ts';
 
 /** From how far away an alarm is answered (cm). */
 const ALARM_RADIUS = 130;
@@ -12,12 +14,20 @@ const GUARD_ALARM_RADIUS = 420;
 const PURSUIT_RADIUS = 620;
 /** Distance at which a bee can grab hold of the hornet (cm). */
 const CLING_DISTANCE = 3.4;
+/** From how far away a guard and any other bee notice a robber (cm), and how many fight the same one. */
+const GUARD_SIGHT = 85;
+const BEE_SIGHT = 15;
+const MAX_DEFENDERS = 2;
+const DUEL_SECONDS = 14;
+/** Robbers are only followed this far from the entrance (cm). */
+const ROBBER_PURSUIT_RADIUS = 170;
 
 /** Looks for an alarm or a hornet nearby and switches to defending or fleeing. */
 export function noticeDanger(brain: Brain) {
   const { game, entity: bee } = brain;
   const { x, y, z } = bee.body;
   const isGuard = brain.role === 'guard';
+  if (stopRobber(brain, isGuard ? GUARD_SIGHT : BEE_SIGHT)) return;
   const alarm = game.combat.nearestAlarm(x, y, z, isGuard ? GUARD_ALARM_RADIUS : ALARM_RADIUS);
   // about half of the other bees answer; which ones changes with every alarm
   const isVolunteer = alarm !== null && (bee.id * 7 + Math.floor(alarm.t)) % 10 < 5 && bee.energy > 40;
@@ -35,6 +45,35 @@ export function noticeDanger(brain: Brain) {
       brain.timer = 6;
     }
   }
+}
+
+/** Turns to a robber in sight that has not enough opponents yet. */
+function stopRobber(brain: Brain, sight: number): boolean {
+  const { game, entity: bee } = brain;
+  if (bee.hp < 45 || bee.energy < 30) return false;
+  for (const robber of game.entities) {
+    if (!robber.isRival || !canStop(brain, robber) || robber.distanceSquaredTo(bee.body) > sight * sight) continue;
+    if (countDuelists(game, robber) >= MAX_DEFENDERS) continue;
+    startDuel(brain, robber, DUEL_SECONDS);
+    return true;
+  }
+  return false;
+}
+
+const canStop = ({ game }: Brain, robber: Entity) =>
+  !robber.gone &&
+  robber.isOnFeet &&
+  robber.distanceSquaredTo({ x: HIVE.x, y: game.world.hiveY, z: HIVE.z + 60 }) < ROBBER_PURSUIT_RADIUS ** 2;
+
+export function fightRobber(brain: Brain, dt: number) {
+  const { entity: bee, opponent: robber } = brain;
+  if (robber && canStop(brain, robber) && brain.timer > 0 && bee.hp > 20) {
+    brain.duel.step(robber, dt);
+    return;
+  }
+  brain.state = 'start';
+  brain.opponent = null;
+  brain.timer = 0;
 }
 
 function nearestHornet(brain: Brain, x: number, y: number, z: number, radius: number): Entity | null {

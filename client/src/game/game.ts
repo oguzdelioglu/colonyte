@@ -30,6 +30,7 @@ import { Predictor } from './predict.ts';
 import { Signs } from './signs.ts';
 import { Threats } from './threat.ts';
 import { WayArrows } from './way-arrows.ts';
+import { Wrestle } from './wrestle.ts';
 
 /** Work that is done at a cell of the comb: the chosen cell glows. */
 const CELL_HINTS = new Set<number>([
@@ -77,7 +78,8 @@ export class GameClient {
   effects: Effects;
   readonly others: Others;
   readonly impacts: Impacts;
-  private readonly own: OwnBody;
+  readonly own: OwnBody;
+  readonly wrestle = new Wrestle();
   private readonly signs: Signs;
   /** Visibility of the arrows to the goal. */
   readonly wayArrows = new WayArrows();
@@ -205,6 +207,10 @@ export class GameClient {
     const { net, impacts, cam } = this;
     net.listen('hurt', (report) => impacts.receive(report));
     net.listen('hit', (report) => impacts.deal(report));
+    net.listen('grapple', ({ id }) => {
+      this.wrestle.opponentId = id;
+      impacts.shake(0.6);
+    });
     net.listen('grabbed', () => {
       impacts.shake(1.2);
       if (this.shakeOn) cam.punch(0, -2.2, 1.6);
@@ -392,9 +398,11 @@ export class GameClient {
       const up = (input.buttons & Button.up ? 1 : 0) - (input.buttons & Button.down ? 1 : 0);
       wishFrom(body, input.forward, input.right, up, input.yaw, input.pitch, wish);
       const btn = assist.steer(wish, input.buttons, body, dt);
+      if (net.self) this.own.watchAttack((btn & Button.attack) !== 0, net.self, body);
       return { wx: wish[0]!, wy: wish[1]!, wz: wish[2]!, yaw: input.yaw, pitch: input.pitch, btn };
     };
     predictor.update(dt, readInput, (step: NetInput) => net.input(step));
+    this.wrestle.smooth(predictor.view, dt);
   }
 
   private measureMotion({ x, y, z }: Body, dt: number) {

@@ -47,6 +47,7 @@ const STREAK_BONUS = 0.1;
 const LEVEL_BONUS = 0.1;
 const GUARD_PROTECTION = 0.4;
 const COUNTER_DAMAGE = 1.6;
+const STING_FROM_BEHIND = 1.5;
 const COUNTER_SECONDS = 2.4;
 /** Skill needed for each level of a job. */
 const LEVEL_SKILL = [1, 2, 3, 4, 5].map((level) => 12 * level * level);
@@ -266,8 +267,11 @@ function dangers(text: Text): Chapter {
             g('combat.attack'),
             g('combat.dodge'),
             g('combat.guard', { share: percent(GUARD_PROTECTION) }),
+            g('combat.behind', { factor: number(STING_FROM_BEHIND, 1) }),
             g('combat.breakFree'),
           ) +
+          heading('duel', g('duel.title')) +
+          list(g('duel.circle'), g('duel.clasp'), g('duel.venom')) +
           heading('ball', t('play.heatBall')) +
           paragraphs(g('combat.ball', { degrees: BALL.lethal })),
       },

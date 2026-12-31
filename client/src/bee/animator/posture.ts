@@ -30,6 +30,10 @@ export class Posture {
   raiseFront = 0;
   /** wild kicking */
   flail = 0;
+  /** legs wrapped around an opponent */
+  clasp = 0;
+  /** how fast the springs follow, 0..1 */
+  urgency = 0;
 
   constructor(target: Float32Array) {
     this.target = target;
@@ -49,6 +53,8 @@ export class Posture {
     this.curl = 0;
     this.raiseFront = 0;
     this.flail = 0;
+    this.clasp = 0;
+    this.urgency = 0;
   }
 }
 
@@ -60,6 +66,7 @@ export function applyMode(p: Posture, m: Moment) {
   else if (m.input.mode === Mode.down) down(p, m);
   else if (m.input.mode === Mode.dead) dead(p);
   else if (m.input.mode === Mode.cling) cling(p);
+  else if (m.input.mode === Mode.grapple) wrestle(p, m);
   if (m.flying || m.walking) applyWounds(p, m);
 }
 
@@ -152,6 +159,54 @@ function cling(p: Posture) {
   p.shake = 0.012;
   p.pump = 1.4;
   p.pumpHz = 7;
+}
+
+/**
+ * Wrestling: the legs hold the opponent, the jaws look for a leg or a wing, the wings whirr in bursts, and the abdomen
+ * bends under again and again to find a gap between the plates.
+ */
+function wrestle(p: Posture, { time }: Moment) {
+  const t = p.target;
+  const thrust = smooth(0.25, 0.75, Math.sin(time * 6.3) + 0.35 * wobble(time * 2.1, 6));
+  const effort = 0.5 + 0.5 * wobble(time * 1.6, 2);
+  t[Ch.pitch] = 0.1 * wobble(time * 2.4, 1) - 0.14 * thrust;
+  t[Ch.roll] = 0.16 * wobble(time * 2.8, 4);
+  t[Ch.yaw] = 0.2 * wobble(time * 2.2, 7);
+  t[Ch.abdP] = -0.12 - 0.26 * thrust;
+  t[Ch.abdC] = -0.13 - 0.22 * thrust;
+  t[Ch.abdX] = 1.5 * thrust;
+  t[Ch.sting] = 0.75 * thrust;
+  t[Ch.headP] = 0.24 + 0.2 * wobble(time * 3.1, 3);
+  t[Ch.headY] = 0.3 * wobble(time * 2.7, 5);
+  t[Ch.mand] = 0.55 + 0.55 * Math.sin(time * 17);
+  t[Ch.antE] = 0.9;
+  t[Ch.antS] = -0.1;
+  t[Ch.fold] = 0.5 + 0.3 * effort;
+  p.clasp = 1;
+  p.urgency = 0.6;
+  p.buzz = 0.45 + 0.55 * effort;
+  p.shake = 0.012;
+  p.pump = 1.6;
+  p.pumpHz = 6;
+  p.antennaActivity = 0.3;
+}
+
+/** A blow makes the body flinch: it curls up, draws the legs in and drops for a wing beat. hurt: 1 at the blow, fades. */
+export function flinch(p: Posture, { input, flying, time }: Moment) {
+  const share = smooth(0.08, 0.7, input.hurt);
+  if (share <= 0) return;
+  const t = p.target;
+  t[Ch.headP]! += 0.34 * share;
+  t[Ch.abdC]! -= 0.13 * share;
+  t[Ch.abdP]! -= 0.12 * share;
+  t[Ch.antE]! += 0.6 * share;
+  t[Ch.roll]! += 0.3 * share * wobble(time * 6, 9);
+  t[Ch.yaw]! += 0.25 * share * wobble(time * 5, 11);
+  if (flying) {
+    t[Ch.amp]! *= 1 - 0.38 * share;
+    t[Ch.tuck]! += (1 - t[Ch.tuck]!) * share;
+  } else t[Ch.lift]! -= 0.12 * share;
+  p.urgency = Math.max(p.urgency, share);
 }
 
 /** Severely wounded: head and antennae sink, the abdomen hangs, the breath is fast; in flight the animal reels. */

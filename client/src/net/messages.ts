@@ -147,7 +147,8 @@ export interface HurtReport {
   id: number;
 }
 
-/** A blow of the player has landed: target, damage, health left in percent, 1 when it was the last or a critical one. */
+/** A blow of the player has landed: target, damage, health left in percent, 1 when it was the last or a critical one, or went in
+ * between the plates. */
 export interface HitReport {
   id: number;
   d: number;
@@ -155,6 +156,7 @@ export interface HitReport {
   end?: number;
   k?: number;
   crit?: number;
+  soft?: number;
 }
 
 /** An event of the whole meadow. */
@@ -237,6 +239,9 @@ export interface ServerMessages {
   hit: HitReport;
   slain: { k: number; xp: number; own: number };
   grabbed: object;
+  /** The player wrestles with the bee `id`, and has won. */
+  grapple: { id: number };
+  pinned: object;
   cling: { n: number };
   /** A hornet has shaken off `n` bees. */
   shaken: { n: number };

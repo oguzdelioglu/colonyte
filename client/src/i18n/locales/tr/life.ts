@@ -36,6 +36,7 @@ export const jobs: Messages['jobs'] = {
 export const causes: Messages['causes'] = {
   hornet: 'Eşek arısına yenildi',
   sting: 'Arı iğneleriyle öldü',
+  robber: 'Yağmacı arılara yenildi',
   ball: 'Isı topunda kavruldu',
   spider: 'Ağ örümceğine yenildi',
   frog: 'Kurbağaya yakalandı',

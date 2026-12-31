@@ -251,6 +251,10 @@ export const tasks = {
       title: 'Dragonfly swarm',
       text: 'Dragonflies hunt over the {place}. Strike or dodge them.',
     },
+    robbers: {
+      title: 'Robber bees',
+      text: 'Bees of another colony want the honey. Stop them at the entrance.',
+    },
   },
 };
 

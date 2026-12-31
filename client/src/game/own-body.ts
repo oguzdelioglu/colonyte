@@ -1,14 +1,15 @@
 // The body of the player: animation input, wounds, and effects of landing, healing and bleeding.
 
-import { Mode } from '../../../shared/actions.ts';
-import { MOVE } from '../../../shared/constants.ts';
+import { Act, Mode } from '../../../shared/actions.ts';
+import { Kind, MOVE } from '../../../shared/constants.ts';
 import type { Body } from '../../../shared/move.ts';
-import type { SelfState } from '../../../shared/protocol.ts';
+import { Flag, type SelfState } from '../../../shared/protocol.ts';
 import { Surface } from '../../../shared/world.ts';
 import type { AnimInput } from '../bee/animator.ts';
 import type { Actor } from '../bee/crew.ts';
 import { clamp, damp, type V3, wrapPi } from '../engine/math.ts';
 import type { GameClient } from './game.ts';
+import { dartAt, isAttack } from './lunge.ts';
 import { FlowerSway, modelOf, pollenColorOf, relativeSize, setPose, setTimeToLanding } from './pose.ts';
 
 /** Normal temperature of the thorax and the range until it glows, in °C. */
@@ -21,13 +22,24 @@ const BLEEDING_HEALTH = 36;
 /** Regained health for one burst of the healing effect. */
 const HEALING_PER_BURST = 5;
 const UNKNOWN_MODE = -1;
+/** An attack that the server has not confirmed after this long is taken back. */
+const CONFIRMATION_SECONDS = 0.25;
+const DART_RANGE = 5;
+/** Seconds between two attacks, as on the server. */
+const pauseAfter = (kind: number) => (kind === Kind.hornet ? 0.75 : 1.05);
 
 export class OwnBody {
   private readonly game: GameClient;
   private actor: Actor | null = null;
   private kind = -1;
-  private act = 0;
+  /** The action that is shown: an attack begins before the server confirms it. */
+  act = 0;
   private actSeconds = 0;
+  /** Seconds in which the server still has to confirm an attack. */
+  private unconfirmed = 0;
+  /** Seconds until the next attack can begin. */
+  private attackPause = 0;
+  private wasAttackHeld = false;
   private readonly sway = new FlowerSway();
   /** State in the last frame, with the normal of the last surface. */
   private readonly last = { hp: 100, mode: UNKNOWN_MODE, swim: 0, nx: 0, ny: 1, nz: 0 };
@@ -45,13 +57,33 @@ export class OwnBody {
 
   /** The action of a new snapshot. */
   follow(self: SelfState) {
-    if (self.act === this.act) return;
+    if (self.act === this.act) {
+      this.unconfirmed = 0;
+      return;
+    }
+    if (this.unconfirmed > 0) return;
     this.act = self.act;
+    if (isAttack(self.act)) this.attackPause = Math.max(this.attackPause, pauseAfter(self.kind) - self.actAge);
     this.actSeconds = self.actAge;
   }
 
   passTime(dt: number) {
     this.actSeconds += dt;
+    this.unconfirmed = Math.max(0, this.unconfirmed - dt);
+    this.attackPause = Math.max(0, this.attackPause - dt);
+  }
+
+  /** The attack key shows its effect at once, without the way to the server and back. */
+  watchAttack(isHeld: boolean, self: SelfState, body: Body) {
+    const isPressed = isHeld && !this.wasAttackHeld;
+    this.wasAttackHeld = isHeld;
+    const canAttack =
+      self.hp > 0 && (body.mode === Mode.fly || body.mode === Mode.walk) && !(self.flags & Flag.holding);
+    if (!isPressed || !canAttack || this.attackPause > 0) return;
+    this.act = self.kind === Kind.hornet ? Act.bite : Act.sting;
+    this.actSeconds = 0;
+    this.attackPause = pauseAfter(self.kind);
+    this.unconfirmed = CONFIRMATION_SECONDS + this.game.net.rtt / 1000;
   }
 
   /** motion: measured speed of the drawn body, which a dance needs. */
@@ -61,7 +93,7 @@ export class OwnBody {
     const actor = this.actorFor(self);
     const { input } = actor;
     setPose(input, body, body.mode === Mode.dance ? motion : undefined);
-    input.act = self.act;
+    input.act = this.act;
     input.actT = this.actSeconds;
     this.setCondition(input, self, dt);
     input.inside = inside > 0.5 ? 1 : 0;
@@ -69,6 +101,8 @@ export class OwnBody {
     this.setGaze(input);
     const flower = body.mode === Mode.walk && body.tag === Surface.flower ? body.ref : -1;
     this.sway.apply(input, game.scene, game.time, flower, dt);
+    const { foe } = this.game.assist;
+    if (foe && isAttack(this.act) && foe.distance < DART_RANGE) dartAt(input, foe, relativeSize(body.kind));
     this.showWounds(input, self.hp, dt);
     this.showChanges(body, self.hp, inside);
     this.bleed(body, self.hp, dt);

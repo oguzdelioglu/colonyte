@@ -1,12 +1,13 @@
 // How each action changes the posture. Actions without an entry keep the posture of the movement mode.
 import { Act } from '../../../../shared/actions.ts';
-import { clamp, lerp, smooth } from '../../engine/math.ts';
+import { STRIKE } from '../../../../shared/constants.ts';
+import { lerp, smooth } from '../../engine/math.ts';
 import { Ch } from './channels.ts';
 import type { Moment } from './moment.ts';
 import type { Posture } from './posture.ts';
 
 type ActionPosture = (p: Posture, m: Moment) => void;
-const { sin, max, PI } = Math;
+const { sin, max } = Math;
 
 const drink: ActionPosture = (p, { time }) => {
   const t = p.target;
@@ -52,24 +53,49 @@ const groom: ActionPosture = (p) => {
   p.antennaActivity = 0.2;
 };
 
-const sting: ActionPosture = (p, { input: { actT } }) => {
+/**
+ * The sting: the body draws back with a stretched abdomen, then rears up and drives the bent abdomen forward between its
+ * own legs. While the sting is in, the abdomen pumps venom. Then it tears itself loose.
+ */
+const sting: ActionPosture = (p, { input: { actT }, time, flying }) => {
   const t = p.target;
-  const bent = smooth(0, 0.12, actT) * smooth(0.62, 0.36, actT);
-  t[Ch.abdC] = -0.4 * bent;
-  t[Ch.abdP] = -0.42 * bent;
-  t[Ch.pitch] = lerp(t[Ch.pitch]!, -0.62, bent);
-  t[Ch.sting] = smooth(0.1, 0.2, actT) * smooth(0.5, 0.32, actT);
+  const { sting: touch } = STRIKE;
+  const drawnBack = 1 - smooth(touch * 0.25, touch * 0.55, actT);
+  const bent = smooth(touch * 0.25, touch * 0.6, actT) * smooth(0.6, 0.4, actT);
+  const isIn = smooth(touch * 0.7, touch, actT) * smooth(0.42, 0.34, actT);
+  const pumping = isIn * sin(time * 82);
+  t[Ch.abdP] = 0.24 * drawnBack - (0.5 + 0.05 * pumping) * bent;
+  t[Ch.abdC] = 0.05 * drawnBack - (0.41 + 0.03 * pumping) * bent;
+  t[Ch.abdX] = 1.6 * drawnBack + (1.2 + pumping) * bent;
+  t[Ch.pitch] = lerp(t[Ch.pitch]! + 0.24 * drawnBack, flying ? -0.72 : -0.5, bent);
+  t[Ch.headP] = 0.22 * drawnBack + 0.3 * bent;
+  t[Ch.sting] = isIn;
   t[Ch.reach] = bent;
-  t[Ch.mand] = bent;
+  t[Ch.tuck] = 0;
+  t[Ch.mand] = 0.35 * drawnBack + bent;
+  t[Ch.antE]! += 0.5 * bent;
+  p.shake = 0.012 * isIn;
+  p.urgency = smooth(0.62, 0.46, actT);
+  if (!flying) p.buzz = 0.9 * bent;
 };
 
-const bite: ActionPosture = (p, { input: { actT } }) => {
+/** The bite: jaws wide open in the dart, a snap that ends exactly at the touch, then the head tears from side to side. */
+const bite: ActionPosture = (p, { input: { actT }, time }) => {
   const t = p.target;
-  const lunge = sin(clamp(actT / 0.34) * PI);
-  t[Ch.mand] = actT < 0.16 ? 1.4 : 0;
-  t[Ch.headP] = -0.2 + 0.5 * lunge;
-  t[Ch.pitch]! += 0.2 * lunge;
-  t[Ch.reach] = lunge;
+  const { bite: touch } = STRIKE;
+  const open = smooth(0, touch * 0.4, actT) * (1 - smooth(touch * 0.55, touch * 0.8, actT));
+  const hold = smooth(touch * 0.7, touch, actT) * smooth(0.34, 0.25, actT);
+  const thrust = smooth(touch * 0.2, touch * 0.9, actT) * smooth(0.34, 0.24, actT);
+  t[Ch.mand] = 1.7 * open + 0.12 * hold;
+  t[Ch.headP] = -0.34 * open + 0.34 * thrust + 0.12 * hold * sin(time * 47);
+  t[Ch.headY] = 0.34 * hold * sin(time * 38);
+  t[Ch.headR] = 0.26 * hold * sin(time * 31 + 1);
+  t[Ch.pitch]! += -0.16 * open + 0.26 * thrust;
+  t[Ch.reach] = smooth(0, touch, actT) * smooth(0.36, 0.26, actT);
+  t[Ch.tuck] = 0;
+  t[Ch.antE]! += 0.7 * thrust;
+  p.shake = 0.008 * hold;
+  p.urgency = smooth(0.36, 0.28, actT);
 };
 
 const waggle: ActionPosture = (p) => {

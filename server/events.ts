@@ -1,14 +1,14 @@
-// World events: every few minutes the whole colony shares a task. A flow of nectar, a raid of ants, a night of moths or a
-// swarm of dragonflies. They start only while players are present. All contributions add up, and everyone who helped is rewarded.
-import { Kind } from '../shared/constants.ts';
+// World events: every few minutes the whole colony shares a task. A flow of nectar, a raid of ants, a night of moths, a
+// swarm of dragonflies or robber bees from another colony. They start only while players are present. All contributions add up, and everyone who helped is rewarded.
+import { Kind, ROBBER } from '../shared/constants.ts';
 import { AREAS, blooms } from '../shared/wild.ts';
 import type { Client } from './client.ts';
 import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
 import { FLOWER_FIELDS, Zone } from './zones.ts';
 
-export type EventKind = 'flow' | 'ants' | 'moths' | 'swarm';
-const EVENT_KINDS: readonly EventKind[] = ['flow', 'ants', 'moths', 'swarm'];
+export type EventKind = 'flow' | 'ants' | 'moths' | 'swarm' | 'robbers';
+const EVENT_KINDS: readonly EventKind[] = ['flow', 'ants', 'moths', 'swarm', 'robbers'];
 
 /** A place: x, y, z and radius. */
 type Place = [number, number, number, number];
@@ -24,11 +24,11 @@ interface CurrentEvent {
   at: Place;
   /** contribution of each player */
   who: Map<Entity, number>;
-  /** honey levels stolen by the ants */
+  /** honey levels stolen by the ants or the robbers */
   lost: number;
 }
 
-const DURATION_SECONDS: Record<EventKind, number> = { flow: 180, ants: 160, moths: 150, swarm: 130 };
+const DURATION_SECONDS: Record<EventKind, number> = { flow: 180, ants: 160, moths: 150, swarm: 130, robbers: 150 };
 /** Range of the pause before the first event and between two events, in seconds. */
 const FIRST_PAUSE = [100, 160] as const;
 const PAUSE = [210, 380] as const;
@@ -39,6 +39,8 @@ const EMPTY_WORLD_SECONDS = 40;
 const MIN_FLOW_BLOOMS = 20;
 /** Chance per second that a missing ant or moth arrives. */
 const REINFORCEMENT_CHANCE = 0.4;
+/** Robbers that are around at the same time. */
+const MAX_ROBBERS = 5;
 const DRAGONFLY_FIELDS: readonly number[] = [Zone.clover, Zone.lavender, Zone.poppy, Zone.daisy];
 const REWARD = { xp: 14, energy: 30, hp: 25 } as const;
 
@@ -51,6 +53,8 @@ function isContribution(event: CurrentEvent, deed: string, target: number): bool
       return deed === 'kill' && target === Kind.ant;
     case 'moths':
       return deed === 'kill' && target === Kind.moth;
+    case 'robbers':
+      return deed === 'kill' && target === ROBBER;
     case 'swarm':
       return target === Kind.dragonfly && deed !== 'sip';
   }
@@ -106,9 +110,14 @@ export class Events {
       this.announce();
     }
   }
-  /** Keeps enough ants or moths around to reach the goal. */
+  /** Keeps enough ants, moths or robbers around to reach the goal. */
   private sendReinforcements(event: CurrentEvent) {
-    const { wild, rng } = this.game;
+    const { wild, rng, robbers } = this.game;
+    if (event.k === 'robbers') {
+      const present = robbers.alive.length;
+      const isMissing = present < MAX_ROBBERS && event.n + present < event.goal;
+      if (isMissing && rng.chance(REINFORCEMENT_CHANCE)) robbers.send();
+    }
     if (event.k === 'ants') {
       const raiders = wild.list.filter(
         (beast) => beast.guest && beast.animal.kind === Kind.ant && beast.animal.alive,
@@ -122,6 +131,7 @@ export class Events {
   }
 
   private isPossible(kind: EventKind): boolean {
+    if (kind === 'robbers') return this.game.robbers.isRobbingWeather;
     const { night, rain, temp, calendar } = this.game.sky;
     const { season } = calendar;
     if (kind === 'moths') return night > 0.6 && season > 0.2 && season < 2.8;
@@ -162,8 +172,11 @@ export class Events {
     return inBloom.length ? rng.pick(inBloom) : null;
   }
   private sendAnimals(event: CurrentEvent, helpers: number) {
-    const { flora, wild } = this.game;
+    const { flora, wild, robbers } = this.game;
     switch (event.k) {
+      case 'robbers':
+        for (let i = robbers.alive.length; i < Math.min(3, event.goal); i++) robbers.send();
+        break;
       case 'flow':
         flora.boost = event.zone;
         wild.spawn(Kind.crab, event.zone, true);
@@ -193,7 +206,7 @@ export class Events {
   }
 
   stolen(levels: number) {
-    if (this.current?.k === 'ants') this.current.lost += levels;
+    if (this.current?.k === 'ants' || this.current?.k === 'robbers') this.current.lost += levels;
   }
   /** Adds a contribution: nectar that was gathered, or an animal that was hit, killed or dodged.
    *  `target` is the zone for 'sip' and the kind of animal otherwise. */
@@ -217,7 +230,8 @@ export class Events {
   }
   /** Animals that came with an event leave, except after a lost night of moths, which stay as well when another event ends. */
   private sendGuestsAway(event: CurrentEvent, isWon: boolean) {
-    const { wild } = this.game;
+    const { wild, robbers } = this.game;
+    if (event.k === 'robbers') robbers.sendAway();
     if (event.k === 'moths' && !isWon) return;
     for (const beast of [...wild.list]) {
       if (!beast.guest) continue;
@@ -276,5 +290,7 @@ function goalFor(kind: EventKind, helpers: number): number {
       return Math.min(16, 4 + 2 * helpers);
     case 'moths':
       return Math.min(10, 3 + helpers);
+    case 'robbers':
+      return Math.min(12, 2 + 2 * helpers);
   }
 }

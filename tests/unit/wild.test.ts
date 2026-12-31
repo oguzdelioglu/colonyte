@@ -8,7 +8,7 @@ import type { Entity } from '../../server/entity.ts';
 import type { Beast } from '../../server/wild.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
-import { Button, DASH, Kind } from '../../shared/constants.ts';
+import { Button, DASH, Kind, ROBBER } from '../../shared/constants.ts';
 import { ringAt } from '../../shared/rings.ts';
 import { AREAS, blooms, dewSpots, GROUNDS, WILD } from '../../shared/wild.ts';
 import { World, ZONE_KEYS } from '../../shared/world.ts';
@@ -164,7 +164,7 @@ test('hunting: a strike back is strong, the killer and everyone who hit it get t
   const helperSkill = helperBee.xp.guard;
   const crabHealth = crab.animal.hp;
   Object.assign(killer.input, { btn: Button.attack, yaw: Math.PI / 4, pitch: -0.6 });
-  advance(game, 0.1, [killer]);
+  advance(game, 0.25, [killer]);
   const damage = crabHealth - crab.animal.hp;
   assert.ok(damage > 28, `${damage.toFixed(0)} damage`);
   assert.equal(killer.lastMessage('hit').crit, 1);
@@ -384,8 +384,14 @@ test('abilities: a new level offers three, the chosen one works, it can be passe
 test('world events: start, advance, reward who helped, end when the time is up', () => {
   const { game, player, entity } = startAdult();
   /** Animals that have to be beaten in an event. Nectar flow has none. */
-  const EVENT_ANIMALS = { flow: null, ants: Kind.ant, moths: Kind.moth, swarm: Kind.dragonfly } as const;
-  for (const event of ['flow', 'ants', 'moths', 'swarm'] as const) {
+  const EVENT_ANIMALS = {
+    flow: null,
+    ants: Kind.ant,
+    moths: Kind.moth,
+    swarm: Kind.dragonfly,
+    robbers: ROBBER,
+  } as const;
+  for (const event of ['flow', 'ants', 'moths', 'swarm', 'robbers'] as const) {
     player.received.length = 0;
     game.events.start(event);
     advance(game, 0.2, [player]);

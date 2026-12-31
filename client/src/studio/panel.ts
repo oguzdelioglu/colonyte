@@ -40,6 +40,7 @@ const MOVEMENTS: Choice[] = [
   movement('Wounded', Mode.down, Act.none, 'none'),
   movement('Dead', Mode.dead, Act.none, 'none'),
   movement('Heat ball', Mode.cling, Act.none, 'none'),
+  movement('Wrestling', Mode.grapple, Act.none, 'none'),
 ];
 
 function modeOf(action: ActName): number {

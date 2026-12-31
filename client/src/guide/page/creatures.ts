@@ -9,6 +9,7 @@ const POND_ZONE = 6;
 const FOREST_ZONE = 7;
 /** Damage and health of the hunters that are not in the table of wild animals. */
 const HORNET = { damage: '34', health: '100' };
+const ROBBER_BEE = { damage: '11–24', health: '60', skill: 8 };
 const FROG_DAMAGE = '72';
 const BIRD_DAMAGE = '78';
 
@@ -40,6 +41,12 @@ export function creatureCards({ g, t, zone, seconds }: Text): string {
       where(g('creatures.hornetWhere')),
       damage(HORNET.damage),
       health(HORNET.health),
+    ]),
+    card('robber', t('creatures.robber'), t('creatures.robberNote'), [
+      where(g('creatures.robberWhere')),
+      damage(ROBBER_BEE.damage),
+      health(ROBBER_BEE.health),
+      skill(ROBBER_BEE.skill),
     ]),
     hunter(Kind.crab, 'creatures.crab', 'creatures.crabNote'),
     hunter(Kind.mantis, 'creatures.mantis', 'creatures.mantisNote'),

@@ -32,7 +32,7 @@ const wish: Wish = { x: 0, y: 0, z: 0, strength: 0 };
 export function stepMove(body: Body, input: MoveInput, env: MoveEnv, dt: number) {
   const { mode } = body;
   // Others move these bodies: whoever holds them, or the cell or hornet they are in or on.
-  if (mode === Mode.held || mode === Mode.cell || mode === Mode.cling) return;
+  if (mode === Mode.held || mode === Mode.cell || mode === Mode.cling || mode === Mode.grapple) return;
   if (mode === Mode.dance) {
     stepDance(body, dt);
     return;

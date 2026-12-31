@@ -13,6 +13,9 @@ const REACH_TIBIA: PerPair = [0.7, 0.25, 0.1];
 const TUCK_FEMUR: PerPair = [0.3, 0.16, 0.1];
 const TUCK_TIBIA: PerPair = [0.85, 0.42, 0.22];
 const TUCK_BASITARSUS: PerPair = [0.5, 0.3, 0.2];
+const CLASP_COXA: PerPair = [-0.35, -0.2, -0.75];
+const CLASP_FEMUR: PerPair = [0.24, 0.24, -0.35];
+const CLASP_BEND: PerPair = [1, 0.9, 0.35];
 const CURL_COXA: PerPair = [0.1, -0.1, -0.5];
 const CURL_FEMUR: PerPair = [0.6, 0.4, -0.2];
 const CURL_TIBIA: PerPair = [1.3, 1.2, 1.5];
@@ -32,6 +35,7 @@ export class LegAngles {
     this.hang(leg, side, time, p.flail, c, trail, drift);
     if (p.rub) this.addRubbing(leg, side, time, p.rub);
     if (p.curl) this.addCurl(leg, side, p.curl);
+    if (p.clasp) this.addClasp(leg, side, time, p.clasp);
     if (p.raiseFront && leg % 3 === 0) this.addThreat(leg, time);
   }
 
@@ -75,6 +79,19 @@ export class LegAngles {
     this.basitarsus += curl * 1.2;
     this.tarsus += curl * 0.9;
     this.coxaSideways += side * 0.35 * curl;
+  }
+
+  /** The legs close around the opponent and shift their grip, one after the other. */
+  private addClasp(leg: number, side: number, time: number, clasp: number) {
+    const pair = leg % 3;
+    const grip = 0.5 + 0.5 * wobble(time * 4.2, leg * 5 + 1);
+    this.coxa += clasp * (CLASP_COXA[pair]! + 0.3 * wobble(time * 3.7, leg * 3));
+    this.coxaSideways += side * clasp * (0.12 - 0.42 * (1 - grip));
+    const bend = clasp * CLASP_BEND[pair]!;
+    this.femur += clasp * CLASP_FEMUR[pair]! * grip;
+    this.tibia += bend * (0.35 + 0.6 * grip);
+    this.basitarsus += bend * 0.55;
+    this.tarsus += bend * 0.6;
   }
 
   private addThreat(leg: number, time: number) {

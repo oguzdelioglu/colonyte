@@ -26,6 +26,8 @@ const SHELTER_CHECK_TICKS = 10;
 const WING_LIFE_SECONDS = 5900;
 /** A flying bee eats from its crop when its energy falls below this value. */
 const CROP_MEAL_BELOW = 30;
+/** Share of the speed that a body full of venom loses. */
+const VENOM_SLOWDOWN = 0.35;
 /** Speeds are rounded to this fraction so that client and server calculate with the same value. */
 const SPEED_STEPS = 160;
 /** With this many bees clinging to it, nobody can fly. */
@@ -232,6 +234,8 @@ function starvationRate(entity: Entity): number {
 
 /** Health gained per second by a bee that is left in peace. */
 function recoveryRate(entity: Entity): number {
+  // nobody looks after a robber in a foreign hive
+  if (entity.isRival) return 0;
   if (activity.isInside && entity.energy > 25) return entity.has('healer') ? 1.6 : 1.1;
   return entity.energy > 60 ? 0.16 : 0;
 }
@@ -291,6 +295,7 @@ function updateFlight(game: Game, entity: Entity) {
     (1 - 0.1 * Math.min(activity.load, 2)) *
     (1 - 0.32 * entity.wear) *
     (1 - 0.3 * entity.wet) *
+    (1 - VENOM_SLOWDOWN * entity.venom) *
     (entity.energy < 8 ? 0.78 : 1) *
     (entity.heat < 20 ? 0.62 : 1) *
     (1 - 0.09 * Math.min(8, entity.clingers.size)) *

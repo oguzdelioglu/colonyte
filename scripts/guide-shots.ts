@@ -50,6 +50,16 @@ function playerView(game: any, _seconds: number, dx: number, dy: number, dz: num
   return [x + dx, y + dy, z + dz, x, y, z, fov];
 }
 
+/** The nearest robber bee, seen from the side and a little from the front. */
+function robberView(game: any, _seconds: number, distance: number) {
+  const robber = game.threats.list.find((threat: any) => threat.kind === 'robber');
+  if (!robber) return [260, 60, -420, 266, 61, -430, 0.6];
+  const { x, y, z } = robber;
+  const { hx, hz } = game.seen(robber.id);
+  const angle = Math.atan2(hx, hz) + 1.1;
+  return [x + Math.sin(angle) * distance, y + 0.6, z + Math.cos(angle) * distance, x, y - 0.1, z, 0.6];
+}
+
 interface LandscapeShot {
   x: number;
   z: number;
@@ -226,6 +236,14 @@ const SHOTS: Shot[] = [
     commands: [{ beast: Kind.grub, at: [0, -15, -9] }],
     view: inPage(creatureView, { kind: Kind.grub, distance: 4.8, height: 2.6 }),
     waitMs: 2600,
+  },
+  {
+    name: 'robber',
+    size: CREATURE_SIZE,
+    position: [260, 60, -420],
+    commands: [{ robber: [6, 1, -10], still: 1 }],
+    view: inPage(robberView, 3.6),
+    waitMs: 900,
   },
   {
     name: 'hornet',

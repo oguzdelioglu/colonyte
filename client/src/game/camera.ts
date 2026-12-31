@@ -27,11 +27,12 @@ export interface Look {
 
 /** Sizes in this file are for a body of this scale and grow with it. */
 const REFERENCE_SCALE = 0.4;
-/** Factor for the distance: the camera opens up while the bee is held, in a ball, dancing or dead. */
+/** Factor for the distance: the camera opens up while the bee is held, wrestles, is in a ball, dancing or dead. */
 const MODE_DISTANCE: Record<number, number> = {
   [Mode.held]: 1.4,
   [Mode.dead]: 1.4,
   [Mode.cling]: 1.45,
+  [Mode.grapple]: 1.25,
   [Mode.dance]: 1.5,
 };
 const MIN_CLEARANCE = 0.25;
@@ -151,7 +152,7 @@ export class ChaseCam {
     shot.inside = inside;
     shot.aspect = aspect;
     shot.tallness = Math.max(0, 1 - aspect);
-    shot.isFlying = mode === Mode.fly || mode === Mode.held || mode === Mode.cling;
+    shot.isFlying = mode === Mode.fly || mode === Mode.held || mode === Mode.cling || mode === Mode.grapple;
     shot.isInCell = mode === Mode.cell;
     shot.isLying = mode === Mode.dead || mode === Mode.down;
     shot.isOnFlower = !shot.isFlying && !shot.isInCell && body.tag === Surface.flower;

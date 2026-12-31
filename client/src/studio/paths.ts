@@ -150,6 +150,8 @@ function actionTime(act: number, t: number): number {
   return act === Act.bite ? t % 0.8 : t;
 }
 
+const isInAir = (mode: number) => mode === Mode.fly || mode === Mode.held || mode === Mode.grapple;
+
 /** Moves a bee to its place at time t. */
 export function moveCell(cell: Cell, settings: Settings, t: number, dt: number) {
   const { input, anim } = cell.a;
@@ -171,7 +173,7 @@ export function moveCell(cell: Cell, settings: Settings, t: number, dt: number) 
 
   const { x: oldX, y: oldY, z: oldZ } = input;
   const place = placeOnPath(cell, view, input, t);
-  if (input.mode === Mode.fly || input.mode === Mode.held) fly(input, place, view === View.gallery);
+  if (isInAir(input.mode)) fly(input, place, view === View.gallery);
   else stand(input, place, hillScale(settings), anim.plan.stand * anim.plan.scale);
   const isSettling = t < SETTLING_SECONDS;
   input.vx = isSettling ? 0 : (input.x - oldX) / dt;

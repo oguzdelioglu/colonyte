@@ -1,10 +1,12 @@
-// Work of the hornets: robbing honey, drinking, and feeding the larvae in the nest.
+// Work of the hornets, and of robber bees: robbing honey, drinking, and feeding the larvae in the nest.
 import { WORK } from '../../shared/rules.ts';
 import type { WorkStep } from './work-step.ts';
 
 const MAX_NEST_SUGAR = 200;
 /** Honey levels taken from a cell at once. */
 const LOOT_LEVELS = 6;
+/** Honey levels that fill the crop of a robber bee. */
+const ROBBER_LOAD = 18;
 
 /** Takes honey from the comb, which alarms the hive. */
 export function lootHoney(step: WorkStep) {
@@ -12,7 +14,11 @@ export function lootHoney(step: WorkStep) {
   const factor = step.advanceUnit(WORK.loot, 'guard');
   if (!factor) return;
   const levels = game.colony.draw(target, LOOT_LEVELS);
-  if (levels > 0) {
+  if (levels > 0 && entity.isRival) {
+    entity.nectar = Math.min(1, entity.nectar + levels / ROBBER_LOAD);
+    game.events.stolen(levels);
+    game.combat.alarm(entity.body.x, entity.body.y, entity.body.z, null);
+  } else if (levels > 0) {
     entity.energy = Math.min(100, entity.energy + levels * 3);
     game.nest.sugar = Math.min(MAX_NEST_SUGAR, game.nest.sugar + levels * 1.5);
     game.gain(entity, 'guard', 4 * factor);

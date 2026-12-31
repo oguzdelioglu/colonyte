@@ -33,10 +33,12 @@ const BALL_DANGEROUS_HEAT = BALL.lethal - 2.5;
 /** Bees this near belong to the same heat ball. */
 const BALL_RADIUS = 5;
 
-function createHeldScreen(onTap: () => void) {
-  const title = createElement('h2', 'sh', {}, t('actions.breakFree'));
+/** A meter that is filled by tapping. `mark`: with a line in the middle, from which the player is winning. */
+function createMashScreen(label: string, onTap: () => void, mark = false) {
+  const title = createElement('h2', 'sh', {}, label);
   const note = createElement('p', 'sh');
   const meter = createElement('div', 'meter', {}, createElement('i'));
+  if (mark) meter.append(createElement('u', '', { style: 'left:50%' }));
   const button = createElement(
     'button',
     'btn',
@@ -48,7 +50,7 @@ function createHeldScreen(onTap: () => void) {
         onTap();
       },
     },
-    t('actions.breakFree'),
+    label,
   );
   return { root: createElement('div', 'mash', {}, title, note, meter, button), title, note, meter, button };
 }
@@ -114,7 +116,8 @@ function createBallScreen() {
 export class StatusScreens {
   private readonly context: HudContext;
   private readonly onHelp: () => void;
-  private held!: ReturnType<typeof createHeldScreen>;
+  private held!: ReturnType<typeof createMashScreen>;
+  private wrestling!: ReturnType<typeof createMashScreen>;
   private down!: ReturnType<typeof createDownScreen>;
   private ball!: ReturnType<typeof createBallScreen>;
 
@@ -124,11 +127,12 @@ export class StatusScreens {
   }
 
   get roots(): HTMLElement[] {
-    return [this.held.root, this.down.root, this.ball.root];
+    return [this.held.root, this.wrestling.root, this.down.root, this.ball.root];
   }
 
   build() {
-    this.held = createHeldScreen(() => this.tapToBreakFree());
+    this.held = createMashScreen(t('actions.breakFree'), () => this.tap(Button.up));
+    this.wrestling = createMashScreen(t('actions.wrestle'), () => this.tap(Button.attack), true);
     this.down = createDownScreen(this.onHelp, () => this.context.session.giveUp());
     this.ball = createBallScreen();
   }
@@ -139,15 +143,16 @@ export class StatusScreens {
 
   update(self: SelfState) {
     this.updateHeld(self);
+    this.updateWrestling(self);
     this.updateDown(self);
     this.updateBall(self);
   }
 
-  private tapToBreakFree() {
+  private tap(button: number) {
     const { input } = this.context.game;
-    input.touchButtons |= Button.up;
+    input.touchButtons |= button;
     setTimeout(() => {
-      input.touchButtons &= ~Button.up;
+      input.touchButtons &= ~button;
     }, TAP_MS);
   }
 
@@ -162,6 +167,23 @@ export class StatusScreens {
     const advice = isTouch ? t('actions.breakFreeTouch') : rich(t('actions.breakFreeKeys'));
     setMarkup(this.held.note, `${cause}. ${advice}`);
     this.held.meter.style.setProperty('--v', self.workProgress.toFixed(3));
+  }
+
+  /** Above the middle of the meter the player has the upper hand. */
+  private updateWrestling(self: SelfState) {
+    const isWrestling = self.mode === Mode.grapple;
+    const { root, button, title, note, meter } = this.wrestling;
+    setVisible(root, isWrestling);
+    if (!isWrestling) return;
+    const isTouch = usesTouch();
+    setVisible(button, isTouch);
+    setVisible(title, !isTouch);
+    const isAhead = self.meter > 0.5;
+    const state = t(isAhead ? 'play.wrestlingAhead' : 'play.wrestlingBehind');
+    const advice = isTouch ? t('actions.breakFreeTouch') : rich(t('actions.wrestleKeys'));
+    setMarkup(note, `${self.meter === 0.5 ? t('play.wrestling') : state}. ${advice}`);
+    root.classList.toggle('losing', !isAhead);
+    meter.style.setProperty('--v', self.meter.toFixed(3));
   }
 
   private updateDown(self: SelfState) {

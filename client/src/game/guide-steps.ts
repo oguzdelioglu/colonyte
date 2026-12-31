@@ -215,7 +215,8 @@ function feedQueen(context: StepContext): Step {
   );
 }
 
-const isWalkingBee = ({ net }: Remote, place: Sample) => net.kind === Kind.bee && place.mode === Mode.walk;
+const isWalkingBee = ({ net }: Remote, place: Sample) =>
+  net.kind === Kind.bee && !(net.flags & EntFlag.rival) && place.mode === Mode.walk;
 
 function askForFood(context: StepContext): Step {
   if (!context.isInside) return goHome(context);

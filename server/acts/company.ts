@@ -63,7 +63,7 @@ export function offerPartnerWork(game: Game, entity: Entity, previous: Choice): 
 
 function isPossiblePartner(entity: Entity, other: Entity): boolean {
   const duty = entity.duty!;
-  if (other === entity || other.kind !== (duty.k === 'queen' ? Kind.queen : Kind.bee)) return false;
+  if (other === entity || !(duty.k === 'queen' ? other.kind === Kind.queen : other.isBee)) return false;
   if (other.body.mode !== Mode.walk || !isOnSameSide(entity, other)) return false;
   if (duty.k === 'queen') return true;
   if (duty.k === 'groom') return !duty.seen?.includes(other.id);
@@ -84,7 +84,8 @@ export function offerSocialWork(game: Game, entity: Entity): boolean {
   let bestScore = 0;
   let bestHint = 0;
   for (const other of game.near(body.x, body.y, body.z, SEARCH_RADIUS)) {
-    if (other === entity || other.isHornet || other.body.mode === Mode.dead || other.kind > Kind.queen) continue;
+    if (other === entity || other.isHornet || other.isRival || other.body.mode === Mode.dead || other.kind > Kind.queen)
+      continue;
     const x = other.body.x - body.x;
     const y = other.body.y - body.y;
     const z = other.body.z - body.z;

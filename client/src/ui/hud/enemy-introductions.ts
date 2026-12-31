@@ -22,6 +22,7 @@ const INTRODUCTIONS: Partial<Record<ThreatKind, Introduction>> = {
   mantis: { name: 'creatures.mantis', note: 'creatures.mantisNote', icon: 'mantis', distance: 60 },
   dragonfly: { name: 'creatures.dragonfly', note: 'creatures.dragonflyNote', icon: 'dragonfly', distance: 150 },
   lizard: { name: 'creatures.lizard', note: 'creatures.lizardNote', icon: 'lizard', distance: 75 },
+  robber: { name: 'creatures.robber', note: 'creatures.robberNote', icon: 'sting', distance: 70 },
   ant: { name: 'creatures.raidingAnt', note: 'creatures.antNote', icon: 'ant', distance: 24 },
 };
 const VISIBLE_SECONDS = 6.5;

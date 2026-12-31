@@ -15,6 +15,7 @@ export const creatures: Messages['creatures'] = {
   moth: 'Mum güvesi',
   ant: 'Karınca',
   grub: 'Tırtıl',
+  robber: 'Yağmacı arı',
   raidingAnt: 'Karınca akıncısı',
   spiderWeb: 'Örümcek ağı',
   hunting: 'Peşinde',
@@ -27,5 +28,7 @@ export const creatures: Messages['creatures'] = {
   mantisNote: 'Önünden geçme, arkasından sok. Kolları kalkınca {dash} ile kaç, sonra karşı vur.',
   dragonflyNote: 'Havada senden hızlıdır, düz kaçılmaz. Üstüne gelirken {dash} ile yana sıyrıl.',
   lizardNote: 'Yere yakın uçanı kapar. Yüksel ya da zıplarken {dash} ile kaç.',
+  robberNote:
+    'Başka bir koloninin arısı, balının peşinde. Arkasına geçip {attack} ile sok ya da {guard} ile kavra ve art arda basıp yen.',
   antNote: 'Kovandan bal çalar. İki iğne yeter, ama kalabalığının ortasına konma.',
 };

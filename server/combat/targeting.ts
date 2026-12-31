@@ -28,7 +28,13 @@ const STINGABLE = new Set<number>([
   Kind.ant,
 ]);
 
-export const isStingable = (other: Entity) => STINGABLE.has(other.kind) && other.isOnFeet;
+const isStingable = (other: Entity) => STINGABLE.has(other.kind) && other.isOnFeet;
+
+/** Bees sting enemies of the colony and robber bees; those only sting the bees of the colony. */
+export const isStingableBy = (attacker: Entity) => (other: Entity) =>
+  other.kind === Kind.bee
+    ? other.isRival !== attacker.isRival && other.isOnFeet && other.body.mode !== Mode.cell
+    : !attacker.isRival && isStingable(other);
 
 /** Hornets attack bees, spiders and every animal of the wild. Frogs and birds are too large for anyone. */
 export const isHornetTarget = (other: Entity) =>
@@ -36,7 +42,7 @@ export const isHornetTarget = (other: Entity) =>
 
 /** An opponent in front of the player whom an attack would reach. A hornet can always bite the bees on its back. */
 export function findOpponent(game: Game, attacker: Entity): Entity | null {
-  if (!attacker.isHornet) return findTarget(game, attacker, 2.9, isStingable);
+  if (!attacker.isHornet) return findTarget(game, attacker, 2.9, isStingableBy(attacker));
   return attacker.clingers.size ? attacker : findTarget(game, attacker, 3, isHornetTarget);
 }
 

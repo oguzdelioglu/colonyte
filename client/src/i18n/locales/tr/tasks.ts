@@ -252,6 +252,10 @@ export const tasks: Messages['tasks'] = {
       title: 'Yusufçuk sürüsü',
       text: '{place} üstünde yusufçuklar avlanıyor. Vur ya da sıyrıl.',
     },
+    robbers: {
+      title: 'Yağmacı arılar',
+      text: 'Başka bir koloninin arıları balın peşinde. Girişte durdurun.',
+    },
   },
 };
 

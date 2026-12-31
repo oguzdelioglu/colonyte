@@ -145,6 +145,7 @@ export class Hud {
       gauges: this.gauges,
       sprayWarning: this.sprayWarning,
       taskCard: this.taskCard,
+      tips: this.tips,
       workPrompt: this.workPrompt,
     });
     game.net.listen('welcome', () => this.reset());

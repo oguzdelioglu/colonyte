@@ -9,6 +9,8 @@ export const Mode = {
   cling: 6,
   /** The velocity fields carry the dance: vx is the angle, vy the elapsed time (s), vz the length of the run (s). */
   dance: 7,
+  /** Wrestling with a bee of another colony: both bodies are moved by the fight. */
+  grapple: 8,
 } as const;
 export type Mode = (typeof Mode)[keyof typeof Mode];
 

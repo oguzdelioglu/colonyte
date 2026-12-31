@@ -1,11 +1,15 @@
 // Fighting: the sting of the bee, the jaws of the hornet, damage and the alarm pheromone.
-// Catching and breaking free is in ./combat/grip.ts, the ball of bees around a hornet in ./combat/ball.ts.
+// An attack begins with the key and touches a moment later, when the animation does. Whoever gets away until then is safe.
+// Catching and breaking free is in ./combat/grip.ts, the ball of bees around a hornet in ./combat/ball.ts, and the wrestling
+// with bees of another colony in ./combat/grapple.ts.
 import { Act, Mode } from '../shared/actions.ts';
-import { BALL, Button, Kind } from '../shared/constants.ts';
+import { BALL, Button, Kind, STRIKE } from '../shared/constants.ts';
 import { WILD } from '../shared/wild.ts';
 import { clingTo, letGo, shakeOff, stayInBall, sufferInBall } from './combat/ball.ts';
+import { canGrapple, type Grapple, startGrapple, stepGrapple, wrestle } from './combat/grapple.ts';
 import { carryPrey, carryWounded, catchBee, dropCarried, liftWounded, struggle } from './combat/grip.ts';
-import { findOpponent, findTarget, isHornetTarget, isStingable } from './combat/targeting.ts';
+import { findOpponent, findTarget, isHornetTarget, isStingableBy } from './combat/targeting.ts';
+import { type Blow, placeOfBlow } from './combat/weak-spot.ts';
 import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
 import { dodged, evading } from './wild.ts';
@@ -20,12 +24,25 @@ interface Alarm {
   t: number;
 }
 
+/** What the players are told about a blow besides its strength. */
+interface BlowNotes {
+  /** counter strike after a dodge */
+  isCritical?: boolean;
+  /** hit between the plates */
+  isSoft?: boolean;
+}
+
 const STING_REACH = 2.9;
 const BITE_REACH = 3;
 /** Reach within which a bee can hold on to a hornet (cm). */
 const CLING_REACH = 3.2;
+/** An opponent that was in reach when the attack began may be this much further away when it touches (cm). */
+const FOLLOW_THROUGH = 1.6;
 const STING_DAMAGE = 20;
 const STING_DAMAGE_TO_HORNET = 5.5;
+/** Robber bees sting players less hard, and bots of both colonies fight each other for a while. */
+const ROBBER_STING_DAMAGE = 11;
+const STING_DAMAGE_AMONG_BOTS = 9;
 const RIPOSTE_FACTOR = 1.6;
 /** Ages at which the sting is strongest (bee days). */
 const PRIME_AGE = [15, 24] as const;
@@ -34,6 +51,10 @@ const STING_COOLDOWN = 1.05;
 const MISSED_STING_COOLDOWN = 0.7;
 const BITE_COOLDOWN = 0.75;
 const BITE_COOLDOWN_IN_BALL = 1.5;
+/** Venom of one sting, of one between the plates, and how much the body breaks down per second. */
+const VENOM = 0.3;
+const VENOM_SOFT = 0.5;
+const VENOM_LOSS = 0.09;
 
 /** Shortest time between two alarms, and how long an alarm is worth answering (s). */
 const ALARM_PAUSE_SECONDS = 3;
@@ -42,15 +63,29 @@ const ALARM_RADIUS = 700;
 const MAX_ALARMS = 12;
 
 const roundToTenth = (value: number) => Math.round(value * 10) / 10;
+/** Base damage by who stings whom. */
+function stingDamage(bee: Entity, victim: Entity): number {
+  if (victim.isHornet) return STING_DAMAGE_TO_HORNET;
+  if (bee.bot && victim.bot && (bee.isRival || victim.isRival)) return STING_DAMAGE_AMONG_BOTS;
+  return bee.isRival ? ROBBER_STING_DAMAGE : STING_DAMAGE;
+}
+
 const isGrabbableHornet = (other: Entity) => other.isHornet && other.isOnFeet;
 
 export class Combat {
   game: Game;
   alarms: Alarm[] = [];
+  /** wrestling matches going on */
+  grapples: Grapple[] = [];
   private lastAlarm = -99;
 
   constructor(game: Game) {
     this.game = game;
+  }
+
+  /** Once per tick: the pairs that wrestle move together. */
+  stepPairs(dt: number) {
+    if (this.grapples.length) this.grapples = this.grapples.filter((grapple) => stepGrapple(this.game, grapple, dt));
   }
 
   /** One step of the fight for this insect, right after its input. */
@@ -59,7 +94,12 @@ export class Combat {
     entity.attackCooldown = Math.max(0, entity.attackCooldown - dt);
     entity.stun = Math.max(0, entity.stun - dt);
     entity.alarm = Math.max(0, entity.alarm - dt);
-    entity.venom = Math.max(0, entity.venom - dt * 0.35);
+    entity.venom = Math.max(0, entity.venom - dt * VENOM_LOSS);
+    if (mode === Mode.grapple) {
+      wrestle(this.game, entity);
+      return;
+    }
+    if (entity.strikeIn > 0) this.followThrough(entity, dt);
     if (mode === Mode.held) {
       struggle(this.game, entity, dt);
       if (entity.web >= 0 && entity.client) this.fightFromWeb(entity);
@@ -73,7 +113,7 @@ export class Combat {
     if (entity.isHornet) sufferInBall(this.game, entity, dt);
     if (!entity.isOnFeet || mode === Mode.cell || mode === Mode.dance) return;
     if (entity.isHornet) this.fightAsHornet(entity, dt);
-    else if (entity.isBee) this.fightAsBee(entity, dt);
+    else if (entity.isBee || entity.isRival) this.fightAsBee(entity, dt);
   }
 
   /** For players the attack repeats on its own while the key is held and an opponent is in reach. */
@@ -116,8 +156,14 @@ export class Combat {
     else if (bee.act === Act.guard && !bee.bot) bee.setAct(Act.none);
   }
 
-  /** Holds on to a hornet in reach, otherwise takes up the guard posture. */
+  /** Holds on to a hornet in reach, clasps a robber, or else takes up the guard posture. */
   private guard(bee: Entity, dt: number) {
+    const enemy = findTarget(this.game, bee, CLING_REACH, (other) => canGrapple(this.game, bee, other));
+    if (enemy) {
+      this.grapples.push(startGrapple(this.game, bee, enemy));
+      return;
+    }
+    if (bee.isRival) return;
     const hornet = findTarget(this.game, bee, CLING_REACH, isGrabbableHornet);
     if (hornet && hornet.clingers.size < BALL.max && bee.clingPauseEnds <= this.game.time) {
       this.cling(bee, hornet);
@@ -131,43 +177,92 @@ export class Combat {
 
   // ---- attack ----
   private sting(bee: Entity) {
-    const victim = findTarget(this.game, bee, STING_REACH, isStingable);
-    const isRiposte = bee.riposte > this.game.time;
+    const target = findTarget(this.game, bee, STING_REACH, isStingableBy(bee));
     bee.setAct(Act.sting, 0.62);
-    bee.attackCooldown = victim ? STING_COOLDOWN : MISSED_STING_COOLDOWN;
+    bee.attackCooldown = target ? STING_COOLDOWN : MISSED_STING_COOLDOWN;
     bee.energy = Math.max(0, bee.energy - 0.8);
-    if (!victim) return;
-    const base = victim.isHornet ? STING_DAMAGE_TO_HORNET : STING_DAMAGE;
-    const mastery = 0.9 + 0.12 * bee.level('guard');
-    const talent = bee.has('sting') ? 1.3 : 1;
-    const riposte = isRiposte ? RIPOSTE_FACTOR : 1;
-    const prime = bee.age >= PRIME_AGE[0] && bee.age <= PRIME_AGE[1] ? 1.15 : 1;
-    this.hurt(victim, base * mastery * talent * riposte * prime, bee, 'sting', isRiposte);
-    if (isRiposte) {
-      bee.riposte = -1;
-      this.game.count(bee, 'riposte', 1);
-    }
-    victim.venom = Math.min(1, victim.venom + 0.3);
-    this.game.gain(bee, 'guard', 3);
-    this.game.count(bee, 'sting', 1);
-    if (victim.isHornet) this.alarm(bee.body.x, bee.body.y, bee.body.z, bee);
+    this.launch(bee, target, STRIKE.sting);
   }
 
   private bite(hornet: Entity) {
     hornet.setAct(Act.bite, 0.34);
     hornet.attackCooldown = hornet.clingers.size >= BALL.ground ? BITE_COOLDOWN_IN_BALL : BITE_COOLDOWN;
+    this.launch(hornet, findTarget(this.game, hornet, BITE_REACH, isHornetTarget), STRIKE.bite);
+  }
+
+  private launch(attacker: Entity, target: Entity | null, seconds: number) {
+    attacker.strikeIn = seconds;
+    attacker.strikeTarget = target;
+  }
+
+  /** The attack touches when its time has come, unless the attacker was wounded in the meantime. */
+  private followThrough(attacker: Entity, dt: number) {
+    attacker.strikeIn -= dt;
+    if (!attacker.isOnFeet || attacker.stun > 0) attacker.strikeIn = 0;
+    else if (attacker.strikeIn <= 1e-6) {
+      attacker.strikeIn = 0;
+      if (attacker.isHornet) this.landBite(attacker);
+      else this.landSting(attacker);
+    }
+  }
+
+  /** Whoever is in front now, or the one the attack was aimed at if it has hardly moved away. */
+  private findStruck(attacker: Entity, reach: number, isSuitable: (other: Entity) => boolean): Entity | null {
+    const { strikeTarget: aimedAt } = attacker;
+    attacker.strikeTarget = null;
+    const farthest = reach + FOLLOW_THROUGH;
+    const isStillNear =
+      aimedAt && !aimedAt.gone && isSuitable(aimedAt) && aimedAt.distanceSquaredTo(attacker.body) < farthest * farthest;
+    return isStillNear ? aimedAt : findTarget(this.game, attacker, reach, isSuitable);
+  }
+
+  private landSting(bee: Entity) {
+    const victim = this.findStruck(bee, STING_REACH, isStingableBy(bee));
+    if (!victim) return;
+    if (evading(victim)) {
+      dodged(this.game, victim, bee);
+      return;
+    }
+    const isRiposte = bee.riposte > this.game.time;
+    const { factor, isSoft } = this.placeOfSting(bee, victim);
+    const mastery = 0.9 + 0.12 * bee.level('guard');
+    const talent = bee.has('sting') ? 1.3 : 1;
+    const riposte = isRiposte ? RIPOSTE_FACTOR : 1;
+    const prime = bee.age >= PRIME_AGE[0] && bee.age <= PRIME_AGE[1] ? 1.15 : 1;
+    const damage = stingDamage(bee, victim) * factor * mastery * talent * riposte * prime;
+    this.hurt(victim, damage, bee, bee.isRival ? 'robber' : 'sting', { isCritical: isRiposte, isSoft });
+    if (isRiposte) {
+      bee.riposte = -1;
+      this.game.count(bee, 'riposte', 1);
+    }
+    victim.venom = Math.min(1, victim.venom + (isSoft ? VENOM_SOFT : VENOM));
+    this.game.gain(bee, 'guard', 3);
+    this.game.count(bee, 'sting', 1);
+    if (victim.isHornet || victim.isBee) this.alarm(bee.body.x, bee.body.y, bee.body.z, bee.isBee ? bee : victim);
+  }
+
+  /** In the ball and in a web there is no going around the opponent. */
+  private placeOfSting(bee: Entity, victim: Entity): Blow {
+    const isBound = bee.body.mode === Mode.cling || bee.body.mode === Mode.held;
+    return isBound ? { factor: 1, isSoft: false } : placeOfBlow(bee, victim);
+  }
+
+  private landBite(hornet: Entity) {
     if (hornet.clingers.size) {
       this.biteOutOfBall(hornet);
       return;
     }
-    const victim = findTarget(this.game, hornet, BITE_REACH, isHornetTarget);
+    const victim = this.findStruck(hornet, BITE_REACH, isHornetTarget);
     if (!victim) return;
-    if (victim.isBee && evading(victim)) {
+    if (evading(victim)) {
       dodged(this.game, victim, hornet);
       return;
     }
+    // bots attack from behind most of the time, which would be too much for their victims
+    const { factor, isSoft } = hornet.bot ? { factor: 1, isSoft: false } : placeOfBlow(hornet, victim);
     const guardFactor = victim.act === Act.guard ? 0.6 : 1;
-    this.hurt(victim, 34 * guardFactor * (0.95 + 0.08 * hornet.level('guard')), hornet, 'hornet');
+    const damage = 34 * guardFactor * factor * (0.95 + 0.08 * hornet.level('guard'));
+    this.hurt(victim, damage, hornet, 'hornet', { isSoft });
     victim.body.vx += (victim.body.x - hornet.body.x) * 9;
     victim.body.vz += (victim.body.z - hornet.body.z) * 9;
     this.game.gain(hornet, 'guard', 1.5);
@@ -187,25 +282,25 @@ export class Combat {
   }
 
   /** Every kind of damage goes through here. `cause` names it in the messages to the players. */
-  hurt(victim: Entity, fullDamage: number, by: Entity | null, cause: string, crit = false) {
+  hurt(victim: Entity, fullDamage: number, by: Entity | null, cause: string, notes: BlowNotes = {}) {
     if (!victim.alive) return;
     const damage = victim.has('armor') ? fullDamage * 0.85 : fullDamage;
     const isWildAnimal = victim.kind > Kind.bird;
+    if (by && (isWildAnimal || victim.isRival)) victim.hitters.set(by, this.game.time);
     if (by && isWildAnimal) {
-      victim.hitters.set(by, this.game.time);
       this.game.count(by, `hit:${WILD[victim.kind]!.key}`, 1);
     }
     victim.hp -= damage;
     victim.lastHurt = this.game.time;
     victim.cause = cause;
     victim.lastBy = by;
-    this.reportHit(victim, damage, by, cause, crit);
+    this.reportHit(victim, damage, by, cause, notes);
     if (isWildAnimal) this.game.wild.onHurt(victim, by);
     if (victim.bot) victim.bot.onHurt(by);
     if (victim.hp <= 0) this.game.fall(victim, by);
   }
 
-  private reportHit(victim: Entity, damage: number, by: Entity | null, cause: string, isCritical: boolean) {
+  private reportHit(victim: Entity, damage: number, by: Entity | null, cause: string, notes: BlowNotes) {
     const source = by?.body ?? victim.body;
     victim.client?.event({
       t: 'hurt',
@@ -222,8 +317,9 @@ export class Combat {
       d: Math.round(damage),
       hp: Math.max(0, Math.round((victim.hp / victim.maxHp) * 100)),
       end: victim.hp <= 0 ? 1 : undefined,
-      k: victim.kind || undefined,
-      crit: isCritical ? 1 : undefined,
+      k: victim.foeKind || undefined,
+      crit: notes.isCritical ? 1 : undefined,
+      soft: notes.isSoft ? 1 : undefined,
     });
   }
 

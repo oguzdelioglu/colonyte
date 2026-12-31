@@ -93,7 +93,7 @@ export class Tips {
 
   /** Looks for a tip that fits the situation. The first one that fits wins. */
   update(self: SelfState, isInside: boolean) {
-    if (self.mode === Mode.cell || self.hp <= 0 || self.mode === Mode.held) return;
+    if (self.mode === Mode.cell || self.hp <= 0 || self.mode === Mode.held || self.mode === Mode.grapple) return;
     this.updateForBody(self, isInside);
     if (self.kind === Kind.bee) this.updateForBee(self, isInside);
     else this.updateForHornet(self, isInside);

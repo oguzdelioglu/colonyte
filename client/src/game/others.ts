@@ -15,6 +15,7 @@ import { CRUMB } from '../world/critters.ts';
 import { Kick } from '../world/effects.ts';
 import type { GameClient } from './game.ts';
 import { Tone } from './guide-steps.ts';
+import { dartAt, isAttack } from './lunge.ts';
 import {
   FlowerSway,
   isAnimal,
@@ -23,12 +24,15 @@ import {
   relativeSize,
   setLook,
   setPose,
+  setRobberLook,
   setTimeToLanding,
 } from './pose.ts';
 
 export interface OtherBody {
   readonly id: number;
   readonly kind: number;
+  /** A robber bee of another colony. */
+  isRival: boolean;
   /** Null for animals: the critters animate them. */
   readonly actor: Actor | null;
   /** As drawn in this frame. */
@@ -65,6 +69,14 @@ const CARGO_RANGE = 60;
 /** Distance along the axes, cheaper than the true one. */
 export const axisDistance = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) =>
   Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z);
+
+/** The one that is attacked is not further away than this. */
+const DART_RANGE = 5.5;
+/** Bees of the colony, robbers, hornets and the animals of the meadow fight each other. */
+function sideOf(kind: number, isRival: boolean): number {
+  if (isRival) return -1;
+  return kind === Kind.queen ? Kind.bee : Math.min(kind, Kind.spider);
+}
 
 const hit = new Hit();
 
@@ -117,6 +129,7 @@ export class Others {
     const body: OtherBody = {
       id,
       kind,
+      isRival: false,
       actor,
       state: newMovingSample(),
       sway: new FlowerSway(),
@@ -138,20 +151,23 @@ export class Others {
   // ---- bees, hornets and queens ----
 
   private updateBee(id: number, remote: Remote, time: number, dt: number) {
-    const { crew, world, predictor, impacts, time: gameTime, ground } = this.game;
-    const { kind, act, look, hp } = remote.net;
+    const { crew, world, predictor, impacts, wrestle, time: gameTime, ground } = this.game;
+    const { kind, act, look, hp, flags } = remote.net;
     let body = this.bodies.get(id);
     if (!body || body.kind !== kind) body = this.newBody(id, kind, crew.actor(modelOf(kind), id));
     // the more irregular the snapshots, the longer the delay
     body.delay += (clamp(remote.gap * 1.3 + 0.04, 0.1, 0.4) - body.delay) * damp(1.5, dt);
     if (!sampleAt(remote.samples, time - body.delay, body.state)) return;
     const { state } = body;
+    body.isRival = (flags & EntFlag.rival) !== 0;
+    if (wrestle.isWith(id, predictor.view)) wrestle.placeOpposite(state, predictor.view);
     const actor = body.actor!;
     const { input } = actor;
     setPose(input, state);
     input.act = act;
     input.actT = Math.max(0, time - body.delay - remote.actStartedAt);
     setLook(input, look);
+    if (body.isRival) setRobberLook(input);
     const inside = Math.max(world.inHive(state.x, state.y, state.z), world.inNest(state.x, state.y, state.z));
     input.inside = inside > 0.5 ? 1 : 0;
     const isNear = axisDistance(state, predictor.view) < DETAIL_RANGE;
@@ -159,10 +175,31 @@ export class Others {
     else input.secondsToLanding = NOT_LANDING;
     const flower = isNear && state.mode === Mode.walk ? this.flowerBelow(state) : -1;
     body.sway.apply(input, this.game.scene, gameTime, flower, dt);
+    if (isNear && isAttack(act)) this.dart(body, input);
     this.showBlow(body, hp, isNear, dt);
     this.showWounds(body, hp, input, dt);
     this.setGlow(body, input);
     crew.add(actor, impacts.animationTime(dt, id), gameTime, isNear ? ground : null);
+  }
+
+  /** Shoots toward the nearest one of another side: that is the one it attacks. */
+  private dart(attacker: OtherBody, input: AnimInput) {
+    const { view } = this.game.predictor;
+    let target: { x: number; y: number; z: number } | null = null;
+    let targetKind = 0;
+    let nearest = DART_RANGE * DART_RANGE;
+    const side = sideOf(attacker.kind, attacker.isRival);
+    const consider = (kind: number, isRival: boolean, place: { x: number; y: number; z: number }) => {
+      if (sideOf(kind, isRival) === side) return;
+      const squared = (place.x - input.x) ** 2 + (place.y - input.y) ** 2 + (place.z - input.z) ** 2;
+      if (squared >= nearest) return;
+      nearest = squared;
+      target = place;
+      targetKind = kind;
+    };
+    consider(view.kind, false, view);
+    for (const { kind, isRival, state } of this.bodies.values()) consider(kind, isRival, state);
+    if (target) dartAt(input, target, relativeSize(attacker.kind), relativeSize(targetKind));
   }
 
   private flowerBelow(state: MovingSample) {
@@ -211,7 +248,9 @@ export class Others {
       input.rimK = step.tone === Tone.urgent && kind === Kind.hornet ? 0 : 1;
       return;
     }
-    const enemy = threats.list.find((threat) => threat.id === id && threat.kind === 'hornet');
+    const enemy = threats.list.find(
+      (threat) => threat.id === id && (threat.kind === 'hornet' || threat.kind === 'robber'),
+    );
     if (!enemy) return;
     const strength = enemy.isHunting ? 0.8 + 0.4 * Math.sin(time * 9) : 0.5;
     input.rim = strength * smooth(200, 60, enemy.distance) * (0.3 + 0.7 * smooth(3, 30, enemy.distance));

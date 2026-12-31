@@ -29,7 +29,17 @@ export interface NetEntity {
 }
 
 /** Bits of `NetEnt.flags`. */
-export const EntFlag = { bot: 1, alarm: 2, friend: 4, carrying: 8, king: 16, hungry: 32, cargo: 64 } as const;
+export const EntFlag = {
+  bot: 1,
+  alarm: 2,
+  friend: 4,
+  carrying: 8,
+  king: 16,
+  hungry: 32,
+  cargo: 64,
+  /** a robber bee from another colony */
+  rival: 128,
+} as const;
 
 /** Bits of the byte that says which parts follow. The lowest two bits are the form of the position. */
 const Part = { position: 3, orientation: 4, mode: 8, look: 16, status: 32, fresh: 64 } as const;

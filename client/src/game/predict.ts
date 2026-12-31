@@ -81,7 +81,7 @@ export class Predictor {
   private errorZ = 0;
   private currentInput: NetInput = { seq: 0, wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 };
   /**
-   * While the bee is carried or clings to a hornet only the server knows its place, 15 times a second.
+   * While the bee is carried, clings to a hornet or wrestles, only the server knows its place, 15 times a second.
    * The frames between continue at the last speed, otherwise the camera would shake in steps.
    */
   private drift: Drift | null = null;
@@ -176,7 +176,7 @@ export class Predictor {
   }
 
   private followCarrier(state: SelfState) {
-    if (state.mode !== Mode.held && state.mode !== Mode.cling) {
+    if (state.mode !== Mode.held && state.mode !== Mode.cling && state.mode !== Mode.grapple) {
       this.drift = null;
       return;
     }

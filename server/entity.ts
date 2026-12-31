@@ -1,7 +1,7 @@
 // A single living being on the server: a player, a bot, the queen or a predator.
 
 import { Mode } from '../shared/actions.ts';
-import { DASH, JOB_AGE, type Job, Kind, LIFE_DAYS } from '../shared/constants.ts';
+import { DASH, JOB_AGE, type Job, Kind, LIFE_DAYS, ROBBER } from '../shared/constants.ts';
 import { type Body, newBody } from '../shared/move.ts';
 import {
   EntFlag,
@@ -17,6 +17,7 @@ import { clamp } from '../shared/rng.ts';
 import { WILD } from '../shared/wild.ts';
 import type { Brain } from './bots.ts';
 import type { Client } from './client.ts';
+import type { Grapple } from './combat/grapple.ts';
 import { adopt, type Duty } from './duty.ts';
 import type { Profile } from './persist.ts';
 
@@ -78,6 +79,7 @@ export const MAX_HP: Record<number, number> = {
 
 /** A new player is left alone by bot hornets up to this age, in bee days. */
 const ROOKIE_DAYS = 3;
+const ROBBER_HP = 60;
 const MAX_JOB_LEVEL = 5;
 /** Experience for the first level. Level n needs n² times as much. */
 const FIRST_LEVEL_XP = 12;
@@ -100,6 +102,8 @@ function restoreField<Field extends SavedField>(entity: Entity, saved: SavedLife
 export class Entity {
   id: number;
   kind: number;
+  /** a robber bee from another colony: looks like a bee, but nobody here counts it as one */
+  isRival = false;
   name = '';
   /** seed of the individual looks */
   looksSeed = 0;
@@ -167,6 +171,11 @@ export class Entity {
   downSeconds = 0;
   lastHurt = -99;
   attackCooldown = 0;
+  /** an attack on its way: seconds until it touches, and whom it was aimed at */
+  strikeIn = 0;
+  strikeTarget: Entity | null = null;
+  /** the wrestling match it is in */
+  grapple: Grapple | null = null;
   stun = 0;
   /** temperature in the middle of a heat ball, °C */
   ballTemperature = 33;
@@ -174,10 +183,11 @@ export class Entity {
   ballStingIn = 0;
   ballHeatIn = 0;
   shakeCooldown = 0;
-  /** a bee that was thrown off cannot hold on again before this game time */
+  /** a bee that was thrown off, or has just wrestled, cannot hold on again before this game time */
   clingPauseEnds = 0;
   prey = 0;
   preyId = 0;
+  /** poison of stings in the body, 0..1: it slows down */
   venom = 0;
   lastBy: Entity | null = null;
   /** number of the web that holds it, or -1 */
@@ -286,8 +296,13 @@ export class Entity {
   }
 
   // ---- state ----
+  /** A bee of this colony. */
   get isBee() {
-    return this.kind === Kind.bee;
+    return this.kind === Kind.bee && !this.isRival;
+  }
+  /** What the players are told it is. */
+  get foeKind() {
+    return this.isRival ? ROBBER : this.kind;
   }
   get isHornet() {
     return this.kind === Kind.hornet;
@@ -304,7 +319,7 @@ export class Entity {
     return !!this.owner && this.owner.profile.meta.lives === 0 && this.age < ROOKIE_DAYS && !this.stat.sting;
   }
   get maxHp() {
-    return MAX_HP[this.kind] ?? 100;
+    return this.isRival ? ROBBER_HP : (MAX_HP[this.kind] ?? 100);
   }
   /** Factor on the size of the crop. */
   get cropFactor() {
@@ -452,7 +467,8 @@ export class Entity {
       (this.alarm > 0 ? EntFlag.alarm : 0) |
       (this.holding || this.prey > 0 ? EntFlag.carrying : 0) |
       (this.energy < HUNGRY_ENERGY && this.isBee ? EntFlag.hungry : 0) |
-      (this.cargo > 0 ? EntFlag.cargo : 0);
+      (this.cargo > 0 ? EntFlag.cargo : 0) |
+      (this.isRival ? EntFlag.rival : 0);
   }
   /** In flight only the yaw is sent, on a surface its normal and the direction on it. */
   private refreshOrientation() {

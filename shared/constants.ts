@@ -42,6 +42,8 @@ export const Kind = {
   grub: 12,
 } as const;
 export type Kind = (typeof Kind)[keyof typeof Kind];
+/** Stands for a robber bee wherever a message names the kind of an opponent. Its real kind is that of a bee. */
+export const ROBBER = 20;
 
 export interface MoveSpec {
   /** Flying speeds (cm/s): normal and sprinting. */
@@ -116,6 +118,15 @@ export const MOVE: Record<number, MoveSpec> = {
  * speed: factor on the sprinting speed; safe: how long nothing can hit (s); energy: what it costs.
  */
 export const DASH = { time: 0.26, cool: 2.2, quick: 1.45, speed: 1.75, safe: 0.42, energy: 2.5 } as const;
+
+/** Seconds between the start of an attack and the moment the sting or the jaws touch the opponent. */
+export const STRIKE = { sting: 0.13, bite: 0.1 } as const;
+
+/**
+ * Wrestling between two bees. tap: what one key press wins (the fight ends at 1 or -1); seconds: longest duration;
+ * escape: energy for tearing oneself away; gap: distance of each body from the middle of the pair (cm).
+ */
+export const GRAPPLE = { tap: 0.13, seconds: 7, escape: 6, gap: 0.33 } as const;
 
 // ---- time ----
 /** Real seconds of a day and of a year in the game. */

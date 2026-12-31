@@ -12,7 +12,7 @@ import { Legs } from './animator/legs.ts';
 import { Moment } from './animator/moment.ts';
 import { nextWingPhase, writeParameters } from './animator/parameters.ts';
 import type { BodyPlan } from './animator/plan.ts';
-import { applyMode, Posture } from './animator/posture.ts';
+import { applyMode, flinch, Posture } from './animator/posture.ts';
 import { RootPose } from './animator/root.ts';
 import { type LegRest, legRest } from './ik.ts';
 import { Pose, type Skeleton } from './rig.ts';
@@ -91,7 +91,7 @@ export class Animator {
     moment.update(input, Math.min(dt, MAX_DT), time, this.first);
     this.choosePosture();
     if (this.first) this.channels.snap();
-    else this.channels.follow(moment.dt);
+    else this.channels.follow(moment.dt, posture.urgency);
     this.first = false;
 
     rootPose.update(moment, posture, c, limbs.feet.gait, cx, cy, cz);
@@ -120,6 +120,7 @@ export class Animator {
     const applyAction = ACTION_POSTURES[act];
     if (applyAction) applyAction(posture, moment);
     else this.applyIdle();
+    flinch(posture, moment);
     target[Ch.headY]! += clamp(lookYaw, -0.6, 0.6);
     target[Ch.headP]! -= clamp(lookPitch, -0.5, 0.5) * 0.7;
   }

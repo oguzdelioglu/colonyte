@@ -179,3 +179,7 @@
 .festive .toasts {
   transform: translate(-50%, 196px);
 }
+/* The explanation of an enemy is longer. */
+html:not(.touch) .festive:has(.f-enemy) .toasts {
+  transform: translate(-50%, 258px);
+}

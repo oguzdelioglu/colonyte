@@ -2,7 +2,7 @@
 // The markers, the warning to dodge and the attack aid use this.
 
 import { Mode } from '../../../shared/actions.ts';
-import { Kind } from '../../../shared/constants.ts';
+import { Kind, ROBBER } from '../../../shared/constants.ts';
 import { EntFlag } from '../../../shared/protocol.ts';
 import { WILD, type WildKey } from '../../../shared/wild.ts';
 import type { Web } from '../../../shared/world.ts';
@@ -10,7 +10,7 @@ import type { ServerMessages } from '../net/messages.ts';
 import type { MovingSample, Remote } from '../net/net.ts';
 import type { GameClient } from './game.ts';
 
-export type ThreatKind = 'hornet' | 'spider' | 'frog' | 'bird' | 'web' | 'bee' | 'queen' | WildKey;
+export type ThreatKind = 'hornet' | 'spider' | 'frog' | 'bird' | 'web' | 'bee' | 'robber' | 'queen' | WildKey;
 export interface Threat {
   id: number;
   kind: ThreatKind;
@@ -46,6 +46,7 @@ const SIGHT: Record<ThreatKind, number> = {
   bird: 430,
   web: 75,
   bee: 130,
+  robber: 140,
   queen: 0,
   crab: 26,
   mantis: 120,
@@ -72,10 +73,11 @@ export const KIND_OF: Record<number, ThreatKind> = {
   [Kind.moth]: 'moth',
   [Kind.ant]: 'ant',
   [Kind.grub]: 'grub',
+  [ROBBER]: 'robber',
 };
 const MEEK_KINDS = new Set<ThreatKind>(['moth', 'grub']);
 /** What can get into the hive. */
-const INTRUDERS = new Set<ThreatKind>(['hornet', 'bee', 'moth', 'ant']);
+const INTRUDERS = new Set<ThreatKind>(['hornet', 'bee', 'robber', 'moth', 'ant']);
 
 /** Kinds that a task is looking for. */
 export const QUARRY: Record<string, ThreatKind[]> = {
@@ -184,7 +186,7 @@ export class Threats {
 
   private addAnimal(id: number, { net }: Remote) {
     const { senses } = this;
-    const kind = threatKind(net.kind, senses.isBee);
+    const kind = threatKind(net.kind, senses.isBee, !!(net.flags & EntFlag.rival));
     if (!kind) return;
     if (kind === 'grub' && senses.isBee && !senses.quarry.includes('grub')) return;
     const place = this.game.seen(id);
@@ -277,10 +279,11 @@ export class Threats {
   }
 }
 
-/** Bees fear hornets, hornets hunt bees. The rest of the meadow is a threat to both. */
-function threatKind(entityKind: number, isBee: boolean): ThreatKind | null {
+/** Bees fear hornets and the robbers of another colony, hornets hunt all bees. The rest of the meadow is a threat to both. */
+function threatKind(entityKind: number, isBee: boolean, isRival: boolean): ThreatKind | null {
   if (entityKind === Kind.hornet) return isBee ? 'hornet' : null;
-  if (entityKind === Kind.bee) return isBee ? null : 'bee';
+  if (entityKind === Kind.bee && isBee) return isRival ? 'robber' : null;
+  if (entityKind === Kind.bee) return 'bee';
   return KIND_OF[entityKind] ?? null;
 }
 
@@ -296,6 +299,7 @@ function sightOf(kind: ThreatKind, entityKind: number, senses: Senses): number {
 
 /** From this distance on a threat begins to show at the edge of the screen. */
 function alarmDistance(threat: Threat): number {
+  if (threat.kind === 'robber') return threat.isHunting ? 90 : 40;
   if (threat.isHunting) return 420;
   if (threat.kind === 'hornet') return 130;
   return threat.kind === 'ant' || threat.kind === 'crab' ? 24 : 80;

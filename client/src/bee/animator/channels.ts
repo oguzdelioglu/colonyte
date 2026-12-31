@@ -56,6 +56,19 @@ RATE[Ch.sting] = 40;
 RATE[Ch.amp] = 30;
 RATE[Ch.legF] = 12;
 
+/** Speed of the springs in an attack. Channels without a value keep theirs. */
+const URGENT_RATE = new Float32Array(Ch.count);
+URGENT_RATE[Ch.abdP] = 46;
+URGENT_RATE[Ch.abdC] = 50;
+URGENT_RATE[Ch.pitch] = 34;
+URGENT_RATE[Ch.headP] = 46;
+URGENT_RATE[Ch.headY] = 60;
+URGENT_RATE[Ch.reach] = 40;
+URGENT_RATE[Ch.mand] = 85;
+URGENT_RATE[Ch.sting] = 75;
+URGENT_RATE[Ch.tuck] = 34;
+URGENT_RATE[Ch.antE] = 30;
+
 export class Channels {
   readonly value = new Float32Array(Ch.count);
   readonly target = new Float32Array(Ch.count);
@@ -67,10 +80,11 @@ export class Channels {
     this.velocity.fill(0);
   }
 
-  follow(dt: number) {
+  /** urgency: 0 for calm movement, 1 for an attack, in which body, legs and mouth move as fast as they can. */
+  follow(dt: number, urgency = 0) {
     const { value, target, velocity } = this;
     for (let k = 0; k < Ch.count; k++) {
-      const rate = RATE[k]!;
+      const rate = RATE[k]! + (Math.max(RATE[k]!, URGENT_RATE[k]!) - RATE[k]!) * urgency;
       const distance = value[k]! - target[k]!;
       const decay = Math.exp(-rate * dt);
       const change = (velocity[k]! + rate * distance) * dt;

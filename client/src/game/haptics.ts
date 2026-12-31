@@ -29,6 +29,8 @@ function hurtPattern(damage: number): Pattern {
 const PATTERNS: Record<string, (value: number) => Pattern> = {
   hurt: hurtPattern,
   hit: () => pattern([18], 0.25, 0.7, 70),
+  soften: () => pattern([28], 0.6, 0.5, 100),
+  clasp: () => pattern([30, 30, 50], 0.7, 0.6, 260),
   end: () => pattern([24, 30, 60], 0.9, 0.7, 220),
   grabbed: () => pattern([60, 30, 60, 30, 90], 1, 0.8, 420),
   dodge: () => pattern([14], 0.1, 0.6, 90),

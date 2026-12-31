@@ -78,6 +78,7 @@ const galleryMovements = (): Movement[] => [
   { name: 'Wounded', act: 0, mode: Mode.down, path: 'none' },
   { name: 'Dead', act: 0, mode: Mode.dead, path: 'none' },
   { name: 'Heat ball', act: 0, mode: Mode.cling, path: 'none' },
+  { name: 'Wrestling', act: 0, mode: Mode.grapple, path: 'none' },
 ];
 
 function single(crew: Crew, { sp, act, mode, path }: Settings): Cell[] {

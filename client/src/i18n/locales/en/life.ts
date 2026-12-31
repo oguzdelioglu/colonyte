@@ -37,6 +37,7 @@ export const jobs = {
 export const causes = {
   hornet: 'Fell to a hornet',
   sting: 'Killed by bee stings',
+  robber: 'Killed by robber bees',
   ball: 'Cooked inside a heat ball',
   spider: 'Bitten by a web spider',
   frog: 'Caught by a frog',

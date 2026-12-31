@@ -260,6 +260,7 @@ export const en = {
     birdWhere: 'Above 2.3 metres, by day',
     moth: 'It chews the comb and does not attack. It flees when you come close.',
     mothWhere: 'The hive, mostly at night',
+    robberWhere: 'Hive entrance, most often in late summer',
     grub: 'Prey for hornets. Bees leave it alone.',
     spray: 'Pesticide cloud',
     sprayNote:
@@ -273,8 +274,18 @@ export const en = {
     attack: 'Hold {attack}: your bee steers to the enemy you look at and strikes once in reach.',
     dodge: '{dash} at the right moment: the attack misses and you hit harder for a moment.',
     guard: 'Holding {guard} while walking means standing guard. Bites hurt {share} less.',
+    behind:
+      'Every insect wears plates. A sting from behind goes in between them and does {factor} times the damage; from the front it is parried.',
     breakFree: 'If you are grabbed or caught in a web, tap repeatedly to break free.',
     ball: 'A single bee rarely beats a hornet. Cling to it with {guard}: once eight bees hold on, the ball passes {degrees} °C and the hornet dies. Seven are not enough. Holding {warm} while clinging heats the ball faster. The hornet can shake some of you off, so hold on again.',
+  },
+  duel: {
+    title: 'Bee against bee',
+    circle:
+      'Robber bees circle you and dart in to sting. Keep turning with them, dodge the dart with {dash} and strike back.',
+    clasp:
+      'With {guard} you clasp a robber. You tumble together through the air; tap {attack} to get on top. Whoever wins puts in the deciding sting.',
+    venom: 'Venom slows down whoever was stung. It wears off after a few seconds.',
   },
   death: {
     down: 'At zero health you stay down for {n} seconds. Another bee can revive you in 4 seconds by holding {use}, or carry you home with {guard}.',

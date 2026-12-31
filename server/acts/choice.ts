@@ -1,4 +1,4 @@
-// Chooses the most sensible work at the place where a bee or a hornet stands.
+// Chooses the most sensible work at the place where a bee, a hornet or a robber stands.
 import { Hint, Mode } from '../../shared/actions.ts';
 import { REST } from '../../shared/rules.ts';
 import { nearDew } from '../../shared/wild.ts';
@@ -31,6 +31,7 @@ export function offerWork(game: Game, entity: Entity) {
   if (mode !== Mode.walk) return;
   if (entity.isHornet) offerHornetWork(game, entity);
   else if (entity.isBee) offerBeeWork(game, entity, previous);
+  else if (entity.isRival && entity.body.tag === Surface.comb) offerHoneyToRob(game, entity);
 }
 
 // ---- bees ----

@@ -36,6 +36,7 @@ const EVENT_SECONDS: readonly (readonly [EventName, number])[] = [
   ['ants', 160],
   ['moths', 150],
   ['swarm', 130],
+  ['robbers', 150],
 ];
 const PERK_ICON: Record<Perk, IconName> = {
   wings: 'wing',

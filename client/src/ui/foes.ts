@@ -22,6 +22,7 @@ export const FOE_LOOKS: Record<ThreatKind, FoeLook> = {
   bird: { icon: 'bird', name: 'creatures.bird', height: 5 },
   web: { icon: 'web', name: 'creatures.web', height: 3 },
   bee: { icon: 'sting', name: 'creatures.bee', height: 1.1 },
+  robber: { icon: 'sting', name: 'creatures.robber', height: 1.1 },
   queen: { icon: 'queen', name: 'creatures.queen', height: 1.4 },
   crab: { icon: 'crab', name: 'creatures.crab', height: 1.2 },
   mantis: { icon: 'mantis', name: 'creatures.mantis', height: 3.4 },
@@ -109,12 +110,12 @@ export class FoeMarks {
   }
 
   /** The player hit an enemy. `health` is in percent. */
-  hit(id: number, damage: number, health: number | undefined, isEnd: boolean, isCritical = false) {
+  hit(id: number, damage: number, health: number | undefined, isEnd: boolean, isStrong = false) {
     const target = this.game.seen(id);
     if (health !== undefined) this.lastHit = { id, health: health / 100, at: this.time };
     if (!target) return;
     const endClass = isEnd ? 'kill' : '';
-    this.showNumber(`${damage}`, target.x, target.y + 0.8, target.z, isCritical ? 'crit' : endClass);
+    this.showNumber(`${damage}`, target.x, target.y + 0.8, target.z, isStrong ? 'crit' : endClass);
   }
 
   /** Lets a number fly up from a point in the world. */
@@ -143,6 +144,8 @@ export class FoeMarks {
     const targetId = game.assist.foe?.id;
     const attackerId = game.threats.aim?.id;
     for (const threat of game.threats.list) {
+      // the opponent in a wrestling match fills the middle of the picture anyway
+      if (game.wrestle.isWith(threat.id, game.predictor.view)) continue;
       const isTarget = threat.id === targetId;
       const isAttacking = threat.id === attackerId;
       if (this.isSurplus(threat, isTarget)) continue;

@@ -65,13 +65,15 @@ function attackDistance(isHornet: boolean, foe: Threat): number {
   return foe.kind === 'mantis' || foe.kind === 'lizard' ? 1.7 : 1.25;
 }
 
-/** The guard key attacks as well: a hornet grabs with it, a bee clings to a hornet that is near. */
+/** The guard key attacks as well: a hornet grabs with it, a bee clings to a hornet and clasps a robber that is near. */
 function isAttacking(buttons: number, self: SelfState, foe: Threat): boolean {
   if (buttons & Button.attack) return true;
   if (!(buttons & Button.guard)) return false;
   if (self.kind === Kind.hornet) return !(self.flags & (Flag.holding | Flag.prey));
-  return foe.kind === 'hornet' && foe.distance < 18;
+  return (foe.kind === 'hornet' || foe.kind === 'robber') && foe.distance < 18;
 }
+
+const isTied = (mode: number) => mode === Mode.held || mode === Mode.cell || mode === Mode.grapple;
 
 export class Assist {
   /** Where the bee could land, and the enemy it could lock on to. The markers show both. */
@@ -100,7 +102,7 @@ export class Assist {
       this.busy = '';
       return;
     }
-    this.foe = body.mode === Mode.held || body.mode === Mode.cell ? null : this.findFoe(body);
+    this.foe = isTied(body.mode) ? null : this.findFoe(body);
     if (body.mode !== Mode.fly) {
       this.spot = null;
       return;

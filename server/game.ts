@@ -24,6 +24,7 @@ import { makeLifeCard } from './game/life-card.ts';
 import { handleMessage } from './game/messages.ts';
 import { standOnCell } from './game/placement.ts';
 import { fillPopulation, spawnBot } from './game/population.ts';
+import { Robbers } from './game/robbers.ts';
 import { describeSelf } from './game/self-state.ts';
 import { isUnderTree, temperatureAtHome } from './game/surroundings.ts';
 import { Hazards } from './hazards.ts';
@@ -100,6 +101,7 @@ export class Game {
   store: Store;
   wild: Wild;
   events: Events;
+  robbers: Robbers;
   /** the nest of the hornets */
   nest = { sugar: 60, larvae: 12, fed: 0 };
   minBees: number;
@@ -125,6 +127,7 @@ export class Game {
     this.hazards = new Hazards(this);
     this.wild = new Wild(this, options.wild ?? options.hornets ?? true);
     this.events = new Events(this);
+    this.robbers = new Robbers(this, options.hornets ?? true);
     this.entityStep = new EntityStep(this);
     this.loadWorld();
     this.colony.onEvent = (event) => this.onColonyEvent(event);
@@ -218,10 +221,12 @@ export class Game {
   }
 
   // ---- population ----
-  /** Number of living beings of a kind that meet a condition. */
+  /** Number of living beings of a kind that meet a condition. Robber bees of another colony do not count. */
   countAlive(kind: number, condition: (entity: Entity) => boolean = () => true) {
     let count = 0;
-    for (const entity of this.entities) if (entity.kind === kind && entity.alive && condition(entity)) count++;
+    for (const entity of this.entities) {
+      if (entity.kind === kind && !entity.isRival && entity.alive && condition(entity)) count++;
+    }
     return count;
   }
   get hornetPlayers() {
@@ -319,7 +324,9 @@ export class Game {
     this.flora.step(sky.calendar.season, sky.night, sky.rain);
     this.reserveCells();
     for (const entity of [...this.entities]) if (!entity.gone) this.entityStep.step(entity);
+    this.combat.stepPairs(DT);
     this.hazards.step(DT);
+    this.robbers.step();
     this.wild.step(DT);
     if (tick % EVERY_SECOND === EVENTS_OFFSET) this.events.step();
     if (sky.changed || tick % WEATHER_TICKS === 0) {

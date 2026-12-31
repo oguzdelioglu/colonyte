@@ -21,10 +21,10 @@ export const evading = (entity: Entity) =>
 export function dodged(game: Game, entity: Entity, by: Entity) {
   if (entity.bot) return;
   entity.riposte = game.time + RIPOSTE_SECONDS;
-  entity.client?.event({ t: 'dodge', id: by.id, k: by.kind });
+  entity.client?.event({ t: 'dodge', id: by.id, k: by.foeKind });
   game.count(entity, 'dodge', 1);
   game.gain(entity, 'guard', 1.5);
-  game.events.contribute(entity, 'dodge', by.kind, 1);
+  game.events.contribute(entity, 'dodge', by.foeKind, 1);
 }
 
 /** Whether the animal may hunt this one. An ant only fights the hornet that has bitten it. */

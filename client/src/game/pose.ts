@@ -17,6 +17,8 @@ export const NOT_LANDING = 9;
 /** Below this speed toward the surface a flying body does not land. */
 const MIN_LANDING_SPEED = 0.6;
 
+const ROBBER_TINT: [number, number, number] = [0.42, 0.34, 0.36];
+
 const hit = new Hit();
 
 /** Bees, hornets and queens are animated by the crew, all other kinds are drawn by the critters. */
@@ -83,6 +85,13 @@ export function setLook(input: AnimInput, packedLook: number) {
   input.dust = look.dust;
   input.wear = look.wear;
   input.pollenColor = pollenColorOf(look.pollenSp);
+}
+
+/** Robbers have lost their hair in many fights: they are dark and shiny. */
+export function setRobberLook(input: AnimInput) {
+  input.age = 1;
+  input.dust = 0;
+  input.tint = ROBBER_TINT;
 }
 
 /** Estimates when a flying body touches the nearest surface: the legs reach out in time. */

@@ -33,16 +33,21 @@ export interface ServerMessages {
   // ---- fight ----
   /** The player was hurt. d: damage, c: cause, x and z: where it came from. */
   hurt: { d: number; c: string; x: number; z: number };
-  /** The player hit. d: damage, hp: health left in percent, end: the enemy is beaten. */
-  hit: { id: number; d: number; hp?: number; end?: Bit; crit?: Bit };
+  /** The player hit. d: damage, hp: health left in percent, end: the enemy is beaten,
+   *  soft: it went in between the plates. */
+  hit: { id: number; d: number; hp?: number; end?: Bit; crit?: Bit; soft?: Bit };
   /** An animal was beaten. k: its kind, own: by the player alone. */
   slain: { k: number; own: Bit; xp: number };
   aim: object;
   dodge: object;
   grabbed: object;
+  /** The player wrestles with another bee, and has won. */
+  grapple: object;
+  pinned: object;
   alarm: object;
   frog: object;
-  hunt: object;
+  /** The enemy `id` is after the player. rival: it is a robber bee and not a hornet. */
+  hunt: { id: number; rival?: Bit };
   /** w: 2 when the bird attacks, otherwise it only watches. */
   bird: { w: number };
   /** on: 2 when the player is caught. */

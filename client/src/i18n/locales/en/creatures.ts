@@ -14,6 +14,7 @@ export const creatures = {
   moth: 'Wax moth',
   ant: 'Ant',
   grub: 'Caterpillar',
+  robber: 'Robber bee',
   raidingAnt: 'Raiding ant',
   spiderWeb: 'Spider web',
   hunting: 'Hunting you',
@@ -30,5 +31,7 @@ export const creatures = {
   dragonflyNote:
     'It is faster than you in the air, so you cannot outrun it. Slip sideways with {dash} as it closes in.',
   lizardNote: 'It snaps up low flyers. Climb, or escape with {dash} as it leaps.',
+  robberNote:
+    'A bee of another colony that is after your honey. Get behind it and sting with {attack}, or clasp it with {guard} and tap to win.',
   antNote: 'It steals honey from the hive. Two stings are enough, but do not land in the middle of a crowd.',
 };

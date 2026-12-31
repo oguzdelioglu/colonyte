@@ -2,6 +2,7 @@
 import { Act, Mode } from '../../shared/actions.ts';
 import { DOWN_BOT_S, DOWN_S, JOBS, Kind } from '../../shared/constants.ts';
 import { WILD } from '../../shared/wild.ts';
+import { endGrapple } from '../combat/grapple.ts';
 import { call } from '../duty.ts';
 import type { Entity, Owner } from '../entity.ts';
 import type { Game } from '../game.ts';
@@ -17,6 +18,8 @@ const BODY_SECONDS = 22;
 const QUEENLESS_SECONDS = 480;
 /** Whoever hit an animal within this time before its death shares the reward, in seconds. */
 const HUNT_SHARE_SECONDS = 25;
+/** Counter and experience for a robber bee. */
+const ROBBER_REWARD = { key: 'robber', xp: 8 } as const;
 /** Share of the mastery that passes on to the next life. */
 const INHERITED_SHARE = 0.25;
 
@@ -31,7 +34,7 @@ export function fall(game: Game, entity: Entity, by: Entity | null) {
   entity.cargo = 0;
   game.combat.drop(entity, true);
   letGo(game, entity);
-  if (entity.kind !== Kind.bee || entity.cause === 'age') {
+  if (!entity.isBee || entity.cause === 'age') {
     game.die(entity, by);
     return;
   }
@@ -45,7 +48,9 @@ export function fall(game: Game, entity: Entity, by: Entity | null) {
 }
 
 /** Ends its own grip on others, and that of others on it. */
-export function letGo({ combat }: Game, entity: Entity) {
+export function letGo(game: Game, entity: Entity) {
+  if (entity.grapple) endGrapple(game, entity.grapple);
+  const { combat } = game;
   combat.release(entity);
   for (const clinger of [...entity.clingers]) combat.release(clinger);
 }
@@ -130,7 +135,7 @@ export function die(game: Game, entity: Entity, by: Entity | null) {
   entity.setAct(Act.none);
   entity.downSeconds = BODY_SECONDS;
   if (entity.isBee) game.colony.lose(1);
-  if (entity.kind > Kind.bird) rewardHunters(game, entity, by);
+  if (entity.kind > Kind.bird || entity.isRival) rewardHunters(game, entity, by);
   else if (by && by !== entity) game.count(by, 'kill', 1);
   if (entity.kind === Kind.queen) {
     game.colony.queenless = QUEENLESS_SECONDS;
@@ -141,20 +146,20 @@ export function die(game: Game, entity: Entity, by: Entity | null) {
 
 /** Everyone who hit the animal shortly before gets a share. */
 function rewardHunters(game: Game, animal: Entity, by: Entity | null) {
-  const { key, xp } = WILD[animal.kind]!;
+  const { key, xp } = animal.isRival ? ROBBER_REWARD : WILD[animal.kind]!;
   for (const [hunter, hitAt] of animal.hitters) {
     if (hunter.gone || !hunter.alive || game.time - hitAt > HUNT_SHARE_SECONDS) continue;
     game.count(hunter, key, 1);
     game.count(hunter, 'hunt', 1);
     game.gain(hunter, 'guard', xp);
     hunter.energy = Math.min(100, hunter.energy + (hunter.isHornet ? 14 : 6));
-    game.events.contribute(hunter, 'kill', animal.kind, 1);
+    game.events.contribute(hunter, 'kill', animal.foeKind, 1);
     // a hornet carries the grub to the nest
     if (animal.kind === Kind.grub && hunter === by && hunter.isHornet && !hunter.holding) {
       hunter.prey = 1;
       hunter.preyId = animal.id;
     }
-    hunter.client?.event({ t: 'slain', k: animal.kind, xp, own: hunter === by ? 1 : 0 });
+    hunter.client?.event({ t: 'slain', k: animal.foeKind, xp, own: hunter === by ? 1 : 0 });
   }
   animal.hitters.clear();
 }
