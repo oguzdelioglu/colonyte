@@ -1,5 +1,9 @@
 /* The bonus of a flight for different flowers, above the comb cells. */
 
+/* Party and chat make room for it. */
+#hud:has(.haul:not([hidden])) {
+  --chip: 36px;
+}
 .haul {
   position: absolute;
   left: var(--sl);

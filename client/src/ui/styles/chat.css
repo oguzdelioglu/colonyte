@@ -7,7 +7,7 @@
   --mates: #9fd8ff;
   position: absolute;
   left: var(--sl);
-  bottom: calc(var(--sb) + 156px + var(--party, 0px));
+  bottom: calc(var(--sb) + 156px + var(--chip, 0px) + var(--party, 0px));
   width: min(350px, 40vw);
   font-size: 13.5px;
   line-height: 1.4;
@@ -115,7 +115,7 @@
 
 /* Open */
 .chat.open {
-  bottom: calc(var(--sb) + 156px);
+  bottom: calc(var(--sb) + 156px + var(--chip, 0px));
   width: min(430px, calc(100vw - var(--sl) - var(--sr)));
   z-index: 6;
   pointer-events: auto;
