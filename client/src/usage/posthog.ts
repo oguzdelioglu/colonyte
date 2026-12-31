@@ -1,6 +1,6 @@
 // PostHog: sends the milestones straight to its capture API. Its own script is not used, because that would also bring
-// screen recordings, surveys and automatic tracking into the game. The project is shared with another site, so every
-// event carries the prefix of the game, and no profiles of persons are made.
+// screen recordings, surveys and automatic tracking into the game. Every event carries the prefix
+// of the game, and no profiles of persons are made.
 import { load, save } from '../ui/storage.ts';
 import { countedAddress, countedReferrer } from './address.ts';
 import type { Counter } from './analytics.ts';
@@ -9,7 +9,7 @@ import { timeOrderedId } from './time-ordered-id.ts';
 
 const CAPTURE_URL = 'https://us.i.posthog.com/i/v0/e/';
 /** This key can only send events. It is meant to be public. */
-const PROJECT_KEY = 'phc_piuhzNCsJe42DHMVYU2aff3jUbyoWHBewkhECnsjXZBs';
+const PROJECT_KEY = 'phc_v7xcrC9oVqBj93B2CtWLbncNgddzWFgStpfMFX7SZDfB';
 const PREFIX = 'colonyte_';
 /** The random number of this browser, stored after the player has allowed the counting. */
 const VISITOR_KEY = 'visitor';
