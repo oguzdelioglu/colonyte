@@ -2,7 +2,7 @@
 
 ## Before the first outside contribution
 
-1. Fill in the placeholders. `config.json` lists them, and `grep -rn "\[OWNER LEGAL NAME\]\|\[CONTACT EMAIL\]\|\[GOVERNING LAW\]\|\[VENUE\]" --include="*.md" . LICENSE` finds them. The record tool refuses to work while `LICENSE` or `CLA.md` still contain them.
+1. Choose a private channel, for example an e-mail address, through which contributors send signed documents. Name it to a contributor when their change is ready to merge. The public documents name you only by your GitHub account; your legal name and address go on the copies that are signed.
 2. Have a lawyer check the points in [LEGAL_REVIEW.md](LEGAL_REVIEW.md).
 3. Decide where signed originals are kept (safe place, backup, limited access). Never in this repository.
 4. Set up the repository (next section).
@@ -32,7 +32,7 @@ Commits by maintainers must use an e-mail address linked to their GitHub account
    npm run cla:record -- schedule --pr 12 > ~/somewhere-private/pr12.md
    ```
    It contains the pull request, the commit, the files and the patch hash. Create a PDF from it. For a first contribution, add the Framework Agreement from `CLA.md`, and Annex B if an employer is involved. Each contributor in the pull request gets their own Schedule.
-5. **Have it signed.** The contributor initials every right separately and signs, by hand or with a qualified electronic signature. Check the name, the commit SHA, all five initials, the AI and third-party fields and the signature. Then countersign and send a copy back.
+5. **Have it signed.** The contributor initials every right separately and signs, by hand or with a qualified electronic signature. Check the name, the commit SHA, all five initials, the AI and third-party fields and the signature. Then fill in your own legal name and address, countersign and send a copy back.
 6. **Store the original** outside the repository and scan it if it is on paper.
 7. **Record it.** The tool reads from GitHub, calculates the hash of the document and writes only to `registry.json`:
    ```sh

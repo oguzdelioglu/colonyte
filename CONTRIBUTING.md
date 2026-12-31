@@ -93,7 +93,7 @@ A maintainer reviews the change and may ask for corrections or decline it. Not e
    - with a secure electronic signature based on a qualified certificate under the Turkish Law No. 5070.
 
    If neither is possible for you, ask before you sign anything else. A checkbox, a comment or a typed name is not enough.
-4. Send the documents privately, using the contact address [CONTACT EMAIL]. **Never upload them to GitHub.** They contain personal data.
+4. Send the documents privately, through the channel that the maintainer names in the pull request. **Never upload them to GitHub.** They contain personal data.
 5. If your employer, client or university may have rights in your work, include Annex B. If you are a minor, your legal representative signs too.
 6. The Owner countersigns, sends you a copy and records the signature. The registry contains your GitHub login, the commit and a hash of the document, but not your legal name or address.
 
@@ -159,7 +159,7 @@ Use the feature form. Describe the problem or the experience first and the solut
 
 ## What stays forbidden
 
-Contributing does not extend your rights under the license. Without the Owner's prior signed authorization, no one may sell or monetize the game or parts of it, publish a clone, rebranded version or derivative game, host a public server, or reuse the art, sound, name or logo in other projects. For permission, write to [CONTACT EMAIL].
+Contributing does not extend your rights under the license. Without the Owner's prior signed authorization, no one may sell or monetize the game or parts of it, publish a clone, rebranded version or derivative game, host a public server, or reuse the art, sound, name or logo in other projects. For permission, [open an issue](https://github.com/oguzdelioglu/colonyte/issues/new/choose).
 
 ## Conduct
 

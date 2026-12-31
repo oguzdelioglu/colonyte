@@ -69,13 +69,8 @@ function hashDocument() {
   return `sha256:${createHash('sha256').update(readFileSync(path)).digest('hex')}`;
 }
 
-/** What every record says about its signature. Nothing is recorded while the documents have open placeholders. */
+/** What every record says about its signature. */
 function readSignature() {
-  const openPlaceholders = Object.keys(config.placeholders).filter(
-    (placeholder) => readText('CLA.md').includes(placeholder) || readText('LICENSE').includes(placeholder),
-  );
-  if (openPlaceholders.length)
-    fail(`fill in the placeholders in LICENSE and CLA.md first: ${openPlaceholders.join(', ')}`);
   const signedOn = required('signed-on');
   const method = required('method');
   if (!DATE.test(signedOn) || Number.isNaN(Date.parse(signedOn))) fail('--signed-on must be YYYY-MM-DD');

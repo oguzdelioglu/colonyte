@@ -2,16 +2,10 @@
 
 **These documents have not been checked or approved by a lawyer.** They were written with the help of an AI tool, on the basis of the published text of the laws named below. They are a starting point and not legal advice. An intellectual property lawyer should check them before the first contribution is accepted and before anyone relies on them in a dispute.
 
-## 1. Information that is still missing
+## 1. What was left out on purpose
 
-| Placeholder | Meaning |
-|---|---|
-| `[OWNER LEGAL NAME]` | full legal name of the person or company that owns the rights |
-| `[CONTACT EMAIL]` | public contact address |
-| `[GOVERNING LAW]` | law that governs the license and the CLA |
-| `[VENUE]` | competent court or arbitration |
-
-The Owner's address is entered only in the signed documents. The data-protection notice in CLA.md, section 13, must be completed as well.
+- **The Owner's name.** The public documents name the Owner by GitHub account. The legal name and address are entered only in the documents that are signed, together with the data-protection notice in CLA.md, section 13.
+- **Governing law and court.** LICENSE and CLA.md choose neither, so the general rules decide which law applies and where a dispute is heard.
 
 ## 2. Statements about Turkish law that were checked against the law text
 
@@ -56,7 +50,7 @@ Source: consolidated texts published at mevzuat.gov.tr, read in December 2026. "
 
 9. Are the restrictions effective against anyone who only views a public repository, and how is acceptance established?
 10. Is section 5, which permits forks only for contributions, compatible with section D.5 of GitHub's Terms of Service, which allows users to view and fork public repositories?
-11. Do the termination, liability and venue clauses hold, especially toward consumers?
+11. Do the termination and liability clauses hold, especially toward consumers? Would a choice of law and court be useful?
 12. Should videos and streams of the official game be regulated? The license does not mention them, and creators may earn money with them.
 
 **Project**

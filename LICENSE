@@ -1,12 +1,12 @@
 COLONYTE Source-Available Non-Commercial License
 Version 1.0
 
-Copyright (c) 2026 [OWNER LEGAL NAME]
+Copyright (c) 2026 oguzdelioglu (https://github.com/oguzdelioglu)
 All rights reserved, except for the limited permissions stated below.
 
 Official repository: https://github.com/oguzdelioglu/colonyte
 Official game:       https://colonyte.com
-Contact:             [CONTACT EMAIL]
+Contact:             through GitHub, https://github.com/oguzdelioglu
 
 ------------------------------------------------------------------------------
 THIS IS SOURCE-AVAILABLE SOFTWARE. IT IS NOT OPEN-SOURCE SOFTWARE.
@@ -16,16 +16,15 @@ privately and help improve the official game. This license is not approved by
 the Open Source Initiative (OSI) and does not meet the Open Source Definition,
 because it restricts commercial use, redistribution and derivative games.
 
-Text in [SQUARE BRACKETS AND CAPITALS] is a placeholder that the Owner has not
-filled in yet. See legal/LEGAL_REVIEW.md. This text has not been validated by
-a lawyer.
+This text has not been validated by a lawyer. See legal/LEGAL_REVIEW.md.
 ------------------------------------------------------------------------------
 
 
 1. DEFINITIONS
 
-1.1  "Owner" means [OWNER LEGAL NAME], and any person to whom the Owner has
-     validly transferred the relevant rights.
+1.1  "Owner" means the person who holds the GitHub account "oguzdelioglu"
+     (https://github.com/oguzdelioglu, numeric ID 7416787), and any person to
+     whom the Owner has validly transferred the relevant rights.
 
 1.2  "Software" means everything in the Official Repository: source code,
      shaders, build and deployment scripts, tests, configuration, game data,
@@ -216,8 +215,8 @@ this license does not claim them.
 8.2  Issues, comments, pull-request approvals, chat messages, silence and
      automated messages are not such an authorization.
 
-8.3  Requests can be sent to [CONTACT EMAIL]. The Owner is not obliged to
-     answer or to agree.
+8.3  Requests can be made by opening an issue in the Official Repository. The
+     Owner is not obliged to answer or to agree.
 
 
 9. TERMINATION
@@ -268,20 +267,13 @@ except as far as it is strictly necessary for the uses in section 3.
      testing how a program works, limited decompilation for interoperability,
      quotation, and consumer rights.
 
-12.2 Governing law. This license is governed by [GOVERNING LAW], without
-     regard to its conflict-of-laws rules and without depriving consumers of
-     the protection of mandatory rules of the country in which they live.
-
-12.3 Venue. Disputes are to be brought before [VENUE], unless mandatory law
-     provides otherwise.
-
-12.4 Severability. If a provision is invalid, the remaining provisions stay in
+12.2 Severability. If a provision is invalid, the remaining provisions stay in
      force, and the invalid provision does not extend any permission.
 
-12.5 No waiver. If the Owner does not enforce a provision, this is not a
+12.3 No waiver. If the Owner does not enforce a provision, this is not a
      waiver of it.
 
-12.6 Documents. If this license and CLA.md conflict with regard to a
+12.4 Documents. If this license and CLA.md conflict with regard to a
      Contribution, CLA.md and the signed Contribution Assignment Schedule
      prevail for that Contribution. CONTRIBUTING.md and README.md are
      explanations and do not extend this license.

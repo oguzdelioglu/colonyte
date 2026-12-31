@@ -13,14 +13,14 @@ Please note:
 
 - Opening a pull request, ticking a box, writing a comment or passing an automated check **does not** assign copyright and is not treated as a signature.
 - Both documents must be signed as described in [section 11](#11-form-of-signature).
-- Text in `[SQUARE BRACKETS AND CAPITALS]` is a placeholder that the Owner has not filled in yet. No one should sign while placeholders remain.
+- The public text names the Owner by GitHub account. The Owner's legal name and address are filled in on the copy that both parties sign. No one should sign a copy on which they are missing.
 - This text has not been validated by a lawyer. Open points are listed in [legal/LEGAL_REVIEW.md](legal/LEGAL_REVIEW.md). You may want to get your own legal advice before you sign.
 
 ---
 
 # Framework Agreement
 
-Between **[OWNER LEGAL NAME]** (the "**Owner**"), contact: [CONTACT EMAIL], and the person who signs as contributor ("**you**").
+Between the holder of the GitHub account **[oguzdelioglu](https://github.com/oguzdelioglu)** (numeric ID 7416787; the "**Owner**"), whose legal name is entered with the signature below, and the person who signs as contributor ("**you**").
 
 ## 1. Definitions
 
@@ -140,9 +140,9 @@ The Owner needs your name, contact details, signature and GitHub account to conc
 - **Kept privately by the Owner:** the signed documents, for as long as they are needed to prove the ownership of rights.
 - **Public in the repository:** your GitHub login and numeric ID, the pull request number, commit SHA, patch hash, file count, the assigned rights, the signing date, the kind of signature and a hash of the signed document. Your legal name, address and signature are not published there.
 - **Recipients:** people who need the documents to manage or enforce the rights, for example lawyers, courts, authorities and acquirers of the Project. GitHub processes everything that is public in the repository.
-- **Your rights:** you can ask the Owner at [CONTACT EMAIL] for access, correction and, where the law provides for it, deletion or objection. If Turkish law applies, Art. 11 of Law No. 6698 lists your rights.
+- **Your rights:** you can ask the Owner for access, correction and, where the law provides for it, deletion or objection. If Turkish law applies, Art. 11 of Law No. 6698 lists your rights. Contact the Owner through GitHub, and send personal details only through the private channel that the Owner names.
 
-The Owner must complete this notice before the first signature. See [legal/LEGAL_REVIEW.md](legal/LEGAL_REVIEW.md).
+The Owner completes this notice with their name and address on the copy that is signed. See [legal/LEGAL_REVIEW.md](legal/LEGAL_REVIEW.md).
 
 ## 14. Statutory rights that stay untouched
 
@@ -150,7 +150,7 @@ Nothing in this agreement excludes rights that cannot be waived in advance, such
 
 ## 15. General
 
-1. **Governing law:** [GOVERNING LAW]. **Venue:** [VENUE]. Mandatory rules that protect authors, consumers or employees remain applicable.
+1. **Mandatory law:** mandatory rules that protect authors, consumers or employees remain applicable.
 2. **Order of documents:** for an Accepted Contribution, the signed Schedule comes first, then this Framework Agreement, then the LICENSE.
 3. **Versions:** the version that you signed applies to you. A new version applies only after you have signed it.
 4. **Severability:** if a provision is invalid, the others remain in force.
@@ -160,10 +160,10 @@ Nothing in this agreement excludes rights that cannot be waived in advance, such
 
 | | Contributor | Owner |
 |---|---|---|
-| Full legal name | ______________________________ | [OWNER LEGAL NAME] |
+| Full legal name | ______________________________ | ______________________________ |
 | Address | ______________________________ | ______________________________ |
-| E-mail | ______________________________ | [CONTACT EMAIL] |
-| GitHub login and numeric ID | ______________________________ | n/a |
+| E-mail | ______________________________ | ______________________________ |
+| GitHub login and numeric ID | ______________________________ | oguzdelioglu, 7416787 |
 | Place and date | ______________________________ | ______________________________ |
 | Signature | ______________________________ | ______________________________ |
 | Legal representative, if needed (name, signature) | ______________________________ | n/a |
@@ -183,7 +183,7 @@ to the COLONYTE Contributor License Agreement, version {{CLA_VERSION}} (the "CLA
 ### 1. Parties
 
 - **Assignor (contributor):** full legal name ______________________________, address ______________________________, GitHub login {{LOGIN}} (numeric ID {{GITHUB_ID}})
-- **Assignee (Owner):** [OWNER LEGAL NAME], address ______________________________
+- **Assignee (Owner):** full legal name ______________________________, address ______________________________, GitHub login oguzdelioglu (numeric ID 7416787)
 
 ### 2. The contribution
 
@@ -252,7 +252,7 @@ Signed by hand or with a secure electronic signature based on a qualified certif
 
 | | Assignor | Assignee |
 |---|---|---|
-| Name | ______________________________ | [OWNER LEGAL NAME] |
+| Name | ______________________________ | ______________________________ |
 | Place and date | ______________________________ | ______________________________ |
 | Signature | ______________________________ | ______________________________ |
 | Legal representative, if needed (name, signature) | ______________________________ | n/a |
@@ -268,7 +268,7 @@ Needed if someone other than the contributor may hold rights in the contribution
 The undersigned organization confirms that it knows the contribution identified below and either
 
 - ( ) has no rights in it, or
-- ( ) assigns to [OWNER LEGAL NAME] the economic rights that it holds in it, to the extent and with the content described in the attached Contribution Assignment Schedule, which it also initials right by right and signs.
+- ( ) assigns to the Owner of COLONYTE, who is named as Assignee in the attached Schedule, the economic rights that it holds in it, to the extent and with the content described in the attached Contribution Assignment Schedule, which it also initials right by right and signs.
 
 | | |
 |---|---|

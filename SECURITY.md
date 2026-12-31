@@ -4,10 +4,7 @@
 
 Please do **not** open a public issue for security problems or for cheats that others could exploit.
 
-Report privately, either
-
-- through **Security → Report a vulnerability** in this repository, if it is available, or
-- by e-mail to [CONTACT EMAIL].
+Report privately through [**Security → Report a vulnerability**](https://github.com/oguzdelioglu/colonyte/security/advisories/new) in this repository. Only the maintainers can read these reports.
 
 Please include the affected part, the steps to reproduce it, the possible effect and, if you have one, a proposed fix. You can expect a first answer within 7 days as a rule. Please give us a reasonable time to correct the problem before you publish anything.
 

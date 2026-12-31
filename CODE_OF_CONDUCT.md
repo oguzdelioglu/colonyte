@@ -19,7 +19,7 @@ This applies to everyone in the project's spaces: issues, pull requests, reviews
 
 ## Reporting
 
-Report problems privately to [CONTACT EMAIL], with links or screenshots if possible. You can also use GitHub's own reporting functions. Reports are treated confidentially, and people who report in good faith must not suffer disadvantages for it. A maintainer who is involved in a case does not decide it, provided that there is another maintainer.
+Report problems privately through [**Security → Report a vulnerability**](https://github.com/oguzdelioglu/colonyte/security/advisories/new), which only the maintainers can read, with links or screenshots if possible. You can also use GitHub's own reporting functions. Reports are treated confidentially, and people who report in good faith must not suffer disadvantages for it. A maintainer who is involved in a case does not decide it, provided that there is another maintainer.
 
 ## Consequences
 

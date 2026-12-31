@@ -3,7 +3,7 @@
 | File | Purpose |
 |---|---|
 | [registry.json](registry.json) | which signed documents the Owner holds, without names, addresses or the documents themselves |
-| [config.json](config.json) | current CLA version, maintainers who need no assignment, protected files, open placeholders |
+| [config.json](config.json) | current CLA version, maintainers who need no assignment, protected files |
 | [MAINTAINERS.md](MAINTAINERS.md) | how to accept a contribution, step by step, and the repository settings |
 | [LEGAL_REVIEW.md](LEGAL_REVIEW.md) | what was checked, what was not, and what a lawyer has to decide |
 
