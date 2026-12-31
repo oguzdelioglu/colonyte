@@ -129,7 +129,7 @@ function acceptWebSocket(request: IncomingMessage, socket: Duplex, head: Buffer)
     return;
   }
   webSockets.handleUpgrade(request, socket, head, (webSocket) => {
-    const client = new Client(webSocket, game, ip, originOf(request.headers));
+    const client = new Client(webSocket, game, ip, originOf(request.headers, request.url));
     game.clients.add(client);
     game.journal.add('visit', client);
   });

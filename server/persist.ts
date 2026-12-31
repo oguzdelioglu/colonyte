@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { Ban } from '../shared/admin.ts';
+import type { AdminArrival, Ban } from '../shared/admin.ts';
 import { Kind } from '../shared/constants.ts';
 import type { Inviters } from '../shared/friends.ts';
 import type { Period, Standing } from '../shared/ranking.ts';
@@ -84,6 +84,8 @@ interface ProfileMeta {
   trait: string;
   /** finished lessons, as bits: 1 those of the bee, 2 those of the hornet */
   taught?: number;
+  /** how the player found the game the very first time, with the moment in ms since 1970 */
+  from?: AdminArrival & { at: number };
   /** last visit, in seconds since 1970 */
   seen: number;
   /** code of the link that invites friends */

@@ -148,7 +148,7 @@
   white-space: nowrap;
   will-change: transform;
 }
-.nm span {
+.nm > span {
   display: block;
   transform: translate(-50%, -100%);
 }
@@ -159,7 +159,7 @@
 .nm.gh {
   color: #cfe6ff;
 }
-.nm.gh span {
+.nm.gh > span {
   transform: translate(-50%, 0);
 }
 .nm.mt {

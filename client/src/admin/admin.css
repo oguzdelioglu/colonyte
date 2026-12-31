@@ -329,6 +329,95 @@ dl {
   }
 }
 
+/* ---- where somebody comes from ---- */
+.brand-tile {
+  display: inline-grid;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 5px;
+  /* black signs stay visible on the dark page */
+  box-shadow: inset 0 0 0 1px rgb(255 244 217 / 0.2);
+}
+.brand-tile svg {
+  width: 12px;
+  height: 12px;
+}
+.brand-tile.plain {
+  background: var(--raised);
+  color: var(--soft);
+}
+.from {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+}
+.from > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.facts .from {
+  justify-content: flex-end;
+}
+.sources {
+  display: grid;
+}
+.sources button {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  gap: 11px;
+  align-items: start;
+  width: 100%;
+  min-height: 0;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+}
+.sources button:hover,
+.sources button[aria-pressed='true'] {
+  background: var(--raised);
+}
+.sources .brand-tile {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.sources .brand-tile svg {
+  width: 20px;
+  height: 20px;
+}
+.sources div {
+  display: grid;
+  gap: 2px;
+}
+.sources b {
+  font-weight: 600;
+}
+.sources i {
+  height: 5px;
+  margin: 4px 0 2px;
+  border-radius: 3px;
+  background: linear-gradient(var(--honey) 0 0) 0 0 / calc(var(--v) * 100%) 100% no-repeat rgb(255 244 217 / 0.08);
+}
+.sources .page {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sources .n {
+  font-size: 18px;
+  font-weight: 600;
+}
+.s-arrival h3:not(:first-child) {
+  margin-top: 12px;
+}
+
 /* ---- filters ---- */
 .filters {
   display: flex;

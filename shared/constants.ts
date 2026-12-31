@@ -187,7 +187,7 @@ export const hornetCap = (bees: number) => Math.floor(bees / HORNET_RATIO);
  * Players who are away from their device, in seconds. limit: without a sign of life for this long, a player gives up the
  * place; scarce: the same while places are short; answer: before that the player is asked and has this time to answer.
  */
-export const AWAY = { limit: 240, scarce: 120, answer: 60 } as const;
+export const AWAY = { limit: 660, scarce: 300, answer: 60 } as const;
 /** The pheromone wheel. */
 export const SIGNALS = ['come', 'food', 'danger', 'empty', 'thanks', 'follow'] as const;
 /** How long the injured stay down (s): players and bots. */

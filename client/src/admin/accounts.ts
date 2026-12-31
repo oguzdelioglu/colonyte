@@ -8,17 +8,21 @@ import {
   type AdminAccount,
   type AdminMessage,
   type AdminPerson,
+  type AdminSource,
   MAX_ACCOUNTS_SHOWN,
 } from '../../../shared/admin.ts';
 import { titleFor } from '../../../shared/ranking.ts';
 import { dateAndTime, titleName } from '../i18n/index.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';
+import { sourceName } from './brands.ts';
 import { createCard } from './card.ts';
 import { ANY_KIND, createSearch, Filter, KIND_OPTIONS } from './filter.ts';
-import { kindName, originText, placeOf, symbolOf } from './person.ts';
+import { kindName, placeOf, showArrival, showOrigin, symbolOf } from './person.ts';
+import { SourceList } from './source-list.ts';
 import { countryName, duration, text } from './texts.ts';
 
 const ROWS_PER_STEP = 50;
+const ANY_SOURCE = 'any';
 const SORT_NAMES = { seen: 'filter.bySeen', points: 'filter.byPoints' } as const;
 
 type Accounts = AdminMessage & { t: 'accounts' };
@@ -39,7 +43,8 @@ class Row {
   private readonly place = createElement('small');
   private readonly points = createElement('span');
   private readonly title = createElement('small');
-  private readonly origin = createElement('span');
+  private readonly arrival = createElement('span', 'from');
+  private readonly origin = createElement('span', 'from');
   private readonly address = createElement('small');
   private readonly ban: HTMLButtonElement;
   private readonly banned = createElement('small', 'warn', {}, text('accounts.banned'));
@@ -65,7 +70,7 @@ class Row {
       createElement('div', 'c-who', {}, this.symbol, createElement('div', '', {}, this.name, this.about)),
       createElement('div', 'c-where', {}, this.status, this.place),
       createElement('div', 'c-points', {}, this.points, this.title),
-      createElement('div', 'c-connection', {}, this.origin, this.address),
+      createElement('div', 'c-connection', {}, this.arrival, this.origin, this.address),
       createElement('div', 'c-actions', {}, this.banned, this.ban),
     );
   }
@@ -90,7 +95,8 @@ class Row {
     setText(this.points, text('people.points', { n: points }));
     setText(this.title, titleName(titleFor(points)));
     const from = person ?? account;
-    setText(this.origin, originText(from) || text('accounts.noVisit'));
+    showArrival(this.arrival, from);
+    showOrigin(this.origin, from, text('accounts.noVisit'));
     setText(this.address, from.ip);
     setVisible(this.banned, account.banned);
     setVisible(this.ban, !account.banned);
@@ -113,6 +119,12 @@ export class AccountList {
     'aria-label': text('filter.country'),
     onchange: () => this.changed(),
   });
+  private readonly source = createElement('select', '', {
+    'aria-label': text('source.title'),
+    onchange: () => this.changed(),
+  });
+  /** What the platforms have brought. A press shows their players. */
+  readonly sources = new SourceList((source) => this.choose(source));
   private readonly sort = createElement(
     'select',
     '',
@@ -123,6 +135,7 @@ export class AccountList {
   private readonly actions: AccountActions;
   private limit = ROWS_PER_STEP;
   private countries = '';
+  private knownSources = '';
   private people = new Map<string, AdminPerson>();
   private online = '';
   private now = Date.now();
@@ -134,6 +147,7 @@ export class AccountList {
       this.request();
     });
     this.showCountries([]);
+    this.showSources([]);
     const columns = (['people.player', 'accounts.status', 'accounts.points', 'people.connection'] as const).map((key) =>
       createElement('span', '', {}, text(key)),
     );
@@ -145,6 +159,7 @@ export class AccountList {
       this.statuses.root,
       this.kinds.root,
       this.search,
+      this.source,
       this.country,
       this.sort,
     );
@@ -157,6 +172,7 @@ export class AccountList {
       status: this.statuses.value,
       kind: this.kinds.value,
       country: this.country.value,
+      source: this.source.value,
       sort: this.sort.value as AccountSort,
       limit: this.limit,
     };
@@ -171,12 +187,21 @@ export class AccountList {
     this.request();
   }
 
+  /** Only the players of one source, and the list where they are. */
+  private choose(source: string) {
+    this.source.value = this.source.value === source ? ANY_SOURCE : source;
+    this.changed();
+    this.root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   /** The answer to a request. One that no longer fits the filters is ignored. */
-  receive({ query, list, counts, kinds, countries }: Accounts) {
+  receive({ query, list, counts, kinds, countries, sources }: Accounts) {
     if (JSON.stringify(query) !== JSON.stringify(this.query)) return;
     this.statuses.showCounts((status) => counts[status]);
     this.kinds.showCounts((kind) => (kind === ANY_KIND ? kinds.reduce((sum, n) => sum + n, 0) : (kinds[kind] ?? 0)));
     this.showCountries(countries);
+    this.showSources(sources);
+    this.sources.update(sources, query.source);
     const present = new Set<string>();
     list.forEach((account, index) => {
       present.add(account.key);
@@ -211,6 +236,16 @@ export class AccountList {
     if (online === this.online) return;
     this.online = online;
     this.request();
+  }
+
+  private showSources(sources: AdminSource[]) {
+    const known = sources.map(({ source }) => source);
+    if (known.join() === this.knownSources && this.source.options.length) return;
+    this.knownSources = known.join();
+    const chosen = this.source.value;
+    const options = known.map((source) => createElement('option', '', { value: source }, sourceName(source)));
+    this.source.replaceChildren(createElement('option', '', { value: ANY_SOURCE }, text('source.any')), ...options);
+    this.source.value = known.includes(chosen) ? chosen : ANY_SOURCE;
   }
 
   private showCountries(countries: string[]) {

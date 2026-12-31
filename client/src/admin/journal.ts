@@ -2,6 +2,7 @@
 import type { JournalEntry } from '../../../shared/admin.ts';
 import { causeOfDeath } from '../i18n/index.ts';
 import { createElement, type IconName, icon, setVisible } from '../ui/dom.ts';
+import { sourceTile } from './brands.ts';
 import { createCard } from './card.ts';
 import { originText } from './person.ts';
 import { clock, text } from './texts.ts';
@@ -44,7 +45,7 @@ export class JournalList {
   }
 
   add(entry: JournalEntry, isNew = true) {
-    const { key, ip } = entry;
+    const { key, ip, source } = entry;
     const origin = [originText(entry), ip].filter(Boolean).join(' · ');
     const open = { type: 'button', onclick: () => this.onOpen(key) };
     const row = createElement(
@@ -57,7 +58,7 @@ export class JournalList {
         '',
         {},
         key ? createElement('button', 'link', open, sentence(entry)) : createElement('span', '', {}, sentence(entry)),
-        createElement('small', '', {}, origin),
+        createElement('small', 'from', {}, ip ? sourceTile(source) : null, createElement('span', '', {}, origin)),
       ),
       createElement('time', '', {}, clock(entry.at)),
     );

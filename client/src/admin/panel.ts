@@ -71,7 +71,16 @@ export class Panel {
       'columns',
       {},
       createElement('div', 'wide', {}, this.people.root, this.accounts.root, this.history.root, this.bans.root),
-      createElement('div', 'narrow', {}, this.map.root, this.journal.root, this.bots.root, this.server.root),
+      createElement(
+        'div',
+        'narrow',
+        {},
+        this.map.root,
+        this.accounts.sources.root,
+        this.journal.root,
+        this.bots.root,
+        this.server.root,
+      ),
     );
     this.root = createElement('div', 'panel', {}, header, this.tiles.root, main, this.note);
     this.connection.onStatus = (isLive) => this.showStatus(isLive);

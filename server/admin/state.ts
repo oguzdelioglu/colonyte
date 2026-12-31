@@ -34,8 +34,7 @@ function describePerson(game: Game, client: Client): AdminPerson {
     ping: Math.round(client.rtt),
     since: client.connectedAt,
     lang: client.lang,
-    country: client.origin.country,
-    device: client.origin.device,
+    ...client.origin,
     ip: plainAddress(client.ip),
     networkKey: game.moderation.codeOf(client.ip).slice(0, NETWORK_KEY_LENGTH),
   };

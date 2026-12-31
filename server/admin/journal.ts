@@ -23,6 +23,7 @@ export class Journal {
       ip: client ? plainAddress(client.ip) : '',
       key: client?.account?.key ?? '',
       note,
+      source: client?.origin.source ?? '',
     };
     this.entries.push(entry);
     if (this.entries.length > MAX_ENTRIES) this.entries.shift();

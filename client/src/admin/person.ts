@@ -1,10 +1,12 @@
 // What several parts of the admin page show about a player: the symbol, the place, where the connection comes from.
 import { Mode } from '../../../shared/actions.ts';
-import type { AdminPerson } from '../../../shared/admin.ts';
+import type { AdminArrival, AdminPerson } from '../../../shared/admin.ts';
 import { Kind } from '../../../shared/constants.ts';
+import { hostOf } from '../../../shared/sources.ts';
 import { zoneAt } from '../../../shared/world/zones.ts';
 import { zoneName } from '../i18n/index.ts';
-import { type IconName, icon } from '../ui/dom.ts';
+import { createElement, type IconName, icon } from '../ui/dom.ts';
+import { deviceTiles, sourceName, sourceTile } from './brands.ts';
 import { type AdminKey, countryName, text } from './texts.ts';
 
 const LOW_SHARE = 30;
@@ -35,6 +37,43 @@ export function placeOf({ state, kind, inside, x, z, mode }: AdminPerson): strin
 
 export const originText = ({ country, device }: { country: string; device: string }) =>
   [countryName(country), device].filter(Boolean).join(' · ');
+
+/** Country and device with their symbols. The words for the device are only written where there is no country. */
+export function showOrigin(line: HTMLElement, origin: { country: string; device: string }, otherwise: string) {
+  const label = originText(origin) || otherwise;
+  if (line.dataset.shown === label) return;
+  line.dataset.shown = label;
+  line.title = label;
+  const words = origin.device && origin.country ? countryName(origin.country) : label;
+  line.replaceChildren(...deviceTiles(origin.device), createElement('span', '', {}, words));
+}
+
+/** The page before without what every address has: 'reddit.com/r/IndieDev'. */
+export function pageName(address: string): string {
+  const host = hostOf(address);
+  const path = address.replace(/^[a-z-]+:\/\/[^/]*/, '').replace(/\/$/, '');
+  return host + path;
+}
+
+/** How somebody came: the platform with its symbol, and what is known beyond it. */
+export function describeArrival({ source, referrer, campaign, invited }: AdminArrival): {
+  name: string;
+  details: string[];
+} {
+  const page = pageName(referrer);
+  const details = [page.includes('/') || source === 'web' ? page : '', campaign];
+  if (invited && source !== 'invite') details.push(text('source.invite'));
+  return { name: sourceName(source), details: details.filter(Boolean) };
+}
+
+export function showArrival(line: HTMLElement, arrival: AdminArrival) {
+  const { name, details } = describeArrival(arrival);
+  const label = [name, ...details].join(' · ');
+  if (line.dataset.shown === label) return;
+  line.dataset.shown = label;
+  line.title = label;
+  line.replaceChildren(sourceTile(arrival.source), createElement('span', '', {}, label));
+}
 
 export function showMeter(meter: HTMLElement, label: string, percent: number) {
   meter.style.setProperty('--v', String(Math.max(0, Math.min(100, percent)) / 100));

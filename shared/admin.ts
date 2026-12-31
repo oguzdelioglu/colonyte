@@ -4,8 +4,19 @@ import type { Job } from './constants.ts';
 import type { Inviters } from './friends.ts';
 import type { Deed } from './ranking.ts';
 
+/** How somebody has found the game. See shared/sources.ts. */
+export interface AdminArrival {
+  /** a platform, 'invite', 'web', 'direct', or '' when it is not known */
+  source: string;
+  /** the page before, or '' */
+  referrer: string;
+  campaign: string;
+  /** through the link of a friend */
+  invited: boolean;
+}
+
 /** Somebody who is connected right now. */
-export interface AdminPerson {
+export interface AdminPerson extends AdminArrival {
   /** number of the connection */
   id: number;
   /** menu: looks at the start screen. card: looks at the life card. */
@@ -88,6 +99,7 @@ export interface JournalEntry {
   /** the account, or '' */
   key: string;
   note: string;
+  source: string;
 }
 
 export interface Ban {
@@ -106,7 +118,7 @@ export interface Ban {
 export const VISIT_DAYS = 30;
 
 /** An account from the database, also of somebody who is away. */
-export interface AdminAccount {
+export interface AdminAccount extends AdminArrival {
   key: string;
   name: string;
   /** what the player is or was last, see `Kind` */
@@ -138,6 +150,8 @@ export interface AccountQuery {
   kind: number;
   /** two letters, or '' for every country */
   country: string;
+  /** a source, or 'any' */
+  source: string;
   sort: AccountSort;
   limit: number;
 }
@@ -160,7 +174,7 @@ export interface AdminLife {
   flown: number;
 }
 
-export interface AdminVisit {
+export interface AdminVisit extends AdminArrival {
   /** ms since 1970 */
   start: number;
   until: number;
@@ -173,6 +187,8 @@ export interface AdminVisit {
 /** Everything that is known about an account. */
 export interface AdminAccountDetail {
   account: AdminAccount;
+  /** how the player found the game the very first time, with the moment in ms; null: from before this was noted */
+  first: (AdminArrival & { at: number }) | null;
   bee: AdminLife | null;
   hornet: AdminLife | null;
   /** the greatest age reached, in bee days */
@@ -193,6 +209,19 @@ export interface AdminAccountDetail {
   /** other accounts that came from the same address */
   neighbours: { key: string; name: string }[];
   ban: Ban | null;
+}
+
+/** What one source has brought in the last VISIT_DAYS days. */
+export interface AdminSource {
+  source: string;
+  players: number;
+  visits: number;
+  /** players who found the game this way the very first time */
+  firsts: number;
+  /** played altogether */
+  seconds: number;
+  /** the pages that led here most often */
+  pages: { address: string; players: number }[];
 }
 
 /** One sample per minute. */
@@ -222,6 +251,8 @@ export type AdminMessage =
       kinds: number[];
       /** all countries to choose from */
       countries: string[];
+      /** what every source has brought, whatever the filters are */
+      sources: AdminSource[];
     }
   | { t: 'account'; key: string; detail: AdminAccountDetail | null }
   | { t: 'done'; what: 'kick' | 'ban' | 'unban' | 'bots'; ok: boolean };

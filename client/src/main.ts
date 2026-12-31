@@ -21,6 +21,7 @@ import { load, onSettings, settings } from './ui/store.ts';
 import { TouchPad } from './ui/touch.ts';
 import { Wheel } from './ui/wheel.ts';
 import { countMilestone } from './usage/analytics.ts';
+import { arrivalQuery, noteArrival } from './usage/arrival.ts';
 import { askForConsent } from './usage/consent-bar.ts';
 import { watchMilestones } from './usage/milestones.ts';
 
@@ -36,7 +37,8 @@ const PROGRAMS_PER_FRAME = 5;
 
 type DrawFrame = (dt: number, frameMs: number) => void;
 
-const serverUrl = () => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+const serverUrl = () =>
+  `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${arrivalQuery(noteArrival())}`;
 
 /** Runs in every frame of the browser, or less often when the player limits the frame rate. */
 function runFrames(drawFrame: DrawFrame) {

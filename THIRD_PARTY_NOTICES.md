@@ -189,6 +189,10 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
+## 5. Simple Icons (signs of platforms, admin page)
+
+File: `client/src/admin/brand-shapes.ts`, used only on the admin page to name the platform a visitor came from. Outlines from [Simple Icons](https://simpleicons.org), CC0 1.0 Universal. The brands and their signs are trademarks of their owners; COLONYTE is not connected with them.
+
 <!-- shipped:end -->
 
 ## Published short formulas

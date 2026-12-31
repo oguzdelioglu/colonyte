@@ -15,7 +15,14 @@ export function listAccounts({ clients, store }: Game, query: AccountQuery) {
   const online = [...clients].flatMap(({ account }) => (account ? [account.key] : []));
   const { rows, counts, kinds } = store.accounts.find(query, online);
   const here = new Set(online);
-  return { query, counts, kinds, countries: store.accounts.countries(), list: rows.map((row) => summarize(row, here)) };
+  return {
+    query,
+    counts,
+    kinds,
+    countries: store.accounts.countries(),
+    sources: store.visits.sources(),
+    list: rows.map((row) => summarize(row, here)),
+  };
 }
 
 function summarize({ id, profile, updated, isBanned, ...last }: AccountRow, online: ReadonlySet<string>): AdminAccount {
@@ -49,6 +56,7 @@ export function describeAccount(game: Game, key: string): AdminAccountDetail | n
   };
   return {
     account: summarize({ ...row, profile }, new Set(connections.length ? [key] : [])),
+    first: meta.from ?? null,
     bee: describeLife(profile.bee, Kind.bee, entity),
     hornet: describeLife(profile.hornet, Kind.hornet, entity),
     best: Math.max(meta.best, entity?.age ?? 0),
@@ -59,9 +67,7 @@ export function describeAccount(game: Game, key: string): AdminAccountDetail | n
     friends: (meta.friends ?? []).filter(({ is }) => is === 'friend').map(({ name }) => name),
     party: entity?.owner ? game.parties.matesOf(entity.owner.token) : [],
     inviters: meta.inviters ?? 'all',
-    visits: store.visits
-      .of(key, VISITS_SHOWN)
-      .map(({ start, until, ip, country, device, kind }) => ({ start, until, ip, country, device, kind })),
+    visits: store.visits.of(key, VISITS_SHOWN).map(({ lang, ...visit }) => visit),
     visitCount: visits,
     playSeconds: seconds,
     neighbours: store.visits

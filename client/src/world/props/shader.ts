@@ -89,31 +89,6 @@ void chamber(vec3 W, vec3 n) {
   H = b.r * .7 + c.r * .15 + pr * .35;
 }
 
-// Knotholes in the wall of the chamber that the bees have closed with thin propolis: by day they glow like windows.
-// xy: light of the window itself and light that it throws on the wall around it.
-vec2 windows(vec3 W, vec3 n) {
-  vec3 q = W - uGate + vec3(0., -16., 62.);
-  // place on the wall: along it and upwards; the number tells the wall
-  bool onSide = abs(n.x) > abs(n.z);
-  vec2 p = vec2(onSide ? q.z : q.x, q.y);
-  float wall = onSide ? (q.x > 0. ? 1. : 2.) : (q.z > 0. ? 3. : 4.);
-  vec2 sum = vec2(0.);
-  for (int i = 0; i < 7; i++) {
-    // place, radius and wall of a knothole
-    vec4 k = i == 0 ? vec4(-21., 9., 6.4, 3.) : i == 1 ? vec4(20., 17., 5., 3.) : i == 2 ? vec4(4., 13., 6.8, 1.)
-      : i == 3 ? vec4(-6., 2., 6.2, 2.) : i == 4 ? vec4(12., 21., 4.4, 2.) : i == 5 ? vec4(-13., -13., 4.6, 1.)
-      : vec4(5., 8., 6., 4.);
-    if (abs(k.w - wall) > .5) continue;
-    vec2 d = (p - k.xy) * vec2(1., .72);
-    float an = atan(d.y, d.x),
-      r = k.z * (.84 + .10 * sin(an * 2. + k.x) + .06 * sin(an * 5. + k.y)),
-      l = length(d);
-    sum.x += smoothstep(r, r - 1.3, l) * (.72 + .28 * smoothstep(r, 0., l));
-    sum.y += exp(-max(l - r, 0.) * .16);
-  }
-  return sum * smoothstep(.45, .8, abs(onSide ? n.x : n.z));
-}
-
 void main() {
   vec3 W = vP + uCam.xyz,
     N = normalize(vN);
@@ -429,15 +404,6 @@ void main() {
         )
   );
   if (nest) c += A * nL.rgb * trans * .8;
-  if (vM == ${Material.hive}) {
-    vec2 w = windows(W, N0);
-    vec4 grain = tri(W * .11, N0);
-    float day = mix(1., .10, uSunDir.w);
-    // honey-coloured glass with darker veins, and its light on the wall
-    vec3 amber = mix(vec3(1., .50, .10), vec3(1., .80, .38), smoothstep(.35, .75, grain.r));
-    c = mix(c, amber * (1.5 + .9 * grain.b) * day, sat(w.x) * .92);
-    c += A * vec3(1., .66, .30) * w.y * (1. - sat(w.x)) * 1.5 * day;
-  }
   {
     // Daylight falls in through the entrance. For eyes that are used to the hive, everything behind it is dazzling.
     vec3 g = W - uGate;
@@ -450,7 +416,7 @@ void main() {
         // the light streams over the wall around the hole in uneven rays
         float an = atan(g.y, g.x),
           rays = .72 + .16 * sin(an * 7. + 1.) + .12 * sin(an * 17. + 2.);
-        c += (A * 1.3 + .10) * vec3(1., .84, .54) * exp(-max(r - 7., 0.) * .085) * rays * 2.4 * day;
+        c += (A * 1.3 + .10) * vec3(1., .84, .54) * exp(-max(r - 7., 0.) * .085) * smoothstep(36., 16., r) * rays * 2.4 * day;
       }
     }
   }

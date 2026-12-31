@@ -3,9 +3,10 @@
 
 import type { AdminPerson } from '../../../shared/admin.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';
+import { sourceName } from './brands.ts';
 import { createCard } from './card.ts';
 import { ANY_KIND, createSearch, Filter, KIND_OPTIONS } from './filter.ts';
-import { originText, placeOf, showMeter, symbolOf } from './person.ts';
+import { placeOf, showArrival, showMeter, showOrigin, symbolOf } from './person.ts';
 import { countryName, duration, text } from './texts.ts';
 
 /** From this many seconds without a sign of life on it is shown. */
@@ -34,7 +35,8 @@ class Row {
   private readonly health = createElement('i', 'meter');
   private readonly energy = createElement('i', 'meter energy');
   private readonly condition: HTMLElement;
-  private readonly device = createElement('span');
+  private readonly arrival = createElement('span', 'from');
+  private readonly device = createElement('span', 'from');
   private readonly network = createElement('small');
   private readonly ping = createElement('small');
   private readonly since = createElement('span');
@@ -61,7 +63,7 @@ class Row {
       createElement('div', 'c-who', {}, this.symbol, createElement('div', '', {}, this.name, this.about)),
       createElement('div', 'c-where', {}, this.place, this.idle),
       this.condition,
-      createElement('div', 'c-connection', {}, this.device, this.network),
+      createElement('div', 'c-connection', {}, this.arrival, this.device, this.network),
       createElement('div', 'c-since', {}, this.since, this.ping),
       createElement('div', 'c-actions', {}, this.kick, ban),
     );
@@ -87,7 +89,8 @@ class Row {
     setVisible(this.condition, person.state === 'playing');
     showMeter(this.health, text('people.health'), person.hp);
     showMeter(this.energy, text('people.energy'), person.energy);
-    setText(this.device, originText(person) || text('people.unknown'));
+    showArrival(this.arrival, person);
+    showOrigin(this.device, person, text('people.unknown'));
     const others = connections > 1 ? ` · ${text('people.shared', { n: connections })}` : '';
     setText(this.network, `${person.ip} · ${person.lang.toUpperCase()}${others}`);
     setText(this.since, duration((now - person.since) / 1000));
@@ -137,8 +140,9 @@ export class People {
 
   private isWanted(person: AdminPerson): boolean {
     const wanted = this.search.value.trim().toLowerCase();
-    const { name, ip, country, device } = person;
-    return !wanted || `${name}\n${ip}\n${countryName(country)}\n${device}`.toLowerCase().includes(wanted);
+    const { name, ip, country, device, source, referrer, campaign } = person;
+    const words = [name, ip, countryName(country), device, sourceName(source), referrer, campaign];
+    return !wanted || words.join('\n').toLowerCase().includes(wanted);
   }
 
   private show() {

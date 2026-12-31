@@ -166,6 +166,11 @@ async function huntSmallAnimals(page: Page) {
       };
       look();
     });
+    // the number of a kill is only drawn where the camera looks, and the hunt has turned it anywhere
+    await page.evaluate(() => {
+      game.input.yaw = 0;
+      game.input.pitch = -0.4;
+    });
     await sendDev(page, { beast: Kind.ant, at: [0, -3, -5] });
     await page.waitForTimeout(500);
     await sendDev(page, { slay: Kind.ant });
@@ -219,7 +224,8 @@ async function fightMantis(page: Page) {
 
   await step('a bee that stays gets hurt', page, async () => {
     await evaluate(page, 'seenMessages.length=0');
-    for (let i = 0; i < 40 && !(await wasSeen('hurt')); i++) {
+    // the hunter rests between two attacks, sometimes for long
+    for (let i = 0; i < 80 && !(await wasSeen('hurt')); i++) {
       if (!(await isAimedAt())) await moveInFrontOfHunter(page);
       await page.waitForTimeout(250);
     }

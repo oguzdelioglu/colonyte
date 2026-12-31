@@ -9,7 +9,7 @@ import { readCommand, runCommand } from '../../server/admin/commands.ts';
 import { describeNow } from '../../server/admin/state.ts';
 import type { Game } from '../../server/game.ts';
 import { Guard } from '../../server/guard.ts';
-import { originOf } from '../../server/origin.ts';
+import { originOf, UNKNOWN_ORIGIN } from '../../server/origin.ts';
 import { hashOf, Store } from '../../server/persist.ts';
 import type { AccountQuery, Ban } from '../../shared/admin.ts';
 import { advance, createGame, Player } from './helpers.ts';
@@ -97,7 +97,7 @@ test('the live connection needs a session, a real one, from the own page', async
 
 // ---- accounts ----
 
-const EVERYONE: AccountQuery = { q: '', status: 'all', kind: -1, country: '', sort: 'seen', limit: 50 };
+const EVERYONE: AccountQuery = { q: '', status: 'all', kind: -1, country: '', source: 'any', sort: 'seen', limit: 50 };
 function find(game: Game, wanted: Partial<AccountQuery>) {
   const answer = runCommand(game, { t: 'accounts', query: { ...EVERYONE, ...wanted } });
   assert.ok(answer.t === 'accounts');
@@ -111,7 +111,7 @@ function look(game: Game, key: string) {
 function playerFrom(game: Game, ip: string, country: string) {
   const player = new Player(game);
   player.client.ip = ip;
-  player.client.origin = { country, device: 'iPhone · Safari' };
+  player.client.origin = { ...UNKNOWN_ORIGIN, country, device: 'iPhone · Safari' };
   return player;
 }
 
@@ -158,7 +158,17 @@ test('details of an account: connection, visits, lives and who shares the addres
 
 test('visits: a short pause does not count, old ones are deleted, and they follow a recovery code', () => {
   const store = new Store(':memory:');
-  const from = { ip: '88.1.2.3', country: 'TR', device: '', lang: 'tr', kind: 0 };
+  const from = {
+    ip: '88.1.2.3',
+    country: 'TR',
+    device: '',
+    lang: 'tr',
+    kind: 0,
+    source: '',
+    referrer: '',
+    campaign: '',
+    invited: false,
+  };
   const start = Date.now() - 40 * 86400000;
   const first = store.visits.begin('p', from, start);
   assert.equal(store.visits.begin('p', from, start + 60_000), first);
@@ -322,9 +332,7 @@ test('logins are limited, and devices are named without details', () => {
   const guard = new Guard({}, () => 0);
   assert.equal(Array.from({ length: 20 }, () => guard.allowsLogin('6.6.6.6')).filter(Boolean).length, 6);
   const windows = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36 OPR/120.0';
-  assert.deepEqual(originOf({ 'user-agent': windows, 'cf-ipcountry': 'XX' }), {
-    device: 'Windows · Opera',
-    country: '',
-  });
-  assert.deepEqual(originOf({}), { device: '', country: '' });
+  const { device, country } = originOf({ 'user-agent': windows, 'cf-ipcountry': 'XX' });
+  assert.deepEqual([device, country], ['Windows · Opera', '']);
+  assert.deepEqual(originOf({}), { ...UNKNOWN_ORIGIN, source: 'direct' });
 });

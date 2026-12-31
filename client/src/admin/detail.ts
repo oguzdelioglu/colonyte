@@ -2,6 +2,7 @@
 // again every few seconds as long as the window is open. Only what has changed is drawn anew.
 import {
   type AdminAccountDetail,
+  type AdminArrival,
   type AdminLife,
   type AdminPerson,
   type AdminVisit,
@@ -14,7 +15,16 @@ import { createElement, setText, setVisible } from '../ui/dom.ts';
 import { PERK_LOOKS } from '../ui/perks.ts';
 import { createSureButton } from './card.ts';
 import { Facts } from './facts.ts';
-import { kindName, originText, placeOf, showMeter, symbolOf } from './person.ts';
+import {
+  describeArrival,
+  kindName,
+  originText,
+  placeOf,
+  showArrival,
+  showMeter,
+  showOrigin,
+  symbolOf,
+} from './person.ts';
 import { countryName, duration, languageName, text } from './texts.ts';
 
 const REFRESH_MS = 3000;
@@ -83,6 +93,17 @@ export class DetailWindow {
     lang: text('detail.language'),
     neighbours: text('detail.neighbours'),
   });
+  private readonly first = new Facts({
+    from: text('source.from'),
+    page: text('source.page'),
+    campaign: text('source.campaign'),
+    at: text('source.when'),
+  });
+  private readonly last = new Facts({
+    from: text('source.from'),
+    page: text('source.page'),
+    campaign: text('source.campaign'),
+  });
   private readonly player = new Facts({
     points: text('accounts.points'),
     week: text('detail.week'),
@@ -124,6 +145,15 @@ export class DetailWindow {
       createElement('h3', '', {}, text('people.connection')),
       this.connection.root,
     );
+    const arrival = createElement(
+      'section',
+      's-arrival',
+      {},
+      createElement('h3', '', {}, text('source.first')),
+      this.first.root,
+      createElement('h3', '', {}, text('source.last')),
+      this.last.root,
+    );
     const player = createElement(
       'section',
       's-player',
@@ -159,6 +189,7 @@ export class DetailWindow {
           'sections',
           {},
           this.nowSection,
+          arrival,
           connection,
           player,
           this.bee.root,
@@ -263,7 +294,15 @@ export class DetailWindow {
       ip ? [createElement('code', '', {}, ip), copyButton(ip)] : [unknown],
     );
     this.connection.set('country', countryName(from?.country ?? '') || unknown);
-    this.connection.set('device', from?.device || unknown);
+    this.connection.set('device', from?.device || unknown, () => {
+      const line = createElement('span', 'from');
+      showOrigin(line, { country: '', device: from?.device ?? '' }, unknown);
+      return [line];
+    });
+    showArrivalFacts(this.last, from ?? null);
+    const first = this.detail?.first ?? null;
+    showArrivalFacts(this.first, first);
+    this.first.set('at', first ? dateAndTime(new Date(first.at)) : '');
     this.connection.set('lang', languageName(from?.lang ?? '') || unknown);
   }
 
@@ -324,6 +363,24 @@ export class DetailWindow {
   }
 }
 
+function showArrivalFacts(facts: Pick<Facts<'from' | 'page' | 'campaign'>, 'set'>, arrival: AdminArrival | null) {
+  if (!arrival) {
+    facts.set('from', text('source.unknown'));
+    facts.set('page', '');
+    facts.set('campaign', '');
+    return;
+  }
+  const { source, referrer, campaign, invited } = arrival;
+  const { name } = describeArrival(arrival);
+  facts.set('from', `${name}${invited}`, () => {
+    const line = createElement('span', 'from');
+    showArrival(line, { source, referrer: '', campaign: '', invited });
+    return [line];
+  });
+  facts.set('page', referrer);
+  facts.set('campaign', campaign);
+}
+
 function copyButton(value: string): HTMLButtonElement {
   const button = createElement('button', 'small', { type: 'button' }, text('detail.copy'));
   button.addEventListener('click', () => {
@@ -369,13 +426,20 @@ function describeLife({ age, hp, energy, levels, perks, trait, born, flown }: Ad
   return [factList(facts)];
 }
 
+function arrivalCell(visit: AdminVisit): HTMLElement {
+  const line = createElement('span', 'from');
+  showArrival(line, visit);
+  return line;
+}
+
 function visitTable(visits: AdminVisit[]): HTMLElement {
-  const cells = (tag: 'th' | 'td', values: string[]) =>
+  const cells = (tag: 'th' | 'td', values: (Node | string)[]) =>
     createElement('tr', '', {}, ...values.map((value) => createElement(tag, '', {}, value)));
   const head = cells('th', [
     text('detail.begin'),
     text('detail.length'),
     text('filter.kind'),
+    text('source.from'),
     text('people.connection'),
     text('detail.ip'),
   ]);
@@ -384,6 +448,7 @@ function visitTable(visits: AdminVisit[]): HTMLElement {
       dateAndTime(new Date(visit.start)),
       duration((visit.until - visit.start) / 1000),
       kindName(visit.kind),
+      arrivalCell(visit),
       originText(visit) || text('people.unknown'),
       visit.ip,
     ]),

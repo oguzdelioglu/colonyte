@@ -17,16 +17,20 @@ export interface AccountRow {
   country: string;
   device: string;
   lang: string;
+  source: string;
+  referrer: string;
+  campaign: string;
+  invited: boolean;
 }
 
 /** Without the profile itself: carrying it through the sorting would take most of the time. */
-const ROWS = `SELECT p.id,p.updated,p.name,p.points,v.id AS visit,v.ip,v.country,v.device,v.lang,COALESCE(v.kind,p.kind) AS kind,
+const ROWS = `SELECT p.id,p.updated,p.name,p.points,v.id AS visit,v.ip,v.country,v.device,v.lang,v.source,v.referrer,v.campaign,v.invited,COALESCE(v.kind,p.kind) AS kind,
   p.id IN (SELECT value FROM json_each(:online)) AS online,
   p.id IN (SELECT player FROM bans WHERE until=0 OR until>:now) AS banned
   FROM players p LEFT JOIN visits v ON v.id=(SELECT MAX(id) FROM visits WHERE player=p.id)`;
 /** SQLite only ignores the case of plain letters. */
 const MATCHES = `(:text='' OR name LIKE :pattern ESCAPE '\\' OR ip LIKE :start ESCAPE '\\')
-  AND (:country='' OR country=:country)`;
+  AND (:country='' OR country=:country) AND (:source='any' OR source=:source)`;
 const STATUS: Record<AccountStatus, string> = {
   all: '1',
   online: 'online',
@@ -49,6 +53,10 @@ const readRow = (row: Record<string, unknown>, profile: Profile): AccountRow => 
   country: String(row.country ?? ''),
   device: String(row.device ?? ''),
   lang: String(row.lang ?? ''),
+  source: String(row.source ?? ''),
+  referrer: String(row.referrer ?? ''),
+  campaign: String(row.campaign ?? ''),
+  invited: !!row.invited,
 });
 
 export class Accounts {
@@ -74,13 +82,14 @@ export class Accounts {
   }
 
   /** `online`: ids of those who are connected. The counts tell what the other choices of status and kind would find. */
-  find({ q, status, kind, country, sort, limit }: AccountQuery, online: readonly string[]) {
+  find({ q, status, kind, country, source, sort, limit }: AccountQuery, online: readonly string[]) {
     const escaped = q.replace(/[\\%_]/g, '\\$&');
     const values = {
       text: q,
       pattern: `%${escaped}%`,
       start: `${escaped}%`,
       country,
+      source,
       online: JSON.stringify(online),
       now: Date.now(),
     };

@@ -80,6 +80,8 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   if (!profile) {
     token = game.store.token();
     profile = newProfile(game.store.invite());
+    const { source, referrer, campaign, invited } = client.origin;
+    profile.meta.from = { source, referrer, campaign, invited, at: Date.now() };
   }
   profile.name = cleanName(String(message.name ?? ''), profile.name || (client.lang === 'en' ? 'Bee' : 'Arı'));
   profile.meta.seen = Math.round(Date.now() / 1000);

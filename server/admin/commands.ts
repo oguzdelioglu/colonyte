@@ -26,17 +26,19 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /** What to look for, or null when something is missing. */
 function readQuery(value: unknown): AccountQuery | null {
   if (!isRecord(value)) return null;
-  const { q, kind, country, limit } = value;
+  const { q, kind, country, source, limit } = value;
   const status = ACCOUNT_STATUSES.find((one) => one === value.status);
   const sort = ACCOUNT_SORTS.find((one) => one === value.sort);
   if (typeof q !== 'string' || !status || !sort) return null;
   if (!Number.isSafeInteger(kind) || !Number.isSafeInteger(limit)) return null;
   if (typeof country !== 'string' || !/^([A-Z]{2})?$/.test(country)) return null;
+  if (typeof source !== 'string' || !/^[a-z]{0,20}$/.test(source)) return null;
   return {
     q: q.slice(0, MAX_SEARCH_LENGTH).trim(),
     status,
     kind: kind as number,
     country,
+    source,
     sort,
     limit: Math.min(MAX_ACCOUNTS_SHOWN, Math.max(1, limit as number)),
   };
