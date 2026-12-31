@@ -29,7 +29,8 @@ mkdirSync('.shots', { recursive: true });
 const report = new Report();
 const game = await server({ LIMIT_IP: '50' });
 const browser = await launch(true, [
-  `--host-resolver-rules=MAP ${SITE} 127.0.0.1`,
+  // requests of a page that is closing slip past the stand-ins: no other name leads anywhere
+  `--host-resolver-rules=MAP ${SITE} 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`,
   `--unsafely-treat-insecure-origin-as-secure=http://${SITE}:${game.port}`,
 ]);
 interface PosthogEvent {
