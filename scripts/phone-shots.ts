@@ -399,7 +399,7 @@ const SCREENS: Record<string, Screen> = {
     open: async ({ page, pause, press }) => {
       await pause();
       await page.waitForTimeout(200);
-      await press('dialog .list .btn:nth-child(3)');
+      await press('dialog .pz-tile:nth-child(2)');
     },
     wait: 500,
     close: async ({ page, evaluate }) => {
@@ -414,7 +414,7 @@ const SCREENS: Record<string, Screen> = {
     open: async ({ page, pause, press }) => {
       await pause();
       await page.waitForTimeout(200);
-      await press('dialog .list .btn:nth-child(5)');
+      await press('dialog .pz-tile:nth-child(5)');
     },
     wait: 700,
   },

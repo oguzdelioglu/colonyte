@@ -37,11 +37,11 @@ await Promise.all([
     assert.doesNotMatch(await computer.title(), /still there/);
     assert.equal(await evaluate(computer, `document.querySelectorAll('dialog').length`), 0);
     await computer.keyboard.press('Escape');
-    await computer.locator('dialog .list').waitFor();
+    await computer.locator('dialog.pause').waitFor();
     await asked(computer);
     await computer.keyboard.press('Escape');
     await answered(computer);
-    assert.equal(await computer.locator('dialog .list').count(), 1);
+    assert.equal(await computer.locator('dialog.pause').count(), 1);
   }),
 
   report.step('a touch is an answer; without one the bee rests and wakes up in the same life', async () => {

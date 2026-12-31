@@ -233,7 +233,7 @@ await step('pause: Esc, settings, invitation, leaving and continuing in the same
   await dialogButton(ada, en.party.link).waitFor();
   await dialogButton(ada, en.pause.back).click();
 
-  await dialogButton(ada, en.pause.leave).click();
+  await ada.locator('dialog .pz-leave', { hasText: en.pause.leave }).click();
   const showsWakeUp = `document.querySelector('.btn.go').textContent===${JSON.stringify(en.menu.wakeUp)}`;
   await waitUntil(ada, `!document.querySelector('#menu').hidden&&${showsWakeUp}`);
   await waitUntil(ada, shows('.m-saved', messagePattern(en.menu.savedBee, { day: 8 })));
