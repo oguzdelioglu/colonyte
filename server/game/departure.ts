@@ -21,6 +21,8 @@ export function leave(game: Game, client: Client) {
   if (!entity || entity.client !== client) return;
   entity.client = null;
   if (!entity.alive) {
+    // the key of the player must not lead to the dead body: the next visit begins a new life
+    if (entity.owner) game.owned.delete(entity.owner.token);
     entity.owner = null;
     return;
   }

@@ -280,6 +280,22 @@ test('a hurt bee can be saved; otherwise it dies after 60 s and is born again wi
   assert.ok(secondBee.age < 0.01);
 });
 
+test('a player who closes the page at the life card begins a new life at the next visit', () => {
+  const game = createGame();
+  const player = new Player(game).join({ name: 'Zeynep' });
+  const { token } = player;
+  advance(game, 1, [player]);
+  player.entity.cause = 'age';
+  game.fall(player.entity, null);
+  advance(game, 1, [player]);
+  assert.ok(player.lastMessage('death'), 'the player sees the life card');
+  player.leave();
+  const back = new Player(game).join({ token, name: 'Zeynep' });
+  assert.ok(back.lastMessage('welcome'), 'the same token opens the game again');
+  assert.equal(back.lastMessage('welcome').lives, 1);
+  assert.equal(back.entity.alive, true);
+});
+
 test('leaving the cell, the first meal and the first cleaning take less than three minutes', () => {
   const WALKING_PACE = 0.2;
   const game = createGame({ bees: 28, seed: 9 });
