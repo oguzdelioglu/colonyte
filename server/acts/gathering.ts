@@ -1,9 +1,11 @@
 // Work outside: nectar, pollen, water, resin and honeydew.
 import { BASKET, CROP } from '../../shared/constants.ts';
 import { REST, SIP } from '../../shared/rules.ts';
+import { SYNERGY } from '../../shared/synergy.ts';
 import { unique } from '../duty.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
+import { lookForGold } from './golden-dew.ts';
 import { extendHaul } from './haul.ts';
 import type { WorkStep } from './work-step.ts';
 
@@ -14,11 +16,14 @@ const POLLEN_WHILE_DRINKING = 0.35;
 /** Flowers of a species this close together count as one site for the dance, in cm. */
 const SITE_RADIUS = 260;
 
+/** How fast it gathers. */
+const gatheringRate = (entity: Entity) => entity.skill('forager') * (entity.combines('harvest') ? SYNERGY.harvest : 1);
+
 export function gatherNectar(step: WorkStep) {
   const { game, entity, target, dt } = step;
   const { flora, world } = game;
   const wanted = Math.min(
-    0.55 * dt * entity.skill('forager'),
+    0.55 * dt * gatheringRate(entity),
     (1 - entity.nectar - entity.water) * CROP * entity.cropFactor,
   );
   const amount = flora.sip(target, wanted);
@@ -56,7 +61,7 @@ export function gatherPollen(step: WorkStep) {
 function collectPollen(game: Game, entity: Entity, flowerId: number, seconds: number) {
   if (entity.pollen >= 1 || entity.resin > 0) return;
   const species = game.world.flowers[flowerId]!.species;
-  const wanted = Math.min(0.6 * seconds * entity.skill('forager'), (1 - entity.pollen) * BASKET);
+  const wanted = Math.min(0.6 * seconds * gatheringRate(entity), (1 - entity.pollen) * BASKET);
   const amount = game.flora.gather(flowerId, wanted);
   if (amount <= 0) return;
   visitFlower(game, entity, flowerId);
@@ -74,6 +79,7 @@ function visitFlower(game: Game, entity: Entity, flowerId: number) {
   const { zone, species } = game.world.flowers[flowerId]!;
   game.count(entity, 'flowers', 1);
   extendHaul(entity, flowerId);
+  lookForGold(game, entity, flowerId);
   if (entity.duty?.k === 'field' && zone === entity.duty.zone) unique(game, entity, 'field', flowerId);
   unique(game, entity, 'taste', species);
 }

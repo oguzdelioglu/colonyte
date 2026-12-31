@@ -2,10 +2,11 @@
 // Keys 1 to 3 or a touch choose. An offer of tasks closes when its time is up, a choice of abilities waits. On touch
 // screens the cards cover much of the picture: they fold up after a while and in danger, and a touch opens them again.
 // On phones they are a small button from the beginning, and open as a window over the game.
+import { completedBy } from '../../../shared/synergy.ts';
 import { jobName, NO_LESSON, onLanguageChange, t, taskText } from '../i18n/index.ts';
 import { CELL, createElement, type IconName, icon, setText, setVisible, svg, usesPhone, usesTouch } from './dom.ts';
 import { DUTY_ICON } from './hud/symbols.ts';
-import { PERK_LOOKS } from './perks.ts';
+import { PERK_LOOKS, SYNERGY_LOOKS } from './perks.ts';
 import { pips } from './risk.ts';
 
 export { PERK_LOOKS, perkRow } from './perks.ts';
@@ -30,6 +31,8 @@ interface CardContent {
   icon: IconName;
   title: string;
   note: string;
+  /** What it opens together with an ability the player already has. */
+  pair?: string;
   /** Markup at the end of the card. */
   tail: string;
   isCurrent: boolean;
@@ -59,6 +62,8 @@ export class Choice {
   private openSeconds = 0;
   /** On phones: the player has just chosen one of several abilities, so the next cards open by themselves. */
   private goesOn = false;
+  /** The abilities the player already has. */
+  ownPerks: () => string[] = () => [];
   onTake: (i: number) => void = () => {};
   onPick: (k: string) => void = () => {};
   /** The choice of a task has closed. same: the player stays with the current one. */
@@ -250,10 +255,12 @@ export class Choice {
     this.cards.replaceChildren(
       ...this.perks.map((key, index) => {
         const perk = PERK_LOOKS[key] ?? PERK_LOOKS.wings!;
+        const pairs = completedBy(this.ownPerks(), key).map((name) => SYNERGY_LOOKS[name]);
         return this.createCard(index, {
           icon: perk.icon,
           title: t(perk.name),
           note: t(perk.note),
+          pair: pairs.map(({ name, note }) => `${t(name)}: ${t(note)}`).join(' · '),
           tail: '',
           isCurrent: false,
         });
@@ -277,6 +284,7 @@ export class Choice {
         {},
         createElement('b', '', {}, content.title),
         createElement('span', '', {}, content.note),
+        content.pair ? createElement('span', 'duo', {}, icon('link'), content.pair) : null,
       ),
       tail,
       usesTouch() ? null : createElement('kbd', '', {}, String(index + 1)),

@@ -32,7 +32,8 @@ export type MarkKind =
   | 'signal'
   | 'friend'
   | 'mate'
-  | 'event';
+  | 'event'
+  | 'gold';
 
 export interface Mark {
   key: string;
@@ -87,6 +88,8 @@ export class Guide {
   step: Step | null = null;
   /** Flower patch the player can dance for. */
   site: { x: number; z: number; sp: number } | null = null;
+  /** Flower with golden dew, or -1. */
+  gold = -1;
   /** Distance to the place of the step. */
   far = 0;
   /** Seconds without progress in the task. */
@@ -119,6 +122,7 @@ export class Guide {
     const { net } = this;
     net.listen('welcome', () => {
       this.marks.clear();
+      this.gold = -1;
       this.duty = null;
       this.step = null;
       this.site = null;
@@ -142,6 +146,14 @@ export class Guide {
     const { net } = this;
     net.listen('event', (event) => this.markEvent(event));
     net.listen('evend', () => this.marks.delete('event'));
+    net.listen('gold', ({ i: id, s: seconds }) => {
+      const flower = this.world.flowers[id];
+      if (!flower) return;
+      this.gold = id;
+      this.addMark('gold', 'gold', flower.x, flower.y + 5, flower.z, t('markers.gold'), seconds);
+    });
+    net.listen('goldgot', () => this.marks.delete('gold'));
+    net.listen('death', () => this.marks.delete('gold'));
     net.listen('alarm', ({ x, y, z }) =>
       this.addMark('alarm', 'alarm', x, y + 3, z, t('markers.alarm'), ALARM_SECONDS),
     );
@@ -192,6 +204,7 @@ export class Guide {
     this.finder.hasRoomForPollen = self.pollen < 0.97 && self.resin <= 0;
     if (self.mode !== Mode.dead) this.idle += dt;
     this.updateMarks(body);
+    if (!this.marks.has('gold')) this.gold = -1;
     this.markMates();
     this.rememberFlower(body, self);
     this.followTarget();

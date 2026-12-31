@@ -35,6 +35,7 @@ export const play = {
   dodged: 'Dodged! Strike back',
   ghost: 'Your best',
   raceBest: 'Best {time}',
+  synergy: 'Two abilities unite',
   eventStarted: 'Colony event',
   eventWon: 'The colony did it',
   eventWonReward: '+30 energy, +25 health, +14 skill',
@@ -103,6 +104,8 @@ export const notices = {
   raceFirst: 'First time: {time}. Next time you race against it',
   raceBest: 'New best time: {time}, {difference} faster',
   raceDone: '{time}. Your best is {best}',
+  goldNear: 'Golden dew glitters on a flower nearby',
+  goldTaken: 'Golden dew! +{points} points, energy and health',
   haulPaid: {
     one: 'Bonus for {n} flower: +{points} points',
     other: 'Bonus for {n} flowers: +{points} points',

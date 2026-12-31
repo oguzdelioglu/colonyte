@@ -1,4 +1,5 @@
 // The abilities a bee can choose: their symbols, names and descriptions.
+import { SYNERGIES, type SynergyName, synergiesOf } from '../../../shared/synergy.ts';
 import { type MessageKey, t } from '../i18n/index.ts';
 import { type IconName, icon } from './dom.ts';
 
@@ -21,13 +22,28 @@ export const PERK_LOOKS: Record<string, PerkLook> = {
   swift: { name: 'abilities.swift', note: 'abilities.swiftNote', icon: 'sprint' },
 };
 
-/** The abilities a bee has, as a row of small symbols. */
-export const perkRow = (keys: string[]) =>
-  keys
-    .map((key) => PERK_LOOKS[key])
-    .filter((perk) => perk !== undefined)
-    .map((perk) => {
-      const symbol = icon(perk.icon);
-      symbol.title = `${t(perk.name)}: ${t(perk.note)}`;
-      return symbol;
-    });
+/** Pairs of abilities with an extra effect. */
+export const SYNERGY_LOOKS: Record<SynergyName, Omit<PerkLook, 'icon'>> = {
+  gale: { name: 'synergies.gale', note: 'synergies.galeNote' },
+  hearth: { name: 'synergies.hearth', note: 'synergies.hearthNote' },
+  flurry: { name: 'synergies.flurry', note: 'synergies.flurryNote' },
+  harvest: { name: 'synergies.harvest', note: 'synergies.harvestNote' },
+  insight: { name: 'synergies.insight', note: 'synergies.insightNote' },
+  bulwark: { name: 'synergies.bulwark', note: 'synergies.bulwarkNote' },
+};
+
+/** The abilities a bee has, as a row of small symbols. Those of a complete pair glow. */
+export function perkRow(keys: string[]): HTMLElement[] {
+  const pairs = synergiesOf(keys);
+  return keys.flatMap((key) => {
+    const perk = PERK_LOOKS[key];
+    if (!perk) return [];
+    const own = pairs.filter((name) => (SYNERGIES[name] as readonly string[]).includes(key));
+    const symbol = icon(perk.icon);
+    symbol.classList.toggle('duo', own.length > 0);
+    symbol.title = [perk, ...own.map((name) => SYNERGY_LOOKS[name])]
+      .map(({ name, note }) => `${t(name)}: ${t(note)}`)
+      .join('\n');
+    return [symbol];
+  });
+}

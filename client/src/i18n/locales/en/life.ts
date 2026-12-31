@@ -24,6 +24,22 @@ export const abilities = {
   wiseNote: 'Skills grow 15% faster',
 };
 
+/** Pairs of abilities with an extra effect. */
+export const synergies = {
+  gale: 'Gale wings',
+  galeNote: 'Sprinting uses 25% less energy',
+  hearth: 'Warm heart',
+  hearthNote: 'You heal faster outside the hive too',
+  flurry: 'Lightning sting',
+  flurryNote: 'Half as long again to strike back after a dodge',
+  harvest: 'Harvester',
+  harvestNote: 'Gather nectar and pollen 20% faster',
+  insight: 'Old wisdom',
+  insightNote: 'Skills grow another 10% faster',
+  bulwark: 'Armoured coat',
+  bulwarkNote: 'Venom wears off twice as fast',
+};
+
 /** Jobs of a worker bee. */
 export const jobs = {
   cleaner: 'Cleaner',

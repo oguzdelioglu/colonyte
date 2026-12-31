@@ -16,6 +16,10 @@ type Point = [number, number, number];
 
 const LATER_RING_COLOR: Color = [1, 0.8, 0.5];
 const FREE_LANDING_COLOR: Color = [1, 0.93, 0.76];
+const GOLDEN: Color = [1, 0.86, 0.36];
+/** Seconds between two sparkles of the golden dew, and how far they are visible. */
+const SPARKLE_SECONDS = 0.45;
+const SPARKLE_RANGE = 160;
 /** The beam of light and flowers of the task are visible from / up to this distance. */
 const BEAM_RANGE = 22;
 const FLOWER_RANGE = 120;
@@ -33,6 +37,7 @@ export class Signs {
   private readonly game: GameClient;
   /** Slow blinking, 0..1. */
   private blink = 0;
+  private nextSparkleAt = 0;
 
   constructor(game: GameClient) {
     this.game = game;
@@ -47,6 +52,7 @@ export class Signs {
     const player = predictor.view;
     const isCaught = self.mode === Mode.held || self.mode === Mode.cling;
     const { step } = guide;
+    if (guide.gold >= 0 && isOutside) this.drawGold(guide.gold, player);
     if (step?.target && !isCaught) this.drawStep(step, step.target, player, isOutside);
     if (assist.spot && player.mode === Mode.fly && !isCaught) this.drawLandingAim(assist.spot, step, player);
     for (const threat of threats.list) this.drawThreatHalo(threat);
@@ -114,6 +120,21 @@ export class Signs {
     const width = clamp(far * 0.04, 1.6, 44);
     const opacity = smooth(BEAM_RANGE, 48, far) * (0.62 + 0.38 * this.blink);
     effects.beam(x, foot, z, 46 + far * 0.4, width, color, opacity);
+  }
+
+  /** The flower with the golden dew: a slender beam from afar, a glitter from near. */
+  private drawGold(id: number, player: Body) {
+    const { effects, world, time } = this.game;
+    const flower = world.flowers[id];
+    if (!flower) return;
+    const { x, y, z, nx, ny, nz, radius } = flower;
+    const far = Math.hypot(x - player.x, y - player.y, z - player.z);
+    effects.beam(x, y, z, 30 + far * 0.25, clamp(far * 0.02, 1.2, 9), GOLDEN, smooth(14, 40, far) * 0.9);
+    effects.aim(x, y, z, nx, ny, nz, Math.max(1.6, radius * 1.15), GOLDEN, 0.7 + 0.5 * this.blink);
+    effects.halo(x + nx, y + ny, z + nz, Math.max(1.4, radius * 0.7), GOLDEN, 0.7 + 0.4 * this.blink);
+    if (time < this.nextSparkleAt || far > SPARKLE_RANGE) return;
+    this.nextSparkleAt = time + SPARKLE_SECONDS;
+    effects.burst('done', x + nx, y + ny, z + nz, nx, ny, nz, 0.35, 0.8);
   }
 
   private drawFlowerAim(id: number) {

@@ -160,6 +160,7 @@ export class Hud {
 
     this.fest.onBusy = (on) => this.root.classList.toggle('festive', on);
     this.fest.onShow = (fest) => this.cueAnnouncement(fest);
+    this.choice.ownPerks = () => game.perks;
     this.choice.onOpen = (kind) => this.onCue(kind);
     this.choice.onShut = (same) => {
       if (same) this.taskCard.refresh(true);

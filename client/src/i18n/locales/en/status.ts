@@ -87,6 +87,7 @@ export const actions = {
 
 /** Labels of the markers in the world. */
 export const markers = {
+  gold: 'Golden dew',
   task: 'Task',
   yourPatch: 'Your patch',
   dance: "{name}'s dance",

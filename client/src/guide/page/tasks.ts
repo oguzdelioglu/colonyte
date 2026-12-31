@@ -1,6 +1,7 @@
 // Tables of tasks, abilities and colony events.
 import { DOWN_S, JOBS, type Job, PERKS } from '../../../../shared/constants.ts';
 import { DUTY_RISK, REWARDS } from '../../../../shared/rules.ts';
+import { SYNERGIES, type SynergyName } from '../../../../shared/synergy.ts';
 import type { MessageKey } from '../../i18n/types.ts';
 import type { IconName } from '../../ui/dom.ts';
 import { heading, icon, type Row, table } from './html.ts';
@@ -94,6 +95,18 @@ export function abilityList({ t }: Text): string {
     const name = t(`abilities.${perk}` as MessageKey);
     const description = t(`abilities.${perk}Note` as MessageKey);
     return `<li>${icon(PERK_ICON[perk])}<b>${name}</b><span>${description}</span></li>`;
+  });
+  return `<ul class="perks wide">${items.join('')}</ul>`;
+}
+
+/** The pairs of abilities: both symbols, both names and the effect. */
+export function synergyList({ t }: Text): string {
+  const items = (Object.keys(SYNERGIES) as SynergyName[]).map((name) => {
+    const perks = SYNERGIES[name];
+    const symbols = perks.map((perk) => icon(PERK_ICON[perk])).join('');
+    const names = perks.map((perk) => t(`abilities.${perk}` as MessageKey)).join(' + ');
+    const title = t(`synergies.${name}` as MessageKey);
+    return `<li class="pair">${symbols}<b>${title}</b><span>${names}: ${t(`synergies.${name}Note` as MessageKey)}</span></li>`;
   });
   return `<ul class="perks wide">${items.join('')}</ul>`;
 }

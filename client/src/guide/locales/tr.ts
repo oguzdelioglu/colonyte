@@ -198,6 +198,7 @@ export const tr: GuideMessages = {
     flower: 'Çiçek',
     intro:
       'Her çiçek kendi mevsiminde açar. Boşalan çiçek birkaç dakikada yeniden dolar. {vision} arı görüşünü açar: dolu çiçeklerin morötesi izleri parlar.',
+    gold: 'Ara sıra yakınındaki bir çiçekte altın çiy parlar, onu yalnız sen görürsün. En geç {n} farklı çiçekte bir çıkar ve ona ulaşmak için {seconds} saniyen olur. {xp} ustalık, {energy} enerji ve {hp} can verir.',
     haul: 'Bir uçuşta {from} farklı çiçekten sonra prim başlar ve {full} çiçeğe kadar her yeni çiçekte daha hızlı büyür. Yükünü kovana bırakınca ödenir. Yolda yere düşersen primi ve yükünün yarısını kaybedersin. Baştaki derslerde bu kural geçmez.',
   },
   seasons: {
@@ -217,6 +218,11 @@ export const tr: GuideMessages = {
       'Art arda görev bitirmek seri yapar, her halka ödülü {share} artırır (en çok 5). Görev atlamak ya da yere düşmek seriyi sıfırlar. Beğenmediğin görevi {skip} ile değiştir.',
     levels:
       'Her meslekte 5 düzey vardır ({levels} ustalık). Her düzey o işi {share} hızlandırır ve üç yetenekten birini seçtirir. Bir ömürde en çok {n} yetenek taşırsın.',
+  },
+  synergies: {
+    title: 'Birlikte çalışan yetenekler',
+    intro:
+      'Birbirine uyan iki yetenek ek bir etki açar. Yeni yeteneğin kartı bir çifti tamamlıyorsa bunu yazar; miras aldığın yetenek de sayılır.',
   },
   howTo: {
     clean: 'Koyu tabanlı gözler kirlidir. Her göz için yeniden bas, parlak bölümde bırak.',

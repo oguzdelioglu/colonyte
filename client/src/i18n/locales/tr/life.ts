@@ -25,6 +25,21 @@ export const abilities: Messages['abilities'] = {
   wiseNote: 'Ustalık %15 hızlı artar',
 };
 
+export const synergies: Messages['synergies'] = {
+  gale: 'Fırtına kanadı',
+  galeNote: 'Hızlı uçuş %25 az enerji harcar',
+  hearth: 'Sıcak yürek',
+  hearthNote: 'Kovan dışında da çabuk iyileşirsin',
+  flurry: 'Şimşek iğne',
+  flurryNote: 'Sıyrıldıktan sonra karşı vurmak için yarı yarıya daha uzun süren olur',
+  harvest: 'Hasatçı',
+  harvestNote: 'Nektar ve poleni %20 hızlı toplarsın',
+  insight: 'Eski bilgelik',
+  insightNote: 'Ustalık %10 daha hızlı artar',
+  bulwark: 'Zırhlı kürk',
+  bulwarkNote: 'Zehir iki kat hızlı geçer',
+};
+
 export const jobs: Messages['jobs'] = {
   cleaner: 'Temizlikçi',
   nurse: 'Bakıcı',

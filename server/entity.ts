@@ -14,7 +14,9 @@ import {
   surfaceBasis,
 } from '../shared/protocol.ts';
 import { clamp } from '../shared/rng.ts';
+import { SYNERGIES, SYNERGY, type SynergyName } from '../shared/synergy.ts';
 import { WILD } from '../shared/wild.ts';
+import type { GoldenDew } from './acts/golden-dew.ts';
 import type { Brain } from './bots.ts';
 import type { Client } from './client.ts';
 import type { Grapple } from './combat/grapple.ts';
@@ -74,6 +76,7 @@ const SAVED_FIELDS = [
   'perks',
   'picks',
   'haul',
+  'sinceGold',
 ] as const;
 type SavedField = (typeof SAVED_FIELDS)[number];
 
@@ -253,6 +256,9 @@ export class Entity {
   lastFlower = -1;
   /** different flowers visited since the last delivery, see acts/haul.ts */
   haul: number[] = [];
+  /** a flower nearby with golden dew, and the flowers visited since the last one, see acts/golden-dew.ts */
+  gold: GoldenDew | null = null;
+  sinceGold: number[] = [];
   /** the race that is going on, and the one whose record the player has been told */
   race: RaceRun | null = null;
   toldRace: Duty | null = null;
@@ -351,7 +357,7 @@ export class Entity {
   }
   /** Factor on the experience of every work. */
   get learning() {
-    return this.has('wise') ? 1.15 : 1;
+    return (this.has('wise') ? 1.15 : 1) + (this.combines('insight') ? SYNERGY.insight : 0);
   }
 
   /** Whether a button was pressed in this step. */
@@ -364,6 +370,11 @@ export class Entity {
   /** Whether it was born with the perk or has chosen it. */
   has(perk: string) {
     return this.trait === perk || this.perks.includes(perk);
+  }
+  /** Whether it has both perks of a pair. */
+  combines(synergy: SynergyName) {
+    const [first, second] = SYNERGIES[synergy];
+    return this.has(first) && this.has(second);
   }
 
   // ---- progress ----

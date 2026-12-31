@@ -23,6 +23,7 @@ const MARK_ICON: Record<MarkKind, IconName> = {
   friend: 'friend',
   mate: 'friend',
   event: 'star',
+  gold: 'star',
 };
 
 /** Colours on the canvases, which cannot use the colours of the style sheet. */
@@ -40,6 +41,7 @@ const MARK_COLOR: Record<MarkKind, string> = {
   friend: SKY,
   mate: SKY,
   event: LEAF,
+  gold: POLLEN,
 };
 
 export const markColor = (mark: Mark): string => mark.color ?? MARK_COLOR[mark.kind];

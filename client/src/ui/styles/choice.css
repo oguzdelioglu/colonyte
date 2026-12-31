@@ -139,6 +139,27 @@
   height: 15px;
   color: var(--leaf);
 }
+/* A pair of abilities with an extra effect */
+.pk .duo .ic {
+  color: var(--pollen);
+  filter: drop-shadow(0 0 5px rgb(245 179 53 / 0.9));
+}
+.cc span.duo,
+.phone .cc span.duo {
+  margin-top: 2px;
+  font-weight: 550;
+  color: var(--pollen);
+}
+.cc .duo .iw {
+  display: inline-block;
+  margin-right: 5px;
+  color: inherit;
+}
+.cc .duo .ic {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
 .duty .les {
   display: flex;
   gap: 8px;

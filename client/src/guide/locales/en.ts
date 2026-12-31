@@ -197,6 +197,7 @@ export const en = {
     flower: 'Flower',
     intro:
       'Every flower has its season. An empty one refills within minutes. {vision} switches on bee vision: full flowers glow with ultraviolet guides.',
+    gold: 'Now and then golden dew glitters on a flower near you, and only you see it. You find one after at most {n} different flowers and have {seconds} seconds to get there. It gives {xp} skill, {energy} energy and {hp} health.',
     haul: 'From {from} different flowers on, a flight earns a bonus, and it grows faster with every new one, up to {full} flowers. It is paid when your load is stored in the hive. If you are knocked down on the way, you lose the bonus and half of the load. The lessons at the beginning are free of this.',
   },
   seasons: {
@@ -216,6 +217,11 @@ export const en = {
       'Finishing tasks in a row builds a streak worth {share} more reward per step, up to 5. Skipping or being knocked down resets it. Swap a task you dislike with {skip}.',
     levels:
       'Each job has 5 levels ({levels} skill). A level makes that work {share} faster and lets you choose one of three abilities. You can carry up to {n} in a lifetime.',
+  },
+  synergies: {
+    title: 'Abilities that work together',
+    intro:
+      'Two abilities that belong together open an extra effect. The card of a new ability tells you when it completes a pair, also with the ability you inherited.',
   },
   howTo: {
     clean: 'Dark cells are dirty. Press again for each one and release in the bright part.',

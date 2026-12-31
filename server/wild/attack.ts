@@ -1,6 +1,7 @@
 // The attack of the animals: choose a victim, warn, strike at a point, and count dodges.
 import { Act, Mode } from '../../shared/actions.ts';
 import { DASH, Kind } from '../../shared/constants.ts';
+import { SYNERGY } from '../../shared/synergy.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import type { Beast } from './beast.ts';
@@ -20,7 +21,7 @@ export const evading = (entity: Entity) =>
 /** A missed attack: a short chance to strike back, and it counts for duties and events. */
 export function dodged(game: Game, entity: Entity, by: Entity) {
   if (entity.bot) return;
-  entity.riposte = game.time + RIPOSTE_SECONDS;
+  entity.riposte = game.time + RIPOSTE_SECONDS * (entity.combines('flurry') ? SYNERGY.flurry : 1);
   entity.client?.event({ t: 'dodge', id: by.id, k: by.foeKind });
   game.count(entity, 'dodge', 1);
   game.gain(entity, 'guard', 1.5);

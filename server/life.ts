@@ -3,6 +3,7 @@
 import { Act, Mode } from '../shared/actions.ts';
 import { BEE_DAY_S, Button, HEAT, Kind, LIFE_DAYS } from '../shared/constants.ts';
 import { clamp } from '../shared/rng.ts';
+import { SYNERGY } from '../shared/synergy.ts';
 import { HIVE } from '../shared/world.ts';
 import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
@@ -227,7 +228,8 @@ function updateEnergy(entity: Entity, dt: number) {
     (entity.holding ? 0.8 : 0);
   const kindFactor = entity.isHornet ? 1.35 : 1;
   const thriftFactor = entity.has('thrift') ? 0.85 : 1;
-  entity.energy = Math.max(0, entity.energy - dt * kindFactor * thriftFactor * energyUse());
+  const sprintFactor = activity.isSprinting && entity.combines('gale') ? SYNERGY.gale : 1;
+  entity.energy = Math.max(0, entity.energy - dt * kindFactor * thriftFactor * sprintFactor * energyUse());
   if (entity.energy < CROP_MEAL_BELOW && entity.nectar > 0 && !activity.isInside) {
     const meal = Math.min(entity.nectar, dt * 0.05);
     entity.nectar -= meal;
@@ -254,6 +256,7 @@ function recoveryRate(entity: Entity): number {
   // nobody looks after a robber in a foreign hive
   if (entity.isRival) return 0;
   if (activity.isInside && entity.energy > 25) return entity.has('healer') ? 1.6 : 1.1;
+  if (entity.energy > SYNERGY.hearthEnergy && entity.combines('hearth')) return SYNERGY.hearth;
   return entity.energy > 60 ? 0.16 : 0;
 }
 

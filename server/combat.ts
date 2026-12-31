@@ -5,6 +5,7 @@
 import { Act, Mode } from '../shared/actions.ts';
 import { placeInJaws, placeOnHornet } from '../shared/carrying.ts';
 import { BALL, Button, Kind, STRIKE } from '../shared/constants.ts';
+import { SYNERGY } from '../shared/synergy.ts';
 import { WILD } from '../shared/wild.ts';
 import { clingTo, letGo, shakeOff, stayInBall, sufferInBall } from './combat/ball.ts';
 import { canGrapple, type Grapple, startGrapple, stepGrapple, wrestle } from './combat/grapple.ts';
@@ -99,7 +100,7 @@ export class Combat {
     entity.attackCooldown = Math.max(0, entity.attackCooldown - dt);
     entity.stun = Math.max(0, entity.stun - dt);
     entity.alarm = Math.max(0, entity.alarm - dt);
-    entity.venom = Math.max(0, entity.venom - dt * VENOM_LOSS);
+    entity.venom = Math.max(0, entity.venom - dt * VENOM_LOSS * (entity.combines('bulwark') ? SYNERGY.bulwark : 1));
     if (mode === Mode.grapple) {
       wrestle(this.game, entity);
       return;

@@ -3,7 +3,7 @@ import { away } from './away.ts';
 import { controls, signals } from './controls.ts';
 import { creatures } from './creatures.ts';
 import { deeds, league, titles } from './league.ts';
-import { abilities, causes, jobs, lifeCard, records } from './life.ts';
+import { abilities, causes, jobs, lifeCard, records, synergies } from './life.ts';
 import { menu } from './menu.ts';
 import { party } from './party.ts';
 import { pause } from './pause.ts';
@@ -43,6 +43,7 @@ export const en = {
   causes,
   lifeCard,
   records,
+  synergies,
   seasons,
   places,
   flowers,

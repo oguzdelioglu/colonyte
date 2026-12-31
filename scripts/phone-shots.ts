@@ -197,6 +197,35 @@ const SCREENS: Record<string, Screen> = {
     wait: 700,
     close: ({ choose }) => choose(),
   },
+  // An ability that completes a pair, the moment it does, and a flower with golden dew.
+  pair: {
+    part: 'game',
+    open: async ({ page, choose, evaluate, emit, openCards }) => {
+      await choose();
+      await evaluate(`Object.defineProperty(game,'perks',{value:['warm','wings'],configurable:true})`);
+      await emit('perk', { l: ['healer', 'thrift', 'swift'], n: 1 });
+      await page.waitForTimeout(700);
+      await openCards();
+    },
+    wait: 700,
+  },
+  united: { part: 'game', open: ({ emit }) => emit('perked', { k: 'healer' }), wait: 1300 },
+  gold: {
+    part: 'game',
+    open: async ({ fly, dev, evaluate }) => {
+      await dev({ clear: 1 });
+      await fly(300, 100, 30, { duty: 'nectar' });
+      await evaluate(`(()=>{
+        const { x, z } = game.self;
+        const far = (flower) => Math.abs(Math.hypot(flower.x - x, flower.z - z) - 45);
+        const { id, x: toX, z: toZ } = game.world.flowers.reduce((best, flower) => (far(flower) < far(best) ? flower : best));
+        game.input.yaw = Math.atan2(x - toX, z - toZ);
+        game.net.emit('gold', { i: id, s: 60 });
+      })()`);
+    },
+    wait: 1600,
+    close: ({ emit }) => emit('goldgot', { pts: 36 }),
+  },
   // The bonus for different flowers, and the own best flight at the start of a race.
   bonus: {
     part: 'game',

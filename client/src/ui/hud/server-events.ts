@@ -1,6 +1,7 @@
 // Turns the messages of the server into announcements, short notices and changes of the HUD.
 import { HAUL_FROM } from '../../../../shared/haul.ts';
 import type { PartyNews } from '../../../../shared/party.ts';
+import { completedBy } from '../../../../shared/synergy.ts';
 import { FLOWERS } from '../../../../shared/world.ts';
 import { KIND_OF } from '../../game/threat.ts';
 import { amount, distance, eventText, flowerName, jobName, type MessageKey, t } from '../../i18n/index.ts';
@@ -8,6 +9,7 @@ import type { Choice } from '../choice.ts';
 import { type IconName, rich } from '../dom.ts';
 import { FOE_LOOKS, type FoeMarks } from '../foes.ts';
 import { partyNewsText } from '../party-news.ts';
+import { SYNERGY_LOOKS } from '../perks.ts';
 import type { HudContext } from './context.ts';
 import type { DamageFeedback } from './damage.ts';
 import type { EvadeWarning } from './evade-warning.ts';
@@ -54,6 +56,7 @@ export function listenToServer(context: HudContext, parts: HudParts) {
   listenToTasks(listen, context, parts);
   listenToRaces(listen, context, parts);
   listenToHaul(listen, context, parts);
+  listenToGold(listen, context);
   listenToMastery(listen, context, parts);
   listenToFight(listen, context, parts);
   listenToEnemies(listen, context);
@@ -123,9 +126,34 @@ function listenToHaul(listen: Listen, { toasts, cue }: HudContext, { haulChip, t
   });
 }
 
+function listenToGold(listen: Listen, { toasts, cue }: HudContext) {
+  listen('gold', () => {
+    toasts.show(t('notices.goldNear'), 'star', { tone: 'good', seconds: 6, key: 'gold' });
+    cue('offer');
+  });
+  listen('goldgot', ({ pts }) => {
+    toasts.show(t('notices.goldTaken', { points: pts }), 'star', { tone: 'good', seconds: 6, key: 'gold' });
+    cue('level');
+  });
+}
+
 function listenToMastery(listen: Listen, context: HudContext, { choice, gauges }: HudParts) {
   listen('perk', (message) => choice.perk(message.l, message.n));
-  listen('perked', () => choice.picked());
+  listen('perked', ({ k }) => {
+    choice.picked();
+    for (const name of completedBy(context.game.perks, k)) {
+      const { name: title, note } = SYNERGY_LOOKS[name];
+      context.fest.push({
+        kind: 'level',
+        small: t('play.synergy'),
+        title: t(title),
+        sub: `<span>${t(note)}</span>`,
+        icon: 'link',
+        seconds: 3.4,
+      });
+      context.cue('level');
+    }
+  });
   listen('level', (message) => {
     const job = jobName(message.job);
     context.fest.push({

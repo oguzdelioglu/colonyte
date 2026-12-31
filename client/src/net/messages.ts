@@ -263,6 +263,9 @@ export interface ServerMessages {
   haul: { n: number; pts: number };
   haulpaid: { n: number; pts: number };
   haullost: { n: number; pts: number };
+  /** Flower `i` nearby carries golden dew for `s` seconds; then the points for taking it. */
+  gold: { i: number; s: number };
+  goldgot: { pts: number };
   offer: { s: number; cur: number; l: TaskOffer[] };
   perk: { l: string[]; n: number };
   perked: { k: string };

@@ -76,6 +76,7 @@ export const actions: Messages['actions'] = {
 };
 
 export const markers: Messages['markers'] = {
+  gold: 'Altın çiy',
   task: 'Görev',
   yourPatch: 'Besin yerin',
   dance: '{name} anlattı',

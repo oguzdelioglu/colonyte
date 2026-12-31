@@ -16,6 +16,7 @@ import {
   WORLD_HALF,
   YEAR_S,
 } from '../../../../shared/constants.ts';
+import { GOLD } from '../../../../shared/gold.ts';
 import { HAUL_FROM, HAUL_FULL } from '../../../../shared/haul.ts';
 import { HORNET_PLACES, MAX_PLAYERS } from '../../../../shared/places.ts';
 import { MIN_POINTS, POINTS_PER_XP, TITLE_POINTS } from '../../../../shared/ranking.ts';
@@ -30,7 +31,7 @@ import { controlTable, screenTour } from './controls.ts';
 import { creatureCards } from './creatures.ts';
 import { figure, heading, icon, image, list, note, paragraphs, steps, table, terms } from './html.ts';
 import { map, ZONES_ON_MAP } from './map.ts';
-import { abilityList, eventTable, rewardTable, taskTables } from './tasks.ts';
+import { abilityList, eventTable, rewardTable, synergyList, taskTables } from './tasks.ts';
 import type { Text } from './text.ts';
 
 /** `id` is part of public links: keep it when a title changes. */
@@ -207,7 +208,11 @@ function theMeadow(text: Text): Chapter {
         id: 'flowers',
         title: g('sections.flowers'),
         body:
-          paragraphs(g('flowers.intro'), g('flowers.haul', { from: HAUL_FROM, full: HAUL_FULL })) + bloomCalendar(text),
+          paragraphs(
+            g('flowers.intro'),
+            g('flowers.haul', { from: HAUL_FROM, full: HAUL_FULL }),
+            g('flowers.gold', { n: GOLD.latest, seconds: GOLD.seconds, xp: GOLD.xp, energy: GOLD.energy, hp: GOLD.hp }),
+          ) + bloomCalendar(text),
       },
       {
         id: 'seasons',
@@ -236,7 +241,16 @@ function tasksAndGrowth(text: Text): Chapter {
           paragraphs(g('tasks.streak', { share: percent(STREAK_BONUS) })) +
           taskTables(text),
       },
-      { id: 'perks', title: g('sections.abilities'), body: paragraphs(g('tasks.levels', levels)) + abilityList(text) },
+      {
+        id: 'perks',
+        title: g('sections.abilities'),
+        body:
+          paragraphs(g('tasks.levels', levels)) +
+          abilityList(text) +
+          heading('synergies', g('synergies.title')) +
+          paragraphs(g('synergies.intro')) +
+          synergyList(text),
+      },
       { id: 'league', title: g('sections.league'), body: leagueRules(text) },
       { id: 'events', title: g('sections.events'), body: paragraphs(g('events.intro')) + eventTable(text) },
     ],

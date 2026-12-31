@@ -29,6 +29,9 @@ export interface ServerMessages {
   haul: { n: number; pts: number };
   haulpaid: { n: number; pts: number };
   haullost: { n: number; pts: number };
+  /** Golden dew: a flower nearby has it, or the player has taken it. */
+  gold: object;
+  goldgot: { pts: number };
   calm: object;
   /** A timed press. q: grade, n: good ones in a row. */
   work: { q: number; n: number };
@@ -36,7 +39,7 @@ export interface ServerMessages {
   // ---- mastery ----
   /** Abilities to choose from. l: their names, n: how many may be chosen. */
   perk: { l: string[]; n: number };
-  perked: object;
+  perked: { k: string };
   level: { job: string; lv: number };
   me: { perks?: string[]; trait?: string };
 
