@@ -17,7 +17,8 @@ const report = new Report();
 const testGame = await TestGame.start({ ADMIN_PASSWORD: PASSWORD });
 const [admin, player] = await Promise.all([testGame.openPage(WIDE), testGame.openPage(DESKTOP)]);
 
-const person = (name: string) => admin.locator('.person', { hasText: name });
+const online = (name: string) => admin.locator('.c-people .person', { hasText: name });
+const account = (name: string) => admin.locator('.c-accounts .person', { hasText: name });
 
 await report.step('a wrong password is refused, the right one opens the panel and is remembered', async () => {
   await admin.goto(`${testGame.stage.url}/admin/`);
@@ -34,10 +35,10 @@ await report.step('a wrong password is refused, the right one opens the panel an
 
 await report.step('a visitor appears at once, and as a player with name and place', async () => {
   await player.goto(testGame.stage.url);
-  await person(adminEn.people.menu).waitFor();
+  await online(adminEn.people.menu).waitFor();
   await waitUntil(player, READY, 30_000);
   await joinFromMenu(player, 'Ada');
-  await person('Ada').getByText(adminEn.place.hive, { exact: false }).waitFor();
+  await online('Ada').getByText(adminEn.place.hive, { exact: false }).waitFor();
   assert.equal(await admin.locator('.t-players b').textContent(), '1');
   await admin.locator('.journal').getByText('Ada joined for the first time').waitFor();
 });
@@ -51,15 +52,33 @@ await report.step('bots have names with a mark above them', async () => {
   assert.ok(marks.every((mark) => mark === 'bot'));
 });
 
-await report.step('kicked: back on the start screen with the reason, and gone from the panel', async () => {
-  await person('Ada').getByRole('button', { name: adminEn.people.kick }).click();
-  await player.getByText(en.app.kicked).waitFor();
-  await person('Ada').waitFor({ state: 'detached' });
+await report.step('all players: live, with filters, and a press opens the details', async () => {
+  const accounts = admin.locator('.c-accounts');
+  await account('Ada').getByText(adminEn.accounts.online, { exact: true }).waitFor();
+  await accounts.getByRole('button', { name: adminEn.filter.hornets }).click();
+  await account('Ada').waitFor({ state: 'detached' });
+  await accounts.getByRole('button', { name: adminEn.filter.anyKind }).click();
+  await accounts.getByRole('button', { name: adminEn.filter.online }).click();
+  await account('Ada').getByText('127.0.0.1').click();
+  const detail = admin.locator('dialog.detail');
+  await detail.locator('code', { hasText: '127.0.0.1' }).waitFor();
+  await detail.locator('.s-visits tbody tr').waitFor();
+  await detail.getByRole('button', { name: adminEn.detail.close }).click();
+  await accounts.getByRole('button', { name: adminEn.filter.all }).click();
 });
 
-await report.step('banned while away: cannot come in and reads why, until the ban is lifted', async () => {
-  const account = admin.locator('.c-accounts li', { hasText: 'Ada' });
-  await account.getByRole('button').click();
+await report.step(
+  'kicked: back on the start screen with the reason, and at the start screen for the panel',
+  async () => {
+    await online('Ada').getByRole('button', { name: adminEn.people.kick }).click();
+    await player.getByText(en.app.kicked).waitFor();
+    await online('Ada').getByText(adminEn.people.menu).waitFor();
+  },
+);
+
+await report.step('the account banned: cannot come in and reads why, until the ban is lifted', async () => {
+  await account('Ada').getByRole('button', { name: adminEn.people.ban }).click();
+  await admin.locator('dialog input[name=network]').uncheck();
   await admin.locator('dialog input[name=reason]').fill('Spoils the game');
   await admin.locator('dialog button[type=submit]').click();
   await admin.locator('.c-bans li', { hasText: 'Ada' }).waitFor();
@@ -72,7 +91,8 @@ await report.step('banned while away: cannot come in and reads why, until the ba
 });
 
 await report.step('a visitor can be banned by the network and comes back when the ban is lifted', async () => {
-  await person(adminEn.people.menu).getByRole('button', { name: adminEn.people.ban }).click();
+  await online(adminEn.people.menu).getByRole('button', { name: adminEn.people.ban }).click();
+  await admin.locator('dialog input[name=network]').check();
   await admin.locator('dialog button[type=submit]').click();
   await player.getByText(/You have been banned from the game until/).waitFor();
   await waitUntil(player, `session.status==='offline'`);
@@ -81,7 +101,7 @@ await report.step('a visitor can be banned by the network and comes back when th
   await lift.click();
   await admin.getByText(adminEn.bans.empty).waitFor();
   await player.reload();
-  await person(adminEn.people.menu).waitFor();
+  await online(adminEn.people.menu).waitFor();
 });
 
 await report.step('the number of bots can be changed', async () => {
@@ -96,6 +116,11 @@ await report.step('the number of bots can be changed', async () => {
 await report.step('the page fits on a phone', async () => {
   await admin.setViewportSize(PHONE);
   assert.equal(await evaluate(admin, 'document.documentElement.scrollWidth'), PHONE.width);
+  await account('Ada').click();
+  const frame = `document.querySelector('.frame')`;
+  await admin.locator('.s-visits').waitFor();
+  assert.ok(await evaluate(admin, `${frame}.scrollWidth<=${frame}.clientWidth`));
+  await admin.keyboard.press('Escape');
 });
 
 await report.step('after signing out the panel is closed', async () => {

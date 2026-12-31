@@ -8,11 +8,11 @@ import type { Client } from '../client.ts';
 import { firstDuty, nextDuty, send } from '../duty.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
-import type { Refusal } from '../guard.ts';
+import { plainAddress, type Refusal } from '../guard.ts';
 import { banMessage } from '../moderation.ts';
 import { cleanName } from '../names.ts';
 import { propose } from '../perks.ts';
-import type { Profile } from '../persist.ts';
+import { hashOf, type Profile } from '../persist.ts';
 import { awayLimit, noteActivity } from './attendance.ts';
 import { beBorn } from './birth.ts';
 import { park } from './departure.ts';
@@ -90,6 +90,7 @@ export function join(game: Game, client: Client, message: ClientMessage) {
     enterWorld(game, entity, profile, typeof message.with === 'string' ? message.with : '');
   }
   connect(client, entity, profile);
+  noteVisit(game, client, entity, token);
   game.journal.add('join', client, isBack ? 'back' : describeVisit(profile));
   noteActivity(game, client, secondsAway);
   game.save(entity);
@@ -134,6 +135,7 @@ function closeOtherTab(entity: Entity) {
   if (!other) return;
   other.raw({ t: 'other' });
   other.entity = null;
+  other.visit = 0;
   entity.client = null;
   other.ws.close(1000, 'opened in another tab');
 }
@@ -160,6 +162,17 @@ function connect(client: Client, entity: Entity, profile: Profile) {
   client.entity = entity;
   client.known.clear();
   entity.dash = 0;
+}
+
+function noteVisit(game: Game, client: Client, { name, kind }: Entity, token: string) {
+  const key = hashOf(token);
+  client.account = { key, name };
+  client.visit = game.store.visits.begin(key, {
+    ip: plainAddress(client.ip),
+    ...client.origin,
+    lang: client.lang,
+    kind,
+  });
 }
 
 // ---- lives ----

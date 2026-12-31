@@ -3,7 +3,8 @@ import type { JournalEntry } from '../../../shared/admin.ts';
 import { causeOfDeath } from '../i18n/index.ts';
 import { createElement, type IconName, icon, setVisible } from '../ui/dom.ts';
 import { createCard } from './card.ts';
-import { clock, countryName, text } from './texts.ts';
+import { originText } from './person.ts';
+import { clock, text } from './texts.ts';
 
 const MAX_SHOWN = 120;
 const ICONS: Record<JournalEntry['what'], IconName> = {
@@ -28,9 +29,11 @@ function sentence({ what, name, note }: JournalEntry): string {
 export class JournalList {
   readonly root: HTMLElement;
   private readonly list = createElement('ol', 'journal', { tabindex: 0, 'aria-label': text('journal.title') });
+  private readonly onOpen: (key: string) => void;
   private readonly empty = createElement('p', 'empty', {}, text('journal.empty'));
 
-  constructor() {
+  constructor(onOpen: (key: string) => void) {
+    this.onOpen = onOpen;
     this.root = createCard('c-journal', text('journal.title'), this.list, this.empty);
   }
 
@@ -41,7 +44,9 @@ export class JournalList {
   }
 
   add(entry: JournalEntry, isNew = true) {
-    const origin = [countryName(entry.country), entry.device].filter(Boolean).join(' · ');
+    const { key, ip } = entry;
+    const origin = [originText(entry), ip].filter(Boolean).join(' · ');
+    const open = { type: 'button', onclick: () => this.onOpen(key) };
     const row = createElement(
       'li',
       isNew ? 'fresh' : '',
@@ -51,7 +56,7 @@ export class JournalList {
         'div',
         '',
         {},
-        createElement('span', '', {}, sentence(entry)),
+        key ? createElement('button', 'link', open, sentence(entry)) : createElement('span', '', {}, sentence(entry)),
         createElement('small', '', {}, origin),
       ),
       createElement('time', '', {}, clock(entry.at)),

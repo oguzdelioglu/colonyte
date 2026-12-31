@@ -1,5 +1,8 @@
 // What the admin page and the server tell each other. The page gets everything once per second.
 import type { BotSettings } from './bots.ts';
+import type { Job } from './constants.ts';
+import type { Inviters } from './friends.ts';
+import type { Deed } from './ranking.ts';
 
 /** Somebody who is connected right now. */
 export interface AdminPerson {
@@ -7,7 +10,7 @@ export interface AdminPerson {
   id: number;
   /** menu: looks at the start screen. card: looks at the life card. */
   state: 'menu' | 'playing' | 'card';
-  /** names the account in bans; '' in the menu */
+  /** names the account; '' for somebody at the start screen who has never played */
   key: string;
   name: string;
   /** see `Kind` */
@@ -16,11 +19,14 @@ export interface AdminPerson {
   age: number;
   hp: number;
   energy: number;
+  /** body temperature in degrees */
+  heat: number;
   x: number;
   z: number;
   inside: boolean;
   /** see `Mode` */
   mode: number;
+  task: AdminTask | null;
   /** finished lives */
   lives: number;
   /** points of all time */
@@ -35,10 +41,18 @@ export interface AdminPerson {
   /** two letters, or '' when unknown */
   country: string;
   device: string;
-  /** Beginning of the address: enough to recognise a network, not enough to find a person. */
-  network: string;
+  ip: string;
   /** The same for everyone who shares a network. */
   networkKey: string;
+}
+
+/** What a player is asked to do. See the duties of the server; `zone` as in ZONE_KEYS. */
+export interface AdminTask {
+  k: string;
+  step: number;
+  zone?: number;
+  n: number;
+  goal: number;
 }
 
 /** A being without a player, for the map: kind, x, z, 1 inside a nest or hive, 1 with a name. */
@@ -70,6 +84,9 @@ export interface JournalEntry {
   kind: number;
   country: string;
   device: string;
+  ip: string;
+  /** the account, or '' */
+  key: string;
   note: string;
 }
 
@@ -85,16 +102,97 @@ export interface Ban {
   hasNetwork: boolean;
 }
 
+/** Visits, and with them the addresses, are deleted after this many days. */
+export const VISIT_DAYS = 30;
+
 /** An account from the database, also of somebody who is away. */
 export interface AdminAccount {
   key: string;
   name: string;
+  /** what the player is or was last, see `Kind` */
+  kind: number;
   points: number;
   lives: number;
   /** ms since 1970 */
   seen: number;
+  /** in the game or at the start screen */
   online: boolean;
   banned: boolean;
+  /** Of the last visit. All four are '' when there was none in the last VISIT_DAYS days. */
+  ip: string;
+  country: string;
+  device: string;
+  lang: string;
+}
+
+export const ACCOUNT_STATUSES = ['all', 'online', 'offline', 'banned'] as const;
+export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
+export const ACCOUNT_SORTS = ['seen', 'points'] as const;
+export type AccountSort = (typeof ACCOUNT_SORTS)[number];
+
+export interface AccountQuery {
+  /** a part of the name, or the beginning of an address */
+  q: string;
+  status: AccountStatus;
+  /** see `Kind`; -1: every kind */
+  kind: number;
+  /** two letters, or '' for every country */
+  country: string;
+  sort: AccountSort;
+  limit: number;
+}
+export const MAX_ACCOUNTS_SHOWN = 500;
+
+/** A stored life, or the one that is being lived. */
+export interface AdminLife {
+  /** in bee days */
+  age: number;
+  /** percent */
+  hp: number;
+  energy: number;
+  /** mastery, 0..5 */
+  levels: Record<Job, number>;
+  perks: string[];
+  trait: string;
+  /** ms since 1970; 0: not known */
+  born: number;
+  /** metres */
+  flown: number;
+}
+
+export interface AdminVisit {
+  /** ms since 1970 */
+  start: number;
+  until: number;
+  ip: string;
+  country: string;
+  device: string;
+  kind: number;
+}
+
+/** Everything that is known about an account. */
+export interface AdminAccountDetail {
+  account: AdminAccount;
+  bee: AdminLife | null;
+  hornet: AdminLife | null;
+  /** the greatest age reached, in bee days */
+  best: number;
+  weekPoints: number;
+  /** place in the ranking of all time and of the week; 0: none yet */
+  place: number;
+  weekPlace: number;
+  deeds: Partial<Record<Deed, number>>;
+  friends: string[];
+  party: string[];
+  inviters: Inviters;
+  /** the last ones, newest first */
+  visits: AdminVisit[];
+  /** in the last VISIT_DAYS days */
+  visitCount: number;
+  playSeconds: number;
+  /** other accounts that came from the same address */
+  neighbours: { key: string; name: string }[];
+  ban: Ban | null;
 }
 
 /** One sample per minute. */
@@ -114,15 +212,27 @@ export type AdminMessage =
   | { t: 'news'; entry: JournalEntry }
   | { t: 'history'; list: HistorySample[] }
   | { t: 'bans'; list: Ban[] }
-  | { t: 'accounts'; q: string; list: AdminAccount[] }
+  | {
+      t: 'accounts';
+      query: AccountQuery;
+      list: AdminAccount[];
+      /** hits for every status */
+      counts: Record<AccountStatus, number>;
+      /** hits for every kind, by the number of the kind */
+      kinds: number[];
+      /** all countries to choose from */
+      countries: string[];
+    }
+  | { t: 'account'; key: string; detail: AdminAccountDetail | null }
   | { t: 'done'; what: 'kick' | 'ban' | 'unban' | 'bots'; ok: boolean };
 
 export type AdminCommand =
   | { t: 'kick'; id: number }
-  /** `id`: a connection, `key`: an account. Only for a connection the network can be banned as well. hours 0: for good */
+  /** `id`: a connection, `key`: an account. `network`: also the address, for an account the last one. hours 0: for good */
   | { t: 'ban'; id?: number; key?: string; network: boolean; hours: number; reason: string }
   | { t: 'unban'; id: number }
-  | { t: 'accounts'; q: string }
+  | { t: 'accounts'; query: AccountQuery }
+  | { t: 'account'; key: string }
   | { t: 'bots'; settings: BotSettings };
 
 export const MAX_BAN_HOURS = 24 * 365;

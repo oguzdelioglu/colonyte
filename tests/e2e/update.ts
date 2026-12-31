@@ -106,6 +106,7 @@ assert.ok(updateOutput.includes(PLAYED_RELEASE) && !updateOutput.includes(firstR
 await page.waitForTimeout(500);
 await surviveBreak('crash', () => process.kill(findServerProcess(), 'SIGKILL'));
 
-report.checkConsole([...new Set(errors)].filter((error) => !/WebSocket/i.test(error)));
+// a request can fall into the moment in which there is no server
+report.checkConsole([...new Set(errors)].filter((error) => !/WebSocket|ERR_CONNECTION_REFUSED/i.test(error)));
 await browser.close();
 report.finish();

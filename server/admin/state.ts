@@ -4,19 +4,11 @@ import { Kind } from '../../shared/constants.ts';
 import type { Client } from '../client.ts';
 import { roomForMore } from '../game/places.ts';
 import type { Game } from '../game.ts';
-import { networkOf } from '../guard.ts';
-import { hashOf } from '../persist.ts';
+import { plainAddress } from '../guard.ts';
 import { pointsOf, talliesOf } from '../ranking.ts';
 
 const BYTES_PER_MB = 1048576;
 const NETWORK_KEY_LENGTH = 12;
-
-/** Only the first half of an address. */
-function maskedNetwork(address: string): string {
-  const network = networkOf(address);
-  const separator = network.includes(':') ? ':' : '.';
-  return `${network.split(separator).slice(0, 2).join(separator)}${separator}…`;
-}
 
 function describePerson(game: Game, client: Client): AdminPerson {
   const { entity } = client;
@@ -24,16 +16,18 @@ function describePerson(game: Game, client: Client): AdminPerson {
   return {
     id: client.id,
     state: describeState(client),
-    key: entity?.owner ? hashOf(entity.owner.token) : '',
-    name: entity?.name ?? '',
+    key: client.account?.key ?? '',
+    name: entity?.name ?? client.account?.name ?? '',
     kind: entity?.kind ?? -1,
     age: entity?.age ?? 0,
     hp: entity ? Math.round((entity.hp / entity.maxHp) * 100) : 0,
     energy: Math.round(entity?.energy ?? 0),
+    heat: Math.round(entity?.heat ?? 0),
     x: Math.round(entity?.body.x ?? 0),
     z: Math.round(entity?.body.z ?? 0),
     inside: !!entity && entity.inside > 0.5,
     mode: entity?.body.mode ?? 0,
+    task: describeTask(client),
     lives: profile?.meta.lives ?? 0,
     points: profile ? pointsOf(talliesOf(profile).all) : 0,
     idle: entity ? Math.max(0, Math.round(game.time - client.activeAt)) : 0,
@@ -42,9 +36,15 @@ function describePerson(game: Game, client: Client): AdminPerson {
     lang: client.lang,
     country: client.origin.country,
     device: client.origin.device,
-    network: maskedNetwork(client.ip),
+    ip: plainAddress(client.ip),
     networkKey: game.moderation.codeOf(client.ip).slice(0, NETWORK_KEY_LENGTH),
   };
+}
+
+function describeTask({ entity }: Client): AdminPerson['task'] {
+  if (!entity?.alive || !entity.duty) return null;
+  const { k, step, zone, n, goal } = entity.duty;
+  return { k, step, zone, n: Math.floor(n), goal };
 }
 
 function describeState({ entity }: Client): AdminPerson['state'] {
@@ -79,7 +79,7 @@ export function describeNow(game: Game): AdminState {
       weather: game.sky.name,
       honey: colony.honey,
       room: roomForMore(game),
-      accounts: game.store.countPlayers(),
+      accounts: game.store.accounts.count(),
     },
   };
 }

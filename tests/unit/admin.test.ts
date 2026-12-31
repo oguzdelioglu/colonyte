@@ -5,9 +5,11 @@ import { WebSocket } from 'ws';
 import { server } from '../../scripts/stage.ts';
 import { readCommand, runCommand } from '../../server/admin/commands.ts';
 import { describeNow } from '../../server/admin/state.ts';
+import type { Game } from '../../server/game.ts';
 import { Guard } from '../../server/guard.ts';
 import { originOf } from '../../server/origin.ts';
 import { hashOf, Store } from '../../server/persist.ts';
+import type { AccountQuery, Ban } from '../../shared/admin.ts';
 import { advance, createGame, Player } from './helpers.ts';
 
 const PASSWORD = 'a-long-test-password';
@@ -79,6 +81,95 @@ test('the live connection needs a session, a real one, from the own page', async
   assert.equal(await openLive({ origin: ORIGIN, cookie }), null);
 });
 
+// ---- accounts ----
+
+const EVERYONE: AccountQuery = { q: '', status: 'all', kind: -1, country: '', sort: 'seen', limit: 50 };
+function find(game: Game, wanted: Partial<AccountQuery>) {
+  const answer = runCommand(game, { t: 'accounts', query: { ...EVERYONE, ...wanted } });
+  assert.ok(answer.t === 'accounts');
+  return { ...answer, names: answer.list.map(({ name }) => name).sort() };
+}
+function look(game: Game, key: string) {
+  const answer = runCommand(game, { t: 'account', key });
+  assert.ok(answer.t === 'account' && answer.detail);
+  return answer.detail;
+}
+function playerFrom(game: Game, ip: string, country: string) {
+  const player = new Player(game);
+  player.client.ip = ip;
+  player.client.origin = { country, device: 'iPhone · Safari' };
+  return player;
+}
+
+test('accounts can be filtered by status, kind, country and address, and every choice has its number', () => {
+  const game = createGame();
+  playerFrom(game, '88.1.2.3', 'TR').join({ name: 'Ada' });
+  playerFrom(game, '88.1.2.4', 'DE').join({ name: 'Bea' }).leave();
+  playerFrom(game, '99.1.2.4', 'DE').join({ name: 'Hugo', kind: 1 });
+  assert.deepEqual(find(game, { status: 'online' }).names, ['Ada', 'Hugo']);
+  assert.deepEqual(find(game, { status: 'offline' }).names, ['Bea']);
+  assert.deepEqual(find(game, { kind: 1 }).names, ['Hugo']);
+  assert.deepEqual(find(game, { country: 'DE', status: 'online' }).names, ['Hugo']);
+  assert.deepEqual(find(game, { q: '88.1' }).names, ['Ada', 'Bea']);
+  assert.deepEqual(find(game, { q: '1.2' }).names, [], 'an address is searched from its beginning');
+  const { counts, kinds, countries } = find(game, { status: 'online', kind: 0 });
+  assert.deepEqual(counts, { all: 2, online: 1, offline: 1, banned: 0 });
+  assert.deepEqual(kinds, [1, 1]);
+  assert.deepEqual(countries, ['DE', 'TR']);
+  assert.equal(find(game, { limit: 1 }).list.length, 1);
+});
+
+test('details of an account: connection, visits, lives and who shares the address', () => {
+  const game = createGame();
+  const player = playerFrom(game, '88.1.2.3', 'TR').join({ name: 'Ada' });
+  playerFrom(game, '88.1.2.3', 'TR').join({ name: 'Bea' }).leave();
+  game.gain(player.entity, 'forager', 100);
+  const detail = look(game, hashOf(player.token));
+  const { ip, country, device, online, points } = detail.account;
+  assert.deepEqual([ip, country, device, online], ['88.1.2.3', 'TR', 'iPhone · Safari', true]);
+  assert.ok(points > 0 && detail.place === 1, 'points of this moment, not those stored last');
+  assert.ok(detail.bee && detail.bee.levels.forager > 0 && !detail.hornet);
+  assert.deepEqual([detail.visitCount, detail.visits[0]?.ip], [1, '88.1.2.3']);
+  assert.deepEqual(
+    detail.neighbours.map(({ name }) => name),
+    ['Bea'],
+  );
+  assert.ok(!JSON.stringify(detail).includes(player.token));
+  assert.deepEqual(runCommand(game, { t: 'account', key: 'f'.repeat(64) }), {
+    t: 'account',
+    key: 'f'.repeat(64),
+    detail: null,
+  });
+});
+
+test('visits: a short pause does not count, old ones are deleted, and they follow a recovery code', () => {
+  const store = new Store(':memory:');
+  const from = { ip: '88.1.2.3', country: 'TR', device: '', lang: 'tr', kind: 0 };
+  const start = Date.now() - 40 * 86400000;
+  const first = store.visits.begin('p', from, start);
+  assert.equal(store.visits.begin('p', from, start + 60_000), first);
+  assert.notEqual(store.visits.begin('p', { ...from, ip: '88.1.2.4' }, start + 90_000), first);
+  assert.deepEqual(store.visits.sumOf('p'), { visits: 2, seconds: 60 });
+  store.visits.removeOld();
+  assert.equal(store.visits.of('p', 9).length, 0);
+
+  const game = createGame({ store });
+  const { token } = new Player(game).join({ name: 'Ada' }).playAs('forager');
+  const moved = store.recover(store.code(token))!;
+  assert.equal(store.visits.of(hashOf(token), 9).length, 0);
+  assert.equal(store.visits.of(hashOf(moved), 9).length, 1);
+});
+
+test('somebody who comes back is named at the start screen already', () => {
+  const game = createGame();
+  const { token } = new Player(game).join({ name: 'Ada' });
+  const visitor = new Player(game);
+  const named = () => describeNow(game).people.find(({ id }) => id === visitor.client.id)!;
+  assert.deepEqual([named().name, named().key], ['', '']);
+  game.message(visitor.client, { t: 'peek', token });
+  assert.deepEqual([named().name, named().state, named().key], ['Ada', 'menu', hashOf(token)]);
+});
+
 // ---- commands ----
 
 test('commands: everything that is not complete is ignored', () => {
@@ -90,6 +181,10 @@ test('commands: everything that is not complete is ignored', () => {
     { ...ban, id: 'x' },
     { ...ban, reason: 5 },
     { t: 'kick' },
+    { t: 'accounts', query: { ...EVERYONE, status: 'x' } },
+    { t: 'accounts', query: { ...EVERYONE, country: "'" } },
+    { t: 'accounts', q: '' },
+    { t: 'account', key: 'x' },
     7,
     null,
   ];
@@ -173,10 +268,7 @@ test('a ban ends by itself; the longest one counts', () => {
 test('accounts: found by a part of the name, also by odd characters, and banned while they are away', () => {
   const game = createGame();
   for (const name of ['Ada', 'Bada', '100%']) new Player(game).join({ name }).leave();
-  const search = (q: string) => {
-    const answer = runCommand(game, { t: 'accounts', q });
-    return answer.t === 'accounts' ? answer.list : [];
-  };
+  const search = (q: string) => find(game, { q }).list;
   assert.equal(search('').length, 3);
   assert.deepEqual(
     search('ada')
@@ -192,21 +284,22 @@ test('accounts: found by a part of the name, also by odd characters, and banned 
   const { key } = search('100')[0]!;
   runCommand(game, { t: 'ban', key, network: true, hours: 24, reason: '' });
   assert.equal(search('100')[0]!.banned, true);
-  assert.equal(game.moderation.list()[0]!.name, '100%');
+  const [{ name, hasNetwork }] = game.moderation.list() as [Ban];
+  assert.deepEqual([name, hasNetwork], ['100%', true], 'the address of the last visit is banned too');
 });
 
-test('the state names players, hides their address and their key', () => {
+test('the state shows players with their address, but never their key', () => {
   const game = createGame({ bees: 10 });
   const player = new Player(game).join({ name: 'Ada' });
-  player.client.ip = '88.77.66.55';
+  player.client.ip = '::ffff:88.77.66.55';
   const state = describeNow(game);
   const person = state.people[0]!;
   assert.deepEqual(
-    [person.name, person.state, person.network, person.key],
-    ['Ada', 'playing', '88.77.…', hashOf(player.token)],
+    [person.name, person.state, person.ip, person.key],
+    ['Ada', 'playing', '88.77.66.55', hashOf(player.token)],
   );
   const text = JSON.stringify(state);
-  assert.ok(!text.includes(player.token) && !text.includes('66.55'));
+  assert.ok(!text.includes(player.token));
   // nine bees and the queen; the player is not among the bots
   assert.equal(state.dots.length, 10);
 });

@@ -37,6 +37,10 @@ export interface Owner {
   profile: Profile;
 }
 
+/** Mastery that goes with the experience in a job, 0..5. */
+export const levelFor = (experience: number) =>
+  Math.min(MAX_JOB_LEVEL, Math.floor(Math.sqrt(experience / FIRST_LEVEL_XP)));
+
 export const neutral = (): NetInput => ({ seq: 0, wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 });
 
 /** Number of past ticks whose positions are kept. */
@@ -376,7 +380,7 @@ export class Entity {
   }
   /** Mastery of a job, 0..5. */
   level(job: Job) {
-    return Math.min(MAX_JOB_LEVEL, Math.floor(Math.sqrt(this.xp[job] / FIRST_LEVEL_XP)));
+    return levelFor(this.xp[job]);
   }
   /** Work rate: a job that suits the age goes faster, and so does mastery. */
   skill(job: Job) {

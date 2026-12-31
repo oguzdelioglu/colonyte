@@ -1,6 +1,6 @@
 // Keeps one network from taking over the meadow: limits for connections, players and new lives of an address, and a
 // ban for a while after nonsense or floods. Several people can share one address (a family, a school, a mobile network),
-// so the limits leave room for them. Addresses are only kept in memory and never logged.
+// so the limits leave room for them. The guard keeps addresses only in memory and never logs them.
 import { isIPv6 } from 'node:net';
 import { isLoopback } from './net.ts';
 
@@ -46,14 +46,20 @@ interface Visitor {
   supplies: Map<Supply, { left: number; at: number }>;
 }
 
+/** The address of a connection as people write it. */
+export function plainAddress(address: string): string {
+  return address
+    .replace(/%.*$/, '')
+    .toLowerCase()
+    .replace(/^::ffff:(?=\d+\.)/, '');
+}
+
 /**
  * Whoever has an IPv6 address has millions of them: all with the same first half belong to one home or phone.
  * IPv4 addresses are written in the short form.
  */
 export function networkOf(address: string): string {
-  const bare = address.replace(/%.*$/, '').toLowerCase();
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(bare);
-  if (mapped) return mapped[1]!;
+  const bare = plainAddress(address);
   if (!isIPv6(bare)) return bare;
   const [head = '', tail] = bare.split('::');
   const first = head ? head.split(':') : [];

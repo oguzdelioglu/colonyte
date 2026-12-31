@@ -30,6 +30,12 @@ export function duration(seconds: number): string {
 export const clock = (at: number) =>
   new Date(at).toLocaleTimeString(languageInfo().locale, { hour: '2-digit', minute: '2-digit' });
 
+/** Name of a language, or '' when it is not known. */
+export function languageName(code: string): string {
+  if (!code) return '';
+  return new Intl.DisplayNames([languageInfo().locale], { type: 'language' }).of(code) ?? code;
+}
+
 const FLAG_LETTERS_FROM = 0x1f1e6;
 /** Flag and name of a country, or '' when it is not known. */
 export function countryName(code: string): string {

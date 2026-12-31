@@ -359,7 +359,7 @@ export const en = {
       'Follow the icon on the compass. From afar you see a beam of light, up close a blinking flower or cell. If it does not work out, ask for another task.',
     privacy: 'What do the operators of the game see?',
     privacyAnswer:
-      'While you are connected: your name, your bee and where it is, your country, the kind of device, and the first half of your internet address. The list of who came and went stays in the memory of the server for a day at most. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address, not the address itself.',
+      'Your name, your bee and where it is, your points, friends and party, and for every visit when it began and ended, your internet address, your country, the language and the kind of device. The visits are deleted after 30 days; a backup can hold them about a week longer. They help to find out who spoils the game for others. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address.',
     browsers: 'Which browsers work?',
     browsersAnswer: 'Current versions of Chrome, Safari, Firefox and Edge with WebGL 2.',
   },

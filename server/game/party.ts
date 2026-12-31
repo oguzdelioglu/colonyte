@@ -278,6 +278,12 @@ export class Parties {
     this.parties.delete(party.id);
   }
 
+  /** Names of the others in the party of a player. */
+  matesOf(token: string): string[] {
+    const members = this.partyOfToken.get(token)?.members ?? [];
+    return members.filter((member) => member.token !== token).map(({ name }) => name);
+  }
+
   // ---- regular work ----
 
   /** Some times per second: tells everyone where the others are, and who has come or gone. */

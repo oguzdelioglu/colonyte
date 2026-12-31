@@ -1,6 +1,7 @@
 // What has happened lately, for the admin page: who came, joined, died and left. Only in memory, and not for long.
 import type { JournalEntry, JournalKind } from '../../shared/admin.ts';
 import type { Client } from '../client.ts';
+import { plainAddress } from '../guard.ts';
 
 const MAX_ENTRIES = 300;
 const MAX_AGE_MS = 24 * 3600_000;
@@ -19,6 +20,8 @@ export class Journal {
       kind: client?.entity?.kind ?? -1,
       country: client?.origin.country ?? '',
       device: client?.origin.device ?? '',
+      ip: client ? plainAddress(client.ip) : '',
+      key: client?.account?.key ?? '',
       note,
     };
     this.entries.push(entry);

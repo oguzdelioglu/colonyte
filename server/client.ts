@@ -75,6 +75,10 @@ export class Client {
   origin: Origin;
   /** ms since 1970 */
   readonly connectedAt = Date.now();
+  /** The account of whoever is behind this connection, also at the start screen; null: not known yet. */
+  account: { key: string; name: string } | null = null;
+  /** number of the visit in the database (see visits.ts); 0: not in the game */
+  visit = 0;
   /** round trip time, ms */
   rtt = 60;
   /** bytes sent */

@@ -70,7 +70,7 @@ The game uses its own WebGL 2 engine and has **one runtime dependency**, [`ws`](
 | Your own bee | Predicted locally with the server's movement code and reconciled, so it reacts at once even on a slow connection. |
 | Guard | Every message is checked against its exact shape. Connections, players and new lives are limited for each network, and nonsense or floods lead to a ban for a while. |
 | Bots | Use the same input interface as players. They fill the hive and leave as people join. Those with a name carry the mark “bot” and are never ranked. |
-| Admin page | `/admin/` shows live who is connected and where, with kicks, bans and the number of bots. It exists only when the server has an `ADMIN_PASSWORD`. |
+| Admin page | `/admin/` shows live who is connected and where, and every player with filters, lives and visits, with kicks, bans and the number of bots. Visits hold the internet address and are deleted after 30 days. It exists only when the server has an `ADMIN_PASSWORD`. |
 | Saves | SQLite through `node:sqlite`. The key to your bee stays in your browser. |
 
 With 200 simulated players, the most that fit into the game, a server step took 4.6 ms on average and 8.9 ms at the 99th percentile on an Apple M3 Max. Each client received about 8.5 KB per second.

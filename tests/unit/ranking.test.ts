@@ -178,6 +178,8 @@ test('a database from before the ranking gives its players the points of their s
       const [pioneer] = store.best('all', currentWeek(), MIN_POINTS, 10);
       assert.equal(pioneer!.profile.name, 'Pioneer');
       assert.equal(pointsOf(talliesOf(pioneer!.profile).all), 300);
+      const account = store.accounts.get('x')!;
+      assert.deepEqual([store.accounts.nameOf('x'), account.kind, account.ip], ['Pioneer', 0, '']);
       store.close();
     }
   } finally {

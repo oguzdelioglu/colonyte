@@ -23,6 +23,7 @@ export function leave(game: Game, client: Client) {
 /** The player lets go of the bee or hornet: at home it sleeps, elsewhere it finds the way home by itself. */
 export function release(game: Game, client: Client) {
   const { entity } = client;
+  endVisit(game, client);
   client.entity = null;
   if (!entity || entity.client !== client) return;
   entity.client = null;
@@ -44,6 +45,11 @@ export function release(game: Game, client: Client) {
   entity.input = { ...entity.input, wx: 0, wy: 0, wz: 0, btn: 0 };
 }
 
+function endVisit(game: Game, client: Client) {
+  if (client.visit) game.store.visits.extend(client.visit);
+  client.visit = 0;
+}
+
 export function save(game: Game, entity: Entity) {
   if (!entity.owner) return;
   const { token, profile } = entity.owner;
@@ -62,6 +68,7 @@ export function saveAll(game: Game, isRestarting: boolean) {
     if (isRestarting) rememberPlace(entity, entity.owner);
     game.save(entity);
   }
+  for (const { visit } of game.clients) if (visit) game.store.visits.extend(visit);
   game.store.setWorld('colony', { colony: game.colony.save(), nest: game.nest, at: game.now() });
 }
 

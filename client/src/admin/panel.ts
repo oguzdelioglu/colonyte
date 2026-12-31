@@ -1,16 +1,18 @@
 // The page of somebody who has signed in: puts the parts together and hands every message of the server to them.
-import type { AdminCommand, AdminMessage, AdminState } from '../../../shared/admin.ts';
+import type { AdminAccount, AdminCommand, AdminMessage, AdminPerson, AdminState } from '../../../shared/admin.ts';
 import { language, setLanguage } from '../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';
+import { AccountList } from './accounts.ts';
 import { askForBan, type BanTarget } from './ban-dialog.ts';
+import { BanList } from './bans.ts';
 import { BotForm } from './bot-form.ts';
 import { createLogo } from './card.ts';
 import { Connection, logOut } from './connection.ts';
+import { DetailWindow } from './detail.ts';
 import { ServerFacts, Tiles } from './figures.ts';
 import { HistoryChart } from './history-chart.ts';
 import { JournalList } from './journal.ts';
-import { AccountList, BanList } from './lists.ts';
 import { LiveMap } from './live-map.ts';
 import { People } from './people.ts';
 import { text } from './texts.ts';
@@ -32,18 +34,31 @@ export class Panel {
   private noteTimer = 0;
 
   private readonly tiles = new Tiles();
-  private readonly people = new People(
-    ({ id }) => this.send({ t: 'kick', id }),
-    ({ id, key, name }, others) => this.ban({ id, key, name, others }),
-  );
+  private readonly people = new People({
+    onOpen: ({ id, key }) => this.open(key, id),
+    onKick: ({ id }) => this.send({ t: 'kick', id }),
+    onBan: (person) => this.banPerson(person),
+  });
   private readonly map = new LiveMap();
-  private readonly journal = new JournalList();
+  private readonly journal = new JournalList((key) => this.open(key));
   private readonly history = new HistoryChart();
   private readonly bans = new BanList((id) => this.send({ t: 'unban', id }));
-  private readonly accounts = new AccountList(
-    (q) => this.send({ t: 'accounts', q }),
-    ({ key, name }) => this.ban({ key, name, others: 0 }),
-  );
+  private readonly accounts = new AccountList({
+    onQuery: (query) => this.send({ t: 'accounts', query }),
+    onOpen: ({ key }) => this.open(key),
+    onBan: (account) => this.banAccount(account),
+  });
+  private readonly detail = new DetailWindow({
+    onRequest: (key) => this.send({ t: 'account', key }),
+    onKick: ({ id }) => this.send({ t: 'kick', id }),
+    onBan: (person, detail) => {
+      if (person) this.banPerson(person);
+      else if (detail) this.banAccount(detail.account);
+    },
+    onLift: (id) => this.send({ t: 'unban', id }),
+  });
+  /** What the server has told last. */
+  private state: AdminState | null = null;
   private readonly bots = new BotForm((settings) => this.send({ t: 'bots', settings }));
   private readonly server = new ServerFacts();
 
@@ -55,7 +70,7 @@ export class Panel {
       'div',
       'columns',
       {},
-      createElement('div', 'wide', {}, this.people.root, this.history.root, this.accounts.root, this.bans.root),
+      createElement('div', 'wide', {}, this.people.root, this.accounts.root, this.history.root, this.bans.root),
       createElement('div', 'narrow', {}, this.map.root, this.journal.root, this.bots.root, this.server.root),
     );
     this.root = createElement('div', 'panel', {}, header, this.tiles.root, main, this.note);
@@ -68,6 +83,7 @@ export class Panel {
 
   close() {
     this.connection.close();
+    this.detail.close();
   }
 
   private async signOut() {
@@ -79,6 +95,20 @@ export class Panel {
   private send(command: AdminCommand) {
     this.connection.send(command);
   }
+  private open(key: string, id?: number) {
+    this.detail.open({ key, id }, this.state?.people ?? [], this.state?.now ?? Date.now());
+  }
+
+  private banPerson(person: AdminPerson) {
+    const { id, key, name } = person;
+    this.ban({ id, key, name, others: this.people.othersIn(person), hasNetwork: true });
+  }
+  /** Somebody who is online is banned like a connection, so that the choices are the same everywhere. */
+  private banAccount({ key, name, ip }: AdminAccount) {
+    const person = this.state?.people.find((one) => one.key === key);
+    if (person) this.banPerson(person);
+    else this.ban({ key, name, others: 0, hasNetwork: !!ip });
+  }
   private ban(target: BanTarget) {
     askForBan(target, (command) => this.send(command));
   }
@@ -86,7 +116,7 @@ export class Panel {
   private showStatus(isLive: boolean) {
     this.status.classList.toggle('on', isLive);
     setText(this.status, text(isLive ? 'top.live' : 'top.lost'));
-    if (isLive) this.send({ t: 'accounts', q: this.accounts.query });
+    if (isLive) this.accounts.request();
   }
 
   private receive(message: AdminMessage) {
@@ -99,8 +129,6 @@ export class Panel {
         break;
       case 'news':
         this.journal.add(message.entry);
-        // somebody came or left: the list of accounts has changed
-        if (message.entry.what !== 'visit') this.send({ t: 'accounts', q: this.accounts.query });
         break;
       case 'history':
         this.tiles.showHistory(message.list);
@@ -108,10 +136,14 @@ export class Panel {
         break;
       case 'bans':
         this.bans.update(message.list);
-        this.send({ t: 'accounts', q: this.accounts.query });
+        this.accounts.request();
+        this.detail.refresh();
         break;
       case 'accounts':
-        if (message.q === this.accounts.query) this.accounts.update(message.list);
+        this.accounts.receive(message);
+        break;
+      case 'account':
+        this.detail.receive(message.key, message.detail);
         break;
       case 'done':
         this.tell(text(message.ok ? `done.${message.what}` : 'done.failed'), message.ok);
@@ -120,9 +152,12 @@ export class Panel {
   }
 
   private showState(state: AdminState) {
+    this.state = state;
     const players = this.tiles.update(state);
     document.title = `(${players}) COLONYTE Admin`;
     this.people.update(state.people, state.now);
+    this.accounts.update(state.people, state.now);
+    this.detail.update(state.people, state.now);
     this.map.update(state.people, state.dots);
     this.bots.update(state.bots.settings);
     this.server.update(state);

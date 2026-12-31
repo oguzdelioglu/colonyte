@@ -1,47 +1,33 @@
 // Everyone who is connected: players first, then those who look at the start screen. A row stays the same element as long
 // as the connection lasts, so that its buttons can be used while the values change.
 
-import { Mode } from '../../../shared/actions.ts';
 import type { AdminPerson } from '../../../shared/admin.ts';
-import { Kind } from '../../../shared/constants.ts';
-import { zoneAt } from '../../../shared/world/zones.ts';
-import { zoneName } from '../i18n/index.ts';
-import { createElement, type IconName, icon, setText, setVisible } from '../ui/dom.ts';
+import { createElement, setText, setVisible } from '../ui/dom.ts';
 import { createCard } from './card.ts';
-import { type AdminKey, countryName, duration, text } from './texts.ts';
+import { ANY_KIND, createSearch, Filter, KIND_OPTIONS } from './filter.ts';
+import { originText, placeOf, showMeter, symbolOf } from './person.ts';
+import { countryName, duration, text } from './texts.ts';
 
 /** From this many seconds without a sign of life on it is shown. */
 const IDLE_SECONDS = 45;
 const SLOW_PING_MS = 180;
-const LOW_SHARE = 30;
 
-/** Whoever is not in the game looks at the start screen. */
-const SYMBOLS: Record<number, IconName> = { [Kind.bee]: 'wing', [Kind.hornet]: 'hornet' };
+const STATES = ['all', 'playing', 'menu'] as const;
+type StateFilter = (typeof STATES)[number];
+/** Whoever reads the life card is still in the game. */
+const stateOf = ({ state }: AdminPerson): StateFilter => (state === 'menu' ? 'menu' : 'playing');
 
-const ACTIVITIES: Partial<Record<number, AdminKey>> = {
-  [Mode.fly]: 'place.flying',
-  [Mode.walk]: 'place.walking',
-  [Mode.dance]: 'place.dancing',
-  [Mode.cell]: 'place.cell',
-  [Mode.cling]: 'place.fighting',
-  [Mode.held]: 'place.fighting',
-  [Mode.grapple]: 'place.fighting',
-  [Mode.down]: 'place.wounded',
-};
-
-function placeOf({ state, kind, inside, x, z, mode }: AdminPerson): string {
-  if (state !== 'playing') return text(state === 'menu' ? 'people.menu' : 'people.card');
-  const activity = ACTIVITIES[mode];
-  const home = kind === Kind.hornet ? 'place.nest' : 'place.hive';
-  const place = inside ? text(home) : zoneName(zoneAt(x, z));
-  return activity ? `${place} · ${text(activity)}` : place;
+export interface PeopleActions {
+  onOpen: (person: AdminPerson) => void;
+  onKick: (person: AdminPerson) => void;
+  onBan: (person: AdminPerson) => void;
 }
 
 class Row {
   readonly root: HTMLElement;
   person: AdminPerson;
   private readonly symbol = createElement('span', 'who-icon');
-  private readonly name = createElement('b');
+  private readonly name = createElement('button', 'link', { type: 'button' });
   private readonly about = createElement('small');
   private readonly place = createElement('span');
   private readonly idle = createElement('small', 'warn');
@@ -55,7 +41,7 @@ class Row {
   private readonly kick: HTMLButtonElement;
   private shownKind = -2;
 
-  constructor(person: AdminPerson, onKick: (person: AdminPerson) => void, onBan: (person: AdminPerson) => void) {
+  constructor(person: AdminPerson, { onOpen, onKick, onBan }: PeopleActions) {
     this.person = person;
     this.kick = createElement('button', 'small', { type: 'button', onclick: () => onKick(this.person) });
     this.kick.textContent = text('people.kick');
@@ -65,7 +51,13 @@ class Row {
     this.root = createElement(
       'li',
       'person fresh',
-      {},
+      {
+        // the whole row can be pressed; its other buttons have work of their own
+        onclick: ({ target }) => {
+          const button = (target as Element).closest('button');
+          if (!button || button === this.name) onOpen(this.person);
+        },
+      },
       createElement('div', 'c-who', {}, this.symbol, createElement('div', '', {}, this.name, this.about)),
       createElement('div', 'c-where', {}, this.place, this.idle),
       this.condition,
@@ -80,7 +72,7 @@ class Row {
     const isInGame = person.state !== 'menu';
     if (this.shownKind !== person.kind) {
       this.shownKind = person.kind;
-      this.symbol.replaceChildren(icon(SYMBOLS[person.kind] ?? 'eye'));
+      this.symbol.replaceChildren(symbolOf(person.kind));
       this.root.dataset.kind = String(person.kind);
     }
     setText(this.name, person.name || text('people.menu'));
@@ -90,15 +82,14 @@ class Row {
       text('people.points', { n: person.points }),
     ];
     setText(this.about, isInGame ? facts.join(' · ') : '');
-    setText(this.place, isInGame ? placeOf(person) : '');
+    setText(this.place, person.name ? placeOf(person) : '');
     setText(this.idle, person.idle > IDLE_SECONDS ? text('people.idle', { time: duration(person.idle) }) : '');
     setVisible(this.condition, person.state === 'playing');
     showMeter(this.health, text('people.health'), person.hp);
     showMeter(this.energy, text('people.energy'), person.energy);
-    const origin = [countryName(person.country), person.device].filter(Boolean).join(' · ');
-    setText(this.device, origin || text('people.unknown'));
+    setText(this.device, originText(person) || text('people.unknown'));
     const others = connections > 1 ? ` · ${text('people.shared', { n: connections })}` : '';
-    setText(this.network, `${person.network} · ${person.lang.toUpperCase()}${others}`);
+    setText(this.network, `${person.ip} · ${person.lang.toUpperCase()}${others}`);
     setText(this.since, duration((now - person.since) / 1000));
     setText(this.ping, `${person.ping} ms`);
     this.ping.classList.toggle('warn', person.ping > SLOW_PING_MS);
@@ -106,35 +97,61 @@ class Row {
   }
 }
 
-function showMeter(meter: HTMLElement, label: string, percent: number) {
-  meter.style.setProperty('--v', String(Math.max(0, Math.min(100, percent)) / 100));
-  meter.classList.toggle('low', percent < LOW_SHARE);
-  meter.title = `${label} ${percent}%`;
-}
-
 export class People {
   readonly root: HTMLElement;
   private readonly rows = new Map<number, Row>();
   private readonly list = createElement('ul', 'people');
   private readonly empty = createElement('p', 'empty', {}, text('people.empty'));
-  private readonly onKick: (person: AdminPerson) => void;
-  private readonly onBan: (person: AdminPerson, others: number) => void;
+  private readonly states = new Filter(
+    text('filter.state'),
+    STATES.map((state) => ({ value: state, label: text(`filter.${state}`) })),
+    () => this.show(),
+  );
+  private readonly kinds = new Filter(text('filter.kind'), KIND_OPTIONS(), () => this.show());
+  private readonly search = createSearch(text('people.search'), () => this.show());
+  private readonly actions: PeopleActions;
   private connections = new Map<string, number>();
+  private people: AdminPerson[] = [];
+  private now = 0;
 
-  constructor(onKick: (person: AdminPerson) => void, onBan: (person: AdminPerson, others: number) => void) {
-    this.onKick = onKick;
-    this.onBan = onBan;
+  constructor(actions: PeopleActions) {
+    this.actions = actions;
     const columns = (['player', 'where', 'condition', 'connection', 'since'] as const).map((name) =>
       createElement('span', '', {}, text(`people.${name}`)),
     );
     const head = createElement('div', 'person-head', { 'aria-hidden': 'true' }, ...columns, createElement('span'));
-    this.root = createCard('c-people', text('people.title'), head, this.list, this.empty);
+    const filters = createElement('div', 'filters', {}, this.states.root, this.kinds.root, this.search);
+    this.root = createCard('c-people', text('people.title'), filters, head, this.list, this.empty);
   }
 
   update(people: AdminPerson[], now: number) {
+    this.people = people;
+    this.now = now;
+    this.show();
+  }
+
+  /** How many connections come from the network of this person, without the own one. */
+  othersIn({ networkKey }: AdminPerson): number {
+    return Math.max(0, (this.connections.get(networkKey) ?? 1) - 1);
+  }
+
+  private isWanted(person: AdminPerson): boolean {
+    const wanted = this.search.value.trim().toLowerCase();
+    const { name, ip, country, device } = person;
+    return !wanted || `${name}\n${ip}\n${countryName(country)}\n${device}`.toLowerCase().includes(wanted);
+  }
+
+  private show() {
+    const { people, now } = this;
+    const found = people.filter((person) => this.isWanted(person));
+    const ofState = found.filter((person) => this.states.fits(stateOf(person)));
+    const ofKind = found.filter(({ kind }) => this.kinds.fits(kind));
+    this.states.showCounts((state) => ofKind.filter((one) => state === 'all' || stateOf(one) === state).length);
+    this.kinds.showCounts((kind) => ofState.filter((one) => kind === ANY_KIND || one.kind === kind).length);
+    const shown = ofState.filter(({ kind }) => this.kinds.fits(kind));
     this.connections = new Map();
     for (const { networkKey } of people) this.connections.set(networkKey, (this.connections.get(networkKey) ?? 0) + 1);
-    const sorted = [...people].sort(
+    const sorted = [...shown].sort(
       (a, b) => Number(a.state === 'menu') - Number(b.state === 'menu') || b.since - a.since,
     );
     const present = new Set<number>();
@@ -142,7 +159,7 @@ export class People {
       present.add(person.id);
       let row = this.rows.get(person.id);
       if (!row) {
-        row = new Row(person, this.onKick, (one) => this.onBan(one, (this.connections.get(one.networkKey) ?? 1) - 1));
+        row = new Row(person, this.actions);
         this.rows.set(person.id, row);
       }
       row.update(person, now, this.connections.get(person.networkKey) ?? 1);
@@ -154,6 +171,7 @@ export class People {
       row.root.remove();
       this.rows.delete(id);
     }
-    setVisible(this.empty, !people.length);
+    setText(this.empty, text(people.length ? 'people.noneFits' : 'people.empty'));
+    setVisible(this.empty, !shown.length);
   }
 }

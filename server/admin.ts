@@ -111,7 +111,7 @@ export class Admin {
       if (!command || end < Date.now()) return;
       send(page, runCommand(game, command));
       if (command.t === 'ban' || command.t === 'unban') this.sendBans();
-      if (command.t !== 'accounts') this.sendStateSoon();
+      if (command.t !== 'accounts' && command.t !== 'account') this.sendStateSoon();
     });
     send(page, { t: 'state', ...describeNow(game) });
     send(page, { t: 'journal', list: game.journal.list() });

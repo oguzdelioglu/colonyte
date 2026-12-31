@@ -5,11 +5,14 @@ import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Ban } from '../shared/admin.ts';
+import { Kind } from '../shared/constants.ts';
 import type { Inviters } from '../shared/friends.ts';
 import type { Period, Standing } from '../shared/ranking.ts';
+import { Accounts } from './accounts.ts';
 import type { SavedLife } from './entity.ts';
 import type { StoredFriend } from './game/friends.ts';
 import { pointsOf, type Tallies, talliesOf, tallyFromLives } from './ranking.ts';
+import { VISITS_SCHEMA, Visits } from './visits.ts';
 
 /** Without the characters that are easily mistaken for one another (0 and O, 1, I and L). */
 const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -22,8 +25,11 @@ const BACKUP_FILE = /^colonyte-\d{17}\.db$/;
 const SCHEMA =
   'PRAGMA journal_mode=WAL;PRAGMA synchronous=NORMAL;CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY,code TEXT,updated INTEGER,data TEXT);CREATE INDEX IF NOT EXISTS pcode ON players(code);CREATE TABLE IF NOT EXISTS world(k TEXT PRIMARY KEY,v TEXT);';
 
-/** Columns that came later, for the ranking. They repeat what the profile says, so that the database can sort by it. */
-const RANKING_COLUMNS = ['points INTEGER', 'week INTEGER', 'week_points INTEGER'];
+/**
+ * Columns that came later, for the ranking and the admin page. They repeat what the profile says, so that the database can
+ * sort and search by it. `kind` is a guess for players without a visit: a hornet is whoever only has the life of a hornet.
+ */
+const LATER_COLUMNS = ['points INTEGER', 'week INTEGER', 'week_points INTEGER', 'name TEXT', 'kind INTEGER'];
 const RANKING_INDEXES =
   'CREATE INDEX IF NOT EXISTS ppoints ON players(points);CREATE INDEX IF NOT EXISTS pweek ON players(week,week_points);';
 
@@ -110,26 +116,34 @@ const readBan = (row: Record<string, unknown>): Ban => ({
 });
 
 export class Store {
+  readonly accounts: Accounts;
+  readonly visits: Visits;
   private db: DatabaseSync;
   constructor(file: string) {
     if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
-    this.db.exec(SCHEMA + BANS);
-    this.addRanking();
+    this.db.exec(SCHEMA + BANS + VISITS_SCHEMA);
+    this.addColumns();
+    this.accounts = new Accounts(this.db);
+    this.visits = new Visits(this.db);
   }
 
-  /** Brings a database from the time before the ranking up to date. */
-  private addRanking() {
+  /** Brings a database from the time before the later columns up to date. */
+  private addColumns() {
     const known = new Set(
       this.db
         .prepare('PRAGMA table_info(players)')
         .all()
         .map((column) => column.name),
     );
-    for (const column of RANKING_COLUMNS) {
+    for (const column of LATER_COLUMNS) {
       if (!known.has(column.split(' ')[0]!)) this.db.exec(`ALTER TABLE players ADD COLUMN ${column}`);
     }
     this.db.exec(RANKING_INDEXES);
+    this.db.exec(
+      `UPDATE players SET name=json_extract(data,'$.name'),
+       kind=json_extract(data,'$.bee') IS NULL AND json_extract(data,'$.hornet') IS NOT NULL WHERE name IS NULL`,
+    );
     const unranked = this.db.prepare('SELECT id,data FROM players WHERE points IS NULL').all();
     const update = this.db.prepare('UPDATE players SET data=?,points=?,week=?,week_points=? WHERE id=?');
     for (const { id, data } of unranked as { id: string; data: string }[]) {
@@ -158,11 +172,21 @@ export class Store {
     const { all, week, no } = talliesOf(profile);
     this.db
       .prepare(
-        `INSERT INTO players(id,updated,data,points,week,week_points) VALUES(?,?,?,?,?,?)
+        `INSERT INTO players(id,updated,data,points,week,week_points,name,kind) VALUES(?,?,?,?,?,?,?,?)
          ON CONFLICT(id) DO UPDATE SET updated=excluded.updated,data=excluded.data,
-         points=excluded.points,week=excluded.week,week_points=excluded.week_points`,
+         points=excluded.points,week=excluded.week,week_points=excluded.week_points,
+         name=excluded.name,kind=excluded.kind`,
       )
-      .run(hashOf(token), Date.now(), JSON.stringify(profile), pointsOf(all), no, pointsOf(week));
+      .run(
+        hashOf(token),
+        Date.now(),
+        JSON.stringify(profile),
+        pointsOf(all),
+        no,
+        pointsOf(week),
+        profile.name,
+        !profile.bee && profile.hornet ? Kind.hornet : Kind.bee,
+      );
   }
 
   // ---- ranking ----
@@ -238,32 +262,10 @@ export class Store {
     if (!player) return null;
     const token = this.token();
     this.db.prepare('UPDATE players SET id=?,code=NULL WHERE id=?').run(hashOf(token), player.id);
-    // a ban goes with the account
+    // bans and visits go with the account
     this.db.prepare('UPDATE bans SET player=? WHERE player=?').run(hashOf(token), player.id);
+    this.visits.move(player.id, hashOf(token));
     return token;
-  }
-
-  // ---- for the admin page ----
-  countPlayers(): number {
-    return Number(this.db.prepare('SELECT COUNT(*) AS n FROM players').get()!.n);
-  }
-  nameOf(id: string): string {
-    const row = this.db.prepare('SELECT data FROM players WHERE id=?').get(id) as { data: string } | undefined;
-    return row ? JSON.parse(row.data).name : '';
-  }
-  /** Players with this text in their name, last seen first. SQLite only ignores the case of plain letters. */
-  findPlayers(text: string, limit: number): (RankedProfile & { updated: number })[] {
-    const rows = this.db
-      .prepare(
-        `SELECT id,data,updated FROM players WHERE :text='' OR json_extract(data,'$.name') LIKE :pattern ESCAPE '\\'
-         ORDER BY updated DESC LIMIT :limit`,
-      )
-      .all({ text, pattern: `%${text.replace(/[\\%_]/g, '\\$&')}%`, limit });
-    return (rows as { id: string; data: string; updated: number }[]).map(({ id, data, updated }) => ({
-      id,
-      updated,
-      profile: JSON.parse(data),
-    }));
   }
 
   // ---- bans ----
@@ -310,6 +312,8 @@ export class Store {
   /** Deletes players who have not come back for a long time, so that personal data does not pile up. */
   prune(days = 180) {
     this.db.prepare('DELETE FROM players WHERE updated<?').run(Date.now() - days * DAY_MS);
+    this.visits.removeOld();
+    this.visits.removeOrphans();
   }
   /** Makes a consistent copy while running. The newest `keep` copies stay; other files in the directory are not touched. */
   backup(directory: string, keep = 28): string {

@@ -360,7 +360,7 @@ export const tr: GuideMessages = {
       'Pusuladaki simgeyi izle. Uzaktaysa ışık sütunu, yakındaysa yanıp sönen çiçek ya da göz görürsün. Bir türlü olmuyorsa başka görev iste.',
     privacy: 'Oyunu işletenler neleri görür?',
     privacyAnswer:
-      'Bağlı olduğun sürece: adını, arını ve nerede olduğunu, ülkeni, cihazının türünü ve internet adresinin ilk yarısını. Kimin gelip gittiğinin listesi en çok bir gün, yalnız sunucunun belleğinde durur. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresin kendisi değil, ondan üretilen bir kod da saklanır.',
+      'Adını, arını ve nerede olduğunu, puanını, arkadaşlarını ve partini; her girişin için de ne zaman başlayıp bittiğini, internet adresini (IP), ülkeni, dilini ve cihazının türünü. Giriş kayıtları 30 gün sonra silinir; yedeklerde yaklaşık bir hafta daha kalabilir. Bu bilgiler oyunu başkaları için bozanları bulmaya yarar. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresten üretilen bir kod da saklanır.',
     browsers: 'Hangi tarayıcılar çalışır?',
     browsersAnswer: 'WebGL 2 destekleyen güncel Chrome, Safari, Firefox ve Edge.',
   },

@@ -1,0 +1,117 @@
+// The accounts as the admin page looks for them: with the last visit, filters and the number of hits. Accounts are named
+// by the id in the database, the hash of the key of the player.
+import type { DatabaseSync } from 'node:sqlite';
+import { ACCOUNT_STATUSES, type AccountQuery, type AccountSort, type AccountStatus } from '../shared/admin.ts';
+import type { Profile } from './persist.ts';
+
+export interface AccountRow {
+  id: string;
+  profile: Profile;
+  /** ms since 1970 */
+  updated: number;
+  /** see `Kind`: what the player was last */
+  kind: number;
+  isBanned: boolean;
+  /** of the last visit; '' when there was none in the last month */
+  ip: string;
+  country: string;
+  device: string;
+  lang: string;
+}
+
+/** Without the profile itself: carrying it through the sorting would take most of the time. */
+const ROWS = `SELECT p.id,p.updated,p.name,p.points,v.id AS visit,v.ip,v.country,v.device,v.lang,COALESCE(v.kind,p.kind) AS kind,
+  p.id IN (SELECT value FROM json_each(:online)) AS online,
+  p.id IN (SELECT player FROM bans WHERE until=0 OR until>:now) AS banned
+  FROM players p LEFT JOIN visits v ON v.id=(SELECT MAX(id) FROM visits WHERE player=p.id)`;
+/** SQLite only ignores the case of plain letters. */
+const MATCHES = `(:text='' OR name LIKE :pattern ESCAPE '\\' OR ip LIKE :start ESCAPE '\\')
+  AND (:country='' OR country=:country)`;
+const STATUS: Record<AccountStatus, string> = {
+  all: '1',
+  online: 'online',
+  offline: 'NOT online',
+  banned: 'banned',
+};
+/** Those who are here keep their order as long as they stay. */
+const ORDER: Record<AccountSort, string> = {
+  seen: 'online DESC,CASE WHEN online THEN visit END DESC,updated DESC',
+  points: 'points DESC,updated DESC',
+};
+
+const readRow = (row: Record<string, unknown>, profile: Profile): AccountRow => ({
+  id: String(row.id),
+  profile,
+  updated: Number(row.updated),
+  kind: Number(row.kind),
+  isBanned: !!row.banned,
+  ip: String(row.ip ?? ''),
+  country: String(row.country ?? ''),
+  device: String(row.device ?? ''),
+  lang: String(row.lang ?? ''),
+});
+
+export class Accounts {
+  private readonly db: DatabaseSync;
+  constructor(db: DatabaseSync) {
+    this.db = db;
+  }
+
+  count(): number {
+    return Number(this.db.prepare('SELECT COUNT(*) AS n FROM players').get()!.n);
+  }
+  nameOf(id: string): string {
+    const row = this.db.prepare('SELECT name FROM players WHERE id=?').get(id);
+    return String(row?.name ?? '');
+  }
+  get(id: string): AccountRow | null {
+    const row = this.db.prepare(`${ROWS} WHERE p.id=:id`).get({ id, online: '[]', now: Date.now() });
+    return row ? readRow(row, this.profileOf(id)) : null;
+  }
+
+  private profileOf(id: string): Profile {
+    return JSON.parse(String(this.db.prepare('SELECT data FROM players WHERE id=?').get(id)!.data));
+  }
+
+  /** `online`: ids of those who are connected. The counts tell what the other choices of status and kind would find. */
+  find({ q, status, kind, country, sort, limit }: AccountQuery, online: readonly string[]) {
+    const escaped = q.replace(/[\\%_]/g, '\\$&');
+    const values = {
+      text: q,
+      pattern: `%${escaped}%`,
+      start: `${escaped}%`,
+      country,
+      online: JSON.stringify(online),
+      now: Date.now(),
+    };
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM (${ROWS}) WHERE ${MATCHES} AND ${STATUS[status]} AND (:kind<0 OR kind=:kind) ORDER BY ${ORDER[sort]} LIMIT :limit`,
+      )
+      .all({ ...values, kind, limit });
+    const groups = this.db
+      .prepare(`SELECT kind,online,banned,COUNT(*) AS n FROM (${ROWS}) WHERE ${MATCHES} GROUP BY kind,online,banned`)
+      .all(values);
+    const counts: Record<AccountStatus, number> = { all: 0, online: 0, offline: 0, banned: 0 };
+    const kinds = [0, 0];
+    for (const group of groups) {
+      const n = Number(group.n);
+      const fits: Record<AccountStatus, boolean> = {
+        all: true,
+        online: !!group.online,
+        offline: !group.online,
+        banned: !!group.banned,
+      };
+      if (fits[status]) kinds[Number(group.kind)]! += n;
+      if (kind < 0 || kind === group.kind) for (const one of ACCOUNT_STATUSES) if (fits[one]) counts[one] += n;
+    }
+    return { rows: rows.map((row) => readRow(row, this.profileOf(String(row.id)))), counts, kinds };
+  }
+  /** The countries of the last month, those with the most players first. */
+  countries(): string[] {
+    return this.db
+      .prepare(`SELECT country FROM visits WHERE country<>'' GROUP BY country ORDER BY COUNT(DISTINCT player) DESC`)
+      .all()
+      .map((row) => String(row.country));
+  }
+}

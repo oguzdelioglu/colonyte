@@ -56,7 +56,7 @@ test('bots with names see much of the meadow, and are neither counted as players
   assert.ok(outside / samples > 0.4, `${Math.round((outside / samples) * 100)}% outside`);
   assert.ok(parts.size >= 8, `${parts.size} parts of the meadow`);
   assert.equal(game.summary().players, 1);
-  assert.equal(game.store.countPlayers(), 1);
+  assert.equal(game.store.accounts.count(), 1);
 });
 
 test('the bee of a player who has left does not carry the mark of a bot', () => {

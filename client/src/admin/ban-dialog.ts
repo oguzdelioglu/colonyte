@@ -20,10 +20,12 @@ export interface BanTarget {
   name: string;
   /** how many other connections come from the same network */
   others: number;
+  /** whether the address is known; always so for somebody who is online */
+  hasNetwork: boolean;
 }
 
 export function askForBan(target: BanTarget, onBan: (command: AdminCommand) => void) {
-  const { id, key, name, others } = target;
+  const { id, key, name, others, hasNetwork } = target;
   const isOnline = id !== undefined;
   const hours = createElement(
     'select',
@@ -37,7 +39,7 @@ export function askForBan(target: BanTarget, onBan: (command: AdminCommand) => v
   const network = createElement('input', '', {
     type: 'checkbox',
     name: 'network',
-    checked: !key || others === 0,
+    checked: !key || (isOnline && others === 0),
     disabled: !key,
   });
   const reason = createElement('input', '', { type: 'text', name: 'reason', maxlength: MAX_REASON_LENGTH });
@@ -57,7 +59,7 @@ export function askForBan(target: BanTarget, onBan: (command: AdminCommand) => v
     { method: 'dialog' },
     createElement('h2', '', {}, text('ban.title', { name: name || text('ban.visitor') })),
     createElement('label', 'field', {}, text('ban.duration'), hours),
-    isOnline ? networkField : null,
+    hasNetwork ? networkField : null,
     createElement(
       'label',
       'field',
@@ -77,7 +79,13 @@ export function askForBan(target: BanTarget, onBan: (command: AdminCommand) => v
   const dialog = createElement('dialog', 'ban', { onclose: () => dialog.remove() }, form);
   form.addEventListener('submit', () => {
     const who = isOnline ? { id } : { key };
-    onBan({ t: 'ban', ...who, network: isOnline && network.checked, hours: Number(hours.value), reason: reason.value });
+    onBan({
+      t: 'ban',
+      ...who,
+      network: hasNetwork && network.checked,
+      hours: Number(hours.value),
+      reason: reason.value,
+    });
   });
   document.body.append(dialog);
   dialog.showModal();

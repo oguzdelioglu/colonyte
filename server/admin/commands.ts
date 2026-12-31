@@ -1,8 +1,11 @@
 // What the admin can do: take somebody out of the game, ban, lift a ban, look for accounts and change the bots.
 import {
-  type AdminAccount,
+  ACCOUNT_SORTS,
+  ACCOUNT_STATUSES,
+  type AccountQuery,
   type AdminCommand,
   type AdminMessage,
+  MAX_ACCOUNTS_SHOWN,
   MAX_BAN_HOURS,
   MAX_REASON_LENGTH,
 } from '../../shared/admin.ts';
@@ -10,10 +13,8 @@ import type { Client } from '../client.ts';
 import { release } from '../game/departure.ts';
 import type { Game } from '../game.ts';
 import { banMessage } from '../moderation.ts';
-import { hashOf } from '../persist.ts';
-import { pointsOf, talliesOf } from '../ranking.ts';
+import { describeAccount, listAccounts } from './accounts.ts';
 
-const ACCOUNTS_SHOWN = 50;
 const MAX_SEARCH_LENGTH = 40;
 const ACCOUNT_KEY = /^[0-9a-f]{64}$/;
 /** Code of the closing of a connection from a banned network, see main.ts. */
@@ -21,6 +22,25 @@ const TURNED_AWAY = 4001;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** What to look for, or null when something is missing. */
+function readQuery(value: unknown): AccountQuery | null {
+  if (!isRecord(value)) return null;
+  const { q, kind, country, limit } = value;
+  const status = ACCOUNT_STATUSES.find((one) => one === value.status);
+  const sort = ACCOUNT_SORTS.find((one) => one === value.sort);
+  if (typeof q !== 'string' || !status || !sort) return null;
+  if (!Number.isSafeInteger(kind) || !Number.isSafeInteger(limit)) return null;
+  if (typeof country !== 'string' || !/^([A-Z]{2})?$/.test(country)) return null;
+  return {
+    q: q.slice(0, MAX_SEARCH_LENGTH).trim(),
+    status,
+    kind: kind as number,
+    country,
+    sort,
+    limit: Math.min(MAX_ACCOUNTS_SHOWN, Math.max(1, limit as number)),
+  };
+}
 
 /** The command in a message, or null when it is none. */
 export function readCommand(source: string): AdminCommand | null {
@@ -31,17 +51,22 @@ export function readCommand(source: string): AdminCommand | null {
     return null;
   }
   if (!isRecord(message)) return null;
-  const { t, id, key, network, hours, reason, q, settings } = message;
+  const { t, id, key, network, hours, reason, query, settings } = message;
   const hasId = Number.isSafeInteger(id);
   if ((t === 'kick' || t === 'unban') && hasId) return { t, id: id as number };
-  if (t === 'accounts' && typeof q === 'string') return { t, q: q.slice(0, MAX_SEARCH_LENGTH).trim() };
+  if (t === 'accounts') {
+    const wanted = readQuery(query);
+    return wanted && { t, query: wanted };
+  }
+  const isAccount = typeof key === 'string' && ACCOUNT_KEY.test(key);
+  if (t === 'account') return isAccount ? { t, key } : null;
   // the values are checked where they are used
   if (t === 'bots' && isRecord(settings)) return { t, settings: settings as never };
   if (t !== 'ban' || typeof reason !== 'string' || typeof network !== 'boolean') return null;
   if (typeof hours !== 'number' || !(hours >= 0 && hours <= MAX_BAN_HOURS)) return null;
   const rest = { network, hours, reason: reason.slice(0, MAX_REASON_LENGTH).trim() };
   if (hasId) return { t, id: id as number, ...rest };
-  return typeof key === 'string' && ACCOUNT_KEY.test(key) ? { t, key, ...rest } : null;
+  return isAccount ? { t, key, ...rest } : null;
 }
 
 export function runCommand(game: Game, command: AdminCommand): AdminMessage {
@@ -59,7 +84,9 @@ export function runCommand(game: Game, command: AdminCommand): AdminMessage {
       game.setBots(command.settings);
       return { t: 'done', what: 'bots', ok: true };
     case 'accounts':
-      return { t: 'accounts', q: command.q, list: findAccounts(game, command.q) };
+      return { t: 'accounts', ...listAccounts(game, command.query) };
+    case 'account':
+      return { t: 'account', key: command.key, detail: describeAccount(game, command.key) };
   }
 }
 
@@ -84,11 +111,10 @@ function kick(game: Game, id: number): boolean {
 function ban(game: Game, { id, key = '', network, hours, reason }: AdminCommand & { t: 'ban' }): boolean {
   const { moderation } = game;
   const client = id === undefined ? undefined : clientWith(game, id);
-  const token = client?.entity?.owner?.token;
-  const player = token ? hashOf(token) : key;
-  const address = network && client ? client.ip : '';
+  const player = client ? (client.account?.key ?? '') : key;
+  const address = network ? (client?.ip ?? game.store.accounts.get(key)?.ip ?? '') : '';
   if (!player && !address) return false;
-  const name = client?.entity?.name || (key && game.store.nameOf(key)) || '';
+  const name = client?.account?.name ?? game.store.accounts.nameOf(player);
   moderation.ban({ player, address, name, reason, hours });
   game.journal.add('ban', client ?? null, reason, name);
   expelBanned(game);
@@ -105,19 +131,4 @@ function expelBanned(game: Game) {
     takeOut(game, client, banMessage(found, !!networkBan));
     if (networkBan) client.ws.close(TURNED_AWAY, 'banned');
   }
-}
-
-/** Accounts by a part of the name, or those who were here last. */
-function findAccounts(game: Game, query: string): AdminAccount[] {
-  const online = new Set<string>();
-  for (const { entity } of game.clients) if (entity?.owner) online.add(hashOf(entity.owner.token));
-  return game.store.findPlayers(query, ACCOUNTS_SHOWN).map(({ id, profile, updated }) => ({
-    key: id,
-    name: profile.name,
-    points: pointsOf(talliesOf(profile).all),
-    lives: profile.meta.lives,
-    seen: profile.meta.seen * 1000 || updated,
-    online: online.has(id),
-    banned: !!game.store.findBan('player', id),
-  }));
 }

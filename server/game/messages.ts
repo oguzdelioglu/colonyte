@@ -5,6 +5,7 @@ import { skip, take } from '../duty.ts';
 import type { Entity, SavedLife } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { pick } from '../perks.ts';
+import { hashOf } from '../persist.ts';
 import { readToken } from './arrival.ts';
 import { noteActivity } from './attendance.ts';
 import { callForHelp, sendHelpers } from './casualties.ts';
@@ -135,6 +136,8 @@ function recover(game: Game, client: Client, code: string) {
 /** What the start page shows before the player joins. */
 function sendOverview(game: Game, client: Client, token: unknown) {
   const profile = typeof token === 'string' ? game.store.get(token) : null;
+  // the admin page names whoever comes back
+  if (profile && !client.entity) client.account = { key: hashOf(token as string), name: profile.name };
   client.raw({
     t: 'peek',
     me: profile && {
