@@ -1,0 +1,391 @@
+/* The honey league: beside the start screen, or in a window. */
+
+.league {
+  --second: #e9dcb4;
+  --third: #d98a3a;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--cream);
+  font-variant-numeric: tabular-nums;
+}
+.m-league {
+  position: absolute;
+  top: calc(var(--st) + 54px);
+  right: max(24px, var(--sr));
+  width: 316px;
+  max-height: calc(100dvh - var(--st) - 54px - var(--sb));
+  padding: 16px 16px 14px;
+  background: linear-gradient(180deg, rgb(20 17 6 / 0.82), rgb(12 12 4 / 0.74));
+  border: 1.5px solid rgb(255 244 217 / 0.16);
+  border-radius: 14px;
+  box-shadow: 0 18px 50px rgb(10 12 2 / 0.32);
+  animation: rise 0.7s var(--ease) both;
+}
+.league :is(ol, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Title and period */
+.lg-head {
+  display: grid;
+  gap: 2px;
+}
+.lg-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.lg-head h2 .ic {
+  width: 19px;
+  height: 19px;
+  color: var(--honey);
+}
+.lg-head p {
+  font-size: 12.5px;
+  color: var(--soft);
+}
+.lg-head .seg {
+  margin-top: 8px;
+}
+.lg-head .seg button {
+  flex: 1;
+  min-height: 32px;
+}
+
+/* The best three, on cells full of honey */
+.lg-podium {
+  display: grid;
+  grid-template-columns: 1fr 1.18fr 1fr;
+  align-items: end;
+}
+.lg-podium li {
+  min-width: 0;
+}
+.lg-podium li:first-child {
+  order: 1;
+}
+.lg-podium li:nth-child(2) {
+  order: 0;
+}
+.lg-podium li:nth-child(3) {
+  order: 2;
+}
+.lg-step {
+  --c: var(--honey);
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  width: 100%;
+  padding: 6px 3px 5px;
+  border-radius: 10px;
+  text-align: center;
+  transition: background 0.16s;
+}
+.lg-step.p2 {
+  --c: var(--second);
+}
+.lg-step.p3 {
+  --c: var(--third);
+}
+.lg-step:is(button):hover,
+.lg-step[aria-pressed='true'] {
+  background: rgb(255 244 217 / 0.09);
+}
+.lg-cell svg {
+  display: block;
+  width: 52px;
+  height: 60px;
+  overflow: visible;
+}
+.p1 .lg-cell svg {
+  width: 68px;
+  height: 78px;
+}
+.lg-cell .b {
+  fill: rgb(255 244 217 / 0.07);
+}
+.lg-cell .hn {
+  fill: var(--c);
+  animation:
+    lg-pour 1.1s var(--ease) both,
+    lg-sway 5s ease-in-out infinite alternate;
+}
+.lg-cell .o {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2.2;
+}
+.lg-cell text {
+  fill: var(--ink);
+  font:
+    750 23px Rubik,
+    sans-serif;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgb(255 244 217 / 0.6);
+  stroke-width: 2px;
+}
+.lg-step .iw:has(.crown) {
+  height: 17px;
+}
+.lg-step .crown {
+  width: 23px;
+  height: 23px;
+  color: var(--pollen);
+}
+.lg-step b {
+  max-width: 100%;
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.lg-step.p1 b {
+  font-size: 15px;
+}
+.lg-step .pts {
+  font-size: 13px;
+  color: var(--pollen);
+}
+.lg-step b:empty,
+.lg-step .pts:empty {
+  min-height: 19px;
+}
+.lg-step.free {
+  opacity: 0.62;
+}
+.lg-step.free .o {
+  stroke-dasharray: 5 4;
+}
+.lg-step.free text {
+  fill: var(--cream);
+  stroke: none;
+}
+@keyframes lg-pour {
+  from {
+    translate: 0 60px;
+  }
+}
+@keyframes lg-sway {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(22px);
+  }
+}
+
+/* Details of the chosen player */
+.lg-info {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px 11px;
+  background: rgb(255 244 217 / 0.07);
+  border-radius: 10px;
+}
+.lg-info p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.lg-info p b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.lg-info em {
+  flex: none;
+  margin-left: auto;
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--pollen);
+}
+.lg-info small {
+  font-size: 12.5px;
+  color: var(--soft);
+}
+.lg-info ul {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 7px;
+}
+.lg-info li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 5px;
+  min-width: 0;
+}
+.lg-info li .ic {
+  width: 14px;
+  height: 14px;
+  color: var(--honey);
+}
+.lg-info li b {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.lg-info li span:last-child {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--soft);
+}
+
+/* The other places */
+.lg-rows {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 244 217 / 0.25) transparent;
+}
+.lg-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 33px;
+  padding: 3px 10px 3px 6px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 14px;
+  transition: background 0.16s;
+}
+.lg-row:hover,
+.lg-row[aria-pressed='true'] {
+  background: rgb(255 244 217 / 0.09);
+}
+.lg-row .no {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  color: var(--soft);
+}
+.lg-row b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.lg-row .pts {
+  margin-left: auto;
+}
+.league .me b {
+  color: var(--pollen);
+}
+.league .hornet {
+  width: 14px;
+  height: 14px;
+  color: var(--danger);
+}
+.league .on {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--leaf);
+}
+
+/* The own goal */
+.lg-goal {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1px 10px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+}
+.lg-goal b {
+  grid-area: 1 / 1;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.lg-goal .pts {
+  grid-area: 1 / 2;
+  font-weight: 600;
+  color: var(--pollen);
+}
+.lg-goal span:not(.pts) {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: var(--soft);
+  text-wrap: pretty;
+}
+.lg-goal i {
+  grid-column: 1 / -1;
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--honey) var(--v), rgb(255 244 217 / 0.16) var(--v));
+}
+
+/* The button that stands for it where there is no room */
+.m-top .m-chip {
+  display: none;
+  gap: 7px;
+  margin-right: auto;
+  color: var(--cream);
+}
+.m-chip .ic {
+  color: var(--honey);
+}
+.sheet .league p {
+  color: inherit;
+  font-size: inherit;
+}
+.sheet .league .lg-head p {
+  font-size: 13px;
+  color: var(--soft);
+}
+
+/* The question about counting visits needs the lower corner. */
+#menu:has(~ .consent) .m-league {
+  max-height: calc(100dvh - var(--st) - 54px - var(--sb) - 172px);
+}
+@media (max-height: 860px) {
+  #menu:has(~ .consent) .m-league .lg-rows {
+    display: none;
+  }
+}
+@media (max-height: 700px) {
+  .m-league .lg-rows,
+  #menu:has(~ .consent) .m-league .lg-info {
+    display: none;
+  }
+}
+@media (max-width: 1239px), (max-height: 599px), (max-aspect-ratio: 5 / 4) {
+  .m-league {
+    display: none;
+  }
+  .m-top .m-chip {
+    display: inline-flex;
+  }
+}
+@media (max-aspect-ratio: 1 / 1) {
+  .m-top {
+    left: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-cell .hn {
+    animation: none;
+  }
+}

@@ -102,6 +102,7 @@ async function boot() {
   await nextFrame();
   const crew = await Crew.load(quality, (done, total) => menu.progress((done / total) * MODELS_LOADED));
   const backdrop = new Backdrop(crew, quality);
+  backdrop.room = () => menu.room();
   backdrop.pick(menu.side);
   menu.onSide = (side) => backdrop.pick(side);
   runFrames((dt, frameMs) => {

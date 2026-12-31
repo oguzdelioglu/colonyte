@@ -1,6 +1,8 @@
 // The JSON messages of the server. Frequent data (snapshots, flowers, cells) is binary, see shared/protocol.ts.
 // Every message also carries its name in the field `t`.
 
+import type { Ranking } from '../../../shared/ranking.ts';
+
 /** State of the colony, and of the players in the meadow. */
 export interface Colony {
   pop: number;
@@ -187,6 +189,7 @@ export interface ServerMessages {
   // ---- session ----
   welcome: Welcome;
   peek: Peek;
+  ranking: Ranking;
   /** The bee was opened in another tab. */
   other: object;
   full: object;

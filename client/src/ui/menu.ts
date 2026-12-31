@@ -7,7 +7,8 @@ import { jobName, language, languageInfo, type MessageKey, setLanguage, t } from
 import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
 import { REPO } from '../links.ts';
 import { createElement, icon, logo, setText, setVisible } from './dom.ts';
-import { recoverSheet, settingsSheet } from './panels.ts';
+import { League } from './league.ts';
+import { leagueSheet, recoverSheet, settingsSheet } from './panels.ts';
 import { SEASONS } from './seasons.ts';
 
 export { SEASONS } from './seasons.ts';
@@ -52,6 +53,10 @@ export class Menu {
   private readonly sideButtons: HTMLButtonElement[] = [];
   private readonly hornetSpots = createElement('em');
   private title!: HTMLElement;
+  private main!: HTMLElement;
+  private league!: League;
+  /** Left and right edge of the free space between text and ranking, as shares of the width. Null: no ranking there. */
+  private freeSpace: readonly [number, number] | null = null;
   /** Progress of loading, 0..1. */
   private loaded = 0;
   private nameWasTyped = false;
@@ -67,6 +72,8 @@ export class Menu {
     });
     this.build();
     document.body.append(this.root);
+    this.measureSpace();
+    addEventListener('resize', () => this.measureSpace());
   }
 
   /** Runs again when the language changes. */
@@ -74,10 +81,29 @@ export class Menu {
     this.nameInput.placeholder = t('menu.namePlaceholder');
     this.title = createElement('h1', '', {});
     this.title.innerHTML = logo();
-    this.root.replaceChildren(this.createTopBar(), this.createMain(), this.createFooter());
+    this.main = this.createMain();
+    this.league = new League(this.session.ranking);
+    this.league.root.classList.add('m-league');
+    this.league.onTap = () => this.onTap();
+    this.root.replaceChildren(this.createTopBar(), this.main, this.league.root, this.createFooter());
     this.choose(this.side, true);
     this.progress(this.loaded);
     this.refresh();
+  }
+
+  private measureSpace() {
+    const left = this.main.getBoundingClientRect().right;
+    const board = this.league.root.getBoundingClientRect();
+    this.freeSpace = board.width ? [left / innerWidth, board.left / innerWidth] : null;
+  }
+
+  /** Where the insect of the picture has room. */
+  room() {
+    return this.freeSpace;
+  }
+
+  updateRanking() {
+    this.league.update(this.session.ranking);
   }
 
   private createTopBar(): HTMLElement {
@@ -90,10 +116,21 @@ export class Menu {
       this.onTap();
       settingsSheet();
     };
+    const openLeague = () => {
+      this.onTap();
+      leagueSheet(this.session, () => this.onTap());
+    };
     return createElement(
       'div',
       'm-top',
       {},
+      createElement(
+        'button',
+        'btn quiet m-chip',
+        { type: 'button', onclick: openLeague },
+        icon('queen'),
+        t('league.title'),
+      ),
       createElement(
         'button',
         'btn quiet',
@@ -223,6 +260,7 @@ export class Menu {
   }
 
   setReady() {
+    this.updateRanking();
     this.ready = true;
     this.loaded = 1;
     this.updatePlayButton();
@@ -286,6 +324,7 @@ export class Menu {
     this.savedLife.textContent = savedLife;
     setVisible(this.savedLife, !!savedLife);
     if (peek) this.updateWorldState(peek);
+    this.updateRanking();
     if (status === 'offline') this.say(t('menu.serverUnreachable'), true);
     else if (this.note.textContent === t('menu.serverUnreachable')) this.say('');
     this.updatePlayButton();

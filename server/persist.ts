@@ -4,7 +4,9 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { Period, Standing } from '../shared/ranking.ts';
 import type { SavedLife } from './entity.ts';
+import { pointsOf, type Tallies, talliesOf, tallyFromLives } from './ranking.ts';
 
 /** Without the characters that are easily mistaken for one another (0 and O, 1, I and L). */
 const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -16,6 +18,23 @@ const BACKUP_FILE = /^colonyte-\d{17}\.db$/;
 
 const SCHEMA =
   'PRAGMA journal_mode=WAL;PRAGMA synchronous=NORMAL;CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY,code TEXT,updated INTEGER,data TEXT);CREATE INDEX IF NOT EXISTS pcode ON players(code);CREATE TABLE IF NOT EXISTS world(k TEXT PRIMARY KEY,v TEXT);';
+
+/** Columns that came later, for the ranking. They repeat what the profile says, so that the database can sort by it. */
+const RANKING_COLUMNS = ['points INTEGER', 'week INTEGER', 'week_points INTEGER'];
+const RANKING_INDEXES =
+  'CREATE INDEX IF NOT EXISTS ppoints ON players(points);CREATE INDEX IF NOT EXISTS pweek ON players(week,week_points);';
+
+/** The column to sort by, and which rows belong to the board. */
+const BOARDS: Record<Period, { points: string; condition: string }> = {
+  all: { points: 'points', condition: 'points>=:min AND :week=:week' },
+  week: { points: 'week_points', condition: 'week=:week AND week_points>=:min' },
+};
+
+export interface RankedProfile {
+  /** the hash of the key */
+  id: string;
+  profile: Profile;
+}
 
 /** What is remembered about a player. Stored as JSON: the names of the fields must not change. */
 export interface Profile {
@@ -41,11 +60,13 @@ interface ProfileMeta {
   inv: string;
   /** card of a life that ended while the player was away */
   card: unknown;
+  /** points for the ranking */
+  tally?: Tallies;
   /** where the player was when the server restarted */
   at?: { t: number; kind: number; body: Record<string, number> } | null;
 }
 
-const hashOf = (secret: string) => createHash('sha256').update(secret).digest('hex');
+export const hashOf = (secret: string) => createHash('sha256').update(secret).digest('hex');
 
 function randomCode(length: number): string {
   let code = '';
@@ -59,6 +80,29 @@ export class Store {
     if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
     this.db.exec(SCHEMA);
+    this.addRanking();
+  }
+
+  /** Brings a database from the time before the ranking up to date. */
+  private addRanking() {
+    const known = new Set(
+      this.db
+        .prepare('PRAGMA table_info(players)')
+        .all()
+        .map((column) => column.name),
+    );
+    for (const column of RANKING_COLUMNS) {
+      if (!known.has(column.split(' ')[0]!)) this.db.exec(`ALTER TABLE players ADD COLUMN ${column}`);
+    }
+    this.db.exec(RANKING_INDEXES);
+    const unranked = this.db.prepare('SELECT id,data FROM players WHERE points IS NULL').all();
+    const update = this.db.prepare('UPDATE players SET data=?,points=?,week=?,week_points=? WHERE id=?');
+    for (const { id, data } of unranked as { id: string; data: string }[]) {
+      const profile = JSON.parse(data) as Profile;
+      if (!profile.meta.tally) tallyFromLives(profile);
+      const { all, week, no } = talliesOf(profile);
+      update.run(JSON.stringify(profile), pointsOf(all), no, pointsOf(week), id);
+    }
   }
 
   /** A new key for a player. The database holds only its hash, never the key itself. */
@@ -76,11 +120,55 @@ export class Store {
     return row ? JSON.parse(row.data) : null;
   }
   put(token: string, profile: Profile) {
+    const { all, week, no } = talliesOf(profile);
     this.db
       .prepare(
-        'INSERT INTO players(id,updated,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET updated=excluded.updated,data=excluded.data',
+        `INSERT INTO players(id,updated,data,points,week,week_points) VALUES(?,?,?,?,?,?)
+         ON CONFLICT(id) DO UPDATE SET updated=excluded.updated,data=excluded.data,
+         points=excluded.points,week=excluded.week,week_points=excluded.week_points`,
       )
-      .run(hashOf(token), Date.now(), JSON.stringify(profile));
+      .run(hashOf(token), Date.now(), JSON.stringify(profile), pointsOf(all), no, pointsOf(week));
+  }
+
+  // ---- ranking ----
+  /** The players with the most points, best first. */
+  best(period: Period, week: number, min: number, limit: number): RankedProfile[] {
+    const { points, condition } = BOARDS[period];
+    const rows = this.db
+      .prepare(`SELECT id,data FROM players WHERE ${condition} ORDER BY ${points} DESC,updated LIMIT :limit`)
+      .all({ week, min, limit }) as { id: string; data: string }[];
+    return rows.map(({ id, data }) => ({ id, profile: JSON.parse(data) }));
+  }
+  countRanked(period: Period, week: number, min: number): number {
+    const { condition } = BOARDS[period];
+    const row = this.db.prepare(`SELECT COUNT(*) AS n FROM players WHERE ${condition}`).get({ week, min });
+    return Number(row!.n);
+  }
+  /** Where a player stands, and who is right ahead (for the leader: right behind). Null for an unknown key. */
+  standing(token: string, period: Period, week: number, min: number): Standing | null {
+    const { points, condition } = BOARDS[period];
+    const id = hashOf(token);
+    const own = this.db.prepare('SELECT points,week,week_points FROM players WHERE id=?').get(id);
+    if (!own) return null;
+    const isCurrent = period === 'all' || own.week === week;
+    const mine = isCurrent ? Number(own[points]) : 0;
+    const values = { week, min, mine };
+    const ahead = this.db
+      .prepare(`SELECT COUNT(*) AS n FROM players WHERE ${condition} AND ${points}>:mine`)
+      .get(values)!;
+    const place = Number(ahead.n) + 1;
+    const [side, order] = place > 1 ? ['>', 'ASC'] : ['<=', 'DESC'];
+    const rival = this.db
+      .prepare(
+        `SELECT data,${points} AS points FROM players
+         WHERE ${condition} AND ${points}${side}:mine AND id<>:id ORDER BY ${points} ${order} LIMIT 1`,
+      )
+      .get({ ...values, id }) as { data: string; points: number } | undefined;
+    return {
+      place: mine >= min ? place : 0,
+      points: mine,
+      rival: rival ? { name: (JSON.parse(rival.data) as Profile).name, points: rival.points } : null,
+    };
   }
 
   /** A code that moves the player to another device. It works once. */

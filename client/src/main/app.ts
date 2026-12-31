@@ -216,6 +216,7 @@ export class App {
       session.play(name, kind);
     };
     session.onPeek = () => menu.refresh();
+    session.onRanking = () => menu.updateRanking();
     session.onRefused = (reason) => {
       this.returnToMenu();
       menu.say(t(reason === 'full' ? 'app.serverFull' : 'menu.hornetsFull'), true);

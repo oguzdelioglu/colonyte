@@ -9,6 +9,7 @@ import { formatMessage, formatPercent } from '../../client/src/i18n/format.ts';
 import { DEFAULT_LANGUAGE, LANGUAGE_CODES, LANGUAGES, matchLanguage } from '../../client/src/i18n/languages.ts';
 import type { Message, PluralForms } from '../../client/src/i18n/types.ts';
 import { JOBS, TRAITS } from '../../shared/constants.ts';
+import { DEEDS, TITLE_POINTS } from '../../shared/ranking.ts';
 import { FLOWERS, ZONE_KEYS } from '../../shared/world.ts';
 
 const SOURCE_FOLDER = resolve(import.meta.dirname, '../../client/src');
@@ -64,7 +65,7 @@ const code = sourceFiles(SOURCE_FOLDER).map((path) => ({ path, text: readFileSyn
 
 test('every text is used', () => {
   /** Looked up by a name that comes from the rules or the server. */
-  const byName = /^(tasks|work|jobs|causes|places|flowers|compass|abilities|zones|howTo)\./;
+  const byName = /^(tasks|work|jobs|causes|places|flowers|compass|abilities|titles|deeds|zones|howTo)\./;
   const all = code.map((file) => file.text).join('\n');
   const unused = Object.values(sets).flatMap((languages) =>
     [...languages[DEFAULT_LANGUAGE]!.keys()].filter((key) => {
@@ -97,6 +98,8 @@ test('names from the rules have a text in every language', () => {
     for (const zone of ZONE_KEYS) assert.ok(messages.places[zone], zone);
     for (const job of JOBS) assert.ok(messages.jobs[job], job);
     for (const { key } of FLOWERS) assert.ok(Object.hasOwn(messages.flowers, key), key);
+    for (const deed of DEEDS) assert.ok(messages.deeds[deed], deed);
+    assert.equal(messages.titles.list.length, TITLE_POINTS.length);
     for (const trait of TRAITS) assert.ok(Object.hasOwn(messages.abilities, trait), trait);
   }
 });

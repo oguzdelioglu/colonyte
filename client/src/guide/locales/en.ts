@@ -49,6 +49,7 @@ export const en = {
     seasons: 'Day, weather and seasons',
     tasks: 'Every task',
     abilities: 'Levels and abilities',
+    league: 'Honey League',
     events: 'Colony events',
     creatures: 'Hunters and prey',
     combat: 'Combat',
@@ -241,6 +242,14 @@ export const en = {
     water: 'The bird bath is in the human garden.',
     defend: 'Comes by itself when the hive is attacked.',
     rescue: 'Comes when someone nearby is hurt. You have {n} seconds.',
+  },
+  league: {
+    intro:
+      'Everything that earns skill also earns points for the ranking on the start page: 1 skill is {points} points. Only players take part, never bots.',
+    week: 'Starts from zero every Monday at 0:00 UTC, so a newcomer can win it.',
+    all: 'Adds up all your lives, as a bee and as a hornet. Death takes no points away.',
+    enter: 'You enter the ranking with {n} points. Tap a player to see title, job and deeds.',
+    titles: 'Your title follows your points of all time:',
   },
   events: {
     intro:

@@ -33,6 +33,7 @@
     "e2e:camera": "node tests/e2e/camera.ts",
     "e2e:audio": "node tests/e2e/audio.ts",
     "e2e:duties": "node tests/e2e/duties.ts",
+    "e2e:league": "node tests/e2e/league.ts",
     "e2e:loop": "node tests/e2e/loop.ts",
     "e2e:guide": "node tests/e2e/guide.ts",
     "e2e:settings": "node tests/e2e/settings.ts",

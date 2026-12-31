@@ -16,6 +16,7 @@ import {
   WORLD_HALF,
   YEAR_S,
 } from '../../../../shared/constants.ts';
+import { MIN_POINTS, POINTS_PER_XP, TITLE_POINTS } from '../../../../shared/ranking.ts';
 import { REST } from '../../../../shared/rules.ts';
 import { GROUNDS } from '../../../../shared/wild.ts';
 import { ZONE_KEYS } from '../../../../shared/world.ts';
@@ -233,9 +234,24 @@ function tasksAndGrowth(text: Text): Chapter {
           taskTables(text),
       },
       { id: 'perks', title: g('sections.abilities'), body: paragraphs(g('tasks.levels', levels)) + abilityList(text) },
+      { id: 'league', title: g('sections.league'), body: leagueRules(text) },
       { id: 'events', title: g('sections.events'), body: paragraphs(g('events.intro')) + eventTable(text) },
     ],
   };
+}
+
+function leagueRules({ g, t, game, number, rich }: Text): string {
+  const titles = game.titles.list.map((title, index) => [rich(title), number(TITLE_POINTS[index] ?? 0)] as const);
+  const periods = terms([
+    [t('league.week'), g('league.week')],
+    [t('league.all'), g('league.all')],
+  ]);
+  return (
+    paragraphs(g('league.intro', { points: POINTS_PER_XP })) +
+    periods +
+    paragraphs(g('league.enter', { n: MIN_POINTS }), g('league.titles')) +
+    terms(titles)
+  );
 }
 
 function dangers(text: Text): Chapter {

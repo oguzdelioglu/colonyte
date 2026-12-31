@@ -35,6 +35,13 @@ const MAX_SIDE: Record<Quality['name'], number> = { high: 1440, mid: 1080, low: 
 const WIDE_ASPECT = 1.25;
 const HERO_ASPECT = 1.7778;
 const SHUTTER_SECONDS = 0.016;
+/** Width of the bee in the hero shot, seen from the camera (tangent), and the direction to its middle (radians). */
+const BEE_WIDTH = 0.278;
+const BEE_DIRECTION = 0.541;
+/** Share of the free space that the insect may fill, and how much smaller it may get for that. */
+const FILL = 0.92;
+const MAX_SHRINKING = 1.3;
+const RADIANS = Math.PI / 180;
 
 /** The speed is measured over so many frames. */
 const MEASURED_FRAMES = 24;
@@ -90,9 +97,21 @@ function photoShot(species: number, isTall: boolean): Shot {
   return { ...HERO_SHOT, target: new V3(-0.28, 0.02, 0), fov: isHornet ? 21 : 18.2 };
 }
 
+/** The hero shot, turned and widened so that the insect stands in the middle of the free space. */
+function shotInRoom(aspect: number, zoom: number, [left, right]: readonly [number, number]): Shot {
+  const { camera } = HERO_SHOT;
+  const neededFov = (2 * Math.atan((BEE_WIDTH * zoom) / (2 * aspect * (right - left) * FILL))) / RADIANS;
+  const fov = Math.min(HERO_SHOT.fov * MAX_SHRINKING, Math.max(HERO_SHOT.fov, neededFov)) * Math.sqrt(zoom);
+  const offset = Math.atan((left + right - 1) * Math.tan((fov * RADIANS) / 2) * aspect);
+  const x = camera.x + camera.z * Math.tan(BEE_DIRECTION - offset);
+  return { ...HERO_SHOT, target: new V3(x, HERO_SHOT.target.y, 0), fov };
+}
+
 export class Backdrop {
   /** The insect in the picture: 0 bee, 1 hornet. */
   species = 0;
+  /** Left and right edge of the free space on a wide screen, as shares of the width; null: everything right of the text. */
+  room: () => readonly [number, number] | null = () => null;
   private readonly crew: Crew;
   private readonly quality: Quality;
   private renderer: BeeRenderer | null = null;
@@ -197,6 +216,8 @@ export class Backdrop {
   private shotFor(width: number, height: number): Shot {
     const aspect = width / height;
     const zoom = this.species === HORNET ? 1.16 : 1;
+    const room = this.room();
+    if (aspect > WIDE_ASPECT && room) return shotInRoom(aspect, zoom, room);
     if (aspect > WIDE_ASPECT) {
       const missing = Math.max(0, HERO_ASPECT - aspect);
       return {

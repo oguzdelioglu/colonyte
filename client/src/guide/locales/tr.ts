@@ -50,6 +50,7 @@ export const tr: GuideMessages = {
     seasons: 'Gün, hava ve mevsimler',
     tasks: 'Bütün görevler',
     abilities: 'Düzey ve yetenekler',
+    league: 'Bal Ligi',
     events: 'Koloni olayları',
     creatures: 'Avcılar ve avlar',
     combat: 'Dövüş',
@@ -241,6 +242,14 @@ export const tr: GuideMessages = {
     water: 'Kuş banyosu insan bahçesindedir.',
     defend: 'Kovana saldırı olunca kendiliğinden gelir.',
     rescue: 'Yakında biri yaralanınca gelir. Süre {n} saniyedir.',
+  },
+  league: {
+    intro:
+      'Ustalık kazandıran her iş, açılış sayfasındaki sıralama için puan da kazandırır: 1 ustalık {points} puandır. Yarışa yalnız oyuncular katılır, botlar katılmaz.',
+    week: 'Her pazartesi 00.00’da (UTC) sıfırdan başlar, yeni gelen de kazanabilir.',
+    all: 'Arı ve eşek arısı olarak yaşadığın bütün ömürleri toplar. Ölünce puan kaybetmezsin.',
+    enter: 'Sıralamaya {n} puanla girersin. Unvanını, mesleğini ve başarılarını görmek için bir oyuncuya dokun.',
+    titles: 'Unvanın tüm zamanlardaki puanına göre yükselir:',
   },
   events: {
     intro:

@@ -1,5 +1,6 @@
 // The session: secret token, connection, reconnecting and joining. The interface only listens to the callbacks.
 import { PROTOCOL } from '../../../shared/protocol.ts';
+import type { Ranking } from '../../../shared/ranking.ts';
 import { language } from '../i18n/index.ts';
 import type { Colony, HornetQuota, Peek, Welcome } from '../net/messages.ts';
 import type { Net } from '../net/net.ts';
@@ -13,6 +14,8 @@ export type Status = 'connecting' | 'online' | 'offline' | 'other' | 'version';
 /** Waiting time before the next attempt to connect. */
 const RETRY_SECONDS = [0.5, 1, 2, 4, 8];
 const PEEK_INTERVAL_MS = 5000;
+/** The ranking changes slowly. */
+const RANKING_INTERVAL_MS = 14_000;
 /** The page reloads itself for a new version at most this often. */
 const RELOAD_INTERVAL_MS = 60_000;
 const RELOAD_DELAY_MS = 900;
@@ -29,11 +32,13 @@ export class Session {
   lives = 0;
   peek: Peek | null = null;
   colony: Colony | null = null;
+  ranking: Ranking | null = null;
   status: Status = 'connecting';
   /** In the game, or trying to get back into it. */
   playing = false;
   onStatus: (status: Status) => void = () => {};
   onPeek: (peek: Peek) => void = () => {};
+  onRanking: (ranking: Ranking) => void = () => {};
   onWelcome: (welcome: Welcome) => void = () => {};
   onRefused: (reason: 'full' | 'quota') => void = () => {};
   onRecover: (succeeded: boolean) => void = () => {};
@@ -41,6 +46,7 @@ export class Session {
   onColony: (colony: Colony) => void = () => {};
   private readonly url: string;
   private failedAttempts = 0;
+  private rankingAskedAt = 0;
   private retryTimer = 0;
   /** Invitation code of the friend whose link opened the page. */
   private friend: string;
@@ -83,6 +89,10 @@ export class Session {
       this.colony = peek.col;
       this.onPeek(peek);
     });
+    net.listen('ranking', (ranking) => {
+      this.ranking = ranking;
+      this.onRanking(ranking);
+    });
     net.listen('col', (colony) => {
       this.colony = colony;
       this.onColony(colony);
@@ -96,6 +106,7 @@ export class Session {
       if (token) {
         this.token = token;
         save('token', token);
+        this.rankingAskedAt = 0;
         this.ask();
       }
       this.onRecover(!!token);
@@ -189,6 +200,9 @@ export class Session {
   /** Asks for the content of the menu. */
   ask() {
     this.net.send({ t: 'peek', token: this.token });
+    if (Date.now() - this.rankingAskedAt < RANKING_INTERVAL_MS) return;
+    this.rankingAskedAt = Date.now();
+    this.net.send({ t: 'ranking', token: this.token });
   }
 
   private join() {

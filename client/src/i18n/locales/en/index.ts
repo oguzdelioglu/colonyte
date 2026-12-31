@@ -1,6 +1,7 @@
 import { app } from './app.ts';
 import { controls, signals } from './controls.ts';
 import { creatures } from './creatures.ts';
+import { deeds, league, titles } from './league.ts';
 import { abilities, causes, jobs, lifeCard } from './life.ts';
 import { menu } from './menu.ts';
 import { pause } from './pause.ts';
@@ -14,6 +15,9 @@ import { compass, flowers, places, seasons } from './world.ts';
 export const en = {
   app,
   menu,
+  league,
+  titles,
+  deeds,
   pause,
   settings,
   controls,

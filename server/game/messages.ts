@@ -8,6 +8,7 @@ import { pick } from '../perks.ts';
 import { countPlayers } from './arrival.ts';
 import { callForHelp, sendHelpers } from './casualties.ts';
 import { runDevCommand } from './dev-commands.ts';
+import { sendRanking } from './league.ts';
 import { emitSignal } from './signals.ts';
 
 export type ClientMessage = Record<string, unknown>;
@@ -56,6 +57,9 @@ export function handleMessage(game: Game, client: Client, message: ClientMessage
       break;
     case 'peek':
       sendOverview(game, client, message.token);
+      break;
+    case 'ranking':
+      sendRanking(game, client, message.token);
       break;
     case 'dev':
       if (process.env.DEV === '1' && entity) runDevCommand(game, entity, message);

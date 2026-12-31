@@ -21,6 +21,7 @@ Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
 - **Avlanır ve avlanırsın.** Lavantada peygamberdevesi, gölette kurbağa, gelincikli yamaçta kertenkele bekler. Doğru anda sıyrıl, sonra karşılık ver.
 - **Eşek arısını birlikte yenersiniz.** Tek arı yetmez. Sekiz arı ona sarılıp titrerse topun içi 44 °C'yi aşar ve eşek arısı ölür.
 - **Ya da eşek arısı sen olursun.** Her yedi arıya bir yer vardır.
+- **Bal Ligi'nde yarış.** Her görev puan kazandırır. Haftalık sıralama her pazartesi sıfırlanır ve yalnız gerçek oyuncular yer alır.
 
 <table>
   <tr>

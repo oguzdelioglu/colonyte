@@ -166,6 +166,7 @@ await report.step('no: nothing is loaded, now and later; the settings can change
 await report.step('the question covers no control and disappears with the start screen', async () => {
   const visits = [
     { name: 'desktop', screen: DESKTOP },
+    { name: 'laptop', screen: { width: 1366, height: 768 } },
     { name: 'phone', screen: PHONE },
     { name: 'small-phone', screen: { width: 360, height: 640, touch: true } },
     { name: 'low-phone', screen: { width: 375, height: 667, touch: true } },

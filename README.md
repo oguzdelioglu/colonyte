@@ -21,6 +21,7 @@ There is nothing to install and no account. Type a name and you are in the hive.
 - **Hunt and be hunted.** Mantises wait in the lavender, frogs on the pond, lizards on the poppy slope. Dodge at the right moment and strike back.
 - **Beat the hornet together.** One bee cannot. Eight bees that cling to it and shiver can: the ball passes 44 °C and the hornet dies.
 - **Or be the hornet.** There is one place for every seven bees.
+- **Race in the Honey League.** Every task earns points. The weekly ranking starts from zero each Monday, and only real players are in it.
 
 <table>
   <tr>

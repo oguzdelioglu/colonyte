@@ -53,6 +53,9 @@ function lookup<Table extends object>(table: Table, name: string | undefined): T
 // ---- names ----
 
 export const jobName = (job: string) => format(lookup(messages().jobs, job) ?? '');
+export const deedName = (deed: string) => format(lookup(messages().deeds, deed) ?? '');
+/** Title of a player in the ranking, by its position in TITLE_POINTS. */
+export const titleName = (title: number) => format(messages().titles.list[title] ?? '');
 export const zoneName = (zone: number) => format(lookup(messages().places, ZONE_KEYS[zone]) ?? '');
 export const flowerName = (key: string | undefined) => format(lookup(messages().flowers, key) ?? '');
 export const causeOfDeath = (cause: string) => format(lookup(messages().causes, cause) ?? messages().causes.age);

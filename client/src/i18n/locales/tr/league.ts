@@ -1,0 +1,43 @@
+import type { Messages } from '../../types.ts';
+
+export const league: Messages['league'] = {
+  title: 'Bal Ligi',
+  week: 'Bu hafta',
+  all: 'Tüm zamanlar',
+  period: 'Sıralama dönemi',
+  podium: 'İlk üç',
+  nextWeekDays: 'Yeni yarış: {d} gün {h} sa sonra',
+  nextWeekHours: 'Yeni yarış: {h} sa {m} dk sonra',
+  players: 'Sıralamada {n} oyuncu var',
+  free: 'Boş',
+  points: '{n} puan',
+  place: '{place}. sıra',
+  you: 'Sen',
+  online: 'Şu an oyunda',
+  life: '{n}. ömür',
+  empty: 'Taht boş',
+  emptyNote: '{n} puana ilk ulaşan arı oturur.',
+  yourPlace: '{place}. sıradasın',
+  notYet: 'Henüz sıralamada değilsin',
+  pass: '{name} oyuncusunu geçmene {n} puan kaldı',
+  enter: '{n} puan daha topla, adın buraya yazılsın',
+  lead: 'Lidersin! {name} {n} puan geride',
+  alone: 'Lidersin! Şimdi yerini koru',
+  invite: 'Zirveye çıkabilir misin?',
+  inviteNote: 'Her görev puan kazandırır. Girmek için {n} puan yeter.',
+};
+
+export const titles: Messages['titles'] = {
+  list: ['Yumurta', 'Larva', 'Pupa', 'İşçi', 'Kâşif', 'Muhafız', 'Kraliçe muhafızı', 'Efsane'],
+};
+
+export const deeds: Messages['deeds'] = {
+  duty: 'görev',
+  flowers: 'çiçek',
+  feed: 'besleme',
+  build: 'örülen hücre',
+  hunt: 'av',
+  rescue: 'kurtarma',
+  dance: 'dans',
+  nestfood: 'yuvaya av',
+};

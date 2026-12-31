@@ -1,6 +1,7 @@
 // Commands for tests: teleporting and changing the state of the world. They work only with DEV=1.
 import { Mode } from '../../shared/actions.ts';
 import { Kind } from '../../shared/constants.ts';
+import { clingTo } from '../combat/ball.ts';
 import { force, nextDuty, offer } from '../duty.ts';
 import type { Entity } from '../entity.ts';
 import type { EventKind } from '../events.ts';
@@ -30,6 +31,8 @@ interface DevCommand {
   slay?: number;
   offer?: unknown;
   perk?: unknown;
+  /** earns this much experience as a forager */
+  gain?: number;
   event?: EventKind;
   /** adds an animal of this kind in a zone, or at a distance from the player */
   beast?: number;
@@ -43,6 +46,8 @@ interface DevCommand {
   /** the same with a robber bee */
   robber?: Offset;
   still?: unknown;
+  /** this many bees hold on to the nearest hornet */
+  ball?: number;
   chase?: number;
   /** starts spraying the garden */
   spray?: unknown;
@@ -67,12 +72,14 @@ export function runDevCommand(game: Game, entity: Entity, message: ClientMessage
   }
   if (command.offer) offer(game, entity);
   if (command.perk) earn(game, entity);
+  if (command.gain) game.gain(entity, 'forager', command.gain);
   if (command.event) game.events.start(command.event);
   if (command.beast) addAnimal(game, entity, command);
   if (typeof command.duty === 'string') force(game, entity, command.duty);
   else if (command.duty) nextDuty(game, entity);
   if (command.hornet) addOpponent(game.spawnBot(Kind.hornet), entity, command.hornet, command);
   if (command.robber) addOpponent(game.robbers.send(), entity, command.robber, command);
+  if (command.ball) surroundHornet(game, entity, command.ball);
   if (command.spray) startSpraying(game);
 }
 
@@ -101,6 +108,21 @@ function addOpponent(opponent: Entity, entity: Entity, [x, y, z]: Offset, { stil
   });
   if (still) opponent.bot!.role = 'idle';
   if (chase) opponent.bot!.hunt(entity, Number(chase));
+}
+
+function surroundHornet(game: Game, entity: Entity, count: number) {
+  const [hornet] = game.entities
+    .filter((other) => other.isHornet && other.alive)
+    .sort((a, b) => a.distanceSquaredTo(entity.body) - b.distanceSquaredTo(entity.body));
+  if (!hornet) return;
+  const { x, y, z } = hornet.body;
+  for (let i = 0; i < count; i++) {
+    const bee = game.spawnBot(Kind.bee);
+    const height = 1 - (2 * (i + 0.5)) / count;
+    const radius = Math.sqrt(1 - height * height);
+    Object.assign(bee.body, { x: x + radius * Math.cos(i * 2.4), y: y + height, z: z + radius * Math.sin(i * 2.4) });
+    clingTo(game, bee, hornet);
+  }
 }
 
 function startSpraying(game: Game) {

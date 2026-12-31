@@ -30,6 +30,7 @@ import { isUnderTree, temperatureAtHome } from './game/surroundings.ts';
 import { Hazards } from './hazards.ts';
 import { earn } from './perks.ts';
 import { Store } from './persist.ts';
+import { countDeed, countExperience } from './ranking.ts';
 import { Sky } from './weather.ts';
 import { Wild } from './wild.ts';
 
@@ -275,7 +276,9 @@ export class Game {
   /** Adds experience in a job. Every new level gives a perk to choose. */
   gain(entity: Entity, job: Job, experience: number) {
     const levelBefore = entity.level(job);
-    entity.xp[job] += entity.has('wise') ? experience * 1.15 : experience;
+    const gained = entity.has('wise') ? experience * 1.15 : experience;
+    entity.xp[job] += gained;
+    if (entity.owner) countExperience(entity.owner.profile, entity.kind, job, gained);
     const level = entity.level(job);
     if (level <= levelBefore) return;
     entity.client?.event({ t: 'level', job, lv: level });
@@ -285,6 +288,7 @@ export class Game {
   /** Raises a counter of the life, which may advance the duty. */
   count(entity: Entity, counter: string, amount: number) {
     entity.stat[counter] = (entity.stat[counter] ?? 0) + amount;
+    if (entity.owner) countDeed(entity.owner.profile, counter, amount);
     if (entity.duty) progress(this, entity, counter, amount);
   }
   bond(nurse: Entity, cell: number) {

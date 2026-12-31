@@ -1,6 +1,7 @@
 // Entrance to the windows over the game. Each one has its own file in ./panels.
 export { controlsSheet } from './panels/controls-sheet.ts';
 export { inviteSheet } from './panels/invite-sheet.ts';
+export { leagueSheet } from './panels/league-sheet.ts';
 export { pauseSheet } from './panels/pause-sheet.ts';
 export { codeSheet, recoverSheet } from './panels/recovery-sheets.ts';
 export { settingsSheet } from './panels/settings-sheet.ts';
