@@ -8,7 +8,7 @@ import { browserName, deviceType, systemName } from './device.ts';
 import { timeOrderedId } from './time-ordered-id.ts';
 
 const MILESTONE_URL = '/api/milestone';
-/** The random number of this browser, stored after the player has allowed the counting. */
+/** The random number of this browser, stored until the player ends the counting. */
 const VISITOR_KEY = 'visitor';
 
 let visitor = '';

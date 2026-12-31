@@ -1,0 +1,165 @@
+/* The question whether somebody is still there, and the greeting after the bee has gone to rest. */
+
+.still-there {
+  z-index: 40;
+  background: radial-gradient(closest-side, rgb(16 11 3 / 0.9), rgb(10 8 3 / 0.7));
+  text-align: center;
+  cursor: pointer;
+}
+.still-there.out {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.still-box {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(440px, 100%);
+  padding: 12px;
+  animation: still-in 0.45s var(--ease);
+}
+@keyframes still-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+.still-there .count {
+  width: 132px;
+  height: 152px;
+  margin-bottom: 10px;
+  font-size: 50px;
+  font-variant-numeric: tabular-nums;
+}
+.still-there .count .a {
+  fill: rgb(120 72 8 / 0.34);
+}
+.still-there .count .p {
+  stroke: var(--honey);
+}
+.still-there.last .count .a {
+  fill: rgb(112 34 14 / 0.5);
+}
+.still-there.last .count .p {
+  stroke: var(--danger);
+}
+.still-there h2 {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.still-there p {
+  font-size: 17px;
+  font-weight: 500;
+}
+.still-there .note {
+  max-width: 40ch;
+  font-size: 14.5px;
+  font-weight: 400;
+  color: var(--soft);
+  text-wrap: pretty;
+}
+.still-there .btn {
+  margin-top: 10px;
+  min-width: 220px;
+}
+
+/* The greeting */
+.rest .sheet {
+  justify-items: center;
+  gap: 12px;
+  padding: 28px 28px 20px;
+  text-align: center;
+}
+.rest h2 {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.rest p {
+  max-width: 38ch;
+  font-size: 15px;
+}
+.rest .btn {
+  margin-top: 8px;
+  min-width: min(260px, 100%);
+}
+.rest .link {
+  min-height: 44px;
+}
+.rest-mark {
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 90px;
+  margin-bottom: 2px;
+  color: #2a1604;
+  background: linear-gradient(180deg, #ffdc7c, #f5b335 52%, #c97a12);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  animation: rest-breath 4.2s ease-in-out infinite;
+}
+.rest-mark .ic {
+  width: 42px;
+  height: 42px;
+}
+/* As slowly as someone who sleeps */
+@keyframes rest-breath {
+  50% {
+    transform: scale(0.93);
+  }
+}
+.calm .rest-mark {
+  animation: none;
+}
+
+/* Low screens: the countdown stands beside the text. */
+@media (max-height: 480px) and (min-aspect-ratio: 1 / 1) {
+  .still-box {
+    grid-template-columns: auto 1fr;
+    justify-items: start;
+    align-items: center;
+    column-gap: 30px;
+    row-gap: 6px;
+    width: min(600px, 100%);
+    text-align: left;
+  }
+  .still-there .count {
+    grid-row: 1 / span 4;
+    width: 118px;
+    height: 136px;
+    margin: 0;
+    font-size: 44px;
+  }
+  .still-there h2 {
+    font-size: 26px;
+  }
+  .still-there .btn {
+    margin-top: 6px;
+  }
+  .rest .sheet {
+    gap: 7px;
+    width: min(520px, 100%);
+    padding: 16px 24px 10px;
+  }
+  .rest-mark {
+    width: 52px;
+    height: 60px;
+  }
+  .rest-mark .ic {
+    width: 28px;
+    height: 28px;
+  }
+  .rest h2 {
+    font-size: 21px;
+  }
+  .rest p {
+    max-width: 56ch;
+    font-size: 14px;
+  }
+  .rest .btn {
+    margin-top: 2px;
+  }
+  .rest .link {
+    min-height: 34px;
+  }
+}

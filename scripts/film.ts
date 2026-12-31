@@ -4,8 +4,22 @@
 // parameters and what the page itself offers. `game` is the running game, `seconds` the time since the shot began.
 import type { Page } from 'playwright-core';
 
-/** Camera: position x, y, z, target x, y, z and field of view (radians). */
-type View = [number, number, number, number, number, number, number];
+/**
+ * Camera: position x, y, z, target x, y, z and field of view (radians). Optional: opening of the lens (0: everything is
+ * sharp), how far the camera leans to the side (radians), and the distance that is sharp (default: the target).
+ */
+type View = [
+  x: number,
+  y: number,
+  z: number,
+  targetX: number,
+  targetY: number,
+  targetZ: number,
+  fov: number,
+  aperture?: number,
+  roll?: number,
+  focus?: number,
+];
 type PageFunction<Args extends unknown[]> = (game: any, seconds: number, ...args: Args) => unknown;
 
 /** Source text of a page function that already has its arguments. */
@@ -40,14 +54,17 @@ export function installFilm() {
     const view = film.view?.(game, seconds());
     updateCamera(...args);
     if (!view) return;
-    const [x, y, z, targetX, targetY, targetZ, fov] = view;
+    const [x, y, z, targetX, targetY, targetZ, fov, aperture, roll = 0, focus] = view;
     const distance = Math.hypot(targetX - x, targetY - y, targetZ - z);
     const lens = camera.cam;
     lens.pos.set(x, y, z);
     lens.fwd.set((targetX - x) / distance, (targetY - y) / distance, (targetZ - z) / distance);
-    lens.up.set(0, 1, 0);
+    // leaning: the upward direction moves towards the right side of the picture
+    const across = Math.hypot(lens.fwd.x, lens.fwd.z) || 1;
+    lens.up.set((-lens.fwd.z / across) * Math.sin(roll), Math.cos(roll), (lens.fwd.x / across) * Math.sin(roll));
     lens.fov = fov;
-    lens.focus = distance;
+    lens.focus = focus ?? distance;
+    if (aperture !== undefined) lens.aperture = aperture;
     lens.near = 0.08;
     camera.hide = 0;
   };

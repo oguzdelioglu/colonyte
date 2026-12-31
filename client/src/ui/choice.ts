@@ -1,7 +1,9 @@
 // Cards to choose from: the next task after one is done, a new ability after a new level. The game goes on meanwhile.
-// Keys 1 to 3 or a touch choose. An offer of tasks closes when its time is up, a choice of abilities waits.
+// Keys 1 to 3 or a touch choose. An offer of tasks closes when its time is up, a choice of abilities waits. On touch
+// screens the cards cover much of the picture: they fold up after a while and in danger, and a touch opens them again.
+// On phones they are a small button from the beginning, and open as a window over the game.
 import { jobName, NO_LESSON, onLanguageChange, t, taskText } from '../i18n/index.ts';
-import { CELL, createElement, type IconName, setText, setVisible, svg, usesTouch } from './dom.ts';
+import { CELL, createElement, type IconName, icon, setText, setVisible, svg, usesPhone, usesTouch } from './dom.ts';
 import { DUTY_ICON } from './hud/symbols.ts';
 import { PERK_LOOKS } from './perks.ts';
 import { pips } from './risk.ts';
@@ -33,6 +35,8 @@ interface CardContent {
   isCurrent: boolean;
 }
 const DEFAULT_OFFER_SECONDS = 16;
+/** Abilities fold up after this time. */
+const SECONDS_UNTIL_FOLD = 9;
 
 export class Choice {
   root = createElement('section', 'choice', { 'aria-live': 'polite' });
@@ -50,6 +54,11 @@ export class Choice {
   /** How many abilities the player may still choose. */
   private perksToChoose = 0;
   private mode: Mode = '';
+  /** Only the heading is visible. */
+  private isFolded = false;
+  private openSeconds = 0;
+  /** On phones: the player has just chosen one of several abilities, so the next cards open by themselves. */
+  private goesOn = false;
   onTake: (i: number) => void = () => {};
   onPick: (k: string) => void = () => {};
   /** The choice of a task has closed. same: the player stays with the current one. */
@@ -57,7 +66,19 @@ export class Choice {
   onOpen: (kind: 'offer' | 'perk') => void = () => {};
 
   constructor() {
-    this.root.append(createElement('div', 'ch', {}, this.heading, this.note), this.timeBar, this.cards);
+    const head = createElement(
+      'button',
+      'ch',
+      { type: 'button', tabindex: -1, onclick: () => this.setFolded(!this.isFolded) },
+      this.heading,
+      this.note,
+      icon('fold'),
+    );
+    this.root.append(head, this.timeBar, this.cards);
+    this.root.addEventListener('click', (event) => {
+      // on phones the area around the cards belongs to the window
+      if (event.target === this.root) this.fold();
+    });
     setVisible(this.root, false);
     onLanguageChange(() => this.draw());
   }
@@ -65,6 +86,11 @@ export class Choice {
   /** What is being chosen, or ''. */
   get open() {
     return this.mode;
+  }
+
+  /** Whether the cards themselves are on the screen. */
+  get isSpread(): boolean {
+    return !!this.mode && !this.isFolded;
   }
 
   offer(offers: Offer[], current: number, seconds: number) {
@@ -110,7 +136,23 @@ export class Choice {
     return false;
   }
 
+  /** Makes room in a moment of danger. */
+  fold() {
+    if (this.mode && usesTouch()) this.setFolded(true);
+  }
+
+  private setFolded(isFolded: boolean) {
+    if (!isFolded) this.openSeconds = 0;
+    if (isFolded === this.isFolded) return;
+    this.isFolded = isFolded;
+    this.root.classList.toggle('folded', isFolded);
+    this.drawHeading();
+  }
+
   update(dt: number) {
+    this.openSeconds += dt;
+    // a phone shows the cards only when the player wants to see them
+    if (this.mode === 'perk' && !usesPhone() && this.openSeconds > SECONDS_UNTIL_FOLD) this.fold();
     if (this.mode !== 'offer') return;
     this.secondsLeft -= dt;
     this.timeBar.style.setProperty('--v', Math.max(0, this.secondsLeft / this.totalSeconds).toFixed(3));
@@ -135,6 +177,7 @@ export class Choice {
     const perk = this.perks[index];
     if (!perk) return false;
     this.perks = [];
+    this.goesOn = this.perksToChoose > 1;
     this.onPick(perk);
     this.openNext();
     return true;
@@ -151,22 +194,39 @@ export class Choice {
     const previous = this.mode;
     if (next === previous && !isNew && next !== 'perk') return;
     this.mode = next;
+    if (next) {
+      this.setFolded(usesPhone() && !(this.goesOn && next === 'perk'));
+      this.goesOn = false;
+    }
     this.draw();
     if (next && (next !== previous || isNew)) this.onOpen(next);
   }
 
   private draw() {
     setVisible(this.root, !!this.mode);
-    this.root.className = `choice ${this.mode}`;
+    this.root.className = `choice ${this.mode}${this.isFolded ? ' folded' : ''}`;
     setVisible(this.timeBar, this.mode === 'offer');
+    this.drawHeading();
     if (this.mode === 'offer') this.drawOffers();
     else if (this.mode === 'perk') this.drawPerks();
     else this.cards.replaceChildren();
   }
 
+  /** The button of a phone says what a touch does, and how many cards wait. */
+  private drawHeading() {
+    const isButton = usesPhone() && this.isFolded;
+    if (this.mode === 'offer') {
+      setText(this.heading, t(isButton ? 'play.pickTask' : 'play.chooseTask'));
+      setText(this.note, isButton ? String(this.offers.length) : '');
+    } else if (this.mode === 'perk') {
+      setText(this.heading, t(isButton ? 'play.pickAbility' : 'play.chooseAbility'));
+      const choices = this.perksToChoose;
+      if (isButton) setText(this.note, choices > 1 ? String(choices) : '');
+      else setText(this.note, choices > 1 ? t('play.choicesLeft', { n: choices }) : '');
+    }
+  }
+
   private drawOffers() {
-    setText(this.heading, t('play.chooseTask'));
-    setText(this.note, '');
     this.cards.replaceChildren(
       ...this.offers.map((offer, index) => {
         const isCurrent = index === this.currentOffer;
@@ -187,8 +247,6 @@ export class Choice {
   }
 
   private drawPerks() {
-    setText(this.heading, t('play.chooseAbility'));
-    setText(this.note, this.perksToChoose > 1 ? t('play.choicesLeft', { n: this.perksToChoose }) : '');
     this.cards.replaceChildren(
       ...this.perks.map((key, index) => {
         const perk = PERK_LOOKS[key] ?? PERK_LOOKS.wings!;

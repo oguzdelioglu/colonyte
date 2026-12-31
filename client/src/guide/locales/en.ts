@@ -80,7 +80,7 @@ export const en = {
     cardNote: 'What to do, your progress and the distance to the target.',
     compassNote: 'Where your task and the hive are. Arrows also show the way now and then, and always with {vision}.',
     colony: 'Colony',
-    colonyNote: 'Season, time, population, honey and hornets around.',
+    colonyNote: 'Season, time, population, honey, hornets around and your place in the Honey League.',
     mapNote: 'Your surroundings, seen from above. {map} opens the map of the whole meadow with all zones.',
     gauges: 'Body gauges',
     gaugesNote: 'Energy, health, heat; crop and pollen baskets above.',
@@ -158,9 +158,9 @@ export const en = {
     warmth: 'Brood needs 34–35 °C. Spread water on the comb in summer, shiver in winter.',
     raised: 'A player born from a larva you fed starts stronger and learns your name.',
     swarm: 'A crowded colony swarms in spring: part of it leaves and a new generation begins.',
-    winter: 'Without enough honey the colony shrinks in winter. The colony panel tells you if there is enough.',
+    winter: 'Without enough honey the colony shrinks in winter. {colony} tells you if there is enough.',
     panel:
-      '{colony} opens the colony panel: population, honey, brood, temperature, entrance seal and the hardest workers.',
+      '{colony} shows how the colony is doing: population, honey, pollen, brood, temperature and entrance seal, beside the Honey League.',
   },
   dance: {
     intro: 'There is no text chat. You communicate as bees do, by dance and scent.',
@@ -245,10 +245,12 @@ export const en = {
   },
   league: {
     intro:
-      'Everything that earns skill also earns points for the ranking on the start page: 1 skill is {points} points. Only players take part, never bots.',
+      'Everything that earns skill also earns points for the ranking: 1 skill is {points} points. Only players take part, never bots.',
     week: 'Starts from zero every Monday at 0:00 UTC, so a newcomer can win it.',
     all: 'Adds up all your lives, as a bee and as a hornet. Death takes no points away.',
-    enter: 'You enter the ranking with {n} points. Tap a player to see title, job and deeds.',
+    enter: 'You enter the ranking with {n} points. On the start page, tap a player to see title, job and deeds.',
+    panel:
+      'In the game, {colony} opens the ranking: your place, whom you can pass next, and which task is enough for it. The best three of the week wear a crown over their names.',
     titles: 'Your title follows your points of all time:',
   },
   events: {
@@ -305,7 +307,7 @@ export const en = {
   },
   hornet: {
     intro:
-      'You can choose the hornet at the start. There is one place for every {n} bees. Your bee and your hornet are separate characters and both are saved.',
+      'You can choose the hornet at the start. For every {players} players in the meadow one more place for a hornet opens, and bots see to it that there are {n} bees for each of them. Your bee and your hornet are separate characters and both are saved.',
     nestAlt: 'The hornet nest in a fallen log',
     nestCaption: 'The nest is inside the fallen log at the forest edge.',
     hunt: 'Hunt',
@@ -342,7 +344,11 @@ export const en = {
     friendAnswer:
       'Send the “Invite a friend” link from the pause screen. Whoever opens it is born in the cell next to yours.',
     players: 'How many can play?',
-    playersAnswer: '{n} players per hive. Bots fill the gaps, so there are always at least {bees} bees.',
+    playersAnswer:
+      'Up to {n} at the same time. The meadow grows with its players: every newcomer opens more places on both sides, so there is always room for a friend. Bots fill the gaps, and there are always at least {bees} bees.',
+    away: 'What happens when I leave my device?',
+    awayAnswer:
+      'After {minutes} minutes without a sign of life the game asks whether you are still there. If nobody answers within {seconds} seconds, your bee goes home to sleep and leaves its place to someone else. Nothing is lost: wake it up when you are back. When the meadow is nearly full, the game asks sooner.',
     slow: 'It runs slowly. What can I do?',
     slowAnswer: 'Lower the quality under Settings → Graphics. Grass and fur make the biggest difference.',
     lost: 'I cannot find my task.',

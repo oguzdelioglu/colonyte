@@ -97,9 +97,9 @@ await step('walking: W moves the bee, Tab opens the colony panel', async () => {
   const hasMoved = `Math.hypot(game.self.x-(${x}),game.self.y-(${y}),game.self.z-(${z}))>1.5`;
   await holdKey(ada, 'KeyW', hasMoved, 4000);
   await ada.keyboard.press('Tab');
-  await ada.waitForSelector('.panel');
+  await ada.waitForSelector('.board');
   await ada.keyboard.press('Tab');
-  await waitUntil(ada, `!document.querySelector('.panel')`);
+  await waitUntil(ada, `document.querySelector('.board').hidden`);
 });
 
 await step('flight and flower: lands and drinks nectar', async () => {

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { crownedBeings } from '../../server/game/league.ts';
 import type { Profile } from '../../server/persist.ts';
 import { Store } from '../../server/persist.ts';
 import { countExperience, currentWeek, pointsOf, talliesOf } from '../../server/ranking.ts';
@@ -96,6 +97,57 @@ test('everyone sees the best ten, the own place and the next rival', () => {
   assert.ok(!JSON.stringify(stranger).includes(token));
   const leader = store.standing(addPlayer(store, 'Leader', 5000).token, 'all', currentWeek(), MIN_POINTS);
   assert.deepEqual(leader, { place: 1, points: 5000, rival: { name: 'Bee 14', points: 1400 } });
+});
+
+test('someone further down sees the players right ahead and right behind', () => {
+  const store = new Store(':memory:');
+  for (let n = 1; n <= 14; n++) addPlayer(store, `Bee ${n}`, n * 100);
+  const { token } = addPlayer(store, 'Hunter', 350, Kind.hornet);
+  const last = addPlayer(store, 'Last', 60);
+  const game = createGame({ store });
+  const visitor = new Player(game);
+  const { near } = rankingFor(visitor, game, token).all;
+  assert.deepEqual(
+    near!.map(({ place, name, points, me }) => [place, name, points, me]),
+    [
+      [11, 'Bee 4', 400, undefined],
+      [12, 'Hunter', 350, 1],
+      [13, 'Bee 3', 300, undefined],
+    ],
+  );
+  const ofLast = rankingFor(visitor, game, last.token).all.near!;
+  assert.deepEqual(
+    ofLast.map(({ place, name }) => [place, name]),
+    [
+      [15, 'Bee 1'],
+      [16, 'Last'],
+    ],
+  );
+  const { token: leader } = addPlayer(store, 'Leader', 5000);
+  assert.equal(rankingFor(visitor, createGame({ store }), leader).all.near, undefined);
+});
+
+test('a player who asks during the game sees the points of the last task at once', () => {
+  const game = createGame();
+  const player = new Player(game).join();
+  game.gain(player.entity, 'nurse', 12);
+  const { week } = rankingFor(player, game);
+  assert.deepEqual(week.me, { place: 1, points: 120, rival: null });
+  assert.equal(week.top[0]!.points, 120);
+});
+
+test('the best three of the week who are in the game wear a crown', (context) => {
+  const game = createGame();
+  const players = [5, 40, 30, 20].map((experience) => {
+    const player = new Player(game).join();
+    game.gain(player.entity, 'forager', experience);
+    game.save(player.entity);
+    return player;
+  });
+  const [, first, second, third] = players;
+  // the board is read again after some seconds
+  context.mock.timers.enable({ apis: ['Date'], now: Date.now() + 5000 });
+  assert.deepEqual(crownedBeings(game), [first!.entity.id, second!.entity.id, third!.entity.id]);
 });
 
 test('a new week starts from zero, the total stays', () => {

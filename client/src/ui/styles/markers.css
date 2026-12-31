@@ -113,6 +113,10 @@
 .mk.far {
   opacity: 0.8;
 }
+/* An arrow that points up needs the place of the name. */
+:is(.mk, .th).up .l {
+  order: 1;
+}
 .mk .ar {
   position: absolute;
   left: 50%;

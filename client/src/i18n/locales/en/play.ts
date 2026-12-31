@@ -8,6 +8,7 @@ export const play = {
   taskNumber: 'Task no. {n}',
   rewardEnergy: '+{n} energy',
   rewardSkill: '+{n} {job} skill',
+  rewardPoints: '+{n} points',
   levelUp: '{job}: level {level}',
   levelUpNote: 'You now do this work faster',
   streak: 'Streak {n}',
@@ -42,8 +43,10 @@ export const play = {
     other: 'The raiders got away with {n} levels of honey',
   },
   chooseTask: 'Your next task',
+  pickTask: 'Pick a task',
   chooseTaskCurrent: 'Current',
   chooseAbility: 'Choose a new ability',
+  pickAbility: 'New ability',
   choicesLeft: {
     one: '{n} choice left',
     other: '{n} choices left',
@@ -93,6 +96,11 @@ export const notices = {
   defeated: '{animal} defeated',
   defeatedTogether: '{animal} brought down together',
   ringsRestart: 'Out of time. The rings start over',
+  rankEntered: 'You are in the Honey League: place {place}',
+  rankPassed: 'You passed {name}: place {place} this week',
+  rankClimbed: 'You climbed {n} places: place {place} this week',
+  rankFirst: 'You lead the Honey League this week!',
+  rankLost: '{name} passed you: place {place} this week',
 };
 
 /** Hints for new players. */

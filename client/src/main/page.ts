@@ -1,7 +1,7 @@
 // The page around the game: parameters of the address, canvas, and the cover shown while something is loading.
 
 import { language, t } from '../i18n/index.ts';
-import { createElement, setText, setVisible } from '../ui/dom.ts';
+import { createElement, setText, setVisible, usesTouch } from '../ui/dom.ts';
 
 export const parameters = new URLSearchParams(location.search);
 export const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -23,9 +23,17 @@ export function labelPage() {
   document.title = `COLONYTE: ${t('menu.tagline')}`;
 }
 
-export const setTouchLayout = (isTouch: boolean) => document.documentElement.classList.toggle('touch', isTouch);
+/** Little width or little height: the screen of a phone, upright or on its side. */
+const phoneSized = matchMedia('(max-width: 639px), (max-height: 500px)');
+
+export function setTouchLayout(isTouch: boolean) {
+  const { classList } = document.documentElement;
+  classList.toggle('touch', isTouch);
+  classList.toggle('phone', isTouch && phoneSized.matches);
+}
 
 export function preparePage() {
+  phoneSized.addEventListener('change', () => setTouchLayout(usesTouch()));
   labelPage();
   document.body.append(veil, meterElement);
   setVisible(meterElement, false);

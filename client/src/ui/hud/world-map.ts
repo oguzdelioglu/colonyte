@@ -52,6 +52,8 @@ export class WorldMap {
   small!: HTMLElement;
   large!: HTMLElement;
   isOpen = false;
+  /** The tour of the screen shows the small map also inside the hive. */
+  isOnTour = false;
   private readonly context: HudContext;
   private smallCanvas!: HTMLCanvasElement;
   private largeCanvas!: HTMLCanvasElement;
@@ -107,7 +109,7 @@ export class WorldMap {
 
   /** The small map would only show the hive while the player is in it. */
   update(self: SelfState, isInside: boolean) {
-    const showSmall = settings.minimap && !isInside && !this.isOpen;
+    const showSmall = settings.minimap && (!isInside || this.isOnTour) && !this.isOpen;
     setVisible(this.small, showSmall);
     if (showSmall) this.drawSmall(self);
     if (this.isOpen) this.drawLarge(self);

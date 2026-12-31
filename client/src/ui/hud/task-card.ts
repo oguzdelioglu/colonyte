@@ -16,7 +16,7 @@ import {
   zoneName,
 } from '../../i18n/index.ts';
 import type { Choice } from '../choice.ts';
-import { CELL, createElement, flash, keycap, rich, setMarkup, setText, setVisible, svg } from '../dom.ts';
+import { CELL, createElement, flash, keycap, rich, setMarkup, setText, setVisible, svg, usesPhone } from '../dom.ts';
 import { FOE_LOOKS } from '../foes.ts';
 import { pips } from '../risk.ts';
 import type { HudContext } from './context.ts';
@@ -32,6 +32,8 @@ export interface DoneMessage {
   /** Energy gained. */
   e: number;
   xp: number;
+  /** Points for the ranking. */
+  pts: number;
   /** Tasks done in this life. */
   total: number;
 }
@@ -47,6 +49,10 @@ const RUSH_SECONDS = 8;
 const FIRST_HORNET_LESSON = 20;
 /** A step that is nearer needs no distance. */
 const MIN_SHOWN_DISTANCE = 4;
+/** On phones the card is one line. It opens for a new task, for the next step, and when it is touched, in seconds. */
+const OPEN_FOR_TASK = 6.5;
+const OPEN_FOR_STEP = 4.5;
+const OPEN_FOR_TOUCH = 14;
 /** Their progress is a share, not a count. */
 const TASKS_IN_PERCENT = new Set(['water', 'resin', 'dew', 'trip']);
 
@@ -54,7 +60,7 @@ const isUrgent = (duty: Duty) => duty.who !== undefined;
 const canSkip = ({ k, step }: Duty) => k !== 'emerge' && !(step >= FIRST_HORNET_LESSON && step < NO_LESSON);
 const hasNoCount = ({ goal }: Duty) => goal <= 1 || !Number.isFinite(goal);
 
-function createElements(onSkip: () => void) {
+function createElements(onSkip: () => void, onTouch: () => void) {
   const symbol = createElement('div', 'di');
   const lesson = createElement('small', 'les');
   const title = createElement('h2');
@@ -66,13 +72,16 @@ function createElements(onSkip: () => void) {
     type: 'button',
     tabindex: -1,
     'aria-label': t('controls.skip'),
-    onclick: onSkip,
+    onclick: (event) => {
+      event.stopPropagation();
+      onSkip();
+    },
   });
   skip.innerHTML = `<span class="kb">${keycap('skip')} ${t('play.anotherTask')}</span><span class="ti">${svg('skip')}</span>`;
   const card = createElement(
     'section',
     'duty',
-    { 'aria-live': 'polite' },
+    { 'aria-live': 'polite', onclick: onTouch },
     symbol,
     createElement('div', 'dh', {}, lesson, title),
     count,
@@ -98,6 +107,9 @@ export class TaskCard {
   private doneUntil = 0;
   /** The task that was announced last. */
   private announced = '';
+  /** On phones: until when the whole card is visible, and the instruction it was last opened for. */
+  private openUntil = 0;
+  private shownStep = '';
 
   constructor(context: HudContext, choice: Choice, onSkip: () => void) {
     this.context = context;
@@ -119,7 +131,7 @@ export class TaskCard {
   }
 
   build() {
-    this.elements = createElements(this.onSkip);
+    this.elements = createElements(this.onSkip, () => this.toggle());
     this.announced = '';
   }
 
@@ -158,6 +170,7 @@ export class TaskCard {
     const rewards = [
       message.e > 0 ? t('play.rewardEnergy', { n: message.e }) : '',
       message.xp > 0 ? t('play.rewardSkill', { n: message.xp, job: jobName(message.job) }) : '',
+      message.pts > 0 ? t('play.rewardPoints', { n: message.pts }) : '',
       message.total % MILESTONE === 0 ? t('play.taskNumber', { n: message.total }) : '',
     ];
     context.fest.push({
@@ -175,8 +188,27 @@ export class TaskCard {
 
   // ---- drawing ----
 
+  private get isOpen(): boolean {
+    return this.context.time < this.openUntil || (!!this.duty && lessonProgress(this.duty.step) !== null);
+  }
+
+  private open(seconds: number) {
+    this.openUntil = Math.max(this.openUntil, this.context.time + seconds);
+  }
+
+  /** The player touches the card: the instruction appears, or goes away again. */
+  private toggle() {
+    if (!usesPhone()) return;
+    if (this.isOpen) this.openUntil = 0;
+    else this.open(OPEN_FOR_TOUCH);
+    this.context.cue('tap');
+  }
+
   /** Runs in every frame. */
   updateTime(dt: number) {
+    const { isOpen } = this;
+    this.root.classList.toggle('open', isOpen);
+    if (!isOpen) this.root.classList.remove('new');
     this.secondsLeft = Math.max(0, this.secondsLeft - dt);
     if (this.doneUntil && this.context.time > this.doneUntil) {
       this.doneUntil = 0;
@@ -219,9 +251,10 @@ export class TaskCard {
     }
     const risk = duty.risk ?? 1;
     const { streak } = this.context.game;
+    const news = `<span class="nw">${t('play.newTask')}</span>`;
     const series = streak > 1 ? `<span>${t('play.streak', { n: streak })}</span>` : '';
-    setMarkup(heading, `${risk > 1 ? pips(risk) : ''}${series}`);
-    setVisible(heading, risk > 1 || streak > 1);
+    setMarkup(heading, `${news}${risk > 1 ? pips(risk) : ''}${series}`);
+    setVisible(heading, risk > 1 || streak > 1 || usesPhone());
   }
 
   private announce(duty: Duty, task: TitledText) {
@@ -233,6 +266,13 @@ export class TaskCard {
     const urgent = isUrgent(duty);
     if (urgent) context.toasts.remove('alarm');
     if (!context.isShown) return;
+    if (usesPhone()) {
+      // the card tells it: a second box with the same words would only take room
+      this.root.classList.add('new');
+      this.open(OPEN_FOR_TASK);
+      context.cue(urgent ? 'warn' : 'duty');
+      return;
+    }
     if (this.choice.open === 'offer' && !urgent) {
       // The player is still choosing: the task is announced when the choice closes.
       this.announced = '';
@@ -283,7 +323,10 @@ export class TaskCard {
     const { duty } = this;
     if (!duty || this.doneUntil) return;
     const { step, far } = this.context.game.guide;
-    setMarkup(this.elements.step, rich(step ? this.stepText(step, duty) : this.description));
+    const instruction = step ? this.stepText(step, duty) : this.description;
+    if (instruction !== this.shownStep) this.open(OPEN_FOR_STEP);
+    this.shownStep = instruction;
+    setMarkup(this.elements.step, rich(instruction));
     setText(this.elements.stepDistance, step?.target && far > MIN_SHOWN_DISTANCE ? distance(far) : '');
     this.root.classList.toggle('rest', step?.messageKey === 'steps.rest');
   }

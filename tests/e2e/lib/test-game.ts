@@ -11,6 +11,9 @@ import { ENGLISH } from './texts.ts';
 const SUMMER = 1.35;
 const MORNING = 0.4;
 
+/** The page remembers that the player has seen the tour. An empty page has no storage. */
+const SKIP_TOUR = `try{localStorage.setItem('colonyte.tour','1')}catch{}`;
+
 /** A grown bee in good health. */
 export const FIT = { energy: 90, hp: 100, heat: 36, age: 22 };
 
@@ -31,6 +34,8 @@ export interface PageOptions {
   bypassCSP?: boolean;
   /** Runs before the scripts of the page. */
   initScript?: string;
+  /** A new player gets the tour of the screen. Other tests skip it. */
+  hasTour?: boolean;
 }
 export interface PlayerOptions extends PageOptions {
   quality?: 'low' | 'mid' | 'high';
@@ -48,6 +53,7 @@ export async function openPage(browser: Browser, screen: Screen, options: PageOp
   });
   const page = await context.newPage();
   const errors = collectErrors(page);
+  if (!options.hasTour) await page.addInitScript(SKIP_TOUR);
   if (options.initScript !== undefined) await page.addInitScript(options.initScript);
   return { page, errors };
 }

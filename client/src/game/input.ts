@@ -37,8 +37,8 @@ const WHEEL_ZOOM = 0.0012;
 const PINCH_WHEEL_ZOOM = 0.006;
 
 const STICK_RADIUS_PIXELS = 56;
-/** Share of the screen that belongs to the thumb of the stick. */
-const STICK_SIDE = 0.42;
+/** Share of the screen that belongs to the thumb of the stick. The tour of the screen shows this half as well. */
+const STICK_SIDE = 0.5;
 const MIN_PINCH_PIXELS = 20;
 /** The stick turns the view once the other finger has been away for this long. */
 const LEAN_DELAY_SECONDS = 0.5;
@@ -50,13 +50,19 @@ function edgePull(share: number) {
 }
 
 interface Finger {
-  id: number;
+  /** The number that the browser gave to the finger, on some phones a negative one. Null: no finger. */
+  id: number | null;
   x: number;
   y: number;
 }
-const NO_FINGER = -1;
-/** Touch stick: deflection (-1..1), its finger and the place where the finger came down. */
-const releasedStick = () => ({ x: 0, y: 0, id: NO_FINGER, ox: 0, oy: 0 });
+interface Stick extends Finger {
+  /** Where the finger came down. */
+  ox: number;
+  oy: number;
+}
+const noFinger = (): Finger => ({ id: null, x: 0, y: 0 });
+/** Of the stick, x and y are the deflection, -1..1. */
+const releasedStick = (): Stick => ({ x: 0, y: 0, id: null, ox: 0, oy: 0 });
 
 export class Input {
   forward = 0;
@@ -99,8 +105,8 @@ export class Input {
   private lastTap: { action: Action | null; at: number } = { action: null, at: LONG_AGO };
 
   private stick = releasedStick();
-  private lookFinger: Finger = { id: NO_FINGER, x: 0, y: 0 };
-  private pinchFinger: Finger = { id: NO_FINGER, x: 0, y: 0 };
+  private lookFinger = noFinger();
+  private pinchFinger = noFinger();
   /** Seconds since the looking finger left the screen. */
   private lookRest = 9;
 
@@ -288,8 +294,8 @@ export class Input {
 
   // ---- touch ----
 
-  private listenToTouch() {
-    const { element } = this;
+  /** Fingers that come down on this element steer and look around as well. */
+  followFingersOn(element: HTMLElement) {
     const active = { passive: false };
     element.addEventListener('touchstart', (event) => this.startTouch(event), active);
     element.addEventListener('touchmove', (event) => this.moveTouch(event), active);
@@ -298,24 +304,61 @@ export class Input {
     element.addEventListener('touchcancel', end);
   }
 
+  private listenToTouch() {
+    this.followFingersOn(this.element);
+    // the phone shows something else and will not tell when the fingers leave
+    const letGo = () => this.releaseFingers();
+    addEventListener('blur', letGo);
+    document.addEventListener('visibilitychange', letGo);
+  }
+
+  private releaseFingers() {
+    this.lookFinger = noFinger();
+    this.pinchFinger = noFinger();
+    this.touchButtons = 0;
+    this.releaseStick();
+  }
+
+  /** Forgets fingers that have left the screen without a message, or the next one would find the stick taken. */
+  private forgetLostFingers(touches: TouchList) {
+    const present = new Set([...touches].map((touch) => touch.identifier));
+    const isLost = ({ id }: Finger) => id !== null && !present.has(id);
+    if (isLost(this.stick)) this.releaseStick();
+    if (isLost(this.pinchFinger)) this.pinchFinger = noFinger();
+    if (isLost(this.lookFinger)) {
+      this.lookFinger = this.pinchFinger;
+      this.pinchFinger = noFinger();
+    }
+  }
+
   /** The first finger on the side of the stick steers, the others look around and zoom. */
   private startTouch(event: TouchEvent) {
     if (!this.enabled) return;
     event.preventDefault();
-    for (const { identifier: id, clientX: x, clientY: y } of event.changedTouches) {
-      const distanceFromStickSide = settings.lefty ? innerWidth - x : x;
-      if (distanceFromStickSide < innerWidth * STICK_SIDE && this.stick.id < 0) {
-        this.stick = { x: 0, y: 0, id, ox: x, oy: y };
-        this.onStick(0, 0, x, y, true);
-      } else if (this.lookFinger.id < 0) this.lookFinger = { id, x, y };
-      else if (this.pinchFinger.id < 0) this.pinchFinger = { id, x, y };
-    }
+    this.forgetLostFingers(event.touches);
+    for (const touch of event.changedTouches) this.takeFinger(touch);
+  }
+
+  private takeFinger({ identifier: id, clientX: x, clientY: y }: Touch) {
+    const distanceFromStickSide = settings.lefty ? innerWidth - x : x;
+    if (distanceFromStickSide < innerWidth * STICK_SIDE && this.stick.id === null) {
+      this.stick = { x: 0, y: 0, id, ox: x, oy: y };
+      this.onStick(0, 0, x, y, true);
+    } else if (this.lookFinger.id === null) this.lookFinger = { id, x, y };
+    else if (this.pinchFinger.id === null) this.pinchFinger = { id, x, y };
+  }
+
+  private isKnown(id: number) {
+    return id === this.stick.id || id === this.lookFinger.id || id === this.pinchFinger.id;
   }
 
   private moveTouch(event: TouchEvent) {
     event.preventDefault();
+    if (!this.enabled) return;
+    // a finger that came down before the game was ready, for example behind the cover at the start
+    for (const touch of event.changedTouches) if (!this.isKnown(touch.identifier)) this.takeFinger(touch);
     const { lookFinger, pinchFinger } = this;
-    const isPinching = lookFinger.id >= 0 && pinchFinger.id >= 0;
+    const isPinching = lookFinger.id !== null && pinchFinger.id !== null;
     const gapBefore = Math.hypot(lookFinger.x - pinchFinger.x, lookFinger.y - pinchFinger.y);
     for (const touch of event.changedTouches) {
       if (touch.identifier === this.stick.id) {
@@ -354,10 +397,10 @@ export class Input {
   private endTouch(event: TouchEvent) {
     for (const { identifier } of event.changedTouches) {
       if (identifier === this.stick.id) this.releaseStick();
-      if (identifier === this.pinchFinger.id) this.pinchFinger.id = NO_FINGER;
+      if (identifier === this.pinchFinger.id) this.pinchFinger = noFinger();
       if (identifier === this.lookFinger.id) {
-        this.lookFinger = { ...this.pinchFinger };
-        this.pinchFinger.id = NO_FINGER;
+        this.lookFinger = this.pinchFinger;
+        this.pinchFinger = noFinger();
       }
     }
   }
@@ -380,13 +423,10 @@ export class Input {
     this.heldKeys.clear();
     this.isRunning = false;
     this.dashPulse = 0;
-    this.touchButtons = 0;
     this.capture = null;
-    this.lookFinger.id = NO_FINGER;
-    this.pinchFinger.id = NO_FINGER;
     this.isDragging = false;
     this.lean = 0;
-    this.releaseStick();
+    this.releaseFingers();
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
@@ -440,8 +480,8 @@ export class Input {
   }
 
   private readTouchStick(dt: number) {
-    this.lookRest = this.lookFinger.id >= 0 ? 0 : this.lookRest + dt;
-    if (this.stick.id < 0) return;
+    this.lookRest = this.lookFinger.id !== null ? 0 : this.lookRest + dt;
+    if (this.stick.id === null) return;
     this.forward = -this.stick.y;
     this.right = this.stick.x;
     if (this.lookRest > LEAN_DELAY_SECONDS && this.forward > -0.35)

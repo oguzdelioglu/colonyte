@@ -1,4 +1,4 @@
-// Counting visits: nothing goes to Google or PostHog before the player says yes, a no ends it, and the question covers
+// Counting visits: it is on from the beginning, a no ends it for good and removes what was stored, and the note covers
 // no button. The game runs under the name of the public site, but the name leads to a server of the test, and stand-ins
 // answer for Google and PostHog, so no real visit is ever counted.
 // Silent, opens no window. First: npm run build
@@ -96,14 +96,13 @@ const coveredControls = (page: Page) =>
     return [...(outside ? ['outside the screen'] : []), ...covered.map((control) => control.textContent || control.id)];
   }, QUESTION);
 
-await report.step('nothing is sent before the answer; yes starts the counting without private values', async () => {
+await report.step('the counting is on before the answer, without private values; OK keeps it on', async () => {
   const { page, requests, events } = await visit(DESKTOP, { path: '/?with=SECRET&utm_source=test' });
   await page.waitForSelector(QUESTION);
   await waitUntil(page, 'window.ready');
-  assert.deepEqual([requests, events, await handedOver(page), await googleCookies(page)], [[], [], [], []]);
-  assert.equal(await evaluate(page, `localStorage.getItem('colonyte.visitor')`), null);
-  await page.getByRole('button', { name: en.menu.consentYes, exact: true }).click();
   await waitUntil(page, 'window.standIn');
+  assert.ok(events.some(({ event }) => event === 'visit'));
+  await page.getByRole('button', { name: en.menu.consentYes, exact: true }).click();
   assert.equal(await page.locator(QUESTION).count(), 0);
   await join(page, 'Hidden Name');
   await waitUntil(page, `dataLayer.some(entry=>entry[1]==='join_game')`);
@@ -141,12 +140,19 @@ await report.step('nothing is sent before the answer; yes starts the counting wi
   await waitUntil(page, 'window.standIn');
 });
 
-await report.step('no: nothing is loaded, now and later; the settings can change it', async () => {
+await report.step('no: it ends at once and stays off; the settings can change it', async () => {
   const { page, requests, events } = await visit(DESKTOP);
+  await waitUntil(page, 'window.ready&&window.standIn');
   await page.getByRole('button', { name: en.menu.consentNo, exact: true }).click();
   assert.equal(await page.locator(QUESTION).count(), 0);
+  assert.deepEqual(await googleCookies(page), []);
+  assert.equal(await evaluate(page, `localStorage.getItem('colonyte.visitor')`), null);
+  await page.waitForTimeout(300);
+  requests.length = 0;
+  events.length = 0;
   await page.reload();
   await page.waitForSelector('.btn.go');
+  await waitUntil(page, 'window.ready');
   assert.equal(await page.locator(QUESTION).count(), 0);
   assert.deepEqual([requests, events], [[], []]);
 

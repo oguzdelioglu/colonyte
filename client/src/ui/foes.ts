@@ -6,7 +6,7 @@ import type { GameClient } from '../game/game.ts';
 import type { Threat, ThreatKind } from '../game/threat.ts';
 import { distance, type MessageKey, t } from '../i18n/index.ts';
 import { CELL, createElement, type IconName, setText, setVisible, svg } from './dom.ts';
-import { type Area, place, type ScreenSpot } from './place.ts';
+import { type Area, type AtEdge, place, pointsUp, type ScreenSpot } from './place.ts';
 import { settings } from './store.ts';
 
 interface FoeLook {
@@ -151,15 +151,16 @@ export class FoeMarks {
       if (this.isSurplus(threat, isTarget)) continue;
       if (threat.kind === 'bird' && !threat.isHunting && threat.distance > BIRD_DISTANCE) continue;
       if (threat.kind === 'frog' && !threat.isHunting && threat.distance > FROG_DISTANCE) continue;
-      const keepAtEdge =
-        isAttacking ||
-        threat.isHunting ||
-        isTarget ||
-        (threat.kind === 'hornet' && threat.distance < HORNET_EDGE_DISTANCE) ||
-        threat.id === game.guide.step?.targetId;
-      const spot = place(game, area, threat.x, threat.y + FOE_LOOKS[threat.kind].height, threat.z, keepAtEdge);
+      const atEdge = isAttacking || threat.isHunting ? 'always' : this.atEdge(threat, isTarget);
+      const spot = place(game, area, threat.x, threat.y + FOE_LOOKS[threat.kind].height, threat.z, atEdge);
       if (spot) this.updatePin(threat, spot, isTarget, isAttacking);
     }
+  }
+
+  /** Enemies that matter although they do not chase the player keep a marker at the edge if there is room. */
+  private atEdge(threat: Threat, isTarget: boolean): AtEdge {
+    const isNearHornet = threat.kind === 'hornet' && threat.distance < HORNET_EDGE_DISTANCE;
+    return isTarget || isNearHornet || threat.id === this.game.guide.step?.targetId ? 'withRoom' : 'never';
   }
 
   /** Counts the threat and says whether its group already has enough markers. */
@@ -181,7 +182,7 @@ export class FoeMarks {
     const pin = this.pinOf(threat);
     const isBee = threat.kind === 'bee';
     const hasDetails = threat.isHunting || isTarget || threat.distance < DETAIL_DISTANCE;
-    const className = `th ${threat.kind}${isAttacking ? ' aim' : ''}${threat.isHarmless ? ' meek' : ''}${threat.isHunting ? ' hot' : ''}${isTarget ? ' lock' : ''}${hasDetails ? '' : ' far'}`;
+    const className = `th ${threat.kind}${isAttacking ? ' aim' : ''}${threat.isHarmless ? ' meek' : ''}${threat.isHunting ? ' hot' : ''}${isTarget ? ' lock' : ''}${hasDetails ? '' : ' far'}${pointsUp(spot.arrowAngle) ? ' up' : ''}`;
     if (pin.className !== className) {
       pin.className = className;
       pin.root.className = className;

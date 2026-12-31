@@ -1,9 +1,9 @@
 // The screen after a life: the life card to share or save, and the choice of what the next life inherits.
 import { TRAITS } from '../../../shared/constants.ts';
 import type { Card, Session } from '../game/session.ts';
-import { causeOfDeath, t } from '../i18n/index.ts';
+import { causeOfDeath, type MessageKey, t } from '../i18n/index.ts';
 import type { Backdrop } from './backdrop.ts';
-import { createElement, icon, usesTouch } from './dom.ts';
+import { createElement, type IconName, icon, usesTouch } from './dom.ts';
 import { CARD_HEIGHT, CARD_WIDTH, drawCard } from './life-card.ts';
 import { PERK_LOOKS } from './perks.ts';
 
@@ -55,16 +55,16 @@ export class EndScreen {
     picture.className = 'photo';
     picture.setAttribute('role', 'img');
     picture.setAttribute('aria-label', `${life.name}: ${causeOfDeath(life.cause)}`);
+    const side = missed ? this.createMissedSide(life, done) : this.createRebirthSide(life);
     const pictureButtons = this.createPictureButtons(picture, life);
-    const side = missed
-      ? this.createMissedSide(life, pictureButtons, done)
-      : this.createRebirthSide(life, pictureButtons);
+    // On touch screens the buttons lie on the picture, so that the way to the next life needs no scrolling.
+    const isOnPicture = usesTouch();
     this.root = createElement(
       'div',
       'finale',
       { role: 'dialog', 'aria-label': t('lifeCard.title') },
-      picture,
-      createElement('div', 'side2', {}, ...side),
+      createElement('div', 'shot', {}, picture, isOnPicture ? pictureButtons : null),
+      createElement('div', 'side2', {}, ...side, isOnPicture ? null : pictureButtons),
     );
     document.body.append(this.root);
   }
@@ -82,10 +82,18 @@ export class EndScreen {
       'div',
       'row',
       {},
-      canShare
-        ? createElement('button', 'btn', { type: 'button', onclick: share }, icon('share'), t('pause.share'))
-        : null,
-      createElement('button', 'btn', { type: 'button', onclick: save }, icon('save'), t('lifeCard.saveImage')),
+      canShare ? this.createPictureButton('btn', 'share', 'pause.share', share) : null,
+      this.createPictureButton(canShare ? 'btn brief' : 'btn', 'save', 'lifeCard.saveImage', save),
+    );
+  }
+
+  private createPictureButton(className: string, symbol: IconName, label: MessageKey, onclick: () => void) {
+    return createElement(
+      'button',
+      className,
+      { type: 'button', 'aria-label': t(label), onclick },
+      icon(symbol),
+      createElement('span', '', {}, t(label)),
     );
   }
 
@@ -113,7 +121,7 @@ export class EndScreen {
     }
   }
 
-  private createMissedSide(life: Card, pictureButtons: HTMLElement, done: () => void): HTMLElement[] {
+  private createMissedSide(life: Card, done: () => void): HTMLElement[] {
     const goOn = () => {
       this.onUi();
       this.hide();
@@ -122,12 +130,16 @@ export class EndScreen {
     return [
       createElement('h2', '', {}, t('notices.diedAway')),
       createElement('p', '', {}, causeOfDeath(life.cause)),
-      pictureButtons,
-      createElement('button', 'btn go', { type: 'button', onclick: goOn }, t('lifeCard.continue')),
+      createElement(
+        'div',
+        'end',
+        {},
+        createElement('button', 'btn go', { type: 'button', onclick: goOn }, t('lifeCard.continue')),
+      ),
     ];
   }
 
-  private createRebirthSide(life: Card, pictureButtons: HTMLElement): HTMLElement[] {
+  private createRebirthSide(life: Card): HTMLElement[] {
     const isHornet = life.kind === HORNET;
     const own = ownPerks(life);
     const beBornAs = (kind: number) => {
@@ -136,33 +148,42 @@ export class EndScreen {
     };
     return [
       createElement('h2', '', {}, t('lifeCard.inherit')),
-      createElement('p', '', {}, t(own.length ? 'lifeCard.inheritAbility' : 'lifeCard.inheritTrait')),
-      this.createInheritance(own),
+      createElement('p', 'hint', {}, t(own.length ? 'lifeCard.inheritAbility' : 'lifeCard.inheritTrait')),
+      ...this.createInheritance(own),
       createElement(
-        'button',
-        'btn go',
-        { type: 'button', onclick: () => beBornAs(life.kind) },
-        t(isHornet ? 'menu.playHornet' : 'lifeCard.bornAgain'),
-      ),
-      pictureButtons,
-      createElement(
-        'button',
-        'link',
-        { type: 'button', onclick: () => beBornAs(isHornet ? BEE : HORNET) },
-        t(isHornet ? 'menu.bee' : 'lifeCard.asHornet'),
+        'div',
+        'end',
+        {},
+        createElement(
+          'button',
+          'btn go',
+          { type: 'button', onclick: () => beBornAs(life.kind) },
+          t(isHornet ? 'menu.playHornet' : 'lifeCard.bornAgain'),
+        ),
+        createElement(
+          'button',
+          'link',
+          { type: 'button', onclick: () => beBornAs(isHornet ? BEE : HORNET) },
+          t(isHornet ? 'menu.bee' : 'lifeCard.asHornet'),
+        ),
       ),
     ];
   }
 
-  /** The abilities to choose from: first those of this life, then the ones every bee can have. */
-  private createInheritance(own: string[]): HTMLElement {
+  /**
+   * The abilities to choose from: first those of this life, then the ones every bee can have. Small screens show only
+   * their names, and what the chosen one does in a line below.
+   */
+  private createInheritance(own: string[]): HTMLElement[] {
     const choices = [...own, ...TRAITS.filter((trait) => !own.includes(trait))];
     this.inherited = choices[0]!;
+    const note = createElement('p', 'chosen', { 'aria-hidden': 'true' }, t(PERK_LOOKS[choices[0]!]!.note));
     const buttons = choices.map((key, index) => {
       const perk = PERK_LOOKS[key]!;
       const choose = () => {
         this.onUi();
         this.inherited = key;
+        note.textContent = t(perk.note);
         for (const button of buttons) button.setAttribute('aria-checked', String(button === buttons[index]));
       };
       return createElement(
@@ -174,11 +195,12 @@ export class EndScreen {
         createElement('span', '', {}, t(perk.note)),
       );
     });
-    return createElement(
+    const group = createElement(
       'div',
       `traits${choices.length > MAX_IN_ONE_COLUMN ? ' many' : ''}`,
       { role: 'radiogroup', 'aria-label': t('lifeCard.inherit') },
       ...buttons,
     );
+    return [group, note];
   }
 }

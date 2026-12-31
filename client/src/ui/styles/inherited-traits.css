@@ -1,4 +1,4 @@
-/* The icons on the trait cards of the end screen. These rules must follow `life-card.css`. */
+/* The icons on the trait cards of the end screen, and long lists of traits. These rules must follow `life-card.css`. */
 
 .trait {
   grid-template-columns: auto 1fr;
@@ -15,4 +15,16 @@
 }
 .trait.own .ic {
   color: var(--leaf);
+}
+.traits.many {
+  grid-template-columns: 1fr 1fr;
+}
+.traits.many .trait {
+  padding: 7px 11px 8px;
+  column-gap: 9px;
+  align-content: center;
+}
+.traits.many .trait span {
+  font-size: 12.5px;
+  line-height: 1.3;
 }

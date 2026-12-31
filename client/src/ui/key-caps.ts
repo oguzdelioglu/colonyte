@@ -22,7 +22,7 @@ const KEY_CAPS: Record<string, KeyCap> = {
   sprint: { action: 'sprint', icon: 'sprint' },
   wasd: { icon: 'up' },
   map: { action: 'map', icon: 'map' },
-  tab: { action: 'colony', icon: 'hex' },
+  tab: { action: 'colony', icon: 'queen' },
   give: { action: 'give', icon: 'down' },
   skip: { action: 'skip', icon: 'skip' },
 };

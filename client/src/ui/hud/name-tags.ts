@@ -1,9 +1,9 @@
-// Names above other players. Bots have none, they are the crowd.
+// Names above other players. Bots have none, they are the crowd. The best three of the week wear a crown.
 import { Kind, MOVE } from '../../../../shared/constants.ts';
 import { EntFlag, type SelfState } from '../../../../shared/protocol.ts';
 import { clamp } from '../../engine/math.ts';
 import type { Remote } from '../../net/net.ts';
-import { createElement } from '../dom.ts';
+import { createElement, icon } from '../dom.ts';
 import { settings } from '../store.ts';
 import type { HudContext } from './context.ts';
 
@@ -41,7 +41,9 @@ export class NameTags {
         const point = game.project(bee.x, bee.y + tagHeight(remote.net.kind), bee.z);
         if (!point || point[0] < 0 || point[0] > width || point[1] < 0 || point[1] > height) continue;
         seen.add(id);
-        const { style } = this.tagOf(id, remote);
+        const tag = this.tagOf(id, remote);
+        this.crown(tag, id);
+        const { style } = tag;
         style.transform = `translate(${point[0].toFixed(1)}px,${point[1].toFixed(1)}px)`;
         style.opacity = clamp(1.3 - range / 150).toFixed(2);
       }
@@ -51,6 +53,14 @@ export class NameTags {
       tag.remove();
       this.tags.delete(id);
     }
+  }
+
+  private crown(tag: HTMLElement, id: number) {
+    const place = String((this.context.session.colony?.crowned.indexOf(id) ?? -1) + 1);
+    if ((tag.dataset.place ?? '0') === place) return;
+    tag.dataset.place = place;
+    tag.querySelector('.iw')?.remove();
+    if (place !== '0') tag.firstElementChild!.prepend(icon('queen', 'ic crown'));
   }
 
   private tagOf(id: number, { net }: Remote): HTMLElement {

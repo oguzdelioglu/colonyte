@@ -1,4 +1,5 @@
-// Knows which parts of the screen the interface covers, so that no marker is placed under it.
+// Knows which parts of the screen the interface or the camera of the phone covers, so that no marker is placed there.
+import { createElement } from '../dom.ts';
 import type { Box } from '../place.ts';
 
 /** Measuring makes the browser lay out the page, so it is done only this often. */
@@ -22,6 +23,10 @@ function boxAround(elements: Element[]): Box | null {
 
 export class CoveredBoxes {
   boxes: Box[] = [];
+  /** Fills the part of the screen that has no camera, round corners or home bar. It is invisible. */
+  readonly safeArea = createElement('i', 'safe-area');
+  /** Distance of the safe area from the left and right edge of the screen, the larger of both. */
+  safeMargin = 0;
   private readonly findGroups: () => Element[][];
   private secondsLeft = 0;
 
@@ -37,5 +42,7 @@ export class CoveredBoxes {
     this.boxes = this.findGroups()
       .map(boxAround)
       .filter((box) => box !== null);
+    const { left, right } = this.safeArea.getBoundingClientRect();
+    this.safeMargin = Math.max(left, innerWidth - right);
   }
 }

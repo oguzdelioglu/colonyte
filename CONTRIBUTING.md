@@ -71,12 +71,14 @@ If you changed something that players see or feel, also run the matching browser
 | `npm run e2e:camera` | camera |
 | `npm run e2e:duties` | duties and their markers |
 | `npm run e2e:loop` | hunting, evading, traits, events and long trips, played with real keys |
+| `npm run e2e:away` | players who are away: the question, the rest and the return |
+| `npm run e2e:tour` | tour of the screen for new players |
 | `npm run e2e:guide` | game guide and menu links (run `npm run build` first) |
 | `npm run e2e:settings` | every settings tab, live effect and key rebinding |
 | `npm run e2e:solid` | collisions match the visible surfaces |
 | `npm run e2e:audio` | sound (measured, not audible) |
 | `npm run golden` | the original bee still looks the same |
-| `npm run load` | server load with 80 simulated players |
+| `npm run load` | server load with 200 simulated players |
 
 ### 4. Open the pull request and go through review
 

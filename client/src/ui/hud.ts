@@ -3,10 +3,11 @@ import { Mode } from '../../../shared/actions.ts';
 import { Kind } from '../../../shared/constants.ts';
 import { Flag, type SelfState } from '../../../shared/protocol.ts';
 import type { GameClient } from '../game/game.ts';
+import { type RankNews, RankTracker } from '../game/rank-tracker.ts';
 import type { Colony, Session } from '../game/session.ts';
 import { onLanguageChange, t } from '../i18n/index.ts';
 import { Choice } from './choice.ts';
-import { createElement, HEXAGON_PATH, type IconName, setVisible } from './dom.ts';
+import { createElement, HEXAGON_PATH, type IconName, setVisible, usesTouch } from './dom.ts';
 import { type Announcement, AnnouncementStage } from './fest.ts';
 import { FoeMarks } from './foes.ts';
 import { ColonyInfo } from './hud/colony-info.ts';
@@ -20,6 +21,7 @@ import { EventStrip } from './hud/event-strip.ts';
 import { Gauges } from './hud/gauges.ts';
 import { KeyHints } from './hud/key-hints.ts';
 import { NameTags } from './hud/name-tags.ts';
+import { Scoreboard } from './hud/scoreboard.ts';
 import { listenToServer } from './hud/server-events.ts';
 import { SprayWarning } from './hud/spray-warning.ts';
 import { StatusScreens } from './hud/status-screens.ts';
@@ -42,6 +44,24 @@ const SLOW_UPDATE_SECONDS = 0.08;
 /** While a pursuer is this near, only urgent announcements appear. */
 const DANGER_DISTANCE = 160;
 
+/** Someone who is passed again and again hears of it only this often. */
+const RANK_LOSS_PAUSE_SECONDS = 60;
+
+function rankNewsText(news: RankNews): string {
+  const { place } = news;
+  switch (news.kind) {
+    case 'first':
+      return t('notices.rankFirst');
+    case 'entered':
+      return t('notices.rankEntered', { place });
+    case 'lost':
+      return t('notices.rankLost', { name: news.name, place });
+    case 'passed':
+      if (news.places > 1) return t('notices.rankClimbed', { n: news.places, place });
+      return t('notices.rankPassed', { name: news.name, place });
+  }
+}
+
 /** The shape of a comb cell, to which the gauges are clipped. */
 function createClipPath(): HTMLElement {
   const holder = createElement('div');
@@ -63,6 +83,8 @@ export class Hud {
   /** The lesson is to take off: the button for it should stand out. */
   shouldTakeOff = false;
 
+  /** During the tour of the screen nothing new appears, and the small map is visible everywhere. */
+  private isOnTour = false;
   private readonly game: GameClient;
   private readonly session: Session;
   private readonly context: HudContext;
@@ -80,6 +102,8 @@ export class Hud {
   private readonly eventStrip: EventStrip;
   private readonly zoneTitle: ZoneTitle;
   private readonly colonyInfo: ColonyInfo;
+  private readonly rankTracker = new RankTracker();
+  private readonly scoreboard: Scoreboard;
   private readonly tips: Tips;
   private readonly workPrompt: WorkPrompt;
   private readonly keyHints: KeyHints;
@@ -89,6 +113,10 @@ export class Hud {
   /** State of the connection. */
   private readonly connection = createElement('div', 'net');
   private untilSlowUpdate = 0;
+  /** Being passed is not mentioned before this time. */
+  private nextRankLossAt = 0;
+  /** The last change of the own place, which waits for a quiet moment. */
+  private rankNews: RankNews | null = null;
 
   constructor(game: GameClient, session: Session) {
     this.game = game;
@@ -116,6 +144,7 @@ export class Hud {
     this.eventStrip = new EventStrip(context);
     this.zoneTitle = new ZoneTitle(context);
     this.colonyInfo = new ColonyInfo(context);
+    this.scoreboard = new Scoreboard(context, this.rankTracker, () => this.onCue('tap'));
     this.tips = new Tips(context);
     this.workPrompt = new WorkPrompt(context, this.tips);
     this.keyHints = new KeyHints(context);
@@ -137,7 +166,6 @@ export class Hud {
     });
     listenToServer(context, {
       choice: this.choice,
-      colonyInfo: this.colonyInfo,
       damage: this.damage,
       evadeWarning: this.evadeWarning,
       eventStrip: this.eventStrip,
@@ -147,9 +175,34 @@ export class Hud {
       taskCard: this.taskCard,
       tips: this.tips,
       workPrompt: this.workPrompt,
+      updateColony: (colony) => this.colony(colony),
     });
     game.net.listen('welcome', () => this.reset());
+    this.followRanking();
     this.followSettings();
+  }
+
+  private followRanking() {
+    const { session } = this;
+    if (session.ranking) this.rankTracker.update(session.ranking);
+    this.game.net.listen('ranking', (ranking) => {
+      this.rankNews = this.rankTracker.update(ranking) ?? this.rankNews;
+      this.colonyInfo.update(session.colony);
+      this.scoreboard.update();
+    });
+  }
+
+  /** Tells of a new place in the ranking, unless the player has an enemy or an announcement to look at. */
+  private tellRankNews(self: SelfState) {
+    const news = this.rankNews;
+    if (!news || this.fest.hold || this.fest.busy || self.hp <= 0 || self.mode === Mode.dead) return;
+    this.rankNews = null;
+    const { place } = news;
+    const isLoss = news.kind === 'lost';
+    if (isLoss && this.context.time < this.nextRankLossAt) return;
+    this.nextRankLossAt = this.context.time + RANK_LOSS_PAUSE_SECONDS;
+    this.toast(rankNewsText(news), 'queen', isLoss ? '' : 'good', 6, 'rank');
+    this.onCue(isLoss ? 'soft' : 'level', place);
   }
 
   private cueAnnouncement({ kind }: Announcement) {
@@ -163,6 +216,7 @@ export class Hud {
       const page = document.documentElement;
       page.style.setProperty('--hz', String(settings.hud));
       page.classList.toggle('no-compass', !settings.compass);
+      page.classList.toggle('no-minimap', !settings.minimap);
       page.classList.toggle('cb', settings.cb);
       page.classList.toggle('calm', settings.calm);
       if (!settings.tips) this.tips.hide();
@@ -190,28 +244,20 @@ export class Hud {
     // Later elements cover earlier ones.
     this.root.replaceChildren(
       createClipPath(),
+      this.covered.safeArea,
       this.evadeWarning.root,
       this.foeMarks.root,
       this.worldMarkers.root,
       this.nameTags.root,
       ...this.damage.arrows,
       this.damage.hitMark,
-      this.gauges.cells,
-      this.gauges.life,
-      this.taskCard.root,
-      createElement('div', 'compass', {}, this.compass.canvas),
-      this.eventStrip.root,
-      this.zoneTitle.root,
       this.colonyInfo.corner,
-      this.map.small,
-      this.choice.root,
+      this.createGroups(),
       this.workPrompt.root,
       this.workPrompt.grade,
       this.keyHints.root,
-      this.tips.root,
-      this.fest.root,
-      this.toasts.root,
       this.map.large,
+      this.scoreboard.root,
       ...this.statusScreens.roots,
       this.connection,
     );
@@ -220,12 +266,35 @@ export class Hud {
       setVisible(element, false);
     this.eventStrip.rebuild();
     this.keyHints.reset();
-    this.colonyInfo.reopenPanel();
+    this.scoreboard.rebuild();
     this.taskCard.refresh(false);
+  }
+
+  /** On touch screens these groups are laid out beside and below each other, so that nothing covers anything else. */
+  private createGroups(): HTMLElement {
+    const { gauges, colonyInfo, map, eventStrip, choice, fest, zoneTitle, toasts, tips, statusScreens } = this;
+    gauges.life.append(colonyInfo.clock);
+    const group = (name: string, ...parts: Node[]) => createElement('div', name, {}, ...parts);
+    return group(
+      'hud-top',
+      group('hud-own', this.taskCard.root, group('hud-body', gauges.cells, gauges.life)),
+      group('hud-extra', eventStrip.root, choice.root),
+      group('hud-side', map.small),
+      group(
+        'hud-news',
+        group('compass', this.compass.canvas),
+        statusScreens.ballRoot,
+        fest.root,
+        zoneTitle.root,
+        toasts.root,
+        tips.root,
+      ),
+    );
   }
 
   /** A new life begins. */
   private reset() {
+    this.rankNews = null;
     this.choice.clear();
     this.eventStrip.stop();
     this.evadeWarning.endPraise();
@@ -245,7 +314,12 @@ export class Hud {
     this.choice.clear();
     this.statusScreens.hide();
     setVisible(this.evadeWarning.root, false);
-    this.colonyInfo.closePanel();
+    this.closePanels();
+  }
+
+  /** Closes the league and the large map. */
+  closePanels() {
+    this.scoreboard.toggle(false);
     this.map.toggle(false);
   }
 
@@ -274,6 +348,7 @@ export class Hud {
 
   colony(colony: Colony | null) {
     this.colonyInfo.update(colony);
+    this.scoreboard.update();
   }
 
   /** Whether the large map covers the picture. */
@@ -281,14 +356,35 @@ export class Hud {
     return this.map.isOpen;
   }
 
+  setOnTour(isOnTour: boolean) {
+    this.isOnTour = isOnTour;
+    this.map.isOnTour = isOnTour;
+    this.tips.isOnTour = isOnTour;
+    if (isOnTour) {
+      this.closePanels();
+      this.tips.hide();
+      this.choice.fold();
+    }
+  }
+
   toggleMap() {
-    this.colonyInfo.closePanel();
+    this.scoreboard.toggle(false);
     this.map.toggle();
   }
 
-  toggleColony() {
+  /** Whether the panel with the league and the colony is open. */
+  get isBoardOpen() {
+    return this.scoreboard.isOpen;
+  }
+
+  toggleBoard() {
     this.map.toggle(false);
-    this.colonyInfo.togglePanel();
+    this.scoreboard.toggle();
+  }
+
+  /** 0: the ranking of this week, 1: of all time. */
+  chooseRankingPeriod(index: number) {
+    this.scoreboard.choosePeriod(index);
   }
 
   update(dt: number) {
@@ -307,8 +403,10 @@ export class Hud {
     this.updateMarkers(self, dt, isHelpless);
     this.evadeWarning.update(self, dt);
     this.choice.update(dt);
-    this.root.classList.toggle('choosing', !!this.choice.open);
+    this.root.classList.toggle('choosing', this.choice.isSpread);
     this.fest.hold = (this.game.threats.hunter?.distance ?? 1e9) < DANGER_DISTANCE || self.mode === Mode.held;
+    if (this.fest.hold) this.makeRoomInDanger();
+    this.fest.hold ||= this.isOnTour;
     this.fest.update(dt);
     this.taskCard.updateTime(dt);
 
@@ -318,10 +416,16 @@ export class Hud {
     this.updateSlowParts(self, isInside);
   }
 
+  /** On touch screens the cards and the panel of the league hide the enemy. */
+  private makeRoomInDanger() {
+    this.choice.fold();
+    if (usesTouch()) this.scoreboard.toggle(false);
+  }
+
   private updateMarkers(self: SelfState, dt: number, isHelpless: boolean) {
     this.covered.update(dt);
     // The markers share the area, so that they keep their distance from each other.
-    const markerArea = area(this.game, this.covered.boxes);
+    const markerArea = area(this.game, this.covered.boxes, this.covered.safeMargin);
     const isDead = self.mode === Mode.dead;
     this.worldMarkers.update(self, isHelpless, markerArea);
     this.foeMarks.update(dt, markerArea, isDead || self.hp <= 0);
@@ -329,6 +433,7 @@ export class Hud {
   }
 
   private updateSlowParts(self: SelfState, isInside: boolean) {
+    this.tellRankNews(self);
     this.eventStrip.update();
     this.zoneTitle.update(self, isInside, SLOW_UPDATE_SECONDS);
     this.gauges.update(self, isInside);
@@ -342,7 +447,6 @@ export class Hud {
 
   /** Elements that markers must not go under, in groups that count as one box. */
   private coveringElements(): Element[][] {
-    const messages = this.fest.busy ? this.fest.root : this.toasts.root;
     return [
       [this.taskCard.root],
       [this.eventStrip.root],
@@ -350,7 +454,10 @@ export class Hud {
       [this.zoneTitle.root],
       [this.map.small],
       [this.gauges.cells, this.gauges.life],
-      [...messages.children],
+      ...this.statusScreens.roots.map((root) => [root]),
+      [...this.fest.root.children],
+      [...this.toasts.root.children],
+      [this.tips.root],
       ...[...document.querySelectorAll('#touch .tb')].map((button) => [button]),
     ];
   }

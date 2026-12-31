@@ -23,9 +23,11 @@ class Gauge {
   private shownLabel = '';
   private className = '';
 
-  constructor(symbol: IconName, color: string, x: number, y: number, name: string) {
+  constructor(symbol: IconName, color: string, x: number, y: number, name: string, isLoad: boolean) {
     this.root = createElement('div', 'gz', {
       role: 'img',
+      'data-symbol': symbol,
+      'data-load': isLoad,
       'aria-label': name,
       style: `left:${x}px;top:${y}px;--k:${color}`,
     });
@@ -60,7 +62,7 @@ const LOWER_ROW = { x: 0, y: 50 };
 
 function createGauges() {
   const gauge = (symbol: IconName, color: string, column: number, row: typeof UPPER_ROW, name: MessageKey) =>
-    new Gauge(symbol, color, column * COLUMN_WIDTH + row.x, row.y, t(name));
+    new Gauge(symbol, color, column * COLUMN_WIDTH + row.x, row.y, t(name), row === UPPER_ROW);
   return {
     energy: gauge('bolt', '#f5b335', 0, LOWER_ROW, 'status.energy'),
     health: gauge('heart', '#e8654a', 1, LOWER_ROW, 'status.health'),

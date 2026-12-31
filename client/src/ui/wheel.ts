@@ -9,6 +9,8 @@ const POINTER_RANGE = 70;
 const DEAD_ZONE = 24;
 /** The server accepts one signal in 1.2 seconds. */
 const SEND_INTERVAL_MS = 1250;
+/** From the middle of the wheel to the middle of a message, in pixels. */
+const MAX_RADIUS = 134;
 const NOTHING = -1;
 const UP = -Math.PI / 2;
 
@@ -35,7 +37,7 @@ export class Wheel {
     this.pointerX = 0;
     this.pointerY = 0;
     this.selected = NOTHING;
-    const radius = Math.min(150, innerHeight * 0.29, innerWidth * 0.33);
+    const radius = Math.min(MAX_RADIUS, innerHeight * 0.3, innerWidth * 0.33);
     this.items = SIGNAL_LOOKS.map((_, index) => this.createItem(index, radius, touch));
     this.root = createElement(
       'div',
@@ -47,6 +49,7 @@ export class Wheel {
       },
       ...this.items,
     );
+    this.root.style.setProperty('--radius', `${radius}px`);
     this.root.style.pointerEvents = touch ? 'auto' : 'none';
     document.body.append(this.root);
     this.onOpen(true);

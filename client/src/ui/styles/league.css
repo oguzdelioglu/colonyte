@@ -170,6 +170,12 @@
   fill: var(--cream);
   stroke: none;
 }
+.still .lg-cell .hn {
+  animation: lg-sway 5s ease-in-out infinite alternate;
+}
+.lg-cell.long text {
+  font-size: 17px;
+}
 @keyframes lg-pour {
   from {
     translate: 0 60px;

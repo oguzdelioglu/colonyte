@@ -5,10 +5,12 @@ import { skip, take } from '../duty.ts';
 import type { Entity, SavedLife } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { pick } from '../perks.ts';
-import { countPlayers } from './arrival.ts';
+import { readToken } from './arrival.ts';
+import { noteActivity } from './attendance.ts';
 import { callForHelp, sendHelpers } from './casualties.ts';
 import { runDevCommand } from './dev-commands.ts';
 import { sendRanking } from './league.ts';
+import { countPlaces, countPlayers } from './places.ts';
 import { emitSignal } from './signals.ts';
 
 export type ClientMessage = Record<string, unknown>;
@@ -22,14 +24,18 @@ const RECOVER_INTERVAL_MS = 1500;
 /** Strikes for a wrong recovery code, which make guessing pointless. */
 const WRONG_CODE_STRIKES = 3;
 
+/** The page asks for these on its own. Everything else, and `here` in particular, shows that somebody is there. */
+const AUTOMATIC_MESSAGES = new Set<unknown>(['peek', 'ranking']);
+
 export function handleMessage(game: Game, client: Client, message: ClientMessage) {
   const { entity } = client;
+  if (!AUTOMATIC_MESSAGES.has(message.t)) noteActivity(game, client);
   switch (message.t) {
     case 'join':
       game.join(client, message);
       break;
     case 'reborn':
-      if (entity) beginNextLife(game, client, entity, message);
+      beginNextLife(game, client, message);
       break;
     case 'sig':
       if (entity?.isOnFeet) sendSignal(game, client, entity, Number(message.k));
@@ -67,20 +73,29 @@ export function handleMessage(game: Game, client: Client, message: ClientMessage
   }
 }
 
-/** After death: the next life, with a trait or one of the perks of the last one. */
-function beginNextLife(game: Game, client: Client, entity: Entity, message: ClientMessage) {
-  if (entity.alive || !entity.owner) return;
-  const { token, profile } = entity.owner;
+/**
+ * After death: the next life, with a trait or one of the perks of the last one. The player may have lost the place while
+ * the life card was open; then the token of the message tells who it is.
+ */
+function beginNextLife(game: Game, client: Client, message: ClientMessage) {
+  const { entity } = client;
+  if (entity?.alive) return;
+  const token = entity?.owner?.token ?? readToken(message.token);
+  const profile = entity?.owner?.profile ?? game.store.get(token);
+  if (!profile) return;
   const wish = String(message.trait ?? '');
   const isTrait = (TRAITS as readonly string[]).includes(wish);
-  const isOwnPerk = (PERKS as readonly string[]).includes(wish) && entity.perks.includes(wish);
+  const isOwnPerk = (PERKS as readonly string[]).includes(wish) && !!profile.meta.perks?.includes(wish);
   profile.meta.trait = isTrait || isOwnPerk ? wish : '';
-  entity.owner = null;
-  entity.client = null;
-  client.entity = null;
-  game.owned.delete(token);
+  if (entity) {
+    entity.owner = null;
+    entity.client = null;
+    client.entity = null;
+    game.owned.delete(token);
+  }
   game.store.put(token, profile);
-  game.join(client, { token, name: profile.name, kind: message.kind === 1 ? 1 : 0, lang: client.lang });
+  const lang = entity ? client.lang : message.lang;
+  game.join(client, { token, name: profile.name, kind: message.kind === 1 ? 1 : 0, lang });
 }
 
 function sendSignal(game: Game, client: Client, entity: Entity, signal: number) {
@@ -124,7 +139,7 @@ function sendOverview(game: Game, client: Client, token: unknown) {
       hornet: summarizeLife(profile.hornet),
       lives: profile.meta.lives,
     },
-    quota: game.quota(),
+    places: countPlaces(game),
     players: countPlayers(game),
     now: game.now(),
     col: game.summary(),

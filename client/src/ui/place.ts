@@ -30,87 +30,82 @@ export interface ScreenSpot {
   arrowAngle: number | null;
 }
 
-const PHONE_WIDTH = 600;
-const FLAT_HEIGHT = 500;
-const PHONE_MARGINS = { L: 34, T: 210, B: 300 };
-const FLAT_MARGINS = { L: 44, T: 84, B: 64 };
-const WIDE_MARGINS = { L: 70, T: 120, B: 130 };
-
-function marginsFor(isPhone: boolean, height: number) {
-  if (isPhone) return PHONE_MARGINS;
-  return height < FLAT_HEIGHT ? FLAT_MARGINS : WIDE_MARGINS;
-}
-
-export function area(game: GameClient, covered: Box[] = []): Area {
-  const { w, h } = game.view;
-  const phone = w < PHONE_WIDTH;
-  const { L: marginX, T: marginTop, B: marginBottom } = marginsFor(phone, h);
-  return { w, h, marginX, marginTop, marginBottom, phone, placed: [], covered };
-}
+/** Whether a point that is out of sight gets a marker at the edge: never, while there is room for it, or in any case. */
+export type AtEdge = 'never' | 'withRoom' | 'always';
 
 /** Half the width of a marker, in pixels. */
 const HALF_WIDTH = 32;
+const PHONE_WIDTH = 600;
+const FLAT_HEIGHT = 500;
+const FLAT_MARGINS = { L: 48, T: 84, B: 64 };
+const WIDE_MARGINS = { L: 70, T: 120, B: 130 };
+/** On upright phones the interface takes these shares of the height at the top and at the bottom. */
+const PHONE_TOP = 0.35;
+const PHONE_BOTTOM = 0.28;
+
+function marginsFor(isPhone: boolean, height: number) {
+  if (isPhone) return { L: 48, T: height * PHONE_TOP, B: height * PHONE_BOTTOM };
+  return height < FLAT_HEIGHT ? FLAT_MARGINS : WIDE_MARGINS;
+}
+
+/** `safeMargin`: what the camera or round corners take from the sides of the screen. */
+export function area(game: GameClient, covered: Box[] = [], safeMargin = 0): Area {
+  const { w, h } = game.view;
+  const phone = w < PHONE_WIDTH;
+  const { L, T: marginTop, B: marginBottom } = marginsFor(phone, h);
+  const marginX = Math.max(L, safeMargin + HALF_WIDTH);
+  return { w, h, marginX, marginTop, marginBottom, phone, placed: [], covered };
+}
+
 /** A marker is anchored at its lower end: symbol and text need this much space above it. */
-const SPACE_ABOVE = 82;
+const SPACE_ABOVE = 90;
 const SPACE_BELOW = 6;
 /** Distance that markers at the edge keep from each other. */
 const SPACING_X = 56;
-const SPACING_Y = 75;
-/** Added to the way out of a box that ends in another box. */
-const BLOCKED_EXIT_PENALTY = 400;
-const MAX_ATTEMPTS = 5;
+const SPACING_Y = 78;
+/** Points around a place that is taken: rings with growing radius. This is the distance from point to point in pixels. */
+const POINT_DISTANCE = 22;
+const RINGS = 17;
 
 const isUnder = (box: Box, x: number, y: number) =>
   x > box[0] - HALF_WIDTH && x < box[2] + HALF_WIDTH && y > box[1] - SPACE_BELOW && y < box[3] + SPACE_ABOVE;
 
-const isOnScreen = ({ w, h }: Area, [x, y]: Point) => !(x < 30 || x > w - 30 || y < 44 || y > h - 34);
+const isOnScreen = ({ w, h, marginX }: Area, x: number, y: number) =>
+  x >= marginX && x <= w - marginX && y > 60 && y < h - 30;
 
-/** The shortest way out of a box that stays on the screen. */
-function exitFrom(box: Box, area: Area, x: number, y: number): Point | null {
-  const exits: Point[] = [
-    [box[2] + HALF_WIDTH, y],
-    [box[0] - HALF_WIDTH, y],
-    [x, box[3] + SPACE_ABOVE],
-    [x, box[1] - SPACE_BELOW],
-  ];
-  let best: Point | null = null;
-  let bestCost = 1e9;
-  for (const exit of exits) {
-    if (!isOnScreen(area, exit)) continue;
-    const isBlocked = area.covered.some((other) => other !== box && isUnder(other, exit[0], exit[1]));
-    const cost = Math.hypot(exit[0] - x, exit[1] - y) + (isBlocked ? BLOCKED_EXIT_PENALTY : 0);
-    if (cost < bestCost) {
-      bestCost = cost;
-      best = exit;
+const isUncovered = (area: Area, x: number, y: number) => !area.covered.some((box) => isUnder(box, x, y));
+
+const isFree = (area: Area, x: number, y: number) =>
+  isUncovered(area, x, y) &&
+  !area.placed.some((other) => Math.abs(other[0] - x) < SPACING_X && Math.abs(other[1] - y) < SPACING_Y);
+
+/** The nearest point that passes the check, or null. */
+function findPoint(area: Area, x: number, y: number, isGood: typeof isFree): Point | null {
+  if (isGood(area, x, y)) return [x, y];
+  for (let ring = 1; ring <= RINGS; ring++) {
+    const points = Math.ceil(ring * Math.PI * 2);
+    for (let point = 0; point < points; point++) {
+      const angle = (point / points) * Math.PI * 2;
+      const nearX = x + Math.cos(angle) * ring * POINT_DISTANCE;
+      const nearY = y + Math.sin(angle) * ring * POINT_DISTANCE;
+      if (isOnScreen(area, nearX, nearY) && isGood(area, nearX, nearY)) return [nearX, nearY];
     }
   }
-  return best;
+  return null;
 }
 
-/** Moves a marker at the edge away from the interface and from the markers placed before it. */
-function findFreePoint(area: Area, startX: number, startY: number): Point {
-  let x = startX;
-  let y = startY;
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    let moved = false;
-    for (const box of area.covered) {
-      if (!isUnder(box, x, y)) continue;
-      const exit = exitFrom(box, area, x, y);
-      if (exit) {
-        [x, y] = exit;
-        moved = true;
-      }
-    }
-    for (const other of area.placed) {
-      if (Math.abs(other[0] - x) < SPACING_X && Math.abs(other[1] - y) < SPACING_Y) {
-        y = other[1] + (other[1] > area.h / 2 ? -(SPACING_Y + 1) : SPACING_Y + 1);
-        moved = true;
-      }
-    }
-    if (!moved) break;
-  }
-  return [x, y];
+/**
+ * The nearest point where a marker lies neither under the interface nor over another marker. When the screen is full
+ * only markers that are shown in any case get a place, over others.
+ */
+export function findFreePoint(area: Area, x: number, y: number, atEdge: AtEdge): Point | null {
+  const free = findPoint(area, x, y, isFree);
+  if (free || atEdge !== 'always') return free;
+  return findPoint(area, x, y, isUncovered) ?? [x, y];
 }
+
+/** Whether an arrow crosses what stands above the symbol. */
+export const pointsUp = (arrowAngle: number | null) => arrowAngle !== null && Math.sin(arrowAngle) < -0.5;
 
 /** Reused in every call: direction from the middle of the screen to a point outside the picture. Its y points down. */
 const direction = { x: 0, y: 0 };
@@ -127,8 +122,15 @@ function aimAt(game: GameClient, x: number, y: number, z: number) {
   direction.y = -viewY / length;
 }
 
-/** `keep`: the marker moves to the edge instead of disappearing. */
-export function place(game: GameClient, area: Area, x: number, y: number, z: number, keep: boolean): ScreenSpot | null {
+/** Where the marker of a point in the world belongs, or null when it has no place. */
+export function place(
+  game: GameClient,
+  area: Area,
+  x: number,
+  y: number,
+  z: number,
+  atEdge: AtEdge,
+): ScreenSpot | null {
   const seen = game.project(x, y, z);
   const isOutside =
     !seen ||
@@ -138,10 +140,11 @@ export function place(game: GameClient, area: Area, x: number, y: number, z: num
     seen[1] > area.h - area.marginBottom;
   const isCovered = !isOutside && area.covered.some((box) => isUnder(box, seen[0], seen[1]));
   if (!isOutside && !isCovered) return { x: seen[0], y: seen[1], arrowAngle: null };
-  if (!keep) return null;
+  if (atEdge === 'never') return null;
 
   if (isCovered) {
-    const free = findFreePoint(area, seen[0], seen[1]);
+    const free = findFreePoint(area, seen[0], seen[1], atEdge);
+    if (!free) return null;
     area.placed.push(free);
     return { x: free[0], y: free[1], arrowAngle: Math.atan2(seen[1] - free[1], seen[0] - free[0]) };
   }
@@ -154,7 +157,9 @@ export function place(game: GameClient, area: Area, x: number, y: number, z: num
     area,
     area.w / 2 + direction.x * reach,
     (area.marginTop + area.h - area.marginBottom) / 2 + direction.y * reach + 16,
+    atEdge,
   );
+  if (!free) return null;
   area.placed.push(free);
   return { x: free[0], y: free[1], arrowAngle: Math.atan2(direction.y, direction.x) };
 }

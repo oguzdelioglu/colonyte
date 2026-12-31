@@ -1,6 +1,6 @@
 // The window that all panels use. The <dialog> element manages the focus and the Esc key.
 import { type MessageKey, onLanguageChange, t } from '../../i18n/index.ts';
-import { createElement, type IconName, icon } from '../dom.ts';
+import { createElement, type IconName, icon, usesTouch } from '../dom.ts';
 import { cancelKeyBinding } from './key-binder.ts';
 
 interface OpenSheet {
@@ -21,7 +21,9 @@ export const sheetElement = (): HTMLElement | null => current?.dialog ?? null;
 /** Opens a window and closes the one before it. `build` runs again when the language changes, `done` when it closes. */
 export function sheet(build: () => HTMLElement[], done: () => void = () => {}, className = ''): OpenSheet {
   closeSheet(true);
-  const dialog = createElement('dialog', `modal ${className}`.trim());
+  // On touch screens no button gets the focus: nobody could use it, and it would look as if it was pressed.
+  const isTouch = usesTouch();
+  const dialog = createElement('dialog', `modal ${className}`.trim(), { autofocus: isTouch });
   const box = createElement('div', 'sheet');
   box.append(...build());
   dialog.append(box);
@@ -36,7 +38,7 @@ export function sheet(build: () => HTMLElement[], done: () => void = () => {}, c
   const opened: OpenSheet = { dialog, box, build, done };
   current = opened;
   dialog.showModal();
-  box.querySelector<HTMLElement>(FIRST_FOCUS)?.focus({ preventScroll: true });
+  if (!isTouch) box.querySelector<HTMLElement>(FIRST_FOCUS)?.focus({ preventScroll: true });
   return opened;
 }
 

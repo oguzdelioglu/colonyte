@@ -52,12 +52,22 @@ export interface Standing {
   rival: { name: string; points: number } | null;
 }
 
+/** A row further down on the board. */
+export interface Neighbour extends Pick<RankedPlayer, 'name' | 'kind' | 'points' | 'title' | 'online' | 'me'> {
+  place: number;
+}
+
 export interface Board {
   top: RankedPlayer[];
   /** Number of players on the board. */
   players: number;
   me: Standing | null;
+  /** The own row with the players right ahead and right behind, for someone who is on the board but not in `top`. */
+  near?: Neighbour[];
 }
+
+/** Places that are crowned in the game: the best players of the week. */
+export const CROWNED_PLACES = 3;
 
 export interface Ranking {
   /** Seconds until the week ends. */

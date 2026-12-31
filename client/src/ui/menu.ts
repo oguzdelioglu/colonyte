@@ -1,6 +1,7 @@
 // The start screen: the macro scene behind it, on the left the name, the side to play and the button to begin. There are
 // no accounts.
 import { jobForAge } from '../../../shared/constants.ts';
+import type { MeadowPlaces } from '../../../shared/places.ts';
 import { calendar } from '../../../shared/seasons.ts';
 import type { Peek, Session } from '../game/session.ts';
 import { jobName, language, languageInfo, type MessageKey, setLanguage, t } from '../i18n/index.ts';
@@ -51,7 +52,8 @@ export class Menu {
   /** Season, population and players right now. */
   private readonly worldState = createElement('span', 'now');
   private readonly sideButtons: HTMLButtonElement[] = [];
-  private readonly hornetSpots = createElement('em');
+  /** Places for bees and for hornets. */
+  private readonly places = [createElement('em'), createElement('em')] as const;
   private title!: HTMLElement;
   private main!: HTMLElement;
   private league!: League;
@@ -185,22 +187,22 @@ export class Menu {
         'div',
         'pick',
         { role: 'radiogroup', 'aria-label': t('menu.chooseSide') },
-        this.createSideButton(BEE, 'menu.bee', 'menu.beeNote', null),
-        this.createSideButton(HORNET, 'menu.hornet', 'menu.hornetNote', this.hornetSpots),
+        this.createSideButton(BEE, 'menu.bee', 'menu.beeNote'),
+        this.createSideButton(HORNET, 'menu.hornet', 'menu.hornetNote'),
       ),
       this.note,
       createElement('div', 'm-go', {}, this.playButton, this.savedLife),
     );
   }
 
-  private createSideButton(side: number, name: MessageKey, note: MessageKey, extra: Node | null) {
+  private createSideButton(side: typeof BEE | typeof HORNET, name: MessageKey, note: MessageKey) {
     const button = createElement(
       'button',
       'side',
       { type: 'button', role: 'radio', 'data-k': side, onclick: () => this.choose(side) },
       createElement('b', '', {}, t(name)),
       createElement('span', '', {}, t(note)),
-      extra,
+      this.places[side],
     );
     this.sideButtons[side] = button;
     return button;
@@ -260,10 +262,10 @@ export class Menu {
   }
 
   setReady() {
-    this.updateRanking();
     this.ready = true;
     this.loaded = 1;
-    this.updatePlayButton();
+    // the server may have answered while the page was still loading
+    this.refresh();
     if (this.isQueued) this.submit();
   }
 
@@ -305,10 +307,9 @@ export class Menu {
     this.nameInput.focus();
   }
 
-  /** A player with a saved hornet always has a place. */
   private isHornetSideFull(): boolean {
-    const { peek } = this.session;
-    return !!peek && !peek.me?.hornet && peek.quota.have >= peek.quota.cap;
+    const hornets = this.session.peek?.places.hornets;
+    return !!hornets && hornets.taken >= hornets.total;
   }
 
   /** Shows the latest state of the server: saved life, places for hornets, season and population. */
@@ -316,9 +317,7 @@ export class Menu {
     const { peek, status } = this.session;
     const savedName = peek?.me?.name;
     if (savedName && !this.nameWasTyped && !this.nameInput.value) this.nameInput.value = savedName;
-    this.hornetSpots.textContent = peek
-      ? t('menu.hornetSpots', { taken: peek.quota.have, places: peek.quota.cap })
-      : '';
+    if (peek) this.updatePlaces(peek.places);
     this.sideButtons[HORNET]?.setAttribute('aria-disabled', String(this.isHornetSideFull()));
     const savedLife = this.savedLifeText(peek?.me ?? null);
     this.savedLife.textContent = savedLife;
@@ -328,6 +327,15 @@ export class Menu {
     if (status === 'offline') this.say(t('menu.serverUnreachable'), true);
     else if (this.note.textContent === t('menu.serverUnreachable')) this.say('');
     this.updatePlayButton();
+  }
+
+  /** How full the meadow is on both sides. More players bring more places. */
+  private updatePlaces({ bees, hornets }: MeadowPlaces) {
+    for (const [side, { taken, total }] of [bees, hornets].entries()) {
+      const label = this.places[side]!;
+      setText(label, t('menu.places', { taken, total }));
+      label.style.setProperty('--v', String(total ? taken / total : 1));
+    }
   }
 
   private savedLifeText(me: Peek['me']): string {

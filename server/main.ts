@@ -22,6 +22,10 @@ const TRUSTED_PROXIES = Number(process.env.TRUST_PROXY ?? 0);
 const IS_LAN_ONLY = process.env.LAN === '1';
 /** Where counted milestones go. Without it this server counts nothing. */
 const USAGE_URL = process.env.USAGE_URL ?? '';
+/** The most players at the same time, for a server that cannot carry the usual number. */
+const MAX_PLAYERS = Number(process.env.MAX_PLAYERS) || undefined;
+/** Seconds without a sign of life after which a player gives up the place; 0: never. */
+const AWAY_LIMIT = process.env.AWAY_LIMIT ? Number(process.env.AWAY_LIMIT) : undefined;
 const MAX_MESSAGE_BYTES = 2048;
 const PING_INTERVAL_MS = 15000;
 const FIRST_BACKUP_MS = 600_000;
@@ -31,7 +35,7 @@ const SHUTDOWN_DELAY_MS = 300;
 
 const store = new Store(DATABASE);
 store.prune();
-const game = new Game({ store });
+const game = new Game({ store, maxPlayers: MAX_PLAYERS, awayLimit: AWAY_LIMIT });
 game.start();
 
 // ---- connections ----

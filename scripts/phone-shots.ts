@@ -1,0 +1,351 @@
+// Takes pictures of all screens on phones, tablets and computers, to look at their layout: start screen, windows, hive,
+// meadow, fights and the ends of a life.
+// node scripts/phone-shots.ts [devices] [screens]     for example: iphone,sideways fly,panel     (nothing or '-': all)
+// Environment: LOCALE (language of the browser), LIMIT (seconds)
+// The pictures are in .shots/phone/<device>-<screen>.png. Silent, opens no window.
+import { mkdirSync } from 'node:fs';
+import type { Page } from 'playwright-core';
+import { WebSocket } from 'ws';
+import { collectErrors, launch } from './browser.ts';
+import { offsetFor, stage } from './stage.ts';
+import { exitAfter } from './timeout.ts';
+
+interface Device {
+  width: number;
+  height: number;
+  density: number;
+  /** Edges that belong to the camera, the round corners and the home bar: top, right, bottom, left. */
+  insets?: [number, number, number, number];
+  /** A computer with mouse and keys, without a touch screen. */
+  hasMouse?: true;
+}
+/** Sizes in CSS pixels. Browsers with visible bars leave less height than the screen has. */
+const DEVICES: Record<string, Device> = {
+  iphone: { width: 390, height: 844, density: 2, insets: [47, 0, 34, 0] },
+  safari: { width: 390, height: 664, density: 2 },
+  small: { width: 360, height: 560, density: 2 },
+  sideways: { width: 844, height: 390, density: 2, insets: [0, 47, 21, 47] },
+  flat: { width: 667, height: 331, density: 2 },
+  /** A browser that keeps its address bar and leaves the edges beside the camera free. */
+  brave: { width: 780, height: 357, density: 2, insets: [0, 0, 20, 0] },
+  tablet: { width: 820, height: 1180, density: 1 },
+  desk: { width: 1180, height: 820, density: 1 },
+  computer: { width: 1440, height: 810, density: 1, hasMouse: true },
+  laptop: { width: 1280, height: 600, density: 1, hasMouse: true },
+};
+
+/** A grown bee in good health. */
+const FIT = { energy: 90, hp: 100, heat: 36, age: 22 };
+const MIDDLE_CELL = 17130;
+/** Damage that brings a bee down without killing it at once. */
+const LAST_BLOW = { set: { hp: 4 }, hurt: 8 };
+const PAGES_AT_ONCE = 5;
+const OUT_DIR = '.shots/phone';
+
+/** Players for the ranking: name, side and experience. */
+const LEAGUE: [name: string, kind: number, experience: number][] = [
+  ['Mira', 0, 412],
+  ['Bombus', 0, 365],
+  ['Vespa', 1, 298],
+  ['Kiraz', 0, 214],
+  ['Nektar', 0, 177],
+  ['Papatya', 0, 121],
+  ['Lavender', 0, 96],
+  ['Zephyr', 0, 61],
+  ['Orientalis', 1, 40],
+  ['Pollen Pete', 0, 23],
+  ['Drone 7', 0, 12],
+];
+/** Experience of the player in the pictures. */
+const OWN_EXPERIENCE = 106;
+
+type Actions = ReturnType<typeof actionsOf>;
+interface Screen {
+  /** Part of the tour: the pages of a part run through its screens in order. */
+  part: 'menu' | 'game';
+  /** Brings the screen up. */
+  open: (page: Actions) => Promise<unknown>;
+  /** Milliseconds until the picture. */
+  wait?: number;
+  /** Puts the game back into its usual state. */
+  close?: (page: Actions) => Promise<unknown>;
+  /** The screen belongs to the touch controls. */
+  needsTouch?: true;
+}
+
+/** What the screens need from a page. */
+function actionsOf(page: Page, hasMouse = false) {
+  const evaluate = (expression: string) => page.evaluate(expression);
+  const until = (condition: string, timeout = 9000) =>
+    page.waitForFunction(condition, undefined, { timeout, polling: 30 });
+  const dev = (command: object) => evaluate(`game.net.send(${JSON.stringify({ t: 'dev', ...command })})`);
+  /** Flies above a point of the meadow. */
+  const fly = async (x: number, z: number, height = 30, more: object = {}) => {
+    const ground = (await evaluate(`Math.max(game.world.height(${x},${z}),game.world.water(${x},${z}))`)) as number;
+    await dev({ tp: [x, ground + height, z], set: FIT, ...more });
+    await until(`Math.abs(game.self.x-(${x}))<20&&Math.abs(game.self.z-(${z}))<20`);
+  };
+  const press = (selector: string) => {
+    const target = page.locator(selector).first();
+    return hasMouse ? target.click({ timeout: 4000 }) : target.tap({ timeout: 4000 });
+  };
+  const pause = () => (hasMouse ? page.keyboard.press('Escape') : press('.tb.sm:last-child'));
+  const closeWindow = () => evaluate(`document.querySelector('dialog .go,dialog .sheet>.btn:last-child')?.click()`);
+  /** Takes the first card until nothing is left to choose. */
+  const choose = async () => {
+    for (let round = 0; round < 8; round++) {
+      await page.waitForTimeout(round ? 220 : 500);
+      if (!(await evaluate('hud.choice.take(0)'))) return;
+    }
+  };
+  /** On phones the cards wait behind a button. */
+  const openCards = () => evaluate(`document.querySelector('.choice.folded .ch')?.click()`);
+  return { page, hasMouse, evaluate, until, dev, fly, press, pause, closeWindow, choose, openCards };
+}
+
+const SCREENS: Record<string, Screen> = {
+  start: { part: 'menu', open: async () => {}, wait: 900 },
+  // On computers the league is on the start screen itself.
+  league: {
+    part: 'menu',
+    needsTouch: true,
+    open: ({ press }) => press('.m-chip'),
+    wait: 900,
+    close: ({ closeWindow }) => closeWindow(),
+  },
+  settings: {
+    part: 'menu',
+    open: ({ press }) => press('.m-top .btn:last-child'),
+    wait: 500,
+    close: ({ page }) => page.keyboard.press('Escape'),
+  },
+  cell: { part: 'game', open: async () => {}, wait: 2500 },
+  walk: {
+    part: 'game',
+    open: ({ dev }) => dev({ cell: MIDDLE_CELL, duty: 'clean', set: FIT }),
+    wait: 6500,
+  },
+  panel: {
+    part: 'game',
+    open: ({ evaluate }) => evaluate('hud.toggleBoard()'),
+    wait: 900,
+    close: ({ evaluate }) => evaluate('hud.toggleBoard()'),
+  },
+  fly: { part: 'game', open: ({ fly }) => fly(300, 100, 30, { duty: 'nectar' }), wait: 6500 },
+  announce: { part: 'game', open: ({ dev }) => dev({ duty: 'field' }), wait: 1300 },
+  offer: { part: 'game', open: ({ dev }) => dev({ offer: 1 }), wait: 3500 },
+  offers: { part: 'game', open: ({ openCards }) => openCards(), wait: 500, close: ({ choose }) => choose() },
+  perk: {
+    part: 'game',
+    open: async ({ page, choose, dev, openCards }) => {
+      await choose();
+      await dev({ perk: 1 });
+      await page.waitForTimeout(700);
+      await openCards();
+    },
+    wait: 700,
+    close: ({ choose }) => choose(),
+  },
+  event: { part: 'game', open: ({ dev }) => dev({ event: 'flow' }), wait: 5200 },
+  // Everything at once: a colony event, a new ability, a new task and a message.
+  busy: {
+    part: 'game',
+    open: async ({ dev, choose, page }) => {
+      await choose();
+      await dev({ clear: 1, cell: MIDDLE_CELL, set: FIT, event: 'swarm' });
+      await page.waitForTimeout(3800);
+      await dev({ perk: 1 });
+      await dev({ duty: 1 });
+    },
+    wait: 1300,
+  },
+  // The same some seconds later.
+  later: { part: 'game', open: async () => {}, wait: 5200, close: ({ choose }) => choose() },
+  wheel: {
+    part: 'game',
+    needsTouch: true,
+    open: ({ press }) => press('.tb.thumb'),
+    wait: 500,
+    close: ({ page }) => page.touchscreen.tap(5, 5),
+  },
+  map: {
+    part: 'game',
+    open: ({ evaluate }) => evaluate('hud.toggleMap()'),
+    wait: 700,
+    close: ({ evaluate }) => evaluate('hud.toggleMap()'),
+  },
+  pause: { part: 'game', open: (page) => page.pause(), wait: 500, close: ({ closeWindow }) => closeWindow() },
+  options: {
+    part: 'game',
+    open: async ({ page, pause, press }) => {
+      await pause();
+      await page.waitForTimeout(200);
+      await press('dialog .list .btn:nth-child(3)');
+    },
+    wait: 500,
+    close: async ({ page, evaluate }) => {
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(150);
+      await evaluate(`document.querySelector('dialog .go')?.click()`);
+    },
+  },
+  // The tour of the screen: the greeting and its stops.
+  tour: {
+    part: 'game',
+    open: async ({ page, pause, press }) => {
+      await pause();
+      await page.waitForTimeout(200);
+      await press('dialog .list .btn:nth-child(5)');
+    },
+    wait: 700,
+  },
+  tour1: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
+  tour2: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
+  tour3: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
+  tour4: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
+  tour5: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
+  tour6: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
+  tour7: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
+  tour8: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
+  tour9: {
+    part: 'game',
+    open: ({ press }) => press('.tour .go'),
+    wait: 650,
+    close: ({ evaluate }) => evaluate(`document.querySelector('.tour .go')?.click()`),
+  },
+  // The server of the stage never asks, so the page gets the messages from here.
+  away: {
+    part: 'game',
+    open: async ({ page, evaluate }) => {
+      await page.waitForTimeout(3200);
+      await evaluate(`game.net.emit('away',{s:47})`);
+    },
+    wait: 900,
+    // on a computer the question is gone as soon as the mouse moves
+    close: ({ page, press, hasMouse }) =>
+      hasMouse ? page.mouse.move(90, 90, { steps: 5 }) : press('.still-there .go'),
+  },
+  rest: {
+    part: 'game',
+    open: ({ evaluate }) => evaluate(`game.net.emit('rest',{})`),
+    wait: 1100,
+    close: async ({ page, press, until }) => {
+      await press('.rest .go');
+      await until(`game.joined&&game.self&&!document.getElementById('veil').classList.contains('on')`);
+      await page.waitForTimeout(700);
+    },
+  },
+  enemy: {
+    part: 'game',
+    open: async ({ fly, dev }) => {
+      await fly(260, -420, 45);
+      await dev({ hornet: [10, 4, -40], chase: 12 });
+    },
+    wait: 1500,
+  },
+  mash: {
+    part: 'game',
+    open: ({ dev, until }) =>
+      dev({ set: { ...FIT, energy: 60 }, hornet: [0, 0, -2], chase: 20 }).then(() =>
+        until('game.self.mode===6||game.self.hp<=0', 9000).catch(() => {}),
+      ),
+    wait: 700,
+  },
+  down: {
+    part: 'game',
+    open: async ({ fly, dev, page }) => {
+      await dev({ clear: 1 });
+      await fly(300, 100, 30);
+      await page.waitForTimeout(400);
+      await dev(LAST_BLOW);
+    },
+    wait: 2200,
+  },
+  card: { part: 'game', open: ({ dev }) => dev({ kill: 'hornet' }), wait: 7000 },
+};
+
+/** Lets players without a page earn experience, so that the ranking has rows. */
+async function fillLeague(address: string) {
+  const play = ([name, kind, experience]: (typeof LEAGUE)[number]) =>
+    new Promise<void>((resolve, reject) => {
+      const socket = new WebSocket(address);
+      socket.on('error', reject);
+      socket.on('open', () => socket.send(JSON.stringify({ t: 'join', name, kind, lang: 'en' })));
+      socket.on('message', (data, isBinary) => {
+        if (isBinary || JSON.parse(String(data)).t !== 'welcome') return;
+        socket.send(JSON.stringify({ t: 'dev', gain: experience }));
+        setTimeout(() => {
+          socket.close();
+          resolve();
+        }, 250);
+      });
+    });
+  await Promise.all(LEAGUE.map(play));
+}
+
+const [devicesWanted = '-', screensWanted = '-'] = process.argv.slice(2);
+const chosen = <T>(all: Record<string, T>, wanted: string) =>
+  Object.entries(all).filter(([name]) => wanted === '-' || wanted.split(',').includes(name));
+const devices = chosen(DEVICES, devicesWanted);
+const screens = chosen(SCREENS, screensWanted);
+
+exitAfter(Number(process.env.LIMIT ?? 170) * 1000);
+mkdirSync(OUT_DIR, { recursive: true });
+const [game, browser] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor(1.35, 0.4)) }), launch(true)]);
+await fillLeague(game.ws);
+
+async function tour(name: string, device: Device, part: Screen['part']) {
+  const { hasMouse } = device;
+  const own = screens.filter(([, screen]) => screen.part === part && !(hasMouse && screen.needsTouch));
+  if (!own.length) return;
+  const context = await browser.newContext({
+    viewport: { width: device.width, height: device.height },
+    deviceScaleFactor: device.density,
+    hasTouch: !hasMouse,
+    isMobile: !hasMouse,
+    locale: process.env.LOCALE ?? 'en-US',
+  });
+  const page = await context.newPage();
+  const errors = collectErrors(page);
+  if (device.insets) {
+    const [top, right, bottom, left] = device.insets;
+    const session = await context.newCDPSession(page);
+    await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right, bottom, left } });
+  }
+  const actions = actionsOf(page, hasMouse);
+  await page.goto(`${game.url}/?${part === 'game' ? 'auto=Elif&' : ''}q=low`);
+  await actions.until(
+    part === 'game'
+      ? 'window.ready===true&&game.joined&&game.self'
+      : 'window.ready===true&&session.ranking?.week.top.length',
+    40_000,
+  );
+  if (part === 'game') {
+    await actions.dev({ gain: OWN_EXPERIENCE });
+    await actions.until(`!document.getElementById('veil').classList.contains('on')`);
+    await actions.choose();
+  }
+  for (const [screenName, screen] of own) {
+    try {
+      await screen.open(actions);
+      await page.waitForTimeout(screen.wait ?? 600);
+      await page.screenshot({ path: `${OUT_DIR}/${name}-${screenName}.png` });
+      await screen.close?.(actions);
+      await page.waitForTimeout(150);
+    } catch (error) {
+      console.log(`${name}-${screenName}: ${String((error as Error).message).split('\n')[0]}`);
+    }
+  }
+  if (errors.length) console.log(name, part, [...new Set(errors)].slice(0, 4).join('\n'));
+  await context.close();
+}
+
+const jobs = devices.flatMap(([name, device]) => [() => tour(name, device, 'menu'), () => tour(name, device, 'game')]);
+await Promise.all(
+  Array.from({ length: PAGES_AT_ONCE }, async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) await job();
+  }),
+);
+await browser.close();
+await game.close();
+process.exit();

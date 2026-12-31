@@ -6,7 +6,7 @@ import { Mode } from '../../shared/actions.ts';
 import { Button } from '../../shared/constants.ts';
 import { wrapPi } from '../../shared/rng.ts';
 import { inMode } from './lib/conditions.ts';
-import { connectFingers } from './lib/fingers.ts';
+import { connectFingers, type Finger } from './lib/fingers.ts';
 import { evaluate, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, hoverAboveMeadow, PHONE, type Screen, TestGame } from './lib/test-game.ts';
@@ -233,6 +233,69 @@ await report.step('one finger looks around; the stick alone turns too', async ()
   await fingers.lift();
   assert.ok(stickTurn > 0.4, `turned by ${stickTurn.toFixed(3)} with the stick`);
   await phone.screenshot({ path: '.shots/camera-phone.png' });
+});
+
+/** Sends touches with chosen numbers. `all`: every finger on the screen, `changed`: the ones the event is about. */
+const touch = (type: string, all: Finger[], changed: Finger[]) =>
+  phone.evaluate(
+    ([eventType, onScreen, news]) => {
+      const canvas = document.querySelector<HTMLCanvasElement>('#c')!;
+      const create = ({ id, x, y }: { id: number; x: number; y: number }) =>
+        new Touch({ identifier: id, target: canvas, clientX: x, clientY: y });
+      const touches = onScreen.map(create);
+      const changedTouches = news.map(create);
+      canvas.dispatchEvent(new TouchEvent(eventType, { touches, changedTouches, bubbles: true, cancelable: true }));
+    },
+    [type, all, changed] as const,
+  );
+const isWalking = () => evaluate<boolean>(phone, 'new Promise(done=>setTimeout(()=>done(game.input.forward>0.8),120))');
+
+await report.step(
+  'the stick works with negative finger numbers, and after a finger that was never lifted',
+  async () => {
+    const lost = { id: -1204, x: 90, y: 600 };
+    await touch('touchstart', [lost], [lost]);
+    await touch('touchmove', [{ ...lost, y: 540 }], [{ ...lost, y: 540 }]);
+    assert.equal(await isWalking(), true, 'a negative number');
+    // no touchend: the phone has shown something else meanwhile
+    const next = { id: -1207, x: 170, y: 620 };
+    await touch('touchstart', [next], [next]);
+    assert.equal(await isWalking(), false, 'the lost finger still steers');
+    await touch('touchmove', [{ ...next, y: 550 }], [{ ...next, y: 550 }]);
+    assert.equal(await isWalking(), true, 'the next finger');
+    await evaluate(phone, `dispatchEvent(new Event('blur'))`);
+    assert.equal(await isWalking(), false, 'another app');
+  },
+);
+
+await report.step('upright, a finger that slides over a button near the thumb steers, a tap presses it', async () => {
+  const eye = (await phone.locator('.tb.thumb').nth(1).boundingBox())!;
+  const x = eye.x + eye.width / 2;
+  const y = eye.y + eye.height / 2;
+  const vision = () => evaluate<boolean>(phone, 'game.visionOn');
+  const before = await vision();
+  await fingers.press({ id: 1, x, y });
+  await fingers.move({ id: 1, x, y: y - 20 });
+  await fingers.move({ id: 1, x, y: y - 56 });
+  assert.equal(await isWalking(), true);
+  await fingers.lift();
+  assert.equal(await isWalking(), false);
+  assert.equal(await vision(), before);
+  await phone.touchscreen.tap(x, y);
+  assert.equal(await vision(), !before);
+  await phone.touchscreen.tap(x, y);
+});
+
+await report.step('a finger that came down too early steers as soon as the game is ready', async () => {
+  await evaluate(phone, 'game.input.enabled=false');
+  const early = { id: 7, x: 90, y: 600 };
+  await touch('touchstart', [early], [early]);
+  await evaluate(phone, 'game.input.enabled=true');
+  await touch('touchmove', [early], [early]);
+  await touch('touchmove', [{ ...early, y: 530 }], [{ ...early, y: 530 }]);
+  assert.equal(await isWalking(), true);
+  await touch('touchend', [], [early]);
+  assert.equal(await isWalking(), false);
 });
 
 report.checkConsole(testGame.consoleErrors());

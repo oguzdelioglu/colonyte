@@ -1,7 +1,8 @@
 // The authoritative world: the 30 Hz tick, all beings in it, and the entrance to everything that happens to them.
 // The parts are in game/: arrival and departure of players, birth, population, dance, casualties and messages.
 
-import { DT, hornetCap, type Job, Kind, MIN_BEES, SNAP_EVERY, TICK } from '../shared/constants.ts';
+import { AWAY, DT, type Job, Kind, MIN_BEES, SNAP_EVERY, TICK } from '../shared/constants.ts';
+import { MAX_PLAYERS } from '../shared/places.ts';
 import type { SelfState } from '../shared/protocol.ts';
 import { Rng } from '../shared/rng.ts';
 import { calendar } from '../shared/seasons.ts';
@@ -15,14 +16,17 @@ import { progress, review } from './duty.ts';
 import { Entity } from './entity.ts';
 import { Events } from './events.ts';
 import { Flora } from './flora.ts';
-import { countPlayers, join } from './game/arrival.ts';
+import { join } from './game/arrival.ts';
+import { reviewAttendance } from './game/attendance.ts';
 import { emerge, type NursingBond, rememberNurse } from './game/birth.ts';
 import { die, fall, letGo, revive } from './game/casualties.ts';
 import { leave, save, saveAll } from './game/departure.ts';
 import { EntityStep } from './game/entity-step.ts';
+import { crownedBeings } from './game/league.ts';
 import { makeLifeCard } from './game/life-card.ts';
 import { handleMessage } from './game/messages.ts';
 import { standOnCell } from './game/placement.ts';
+import { countPlaces, countPlayers } from './game/places.ts';
 import { fillPopulation, spawnBot } from './game/population.ts';
 import { Robbers } from './game/robbers.ts';
 import { describeSelf } from './game/self-state.ts';
@@ -45,6 +49,10 @@ export interface GameOptions {
   hornets?: boolean;
   /** animals of the wild; the same as `hornets` when it is not given */
   wild?: boolean;
+  /** the most players at the same time */
+  maxPlayers?: number;
+  /** seconds without a sign of life after which a player gives up the place; 0: never */
+  awayLimit?: number;
 }
 
 /** The state of the world as it is stored. */
@@ -56,6 +64,8 @@ interface SavedWorld {
 const TICK_MS = 1000 / TICK;
 /** Durations of the last ticks that are kept for the statistics. */
 const TIMED_TICKS = 600;
+/** Weight of the last tick in the average: single slow ones do not matter, half a minute does. */
+const TICK_WEIGHT = 0.002;
 /** After a delay at most this many ticks are made up at once. A greater delay is skipped. */
 const MAX_TICKS_AT_ONCE = 5;
 const MAX_DELAY_MS = 500;
@@ -89,6 +99,8 @@ export class Game {
   bonds = new Map<number, NursingBond>();
   rng: Rng;
   tickMs = new Float32Array(TIMED_TICKS);
+  /** Average duration of a tick, in ms. */
+  tickAverage = 0;
   /** Seconds the game has run. The real loop keeps it close to the wall clock, tests advance it faster. */
   time = 0;
   /** shifts the calendar, in seconds */
@@ -106,6 +118,8 @@ export class Game {
   /** the nest of the hornets */
   nest = { sugar: 60, larvae: 12, fed: 0 };
   minBees: number;
+  maxPlayers: number;
+  awayLimit: number;
   /** whether bot hornets live in this world */
   hasHornets: boolean;
   private epoch: number;
@@ -117,6 +131,8 @@ export class Game {
     this.rng = new Rng(options.seed ?? Date.now());
     this.epoch = options.epoch ?? Date.now() / 1000;
     this.minBees = options.bees ?? MIN_BEES;
+    this.maxPlayers = options.maxPlayers ?? MAX_PLAYERS;
+    this.awayLimit = options.awayLimit ?? AWAY.limit;
     this.hasHornets = options.hornets ?? true;
     this.store = options.store ?? new Store(':memory:');
     this.flora = new Flora(this.world);
@@ -165,7 +181,9 @@ export class Game {
       for (let ticks = 0; nextTickAt <= now && ticks < MAX_TICKS_AT_ONCE; ticks++) {
         const startedAt = performance.now();
         this.step();
-        this.tickMs[this.tick % TIMED_TICKS] = performance.now() - startedAt;
+        const duration = performance.now() - startedAt;
+        this.tickMs[this.tick % TIMED_TICKS] = duration;
+        this.tickAverage += (duration - this.tickAverage) * TICK_WEIGHT;
         nextTickAt += TICK_MS;
       }
       if (nextTickAt < now - MAX_DELAY_MS) nextTickAt = now;
@@ -233,11 +251,6 @@ export class Game {
   get hornetPlayers() {
     return this.countAlive(Kind.hornet, (entity) => !!entity.owner);
   }
-  /** One hornet player is allowed for every seven bees, bots included. */
-  quota() {
-    const bees = Math.max(this.countAlive(Kind.bee), this.minBees);
-    return { cap: hornetCap(bees), have: this.hornetPlayers };
-  }
   /** `isAbroad`: a forager may start in the meadow instead of the hive. */
   spawnBot(kind: number, role?: Role, isAbroad = false): Entity {
     return spawnBot(this, kind, role, isAbroad);
@@ -276,7 +289,7 @@ export class Game {
   /** Adds experience in a job. Every new level gives a perk to choose. */
   gain(entity: Entity, job: Job, experience: number) {
     const levelBefore = entity.level(job);
-    const gained = entity.has('wise') ? experience * 1.15 : experience;
+    const gained = experience * entity.learning;
     entity.xp[job] += gained;
     if (entity.owner) countExperience(entity.owner.profile, entity.kind, job, gained);
     const level = entity.level(job);
@@ -377,6 +390,7 @@ export class Game {
   }
   private reviewPlayers() {
     fillPopulation(this);
+    reviewAttendance(this);
     for (const { entity } of this.clients) {
       if (!entity) continue;
       entity.sendSummary();
@@ -395,20 +409,15 @@ export class Game {
   broadcast(message: unknown) {
     for (const client of this.clients) if (client.entity) client.event(message);
   }
-  /** The state of the colony and its best players. */
+  /** The state of the colony, and who among those in the meadow leads the ranking of the week. */
   summary() {
-    const top = this.entities
-      .filter((entity) => entity.owner && entity.isBee && entity.alive)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 5)
-      .map((entity) => ({ id: entity.id, n: entity.name, s: Math.round(entity.score) }));
     return {
       ...this.colony.summary(),
       bees: this.countAlive(Kind.bee),
       hornets: this.countAlive(Kind.hornet),
       players: countPlayers(this),
       nest: Math.round(this.nest.sugar),
-      top,
+      crowned: crownedBeings(this),
     };
   }
   selfState(entity: Entity): SelfState {
@@ -419,6 +428,7 @@ export class Game {
     const durations = [...this.tickMs].sort((a, b) => a - b);
     return {
       players: countPlayers(this),
+      places: countPlaces(this),
       entities: this.entities.length,
       tickAvg: durations.reduce((sum, duration) => sum + duration, 0) / durations.length,
       tickP99: durations[Math.floor(durations.length * 0.99)]!,

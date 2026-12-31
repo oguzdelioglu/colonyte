@@ -328,9 +328,9 @@ export class Entity {
   get dashCool() {
     return this.has('quick') ? DASH.quick : DASH.cool;
   }
-  get score() {
-    const { cleaner, nurse, builder, guard, forager } = this.xp;
-    return cleaner + nurse + builder + guard + forager;
+  /** Factor on the experience of every work. */
+  get learning() {
+    return this.has('wise') ? 1.15 : 1;
   }
 
   /** Whether a button was pressed in this step. */

@@ -70,6 +70,14 @@ export class Client {
   recoverAt = 0;
   helpAt = -99;
   skipAt = -99;
+  /** when the points were last stored for the ranking, ms */
+  pointsSavedAt = 0;
+
+  // ---- see game/attendance.ts ----
+  /** when the player last did something, in seconds of game time */
+  activeAt = 0;
+  /** when the player was asked whether somebody is there; null: not asked */
+  askedAt: number | null = null;
 
   /** answered the last ping */
   alive = true;

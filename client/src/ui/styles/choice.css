@@ -1,19 +1,34 @@
-/* The cards to choose a task or an ability. */
+/* The cards to choose a task or an ability. On computers they stand below the small map. */
 
 .choice {
   position: absolute;
   right: var(--sr);
-  top: calc(var(--st) + 86px);
+  top: calc(var(--st) + 262px);
   width: min(320px, 31vw);
   display: grid;
   gap: 7px;
   animation: slide 0.32s var(--ease);
 }
+:where(.no-minimap) .choice {
+  top: calc(var(--st) + 94px);
+}
+@media (max-height: 580px) {
+  .choice {
+    top: calc(var(--st) + 94px);
+  }
+  html:not(.touch) .choosing .minimap {
+    visibility: hidden;
+  }
+}
 .choice .ch {
   display: flex;
   align-items: baseline;
   gap: 10px;
+  pointer-events: none;
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+}
+.choice .ch .iw {
+  display: none;
 }
 .choice h3 {
   font-size: 15.5px;

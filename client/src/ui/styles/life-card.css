@@ -14,19 +14,33 @@
   overflow: auto;
   touch-action: pan-y;
 }
-.finale .photo {
+.finale .shot {
   flex: none;
+  position: relative;
+  animation: rise 0.8s var(--ease) both;
+}
+.finale .photo {
   --h: min(720px, calc(100dvh - 60px));
+  display: block;
   height: var(--h);
   width: calc(var(--h) * 0.8);
   border-radius: 16px;
   box-shadow: 0 26px 80px rgb(0 0 0 / 0.6);
-  animation: rise 0.8s var(--ease) both;
 }
 .finale .side2 {
   width: min(380px, 100%);
   display: grid;
   gap: 16px;
+}
+/* The buttons for the picture stand between the two ways to go on. */
+.finale .end {
+  display: contents;
+}
+.finale .side2 .row {
+  order: 1;
+}
+.finale .link {
+  order: 2;
 }
 .finale h2 {
   font-size: 22px;
@@ -36,6 +50,22 @@
 .finale p {
   color: var(--soft);
 }
+.finale .chosen {
+  display: none;
+}
+.finale .row {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.finale .row .btn {
+  flex: 1 1 150px;
+}
+.finale .btn.go {
+  width: 100%;
+}
+
+/* Traits */
 .traits {
   display: grid;
   gap: 7px;
@@ -67,29 +97,70 @@
   border-color: var(--honey);
   background: rgb(120 72 8 / 0.42);
 }
-.finale .row {
-  display: flex;
-  gap: 9px;
-  flex-wrap: wrap;
+
+/* Touch screens: the buttons for the picture lie on it, and the way to the next life stays in view. */
+.touch .finale {
+  padding-bottom: 0;
 }
-.finale .row .btn {
-  flex: 1 1 150px;
+.touch .shot .row {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  gap: 5px;
+  flex-wrap: nowrap;
 }
-.finale .btn.go {
-  width: 100%;
+.touch .shot .btn {
+  flex: none;
+  padding: 8px 18px;
+  background: rgb(23 16 7 / 0.7);
+}
+.touch .shot .brief {
+  --c: 11px;
+  width: 50px;
+  padding: 0;
+}
+.touch .shot .brief span:not(.iw) {
+  display: none;
+}
+.touch .finale .end {
+  position: sticky;
+  bottom: 0;
+  isolation: isolate;
+  display: grid;
+  gap: 6px;
+  padding: 12px 0 var(--sb);
+}
+/* A long list of traits fades out behind the buttons. */
+.touch .finale .end::before {
+  content: '';
+  position: absolute;
+  inset: 0 -24px;
+  z-index: -1;
+  background: linear-gradient(transparent, rgb(13 9 3 / 0.92) 24px);
+  mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+.touch .finale .link {
+  min-height: 44px;
 }
 @media (max-aspect-ratio: 1 / 1) {
   .finale {
     flex-direction: column;
-    justify-content: flex-start;
+    justify-content: safe center;
     gap: 18px;
   }
   .finale .photo {
     --h: min(47dvh, 96vw);
   }
+  .touch .finale .photo {
+    --h: min(38dvh, 96vw);
+  }
   .finale .side2 {
     width: min(440px, 100%);
     padding-bottom: 18px;
+  }
+  .touch .finale .side2 {
+    gap: 12px;
+    padding-bottom: 0;
   }
   .traits {
     grid-template-columns: 1fr 1fr;
@@ -103,12 +174,110 @@
   .finale {
     align-items: flex-start;
   }
-  .finale .photo {
-    --h: calc(100dvh - 32px);
+  .finale .shot {
     position: sticky;
     top: 0;
   }
+  .finale .photo {
+    --h: calc(100dvh - var(--st) - var(--sb));
+  }
   .traits {
     grid-template-columns: 1fr 1fr;
+  }
+}
+/* Phones without much height: only the names of the traits, and below them what the chosen one does. */
+@media (max-height: 700px) and (max-aspect-ratio: 1 / 1), (max-height: 500px) {
+  .touch .finale .side2 {
+    gap: 9px;
+  }
+  .touch .finale .photo {
+    --h: min(34dvh, 96vw);
+  }
+  .touch .finale h2 {
+    font-size: 20px;
+  }
+  .touch .finale p {
+    font-size: 13.5px;
+    line-height: 1.35;
+  }
+  .touch .traits {
+    gap: 5px;
+  }
+  .touch .finale .traits .trait {
+    min-height: 40px;
+    padding: 3px 11px;
+  }
+  .touch .trait b {
+    font-size: 14px;
+  }
+  .touch .trait span:not(.iw) {
+    display: none;
+  }
+  .touch .finale .chosen {
+    display: block;
+    min-height: 1.35em;
+    color: var(--pollen);
+  }
+  .touch .finale .btn.go {
+    min-height: 50px;
+    font-size: 18px;
+  }
+}
+/* Low upright phones: the picture is small, and its buttons stand beside it. */
+@media (max-height: 700px) and (max-aspect-ratio: 1 / 1) {
+  .touch .shot .row {
+    right: auto;
+    left: calc(100% + 9px);
+    top: 0;
+    flex-direction: column;
+  }
+  .touch .shot .btn {
+    --c: 11px;
+    width: 50px;
+    padding: 0;
+    background: rgb(255 244 217 / 0.11);
+  }
+  .touch .shot .btn span:not(.iw) {
+    display: none;
+  }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1 / 1) {
+  .touch .finale {
+    gap: 22px;
+  }
+  .touch .finale .photo {
+    --h: calc(100dvh - var(--st) - var(--sb));
+  }
+  .touch .finale .side2 {
+    width: min(440px, 100%);
+  }
+  .touch .finale .end {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    padding-top: 6px;
+  }
+  .touch .finale .btn.go {
+    min-height: 46px;
+    padding-inline: 20px;
+  }
+}
+@media (max-height: 620px) and (max-aspect-ratio: 1 / 1) {
+  .touch .finale {
+    gap: 12px;
+  }
+  .touch .finale .photo {
+    --h: 30dvh;
+  }
+  .touch .finale .traits .trait {
+    min-height: 38px;
+  }
+  .touch .finale .link {
+    min-height: 36px;
+  }
+}
+@media (max-height: 620px) and (max-aspect-ratio: 1 / 1), (max-height: 350px) {
+  .touch .finale .hint {
+    display: none;
   }
 }

@@ -11,6 +11,12 @@
 #hud.off {
   opacity: 0;
 }
+/* The part of the screen that no camera, round corner or home bar covers. It is only measured. */
+.safe-area {
+  position: absolute;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  visibility: hidden;
+}
 #hud::before,
 #hud::after {
   content: '';
@@ -29,6 +35,15 @@
   height: 118px;
   background: linear-gradient(transparent, rgb(14 9 2 / 0.2) 48%, rgb(14 9 2 / 0.44));
   z-index: -1;
+}
+/* Groups of the display. On computers every part has its own place; touch screens lay the groups out, see touch-hud.css. */
+.hud-top,
+.hud-own,
+.hud-body,
+.hud-extra,
+.hud-side,
+.hud-news {
+  display: contents;
 }
 .sh {
   text-shadow:

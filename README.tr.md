@@ -20,8 +20,8 @@ Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
 - **Arı gibi anlaşırsın.** Metin sohbeti yok. Petekte dans edersin, arkandaki arılar çiçeklerinin yönünü ve uzaklığını öğrenir.
 - **Avlanır ve avlanırsın.** Lavantada peygamberdevesi, gölette kurbağa, gelincikli yamaçta kertenkele bekler. Doğru anda sıyrıl, sonra karşılık ver.
 - **Eşek arısını birlikte yenersiniz.** Tek arı yetmez. Sekiz arı ona sarılıp titrerse topun içi 44 °C'yi aşar ve eşek arısı ölür.
-- **Ya da eşek arısı sen olursun.** Her yedi arıya bir yer vardır.
-- **Bal Ligi'nde yarış.** Her görev puan kazandırır. Haftalık sıralama her pazartesi sıfırlanır ve yalnız gerçek oyuncular yer alır.
+- **Ya da eşek arısı sen olursun.** Oyuncu geldikçe eşek arılarına yeni yer açılır; botlar her birine yedi arı düşmesini sağlar.
+- **Bal Ligi'nde yarış.** Her görev puan kazandırır. Oynarken yerini ve sırada kimi geçebileceğini görürsün. Haftalık sıralama her pazartesi sıfırlanır ve yalnız gerçek oyuncular yer alır.
 
 <table>
   <tr>
@@ -65,7 +65,7 @@ Oyun kendi WebGL 2 motorunu kullanır ve **tek çalışma zamanı bağımlılı�
 | Botlar | Oyuncularla aynı girdi arayüzünü kullanır. Kovanı doldurur, insanlar geldikçe çekilir. |
 | Kayıt | `node:sqlite` ile SQLite. Arının anahtarı senin tarayıcında durur. |
 
-Apple M3 Max üzerinde 80 sahte oyuncuyla bir sunucu adımı ortalama 2,4 ms sürdü, adımların %99'u 9,7 ms'nin altında kaldı. İstemci başına saniyede yaklaşık 5 KB gitti.
+Apple M3 Max üzerinde, oyuna sığan en yüksek sayı olan 200 sahte oyuncuyla bir sunucu adımı ortalama 4,6 ms sürdü, adımların %99'u 8,9 ms'nin altında kaldı. İstemci başına saniyede yaklaşık 8,5 KB gitti.
 
 Klasör düzeni [İngilizce README](README.md#how-it-is-built) içinde.
 
@@ -75,7 +75,7 @@ Klasör düzeni [İngilizce README](README.md#how-it-is-built) içinde.
 npm run check       # biçim, kod kuralları ve türler
 npm test            # birim testleri
 npm run e2e         # gerçek tarayıcıda oyunun tamamı
-npm run load        # 80 sahte oyuncu
+npm run load        # 200 sahte oyuncu
 ```
 
 Öteki testler [CONTRIBUTING.md](CONTRIBUTING.md) içinde. Tarayıcı testleri Google Chrome ister; pencere açmaz, ses çıkarmaz.

@@ -1,4 +1,5 @@
 import { app } from './app.ts';
+import { away } from './away.ts';
 import { controls, signals } from './controls.ts';
 import { creatures } from './creatures.ts';
 import { deeds, league, titles } from './league.ts';
@@ -9,11 +10,13 @@ import { notices, play, tips } from './play.ts';
 import { settings } from './settings.ts';
 import { actions, markers, status } from './status.ts';
 import { steps, tasks, work } from './tasks.ts';
+import { tour } from './tour.ts';
 import { compass, flowers, places, seasons } from './world.ts';
 
 /** English: the source language. Every other language must have exactly these keys. */
 export const en = {
   app,
+  away,
   menu,
   league,
   titles,
@@ -28,6 +31,7 @@ export const en = {
   play,
   notices,
   tips,
+  tour,
   tasks,
   steps,
   work,

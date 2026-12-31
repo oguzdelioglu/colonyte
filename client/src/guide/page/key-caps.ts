@@ -32,7 +32,7 @@ export const ACTION_ICON: Partial<Record<Action, IconName>> = {
   wheel: 'wheel',
   sprint: 'sprint',
   map: 'map',
-  colony: 'hex',
+  colony: 'queen',
   skip: 'skip',
 };
 

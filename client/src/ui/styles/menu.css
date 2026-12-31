@@ -113,12 +113,24 @@
   font-size: 13px;
   color: var(--soft);
 }
+/* Places taken on this side, as text and as a line that fills. */
 .side em {
+  display: grid;
+  gap: 5px;
+  margin-top: 5px;
   font-style: normal;
   font-size: 12.5px;
   color: var(--pollen);
-  margin-top: 4px;
   font-variant-numeric: tabular-nums;
+}
+.side em:not(:empty)::after {
+  content: '';
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--honey) calc(var(--v, 0) * 100%), rgb(255 244 217 / 0.16) 0);
+}
+.side[data-k='1'] em:not(:empty)::after {
+  background: linear-gradient(90deg, var(--danger) calc(var(--v, 0) * 100%), rgb(255 244 217 / 0.16) 0);
 }
 .side[aria-checked='true'] {
   border-color: var(--honey);
@@ -311,12 +323,27 @@
   .m-guide {
     min-height: 44px;
   }
-  .m-guide small {
+  .m-guide small,
+  .side span {
     display: none;
+  }
+  .side {
+    padding-block: 8px 10px;
+  }
+  .side em {
+    margin-top: 0;
   }
 }
 
 /* Low, wide screens */
+@media (max-height: 680px) and (min-aspect-ratio: 1 / 1) {
+  #menu {
+    padding-bottom: calc(var(--sb) + 26px);
+  }
+  .m-intro {
+    display: none;
+  }
+}
 @media (max-height: 560px) and (min-aspect-ratio: 1 / 1) {
   .m-main {
     gap: 9px;
@@ -328,9 +355,6 @@
   .m-tag {
     font-size: 17px;
   }
-  .m-intro {
-    display: none;
-  }
   .m-form {
     gap: 8px;
     margin-top: 0;
@@ -341,11 +365,23 @@
   .field input {
     min-height: 44px;
   }
+  /* the places stand beside the name of the side, and the line below both */
   .side {
-    padding: 7px 12px;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    column-gap: 8px;
+    padding: 7px 12px 8px;
+    background: rgb(12 9 3 / 0.64);
   }
   .side span {
     display: none;
+  }
+  .side em {
+    display: contents;
+  }
+  .side em:not(:empty)::after {
+    grid-column: 1 / -1;
+    margin-top: 5px;
   }
   .btn.go {
     min-height: 48px;
@@ -364,5 +400,31 @@
   }
   .m-note {
     min-height: 0;
+  }
+}
+@media (max-height: 350px) and (min-aspect-ratio: 1 / 1) {
+  #menu {
+    padding-bottom: calc(var(--sb) + 14px);
+  }
+  .m-main,
+  .m-form {
+    gap: 6px;
+  }
+  .m-main .logo {
+    width: 196px;
+  }
+  .field input {
+    min-height: 40px;
+    padding-block: 6px;
+  }
+  .btn.go {
+    min-height: 44px;
+  }
+  .m-guide {
+    min-height: 38px;
+    padding-block: 3px;
+  }
+  .m-foot .now {
+    display: none;
   }
 }

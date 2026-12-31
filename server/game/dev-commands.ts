@@ -45,6 +45,8 @@ interface DevCommand {
   hornet?: Offset;
   /** the same with a robber bee */
   robber?: Offset;
+  /** removes all hornets and robber bees that are not players */
+  clear?: unknown;
   still?: unknown;
   /** this many bees hold on to the nearest hornet */
   ball?: number;
@@ -78,6 +80,8 @@ export function runDevCommand(game: Game, entity: Entity, message: ClientMessage
   if (typeof command.duty === 'string') force(game, entity, command.duty);
   else if (command.duty) nextDuty(game, entity);
   if (command.hornet) addOpponent(game.spawnBot(Kind.hornet), entity, command.hornet, command);
+  if (command.clear)
+    for (const other of [...game.entities]) if (other.bot && (other.isHornet || other.isRival)) game.remove(other);
   if (command.robber) addOpponent(game.robbers.send(), entity, command.robber, command);
   if (command.ball) surroundHornet(game, entity, command.ball);
   if (command.spray) startSpraying(game);

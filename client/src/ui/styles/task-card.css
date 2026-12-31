@@ -54,6 +54,10 @@
   height: 20px;
   color: var(--h);
 }
+/* Only phones need to say it: elsewhere an announcement does. */
+.duty .les .nw {
+  display: none;
+}
 .duty .les {
   display: block;
   font-size: 12px;

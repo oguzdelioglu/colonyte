@@ -6,20 +6,22 @@ import type { Sound } from '../audio/engine.ts';
 import type { GameClient } from '../game/game.ts';
 import { buzz } from '../game/haptics.ts';
 import type { Session, Welcome } from '../game/session.ts';
-import { t } from '../i18n/index.ts';
+import { lessonProgress, t } from '../i18n/index.ts';
 import type { Net } from '../net/net.ts';
 import type { Backdrop } from '../ui/backdrop.ts';
 import type { EndScreen } from '../ui/card.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';
 import type { Hud } from '../ui/hud.ts';
 import type { Menu } from '../ui/menu.ts';
-import { closeSheet, pauseSheet, sheetOpen } from '../ui/panels.ts';
-import { save, settings } from '../ui/store.ts';
+import { closeSheet, pauseSheet, restSheet, sheetOpen } from '../ui/panels.ts';
+import { load, save, settings } from '../ui/store.ts';
 import type { TouchPad } from '../ui/touch.ts';
+import { Tour } from '../ui/tour.ts';
 import type { Wheel } from '../ui/wheel.ts';
 import { countMilestone } from '../usage/analytics.ts';
 import { countNewStart, sideOf } from '../usage/milestones.ts';
 import { PlayClock } from '../usage/play-clock.ts';
+import { Attendance } from './attendance.ts';
 import { FrameMeter } from './frame-meter.ts';
 import { createKeyHandler } from './keyboard.ts';
 import { cover, meterElement, setTouchLayout } from './page.ts';
@@ -56,6 +58,8 @@ const MANUAL_CARD_DELAY_MS = 300;
 const HELP_RANGE = 5;
 /** Strain at which the next start uses a lower quality. */
 const MAX_STRAIN = 7;
+/** Set as soon as a player has seen the tour of the screen or skipped it. */
+const TOUR_SEEN = 'tour';
 
 /** Frame of the menu, also while the game is still loading. Behind an open window slow devices skip the picture. */
 export function drawMenu(backdrop: Backdrop, sound: Sound, dt: number) {
@@ -68,18 +72,27 @@ export class App {
   private readonly options: AppOptions;
   private readonly meter: FrameMeter;
   private readonly playClock: PlayClock;
+  private readonly attendance: Attendance;
   /** Asks for a click when the mouse is not captured. */
   private readonly lockTip = createElement('div', 'tip sh', { style: 'bottom:auto;top:58%' });
   private state: State = 'menu';
   private coverSeconds = 0;
+  private readonly tour = new Tour();
+  /** A new player waits for the tour of the screen until the first lesson has arrived. */
+  private isTourDue = false;
 
   constructor(parts: AppParts, options: AppOptions) {
     this.parts = parts;
     this.options = options;
     this.meter = new FrameMeter(meterElement, parts.game);
     this.playClock = new PlayClock(() => ({ side: sideOf(parts.session.kind), quality: parts.game.quality.name }));
+    this.attendance = new Attendance(parts.session, () => {
+      parts.sound.cue('duty');
+      buzz('warn');
+    });
     parts.hud.root.append(this.lockTip);
     setVisible(this.lockTip, false);
+    this.tour.onTurn = () => parts.sound.cue('tap');
     this.connectSounds();
     this.connectMenu();
     this.connectSession();
@@ -97,7 +110,7 @@ export class App {
 
   /** The player steers: no window is open. */
   isSteering() {
-    return this.isPlaying() && !sheetOpen() && !this.parts.end.open;
+    return this.isPlaying() && !sheetOpen() && !this.tour.isOpen && !this.parts.end.open;
   }
 
   /** Takes the player into the game right away, or back into the last life. */
@@ -119,6 +132,8 @@ export class App {
   private returnToMenu() {
     const { game, hud, pad, wheel, end, sound, menu } = this.parts;
     this.state = 'menu';
+    this.attendance.dismiss();
+    this.dismissTour();
     game.stop();
     game.input.release();
     hud.show(false);
@@ -151,22 +166,65 @@ export class App {
   /** Opens the pause window. The game itself goes on. */
   pause() {
     if (!this.isSteering()) return;
-    const { wheel, sound, session, pad, game } = this.parts;
+    const { wheel, sound, session, pad, game, hud } = this.parts;
     wheel.hide();
+    hud.closePanels();
     this.suspendInput();
     sound.cue('tap');
-    const onContinue = () => {
+    const resume = () => {
       sound.cue('tap');
       if (!this.isPlaying()) return;
       pad.show(game.input.touch);
       this.resumeInput();
     };
-    const onLeave = () => {
+    const quit = () => {
       sound.cue('tap');
       session.leave();
       this.returnToMenu();
     };
-    pauseSheet(session, onContinue, onLeave);
+    const tour = () => {
+      sound.cue('tap');
+      if (this.isPlaying()) this.startTour(false);
+    };
+    pauseSheet(session, { resume, tour, quit });
+  }
+
+  // ---- tour of the screen ----
+
+  /** The buttons of the touch screen stay visible, because the tour explains them. */
+  private startTour(isNewPlayer: boolean) {
+    const { game, pad, hud, session, wheel } = this.parts;
+    this.isTourDue = false;
+    wheel.hide();
+    hud.setOnTour(true);
+    this.tour.open(session.kind, isNewPlayer, () => {
+      save(TOUR_SEEN, '1');
+      hud.setOnTour(false);
+      this.resumeInput();
+    });
+    game.input.release();
+    game.input.enabled = false;
+    pad.show(game.input.touch);
+  }
+
+  /** Something more important has begun. */
+  private dismissTour() {
+    this.isTourDue = false;
+    if (!this.tour.isOpen) return;
+    this.tour.close();
+    this.parts.hud.setOnTour(false);
+  }
+
+  /** New players begin with the tour, while they still sit safely in their cell. */
+  private offerTour() {
+    const { game, hud } = this.parts;
+    const { duty } = game.guide;
+    if (!this.isTourDue || this.coverSeconds > 0 || !duty || !this.isSteering()) return;
+    this.isTourDue = false;
+    if (lessonProgress(duty.step)?.n === 1) {
+      hud.closePanels();
+      this.startTour(true);
+    }
   }
 
   toggleVision() {
@@ -221,6 +279,23 @@ export class App {
       this.returnToMenu();
       menu.say(t(reason === 'full' ? 'app.serverFull' : 'menu.hornetsFull'), true);
     };
+    session.onRest = () => this.greetAfterRest();
+  }
+
+  /** The bee has gone to rest while the player was away. An open life card stays until the player comes back. */
+  private greetAfterRest() {
+    if (this.state === 'dead') return;
+    const { session, sound, game } = this.parts;
+    closeSheet(true);
+    session.leave();
+    this.returnToMenu();
+    this.attendance.showInTab(t('away.tabRest', { name: session.name }));
+    const wake = () => {
+      sound.cue('tap');
+      if (!game.input.touch) void game.input.lock();
+      this.startJoining(session.name, session.kind);
+    };
+    restSheet(session.name, session.kind, wake, () => sound.cue('tap'));
   }
 
   private connectSession() {
@@ -241,6 +316,7 @@ export class App {
         countMilestone('connection_lost', { side: sideOf(session.kind) });
         wheel.hide();
       } else if (status === 'other') {
+        this.dismissTour();
         this.suspendInput();
         hud.status(t('app.openedElsewhere'), true);
       } else if (status === 'online') hud.status('');
@@ -257,9 +333,18 @@ export class App {
     const isNewStart = !this.isPlaying() || end.open;
     end.hide();
     closeSheet(true);
+    if (isNewStart) {
+      this.dismissTour();
+      this.isTourDue = !this.options.isAutomatic && !load(TOUR_SEEN);
+    }
     hud.status('');
     game.start(yaw);
     this.enterGame();
+    // the connection was lost for a moment during the tour of the screen
+    if (this.tour.isOpen) {
+      input.enabled = false;
+      return;
+    }
     if (isNewStart) {
       sound.cue('born');
       countNewStart(kind);
@@ -283,6 +368,8 @@ export class App {
     net.listen('death', ({ card }) => {
       this.state = 'dead';
       closeSheet(true);
+      this.attendance.dismiss();
+      this.dismissTour();
       wheel.hide();
       pad.show(false);
       game.visionOn = false;
@@ -312,14 +399,15 @@ export class App {
   }
 
   private connectTouchPad() {
-    const { pad, wheel, hud } = this.parts;
+    const { pad, wheel, hud, net } = this.parts;
     pad.onPause = () => this.pause();
     pad.onVision = () => this.toggleVision();
     pad.onWheel = () => {
       if (wheel.open) wheel.hide();
       else wheel.show(true);
     };
-    pad.onColony = () => hud.toggleColony();
+    pad.onLeague = () => hud.toggleBoard();
+    net.listen('ranking', ({ week }) => pad.showPlace(week.me?.place ?? 0));
   }
 
   /** Outside of the hive the tab does not close by accident. During development it does not ask. */
@@ -336,6 +424,7 @@ export class App {
   /** frameMs: real time since the last frame, 0 when a script draws the frame. */
   frame(dt: number, frameMs: number) {
     const { sound, backdrop, game, hud, net } = this.parts;
+    this.attendance.update();
     if (this.state === 'menu' || this.state === 'joining') {
       drawMenu(backdrop, sound, dt);
       return;
@@ -347,6 +436,7 @@ export class App {
     hud.update(dt);
     sound.update(dt, game);
     this.uncover(dt);
+    this.offerTour();
     this.updateLockTip();
     if (net.self && game.input.touch && this.isPlaying()) this.updateTouchPad(net.self);
   }

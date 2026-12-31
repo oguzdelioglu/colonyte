@@ -2,6 +2,7 @@
 
 import { BROOD } from '../../../../shared/comb.ts';
 import {
+  AWAY,
   BALL,
   BEE_DAY_S,
   DASH,
@@ -11,11 +12,11 @@ import {
   HORNET_RATIO,
   LIFE_DAYS,
   MAX_PERKS,
-  MAX_PLAYERS,
   MIN_BEES,
   WORLD_HALF,
   YEAR_S,
 } from '../../../../shared/constants.ts';
+import { HORNET_PLACES, MAX_PLAYERS } from '../../../../shared/places.ts';
 import { MIN_POINTS, POINTS_PER_XP, TITLE_POINTS } from '../../../../shared/ranking.ts';
 import { REST } from '../../../../shared/rules.ts';
 import { GROUNDS } from '../../../../shared/wild.ts';
@@ -249,7 +250,7 @@ function leagueRules({ g, t, game, number, rich }: Text): string {
   return (
     paragraphs(g('league.intro', { points: POINTS_PER_XP })) +
     periods +
-    paragraphs(g('league.enter', { n: MIN_POINTS }), g('league.titles')) +
+    paragraphs(g('league.enter', { n: MIN_POINTS }), g('league.panel'), g('league.titles')) +
     terms(titles)
   );
 }
@@ -320,7 +321,7 @@ function theHornet({ g }: Text): Chapter {
         id: 'hornet',
         title: g('sections.hornet'),
         body:
-          paragraphs(g('hornet.intro', { n: HORNET_RATIO })) +
+          paragraphs(g('hornet.intro', { n: HORNET_RATIO, players: HORNET_PLACES.playersForOne })) +
           figure(image('nest', g('hornet.nestAlt'), 800, 500), g('hornet.nestCaption')) +
           steps(hunt) +
           list(
@@ -339,6 +340,10 @@ function questions({ g }: Text): string {
     [g('questions.account'), g('questions.accountAnswer')],
     [g('questions.friend'), g('questions.friendAnswer')],
     [g('questions.players'), g('questions.playersAnswer', { n: MAX_PLAYERS, bees: MIN_BEES })],
+    [
+      g('questions.away'),
+      g('questions.awayAnswer', { minutes: (AWAY.limit - AWAY.answer) / 60, seconds: AWAY.answer }),
+    ],
     [g('questions.slow'), g('questions.slowAnswer')],
     [g('questions.lost'), g('questions.lostAnswer')],
     [g('questions.browsers'), g('questions.browsersAnswer')],

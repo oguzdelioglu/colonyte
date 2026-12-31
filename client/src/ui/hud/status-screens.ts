@@ -126,8 +126,14 @@ export class StatusScreens {
     this.onHelp = onHelp;
   }
 
+  /** The screens that lie over the picture. */
   get roots(): HTMLElement[] {
-    return [this.held.root, this.wrestling.root, this.down.root, this.ball.root];
+    return [this.held.root, this.wrestling.root, this.down.root];
+  }
+
+  /** The heat ball stands among the news. */
+  get ballRoot(): HTMLElement {
+    return this.ball.root;
   }
 
   build() {
@@ -138,7 +144,7 @@ export class StatusScreens {
   }
 
   hide() {
-    for (const root of this.roots) setVisible(root, false);
+    for (const root of [...this.roots, this.ballRoot]) setVisible(root, false);
   }
 
   update(self: SelfState) {

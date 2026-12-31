@@ -51,6 +51,9 @@ interface ProfileMeta {
   best: number;
   /** mastery that passes on to the next life */
   heir: Record<string, number> | null;
+  /** perks of the last life, one of which can pass on */
+  perks?: string[];
+  /** what the next life inherits: a trait or a perk */
   trait: string;
   /** finished lessons, as bits: 1 those of the bee, 2 those of the hornet */
   taught?: number;
@@ -62,6 +65,8 @@ interface ProfileMeta {
   card: unknown;
   /** points for the ranking */
   tally?: Tallies;
+  /** the party of the player and when it was last seen in it, ms since 1970 (see game/party.ts) */
+  party?: { id: string; kind: number; at: number } | null;
   /** where the player was when the server restarted */
   at?: { t: number; kind: number; body: Record<string, number> } | null;
 }
@@ -146,29 +151,45 @@ export class Store {
   }
   /** Where a player stands, and who is right ahead (for the leader: right behind). Null for an unknown key. */
   standing(token: string, period: Period, week: number, min: number): Standing | null {
-    const { points, condition } = BOARDS[period];
+    const { points } = BOARDS[period];
     const id = hashOf(token);
     const own = this.db.prepare('SELECT points,week,week_points FROM players WHERE id=?').get(id);
     if (!own) return null;
     const isCurrent = period === 'all' || own.week === week;
     const mine = isCurrent ? Number(own[points]) : 0;
-    const values = { week, min, mine };
-    const ahead = this.db
-      .prepare(`SELECT COUNT(*) AS n FROM players WHERE ${condition} AND ${points}>:mine`)
-      .get(values)!;
-    const place = Number(ahead.n) + 1;
-    const [side, order] = place > 1 ? ['>', 'ASC'] : ['<=', 'DESC'];
-    const rival = this.db
-      .prepare(
-        `SELECT data,${points} AS points FROM players
-         WHERE ${condition} AND ${points}${side}:mine AND id<>:id ORDER BY ${points} ${order} LIMIT 1`,
-      )
-      .get({ ...values, id }) as { data: string; points: number } | undefined;
+    const place = this.placeOf(mine, period, week, min);
+    const rival = this.next(place > 1 ? 'ahead' : 'behind', { id, points: mine }, period, week, min);
     return {
       place: mine >= min ? place : 0,
       points: mine,
-      rival: rival ? { name: (JSON.parse(rival.data) as Profile).name, points: rival.points } : null,
+      rival: rival && { name: rival.profile.name, points: rival.points },
     };
+  }
+  /** The place that goes with a number of points: one more than there are players with more. */
+  placeOf(mine: number, period: Period, week: number, min: number): number {
+    const { points, condition } = BOARDS[period];
+    const row = this.db
+      .prepare(`SELECT COUNT(*) AS n FROM players WHERE ${condition} AND ${points}>:mine`)
+      .get({ week, min, mine })!;
+    return Number(row.n) + 1;
+  }
+  /** The player right ahead of someone, or right behind. Someone with the same number of points is behind. */
+  next(
+    side: 'ahead' | 'behind',
+    { id, points: mine }: { id: string; points: number },
+    period: Period,
+    week: number,
+    min: number,
+  ): (RankedProfile & { points: number }) | null {
+    const { points, condition } = BOARDS[period];
+    const [compare, order] = side === 'ahead' ? ['>', 'ASC'] : ['<=', 'DESC'];
+    const row = this.db
+      .prepare(
+        `SELECT id,data,${points} AS points FROM players
+         WHERE ${condition} AND ${points}${compare}:mine AND id<>:id ORDER BY ${points} ${order} LIMIT 1`,
+      )
+      .get({ week, min, mine, id }) as { id: string; data: string; points: number } | undefined;
+    return row ? { id: row.id, points: row.points, profile: JSON.parse(row.data) } : null;
   }
 
   /** A code that moves the player to another device. It works once. */

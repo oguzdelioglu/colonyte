@@ -51,3 +51,6 @@ export function flash(element: HTMLElement) {
 
 /** Whether the player uses touch controls. */
 export const usesTouch = () => document.documentElement.classList.contains('touch');
+
+/** Whether the touch screen is as small as that of a phone, so that the display has to be brief. */
+export const usesPhone = () => document.documentElement.classList.contains('phone');

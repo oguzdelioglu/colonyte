@@ -81,7 +81,7 @@ export const tr: GuideMessages = {
     cardNote: 'Ne yapacağın, ne kadarının bittiği ve hedefin uzaklığı.',
     compassNote: 'Görevin ve kovanın yönü. Yolu gösteren oklar da ara sıra belirir, {vision} açıkken hep görünür.',
     colony: 'Koloni',
-    colonyNote: 'Mevsim, saat, nüfus, bal ve çevredeki eşek arıları.',
+    colonyNote: 'Mevsim, saat, nüfus, bal, çevredeki eşek arıları ve Bal Ligi’ndeki yerin.',
     mapNote: 'Çevrenin kuş bakışı görünümü. {map} bütün bölgeleriyle çayırın haritasını açar.',
     gauges: 'Beden göstergeleri',
     gaugesNote: 'Enerji, can, ısı; üstte kursak ve polen sepeti.',
@@ -159,8 +159,9 @@ export const tr: GuideMessages = {
     warmth: 'Kuluçka 34–35 °C ister. Yazın peteğe su yay, kışın titreyerek ısıt.',
     raised: 'Beslediğin larvadan doğan oyuncu daha güçlü başlar ve seni tanır.',
     swarm: 'Koloni ilkbaharda çok kalabalıklaşırsa oğul verir: bir kısmı ayrılır, yeni bir kuşak başlar.',
-    winter: 'Kış başında yeterli bal yoksa koloni küçülür. Yeterli olup olmadığı koloni panelinde yazar.',
-    panel: '{colony} koloni panelini açar: nüfus, bal, kuluçka, kovan ısısı, giriş sıvası ve en çalışkanlar.',
+    winter: 'Kış başında yeterli bal yoksa koloni küçülür. Yeterli olup olmadığını {colony} gösterir.',
+    panel:
+      '{colony} koloninin durumunu Bal Ligi ile yan yana gösterir: nüfus, bal, polen, kuluçka, sıcaklık ve giriş sıvası.',
   },
   dance: {
     intro: 'Metin sohbeti yok. Arılar gibi dansla ve kokuyla anlaşırsınız.',
@@ -245,10 +246,13 @@ export const tr: GuideMessages = {
   },
   league: {
     intro:
-      'Ustalık kazandıran her iş, açılış sayfasındaki sıralama için puan da kazandırır: 1 ustalık {points} puandır. Yarışa yalnız oyuncular katılır, botlar katılmaz.',
+      'Ustalık kazandıran her iş sıralama için puan da kazandırır: 1 ustalık {points} puandır. Yarışa yalnız oyuncular katılır, botlar katılmaz.',
     week: 'Her pazartesi 00.00’da (UTC) sıfırdan başlar, yeni gelen de kazanabilir.',
     all: 'Arı ve eşek arısı olarak yaşadığın bütün ömürleri toplar. Ölünce puan kaybetmezsin.',
-    enter: 'Sıralamaya {n} puanla girersin. Unvanını, mesleğini ve başarılarını görmek için bir oyuncuya dokun.',
+    enter:
+      'Sıralamaya {n} puanla girersin. Açılış sayfasında bir oyuncuya dokununca unvanını, mesleğini ve başarılarını görürsün.',
+    panel:
+      'Oyunda {colony} sıralamayı açar: yerin, sırada kimi geçeceğin ve bunun için hangi görevin yettiği. Haftanın ilk üçü adının üstünde taç taşır.',
     titles: 'Unvanın tüm zamanlardaki puanına göre yükselir:',
   },
   events: {
@@ -305,7 +309,7 @@ export const tr: GuideMessages = {
   },
   hornet: {
     intro:
-      'Girişte eşek arısını seçebilirsin. Her {n} arıya 1 yer vardır. Arın ve eşek arın ayrı karakterlerdir, ikisi de saklanır.',
+      'Girişte eşek arısını seçebilirsin. Çayırdaki her {players} oyuncu için eşek arılarına bir yer daha açılır; botlar her birine {n} arı düşmesini sağlar. Arın ve eşek arın ayrı karakterlerdir, ikisi de saklanır.',
     nestAlt: 'Devrik kütükteki eşek arısı yuvası',
     nestCaption: 'Yuva orman kenarındaki devrik kütüğün içinde.',
     hunt: 'Avlan',
@@ -340,7 +344,11 @@ export const tr: GuideMessages = {
     friend: 'Arkadaşımla nasıl oynarım?',
     friendAnswer: 'Mola ekranındaki “Arkadaş çağır” bağlantısını gönder. Bağlantıyla gelen, komşu hücrende doğar.',
     players: 'Kaç kişi oynayabilir?',
-    playersAnswer: 'Bir kovanda {n} oyuncu. Boş yerleri botlar doldurur, dünyada en az {bees} arı bulunur.',
+    playersAnswer:
+      'Aynı anda en çok {n} kişi. Çayır oyuncularla birlikte büyür: her yeni gelen iki tarafta da yeni yer açar, yani bir arkadaşa hep yer vardır. Boşlukları botlar doldurur, dünyada en az {bees} arı bulunur.',
+    away: 'Cihazın başından kalkarsam ne olur?',
+    awayAnswer:
+      '{minutes} dakika boyunca hiçbir şey yapmazsan oyun hâlâ orada olup olmadığını sorar. {seconds} saniye içinde yanıt gelmezse arın uyumak için eve gider ve yerini başkasına bırakır. Hiçbir şey kaybolmaz: döndüğünde arını uyandırman yeter. Çayır dolmak üzereyse oyun daha erken sorar.',
     slow: 'Takılıyor, ne yapayım?',
     slowAnswer: 'Ayarlar → Görüntü bölümünde kaliteyi düşür. Çimen ve tüy ayarı en çok kazandırandır.',
     lost: 'Görevin yerini bulamıyorum.',

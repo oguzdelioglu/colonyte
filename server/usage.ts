@@ -1,4 +1,4 @@
-// Hands the milestones of players who have allowed the counting on to PostHog. The page sends them to its own site,
+// Hands the milestones of players who have not turned the counting off on to PostHog. The page sends them to its own site,
 // because many browsers block every request to a counting service, also when the player has said yes.
 // Works only where USAGE_URL is set. Nothing is stored or logged here.
 import type { IncomingMessage, ServerResponse } from 'node:http';

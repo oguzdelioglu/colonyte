@@ -15,11 +15,18 @@ function enterFullScreen() {
   closeSheet();
 }
 
-export function pauseSheet(session: Session, resume: () => void, quit: () => void) {
-  const reopen = () => pauseSheet(session, resume, quit);
-  const leave = () => {
+export interface PauseActions {
+  resume: () => void;
+  /** Starts the tour of the screen. */
+  tour: () => void;
+  quit: () => void;
+}
+
+export function pauseSheet(session: Session, actions: PauseActions) {
+  const reopen = () => pauseSheet(session, actions);
+  const closeAnd = (action: () => void) => () => {
     closeSheet(true);
-    quit();
+    action();
   };
   const build = () => {
     const canEnterFullScreen = document.fullscreenEnabled && !document.fullscreenElement;
@@ -34,13 +41,14 @@ export function pauseSheet(session: Session, resume: () => void, quit: () => voi
         actionButton('friend', 'pause.invite', () => inviteSheet(session, reopen)),
         actionButton('gear', 'pause.settings', () => settingsSheet(reopen, true)),
         actionButton('hex', 'pause.controls', () => controlsSheet(reopen)),
+        actionButton('eye', 'pause.tour', closeAnd(actions.tour)),
         actionButton('key', 'pause.recoveryCode', () => codeSheet(session, reopen)),
         createElement('a', 'btn', guideLink, icon('book'), t('menu.guide')),
         canEnterFullScreen ? actionButton('exit', 'pause.fullScreen', enterFullScreen) : null,
-        actionButton('home', 'pause.leave', leave),
+        actionButton('home', 'pause.leave', closeAnd(actions.quit)),
       ),
       paragraph('pause.leaveNote'),
     ];
   };
-  sheet(build, resume);
+  sheet(build, actions.resume);
 }

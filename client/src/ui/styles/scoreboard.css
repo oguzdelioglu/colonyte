@@ -1,0 +1,388 @@
+/* The panel behind Tab: the honey league, the own place in it, and the figures of the colony. */
+
+.board {
+  position: absolute;
+  z-index: 5;
+  right: var(--sr);
+  top: calc(var(--st) + 52px);
+  width: min(728px, calc(100vw - var(--sl) - var(--sr)));
+  max-height: calc(100dvh - var(--st) - 52px - var(--sb));
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.12fr);
+  grid-template-areas:
+    'head head'
+    'league own'
+    'league colony';
+  gap: 14px 22px;
+  padding: 15px 20px 20px;
+  overflow: hidden;
+  pointer-events: auto;
+  font-size: 14px;
+  background: linear-gradient(180deg, rgb(29 21 10 / 0.97), rgb(19 14 6 / 0.96));
+  border: 1.5px solid rgb(255 244 217 / 0.14);
+  border-radius: 16px;
+  box-shadow: 0 18px 50px rgb(10 8 2 / 0.42);
+  animation: slide 0.24s var(--ease);
+}
+.bd-league {
+  grid-area: league;
+  min-height: 0;
+  overflow: hidden;
+}
+.bd-own {
+  grid-area: own;
+}
+.bd-colony {
+  grid-area: colony;
+}
+/* The panel says more than the corner does, and nothing else should talk while it is read. */
+.panel-on #hud :is(.colony, .fests, .toasts, .tip, .ground, .evt, .prompt) {
+  visibility: hidden;
+}
+
+/* Title, period and the way out */
+.bd-head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: 4px 14px;
+}
+.bd-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.bd-head h2 .ic {
+  width: 22px;
+  height: 22px;
+  color: var(--honey);
+}
+.bd-head p {
+  font-size: 13px;
+  color: var(--soft);
+}
+.bd-head .seg {
+  margin-left: auto;
+}
+.bd-head .seg button {
+  min-height: 32px;
+  white-space: nowrap;
+}
+.bd-head .seg kbd {
+  margin: 0 -3px 0 7px;
+}
+.bd-close {
+  font-size: 13px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+/* The own place, and what is next */
+.own {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 13px;
+  padding: 13px 16px 14px;
+  background: linear-gradient(120deg, rgb(150 92 10 / 0.5), rgb(84 52 8 / 0.36));
+  border-radius: 12px;
+}
+.own.first {
+  background: linear-gradient(120deg, rgb(196 124 12 / 0.62), rgb(108 66 8 / 0.42));
+}
+.own .lg-cell {
+  --c: var(--honey);
+}
+.own .lg-cell svg {
+  width: 54px;
+  height: 62px;
+}
+.own-who b,
+.own-who span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.own-who b {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.own-who span {
+  font-size: 13.5px;
+  color: rgb(255 244 217 / 0.84);
+}
+.own-pts {
+  display: grid;
+  justify-items: end;
+}
+.own-pts b {
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--pollen);
+}
+.own .up {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #cfe88a;
+  white-space: nowrap;
+}
+.own .up .ic {
+  width: 13px;
+  height: 13px;
+}
+.own-goal {
+  grid-column: 1 / -1;
+  margin-top: 11px;
+}
+.own-goal > b {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.own-goal > i {
+  display: block;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--honey) var(--v), rgb(23 16 7 / 0.5) var(--v));
+}
+.own-goal p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 13.5px;
+  color: rgb(255 244 217 / 0.84);
+}
+
+/* From egg to legend */
+.own-title {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(255 244 217 / 0.16);
+  font-size: 13.5px;
+}
+.own-title b {
+  font-weight: 650;
+  color: var(--pollen);
+}
+.own-title span {
+  color: rgb(255 244 217 / 0.84);
+}
+.own-title ol {
+  flex: 1 0 100%;
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 0;
+  padding: 0 1px;
+  list-style: none;
+}
+.own-title li {
+  position: relative;
+  width: 23px;
+  height: 26.5px;
+}
+.own-title li::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(0deg, var(--honey) var(--v), rgb(23 16 7 / 0.44) var(--v));
+}
+.own-title li svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.own-title .o {
+  fill: none;
+  stroke: rgb(255 244 217 / 0.26);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.own-title .now .o {
+  stroke: #fff1c4;
+  stroke-width: 5;
+}
+
+/* The players around the own place */
+.lg-near {
+  padding-top: 8px !important;
+  border-top: 1px dashed rgb(255 244 217 / 0.22);
+}
+.lg-near .no {
+  width: 30px;
+}
+.board .lg-row.me {
+  background: rgb(150 92 10 / 0.46);
+}
+
+/* The figures of the colony */
+.facts {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.facts h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 15.5px;
+  font-weight: 650;
+  color: var(--cream);
+}
+.facts h3 small {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--soft);
+}
+.facts ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 3px;
+}
+.facts li {
+  display: grid;
+  gap: 1px;
+  padding: 7px 10px 8px;
+  background: rgb(255 244 217 / 0.07);
+  border-radius: 8px;
+}
+.facts li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.facts li b {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--cream);
+}
+.facts li i {
+  height: 3px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--k, var(--honey)) calc(var(--v) * 100%), rgb(255 244 217 / 0.16) 0);
+}
+.facts .warn {
+  color: #ffb39c;
+}
+
+/* The line in the corner */
+.colony .rk .ic {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin: 0 5px 0 0;
+  vertical-align: -2px;
+}
+
+/* Touch screens: the panel can be scrolled, and has a button to close it. */
+.touch.panel-on :is(.tb, .ghost) {
+  display: none;
+}
+.touch .board {
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+.touch .bd-league {
+  min-height: auto;
+  overflow: visible;
+}
+.touch .board .lg-rows {
+  flex: none;
+  overflow: visible;
+}
+.touch .bd-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px -10px -6px 0;
+  color: var(--cream);
+}
+.touch .bd-close .ic {
+  width: 22px;
+  height: 22px;
+}
+@media (max-width: 639px), (max-height: 500px) {
+  .touch .board {
+    inset: 0;
+    width: auto;
+    max-height: none;
+    padding: 0 var(--sr) calc(var(--sb) + 8px) var(--sl);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .touch .bd-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0 calc(var(--sr) * -1) 0 calc(var(--sl) * -1);
+    padding: calc(var(--st) + 2px) var(--sr) 8px var(--sl);
+    background: #1d150a;
+  }
+}
+/* Low windows on computers */
+@media (max-height: 700px) {
+  html:not(.touch) .board {
+    gap: 9px 22px;
+    padding-block: 11px 14px;
+  }
+  html:not(.touch) :is(.own-title ol, .facts li i) {
+    display: none;
+  }
+}
+@media (max-width: 639px) {
+  .board {
+    grid-template: auto / minmax(0, 1fr);
+    grid-template-areas:
+      'head'
+      'own'
+      'league'
+      'colony';
+    gap: 14px;
+  }
+  .bd-head {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .bd-head p {
+    grid-column: 1;
+  }
+  .bd-head .bd-close {
+    grid-area: 1 / 2 / span 2;
+  }
+  .bd-head .seg {
+    grid-column: 1 / -1;
+    margin: 4px 0 0;
+  }
+  .bd-head .seg button {
+    flex: 1;
+    min-height: 38px;
+  }
+}

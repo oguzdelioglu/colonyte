@@ -35,15 +35,17 @@ export function offsetFor(season: number, day: number) {
 export async function server(env: Record<string, string> = {}) {
   const child = spawn(process.execPath, ['server/main.ts'], {
     cwd: process.env.RELEASE ?? '.',
-    env: { ...process.env, PORT: String(SERVER_PORT), DB: ':memory:', DEV: '1', ...env },
+    // scripts often watch for minutes without touching anything
+    env: { ...process.env, PORT: String(SERVER_PORT), DB: ':memory:', DEV: '1', AWAY_LIMIT: '0', ...env },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   process.on('exit', () => child.kill('SIGKILL'));
-  await new Promise<void>((resolve) =>
+  await new Promise<void>((resolve, reject) => {
+    child.once('exit', () => reject(new Error('The server stopped before it was ready')));
     child.stdout.on('data', (output) => {
       if (String(output).includes(READY_WORD)) resolve();
-    }),
-  );
+    });
+  });
   const close = async () => {
     if (child.exitCode !== null) return;
     const exited = new Promise((resolve) => child.once('exit', resolve));

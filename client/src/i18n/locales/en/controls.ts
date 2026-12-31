@@ -19,7 +19,7 @@ export const controls = {
   vision: 'Bee vision',
   wheel: 'Pheromone wheel',
   map: 'Map',
-  colony: 'Colony',
+  colony: 'Honey League and colony',
   pause: 'Pause',
   skip: 'Ask for another task',
   giveUp: 'Give up when down (hold)',

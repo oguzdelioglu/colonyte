@@ -236,17 +236,25 @@ async function playOnPhone(page: Page) {
     assert.equal(covered, '');
   });
 
-  await step('phone: the button for another task does not overlap the counter and works', page, async () => {
-    const overlap = await page.evaluate(() => {
-      const button = document.querySelector('.duty .skip')!.getBoundingClientRect();
-      const counter = document.querySelector('.duty .n')!.getBoundingClientRect();
-      return Math.min(button.right, counter.right) - Math.max(button.left, counter.left);
-    });
-    assert.ok(overlap <= 1, `overlap ${overlap}px`);
-    const task = await currentTask(page);
-    await page.locator('.duty .skip').tap();
-    await waitUntil(page, isTaskOtherThan(task), 6000);
-  });
+  await step(
+    'phone: the card opens, its button for another task does not overlap the counter and works',
+    page,
+    async () => {
+      // on a phone the card is one line until it is touched
+      if (!(await page.locator('.duty .skip').isVisible())) await page.locator('.duty h2').tap();
+      await page.locator('.duty .skip').waitFor();
+      const overlap = await page.evaluate(() => {
+        const button = document.querySelector('.duty .skip')!.getBoundingClientRect();
+        const counter = document.querySelector('.duty .n')!.getBoundingClientRect();
+        const width = Math.min(button.right, counter.right) - Math.max(button.left, counter.left);
+        return Math.min(width, Math.min(button.bottom, counter.bottom) - Math.max(button.top, counter.top));
+      });
+      assert.ok(overlap <= 1, `overlap ${overlap}px`);
+      const task = await currentTask(page);
+      await page.locator('.duty .skip').tap();
+      await waitUntil(page, isTaskOtherThan(task), 6000);
+    },
+  );
 }
 
 const [worker, fighter, scout, phone] = await Promise.all([

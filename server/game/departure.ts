@@ -14,8 +14,14 @@ export function park(game: Game, entity: Entity) {
   game.remove(entity);
 }
 
+/** The connection has ended. */
 export function leave(game: Game, client: Client) {
   game.clients.delete(client);
+  release(game, client);
+}
+
+/** The player lets go of the bee or hornet: at home it sleeps, elsewhere it finds the way home by itself. */
+export function release(game: Game, client: Client) {
   const { entity } = client;
   client.entity = null;
   if (!entity || entity.client !== client) return;

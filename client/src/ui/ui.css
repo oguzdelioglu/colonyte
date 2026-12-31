@@ -24,10 +24,12 @@
 @import './styles/choice.css';
 @import './styles/announcements.css';
 @import './styles/status-screens.css';
-@import './styles/colony-panel.css';
+@import './styles/scoreboard.css';
 @import './styles/map.css';
 @import './styles/wheel.css';
 @import './styles/sheets.css';
+@import './styles/away.css';
+@import './styles/tour.css';
 @import './styles/life-card.css';
 @import './styles/touch.css';
 @import './styles/animations.css';
@@ -37,3 +39,5 @@
 @import './styles/inherited-traits.css';
 @import './styles/frame-meter.css';
 @import './styles/preferences.css';
+@import './styles/touch-hud.css';
+@import './styles/phone-hud.css';

@@ -3,7 +3,7 @@ import { Mode } from '../../../../shared/actions.ts';
 import { Kind } from '../../../../shared/constants.ts';
 import { Flag, type SelfState } from '../../../../shared/protocol.ts';
 import { type MessageKey, NO_LESSON, t } from '../../i18n/index.ts';
-import { createElement, rich, setMarkup, usesTouch } from '../dom.ts';
+import { createElement, rich, setMarkup, usesPhone, usesTouch } from '../dom.ts';
 import { hasFlag } from '../player-state.ts';
 import { load, save, settings } from '../store.ts';
 import type { HudContext } from './context.ts';
@@ -35,6 +35,8 @@ export class Tips {
   /** Names of tips and enemies that the player has seen already. */
   private readonly seen = new Set(load(SAVED_AS).split(',').filter(Boolean));
   private readonly shownAt = new Map<string, number>();
+  /** The tour of the screen explains enough at once. */
+  isOnTour = false;
   private secondsLeft = 0;
   private nextAt = FIRST_TIP_AFTER_SECONDS;
 
@@ -68,10 +70,11 @@ export class Tips {
     if (!this.seen.has(key) && this.open(key, seconds)) this.remember(key);
   }
 
-  /** Shows a tip if there is room for one now. */
+  /** Shows a tip if there is room for one now. A phone has room for one piece of news at a time. */
   private open(key: MessageKey, seconds: number): boolean {
-    const { time } = this.context;
-    if (!settings.tips || this.secondsLeft > 0 || time < this.nextAt) return false;
+    const { time, fest, toasts } = this.context;
+    if (!settings.tips || this.isOnTour || this.secondsLeft > 0 || time < this.nextAt) return false;
+    if (usesPhone() && (fest.busy || !toasts.isEmpty)) return false;
     if (time - (this.shownAt.get(key) ?? -999) < REPEAT_SECONDS) return false;
     this.shownAt.set(key, time);
     this.secondsLeft = seconds;

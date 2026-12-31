@@ -81,6 +81,15 @@ vec3 envS(vec3 d, float r) {
 float hv(vec3 p) {
   return fract(sin(dot(floor(p), vec3(127.1, 311.7, 74.7))) * 43758.5453);
 }
+
+// Pollen: small round grains, each in a random place of its cell. Where a cell is smaller than a pixel, their average.
+float pollenGrains(vec3 p, float amount, float pixel) {
+  vec3 cell = floor(p);
+  vec3 middle = .32 + .36 * vec3(hv(cell + 3.), hv(cell + 17.), hv(cell + 41.));
+  float size = .26 + .2 * hv(cell + 73.);
+  float grain = step(hv(cell), amount) * smoothstep(size, size * .6, distance(p - cell, middle));
+  return mix(grain, amount * .16, smoothstep(.3, .9, pixel));
+}
 #endif
 // Reflection of the surroundings.
 vec3 refl(vec3 V, vec3 N, float r) {
@@ -122,9 +131,10 @@ void main() {
     albedo *= tint.rgb;
     albedo = mix(albedo, albedo * .55 + vec3(.004, .002, .001), bodyRow.z * .6);
     // pollen dust in the fur
-    float dn = smoothstep(.55, .9, hv(vL * 46.) + dust.w * .55 - .25 * step(.0, -dust.w + .01));
-    albedo = mix(albedo, dust.rgb * .75, dn * dust.w * .8);
-    rough = mix(rough, .95, dn * dust.w);
+    float pixel = max(length(dFdx(vL)), length(dFdy(vL)));
+    float grains = max(pollenGrains(vL * 58., dust.w, pixel * 58.), pollenGrains(vL * 96. + 7., dust.w, pixel * 96.));
+    albedo = mix(albedo, dust.rgb * .8, grains * .85);
+    rough = mix(rough, .95, grains);
     if (ext.x > .02 && vM != uPollenMat) {
       // wounds: cracks in the shell with amber blood around them
       vec3 h3 = vL * vec3(5.2, 7., 7.) + misc.z * 3.7;

@@ -1,6 +1,6 @@
 // A player joins: with a new life, with the stored one, or by taking over a bee that is still in the world.
 import { Mode } from '../../shared/actions.ts';
-import { JOBS, Kind, MAX_PLAYERS } from '../../shared/constants.ts';
+import { JOBS, Kind } from '../../shared/constants.ts';
 import { PROTOCOL } from '../../shared/protocol.ts';
 import { clamp } from '../../shared/rng.ts';
 import { Surface } from '../../shared/world.ts';
@@ -11,10 +11,12 @@ import type { Game } from '../game.ts';
 import { cleanName } from '../names.ts';
 import { propose } from '../perks.ts';
 import type { Profile } from '../persist.ts';
+import { awayLimit, noteActivity } from './attendance.ts';
 import { beBorn } from './birth.ts';
 import { park } from './departure.ts';
 import type { ClientMessage } from './messages.ts';
 import { placeInNest, placeOnComb } from './placement.ts';
+import { countPlaces, roomForMore } from './places.ts';
 import { fillPopulation } from './population.ts';
 
 /** How long the place of a player is kept when the server restarts. */
@@ -29,6 +31,11 @@ const HOME_HEAT = 34;
 
 export function join(game: Game, client: Client, message: ClientMessage) {
   if (client.entity) return;
+  const secondsAway = Math.max(0, Number(message.away) || 0);
+  if (isAwayTooLong(game, secondsAway)) {
+    client.raw({ t: 'rest' });
+    return;
+  }
   const kind = message.kind === 1 ? Kind.hornet : Kind.bee;
   client.lang = message.lang === 'tr' ? 'tr' : 'en';
   let token = readToken(message.token);
@@ -37,7 +44,7 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   if (entity) {
     closeOtherTab(entity);
     if (profile) profile = entity.owner!.profile;
-  } else if (countPlayers(game) >= MAX_PLAYERS) {
+  } else if (!roomForMore(game)) {
     client.raw({ t: 'full' });
     return;
   }
@@ -46,9 +53,9 @@ export function join(game: Game, client: Client, message: ClientMessage) {
     entity = undefined;
   }
   if (kind === Kind.hornet && !entity) {
-    const quota = game.quota();
-    if (quota.have >= quota.cap) {
-      client.raw({ t: 'quota', ...quota });
+    const { hornets } = countPlaces(game);
+    if (hornets.taken >= hornets.total) {
+      client.raw({ t: 'nohornet' });
       return;
     }
   }
@@ -66,18 +73,19 @@ export function join(game: Game, client: Client, message: ClientMessage) {
     enterWorld(game, entity, profile, typeof message.with === 'string' ? message.with : '');
   }
   connect(client, entity, profile);
+  noteActivity(game, client, secondsAway);
   game.save(entity);
   if (entity.isBee) fillPopulation(game);
   sendWelcome(game, client, entity, token, profile);
 }
 
-const readToken = (token: unknown) =>
+export const readToken = (token: unknown) =>
   typeof token === 'string' && token.length > 20 && token.length < 80 ? token : '';
 
-export function countPlayers(game: Game): number {
-  let count = 0;
-  for (const { entity } of game.clients) if (entity) count++;
-  return count;
+/** After a lost connection the page returns by itself, also when nobody is there any more. */
+function isAwayTooLong(game: Game, secondsAway: number): boolean {
+  const limit = awayLimit(game);
+  return limit > 0 && secondsAway >= limit;
 }
 
 function newProfile(invite: string): Profile {

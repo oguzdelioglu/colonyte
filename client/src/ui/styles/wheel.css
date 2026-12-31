@@ -11,20 +11,21 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 112px;
-  height: 129px;
-  margin: -64.5px -56px;
+  /* six cells with a flat top around an empty one: their height is the distance of the cells */
+  width: calc(var(--radius) * 1.12);
+  height: calc(var(--radius) * 0.97);
+  margin: calc(var(--radius) * -0.485) calc(var(--radius) * -0.56);
   display: grid;
   place-items: center;
   align-content: center;
   gap: 5px;
-  padding: 0 13px;
+  padding: 0 calc(var(--radius) * 0.17);
   font-size: 13px;
   line-height: 1.2;
   font-weight: 600;
   text-align: center;
   background: var(--ink-b);
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
   transition: background 0.1s;
 }
 .wheel button .ic {

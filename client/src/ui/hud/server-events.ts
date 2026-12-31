@@ -5,7 +5,6 @@ import { distance, eventText, flowerName, jobName, type MessageKey, t } from '..
 import type { Choice } from '../choice.ts';
 import { type IconName, rich } from '../dom.ts';
 import { FOE_LOOKS, type FoeMarks } from '../foes.ts';
-import type { ColonyInfo } from './colony-info.ts';
 import type { HudContext } from './context.ts';
 import type { DamageFeedback } from './damage.ts';
 import type { EvadeWarning } from './evade-warning.ts';
@@ -21,7 +20,6 @@ import type { WorkPrompt } from './work-prompt.ts';
 
 export interface HudParts {
   choice: Choice;
-  colonyInfo: ColonyInfo;
   damage: DamageFeedback;
   evadeWarning: EvadeWarning;
   eventStrip: EventStrip;
@@ -31,6 +29,7 @@ export interface HudParts {
   taskCard: TaskCard;
   tips: Tips;
   workPrompt: WorkPrompt;
+  updateColony: (colony: ServerMessages['col']) => void;
 }
 
 type Listen = <Name extends keyof ServerMessages>(
@@ -182,8 +181,8 @@ const COLONY_NOTICES: Record<string, Notice> = {
   collapse: { text: 'notices.collapsed', icon: 'hex', tone: 'bad' },
 };
 
-function listenToColony(listen: Listen, { toasts, cue }: HudContext, { colonyInfo, sprayWarning }: HudParts) {
-  listen('col', (colony) => colonyInfo.update(colony));
+function listenToColony(listen: Listen, { toasts, cue }: HudContext, { sprayWarning, updateColony }: HudParts) {
+  listen('col', (colony) => updateColony(colony));
   listen('colony', (message) => {
     const notice = COLONY_NOTICES[message.e];
     if (!notice) return;

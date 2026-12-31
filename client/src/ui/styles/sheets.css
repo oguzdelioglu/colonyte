@@ -204,3 +204,27 @@ input[type='range']::-moz-range-thumb {
   -webkit-user-select: text;
   font-variant-numeric: tabular-nums;
 }
+
+/* Low windows: every button of the pause menu fits. */
+@media (max-height: 620px) {
+  .sheet:has(> .list) {
+    gap: 10px;
+    padding: 15px 18px 16px;
+  }
+  .sheet:has(> .list) h2 {
+    font-size: 20px;
+  }
+  .sheet:has(> .list) p {
+    font-size: 13px;
+  }
+  .sheet .list {
+    gap: 6px;
+  }
+  .sheet .list .btn {
+    min-height: 40px;
+  }
+  .sheet .list .go {
+    min-height: 48px;
+    font-size: 18px;
+  }
+}

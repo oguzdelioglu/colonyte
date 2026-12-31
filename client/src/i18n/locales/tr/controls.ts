@@ -20,7 +20,7 @@ export const controls: Messages['controls'] = {
   vision: 'Arı görüşü',
   wheel: 'Feromon çarkı',
   map: 'Harita',
-  colony: 'Koloni',
+  colony: 'Bal Ligi ve koloni',
   pause: 'Mola',
   skip: 'Başka görev iste',
   giveUp: 'Yaralıyken vazgeç (basılı)',

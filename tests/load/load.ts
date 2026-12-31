@@ -1,14 +1,15 @@
-// Load: 80 fake clients connect through real sockets and send input 30 times a second. The p99 of a tick must be below
-// 15 ms, and a client may receive 12 KB/s at most. The crowd is spread for the worst case: a third on the comb, a third
+// Load: as many fake clients as players fit into the game connect through real sockets and send input 30 times a
+// second. The p99 of a tick must be below 15 ms, and a client may receive 12 KB/s at most. The crowd is spread for the worst case: a third on the comb, a third
 // at the entrance, a third in the meadow.
 // N=<clients> SEC=<seconds> node tests/load/load.ts
 import { setTimeout as sleep } from 'node:timers/promises';
 import { offsetFor, server } from '../../scripts/stage.ts';
+import { MAX_PLAYERS } from '../../shared/places.ts';
 import { INPUT_BYTES, Writer } from '../../shared/protocol.ts';
 import { Report } from '../e2e/lib/report.ts';
 import { LoadClient, PLACES, type Place } from './load-client.ts';
 
-const CLIENTS = Number(process.env.N ?? 80);
+const CLIENTS = Number(process.env.N ?? MAX_PLAYERS);
 const WARM_UP_SECONDS = 8;
 const MEASURED_SECONDS = Number(process.env.SEC ?? 30);
 const TICKS_PER_SECOND = 30;

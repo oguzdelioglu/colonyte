@@ -7,7 +7,7 @@ export const pause: Messages['pause'] = {
   leaveNote: 'Kovandaysan arın hücresinde uyur, yaşlanmaz. Dışarıdaysan 60 saniye içinde kendisi eve döner.',
   settings: 'Ayarlar',
   controls: 'Kontroller',
-  colony: 'Koloni',
+  tour: 'Ekran turu',
   back: 'Geri',
   fullScreen: 'Tam ekran',
   language: 'Dil',

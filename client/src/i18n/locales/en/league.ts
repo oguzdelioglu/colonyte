@@ -25,6 +25,22 @@ export const league = {
   enter: '{n} more points and your name is here',
   lead: 'You lead! {name} is {n} points behind',
   alone: 'You lead! Now defend your place',
+  wayCurrent: 'Finish your current task and you are ahead',
+  wayRisky: 'One risky task is enough',
+  wayDeadly: 'One deadly task is enough',
+  wayTasks: {
+    one: 'About {n} more task',
+    other: 'About {n} more tasks',
+  },
+  wayHunt: 'Every catch brings you closer',
+  visit: '+{n} this visit',
+  visitPlaces: {
+    one: '{n} place up',
+    other: '{n} places up',
+  },
+  nextTitle: '{n} points to {title}',
+  lastTitle: 'The highest title of all',
+  close: 'Close',
   invite: 'Can you make it to the top?',
   inviteNote: 'Every task earns points. {n} are enough to enter.',
 };

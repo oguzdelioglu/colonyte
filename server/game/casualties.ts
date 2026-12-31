@@ -171,6 +171,7 @@ function endLife(game: Game, entity: Entity, { token, profile }: Owner, by: Enti
   meta.lives++;
   meta.best = Math.max(meta.best, entity.age);
   meta.heir = Object.fromEntries(JOBS.map((job) => [job, Math.round(entity.xp[job] * INHERITED_SHARE * 10) / 10]));
+  meta.perks = [...entity.perks];
   if (entity.isBee) profile.bee = null;
   else profile.hornet = null;
   // a player who is away sees the card at the next visit

@@ -4,7 +4,7 @@ import type { SelfState } from '../../../../shared/protocol.ts';
 import type { Mark, MarkKind } from '../../game/guide.ts';
 import { distance, eventText, t } from '../../i18n/index.ts';
 import { CELL, createElement, type IconName, icon, setText, setVisible } from '../dom.ts';
-import { type Area, place, type ScreenSpot } from '../place.ts';
+import { type Area, place, pointsUp, type ScreenSpot } from '../place.ts';
 import { settings } from '../store.ts';
 import type { HudContext } from './context.ts';
 import { DUTY_ICON, isPlaced, markIcon, SIGNAL_LOOKS } from './symbols.ts';
@@ -71,7 +71,8 @@ export class WorldMarkers {
         if (!mark.world || !isPlaced(mark)) continue;
         const range = Math.hypot(mark.x - self.x, mark.y - self.y, mark.z - self.z);
         if (this.isNeedless(mark, self, range)) continue;
-        const spot = place(game, area, mark.x, mark.y, mark.z, KEPT_AT_EDGE.has(mark.kind));
+        const atEdge = KEPT_AT_EDGE.has(mark.kind) ? 'withRoom' : 'never';
+        const spot = place(game, area, mark.x, mark.y, mark.z, atEdge);
         if (!spot) continue;
         seen.add(mark.key);
         this.updatePin(mark, spot, range);
@@ -98,7 +99,7 @@ export class WorldMarkers {
     const pin = this.pinOf(mark);
     const isGoal = mark.kind === 'goal';
     const isUrgent = isGoal && this.context.game.guide.step?.tone === URGENT_TONE;
-    const className = `mk ${mark.kind}${range > FAR_DISTANCE && !isGoal ? ' far' : ''}${isUrgent ? ' hot' : ''}`;
+    const className = `mk ${mark.kind}${range > FAR_DISTANCE && !isGoal ? ' far' : ''}${isUrgent ? ' hot' : ''}${pointsUp(spot.arrowAngle) ? ' up' : ''}`;
     if (pin.className !== className) {
       pin.className = className;
       pin.root.className = className;

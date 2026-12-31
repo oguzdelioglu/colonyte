@@ -2,7 +2,7 @@
 import { PROTOCOL } from '../../../shared/protocol.ts';
 import type { Ranking } from '../../../shared/ranking.ts';
 import { language } from '../i18n/index.ts';
-import type { Colony, HornetQuota, Peek, Welcome } from '../net/messages.ts';
+import type { Colony, Peek, Welcome } from '../net/messages.ts';
 import type { Net } from '../net/net.ts';
 import { load, save } from '../ui/store.ts';
 
@@ -14,8 +14,14 @@ export type Status = 'connecting' | 'online' | 'offline' | 'other' | 'version';
 /** Waiting time before the next attempt to connect. */
 const RETRY_SECONDS = [0.5, 1, 2, 4, 8];
 const PEEK_INTERVAL_MS = 5000;
-/** The ranking changes slowly. */
+/** The ranking changes slowly: how often to ask for it in the menu, during the game, and while its panel is open. */
 const RANKING_INTERVAL_MS = 14_000;
+const RANKING_INTERVAL_IN_GAME_MS = 24_000;
+const RANKING_INTERVAL_WATCHED_MS = 4_500;
+/** An answer that is this young is shown as it is when the panel opens. */
+const FRESH_RANKING_MS = 2_000;
+/** The server needs a moment to count the reward of a task. */
+const REWARD_COUNTED_MS = 700;
 /** The page reloads itself for a new version at most this often. */
 const RELOAD_INTERVAL_MS = 60_000;
 const RELOAD_DELAY_MS = 900;
@@ -36,17 +42,27 @@ export class Session {
   status: Status = 'connecting';
   /** In the game, or trying to get back into it. */
   playing = false;
+  /** How long the player has done nothing, in seconds. */
+  secondsAway: () => number = () => 0;
   onStatus: (status: Status) => void = () => {};
   onPeek: (peek: Peek) => void = () => {};
   onRanking: (ranking: Ranking) => void = () => {};
   onWelcome: (welcome: Welcome) => void = () => {};
-  onRefused: (reason: 'full' | 'quota') => void = () => {};
+  onRefused: (reason: 'full' | 'nohornet') => void = () => {};
+  /** The player was away for too long: the bee has gone to rest. */
+  onRest: () => void = () => {};
   onRecover: (succeeded: boolean) => void = () => {};
   onCode: (code: string) => void = () => {};
   onColony: (colony: Colony) => void = () => {};
   private readonly url: string;
   private failedAttempts = 0;
   private rankingAskedAt = 0;
+  /** The panel with the ranking is open. */
+  private isRankingWatched = false;
+  /** The server keeps a place for this player, in the game or at the life card. */
+  private hasPlace = false;
+  /** After a life card: what the next life inherits. Null: there is a life to go on with. */
+  private inherited: string | null = null;
   private retryTimer = 0;
   /** Invitation code of the friend whose link opened the page. */
   private friend: string;
@@ -72,6 +88,7 @@ export class Session {
       else this.ask();
     });
     net.listen('close', () => {
+      this.hasPlace = false;
       if (this.status === 'other' || this.status === 'version') return;
       this.setStatus('offline');
       this.retry();
@@ -97,11 +114,20 @@ export class Session {
       this.colony = colony;
       this.onColony(colony);
     });
-    net.listen('full', () => {
+    for (const reason of ['full', 'nohornet'] as const)
+      net.listen(reason, () => {
+        this.playing = false;
+        this.onRefused(reason);
+      });
+    // the life card can stay open for long: a new connection must not begin the next life before the player does
+    net.listen('death', () => {
       this.playing = false;
-      this.onRefused('full');
     });
-    net.listen('quota', (quota) => this.refuseHornet(quota));
+    net.listen('rest', () => {
+      this.playing = false;
+      this.hasPlace = false;
+      this.onRest();
+    });
     net.listen('recovered', ({ token }) => {
       if (token) {
         this.token = token;
@@ -112,12 +138,15 @@ export class Session {
       this.onRecover(!!token);
     });
     net.listen('code', ({ code }) => this.onCode(code));
+    net.listen('done', () => setTimeout(() => this.askForRanking(FRESH_RANKING_MS), REWARD_COUNTED_MS));
     net.listen('welcome', (welcome) => this.enter(welcome));
   }
 
   private stayConnected() {
     setInterval(() => {
-      if (this.net.open && !this.playing && !document.hidden) this.ask();
+      if (!this.net.open || document.hidden) return;
+      if (!this.playing) this.ask();
+      else this.askForRanking(this.isRankingWatched ? RANKING_INTERVAL_WATCHED_MS : RANKING_INTERVAL_IN_GAME_MS);
     }, PEEK_INTERVAL_MS);
     addEventListener('online', () => {
       if (!this.net.open) this.connectAtOnce();
@@ -125,12 +154,6 @@ export class Session {
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && !this.net.open && this.status === 'offline') this.connectAtOnce();
     });
-  }
-
-  private refuseHornet(quota: HornetQuota) {
-    this.playing = false;
-    if (this.peek) this.peek.quota = quota;
-    this.onRefused('quota');
   }
 
   private enter(welcome: Welcome) {
@@ -145,7 +168,9 @@ export class Session {
     this.lives = welcome.lives;
     save('token', welcome.token);
     this.friend = '';
+    this.inherited = null;
     this.playing = true;
+    this.hasPlace = true;
     this.onWelcome(welcome);
   }
 
@@ -200,26 +225,45 @@ export class Session {
   /** Asks for the content of the menu. */
   ask() {
     this.net.send({ t: 'peek', token: this.token });
-    if (Date.now() - this.rankingAskedAt < RANKING_INTERVAL_MS) return;
+    this.askForRanking(RANKING_INTERVAL_MS);
+  }
+
+  /** Asks for the ranking, unless it was asked for less than `pause` milliseconds ago. */
+  private askForRanking(pause: number) {
+    if (!this.net.open || Date.now() - this.rankingAskedAt < pause) return;
     this.rankingAskedAt = Date.now();
     this.net.send({ t: 'ranking', token: this.token });
   }
 
+  /** While the panel with the ranking is open, its numbers follow the game. */
+  watchRanking(isWatched: boolean) {
+    this.isRankingWatched = isWatched;
+    if (isWatched) this.askForRanking(FRESH_RANKING_MS);
+  }
+
+  /** Into the saved life, or after a life card into the next one. */
   private join() {
     this.net.send({
-      t: 'join',
+      ...(this.inherited === null ? { t: 'join' } : { t: 'reborn', trait: this.inherited }),
       name: this.name,
       kind: this.kind,
       token: this.token,
       lang: language(),
+      away: Math.round(this.secondsAway()),
       ...(this.friend ? { with: this.friend } : {}),
     });
+  }
+
+  /** Somebody is at the device: the place stays taken. */
+  showPresence() {
+    if (this.hasPlace && this.net.open) this.net.send({ t: 'here' });
   }
 
   play(name: string, kind: number) {
     this.name = name;
     this.kind = kind;
     save('name', name);
+    this.inherited = null;
     this.playing = true;
     if (this.net.open) this.join();
     else if (this.status === 'other') {
@@ -238,14 +282,19 @@ export class Session {
   /** The bee retires to its cell: a new connection, back in the menu. */
   leave() {
     this.playing = false;
+    this.hasPlace = false;
     this.net.drop();
     this.setStatus('connecting');
     this.connect();
   }
 
+  /** Into the next life. Without a connection it begins as soon as there is one. */
   reborn(trait: string, kind: number) {
     this.kind = kind;
-    this.net.send({ t: 'reborn', trait, kind });
+    this.inherited = trait;
+    this.playing = true;
+    if (this.net.open) this.join();
+    else this.connectAtOnce();
   }
 
   recover(code: string) {

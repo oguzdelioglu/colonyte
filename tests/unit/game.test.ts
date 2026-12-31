@@ -1,4 +1,4 @@
-// Rules of the game: quota, heat ball, dance, saving, lost connections, injuries and webs, all in the real game loop at high speed.
+// Rules of the game: heat ball, dance, saving, lost connections, injuries and webs, all in the real game loop at high speed.
 
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
@@ -11,7 +11,7 @@ import type { Game } from '../../server/game.ts';
 import { cleanName } from '../../server/names.ts';
 import { Store } from '../../server/persist.ts';
 import { Act, Hint, Mode } from '../../shared/actions.ts';
-import { Button, hornetCap, Kind } from '../../shared/constants.ts';
+import { Button, Kind } from '../../shared/constants.ts';
 import { DANCE } from '../../shared/move.ts';
 import { bearing, sunDir } from '../../shared/seasons.ts';
 import { HIVE } from '../../shared/world.ts';
@@ -19,25 +19,6 @@ import { advance, combCell, createGame, MIDDLE_CELL, Player } from './helpers.ts
 
 const DEGREES = 57.3;
 const distanceBetween = (a: Entity['body'], b: Entity['body']) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-
-test('the quota of hornets cannot be exceeded; when it is full, bots keep up the number of bees', () => {
-  const game = createGame({ bees: 28, hornets: true });
-  const players = Array.from({ length: 12 }, () => new Player(game).join({ kind: Kind.hornet }));
-  const accepted = players.filter((player) => player.client.entity);
-  const rejected = players.filter((player) => player.lastMessage('quota'));
-  assert.equal(accepted.length, hornetCap(28));
-  assert.equal(accepted.length, 4);
-  assert.equal(rejected.length, 8);
-  advance(game, 6);
-  const bees = game.countAlive(Kind.bee);
-  assert.ok(bees >= 28);
-  assert.ok(game.hornetPlayers <= Math.floor(bees / 7));
-  assert.equal(game.countAlive(Kind.hornet), 4, 'bot hornets made room for the players');
-  accepted[0]!.leave();
-  advance(game, 65);
-  rejected[0]!.join({ kind: Kind.hornet });
-  assert.ok(rejected[0]!.client.entity, 'a free place can be taken');
-});
 
 for (const [count, kills] of [
   [7, false],

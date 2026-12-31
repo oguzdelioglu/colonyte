@@ -1,6 +1,7 @@
 // The JSON messages of the server. Frequent data (snapshots, flowers, cells) is binary, see shared/protocol.ts.
 // Every message also carries its name in the field `t`.
 
+import type { MeadowPlaces } from '../../../shared/places.ts';
 import type { Ranking } from '../../../shared/ranking.ts';
 
 /** State of the colony, and of the players in the meadow. */
@@ -22,7 +23,8 @@ export interface Colony {
   hornets: number;
   players: number;
   nest: number;
-  top: { id: number; n: string; s: number }[];
+  /** Beings of the best players of the week, by place; 0 for someone who is not in the game. */
+  crowned: number[];
 }
 
 /** What the menu shows before the player joins. */
@@ -33,16 +35,10 @@ export interface Peek {
     hornet: { age: number; hp: number } | null;
     lives: number;
   } | null;
-  quota: HornetQuota;
+  places: MeadowPlaces;
   players: number;
   now: number;
   col: Colony;
-}
-
-/** Places for hornets in the meadow: how many there are and how many are taken. */
-export interface HornetQuota {
-  cap: number;
-  have: number;
 }
 
 /** The finished life of a bee or a hornet. */
@@ -192,8 +188,14 @@ export interface ServerMessages {
   ranking: Ranking;
   /** The bee was opened in another tab. */
   other: object;
+  /** Nobody else fits into the meadow. */
   full: object;
-  quota: HornetQuota;
+  /** There is no place for another hornet. */
+  nohornet: object;
+  /** The player seems to be away and has `s` seconds to show a sign of life. */
+  away: { s: number };
+  /** The player was away for too long: the bee rests, and its place is free. */
+  rest: object;
   /** Code that moves the bee to another device. */
   code: { code: string };
   recovered: { token: string | null };
@@ -222,6 +224,8 @@ export interface ServerMessages {
     step: number;
     e: number;
     xp: number;
+    /** Points for the ranking. */
+    pts: number;
     job: string;
     total: number;
     zone?: number;

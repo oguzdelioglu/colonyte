@@ -28,8 +28,12 @@ export function createKeyHandler(app: App): (code: string, isDown: boolean) => b
     }
   };
 
-  /** 1 to 3 take an offered choice, otherwise 1 to 6 send a signal. */
+  /** 1 and 2 switch the ranking in its panel, 1 to 3 take an offered choice, otherwise 1 to 6 send a signal. */
   const pressDigit = (digit: number): boolean => {
+    if (hud.isBoardOpen) {
+      hud.chooseRankingPeriod(digit - 1);
+      return true;
+    }
     if (digit <= 3 && !wheel.open && hud.choice.take(digit - 1)) return true;
     wheel.fire(digit - 1);
     closeWheel();
@@ -72,11 +76,11 @@ export function createKeyHandler(app: App): (code: string, isDown: boolean) => b
         hud.toggleMap();
         return true;
       case 'colony':
-        hud.toggleColony();
+        hud.toggleBoard();
         return true;
       case 'pause':
         if (wheel.open) closeWheel();
-        else if (hud.isMapOpen) hud.toggleMap();
+        else if (hud.isMapOpen || hud.isBoardOpen) hud.closePanels();
         else app.pause();
         return true;
     }

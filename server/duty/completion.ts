@@ -1,4 +1,5 @@
 // The end of a duty: reward, message and what comes next.
+import { POINTS_PER_XP } from '../../shared/ranking.ts';
 import { REWARDS } from '../../shared/rules.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
@@ -30,6 +31,7 @@ export function finish(game: Game, entity: Entity, duty: Duty) {
     step: duty.step,
     e: Math.round(energy),
     xp,
+    pts: Math.round(xp * entity.learning * POINTS_PER_XP),
     job: duty.job,
     total: entity.stat.duty,
     zone: duty.zone,

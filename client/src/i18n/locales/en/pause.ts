@@ -6,7 +6,7 @@ export const pause = {
   leaveNote: 'Inside the hive your bee sleeps and does not age. Outside, it flies home by itself within 60 seconds.',
   settings: 'Settings',
   controls: 'Controls',
-  colony: 'Colony',
+  tour: 'Tour of the screen',
   back: 'Back',
   fullScreen: 'Full screen',
   language: 'Language',

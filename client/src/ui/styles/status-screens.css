@@ -33,12 +33,17 @@ html:not(.touch) .mash p {
 .touch .mash {
   bottom: calc(var(--sb) + 16px);
 }
-/* The button for tearing loose moves up, to the place of the map, which nobody needs now. */
+.touch .mash::before {
+  content: '';
+  position: absolute;
+  inset: -34px -70px auto;
+  z-index: -1;
+  height: 150px;
+  background: radial-gradient(closest-side, rgb(20 11 2 / 0.66), rgb(20 11 2 / 0.34) 60%, transparent);
+}
+/* The button for tearing loose makes room for it. */
 html.touch:has(.mash:not([hidden])) .tb[data-name='dash'] {
   translate: 0 -72px;
-}
-html.touch:has(.mash:not([hidden])) .minimap {
-  visibility: hidden;
 }
 .meter {
   position: relative;
@@ -105,7 +110,10 @@ html.touch:has(.mash:not([hidden])) .minimap {
   position: relative;
   z-index: 1;
 }
-/* While the player is wounded, the messages are below the panel. */
+/* While the player is wounded, the messages are below the panel, and other news have to wait. */
+#hud.isdown :is(.fests, .evt, .ground, .choice, .tip) {
+  visibility: hidden;
+}
 #hud.isdown .toasts {
   top: auto;
   bottom: calc(var(--sb) + 21%);
@@ -177,11 +185,11 @@ html.touch:has(.mash:not([hidden])) .minimap {
   justify-items: center;
 }
 /* While bees or an enemy hold the player, breaking free must not be covered by announcements and advice. */
-#hud:has(> .ball:not([hidden]), > .mash:not([hidden])) .fests,
-#hud:has(> .mash:not([hidden])) .tip {
+#hud:has(.ball:not([hidden]), .mash:not([hidden])) .fests,
+#hud:has(> .mash:not([hidden])) :is(.tip, .ground) {
   visibility: hidden;
 }
-#hud:has(> .mash:not([hidden])) .toasts {
+html:not(.touch) #hud:has(> .mash:not([hidden])) .toasts {
   transform: translateX(-50%) !important;
   opacity: 1 !important;
 }

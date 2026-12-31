@@ -20,8 +20,8 @@ There is nothing to install and no account. Type a name and you are in the hive.
 - **Talk like bees.** There is no text chat. Dance on the comb and the bees behind you learn the direction and distance of your flowers.
 - **Hunt and be hunted.** Mantises wait in the lavender, frogs on the pond, lizards on the poppy slope. Dodge at the right moment and strike back.
 - **Beat the hornet together.** One bee cannot. Eight bees that cling to it and shiver can: the ball passes 44 °C and the hornet dies.
-- **Or be the hornet.** There is one place for every seven bees.
-- **Race in the Honey League.** Every task earns points. The weekly ranking starts from zero each Monday, and only real players are in it.
+- **Or be the hornet.** Every few players open one more place for a hornet, and bots keep seven bees for each of them.
+- **Race in the Honey League.** Every task earns points. While you play, the league shows your place and whom you can pass next. The weekly ranking starts from zero each Monday, and only real players are in it.
 
 <table>
   <tr>
@@ -65,7 +65,7 @@ The game uses its own WebGL 2 engine and has **one runtime dependency**, [`ws`](
 | Bots | Use the same input interface as players. They fill the hive and leave as people join. |
 | Saves | SQLite through `node:sqlite`. The key to your bee stays in your browser. |
 
-With 80 simulated players on an Apple M3 Max, a server step took 2.4 ms on average and 9.7 ms at the 99th percentile. Each client received about 5 KB per second.
+With 200 simulated players, the most that fit into the game, a server step took 4.6 ms on average and 8.9 ms at the 99th percentile on an Apple M3 Max. Each client received about 8.5 KB per second.
 
 ```
 client/src/
@@ -87,7 +87,7 @@ tests/     unit, browser, load, image comparison and long-run simulation
 npm run check       # formatter, linter and types
 npm test            # unit tests
 npm run e2e         # the complete game in a real browser
-npm run load        # 80 simulated players
+npm run load        # 200 simulated players
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) lists the other suites. Browser tests need Google Chrome. They open no window and make no sound.

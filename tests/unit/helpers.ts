@@ -45,6 +45,8 @@ export function createGame(setup: GameSetup = {}) {
     seed: 7,
     bees: 6,
     hornets: false,
+    // players of the tests often do nothing for long
+    awayLimit: 0,
     epoch: epochFor(setup.season ?? 1.2, setup.day ?? 0.4),
     ...setup,
   });

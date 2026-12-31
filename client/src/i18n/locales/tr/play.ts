@@ -9,6 +9,7 @@ export const play: Messages['play'] = {
   taskNumber: '{n}. görevin',
   rewardEnergy: '+{n} enerji',
   rewardSkill: '+{n} {job} ustalığı',
+  rewardPoints: '+{n} puan',
   levelUp: '{job}: düzey {level}',
   levelUpNote: 'Bu işi artık daha hızlı yapıyorsun',
   streak: 'Seri {n}',
@@ -34,8 +35,10 @@ export const play: Messages['play'] = {
   eventLate: 'Olay bitti, hedefe ulaşılamadı',
   eventHoneyLost: 'Yağmacılar {n} düzey bal kaçırdı',
   chooseTask: 'Sıradaki işin',
+  pickTask: 'Görev seç',
   chooseTaskCurrent: 'Şimdiki',
   chooseAbility: 'Yeni yetenek seç',
+  pickAbility: 'Yetenek seç',
   choicesLeft: '{n} seçim hakkın var',
   riskCalm: 'Sakin',
   riskRisky: 'Riskli',
@@ -78,6 +81,11 @@ export const notices: Messages['notices'] = {
   defeated: '{animal} yenildi',
   defeatedTogether: '{animal} birlikte yenildi',
   ringsRestart: 'Süre doldu. Halkalar baştan',
+  rankEntered: 'Bal Ligi sıralamasındasın: {place}. sıra',
+  rankPassed: '{name} geride kaldı: bu hafta {place}. sıradasın',
+  rankClimbed: '{n} sıra yükseldin: bu hafta {place}. sıradasın',
+  rankFirst: 'Bu hafta Bal Ligi lideri sensin!',
+  rankLost: '{name} seni geçti: bu hafta {place}. sıradasın',
 };
 
 export const tips: Messages['tips'] = {

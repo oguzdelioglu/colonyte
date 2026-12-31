@@ -1,0 +1,171 @@
+/* The tour of the screen for new players. */
+
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 33;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: var(--st) var(--sr) var(--sb) var(--sl);
+  overflow: hidden;
+  color: var(--cream);
+  background: none;
+  outline: none;
+  cursor: pointer;
+  touch-action: none;
+  animation: fade 0.3s;
+}
+.tour::backdrop {
+  background: none;
+}
+/* The shade is the shadow of the lit area. */
+.tour-light {
+  position: absolute;
+  border: 2px solid var(--honey);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 200vmax rgb(10 8 3 / 0.7),
+    0 0 26px 3px rgb(245 179 53 / 0.5);
+  transition:
+    left 0.42s var(--ease),
+    top 0.42s var(--ease),
+    width 0.42s var(--ease),
+    height 0.42s var(--ease);
+}
+.tour-light.none {
+  border-color: transparent;
+  box-shadow: 0 0 0 200vmax rgb(10 8 3 / 0.7);
+}
+.tour-light i {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 55px;
+  margin: -27.5px -24px;
+  background: rgb(255 244 217 / 0.9);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.tour-light[data-finger='move'] i {
+  display: block;
+  animation: tour-stick 3.2s ease-in-out infinite;
+}
+.tour-light[data-finger='look'] i {
+  display: block;
+  animation: tour-swipe 2.6s ease-in-out infinite;
+}
+@keyframes tour-stick {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  35% {
+    transform: translateY(-34px);
+  }
+  55% {
+    transform: translate(32px, -14px);
+  }
+  75% {
+    transform: translate(-32px, -14px);
+  }
+}
+@keyframes tour-swipe {
+  0%,
+  100% {
+    transform: translateX(-46px);
+  }
+  50% {
+    transform: translateX(46px);
+  }
+}
+
+.tour-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  gap: 8px;
+  width: min(340px, calc(100vw - var(--sl) - var(--sr)));
+  padding: 16px 18px 14px;
+  background: #1d150a;
+  border: 1px solid rgb(245 179 53 / 0.45);
+  border-radius: 13px;
+  box-shadow: 0 16px 44px rgb(0 0 0 / 0.5);
+  cursor: default;
+  animation: tour-in 0.3s var(--ease);
+}
+.tour-bubble.greeting {
+  width: min(400px, calc(100vw - var(--sl) - var(--sr)));
+  padding: 22px 24px 18px;
+}
+@keyframes tour-in {
+  from {
+    opacity: 0;
+  }
+}
+.tour h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.tour .greeting h2 {
+  font-size: 23px;
+}
+.tour .at {
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.tour p {
+  font-size: 15px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.tour footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+.tour footer .link {
+  min-height: 44px;
+  margin-right: auto;
+  font-size: 13.5px;
+}
+.tour footer .btn {
+  min-height: 44px;
+  padding: 8px 22px;
+  font-size: 15px;
+}
+.calm .tour-light {
+  transition: none;
+}
+
+@media (max-height: 480px) {
+  .tour-bubble {
+    gap: 5px;
+    padding: 11px 14px 9px;
+  }
+  .tour h2 {
+    font-size: 16px;
+  }
+  .tour p {
+    font-size: 13.5px;
+    line-height: 1.4;
+  }
+  .tour footer {
+    margin-top: 0;
+  }
+}

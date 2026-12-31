@@ -1,6 +1,6 @@
-// Counts visits and a few milestones with Google Analytics and PostHog. Nothing is loaded and nothing is sent before
-// the player allows it. It works on the public site only, so local servers, tests and copies of the game are never
-// counted. Names of players never leave the game.
+// Counts visits and a few milestones with Google Analytics and PostHog. The counting is on from the beginning and ends
+// at once when the player says no. It works on the public site only, so local servers, tests and copies of the game are
+// never counted. Names of players never leave the game.
 import { load, save } from '../ui/storage.ts';
 import { SITE } from './address.ts';
 import { google } from './google.ts';
@@ -33,11 +33,8 @@ export interface Counter {
 }
 
 type Consent = 'yes' | 'no' | '';
-type Milestone = [name: string, values: object];
 
 const COUNTERS: Counter[] = [google, posthog];
-/** Milestones that are kept in the page while the question is open. */
-const MAX_WAITING = 10;
 
 /** Whether this address is counted at all. */
 export const isCounted = () => location.hostname === SITE || location.hostname === `www.${SITE}`;
@@ -45,31 +42,29 @@ export const isCounted = () => location.hostname === SITE || location.hostname =
 /** The answer of the player; '' as long as there is none. */
 export const consent = () => load('usage') as Consent;
 
-let isCounting = false;
-let waiting: Milestone[] = [];
+/** Visits are counted until the player says no. */
+export const isAllowed = () => consent() !== 'no';
 
-/** Starts counting if the player has allowed it. */
+let isCounting = false;
+
+/** Starts counting unless the player has said no. */
 export function startAnalytics() {
-  if (isCounting || !isCounted() || consent() !== 'yes') return;
+  if (isCounting || !isCounted() || !isAllowed()) return;
   isCounting = true;
   for (const counter of COUNTERS) counter.start();
-  for (const [name, values] of waiting) for (const counter of COUNTERS) counter.count(name, values);
-  waiting = [];
 }
 
 /** Remembers the answer. A no stops the counting at once. */
-export function answerConsent(isAllowed: boolean) {
-  save('usage', isAllowed ? 'yes' : 'no');
-  if (isAllowed) {
+export function answerConsent(isYes: boolean) {
+  save('usage', isYes ? 'yes' : 'no');
+  if (isYes) {
     startAnalytics();
     return;
   }
   isCounting = false;
-  waiting = [];
   for (const counter of COUNTERS) counter.stop();
 }
 
 export function countMilestone<Name extends keyof Milestones>(name: Name, values: Milestones[Name]) {
   if (isCounting) for (const counter of COUNTERS) counter.count(name, values);
-  else if (isCounted() && !consent() && waiting.length < MAX_WAITING) waiting.push([name, values]);
 }

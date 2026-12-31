@@ -1,4 +1,4 @@
-/* Touch controls, and the changes to the game layer on touch screens. */
+/* Touch controls: the stick, the comb of large buttons, two buttons at the top, and two near the thumb of the stick. */
 
 #touch {
   position: fixed;
@@ -6,15 +6,41 @@
   z-index: 20;
   pointer-events: none;
 }
+/* The size of the large buttons follows the settings (--pk) and the screen (--ps). */
+.touch {
+  --pf: calc(var(--pk, 1) * var(--ps, 1));
+}
 .tb.sm {
-  right: calc(var(--sr) - 2px);
-  top: calc(var(--st) + var(--i) * 52px);
+  right: calc(var(--sr) + var(--i) * 52px);
+  top: calc(var(--st) - 1px);
 }
-.touch.panel-on #touch .tb:not(.sm) {
-  display: none;
+.tb.big {
+  right: calc(var(--sr) - 6px + var(--x) * var(--pf));
+  bottom: calc(var(--sb) - 4px + var(--y) * var(--pf));
+  opacity: var(--pa, 1);
 }
-.panel {
-  pointer-events: auto;
+.tb.big:is(.lit, .on) {
+  opacity: 1;
+}
+.tb.big.dim {
+  opacity: calc(var(--pa, 1) * 0.42);
+}
+/* Wheel and bee vision continue the comb to the left. */
+.tb.thumb {
+  right: calc(var(--sr) - 6px + (211px - var(--i) * 34px) * var(--pf));
+  bottom: calc(var(--sb) - 1px + var(--i) * 59px * var(--pf));
+  opacity: var(--pa, 1);
+}
+.tb.thumb.lit {
+  opacity: 1;
+}
+.lefty .tb.big {
+  right: auto;
+  left: calc(var(--sl) - 6px + var(--x) * var(--pf));
+}
+.lefty .tb.thumb {
+  right: auto;
+  left: calc(var(--sl) - 6px + (211px - var(--i) * 34px) * var(--pf));
 }
 
 /* Buttons */
@@ -61,6 +87,24 @@
 .tb.dim {
   opacity: 0.42;
 }
+/* The own place in the ranking, below the crown */
+.tb .pl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  color: var(--pollen);
+}
+.tb.ranked .ic {
+  width: 18px;
+  height: 18px;
+  margin-top: -15px;
+  color: var(--honey);
+}
 
 /* Movement stick */
 .stick {
@@ -104,6 +148,10 @@
   height: 111px;
   opacity: 0.5;
 }
+.lefty .ghost {
+  left: auto;
+  right: calc(var(--sr) + 46px);
+}
 .ghost svg {
   width: 100%;
   height: 100%;
@@ -116,274 +164,53 @@
   stroke-dasharray: 4 5;
 }
 
-/* The game layer on touch screens */
-.touch .chips,
-.touch .life i {
-  display: none;
+/* Phones */
+.phone {
+  --ps: 0.92;
 }
-.touch .cells {
-  bottom: auto;
-  top: calc(var(--st) + 84px);
-  transform: scale(0.76);
-  transform-origin: 0 0;
+.phone .tb.sm {
+  --s: 38px !important;
+  right: calc(var(--sr) - 1px + var(--i) * 43px);
 }
-.touch .life {
-  bottom: auto;
-  top: calc(var(--st) + 84px + 92px);
-  font-size: 12.5px;
-}
-.touch .duty {
-  padding: 8px 44px 9px 10px;
-  width: min(310px, calc(100vw - 132px));
-  gap: 5px 9px;
-  grid-template-columns: 30px 1fr auto;
-}
-.touch .duty .di {
-  width: 30px;
-  height: 34px;
-}
-.touch .duty .di .ic {
-  width: 16px;
-  height: 16px;
-}
-.touch .duty h2 {
-  font-size: 15px;
-}
-.touch .duty p {
-  font-size: 13.5px;
-  line-height: 1.42;
-  min-height: 0;
-}
-.touch .duty .bar {
-  height: 4px;
-}
-.touch .duty .skip {
+/* A finger may miss them a little. */
+.phone .tb.sm::after {
+  content: '';
   position: absolute;
-  grid-column: auto;
-  right: 0;
-  top: 0;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
+  inset: -4px -2px -6px;
 }
-.touch .duty .skip .kb {
-  display: none;
+.phone .tb.sm.ranked .ic {
+  width: 14px;
+  height: 14px;
+  margin-top: -13px;
 }
-.touch .duty .skip .ti {
-  display: grid;
-  place-items: center;
+.phone .tb.sm .pl {
+  bottom: 7px;
+  font-size: 11px;
 }
-.touch .duty .skip .ic {
-  width: 20px;
-  height: 20px;
-}
-.touch .duty.noskip {
-  padding-right: 13px;
-}
-.touch .colony {
-  right: calc(var(--sr) + 52px);
-}
-.touch .prompt {
-  bottom: calc(var(--sb) + 204px);
-  left: auto;
-  right: var(--sr);
-  transform: none;
-  font-size: 16px;
-}
-.touch .prompt .ring {
-  display: none;
-}
-.touch .prompt.work .ring {
-  display: block;
-}
-.touch .tip {
-  bottom: auto;
-  top: calc(var(--st) + 112px);
-}
-
-/* Upright screens */
+/* Upright phones: wheel and bee vision above the thumb of the stick */
 @media (max-aspect-ratio: 1 / 1) {
-  #hud.isdown :is(.duty, .compass, .cells, .life, .colony) {
-    visibility: hidden;
+  .phone .tb.thumb {
+    right: auto;
+    left: calc(var(--sl) - 3px + var(--i) * 54px * var(--pf));
+    bottom: calc(var(--sb) + 172px * var(--pf));
   }
-  .down {
-    top: calc(var(--st) + 84px);
-  }
-  .duty {
-    width: calc(100vw - 150px);
-  }
-  .touch .colony {
-    right: calc(var(--sr) + 54px);
-    top: calc(var(--st) + 92px);
-    font-size: 12.5px;
-    gap: 6px;
-  }
-  .touch .colony small {
-    font-size: 12px;
-  }
-  .touch .colony .iw {
-    display: none;
-  }
-  .touch .duty {
-    width: calc(100vw - 92px);
-  }
-  .compass {
-    top: calc(var(--st) + 207px);
-    width: min(390px, 94vw);
-  }
-  .toasts {
-    top: calc(var(--st) + 258px + var(--ev, 0px));
-  }
-  .festive .tip {
-    opacity: 0;
-  }
-  .toast {
-    font-size: 13.5px;
-    min-height: 34px;
-    padding: 6px 18px 6px 16px;
-  }
-  .fests {
-    top: calc(var(--st) + 262px + var(--ev, 0px));
-  }
-  .festive .toasts {
-    opacity: 0;
-  }
-  .ft h2 {
-    font-size: 24px;
-  }
-  .ft p {
-    font-size: 14.5px;
-  }
-  .fh {
-    width: 60px;
-    height: 69px;
-  }
-  .touch .cells {
-    top: calc(var(--st) + 92px);
-  }
-  .touch .life {
-    top: calc(var(--st) + 92px + 91px);
-  }
-  .touch .tip {
-    top: calc(var(--st) + 346px);
-  }
-  .ball {
-    top: calc(var(--st) + 312px);
-  }
-  .panel {
-    top: calc(var(--st) + 116px);
+  .phone.lefty .tb.thumb {
+    right: calc(var(--sr) - 3px + var(--i) * 54px * var(--pf));
+    left: auto;
   }
 }
-
-/* Phones held sideways */
-@media (max-height: 500px) and (min-aspect-ratio: 1 / 1) {
-  .touch .prompt {
-    bottom: calc(var(--sb) + 4px);
-    right: auto;
-    left: 50%;
-    transform: translateX(-50%);
+@media (max-aspect-ratio: 1 / 1) and (max-height: 620px) {
+  .phone {
+    --ps: 0.84;
   }
-  .touch .tip {
-    top: auto;
-    bottom: calc(var(--sb) + 40px);
+}
+@media (min-aspect-ratio: 1 / 1) {
+  .phone {
+    --ps: 0.86;
   }
-  .compass {
-    width: 34vw;
-  }
-  .toasts {
-    top: calc(var(--st) + 50px + var(--ev, 0px));
-    left: 57.5%;
-    width: min(352px, 42vw);
-  }
-  .fests {
-    top: calc(var(--st) + 44px + var(--ev, 0px));
-  }
-  .fest {
-    grid-template-columns: auto auto;
-    justify-content: center;
-    align-items: center;
-    gap: 12px;
-    text-align: left;
-  }
-  .ft {
-    justify-items: start;
-  }
-  .ft h2 {
-    font-size: 20px;
-  }
-  .ft p {
-    font-size: 13.5px;
-  }
-  .fh,
-  .fest.f-duty .fh {
-    width: 48px;
-    height: 55px;
-  }
-  .fest.f-duty .fh .ic,
-  .fh .ic {
-    width: 24px;
-    height: 24px;
-  }
-  .fest.f-done .ft p,
-  .fest.f-level .ft p {
-    justify-content: flex-start;
-  }
-  .toast {
-    font-size: 13px;
-    min-height: 32px;
-    padding: 5px 18px 5px 16px;
-  }
-  .festive .toasts {
-    opacity: 0;
-  }
-  .touch .duty {
-    width: min(290px, 34vw);
-  }
-  .touch .panel {
-    top: calc(var(--st) + 48px);
-    right: var(--sr);
-    padding: 10px 16px;
-    gap: 6px;
-    font-size: 13px;
-    width: min(420px, 60vw);
-    max-height: calc(100dvh - 70px);
-    overflow: auto;
-  }
-  .touch .panel .rows {
-    gap: 5px;
-  }
-  .tb.sm {
-    top: calc(var(--st) - 4px);
-    right: calc(var(--sr) - 4px + var(--i) * 50px);
-  }
-  .touch .colony {
-    top: calc(var(--st) + 52px);
-    right: var(--sr);
-  }
-  .touch .colony .iw {
-    display: none;
-  }
-  .down {
-    top: calc(var(--st) + 40px);
-    gap: 6px;
-  }
-  .down h2,
-  .mash h2 {
-    font-size: 22px;
-  }
-  .down p {
-    display: none;
-  }
-  .mash {
-    bottom: 16%;
-  }
-  .count {
-    width: 66px;
-    height: 76px;
-    font-size: 24px;
-  }
-  .wheel button {
-    scale: 0.8;
+}
+@media (min-aspect-ratio: 1 / 1) and (max-height: 350px) {
+  .phone {
+    --ps: 0.8;
   }
 }

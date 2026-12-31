@@ -177,12 +177,17 @@ export const JOB_AGE: Record<Job, [number, number]> = {
 export const jobForAge = (age: number): Job => JOBS.find((job) => age < JOB_AGE[job][1]) ?? 'forager';
 
 // ---- population ----
+/** Bees in the meadow at any time, bots included. */
 export const MIN_BEES = 28;
-export const MAX_PLAYERS = 80;
-/** Bees for every hornet. */
+/** Bees for every hornet, bots included. */
 export const HORNET_RATIO = 7;
-/** How many hornets are allowed: one for every full 7 bees. */
+/** How many hornets fit to a number of bees. */
 export const hornetCap = (bees: number) => Math.floor(bees / HORNET_RATIO);
+/**
+ * Players who are away from their device, in seconds. limit: without a sign of life for this long, a player gives up the
+ * place; scarce: the same while places are short; answer: before that the player is asked and has this time to answer.
+ */
+export const AWAY = { limit: 240, scarce: 120, answer: 60 } as const;
 /** The pheromone wheel. */
 export const SIGNALS = ['come', 'food', 'danger', 'empty', 'thanks', 'follow'] as const;
 /** How long the injured stay down (s): players and bots. */

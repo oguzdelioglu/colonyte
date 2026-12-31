@@ -42,6 +42,10 @@ export class Toasts {
     if (visible.length > MAX_TOASTS) visible[0]!.remove();
   }
 
+  get isEmpty(): boolean {
+    return !this.root.childElementCount;
+  }
+
   has(key: string): boolean {
     return this.find(key) !== undefined;
   }
