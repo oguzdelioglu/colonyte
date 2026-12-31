@@ -95,4 +95,7 @@ export const settings = {
   colourBlindNote: 'Danger turns purple, safe turns blue',
   reducedMotion: 'Reduced motion',
   reducedMotionNote: 'Less shaking, confetti and blinking',
+  privacyHeading: 'Privacy',
+  usage: 'Count my visits',
+  usageNote: 'With Google Analytics and PostHog. Your name is never sent',
 };

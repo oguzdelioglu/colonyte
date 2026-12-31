@@ -1,0 +1,50 @@
+// Which moments of the game are counted.
+import { Mode } from '../../../shared/actions.ts';
+import { Flag } from '../../../shared/protocol.ts';
+import type { Session } from '../game/session.ts';
+import type { Net } from '../net/net.ts';
+import { load, save } from '../ui/storage.ts';
+import { countMilestone, isCounted, type Side } from './analytics.ts';
+
+const HORNET = 1;
+const FLIGHT_CHECK_MS = 2000;
+/** One fault can repeat in every frame. */
+const MAX_ERRORS = 3;
+const MAX_ERROR_LENGTH = 200;
+
+export const sideOf = (kind: number): Side => (kind === HORNET ? 'hornet' : 'bee');
+
+export const countNewStart = (kind: number) => countMilestone('join_game', { side: sideOf(kind) });
+
+export function watchMilestones(net: Net, session: Session) {
+  net.listen('done', ({ k }) => countMilestone('duty_done', { duty: k }));
+  net.listen('evend', ({ k, ok }) => countMilestone('world_event_end', { world_event: k, won: ok }));
+  net.listen('death', ({ card }) =>
+    countMilestone('life_end', { side: sideOf(card.kind), cause: card.cause, age_days: Math.floor(card.age) }),
+  );
+  if (!isCounted()) return;
+  watchErrors();
+  if (!load('flown')) watchFirstFlight(net, session);
+}
+
+function watchFirstFlight(net: Net, session: Session) {
+  const timer = setInterval(() => {
+    const { self } = net;
+    if (!self || self.mode !== Mode.fly || self.flags & Flag.inside) return;
+    clearInterval(timer);
+    save('flown', '1');
+    countMilestone('first_flight', { side: sideOf(session.kind) });
+  }, FLIGHT_CHECK_MS);
+}
+
+function watchErrors() {
+  let count = 0;
+  const report = (message: string) => {
+    if (count++ < MAX_ERRORS) countMilestone('game_error', { message: message.slice(0, MAX_ERROR_LENGTH) });
+  };
+  addEventListener('error', ({ message, filename }) => {
+    // extensions of the browser fail in the same window
+    if (filename.startsWith(location.origin)) report(message);
+  });
+  addEventListener('unhandledrejection', ({ reason }) => report(String(reason?.message ?? reason)));
+}

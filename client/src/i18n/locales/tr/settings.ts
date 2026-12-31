@@ -96,4 +96,7 @@ export const settings: Messages['settings'] = {
   colourBlindNote: 'Tehlike mor, güvenli mavi görünür',
   reducedMotion: 'Az hareket',
   reducedMotionNote: 'Sarsıntı, konfeti ve yanıp sönme azalır',
+  privacyHeading: 'Gizlilik',
+  usage: 'Ziyaretlerim sayılsın',
+  usageNote: 'Google Analytics ve PostHog ile. Adın hiçbir zaman gönderilmez',
 };

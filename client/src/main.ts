@@ -20,6 +20,9 @@ import { Menu } from './ui/menu.ts';
 import { load, onSettings, settings } from './ui/store.ts';
 import { TouchPad } from './ui/touch.ts';
 import { Wheel } from './ui/wheel.ts';
+import { countMilestone } from './usage/analytics.ts';
+import { askForConsent } from './usage/consent-bar.ts';
+import { watchMilestones } from './usage/milestones.ts';
 
 /** Longest time step of a frame in seconds: after a pause the game does not jump. */
 const MAX_FRAME_SECONDS = 0.1;
@@ -91,6 +94,8 @@ async function boot() {
   });
   if (isAutomatic) menu.close();
   else meadowOnly();
+  askForConsent(document.body);
+  watchMilestones(net, session);
   session.connect();
 
   // ---- models and world, in parts while the menu is open ----
@@ -126,6 +131,10 @@ async function boot() {
 
   backdrop.draw(0.016);
   menu.setReady();
+  countMilestone('game_ready', {
+    load_seconds: Math.round((performance.now() - startedAt) / 100) / 10,
+    quality: baseQuality.name,
+  });
   const lastKind = session.kindToResume();
   if (isAutomatic) session.play(automaticName || 'Guest', Number(parameters.get('kind') ?? 0));
   else if (lastKind !== null) app.startJoining(session.name, lastKind);

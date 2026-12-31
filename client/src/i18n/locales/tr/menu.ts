@@ -24,5 +24,9 @@ export const menu: Messages['menu'] = {
   savedHornet: 'Eşek arın yuvada bekliyor',
   playersOnline: '{n} oyuncu kovanda',
   onlyBots: 'Kovanda botlar çalışıyor',
+  consent: 'Ziyaretini Google Analytics ve PostHog ile sayabilir miyiz? Çerez bırakır. Adın hiçbir zaman gönderilmez.',
+  consentMore: 'Ayrıntı:',
+  consentYes: 'İzin ver',
+  consentNo: 'İstemiyorum',
   serverUnreachable: 'Sunucuya ulaşılamıyor. Yeniden deneniyor…',
 };

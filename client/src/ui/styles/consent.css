@@ -1,0 +1,60 @@
+/* The question on the start screen whether visits may be counted. */
+
+.consent {
+  position: fixed;
+  right: var(--sr);
+  bottom: var(--sb);
+  z-index: 31;
+  display: grid;
+  gap: 10px;
+  width: min(340px, calc(100vw - 40px));
+  padding: 14px 16px 12px;
+  color: var(--cream);
+  font-size: 13.5px;
+  line-height: 1.4;
+  background: rgb(12 14 5 / 0.88);
+  border: 1.5px solid rgb(255 244 217 / 0.2);
+  border-radius: 9px;
+}
+.consent a {
+  color: var(--pollen);
+}
+.consent div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.consent .btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  color: var(--cream);
+  background: rgb(255 244 217 / 0.12);
+}
+#menu:is(.out, [hidden]) ~ .consent {
+  display: none;
+}
+
+/* Upright and low screens: the form fills the lower part, so the question moves below the buttons at the top. */
+@media (max-aspect-ratio: 1 / 1), (max-height: 560px) {
+  .consent {
+    top: calc(var(--st) + 58px);
+    bottom: auto;
+  }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 1 / 1) {
+  .consent {
+    width: min(300px, 36vw);
+  }
+}
+@media (max-aspect-ratio: 1 / 1) and (max-height: 720px) {
+  .consent {
+    top: calc(var(--st) + 46px);
+    gap: 6px;
+    padding: 9px 12px 8px;
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+  #menu:has(~ .consent) .m-tag {
+    display: none;
+  }
+}

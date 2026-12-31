@@ -2,6 +2,7 @@
 import { WayArrowsMode } from '../../game/way-arrows.ts';
 import { amount, language, type MessageKey, percent, setLanguage, t } from '../../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../../i18n/languages.ts';
+import { answerConsent, consent, isCounted } from '../../usage/analytics.ts';
 import { type IconName, usesTouch } from '../dom.ts';
 import { change, type GROUPS, settings } from '../store.ts';
 import { keyBinder } from './key-binder.ts';
@@ -133,8 +134,13 @@ export function createSettingsPage(tab: Tab, onChange: () => void): HTMLElement[
       subheading('settings.accessibilityHeading'),
       toggleRow('settings.colourBlind', 'cb', 'settings.colourBlindNote'),
       toggleRow('settings.reducedMotion', 'calm', 'settings.reducedMotionNote'),
+      ...(isCounted() ? privacyRows() : []),
     ],
   };
+  const privacyRows = () => [
+    subheading('settings.privacyHeading'),
+    switchRow('settings.usage', { isOn: () => consent() === 'yes', set: answerConsent, note: 'settings.usageNote' }),
+  ];
   const touchRows = () => [
     subheading('settings.touchHeading'),
     slider('settings.buttonSize', 'pad', percent),

@@ -1,6 +1,7 @@
 // The link for a friend with a QR code. A phone opens its share menu, a computer copies the link.
 import type { Session } from '../../game/session.ts';
 import { type MessageKey, t } from '../../i18n/index.ts';
+import { countMilestone } from '../../usage/analytics.ts';
 import { createElement, setText, usesTouch } from '../dom.ts';
 import { qrSvg } from '../qr.ts';
 import { copyText } from './clipboard.ts';
@@ -40,6 +41,7 @@ function createLink({ url, network }: InviteLink, canShare: boolean): HTMLElemen
   const send = async () => {
     if (canShare) await share(url);
     else setText(button, (await copyText(url)) ? t('pause.linkCopied') : url);
+    countMilestone('invite_shared', {});
   };
   const button: HTMLButtonElement = createElement(
     'button',

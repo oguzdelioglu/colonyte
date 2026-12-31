@@ -17,6 +17,9 @@ import { closeSheet, pauseSheet, sheetOpen } from '../ui/panels.ts';
 import { save, settings } from '../ui/store.ts';
 import type { TouchPad } from '../ui/touch.ts';
 import type { Wheel } from '../ui/wheel.ts';
+import { countMilestone } from '../usage/analytics.ts';
+import { countNewStart, sideOf } from '../usage/milestones.ts';
+import { PlayClock } from '../usage/play-clock.ts';
 import { FrameMeter } from './frame-meter.ts';
 import { createKeyHandler } from './keyboard.ts';
 import { cover, meterElement, setTouchLayout } from './page.ts';
@@ -64,6 +67,7 @@ export class App {
   readonly parts: AppParts;
   private readonly options: AppOptions;
   private readonly meter: FrameMeter;
+  private readonly playClock: PlayClock;
   /** Asks for a click when the mouse is not captured. */
   private readonly lockTip = createElement('div', 'tip sh', { style: 'bottom:auto;top:58%' });
   private state: State = 'menu';
@@ -73,6 +77,7 @@ export class App {
     this.parts = parts;
     this.options = options;
     this.meter = new FrameMeter(meterElement, parts.game);
+    this.playClock = new PlayClock(() => ({ side: sideOf(parts.session.kind), quality: parts.game.quality.name }));
     parts.hud.root.append(this.lockTip);
     setVisible(this.lockTip, false);
     this.connectSounds();
@@ -232,6 +237,7 @@ export class App {
       if (this.state === 'menu') return;
       if (status === 'offline') {
         hud.status(t('app.connectionLost'));
+        countMilestone('connection_lost', { side: sideOf(session.kind) });
         wheel.hide();
       } else if (status === 'other') {
         this.suspendInput();
@@ -241,7 +247,7 @@ export class App {
     session.onWelcome = (welcome) => this.beginLife(welcome);
   }
 
-  private beginLife({ yaw }: Welcome) {
+  private beginLife({ yaw, kind }: Welcome) {
     const { end, hud, game, sound } = this.parts;
     const { input } = game;
     cover(true);
@@ -253,7 +259,10 @@ export class App {
     hud.status('');
     game.start(yaw);
     this.enterGame();
-    if (isNewStart) sound.cue('born');
+    if (isNewStart) {
+      sound.cue('born');
+      countNewStart(kind);
+    }
     const needsLock = !input.touch && !input.locked && !this.options.isAutomatic;
     if (needsLock && document.hasFocus()) void input.lock();
   }
@@ -332,6 +341,7 @@ export class App {
     }
     game.frame(dt);
     this.meter.add(frameMs);
+    if (this.isPlaying()) this.playClock.add(frameMs);
     if (frameMs) this.adaptQuality(frameMs);
     hud.update(dt);
     sound.update(dt, game);

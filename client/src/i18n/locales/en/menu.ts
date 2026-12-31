@@ -27,5 +27,9 @@ export const menu = {
     other: '{n} players in the hive',
   },
   onlyBots: 'Bots are tending the hive',
+  consent: 'May we count your visits with Google Analytics and PostHog? This sets cookies. Your name is never sent.',
+  consentMore: 'Details:',
+  consentYes: 'Allow',
+  consentNo: 'No thanks',
   serverUnreachable: 'Cannot reach the server. Retrying…',
 };
