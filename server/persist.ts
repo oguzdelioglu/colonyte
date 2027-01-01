@@ -5,11 +5,12 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { AdminArrival, Ban } from '../shared/admin.ts';
 import type { ChatAnswer } from '../shared/chat-rules.ts';
-import { ACCOUNT_DAYS, Kind } from '../shared/constants.ts';
+import { Kind } from '../shared/constants.ts';
 import type { Inviters } from '../shared/friends.ts';
 import type { KeyHolder } from '../shared/people.ts';
 import { MIN_POINTS, type Period, type Standing } from '../shared/ranking.ts';
 import type { Results } from '../shared/records.ts';
+import { ACCOUNT_DAYS, BACKUP_DAYS, BACKUP_HOURS } from '../shared/retention.ts';
 import { Accounts } from './accounts.ts';
 import { ALBUM_SCHEMA, Album } from './album.ts';
 import { BONDS_SCHEMA, BondTable } from './bonds.ts';
@@ -28,6 +29,7 @@ import { VISITS_SCHEMA, Visits } from './visits.ts';
 
 const INVITE_LENGTH = 6;
 const DAY_MS = 86400000;
+const KEPT_BACKUPS = (BACKUP_DAYS * 24) / BACKUP_HOURS;
 const BACKUP_FILE = /^colonyte-\d{17}\.db$/;
 
 const SCHEMA =
@@ -398,7 +400,7 @@ export class Store {
     this.reports.removeOrphans();
   }
   /** Makes a consistent copy while running. The newest `keep` copies stay; other files in the directory are not touched. */
-  backup(directory: string, keep = 28): string {
+  backup(directory: string, keep = KEPT_BACKUPS): string {
     mkdirSync(directory, { recursive: true });
     const timestamp = new Date().toISOString().replace(/\D/g, '').slice(0, 17);
     const file = join(directory, `colonyte-${timestamp}.db`);

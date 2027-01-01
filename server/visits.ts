@@ -1,7 +1,8 @@
 // When each player was in the game and from where, for the admin page. Rows are deleted after a month: they hold
 // addresses, which are personal data.
 import type { DatabaseSync } from 'node:sqlite';
-import { type AdminSource, VISIT_DAYS } from '../shared/admin.ts';
+import type { AdminSource } from '../shared/admin.ts';
+import { VISIT_DAYS } from '../shared/retention.ts';
 
 export const VISITS_SCHEMA =
   'CREATE TABLE IF NOT EXISTS visits(id INTEGER PRIMARY KEY AUTOINCREMENT,player TEXT,start INTEGER,until INTEGER,ip TEXT,country TEXT,device TEXT,lang TEXT,kind INTEGER);CREATE INDEX IF NOT EXISTS vplayer ON visits(player,id);CREATE INDEX IF NOT EXISTS vuntil ON visits(until);CREATE INDEX IF NOT EXISTS vip ON visits(ip);';

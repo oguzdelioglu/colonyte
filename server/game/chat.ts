@@ -11,6 +11,7 @@ import {
   type NewsKind,
 } from '../../shared/chat.ts';
 import { type ChatGate, chatAge, chatGate, groupOf, isTooYoung } from '../../shared/chat-rules.ts';
+import { CHAT_HOURS } from '../../shared/retention.ts';
 import type { Client } from '../client.ts';
 import type { Entity } from '../entity.ts';
 import { nobody } from '../families.ts';
@@ -22,7 +23,7 @@ import { keyOf } from './friends.ts';
 import { leaderOfWeek, rankedBeings } from './league.ts';
 
 const MAX_NEWS_KEPT = 60;
-const MAX_AGE_MS = 12 * 3600_000;
+const MAX_AGE_MS = CHAT_HOURS * 3600_000;
 /** Lines that somebody who arrives is shown. */
 const WELCOME_LINES = 60;
 

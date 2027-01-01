@@ -6,6 +6,7 @@
 
 - **The Owner's name.** The public documents name the Owner by GitHub account. The legal name and address are entered only in the documents that are signed, together with the data-protection notice in CLA.md, section 13.
 - **Governing law and court.** LICENSE and CLA.md choose neither, so the general rules decide which law applies and where a dispute is heard.
+- **Name and address on the pages for players.** The privacy policy, the terms of use and the page that deletes an account show marked gaps for the legal name, the postal address and the e-mail address. They are filled in `client/src/legal/facts.ts`. The same pages do not name the legal grounds for each purpose (see points 19 to 21).
 
 ## 2. Statements about Turkish law that were checked against the law text
 
@@ -62,8 +63,26 @@ Source: consolidated texts published at mevzuat.gov.tr, read in December 2026. "
 17. **Data protection.** Complete the notice, define how long documents are kept, and check transfers abroad (GitHub and, for contributors in the EU, the GDPR).
 18. **Third-party formulas.** Is the attribution in THIRD_PARTY_NOTICES.md sufficient? Some short formulas have no recorded source.
 
+**Pages for players, chat and age**
+
+The pages `/privacy/`, `/terms/` and `/delete-account/` were written from the code: they say what the game really does (texts in `client/src/legal/locales/`, rules for the age in `shared/chat-rules.ts`, periods in `shared/retention.ts`).
+
+19. **Legal grounds.** Which ground of the GDPR (Art. 6) and of Law No. 6698 (Art. 5) fits each line of the privacy policy, and does the page contain everything that Art. 13 of the GDPR and Art. 10 of Law No. 6698 ask for?
+20. **Statistics.** Google Analytics and PostHog count from the first visit, and one press ends it. For visitors from the European Union, and perhaps from elsewhere, the law may ask for consent before the first cookie. Should the game ask first there, or everywhere?
+21. **Transfers and contracts.** The server stands in Germany. Cloudflare sees every connection, PostHog works in the United States, and Google in several countries. Which contracts are needed with them, and what does Art. 9 of Law No. 6698 ask for? Is a representative in the European Union or a registration with the Turkish data protection authority necessary?
+22. **Age for the chat.** It opens at 13, and later in the countries that `shared/chat-rules.ts` lists. Is the list right, and is 13 right for Türkiye? Is it enough that players state their year of birth themselves?
+23. **Profile of a child.** A grown-up sets it up and answers a small sum when something important changes. The server stores a name from a list, the progress, and visits without an address. Is a parent's consent needed for that, and in which form?
+24. **Law No. 7578.** Since 1 November 2026 it asks game platforms for an age rating and parental controls, among other things (additional Art. 5 of Law No. 5651). Does a website with a single game fall under it?
+25. **Private channels.** The owner can read what players write to their party and their family. The privacy policy says so. Is that enough?
+26. **Moderation.** Reports are looked at within 24 hours if possible. Does the Digital Services Act of the European Union ask for more, such as a contact point or reasons for each decision?
+27. **Terms of use.** Is it enough that whoever plays agrees to them, or is a click needed? Do the sentences on liability and on changes hold toward consumers?
+28. **Shops.** On Steam the game will cost money, on phones it will be free. Which of these texts need other versions there?
+
 ## 4. Not verified
 
+- the ages in `shared/chat-rules.ts`. None of the laws behind them was read. They come from an [overview of ages of digital consent](https://privacydesign.ch/kb/ages/), read on 1 January 2027, and from search results, among them a [second overview](https://www.sporty.plus/blog/age-of-digital-consent-by-country) and pages on [Denmark](https://danskelove.dk/databeskyttelsesloven/6), [Brazil](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15211.htm) and [India](https://suhasbhairav.com/india/regulation/dpdp-verifiable-parental-consent). Where sources differed, the higher age was taken;
+- the remarks on Law No. 7578, which rest on the [article of a law firm](https://alpkemalgozel.av.tr/steam-kapanacak-mi-oyun-platformlarina-ne-olacak/) and not on the text of the law;
+- what points 19 to 28 say about the GDPR, the rules on cookies and the Digital Services Act, which is general knowledge;
 - the regulation on registration behind point 16 (its text could not be retrieved);
 - Law No. 6698, Art. 9 on transfers abroad and the details of Art. 11;
 - court decisions, legal commentary, and any law other than the Turkish acts above; the remark about Germany in point 3 is general knowledge;

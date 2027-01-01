@@ -1,6 +1,7 @@
 // Where the players of the last month came from: every platform with its players, the share that was new and the time they
 // have played. A press shows only its players in the list of all players.
-import { type AdminSource, VISIT_DAYS } from '../../../shared/admin.ts';
+import type { AdminSource } from '../../../shared/admin.ts';
+import { VISIT_DAYS } from '../../../shared/retention.ts';
 import { amount } from '../i18n/index.ts';
 import { createElement, setVisible } from '../ui/dom.ts';
 import { sourceName, sourceTile } from './brands.ts';

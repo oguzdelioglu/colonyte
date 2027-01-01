@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
-import { guide } from './scripts/guide.ts';
 import { licenses } from './scripts/licenses.ts';
+import { TEXT_PAGES, textPages } from './scripts/pages.ts';
 
 const root = resolve(import.meta.dirname, 'client');
 const serverPort = Number(process.env.PORT ?? 8787);
@@ -9,7 +9,7 @@ const serverPort = Number(process.env.PORT ?? 8787);
 export default defineConfig({
   root,
   publicDir: resolve(root, 'public'),
-  plugins: [licenses(), guide()],
+  plugins: [licenses(), textPages()],
   server: {
     port: 5173,
     host: true,
@@ -31,9 +31,8 @@ export default defineConfig({
         main: resolve(root, 'index.html'),
         couch: resolve(root, 'couch/index.html'),
         studio: resolve(root, 'studio.html'),
-        rehber: resolve(root, 'rehber/index.html'),
-        guide: resolve(root, 'guide/index.html'),
         admin: resolve(root, 'admin/index.html'),
+        ...Object.fromEntries(TEXT_PAGES.map(({ path }) => [path.slice(1, -1), resolve(root, `.${path}index.html`)])),
       },
     },
   },

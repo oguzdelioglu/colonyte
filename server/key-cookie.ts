@@ -1,22 +1,22 @@
 // A second place for the keys of a browser: a cookie that no script can read. Some browsers empty the storage of a page
 // that was not opened for a week. The cookie stays, and with it the way back into the accounts of everyone who plays there.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { MAX_PEOPLE } from '../shared/people.ts';
+import { KEYS_COOKIE, MAX_PEOPLE } from '../shared/people.ts';
+import { COOKIE_DAYS } from '../shared/retention.ts';
 import type { Keys } from './keys.ts';
 import type { Store } from './persist.ts';
 import { isSecure, readObject } from './request.ts';
 
 export const KEYS_PATH = '/api/keys';
-const COOKIE = 'colonyte_keys';
-/** Browsers do not keep a cookie for longer than this, in seconds. Every visit starts the time anew. */
-const MAX_AGE = 400 * 86400;
+/** In seconds. Every visit starts the time anew. */
+const MAX_AGE = COOKIE_DAYS * 86400;
 const MAX_BODY_BYTES = 1024;
 /** The letters of a key, and what separates two of them. */
 const KEY = /^[\w-]{20,80}$/;
 const SEPARATOR = '.';
 
 function keysInCookie({ headers }: IncomingMessage): string[] {
-  const cookie = (headers.cookie ?? '').split(';').find((part) => part.trim().startsWith(`${COOKIE}=`));
+  const cookie = (headers.cookie ?? '').split(';').find((part) => part.trim().startsWith(`${KEYS_COOKIE}=`));
   return cookie?.split('=')[1]?.trim().split(SEPARATOR) ?? [];
 }
 
@@ -49,7 +49,7 @@ export async function answerKeys(store: Store, request: IncomingMessage, respons
   const remembered = keysInCookie(request).filter((key) => !gone.has(key));
   const kept = selectKeys(store.keys, [...given, ...remembered.slice(0, MAX_PEOPLE)]);
   const attributes = `Path=${KEYS_PATH}; Max-Age=${kept.size ? MAX_AGE : 0}; HttpOnly; SameSite=Strict`;
-  const cookie = `${COOKIE}=${[...kept.values()].join(SEPARATOR)}`;
+  const cookie = `${KEYS_COOKIE}=${[...kept.values()].join(SEPARATOR)}`;
   response.setHeader('set-cookie', `${cookie}; ${attributes}${isSecure(request) ? '; Secure' : ''}`);
   response.setHeader('content-type', 'application/json');
   response.end(JSON.stringify({ people: [...kept.values()].map((key) => store.holderOf(key)) }));

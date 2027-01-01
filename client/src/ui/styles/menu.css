@@ -237,6 +237,10 @@
   height: 17px;
   color: var(--honey);
 }
+.m-foot .link {
+  display: inline-flex;
+  align-items: center;
+}
 .m-top {
   position: absolute;
   top: var(--st);

@@ -3,13 +3,14 @@
 <p align="center">
   <a href="https://colonyte.com"><b>Play now</b></a> &nbsp;·&nbsp;
   <a href="https://colonyte.com/guide/">Game guide</a> &nbsp;·&nbsp;
+  <a href="https://colonyte.com/privacy/">Privacy</a> &nbsp;·&nbsp;
   <a href="CONTRIBUTING.md">Contribute</a> &nbsp;·&nbsp;
   <a href="README.tr.md">Türkçe</a>
 </p>
 
 COLONYTE is a multiplayer survival game that runs in the browser. You hatch in a comb cell and live a worker bee's life: clean cells, feed larvae, build comb, guard the entrance and fly out to the flowers. The other bees in your hive can be real players, and so can the hornet at the gate.
 
-There is nothing to install and no account. Type a name and you are in the hive.
+There is nothing to install and nothing to sign up for. Type a name and you are in the hive.
 
 <p align="center"><img src=".github/media/play.webp" alt="A bee crossing the meadow, the queen on the comb, a bee in the lavender, a hornet" width="720"></p>
 
@@ -88,8 +89,8 @@ The game uses its own WebGL 2 engine and has **one runtime dependency**, [`ws`](
 | Two players | The page `/couch/` shows the whole game twice, in two frames of the same origin. It alone reads the gamepads and hands each one to its half, so whatever works for one player works for two. |
 | Guard | Every message is checked against its exact shape. Connections, players and new lives are limited for each network, and nonsense or floods lead to a ban for a while. |
 | Bots | Use the same input interface as players. They fill the hive and leave as people join. Those with a name carry the mark “bot” and are never ranked. |
-| Admin page | `/admin/` shows live who is connected and where, and every player with filters, lives and visits, with kicks, bans and the number of bots. Families whose name was reported come first in a list of their own. Visits hold the internet address and are deleted after 30 days. It exists only when the server has an `ADMIN_PASSWORD`. |
-| Saves | SQLite through `node:sqlite`. Each of your devices keeps its own key to your bee; a code brings it back when all of them are lost. |
+| Admin page | `/admin/` shows live who is connected and where, and every player with filters, lives and visits, with kicks, bans and the number of bots. Messages and names that players have reported wait there, each with what is left of its 24 hours. Visits hold the internet address and are deleted after 30 days. It exists only when the server has an `ADMIN_PASSWORD`. |
+| Saves | SQLite through `node:sqlite`. Each of your devices keeps its own key to your bee; a code brings it back when all of them are lost. Whoever wants to be forgotten deletes the account in the settings or on a page of its own, and a restored copy of the database does not bring it back. |
 
 With 200 simulated players, the most that fit into the game, a server step took 4.6 ms on average and 8.9 ms at the 99th percentile on an Apple M3 Max. Each client received about 8.5 KB per second.
 
@@ -103,6 +104,7 @@ client/src/
   couch/   the page around two players at one screen
   i18n/    all texts: English is the source, Turkish the second language
   guide/   the game guide, filled from the game's own data at build time
+  legal/   privacy policy, terms of use, and the page that deletes an account
   admin/   the admin page
 shared/    rules, movement, protocol and world, used by both sides
 server/    simulation, colony, combat, tasks, bots, storage

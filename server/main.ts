@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { resolve } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
+import { BACKUP_HOURS } from '../shared/retention.ts';
 import { Admin } from './admin.ts';
 import { Client } from './client.ts';
 import { answerErase, ERASE_PATH } from './erase-request.ts';
@@ -45,7 +46,9 @@ const CLOSE_TIMEOUT_MS = 2000;
 /** A page that was sent away tries again after this time at the earliest. */
 const RETRY_SECONDS = 20;
 const FIRST_BACKUP_MS = 600_000;
-const BACKUP_INTERVAL_MS = 6 * 3600_000;
+const BACKUP_INTERVAL_MS = BACKUP_HOURS * 3600_000;
+/** Accounts that nobody has used for long are looked for once a day. */
+const PRUNE_INTERVAL_MS = 24 * 3600_000;
 /** Time for the closing messages to reach the players. */
 const SHUTDOWN_DELAY_MS = 300;
 
@@ -225,11 +228,13 @@ function tidy() {
   guard.tidy();
   game.moderation.tidy();
   game.reports.tidy();
+  game.journal.tidy();
   store.visits.removeOld();
   store.keys.removeOldCodes();
   for (const [network, at] of refusalNotedAt) if (Date.now() - at > TIDY_INTERVAL_MS) refusalNotedAt.delete(network);
 }
 setInterval(tidy, TIDY_INTERVAL_MS).unref();
+setInterval(() => store.prune(), PRUNE_INTERVAL_MS).unref();
 
 function backUp(directory: string) {
   try {

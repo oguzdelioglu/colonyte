@@ -1,9 +1,10 @@
 // What has happened lately, for the admin page: who came, joined, died and left. Only in memory, and not for long.
 import type { JournalEntry, JournalKind } from '../../shared/admin.ts';
+import { JOURNAL_HOURS } from '../../shared/retention.ts';
 import type { Client } from '../client.ts';
 
 const MAX_ENTRIES = 300;
-const MAX_AGE_MS = 24 * 3600_000;
+const MAX_AGE_MS = JOURNAL_HOURS * 3600_000;
 
 export class Journal {
   onEntry: (entry: JournalEntry) => void = () => {};
@@ -40,8 +41,11 @@ export class Journal {
 
   /** Oldest first. */
   list(): JournalEntry[] {
+    return this.entries;
+  }
+  /** From time to time: forgets what is too old. */
+  tidy() {
     const oldest = Date.now() - MAX_AGE_MS;
     this.entries = this.entries.filter(({ at }) => at > oldest);
-    return this.entries;
   }
 }

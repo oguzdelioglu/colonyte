@@ -1,0 +1,240 @@
+/* The pages about the law. They share the ground, the bar on top and the list of contents with the guide. */
+.top .lang {
+  margin-left: auto;
+}
+
+/* Opening: the title, and the most important things in a few lines */
+.opening {
+  padding: 52px 0 46px;
+  border-bottom: 1px solid var(--line);
+}
+.opening h1 {
+  font-size: clamp(36px, 5.2vw, 58px);
+  line-height: 1.04;
+  font-weight: 800;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+.day {
+  margin-top: 12px;
+  font-size: 15px;
+  color: var(--soft);
+}
+.intro {
+  max-width: 43.5rem;
+  margin-top: 22px;
+  font-size: clamp(17px, 1.6vw, 19.5px);
+  line-height: 1.56;
+  text-wrap: pretty;
+}
+.short {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 12px 34px;
+  max-width: 52rem;
+  margin-top: 30px;
+}
+.short li {
+  position: relative;
+  padding-left: 30px;
+  font-weight: 550;
+  line-height: 1.45;
+}
+.short li:before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.16em;
+  width: 17px;
+  height: 19px;
+  background: var(--honey);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+
+/* Who answers for the game, and the ages for the chat: a word on the left, its facts beside it */
+.owner > div,
+.ages > div {
+  display: grid;
+  grid-template-columns: 158px minmax(0, 1fr);
+  gap: 4px 20px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+.owner dt,
+.ages dt {
+  font-weight: 600;
+}
+.ages > div {
+  grid-template-columns: 110px minmax(0, 1fr);
+}
+.ages dd {
+  color: var(--soft);
+}
+.owner small {
+  display: block;
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--soft);
+}
+/* Only the owner of the game can fill these in. Nobody should take the page for finished before. */
+.gap {
+  display: inline-block;
+  padding: 1px 12px;
+  color: var(--danger);
+  border: 1.5px dashed currentColor;
+  border-radius: 7px;
+}
+
+/* What is stored */
+.stored th[scope='row'] {
+  width: 17%;
+  min-width: 128px;
+}
+.stored td:nth-child(2) {
+  width: 36%;
+}
+.stored td + td {
+  color: var(--soft);
+}
+code {
+  font: inherit;
+  padding: 1px 7px;
+  background: rgb(255 244 217 / 0.1);
+  border-radius: 5px;
+}
+
+/* The accounts of this browser, and the form for a code */
+#accounts {
+  display: grid;
+}
+#accounts:empty {
+  display: none;
+}
+#accounts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+#accounts li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+#accounts span {
+  display: grid;
+  min-width: 0;
+}
+#accounts b {
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+#accounts small,
+#by-code small {
+  font-size: 15px;
+  color: var(--soft);
+}
+#erase button {
+  border: 0;
+  cursor: pointer;
+}
+#erase button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.btn.danger {
+  color: #2b0d03;
+  background: var(--danger);
+}
+.btn.danger:hover {
+  background: #ffa184;
+}
+#open + #none:not([hidden]),
+#accounts:not(:empty) {
+  margin-top: 14px;
+}
+#by-code {
+  display: grid;
+  gap: 8px;
+  margin-top: 30px;
+}
+#by-code label {
+  font-weight: 600;
+}
+#by-code > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+#by-code input {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 300px;
+  height: 46px;
+  padding: 0 16px;
+  font-size: 19px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgb(255 244 217 / 0.07);
+  border: 1.5px solid rgb(255 244 217 / 0.28);
+  border-radius: 9px;
+}
+#by-code input:focus {
+  border-color: var(--honey);
+}
+#answer:empty {
+  display: none;
+}
+#answer {
+  margin-top: 22px;
+  font-weight: 600;
+}
+#answer.good {
+  color: var(--leaf);
+}
+#answer.bad {
+  color: var(--danger);
+}
+
+/* Phones: every row of the table is a block, and each cell says what it is about */
+@media (max-width: 640px) {
+  .opening {
+    padding: 34px 0 32px;
+  }
+  .owner > div {
+    grid-template-columns: 1fr;
+  }
+  .stored,
+  .stored tbody,
+  .stored tr,
+  .stored th,
+  .stored td {
+    display: block;
+    width: auto !important;
+    padding: 0;
+    border: 0;
+  }
+  .stored thead {
+    display: none;
+  }
+  .stored tr {
+    padding: 18px 0;
+    border-top: 1px solid var(--line);
+  }
+  .stored tbody th {
+    font-size: 18px;
+  }
+  .stored td {
+    margin-top: 8px;
+  }
+  .stored td:before {
+    content: attr(data-label);
+    display: block;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--pollen);
+  }
+}

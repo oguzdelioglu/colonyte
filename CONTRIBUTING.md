@@ -89,6 +89,7 @@ If you changed something that players see or feel, also run the matching browser
 | `npm run e2e:couch` | two players at one screen, the people of a browser, and the layout of halves and televisions |
 | `npm run e2e:tour` | tour of the screen for new players |
 | `npm run e2e:guide` | game guide and menu links (run `npm run build` first) |
+| `npm run e2e:legal` | privacy policy, terms of use, and the page that deletes an account |
 | `npm run e2e:settings` | every settings tab, live effect and key rebinding |
 | `npm run e2e:solid` | collisions match the visible surfaces |
 | `npm run e2e:audio` | sound (measured, not audible) |
@@ -133,6 +134,7 @@ The check turns green for exactly the commit that you signed, and the maintainer
 - **TypeScript:** strict, no `any` without a reason, only syntax that Node can run directly (no enums, namespaces or parameter properties).
 - **Dependencies:** the game ships with one runtime dependency (`ws`). New ones need approval in an issue first, including development tools.
 - **Server authority:** the server never trusts the client. Every new message is validated, limited in rate, and tested with bad input.
+- **Data about players:** whoever stores something new, or for longer, changes the privacy policy as well, in every language, and its date in `client/src/legal/facts.ts`. What an account owns is deleted with it (`server/game/erase.ts`).
 - **Protocol:** a change to the binary format needs a new protocol version. New JSON event fields do not.
 - **World:** the server and every client build the same world from the same code. A change that alters `world.digest` needs an agreed issue.
 - **Performance:** no allocations in per-frame code where they can be avoided. Name the device you measured on.
@@ -141,13 +143,13 @@ The check turns green for exactly the commit that you signed, and the maintainer
 
 ## Languages
 
-English is the source language, Turkish is the second one. All texts are in `client/src/i18n/locales/<language>/` (game) and `client/src/guide/locales/<language>.ts` (guide).
+English is the source language, Turkish is the second one. All texts are in `client/src/i18n/locales/<language>/` (game), `client/src/guide/locales/<language>.ts` (guide) and `client/src/legal/locales/<language>.ts` (privacy policy, terms of use, deleting an account).
 
 - **Change a text:** edit it in the English file and in every other language.
 - **Add a text:** add the key to the English file. The type check then names every language that misses it. Use it with `t('area.name', { placeholder: value })`.
 - **Placeholders** have readable names, such as `{name}`. `{use}`, `{dash}` and other key names turn into the player's key or touch button.
 - **Counts** take plural forms: `{ one: '{n} bee', other: '{n} bees' }`. Numbers are written in the format of the language.
-- **Add a language:** copy `locales/en` and `guide/locales/en.ts`, translate them, add a line to `client/src/i18n/languages.ts` and `client/src/guide/languages.ts`, and add a page for the guide next to `client/guide/index.html` (also in `vite.config.ts`).
+- **Add a language:** copy `locales/en`, `guide/locales/en.ts` and `legal/locales/en.ts`, translate them, add a line to the three files `languages.ts` in `client/src/i18n/`, `client/src/guide/` and `client/src/legal/`, and add the pages at the addresses that you have given there, as copies of `client/guide/index.html` and `client/privacy/index.html`.
 
 `tests/unit/i18n.test.ts` checks that keys, placeholders and names from the rules match, that no text is unused, and that no text for players hides in the code.
 

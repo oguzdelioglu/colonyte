@@ -1,8 +1,8 @@
 // The chapters of the guide. Numbers come from the rules of the game, words from the locales.
 
+import { chatAge } from '../../../../shared/chat-rules.ts';
 import { BROOD } from '../../../../shared/comb.ts';
 import {
-  ACCOUNT_DAYS,
   AWAY,
   BALL,
   BEE_DAY_S,
@@ -21,10 +21,12 @@ import { HAUL_FROM, HAUL_FULL } from '../../../../shared/haul.ts';
 import { ABILITY_AT, FAIR_LEVELS, PLACE_AT } from '../../../../shared/lineage.ts';
 import { MAX_PEOPLE } from '../../../../shared/people.ts';
 import { MAX_PLAYERS } from '../../../../shared/places.ts';
+import { REPORT_HOURS } from '../../../../shared/reports.ts';
 import { NEWCOMER, REST } from '../../../../shared/rules.ts';
 import { SURGE } from '../../../../shared/surge.ts';
 import { GROUNDS } from '../../../../shared/wild.ts';
 import { ZONE_KEYS } from '../../../../shared/world.ts';
+import { LANGUAGES } from '../../i18n/languages.ts';
 import type { MessageKey } from '../../i18n/types.ts';
 import { REPO } from '../../links.ts';
 import type { IconName } from '../../ui/dom.ts';
@@ -237,13 +239,23 @@ function chatRules({ g, t }: Text): string {
   return (
     paragraphs(g('chat.intro')) +
     table([g('chat.channel'), g('chat.who')], channels) +
-    list(g('chat.name'), g('chat.manners'), g('chat.off'))
+    list(
+      g('chat.rules', { age: chatAge('') }),
+      g('chat.name'),
+      g('chat.reports', { hours: REPORT_HOURS, friends: t('party.open') }),
+      g('chat.manners'),
+      g('chat.off'),
+    )
   );
 }
 
 /** The latest changes, each with a link to its place in the guide. */
 function newsList({ g }: Text): string {
   const january = [
+    ['privacy', g('news.privacy')],
+    ['delete-account', g('news.erase')],
+    ['chat', g('news.rules')],
+    ['chat', g('news.words')],
     ['champions', g('news.champions')],
     ['swarm', g('news.swarm')],
     ['new-queen', g('news.queens')],
@@ -438,13 +450,17 @@ function dangers(text: Text): Chapter {
   };
 }
 
-function questions({ g }: Text): string {
+/** With links to other pages where the answer goes on. */
+function questions({ g, t, language }: Text): string {
+  const { privacy, terms, erase } = LANGUAGES[language].legalPaths;
+  const pages = (...links: [href: string, label: string][]) =>
+    links.map(([href, label]) => ` <a class="link" href="${href}">${label}</a>`).join('');
   const answers = [
     [g('questions.account'), g('questions.accountAnswer')],
     [g('questions.connection'), g('questions.connectionAnswer')],
     [g('questions.gamepad'), g('questions.gamepadAnswer')],
     [g('questions.couch'), g('questions.couchAnswer')],
-    [g('questions.child'), g('questions.childAnswer')],
+    [g('questions.child'), g('questions.childAnswer', { age: chatAge('') })],
     [g('questions.strength'), g('questions.strengthAnswer', { n: FAIR_LEVELS })],
     [g('questions.friend'), g('questions.friendAnswer')],
     [g('questions.block'), g('questions.blockAnswer')],
@@ -455,11 +471,20 @@ function questions({ g }: Text): string {
     ],
     [g('questions.slow'), g('questions.slowAnswer')],
     [g('questions.lost'), g('questions.lostAnswer')],
-    [g('questions.privacy'), g('questions.privacyAnswer', { days: ACCOUNT_DAYS })],
+    [
+      g('questions.privacy'),
+      g('questions.privacyAnswer') + pages([privacy, t('account.privacy')], [terms, t('account.terms')]),
+      'privacy',
+    ],
+    [g('questions.erase'), g('questions.eraseAnswer') + pages([erase, t('account.eraseTitle')]), 'delete-account'],
     [g('questions.browsers'), g('questions.browsersAnswer')],
   ];
   return answers
-    .map(([question, answer]) => `<details><summary>${question}</summary><p>${answer}</p></details>`)
+    .map(([question, answer, id]) => {
+      // a link to something inside opens the answer
+      const paragraph = `<p${id ? ` id="${id}"` : ''}>${answer}</p>`;
+      return `<details><summary>${question}</summary>${paragraph}</details>`;
+    })
     .join('');
 }
 

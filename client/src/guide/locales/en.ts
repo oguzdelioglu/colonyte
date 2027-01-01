@@ -577,6 +577,10 @@ export const en = {
     family: 'Only your family. Here honey bees and hornets can read each other.',
     news: 'What has happened: arrivals, deaths, new titles, colony events. Nobody writes here.',
     name: 'Press a name to add the player as a friend, to invite, report or block them.',
+    rules:
+      'Before your first message the game asks in which year you were born and shows the rules of the chat. Only your age group is stored. The chat is open from the age of {age}, and later in some countries. The privacy policy lists them.',
+    reports:
+      'The owner of the game looks at every report, within {hours} hours if possible. Names can be reported as well: in the Honey League, and in the window “{friends}”.',
     manners:
       'Whoever is reported by several players cannot write for a while. Links are not sent and swear words are covered.',
     off: 'The chat can be switched off under Settings → Interface.',
@@ -584,6 +588,11 @@ export const en = {
   news: {
     intro: 'The latest changes to the game, the newest first.',
     january: 'January 2027',
+    privacy: 'A privacy policy and terms of use, in plain words.',
+    erase: 'Delete your account with everything that belongs to it: in the settings, or on a page of its own.',
+    rules:
+      'Before the first message the chat asks for your age and shows its rules. Names can be reported as well, and every report is looked at.',
+    words: 'The filter for swear words leaves harmless words and names alone.',
     champions:
       'Every week and every year of the colony ends with a summary and prizes. The best player of the week wears a crown for seven days.',
     swarm:
@@ -657,7 +666,7 @@ export const en = {
       'Yes. Choose “Two players” on the start screen: the screen divides, and each of you has a whole game. You need at least one gamepad, because keyboard and mouse belong to one of you. Two games need more power than one. If the picture is not smooth, lower the quality under Settings → Graphics.',
     child: 'Can my child play?',
     childAnswer:
-      'The chat is for players from the age of 13. For a younger child who plays beside you there is a profile without a chat: press the name at the top of the start screen and choose “Child”. Enemies then do half the damage, strangers cannot send invitations, and hornets that are players cannot hunt the bee.',
+      'The chat is for players from the age of {age}, in some countries later. For a younger child who plays beside you there is a profile without a chat: press the name at the top of the start screen and choose “Child”. Enemies then do half the damage, strangers cannot send invitations, and hornets that are players cannot hunt the bee.',
     strength: 'Are players who have been here for long stronger than me?',
     strengthAnswer:
       'A little. A full tree of inheritance makes a bee about a quarter stronger, and it takes many lives to fill it. New players are protected at first, and whoever beats a player more than {n} levels below gets no points for it. The race of the Honey League begins again every Monday, for everybody at zero.',
@@ -680,7 +689,10 @@ export const en = {
       'Follow the icon on the compass. From afar you see a beam of light, up close a blinking flower or cell. If it does not work out, ask for another task.',
     privacy: 'What do the operators of the game see?',
     privacyAnswer:
-      'Your name, your bee and where it is, your points, your notebook, the cards of your lives, friends, party, the bonds with other players, your family and its chronicle, what you write in the chat, and for every visit when it began and ended, your internet address, your country, the language, the kind of device, and the page or app that led you here if your browser tells it. The first way you came is kept with your account. Chat messages are never written to a disk: the server keeps the last 200 for at most twelve hours. The visits are deleted after 30 days; a backup can hold them about a week longer. They help to find out who spoils the game for others. The visits of a child profile are stored without the address, and statistics never count them. A cookie holds a second copy of the key to your account, so that your bee is still there when the browser empties its storage; it serves nothing else. An account without points is deleted after {days} days without a visit, one with progress is kept. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address.',
+      'Your name, your bee and all it has reached, friends, party and family, what you write in the chat, and for every visit when it was, your internet address, your country and the kind of device. There is no e-mail address, no password and no advertising. The privacy policy says what each of these is good for and when it is deleted.',
+    erase: 'How do I delete my account?',
+    eraseAnswer:
+      'In the settings under “Account”, or on the page “Delete account”, which also works without the game. Everything that belongs to the account goes at once, on all devices, and nobody can bring it back.',
     browsers: 'Which browsers work?',
     browsersAnswer: 'Current versions of Chrome, Safari, Firefox and Edge with WebGL 2.',
   },

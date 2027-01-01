@@ -1,9 +1,9 @@
 // Remembers for a month which accounts were deleted, in a small file beside the database. A backup that is brought back
 // still has them: then they are deleted once more when the server starts. An id says nothing about its player.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { ERASED_DAYS } from '../shared/retention.ts';
 
-/** Longer than any backup is kept, in ms. */
-const KEPT_MS = 30 * 86400_000;
+const KEPT_MS = ERASED_DAYS * 86400_000;
 
 interface Entry {
   /** ms since 1970 */

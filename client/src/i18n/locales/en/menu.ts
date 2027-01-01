@@ -6,6 +6,8 @@ export const menu = {
   guide: 'Game guide',
   guideNote: 'Tasks and controls',
   source: 'Source available · GitHub',
+  privacy: 'Privacy',
+  terms: 'Terms',
   chooseSide: 'Which side are you on?',
   bee: 'Honey bee',
   beeNote: 'Belong to the colony',

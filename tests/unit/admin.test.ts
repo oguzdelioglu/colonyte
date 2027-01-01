@@ -1,20 +1,23 @@
 // The admin page behind the server: the door, bans that last, taking players out, and what the page is told.
 import assert from 'node:assert/strict';
 import type { IncomingMessage } from 'node:http';
-import { after, test } from 'node:test';
+import { after, mock, test } from 'node:test';
 import { WebSocket } from 'ws';
 import { server } from '../../scripts/stage.ts';
 import { AdminAuth } from '../../server/admin/auth.ts';
 import { readCommand, runCommand } from '../../server/admin/commands.ts';
+import { Journal } from '../../server/admin/journal.ts';
 import { describeNow } from '../../server/admin/state.ts';
 import type { Game } from '../../server/game.ts';
 import { Guard } from '../../server/guard.ts';
 import { originOf, UNKNOWN_ORIGIN } from '../../server/origin.ts';
 import { Store } from '../../server/persist.ts';
 import type { AccountQuery, Ban } from '../../shared/admin.ts';
+import { JOURNAL_HOURS } from '../../shared/retention.ts';
 import { advance, createGame, Player } from './helpers.ts';
 
 const PASSWORD = 'a-long-test-password';
+const HOUR_MS = 3600_000;
 const gameServer = await server({ ADMIN_PASSWORD: PASSWORD, TRUST_PROXY: '1' });
 after(() => gameServer.close());
 
@@ -323,6 +326,26 @@ test('the state shows players with their address, but never their key', () => {
   assert.ok(!text.includes(player.token));
   // nine bees and the queen; the player is not among the bots
   assert.equal(state.dots.length, 10);
+});
+
+test('the journal forgets after a day, also when nobody looks at it', () => {
+  mock.timers.enable({ apis: ['Date'], now: Date.UTC(2027, 0, 10) });
+  try {
+    const journal = new Journal();
+    journal.add('visit', null);
+    mock.timers.tick((JOURNAL_HOURS - 1) * HOUR_MS);
+    journal.add('login', null);
+    journal.tidy();
+    assert.equal(journal.list().length, 2);
+    mock.timers.tick(2 * HOUR_MS);
+    journal.tidy();
+    assert.deepEqual(
+      journal.list().map(({ what }) => what),
+      ['login'],
+    );
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('logins are limited, and devices are named without details', () => {

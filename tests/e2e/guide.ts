@@ -8,10 +8,10 @@ import { launch } from '../../scripts/browser.ts';
 import { serveStatic } from '../../server/static.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { openPage, type Screen } from './lib/test-game.ts';
+import { auditPage, findWrongMarks, isClean, OTHER_LANGUAGE } from './lib/text-page.ts';
 import { ENGLISH, en, TURKISH, tr } from './lib/texts.ts';
 
 const BROWSER_LOCALES: Record<Language, string> = { en: ENGLISH, tr: TURKISH };
-const OTHER_LANGUAGE: Record<Language, Language> = { en: 'tr', tr: 'en' };
 
 limitTime(60);
 const report = new Report();
@@ -31,50 +31,6 @@ async function open(path: string, screen: Screen, language: Language) {
   await opened.page.goto(origin + path);
   return opened;
 }
-
-/** Overflow, repeated ids, dead links inside the page, placeholders without a value, pictures that do not open. */
-const auditPage = (page: Page) =>
-  page.evaluate(async () => {
-    const ids = [...document.querySelectorAll('[id]')].map((element) => element.id);
-    const pictures = [...document.images];
-    for (const picture of pictures) picture.loading = 'eager';
-    await Promise.all(pictures.map((picture) => picture.decode().catch(() => {})));
-    return {
-      overflow: document.documentElement.scrollWidth - innerWidth,
-      repeatedIds: ids.filter((id, index) => ids.indexOf(id) !== index),
-      deadLinks: [...document.querySelectorAll('a[href^="#"]')]
-        .map((link) => link.getAttribute('href')!.slice(1))
-        .filter((id) => !ids.includes(id)),
-      unfilled: document.body.textContent!.match(/\{[a-z]+\}|undefined|NaN|<!--/g) ?? [],
-      brokenPictures: pictures.filter((picture) => !picture.naturalWidth).map((picture) => picture.src),
-      pictureCount: pictures.length,
-    };
-  });
-
-/** Every section in the list marks itself, by click and by scrolling. Returns the ones that do not. */
-const findWrongMarks = (page: Page) =>
-  page.evaluate(async () => {
-    const waitTwoFrames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const markedLink = () => document.querySelector('#toc [aria-current]')?.getAttribute('href');
-    const wrong: string[] = [];
-    const links = [...document.querySelectorAll<HTMLAnchorElement>('#toc a')];
-    document.documentElement.style.scrollBehavior = 'auto';
-    for (const link of links) {
-      link.click();
-      await waitTwoFrames();
-      if (markedLink() !== link.getAttribute('href')) wrong.push(`click ${link.hash} → ${markedLink()}`);
-    }
-    for (const link of links) {
-      const section = document.querySelector(link.hash)!;
-      dispatchEvent(new WheelEvent('wheel'));
-      section.scrollIntoView();
-      await waitTwoFrames();
-      const isAtEnd = innerHeight + scrollY > document.documentElement.scrollHeight - 4;
-      if (!isAtEnd && markedLink() !== link.getAttribute('href')) wrong.push(`scroll ${link.hash} → ${markedLink()}`);
-    }
-    document.documentElement.style.scrollBehavior = '';
-    return wrong;
-  });
 
 /** Opens the list of sections on a phone and goes to one of them. */
 async function goToSectionOnPhone(page: Page) {
@@ -104,13 +60,7 @@ async function visitGuide({ language, screen, typed, expected }: GuideVisit) {
   const { page, errors } = await open(path, screen, language);
 
   const audit = await auditPage(page);
-  const isClean =
-    audit.overflow <= 0 &&
-    !audit.repeatedIds.length &&
-    !audit.deadLinks.length &&
-    !audit.unfilled.length &&
-    !audit.brokenPictures.length;
-  check(`${path} layout is clean, ${audit.pictureCount} pictures`, isClean && audit.pictureCount > 20, audit);
+  check(`${path} layout is clean, ${audit.pictureCount} pictures`, isClean(audit) && audit.pictureCount > 20, audit);
   check(`${path} is in the language ${language}`, (await page.locator('html').getAttribute('lang')) === language);
 
   await page.locator('#q').fill(typed);

@@ -7,7 +7,7 @@ import { eraseAccount } from '../../server/game/erase.ts';
 import type { Game } from '../../server/game.ts';
 import { Store } from '../../server/persist.ts';
 import type { Channel, ChatLine } from '../../shared/chat.ts';
-import { REPORT_DAYS } from '../../shared/reports.ts';
+import { REPORT_DAYS } from '../../shared/retention.ts';
 import { advance, createGame, Player } from './helpers.ts';
 
 /** A Wednesday. */

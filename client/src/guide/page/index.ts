@@ -3,7 +3,7 @@ import { LANGUAGE_CODES, LANGUAGES, type Language } from '../../i18n/languages.t
 import { REPO, SITE } from '../../links.ts';
 import { logo } from '../../ui/dom.ts';
 import { type Chapter, chapters } from './chapters.ts';
-import { IMAGES, icon } from './html.ts';
+import { headTags, IMAGES, icon } from './html.ts';
 import { createText, type Text } from './text.ts';
 
 const tableOfContents = (all: readonly Chapter[]) =>
@@ -39,8 +39,15 @@ function header(text: Text): string {
 const hero = ({ g }: Text) =>
   `<div class="hero"><img src="${IMAGES}hero.webp" alt="" width="1920" height="900" fetchpriority="high"><div><h1>${g('page.title')}</h1><p>${g('page.subtitle')}</p></div></div>`;
 
-const footer = ({ g, t }: Text) =>
-  `<footer><a class="btn go" href="/">${g('page.back')}</a><p><a class="link" href="${REPO}">${t('menu.source')}</a></p></footer>`;
+function footer({ g, t, language }: Text): string {
+  const { privacy, terms } = LANGUAGES[language].legalPaths;
+  const links = [
+    [REPO, t('menu.source')],
+    [privacy, t('account.privacy')],
+    [terms, t('account.terms')],
+  ].map(([href, label]) => `<a class="link" href="${href}">${label}</a>`);
+  return `<footer><a class="btn go" href="/">${g('page.back')}</a><p class="links">${links.join('')}</p></footer>`;
+}
 
 /** The content of the page's body. */
 export function render(language: Language): string {
@@ -59,23 +66,12 @@ export function render(language: Language): string {
   ].join('\n');
 }
 
-/** Title, description and links for search engines. */
 export function head(language: Language): string {
   const { g } = createText(language);
-  const title = g('page.metaTitle');
-  const description = g('page.metaDescription');
-  const alternates = LANGUAGE_CODES.map(
-    (code) => `<link rel="alternate" hreflang="${code}" href="${SITE}${LANGUAGES[code].guidePath}">`,
-  );
-  return [
-    `<title>${title}</title>`,
-    `<meta name="description" content="${description}">`,
-    `<link rel="canonical" href="${SITE}${LANGUAGES[language].guidePath}">`,
-    ...alternates,
-    '<meta property="og:type" content="article">',
-    `<meta property="og:title" content="${title}">`,
-    `<meta property="og:description" content="${description}">`,
-    '<meta property="og:image" content="/og.jpg">',
-    '<meta name="twitter:card" content="summary_large_image">',
-  ].join('');
+  return headTags({
+    title: g('page.metaTitle'),
+    description: g('page.metaDescription'),
+    address: SITE + LANGUAGES[language].guidePath,
+    translations: LANGUAGE_CODES.map((code) => [code, SITE + LANGUAGES[code].guidePath] as const),
+  });
 }

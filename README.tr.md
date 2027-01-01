@@ -3,6 +3,7 @@
 <p align="center">
   <a href="https://colonyte.com"><b>Hemen oyna</b></a> &nbsp;·&nbsp;
   <a href="https://colonyte.com/rehber/">Oyun rehberi</a> &nbsp;·&nbsp;
+  <a href="https://colonyte.com/gizlilik/">Gizlilik</a> &nbsp;·&nbsp;
   <a href="CONTRIBUTING.md">Katkı ver</a> &nbsp;·&nbsp;
   <a href="README.md">English</a>
 </p>
@@ -88,8 +89,8 @@ Oyun kendi WebGL 2 motorunu kullanır ve **tek çalışma zamanı bağımlılı�
 | İki oyuncu | `/couch/` sayfası oyunu aynı kökenli iki çerçevede iki kez gösterir. Oyun kollarını yalnız o okur ve her kolu kendi yarısına verir. Böylece tek kişide çalışan her şey iki kişide de çalışır. |
 | Koruma | Her ileti kesin biçimine göre denetlenir. Bağlantı, oyuncu ve yeni ömür sayısı her ağ için sınırlıdır; bozuk ya da aşırı ileti gönderen ağ bir süre engellenir. |
 | Botlar | Oyuncularla aynı girdi arayüzünü kullanır. Kovanı doldurur, insanlar geldikçe çekilir. İsimli olanlar “bot” işareti taşır ve sıralamaya girmez. |
-| Yönetim paneli | `/admin/` kimin bağlı olduğunu ve nerede olduğunu canlı, tüm oyuncuları da filtreler, hayatlar ve girişlerle gösterir. Girişler internet adresini içerir ve 30 gün sonra silinir; oyundan çıkarma, yasak ve bot sayısı oradan yönetilir. Yalnız sunucuda `ADMIN_PASSWORD` varsa açılır. |
-| Kayıt | `node:sqlite` ile SQLite. Arının anahtarı her cihazında ayrıdır; hepsi kaybolursa bir kod arını geri getirir. |
+| Yönetim paneli | `/admin/` kimin bağlı olduğunu ve nerede olduğunu canlı, tüm oyuncuları da filtreler, hayatlar ve girişlerle gösterir. Girişler internet adresini içerir ve 30 gün sonra silinir; oyundan çıkarma, yasak ve bot sayısı oradan yönetilir. Oyuncuların şikâyet ettiği mesajlar ve adlar, 24 saatten ne kaldığıyla birlikte orada bekler. Yalnız sunucuda `ADMIN_PASSWORD` varsa açılır. |
+| Kayıt | `node:sqlite` ile SQLite. Arının anahtarı her cihazında ayrıdır; hepsi kaybolursa bir kod arını geri getirir. Unutulmak isteyen, hesabını ayarlardan ya da kendi sayfasından siler; geri yüklenen bir yedek onu geri getirmez. |
 
 Apple M3 Max üzerinde, oyuna sığan en yüksek sayı olan 200 sahte oyuncuyla bir sunucu adımı ortalama 4,6 ms sürdü, adımların %99'u 8,9 ms'nin altında kaldı. İstemci başına saniyede yaklaşık 8,5 KB gitti.
 

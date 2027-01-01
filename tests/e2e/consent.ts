@@ -11,7 +11,7 @@ import { HAS_JOINED } from './lib/conditions.ts';
 import { evaluate } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, LANDSCAPE, openPage, PHONE, type Screen } from './lib/test-game.ts';
-import { ENGLISH, en, TURKISH } from './lib/texts.ts';
+import { ENGLISH, en, TURKISH, tr } from './lib/texts.ts';
 
 const SITE = 'colonyte.com';
 const GOOGLE = /^https:\/\/[^/]*(google|googletagmanager|google-analytics)\.com\//;
@@ -180,7 +180,10 @@ await report.step('the question covers no control and disappears with the start 
   await Promise.all(
     visits.map(async ({ name, screen }) => {
       const { page } = await visit(screen, { locale: TURKISH });
-      await page.getByRole('link', { name: 'PostHog' }).waitFor();
+      await page
+        .locator(QUESTION)
+        .getByRole('link', { name: String(tr.account.privacy) })
+        .waitFor();
       await page.waitForTimeout(900);
       await page.screenshot({ path: `.shots/consent-${name}.png` });
       assert.deepEqual(await coveredControls(page), [], name);

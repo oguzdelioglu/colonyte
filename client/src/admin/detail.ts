@@ -1,16 +1,10 @@
 // The window with everything about a player. What happens now comes with the state of every second; the rest is asked for
 // again every few seconds as long as the window is open. Only what has changed is drawn anew.
-import {
-  type AdminAccountDetail,
-  type AdminArrival,
-  type AdminLife,
-  type AdminPerson,
-  type AdminVisit,
-  VISIT_DAYS,
-} from '../../../shared/admin.ts';
+import type { AdminAccountDetail, AdminArrival, AdminLife, AdminPerson, AdminVisit } from '../../../shared/admin.ts';
 import { JOBS, Kind } from '../../../shared/constants.ts';
 import { ENTRIES } from '../../../shared/notebook.ts';
 import { DEEDS, titleFor } from '../../../shared/ranking.ts';
+import { VISIT_DAYS } from '../../../shared/retention.ts';
 import { amount, dateAndTime, deedName, distance, jobName, t, taskText, titleName } from '../i18n/index.ts';
 import { bondName } from '../ui/bond.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';

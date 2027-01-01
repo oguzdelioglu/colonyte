@@ -10,17 +10,17 @@ const USUAL_AGE: AgeGroup = 13;
 /**
  * Here the chat opens later: the law lets people decide about their own data only from this age, or wants a parent to
  * agree before a minor exchanges messages with others, and the game has no way to ask a parent. Where sources differ, the
- * higher age counts; a country with different rules in its provinces has the strictest of them. Checked on 1 January
- * 2027. This is a cautious reading, not legal advice.
+ * higher age counts; a country with different rules in its provinces has the strictest of them. Collected on 1 January
+ * 2027 from overviews, not from the laws themselves, and no lawyer has checked it (see legal/LEGAL_REVIEW.md).
  */
-const LATER: readonly (readonly [age: AgeGroup, countries: string])[] = [
-  [14, 'AT BG CA CN CY ES IT KR LT'],
-  [15, 'CZ DK FR GR JP SI'],
-  [16, 'DE HR HU IE LI LU MT NL PL RO SK'],
-  [18, 'AE BR ID IN NG SA ZA'],
+export const LATER_CHAT: readonly { age: AgeGroup; countries: readonly string[] }[] = [
+  { age: 14, countries: ['AT', 'BG', 'CA', 'CN', 'CY', 'ES', 'IT', 'KR', 'LT'] },
+  { age: 15, countries: ['CZ', 'DK', 'FR', 'GR', 'JP', 'SI'] },
+  { age: 16, countries: ['DE', 'HR', 'HU', 'IE', 'LI', 'LU', 'MT', 'NL', 'PL', 'RO', 'SK'] },
+  { age: 18, countries: ['AE', 'BR', 'ID', 'IN', 'NG', 'SA', 'ZA'] },
 ];
 const AGES: ReadonlyMap<string, AgeGroup> = new Map(
-  LATER.flatMap(([age, countries]) => countries.split(' ').map((country): [string, AgeGroup] => [country, age])),
+  LATER_CHAT.flatMap(({ age, countries }) => countries.map((country): [string, AgeGroup] => [country, age])),
 );
 
 /**

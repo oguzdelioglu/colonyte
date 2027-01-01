@@ -6,8 +6,8 @@ import { CHAT_RULES } from '../../i18n/chat-rules.ts';
 import { languageInfo, type MessageKey, t } from '../../i18n/index.ts';
 import { createElement, setText, setVisible } from '../dom.ts';
 import { focusOn } from '../focus.ts';
+import { pageLink } from '../page-link.ts';
 import { chatOpensAt } from '../people.ts';
-import { pageLink } from './account-rows.ts';
 import { choiceRow, settingLabel, subheading } from './setting-rows.ts';
 import { backButton, closeSheet, heading, type OpenSheet, rebuildSheet, sheet } from './sheet.ts';
 
@@ -98,7 +98,7 @@ export function chatRulesSheet(chat: Chat, onOpen: () => void, onClose: () => vo
         createElement('ul', 'chat-rules', {}, ...CHAT_RULES.map((rule) => createElement('li', '', {}, t(rule)))),
         createElement('button', 'btn go', { type: 'submit' }, t('chat.rulesAccept')),
       ),
-      createElement('p', 'pages', {}, pageLink('terms', 'account.terms'), pageLink('privacy', 'account.privacy')),
+      createElement('p', 'pages', {}, pageLink('terms'), pageLink('privacy')),
       backButton(),
     ];
   }

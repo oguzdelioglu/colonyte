@@ -7,6 +7,7 @@ import { GUIDE_LANGUAGES } from '../../client/src/guide/languages.ts';
 import { formatMessage, formatPercent } from '../../client/src/i18n/format.ts';
 import { DEFAULT_LANGUAGE, LANGUAGE_CODES, LANGUAGES, matchLanguage } from '../../client/src/i18n/languages.ts';
 import type { Message, PluralForms } from '../../client/src/i18n/types.ts';
+import { LEGAL_LANGUAGES } from '../../client/src/legal/languages.ts';
 import { keycap } from '../../client/src/ui/key-caps.ts';
 import { JOBS, TRAITS } from '../../shared/constants.ts';
 import { DEEDS, TITLE_POINTS } from '../../shared/ranking.ts';
@@ -34,8 +35,10 @@ const sets = {
   game: Object.fromEntries(LANGUAGE_CODES.map((code) => [code, flatten(LANGUAGES[code].messages)])),
   guide: Object.fromEntries(LANGUAGE_CODES.map((code) => [code, flatten(GUIDE_LANGUAGES[code])])),
 };
+/** The pages about the law read their texts as properties, so the type check finds the ones that nobody uses. */
+const legal = Object.fromEntries(LANGUAGE_CODES.map((code) => [code, flatten(LEGAL_LANGUAGES[code])]));
 
-for (const [name, languages] of Object.entries(sets)) {
+for (const [name, languages] of Object.entries({ ...sets, legal })) {
   const source = languages[DEFAULT_LANGUAGE]!;
   for (const code of LANGUAGE_CODES) {
     test(`${name} texts in ${code}: same keys and placeholders as the source, nothing empty`, () => {

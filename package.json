@@ -36,6 +36,7 @@
     "e2e:league": "node tests/e2e/league.ts",
     "e2e:loop": "node tests/e2e/loop.ts",
     "e2e:guide": "node tests/e2e/guide.ts",
+    "e2e:legal": "node tests/e2e/legal.ts",
     "e2e:settings": "node tests/e2e/settings.ts",
     "e2e:consent": "node tests/e2e/consent.ts",
     "e2e:solid": "Q=high node tests/e2e/solid.ts && Q=mid node tests/e2e/solid.ts && Q=low node tests/e2e/solid.ts",

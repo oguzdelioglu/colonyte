@@ -3,8 +3,6 @@
 
 /** A report should be settled within so many hours. */
 export const REPORT_HOURS = 24;
-/** So many days after that it is deleted, together with the message that it is about. */
-export const REPORT_DAYS = 30;
 
 export type ReportKind = 'message' | 'name' | 'family';
 /**

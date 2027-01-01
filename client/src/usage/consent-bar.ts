@@ -2,19 +2,8 @@
 // and either is final until the player changes it in the settings.
 import { onLanguageChange, t } from '../i18n/index.ts';
 import { createElement } from '../ui/dom.ts';
+import { pageLink } from '../ui/page-link.ts';
 import { answerConsent, consent, isCounted, startAnalytics } from './analytics.ts';
-
-/** How the two services use the data. */
-const POLICIES = {
-  Google: 'https://policies.google.com/technologies/partner-sites',
-  PostHog: 'https://posthog.com/privacy',
-};
-
-const policyLinks = () =>
-  Object.entries(POLICIES).flatMap(([name, href]) => [
-    ' ',
-    createElement('a', '', { href, target: '_blank', rel: 'noopener', 'data-pad': 'no' }, name),
-  ]);
 
 export function askForConsent(parent: HTMLElement) {
   startAnalytics();
@@ -27,7 +16,8 @@ export function askForConsent(parent: HTMLElement) {
   const fill = () => {
     bar.setAttribute('aria-label', t('settings.usage'));
     bar.replaceChildren(
-      createElement('p', '', {}, `${t('menu.consent')} ${t('menu.consentMore')}`, ...policyLinks()),
+      // the policy leads on to those of Google and PostHog
+      createElement('p', '', {}, `${t('menu.consent')} ${t('menu.consentMore')} `, pageLink('privacy')),
       createElement(
         'div',
         '',

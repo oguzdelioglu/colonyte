@@ -1,7 +1,8 @@
 // The stored reports: what is meant, who has reported it, and what has become of it. The rules are in game/reports.ts.
 import type { DatabaseSync } from 'node:sqlite';
 import type { Channel } from '../shared/chat.ts';
-import { REPORT_DAYS, type ReportKind, type Verdict } from '../shared/reports.ts';
+import type { ReportKind, Verdict } from '../shared/reports.ts';
+import { REPORT_DAYS } from '../shared/retention.ts';
 import { nobody } from './families.ts';
 
 export const REPORTS_SCHEMA = `

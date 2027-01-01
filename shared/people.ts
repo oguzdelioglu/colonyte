@@ -2,6 +2,8 @@
 
 /** More people than this are not remembered. */
 export const MAX_PEOPLE = 8;
+/** The cookie with their keys, see server/key-cookie.ts. The privacy policy names it. */
+export const KEYS_COOKIE = 'colonyte_keys';
 
 /** Somebody who has played in this browser, as the server knows it from the key. */
 export interface KeyHolder {

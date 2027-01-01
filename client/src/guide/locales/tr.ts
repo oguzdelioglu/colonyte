@@ -573,12 +573,21 @@ export const tr: GuideMessages = {
     family: 'Yalnız ailen. Bal arıları ile eşek arıları burada birbirini okuyabilir.',
     news: 'Olup bitenler: gelenler, ölenler, yeni unvanlar, koloni olayları. Buraya kimse yazmaz.',
     name: 'Bir isme basınca o oyuncuyu arkadaş ekleyebilir, partine çağırabilir, şikâyet edebilir ya da engelleyebilirsin.',
+    rules:
+      'İlk mesajından önce oyun hangi yıl doğduğunu sorar ve sohbetin kurallarını gösterir. Yalnız yaş grubun saklanır. Sohbet {age} yaşından itibaren, bazı ülkelerde daha sonra açılır. Liste gizlilik politikasında.',
+    reports:
+      'Oyunun sahibi her şikâyete bakar, mümkünse {hours} saat içinde. Adlar da şikâyet edilebilir: Bal Ligi’nde ve “{friends}” penceresinde.',
     manners: 'Birkaç oyuncunun şikâyet ettiği kişi bir süre yazamaz. Bağlantılar gönderilmez, küfürler gizlenir.',
     off: 'Sohbeti Ayarlar → Arayüz bölümünden kapatabilirsin.',
   },
   news: {
     intro: 'Oyundaki son değişiklikler, en yenisi üstte.',
     january: 'Ocak 2027',
+    privacy: 'Sade bir dille yazılmış gizlilik politikası ve kullanım şartları.',
+    erase: 'Hesabını ona bağlı her şeyle birlikte silebilirsin: ayarlardan ya da kendi sayfasından.',
+    rules:
+      'Sohbet ilk mesajdan önce yaşını soruyor ve kurallarını gösteriyor. Adlar da şikâyet edilebiliyor ve her şikâyete bakılıyor.',
+    words: 'Küfür süzgeci artık zararsız sözlere ve adlara dokunmuyor.',
     champions:
       'Her hafta ve koloninin her yılı artık özetle ve ödüllerle bitiyor. Haftanın birincisi yedi gün boyunca taç takıyor.',
     swarm:
@@ -651,7 +660,7 @@ export const tr: GuideMessages = {
       'Evet. Başlangıç ekranında “İki kişi oyna”yı seç: ekran ikiye ayrılır ve her birinizin ayrı bir oyunu olur. En az bir oyun kolu gerekir, çünkü klavye ve fare yalnız birinizindir. İki oyun bir oyundan daha çok güç ister. Görüntü takılıyorsa Ayarlar → Görüntü bölümünde kaliteyi düşür.',
     child: 'Çocuğum oynayabilir mi?',
     childAnswer:
-      'Sohbet 13 yaşından büyükler içindir. Yanında oynayan daha küçük bir çocuk için sohbetsiz bir profil var: başlangıç ekranının üstündeki ada bas ve “Çocuk”u seç. O zaman düşmanlar yarı hasar verir, yabancılar onu çağıramaz, oyuncuların yönettiği eşek arıları da arısını avlayamaz.',
+      'Sohbet {age} yaşından itibaren, bazı ülkelerde daha sonra açılır. Yanında oynayan daha küçük bir çocuk için sohbetsiz bir profil var: başlangıç ekranının üstündeki ada bas ve “Çocuk”u seç. O zaman düşmanlar yarı hasar verir, yabancılar onu çağıramaz, oyuncuların yönettiği eşek arıları da arısını avlayamaz.',
     strength: 'Eskiden beri oynayanlar benden güçlü mü?',
     strengthAnswer:
       'Biraz. Dolu bir miras ağacı arıyı yaklaşık dörtte bir güçlendirir ve dolması pek çok ömür sürer. Yeni oyuncular başta korunur, kendinden {n} seviyeden fazla düşük bir oyuncuyu yenen de puan alamaz. Bal Ligi’ndeki yarış her pazartesi herkes için sıfırdan başlar.',
@@ -674,7 +683,10 @@ export const tr: GuideMessages = {
       'Pusuladaki simgeyi izle. Uzaktaysa ışık sütunu, yakındaysa yanıp sönen çiçek ya da göz görürsün. Bir türlü olmuyorsa başka görev iste.',
     privacy: 'Oyunu işletenler neleri görür?',
     privacyAnswer:
-      'Adını, arını ve nerede olduğunu, puanını, defterini, ömürlerinin kartlarını, arkadaşlarını, partini, başka oyuncularla bağlarını, aileni ve onun günlüğünü, sohbette yazdıklarını; her girişin için de ne zaman başlayıp bittiğini, internet adresini (IP), ülkeni, dilini, cihazının türünü ve tarayıcın söylüyorsa seni buraya getiren sayfayı ya da uygulamayı. İlk geliş yolun hesabınla birlikte saklanır. Sohbet mesajları diske hiç yazılmaz: sunucu son 200 mesajı en çok on iki saat tutar. Giriş kayıtları 30 gün sonra silinir; yedeklerde yaklaşık bir hafta daha kalabilir. Bu bilgiler oyunu başkaları için bozanları bulmaya yarar. Çocuk profilinin girişleri adres olmadan saklanır ve istatistiklere hiç girmez. Hesap anahtarının ikinci bir kopyası çerezde durur; tarayıcı deposunu boşaltsa da arın böylece yerinde kalır, çerez başka hiçbir işe yaramaz. Puanı olmayan bir hesap {days} gün hiç açılmazsa silinir, ilerlemesi olan hesap kalır. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresten üretilen bir kod da saklanır.',
+      'Adını, arını ve başardığı her şeyi, arkadaşlarını, partini ve aileni, sohbette yazdıklarını; her girişin için de zamanını, internet adresini (IP), ülkeni ve cihazının türünü. E-posta adresi, parola ve reklam yok. Her birinin neye yaradığı ve ne zaman silindiği gizlilik politikasında yazıyor.',
+    erase: 'Hesabımı nasıl silerim?',
+    eraseAnswer:
+      'Ayarların “Hesap” sayfasından ya da “Hesap silme” sayfasından; ikincisi oyunu açmadan da çalışır. Hesaba bağlı her şey hemen ve bütün cihazlarda silinir, kimse geri getiremez.',
     browsers: 'Hangi tarayıcılar çalışır?',
     browsersAnswer: 'WebGL 2 destekleyen güncel Chrome, Safari, Firefox ve Edge.',
   },

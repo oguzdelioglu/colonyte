@@ -6,6 +6,8 @@ export const menu: Messages['menu'] = {
   guide: 'Oyun rehberi',
   guideNote: 'Görevler ve tuşlar',
   source: 'Kaynak kodu açık · GitHub',
+  privacy: 'Gizlilik',
+  terms: 'Şartlar',
   chooseSide: 'Hangi tarafta doğacaksın?',
   bee: 'Bal arısı',
   beeNote: 'Koloninin parçası ol',

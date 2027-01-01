@@ -15,6 +15,7 @@ import { createFamilySummary } from './family/summary.ts';
 import { focusOn } from './focus.ts';
 import { League } from './league.ts';
 import { createLineageWay, type LineageWay } from './lineage/way.ts';
+import { pageLink } from './page-link.ts';
 import { renew } from './panels/sheet.ts';
 import { guideSheet, leagueSheet, peopleSheet, recoverSheet, settingsSheet } from './panels.ts';
 import { isChild, isUnknown, isVisitor, knownPeople, useGuest, useNewPerson } from './people.ts';
@@ -372,6 +373,8 @@ export class Menu {
         icon('github'),
         t('menu.source'),
       ),
+      pageLink('privacy', 'menu.privacy'),
+      pageLink('terms', 'menu.terms'),
       createElement('button', 'link', { type: 'button', onclick: recover }, t('account.enter')),
     );
   }

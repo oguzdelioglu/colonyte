@@ -1,7 +1,8 @@
 // What players have reported: messages of the chat, and names of players and families. The oldest report is the first one,
 // each with the time that is left until somebody should have looked at it. What is settled can be looked up for a while.
 import type { AdminReport } from '../../../shared/admin.ts';
-import { DECISIONS, type Decision, REPORT_DAYS, REPORT_HOURS, type Verdict } from '../../../shared/reports.ts';
+import { DECISIONS, type Decision, REPORT_HOURS, type Verdict } from '../../../shared/reports.ts';
+import { REPORT_DAYS } from '../../../shared/retention.ts';
 import { dateAndTime } from '../i18n/index.ts';
 import { createElement, type IconName, icon, setText, setVisible } from '../ui/dom.ts';
 import { createCard, createSureButton } from './card.ts';

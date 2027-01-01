@@ -136,9 +136,6 @@ export interface Ban {
   hasNetwork: boolean;
 }
 
-/** Visits, and with them the addresses, are deleted after this many days. */
-export const VISIT_DAYS = 30;
-
 /** An account from the database, also of somebody who is away. */
 export interface AdminAccount extends AdminArrival {
   key: string;

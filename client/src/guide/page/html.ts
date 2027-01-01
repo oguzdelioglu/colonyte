@@ -38,5 +38,27 @@ export const definitions = (facts: readonly Fact[]) => `<dl class="terms">${term
 export const image = (name: string, alt: string, width: number, height: number) =>
   `<img class="" src="${IMAGES}${name}.webp" alt="${alt}" width="${width}" height="${height}" loading="lazy" decoding="async">`;
 
+/** Title, description and addresses of a page, for search engines and for the preview of a shared link. */
+export function headTags(page: {
+  title: string;
+  description: string;
+  address: string;
+  /** The same page in every language: its code and its address. */
+  translations: readonly (readonly [code: string, address: string])[];
+}): string {
+  const { title, description, address, translations } = page;
+  return [
+    `<title>${title}</title>`,
+    `<meta name="description" content="${description}">`,
+    `<link rel="canonical" href="${address}">`,
+    ...translations.map(([code, href]) => `<link rel="alternate" hreflang="${code}" href="${href}">`),
+    '<meta property="og:type" content="article">',
+    `<meta property="og:title" content="${title}">`,
+    `<meta property="og:description" content="${description}">`,
+    '<meta property="og:image" content="/og.jpg">',
+    '<meta name="twitter:card" content="summary_large_image">',
+  ].join('');
+}
+
 export const figure = (picture: string, caption: string) =>
   `<figure class="wide">${picture}<figcaption>${caption}</figcaption></figure>`;
