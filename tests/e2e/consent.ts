@@ -157,7 +157,7 @@ await report.step('no: it ends at once and stays off; the settings can change it
   assert.deepEqual([requests, events], [[], []]);
 
   await page.getByRole('button', { name: en.pause.settings, exact: true }).click();
-  await page.getByRole('tab', { name: en.settings.tabInterface }).click();
+  await page.getByRole('tab', { name: en.settings.tabAccount }).click();
   const usage = page.getByRole('switch', { name: en.settings.usage, exact: true });
   assert.equal(await usage.getAttribute('aria-checked'), 'false');
   await usage.click();

@@ -56,6 +56,7 @@ export class Admin {
     options.game.journal.onEntry = (entry) => {
       this.broadcast({ t: 'news', entry });
       if (entry.what.startsWith('family')) this.familiesHaveChanged = true;
+      if (entry.what === 'erased') this.forgetPlayer();
       this.sendStateSoon();
     };
     options.game.chat.onLine = (line) => this.broadcast({ t: 'said', line });
@@ -144,6 +145,14 @@ export class Admin {
       this.soon = null;
       this.sendState();
     }, SOON_MS);
+  }
+  /** An account was deleted: nothing of it stays on the pages that are open. */
+  private forgetPlayer() {
+    const { journal, chat } = this.options.game;
+    this.familiesHaveChanged = true;
+    this.broadcast({ t: 'journal', list: journal.list() });
+    this.broadcast({ t: 'chat', list: chat.list() });
+    this.sendBans();
   }
   private sendBans() {
     this.broadcast({ t: 'bans', list: this.options.game.moderation.list() });

@@ -77,6 +77,16 @@ export function switchRow(name: MessageKey, { isOn, set, note }: Switch): HTMLEl
   return createElement('div', 'set', {}, settingLabel(name, note), button);
 }
 
+/** A row with a button that leads to another window. */
+export const wayRow = (name: MessageKey, note: MessageKey, label: MessageKey, action: () => void) =>
+  createElement(
+    'div',
+    'set',
+    {},
+    settingLabel(name, note),
+    createElement('button', 'btn', { type: 'button', onclick: () => action() }, t(label)),
+  );
+
 /** A switch for a setting that is on or off. */
 export const toggleRow = (name: MessageKey, setting: BooleanSetting, note?: MessageKey) =>
   switchRow(name, { isOn: () => settings[setting], set: (on) => change({ [setting]: on }), note });

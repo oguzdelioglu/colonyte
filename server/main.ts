@@ -5,6 +5,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
 import { Admin } from './admin.ts';
 import { Client } from './client.ts';
+import { answerErase, ERASE_PATH } from './erase-request.ts';
 import { Game } from './game.ts';
 import { Guard, networkOf, type Refusal } from './guard.ts';
 import { answerKeys, KEYS_PATH } from './key-cookie.ts';
@@ -175,7 +176,10 @@ function handleRequest(request: IncomingMessage, response: ServerResponse) {
 function answerPage(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const isOwnPage = hasOwnOrigin(request);
   // a browser always names the page that sends something
-  if (request.url === KEYS_PATH && request.headers.origin && isOwnPage) return answerKeys(store, request, response);
+  if (request.headers.origin && isOwnPage) {
+    if (request.url === KEYS_PATH) return answerKeys(store, request, response);
+    if (request.url === ERASE_PATH) return answerErase(game, request, response, addressOf(request));
+  }
   if (request.url === '/api/milestone' && passOnUsage && isOwnPage)
     return passOnUsage(request, response, addressOf(request));
   return serveFile(request, response);

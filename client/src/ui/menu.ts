@@ -197,7 +197,7 @@ export class Menu {
     };
     const openSettings = () => {
       this.onTap();
-      settingsSheet();
+      settingsSheet(this.session);
     };
     const openLeague = () => {
       this.onTap();

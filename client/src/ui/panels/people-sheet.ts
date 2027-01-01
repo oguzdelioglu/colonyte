@@ -22,6 +22,7 @@ import {
   useNewPerson,
 } from '../people.ts';
 import { NOBODY, personInUse, usePerson } from '../storage.ts';
+import { createQuestion } from './grown-up-question.ts';
 import { createSum, type Sum } from './grown-ups.ts';
 import { switchRow } from './setting-rows.ts';
 import { backButton, closeSheet, heading, type OpenSheet, paragraph, rebuildSheet, sheet } from './sheet.ts';
@@ -161,32 +162,11 @@ export function peopleSheet(session: Session) {
     if (!isWrong) setChild(false);
     rebuild();
   };
-  const createQuestion = ({ a, b, answers }: Sum) =>
-    createElement(
-      'div',
-      'set wide ask-adult',
-      { role: 'group' },
-      createElement(
-        'span',
-        '',
-        {},
-        t('people.question', { a, b }),
-        isWrong ? createElement('small', 'err', { role: 'status' }, t('people.wrong')) : null,
-      ),
-      createElement(
-        'div',
-        'seg',
-        {},
-        ...answers.map((value) =>
-          createElement('button', '', { type: 'button', onclick: () => answer(value) }, String(value)),
-        ),
-      ),
-    );
   /** For the one who plays here: the profile of a child, or not. */
   const createProfile = () => {
     const isKnown = knownPeople().some(({ id }) => id === personInUse());
     if (!isKnown || isVisitor() || isUnknown()) return null;
-    if (sum && isChild()) return createQuestion(sum);
+    if (sum && isChild()) return createQuestion(sum, isWrong, answer);
     const set = (isOn: boolean) => (isOn ? setChild(true) : ask());
     return switchRow('people.isChild', { isOn: isChild, set, note: 'people.isChildNote' });
   };

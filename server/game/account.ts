@@ -4,6 +4,7 @@ import type { Client } from '../client.ts';
 import type { Owner } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { readToken, TRANSFER_SECONDS } from '../keys.ts';
+import { eraseAccount } from './erase.ts';
 import type { ClientMessage } from './messages.ts';
 import { countSecond, playedSeconds } from './played-time.ts';
 
@@ -23,8 +24,8 @@ const OFFER_STEP = 300;
 
 /**
  * transfer: a code for another device that is at hand. backup: a code to write down. signout: only this device stays.
- * child: turns the account into the profile of a child, or back.
- * All of them tell how many devices are signed in, and whether there is a code that somebody has written down.
+ * child: turns the account into the profile of a child, or back. delete: the account is gone for good.
+ * All others tell how many devices are signed in, and whether there is a code that somebody has written down.
  */
 export function manageAccount(game: Game, client: Client, message: ClientMessage) {
   const { keys } = game.store;
@@ -33,6 +34,12 @@ export function manageAccount(game: Game, client: Client, message: ClientMessage
   const id = keys.accountOf(token);
   if (!id || game.time - (client.accountAt[request] ?? -99) <= REQUEST_INTERVAL) return;
   client.accountAt[request] = game.time;
+  if (request === 'delete') {
+    // this page hears of it like every other one with the account
+    client.account = { id, name: '' };
+    eraseAccount(game, id);
+    return;
+  }
   const answer: Record<string, unknown> = { t: 'account', do: request };
   if (request === 'transfer') Object.assign(answer, { code: keys.transferCode(id), s: TRANSFER_SECONDS });
   else if (request === 'backup') answer.code = keys.backupCode(id);

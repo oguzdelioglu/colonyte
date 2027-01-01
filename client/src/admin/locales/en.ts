@@ -95,6 +95,7 @@ export const en = {
     mute: '{name} can no longer write in the chat',
     unmute: '{name} can write in the chat again',
     login: 'Somebody signed in to this page',
+    erased: 'An account was deleted',
     familyFounded: '{name} founded the family “{why}”',
     familyReported: '{name} reported the name of the family “{why}”',
     familyRenamed: 'A family is called “{why}” now',
@@ -248,6 +249,10 @@ export const en = {
     visits: 'Visits in {days} days',
     begin: 'Began',
     length: 'Length',
+    erase: 'Delete this account',
+    eraseSure: 'Delete for good?',
+    eraseNote:
+      'For a player who has asked for it. Everything about the player goes, also in the lists of others, and nobody can bring it back.',
   },
   bots: {
     title: 'Bots',
@@ -277,6 +282,7 @@ export const en = {
     bots: 'The bots change one after the other.',
     rename: 'Saved. The reports are taken back.',
     dissolve: 'The family is dissolved.',
+    erase: 'The account is deleted.',
     badName: 'This name cannot be used.',
     failed: 'That did not work. The player may have left.',
   },

@@ -1,18 +1,20 @@
 // What the tabs of the settings window contain.
+
+import type { Session } from '../../game/session.ts';
 import { WayArrowsMode } from '../../game/way-arrows.ts';
 import { amount, language, type MessageKey, percent, setLanguage, t } from '../../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../../i18n/languages.ts';
-import { answerConsent, isAllowed, isCounted } from '../../usage/analytics.ts';
 import { type IconName, usesPad, usesTouch } from '../dom.ts';
 import { isChild } from '../people.ts';
 import { change, type GROUPS, settings } from '../store.ts';
+import { createAccountRows } from './account-rows.ts';
 import { keyBinder } from './key-binder.ts';
 import { createPadRows } from './pad-settings.ts';
 import { createPlayerRows, hasPlayerRows } from './player-rows.ts';
 import { choiceRow, type NumberSetting, sliderRow, subheading, switchRow, toggleRow } from './setting-rows.ts';
 import { paragraph } from './sheet.ts';
 
-export type Tab = keyof typeof GROUPS | 'players';
+export type Tab = keyof typeof GROUPS | 'players' | 'account';
 const TABS: { name: Tab; icon: IconName; label: MessageKey }[] = [
   { name: 'camera', icon: 'camera', label: 'settings.tabCamera' },
   { name: 'view', icon: 'screen', label: 'settings.tabGraphics' },
@@ -20,6 +22,7 @@ const TABS: { name: Tab; icon: IconName; label: MessageKey }[] = [
   { name: 'sound', icon: 'note', label: 'settings.tabSound' },
   { name: 'hud', icon: 'layers', label: 'settings.tabInterface' },
   { name: 'players', icon: 'friend', label: 'settings.tabPlayers' },
+  { name: 'account', icon: 'key', label: 'settings.tabAccount' },
 ];
 /** A phone has no room for a second player. */
 export const listTabs = () => (hasPlayerRows() ? TABS : TABS.filter(({ name }) => name !== 'players'));
@@ -40,7 +43,7 @@ export interface PageActions {
 }
 
 /** Creates the rows of a tab. */
-export function createSettingsPage(tab: Tab, { onChange, reopen }: PageActions): HTMLElement[] {
+export function createSettingsPage(tab: Tab, session: Session, { onChange, reopen }: PageActions): HTMLElement[] {
   const slider = (name: MessageKey, setting: NumberSetting, format: (value: number) => string, note?: MessageKey) =>
     sliderRow(name, { setting, format, note, onChange });
 
@@ -146,14 +149,10 @@ export function createSettingsPage(tab: Tab, { onChange, reopen }: PageActions):
       subheading('settings.accessibilityHeading'),
       toggleRow('settings.colourBlind', 'cb', 'settings.colourBlindNote'),
       toggleRow('settings.reducedMotion', 'calm', 'settings.reducedMotionNote'),
-      ...(isCounted() ? privacyRows() : []),
     ],
     players: createPlayerRows,
+    account: () => createAccountRows(session, reopen),
   };
-  const privacyRows = () => [
-    subheading('settings.privacyHeading'),
-    switchRow('settings.usage', { isOn: isAllowed, set: answerConsent, note: 'settings.usageNote' }),
-  ];
   const touchRows = () => [
     subheading('settings.touchHeading'),
     slider('settings.buttonSize', 'pad', percent),

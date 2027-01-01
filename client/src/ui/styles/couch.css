@@ -148,6 +148,7 @@ html:has(.join-note:not([hidden])) #menu {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   max-width: 190px;
 }
 .m-who span:not(.iw) {

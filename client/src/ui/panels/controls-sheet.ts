@@ -2,6 +2,7 @@
 import { ACTIONS, type Action, actionOf, DEFAULTS, keyName, primary } from '../../game/keys.ts';
 import { buttonFor, PAD_WORK } from '../../game/pad-keys.ts';
 import { PAD_BUTTONS, type PadButton } from '../../game/pad-maps.ts';
+import type { Session } from '../../game/session.ts';
 import { type MessageKey, t } from '../../i18n/index.ts';
 import { createElement, type IconName, icon, keycap, moveKeys, padCap, usesPad, usesTouch } from '../dom.ts';
 import { ACTION_NAMES, padWorkText } from './action-names.ts';
@@ -86,10 +87,10 @@ function rowsOfDevice(): HTMLElement[] {
   return usesTouch() ? touchRows() : keyboardRows();
 }
 
-export function controlsSheet(onClose: () => void = () => {}) {
+export function controlsSheet(session: Session, onClose: () => void = () => {}) {
   const changeKeys = () => {
     selectSettingsTab('control');
-    settingsSheet(onClose);
+    settingsSheet(session, onClose);
   };
   sheet(
     () => [

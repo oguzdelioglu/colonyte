@@ -30,6 +30,11 @@ export class Journal {
     this.onEntry(entry);
   }
 
+  /** The account of a player is deleted. */
+  erase(account: string) {
+    this.entries = this.entries.filter(({ key }) => key !== account);
+  }
+
   /** Oldest first. */
   list(): JournalEntry[] {
     const oldest = Date.now() - MAX_AGE_MS;

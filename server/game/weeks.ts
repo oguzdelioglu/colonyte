@@ -76,6 +76,11 @@ export class Weeks {
     return { place, name, kind, points };
   }
 
+  /** The account of a player is deleted. Until the week is over nobody else wears the crown. */
+  erase(account: string) {
+    if (this.champion === account) this.champion = '';
+  }
+
   isChampion(account: string): boolean {
     return !!account && account === this.champion;
   }

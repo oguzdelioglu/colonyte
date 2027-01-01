@@ -92,6 +92,7 @@ export const tr: AdminTexts = {
     unmute: '{name} sohbete yeniden yazabiliyor',
     login: 'Bu panele giriş yapıldı',
     familyFounded: '{name} “{why}” ailesini kurdu',
+    erased: 'Bir hesap silindi',
     familyReported: '{name} “{why}” ailesinin adını bildirdi',
     familyRenamed: 'Bir ailenin yeni adı: “{why}”',
     familyDissolved: '“{why}” ailesi dağıtıldı',
@@ -237,6 +238,10 @@ export const tr: AdminTexts = {
     visits: 'Son {days} gündeki girişler',
     begin: 'Başlangıç',
     length: 'Süre',
+    erase: 'Bu hesabı sil',
+    eraseSure: 'Tamamen silinsin mi?',
+    eraseNote:
+      'Silinmesini isteyen oyuncu için. Oyuncuyla ilgili her şey, başkalarının listelerindekiler de silinir ve geri getirilemez.',
   },
   bots: {
     title: 'Botlar',
@@ -266,6 +271,7 @@ export const tr: AdminTexts = {
     bots: 'Botlar sırayla değişiyor.',
     rename: 'Kaydedildi, şikâyetler kapatıldı.',
     dissolve: 'Aile dağıtıldı.',
+    erase: 'Hesap silindi.',
     badName: 'Bu ad kullanılamaz.',
     failed: 'İşlem yapılamadı. Oyuncu ayrılmış olabilir.',
   },

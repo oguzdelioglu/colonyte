@@ -67,6 +67,11 @@ export class Year {
     this.workers.set(owner.id, worker);
   }
 
+  /** The account of a player is deleted. */
+  erase(account: string) {
+    if (this.workers.delete(account)) this.save();
+  }
+
   count(what: Happening) {
     this.counts[what]++;
   }

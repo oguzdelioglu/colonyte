@@ -64,6 +64,13 @@
   color: var(--cream);
   background: rgb(255 244 217 / 0.1);
 }
+.btn.danger {
+  color: #fff3ec;
+  background: rgb(176 52 32 / 0.72);
+}
+.btn.danger:hover {
+  background: rgb(200 60 36 / 0.9);
+}
 .btn[disabled] {
   opacity: 0.45;
   cursor: default;

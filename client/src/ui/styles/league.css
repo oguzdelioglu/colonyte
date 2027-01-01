@@ -528,9 +528,11 @@
 /* The button that stands for it where there is no room */
 .m-top .m-chip {
   display: none;
+  flex: none;
   gap: 7px;
   margin-right: auto;
   color: var(--cream);
+  white-space: nowrap;
 }
 .m-chip .ic {
   color: var(--honey);

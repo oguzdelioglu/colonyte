@@ -46,7 +46,7 @@ import { clamp } from '../../shared/rng.ts';
 import type { Client } from '../client.ts';
 import { hasFinishedLessons } from '../duty.ts';
 import type { Entity } from '../entity.ts';
-import type { Family, Member, RankedRow } from '../families.ts';
+import { type Family, type Member, nobody, type RankedRow } from '../families.ts';
 import type { Game } from '../game.ts';
 import { levelOf, lineageOf } from '../lineage.ts';
 import { cleanName } from '../names.ts';
@@ -71,6 +71,13 @@ interface Home {
   /** has something that is not in the database yet */
   isNew: boolean;
 }
+
+/** The member that a line of the chronicle is about. */
+interface Author {
+  account: string;
+  name: string;
+}
+const authorOf = ({ name, owner }: Entity): Author => ({ name, account: owner!.id });
 
 interface Invitation {
   /** the account that asks */
@@ -275,7 +282,7 @@ export class Families {
     home.isNew = true;
     const level = familyLevel(family.points);
     if (level <= before) return;
-    this.write(home, 'level', '', level, String(before));
+    this.write(home, 'level', null, level, String(before));
     for (const { client } of this.hereOf(home)) client!.event({ t: 'familylevel', lv: level, from: before });
   }
 
@@ -295,7 +302,7 @@ export class Families {
   /** The goal is reached: everybody who has helped gets points for the own lineage, also those who are away. */
   private complete(home: Home, { k, n }: FamilyGoal) {
     const { store, owned } = this.game;
-    this.write(home, 'goal', '', n, k);
+    this.write(home, 'goal', null, n, k);
     for (const { account, share } of home.family.members) {
       const entity = owned.get(account);
       const points = share > 0 ? FAMILY_GOAL_POINTS.lineage : 0;
@@ -309,18 +316,20 @@ export class Families {
   /** A life has ended, at this age in days. */
   noteLife(entity: Entity) {
     const home = entity.owner && this.find(entity.owner.id);
-    if (home && entity.age >= NOTABLE.age) this.write(home, 'life', entity.name, entity.age);
+    if (home && entity.age >= NOTABLE.age) this.write(home, 'life', authorOf(entity), entity.age);
   }
 
   /** The lineage of a member has grown. */
   noteLineage(entity: Entity, before: number, level: number) {
     const home = entity.owner && this.find(entity.owner.id);
     const reached = Math.floor(level / NOTABLE.kin) * NOTABLE.kin;
-    if (home && reached > before) this.write(home, 'kin', entity.name, reached);
+    if (home && reached > before) this.write(home, 'kin', authorOf(entity), reached);
   }
 
-  private write({ family }: Home, k: ChronicleKind, by: string, n = 0, what = '') {
-    this.game.store.families.tell(family.id, { at: nowSeconds(), k, by, n: Math.round(n), what });
+  /** `who`: the member that the line is about; null: all of them. */
+  private write({ family }: Home, k: ChronicleKind, who: Author | null, n = 0, what = '') {
+    const line = { at: nowSeconds(), k, by: who?.name ?? '', n: Math.round(n), what };
+    this.game.store.families.tell(family.id, who?.account ?? '', line);
   }
 
   // ---- requests of a player ----
@@ -402,7 +411,7 @@ export class Families {
     });
     const home = this.keep(family);
     this.add(home, head);
-    this.write(home, 'founded', head.name);
+    this.write(home, 'founded', authorOf(head));
     this.game.journal.add('familyFounded', head.client, name);
     return home;
   }
@@ -452,7 +461,7 @@ export class Families {
     if (name !== family.name) {
       // whoever has reported the old name has to look at the new one
       Object.assign(family, { name, reporters: [] });
-      this.write(home, 'renamed', entity.name, 0, name);
+      this.write(home, 'renamed', authorOf(entity), 0, name);
     }
     Object.assign(family, sealFrom(message, family));
     this.game.store.families.put(family);
@@ -533,7 +542,7 @@ export class Families {
 
   private welcomeMember(home: Home, entity: Entity) {
     this.add(home, entity);
-    this.write(home, 'joined', entity.name);
+    this.write(home, 'joined', authorOf(entity));
     for (const member of this.hereOf(home)) {
       if (member === entity) this.tell(entity.client!, 'youJoined', home.family.name);
       else this.tell(member.client!, 'joined', entity.name);
@@ -565,7 +574,7 @@ export class Families {
     this.drop(home, entity.owner!.id);
     this.tell(client, 'youLeft', home.family.name);
     if (!home.family.members.length) return;
-    this.write(home, 'left', entity.name);
+    this.write(home, 'left', authorOf(entity));
     for (const member of this.hereOf(home)) this.tell(member.client!, 'left', entity.name);
   }
 
@@ -575,7 +584,7 @@ export class Families {
     const name = home.faces.get(member.account)?.name ?? '';
     const gone = this.game.owned.get(member.account)?.client;
     this.drop(home, member.account);
-    this.write(home, 'removed', name);
+    this.write(home, 'removed', { name, account: member.account });
     if (gone) this.tell(gone, 'youRemoved', home.family.name);
     for (const other of this.hereOf(home)) this.tell(other.client!, 'removed', name);
     this.show(client, entity, home);
@@ -593,6 +602,22 @@ export class Families {
     if (family.members.length) return;
     this.homes.delete(family.id);
     families.delete(family.id);
+  }
+
+  /** The account of a player is deleted. Those who are here hear that it has left. */
+  erase(account: string) {
+    const home = this.find(account);
+    this.invitations.delete(account);
+    for (const [asked, { from }] of this.invitations) if (from === account) this.invitations.delete(asked);
+    for (const key of this.pauses.keys()) if (key.includes(account)) this.pauses.delete(key);
+    for (const { family } of this.homes.values())
+      family.reporters = family.reporters.map((one) => (one === account ? nobody() : one));
+    if (home) {
+      const name = home.faces.get(account)?.name ?? '';
+      this.drop(home, account);
+      for (const member of this.hereOf(home)) this.tell(member.client!, 'left', name);
+    }
+    this.homeOf.delete(account);
   }
 
   // ---- two who could be a family ----
@@ -741,7 +766,7 @@ export class Families {
     const points = this.visits.get(account) ?? 0;
     this.visits.delete(account);
     const home = points >= NOTABLE.points ? this.find(account) : null;
-    if (home) this.write(home, 'played', entity.name, points);
+    if (home) this.write(home, 'played', authorOf(entity), points);
   }
 
   // ---- once per second ----
@@ -945,7 +970,7 @@ export class Families {
     const family = this.get(id);
     if (!family || !name) return false;
     if (name !== family.name) {
-      store.families.tell(id, { at: nowSeconds(), k: 'renamed', by: '', n: 0, what: name });
+      store.families.tell(id, '', { at: nowSeconds(), k: 'renamed', by: '', n: 0, what: name });
       journal.add('familyRenamed', null, name);
     }
     Object.assign(family, { name, reporters: [] });

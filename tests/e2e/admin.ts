@@ -1,8 +1,9 @@
 // The admin page: sign in, watch players come, rename and dissolve a family, take a player out, ban and lift the ban, change
-// the bots. And in the game: the names of the bots carry their mark. Silent, opens no window.
+// the bots, delete an account. And in the game: the names of the bots carry their mark. Silent, opens no window.
 import assert from 'node:assert/strict';
 import { en as adminEn } from '../../client/src/admin/locales/en.ts';
 import { HIVE } from '../../shared/world.ts';
+import { HAS_JOINED } from './lib/conditions.ts';
 import { evaluate, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, FIT, joinFromMenu, PHONE, TestGame } from './lib/test-game.ts';
@@ -146,6 +147,29 @@ await report.step('a restart of the server does not ask for the password again',
   await testGame.stage.restart(3000);
   await waitUntil(admin, `!window.isOldPage&&!!document.querySelector('.live.on')`, 15_000);
   assert.equal(await admin.locator('.login').count(), 0);
+});
+
+await report.step('an account is deleted while its player is in the game', async () => {
+  await admin.setViewportSize(WIDE);
+  // whoever was taken out can come back: the server has started again
+  await waitUntil(player, READY, 30_000);
+  await player.click('.btn.go');
+  await waitUntil(player, HAS_JOINED, 15_000);
+  await account('Ada').click();
+  const erase = admin.locator('dialog.detail .s-erase button');
+  await erase.click();
+  await erase.getByText(adminEn.detail.eraseSure).waitFor();
+  await erase.click();
+  await player.getByText(en.account.erased).waitFor();
+  assert.equal(await evaluate(player, `document.querySelector('#name').value+session.token`), '');
+  await admin.locator('dialog.detail').waitFor({ state: 'hidden' });
+  await account('Ada').waitFor({ state: 'detached' });
+  await admin.locator('.journal').getByText(adminEn.journal.erased).waitFor();
+  assert.equal(
+    await admin.locator('.journal').getByText('Ada', { exact: false }).count(),
+    0,
+    'the journal still has the name',
+  );
 });
 
 await report.step('after signing out the panel is closed', async () => {

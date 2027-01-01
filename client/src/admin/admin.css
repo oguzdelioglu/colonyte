@@ -738,6 +738,21 @@ td {
 }
 
 /* ---- windows ---- */
+.s-erase {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.s-erase .note {
+  max-width: 64ch;
+  margin: 0;
+}
+.s-erase button {
+  flex: none;
+}
 dialog.detail {
   width: min(1000px, 100vw - 32px);
   max-width: none;

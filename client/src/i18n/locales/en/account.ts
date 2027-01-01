@@ -1,6 +1,24 @@
-/** Playing on several devices, and the codes that open the account there. */
+/** Playing on several devices, the codes that open the account there, and the way to delete it. */
 export const account = {
   devices: 'Other devices',
+  devicesNote: 'Codes that open your account somewhere else',
+  open: 'Open',
+  none: 'You have no account yet. It begins with your first life, without an address or a password.',
+  privacy: 'Privacy policy',
+  terms: 'Terms of use',
+  eraseTitle: 'Delete account',
+  eraseEverything: 'Everything about you',
+  eraseNote: 'Goes for good, on all devices',
+  erase: 'Delete…',
+  eraseWho: 'The account of {name} is deleted, on every device. This goes with it:',
+  eraseLives: 'Your bee and your hornet, the level of your lineage, the album and the notebook',
+  eraseOthers: 'Friends and bonds, your place in the family, in the league and among the champions',
+  eraseTraces: 'What you have written in the chat, the record of your visits, and all codes',
+  eraseFinal:
+    'It happens at once, and nobody can bring it back. Copies of the database are kept for seven days at most.',
+  eraseNow: 'Delete for good',
+  eraseSure: 'Really delete?',
+  erased: 'The account is deleted.',
   title: 'Play on another device',
   note: 'Scan the picture with the other device, or open this page there and type the code. Your bee goes to the device you opened last, and this one stays signed in.',
   lasts: 'Works once, within ten minutes.',

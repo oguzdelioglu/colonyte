@@ -137,6 +137,10 @@ export class Visits {
       }));
   }
 
+  erase(player: string) {
+    this.db.prepare('DELETE FROM visits WHERE player=?').run(player);
+  }
+
   /** Deletes what is too old, and what belongs to deleted players. */
   removeOld(now = Date.now()) {
     this.db.prepare('DELETE FROM visits WHERE until<?').run(now - VISIT_DAYS * DAY_MS);

@@ -147,6 +147,7 @@ async function boot() {
     if (net.self) sound.cue('sig', signal);
   });
   session.onSwitch = () => menu.forgetName();
+  session.onErased = () => menu.say(t('account.erased'));
   onPerson(() => {
     loadSettingsOfPerson();
     menu.showPerson();

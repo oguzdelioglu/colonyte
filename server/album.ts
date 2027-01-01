@@ -54,6 +54,16 @@ export class Album {
     return row ? JSON.parse(String(row.card)) : null;
   }
 
+  erase(player: string) {
+    this.db.prepare('DELETE FROM lives WHERE player=?').run(player);
+  }
+  /** Takes the name of a player off the cards of the others. `key`: see keyOf() in game/friends.ts. */
+  forgetKiller(key: string) {
+    this.db
+      .prepare(`UPDATE lives SET card=json_set(card,'$.by','','$.key','') WHERE instr(card,?)>0`)
+      .run(JSON.stringify(key));
+  }
+
   removeOrphans() {
     this.db.exec('DELETE FROM lives WHERE player NOT IN (SELECT id FROM players)');
   }

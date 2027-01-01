@@ -72,6 +72,7 @@ export class ChatBox {
     this.input.addEventListener('keydown', (event) => this.pressKey(event));
     const { chat } = context.game;
     chat.onLines = (lines, isOld) => this.receive(lines, isOld);
+    chat.onGone = (numbers) => this.withdraw(numbers);
     chat.onRefused = (why, minutes, text) => this.explain(why, minutes, text);
     const showOrHide = () => setVisible(this.root, mayChat());
     onSettings(showOrHide);
@@ -237,6 +238,16 @@ export class ChatBox {
       if (row) this.pass(row, line.ch === 'news' ? NEWS_SECONDS : LINE_SECONDS);
       if (CLOSE_CHANNELS.has(line.ch) && !line.me && !this.isOpen) this.context.cue('soft');
     }
+  }
+
+  /** Lines that were taken back disappear, with the buttons that belong to them. */
+  private withdraw(numbers: ReadonlySet<number>) {
+    for (const row of this.root.querySelectorAll<HTMLElement>('[data-n]')) {
+      if (!numbers.has(Number(row.dataset.n))) continue;
+      if (row.nextElementSibling?.classList.contains('ch-acts')) row.nextElementSibling.remove();
+      row.remove();
+    }
+    this.passing = this.passing.filter(({ row }) => row.isConnected);
   }
 
   private append(...rows: HTMLElement[]) {

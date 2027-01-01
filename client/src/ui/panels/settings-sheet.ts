@@ -1,5 +1,6 @@
 // The settings window: a bar with tabs, the rows of the open tab, and a button that restores its defaults.
 import { onSeat, reloadPage } from '../../game/seat.ts';
+import type { Session } from '../../game/session.ts';
 import { t } from '../../i18n/index.ts';
 import { createElement, setVisible } from '../dom.ts';
 import { reset, settings } from '../store.ts';
@@ -43,12 +44,12 @@ function createReloadBox(): HTMLElement {
  * onClose: runs when the window closes. live: the game goes on behind it. Then the window stands at the edge without
  * darkening the picture, so that every change is visible at once.
  */
-export function settingsSheet(onClose: () => void = () => {}, live = false) {
+export function settingsSheet(session: Session, onClose: () => void = () => {}, live = false) {
   const page = document.documentElement;
   let reloadBox = createReloadBox();
   const updateReloadBox = () => setVisible(reloadBox, needsReload());
 
-  const reopen = () => settingsSheet(onClose, live);
+  const reopen = () => settingsSheet(session, onClose, live);
 
   const build = () => {
     stopWaiting();
@@ -63,14 +64,14 @@ export function settingsSheet(onClose: () => void = () => {}, live = false) {
       page.classList.toggle('dock-hud', live && tab === 'hud');
       tabBar.mark(tab);
       rows.setAttribute('aria-label', t(tabs.find(({ name }) => name === tab)!.label));
-      rows.replaceChildren(...createSettingsPage(tab, { onChange: updateReloadBox, reopen }));
+      rows.replaceChildren(...createSettingsPage(tab, session, { onChange: updateReloadBox, reopen }));
       rows.scrollTop = 0;
-      // who plays with what has no defaults
-      setVisible(resetButton, tab !== 'players');
+      // who plays with what has no defaults, and neither has the account
+      setVisible(resetButton, tab !== 'players' && tab !== 'account');
     };
     const tabBar = createTabBar(tabs, open);
     const restoreDefaults = () => {
-      if (openTab !== 'players') reset(openTab);
+      if (openTab !== 'players' && openTab !== 'account') reset(openTab);
       open(openTab);
       updateReloadBox();
     };

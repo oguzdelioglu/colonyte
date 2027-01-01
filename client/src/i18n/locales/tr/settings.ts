@@ -7,6 +7,7 @@ export const settings: Messages['settings'] = {
   tabSound: 'Ses',
   tabPlayers: 'İki kişi',
   tabInterface: 'Arayüz',
+  tabAccount: 'Hesap',
   reset: 'Varsayılana dön',
   distance: 'Kamera uzaklığı',
   fieldOfView: 'Görüş açısı',

@@ -1,5 +1,6 @@
 // The stored families: who belongs to which one, what they have earned together, and their chronicle. The rules are in
 // shared/family.ts.
+import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   CHRONICLE,
@@ -16,7 +17,7 @@ CREATE TABLE IF NOT EXISTS families(id INTEGER PRIMARY KEY AUTOINCREMENT,name TE
 CREATE INDEX IF NOT EXISTS fweek ON families(week,week_points);
 CREATE TABLE IF NOT EXISTS family_members(account TEXT PRIMARY KEY,family INTEGER,n INTEGER,kind INTEGER,joined INTEGER,seen INTEGER,points REAL,week_points REAL,share REAL) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS fmember ON family_members(family);
-CREATE TABLE IF NOT EXISTS family_log(id INTEGER PRIMARY KEY AUTOINCREMENT,family INTEGER,at INTEGER,kind TEXT,who TEXT,n INTEGER,what TEXT);
+CREATE TABLE IF NOT EXISTS family_log(id INTEGER PRIMARY KEY AUTOINCREMENT,family INTEGER,at INTEGER,kind TEXT,account TEXT,who TEXT,n INTEGER,what TEXT);
 CREATE INDEX IF NOT EXISTS flog ON family_log(family,id);`;
 
 export interface Member {
@@ -140,20 +141,22 @@ export class FamilyTable {
 
   // ---- chronicle ----
 
-  /** Adds a line. Several short visits of the same member become one. */
-  tell(family: number, { at, k, by, n, what }: ChronicleLine) {
+  /** Adds a line about a member, or about all of them: then `account` is ''. Several short visits of a member become one. */
+  tell(family: number, account: string, { at, k, by, n, what }: ChronicleLine) {
     if (k === 'played') {
       const last = this.db
-        .prepare('SELECT id,n FROM family_log WHERE family=? AND kind=? AND who=? AND at>? ORDER BY id DESC LIMIT 1')
-        .get(family, k, by, at - SAME_VISIT);
+        .prepare(
+          'SELECT id,n FROM family_log WHERE family=? AND kind=? AND account=? AND at>? ORDER BY id DESC LIMIT 1',
+        )
+        .get(family, k, account, at - SAME_VISIT);
       if (last) {
-        this.db.prepare('UPDATE family_log SET n=?,at=? WHERE id=?').run(Number(last.n) + n, at, last.id!);
+        this.db.prepare('UPDATE family_log SET n=?,at=?,who=? WHERE id=?').run(Number(last.n) + n, at, by, last.id!);
         return;
       }
     }
     this.db
-      .prepare('INSERT INTO family_log(family,at,kind,who,n,what) VALUES(?,?,?,?,?,?)')
-      .run(family, at, k, by, n, what);
+      .prepare('INSERT INTO family_log(family,at,kind,account,who,n,what) VALUES(?,?,?,?,?,?,?)')
+      .run(family, at, k, account, by, n, what);
     this.db
       .prepare(
         `DELETE FROM family_log WHERE family=:family
@@ -208,6 +211,18 @@ export class FamilyTable {
       .map(readRow);
   }
 
+  /** Everything that tells of a member. What it has reported stays reported, but nobody knows any more by whom. */
+  erase(account: string) {
+    for (const table of ['family_members', 'family_log'])
+      this.db.prepare(`DELETE FROM ${table} WHERE account=?`).run(account);
+    this.db
+      .prepare(
+        `UPDATE families SET reporters=(SELECT json_group_array(CASE value WHEN :account THEN :nobody ELSE value END)
+         FROM json_each(reporters)) WHERE instr(reporters,:account)>0`,
+      )
+      .run({ account, nobody: nobody() });
+  }
+
   /** Forgets the members whose account was deleted, and families without a member. */
   removeOrphans() {
     this.db.exec(
@@ -217,6 +232,9 @@ export class FamilyTable {
     );
   }
 }
+
+/** Stands for a player who is not known any more: reports are counted by their number. */
+export const nobody = () => `?${randomBytes(6).toString('hex')}`;
 
 const readFamily = (row: Record<string, unknown>): Omit<Family, 'members'> => ({
   id: Number(row.id),

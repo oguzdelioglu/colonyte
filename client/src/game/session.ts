@@ -13,11 +13,11 @@ import { PROTOCOL } from '../../../shared/protocol.ts';
 import type { Ranking } from '../../../shared/ranking.ts';
 import { CROWN_LOOK, crownStyle } from '../../../shared/results.ts';
 import { language } from '../i18n/index.ts';
-import { backUpKeys } from '../net/account-keys.ts';
-import type { AccountAnswer, AccountRequest, Card, Colony, Peek, RefusalReport, Welcome } from '../net/messages.ts';
+import { backUpKeys, forgetKey } from '../net/account-keys.ts';
+import type { AccountAnswer, AccountWish, Card, Colony, Peek, RefusalReport, Welcome } from '../net/messages.ts';
 import type { Net } from '../net/net.ts';
-import { allKeys, isChild, isVisitor, makePlaceFor, noteChild, readPerson } from '../ui/people.ts';
-import { keepPerson } from '../ui/storage.ts';
+import { allKeys, forgetPerson, isChild, isVisitor, makePlaceFor, noteChild, readPerson } from '../ui/people.ts';
+import { keepPerson, NOBODY, personInUse, usePerson } from '../ui/storage.ts';
 import { load, save } from '../ui/store.ts';
 import { beforeLeaving, neighbour, reloadPage } from './seat.ts';
 
@@ -83,6 +83,8 @@ export class Session {
   /** Another account plays in this page from now on. */
   onSwitch: () => void = () => {};
   onAccount: (answer: AccountAnswer) => void = () => {};
+  /** The account of this page is gone for good. */
+  onErased: () => void = () => {};
   /** The lineage as the server has told it last, and who wants to hear of the next answer. */
   lineage: LineageView | null = null;
   private readonly lineageWatchers = new Set<(lineage: LineageView) => void>();
@@ -196,6 +198,7 @@ export class Session {
       if (answer.do === 'child') noteChild(answer.child === 1);
       this.onAccount(answer);
     });
+    net.listen('erased', () => this.loseAccount());
     net.listen('me', ({ style }) => {
       this.style = style;
     });
@@ -256,6 +259,15 @@ export class Session {
     void backUpKeys(allKeys());
     this.findPerson();
     return true;
+  }
+
+  /** The account was deleted: nobody can go on with it, and whoever plays next says who they are. */
+  private loseAccount() {
+    const key = forgetPerson(personInUse());
+    if (key) void forgetKey(key, allKeys());
+    usePerson(NOBODY);
+    this.switchPerson();
+    this.onErased();
   }
 
   /** The storage has the keys of the accounts again. */
@@ -439,7 +451,7 @@ export class Session {
     this.net.send({ t: 'recover', code, keys: allKeys() });
   }
 
-  manageAccount(request: AccountRequest, isOn = false) {
+  manageAccount(request: AccountWish, isOn = false) {
     this.net.send({
       t: 'account',
       do: request,

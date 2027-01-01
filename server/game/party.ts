@@ -190,6 +190,15 @@ export class Parties {
     this.dissolveIfAlone(party);
   }
 
+  /** The account of a player is deleted. */
+  erase(account: string) {
+    this.invitations.delete(account);
+    for (const [asked, { from }] of this.invitations) if (from === account) this.invitations.delete(asked);
+    for (const key of this.pauses.keys()) if (key.includes(account)) this.pauses.delete(key);
+    const party = this.partyOf.get(account);
+    if (party) this.quit(party, account);
+  }
+
   // ---- arrival of a player ----
 
   /** `company`: with whom the player has come to play. Both sides have agreed to it. */

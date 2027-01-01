@@ -11,6 +11,7 @@ import {
 } from '../../shared/chat.ts';
 import type { Client } from '../client.ts';
 import type { Entity } from '../entity.ts';
+import { nobody } from '../families.ts';
 import type { Game } from '../game.ts';
 import { cleanMessage, hasLink } from '../words.ts';
 import { keyOf } from './friends.ts';
@@ -196,6 +197,26 @@ export class Chat {
   }
 
   // ---- order ----
+
+  /** Takes lines back: of everyone who has them on the screen, too. */
+  private withdraw(isGone: (stored: StoredLine) => boolean) {
+    const l = [...this.messages, ...this.news].filter(isGone).map(({ line }) => line.n);
+    if (!l.length) return;
+    this.messages = this.messages.filter((stored) => !isGone(stored));
+    this.news = this.news.filter((stored) => !isGone(stored));
+    for (const client of this.game.clients) client.raw({ t: 'chatgone', l });
+  }
+
+  /** The account of a player is deleted: with it goes what it has written, and the news about it. */
+  erase(account: string, { name, key }: { name: string; key: string }) {
+    for (const { reporters } of this.messages) if (reporters.delete(account)) reporters.add(nobody());
+    this.withdraw(
+      ({ line, account: author }) =>
+        author === account || (!!key && line.key === key) || (line.what === 'champion' && line.note === name),
+    );
+    this.paces.delete(account);
+    this.seenAt.delete(key);
+  }
 
   report(client: Client, number: number) {
     const { entity } = client;

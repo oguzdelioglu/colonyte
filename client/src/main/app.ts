@@ -358,6 +358,11 @@ export class App {
       menu.say(refusalText(reason, details), true);
     };
     session.onRest = () => this.greetAfterRest();
+    session.onErased = () => {
+      closeSheet(true);
+      this.returnToMenu();
+      menu.say(t('account.erased'));
+    };
   }
 
   /** The bee has gone to rest while the player was away. An open life card stays until the player comes back. */

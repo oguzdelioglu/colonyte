@@ -2,6 +2,8 @@ import { en } from './locales/en/index.ts';
 import { tr } from './locales/tr/index.ts';
 import type { Messages } from './types.ts';
 
+export type LegalPage = 'privacy' | 'terms' | 'erase';
+
 export interface LanguageInfo {
   /** Name of the language in that language, for the language switch. */
   readonly name: string;
@@ -9,6 +11,8 @@ export interface LanguageInfo {
   readonly locale: string;
   /** Address of the game guide in this language. */
   readonly guidePath: string;
+  /** Addresses of the pages about the law, see client/src/legal/. */
+  readonly legalPaths: Readonly<Record<LegalPage, string>>;
   /** The rows of letters of the keyboard for players with a gamepad. */
   readonly letters: readonly string[];
   readonly messages: Messages;
@@ -23,6 +27,7 @@ export const LANGUAGES = {
     name: 'English',
     locale: 'en-GB',
     guidePath: '/guide/',
+    legalPaths: { privacy: '/privacy/', terms: '/terms/', erase: '/delete-account/' },
     letters: ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'],
     messages: en,
   },
@@ -30,6 +35,7 @@ export const LANGUAGES = {
     name: 'Türkçe',
     locale: 'tr-TR',
     guidePath: '/rehber/',
+    legalPaths: { privacy: '/gizlilik/', terms: '/kosullar/', erase: '/hesap-silme/' },
     letters: ['qwertyuıopğü', 'asdfghjklşi', 'zxcvbnmöç'],
     messages: tr,
   },

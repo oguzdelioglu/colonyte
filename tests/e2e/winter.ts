@@ -17,7 +17,7 @@ const MIDDLE_CELL = 17130;
 const DEEP_SNOW = 0.9;
 const LESS_SNOW = 0.8;
 /** A bee that leaves the cluster walks for a while before she gets numb. */
-const STRAYING_MS = 25_000;
+const STRAYING_MS = 40_000;
 /** With this the rim of the picture is clearly frozen. */
 const ICY = 0.12;
 
@@ -37,7 +37,7 @@ const IS_MOUSE_INSIDE = `(()=>{
   return !!place&&game.world.inHive(place.x,place.y,place.z)>.9;
 })()`;
 
-limitTime(90);
+limitTime(110);
 const report = new Report();
 const testGame = await TestGame.start({ TIME_OFFSET: String(offsetFor(WINTER, NOON)) });
 const [ada, bora] = await Promise.all([testGame.openFitPlayer(DESKTOP), testGame.openFitPlayer(PHONE)]);

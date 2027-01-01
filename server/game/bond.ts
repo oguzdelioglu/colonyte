@@ -135,6 +135,11 @@ export class Bonds {
 
   // ---- storage ----
 
+  /** The account of a player is deleted. */
+  erase(account: string) {
+    for (const [key, { pair }] of this.known) if (pair.includes(account)) this.known.delete(key);
+  }
+
   private entry(one: string, other: string) {
     const pair = pairOf(one, other);
     const key = pair.join(' ');

@@ -1,5 +1,5 @@
-// What the admin can do: take somebody out of the game, ban, lift a ban, look for accounts, look after the names of the
-// families and change the bots.
+// What the admin can do: take somebody out of the game, ban, lift a ban, look for accounts, delete one, look after the names
+// of the families and change the bots.
 import {
   ACCOUNT_SORTS,
   ACCOUNT_STATUSES,
@@ -12,6 +12,7 @@ import {
 } from '../../shared/admin.ts';
 import type { Client } from '../client.ts';
 import { release } from '../game/departure.ts';
+import { eraseAccount } from '../game/erase.ts';
 import type { Game } from '../game.ts';
 import { banMessage } from '../moderation.ts';
 import { describeAccount, listAccounts } from './accounts.ts';
@@ -64,7 +65,7 @@ export function readCommand(source: string): AdminCommand | null {
     return wanted && { t, query: wanted };
   }
   const isAccount = typeof key === 'string' && ACCOUNT_KEY.test(key);
-  if (t === 'account') return isAccount ? { t, key } : null;
+  if (t === 'account' || t === 'erase') return isAccount ? { t, key } : null;
   const isTime = typeof hours === 'number' && hours >= 0 && hours <= MAX_BAN_HOURS;
   if (t === 'mute') return isAccount && isTime ? { t, key, hours } : null;
   // the values are checked where they are used
@@ -97,6 +98,8 @@ export function runCommand(game: Game, command: AdminCommand): AdminMessage {
       return { t: 'done', what: 'rename', ok: game.families.rename(command.id, command.name) };
     case 'dissolve':
       return { t: 'done', what: 'dissolve', ok: game.families.dissolve(command.id) };
+    case 'erase':
+      return { t: 'done', what: 'erase', ok: eraseAccount(game, command.key) };
     case 'bots':
       game.setBots(command.settings);
       return { t: 'done', what: 'bots', ok: true };

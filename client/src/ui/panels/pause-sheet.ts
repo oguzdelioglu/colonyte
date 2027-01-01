@@ -191,8 +191,8 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
       // a touch screen has a button for each of these two
       mayChat() ? tile('chat', 'chat.title', closeAnd(actions.openChat), { className: 'off-touch' }) : null,
       isChild() ? null : tile('queen', 'league.title', closeAnd(actions.openLeague), { className: 'off-touch' }),
-      tile('gear', 'pause.settings', () => settingsSheet(reopen, true)),
-      tile('keys', 'pause.controls', () => controlsSheet(reopen)),
+      tile('gear', 'pause.settings', () => settingsSheet(session, reopen, true)),
+      tile('keys', 'pause.controls', () => controlsSheet(session, reopen)),
       createElement('a', 'pz-tile', guideLink, ...tileContent('book', 'menu.guide')),
       tile('eye', 'pause.tour', closeAnd(actions.tour)),
       tile('key', 'account.devices', () => deviceSheet(session, reopen)),
@@ -204,7 +204,7 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
     if (isHalf()) {
       const open = () => {
         selectSettingsTab('players');
-        settingsSheet(reopen, true);
+        settingsSheet(session, reopen, true);
       };
       return [wideTile('gamepad', 'couch.arrange', 'couch.arrangeNote', open)];
     }

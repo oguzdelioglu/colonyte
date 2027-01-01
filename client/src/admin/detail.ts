@@ -43,6 +43,7 @@ export interface DetailActions {
   onLift: (id: number) => void;
   /** hours 0: the player can write in the chat again */
   onMute: (key: string, hours: number) => void;
+  onErase: (key: string) => void;
 }
 
 /** A part of the window that is only drawn again when its data has changed. */
@@ -131,6 +132,13 @@ export class DetailWindow {
   private readonly hornet = new Section('s-life', kindName(Kind.hornet));
   private readonly deeds = new Section('s-deeds', text('detail.deeds'));
   private readonly visits = new Section('s-visits', text('detail.visits', { days: VISIT_DAYS }));
+  private readonly erase = createElement(
+    'section',
+    's-erase',
+    { hidden: true },
+    createElement('p', 'note', {}, text('detail.eraseNote')),
+    createSureButton(text('detail.erase'), text('detail.eraseSure'), () => this.actions.onErase(this.key)),
+  );
   private readonly dialog: HTMLDialogElement;
 
   /** The account, or '' for a visitor who has none; then the number of the connection counts. */
@@ -210,6 +218,7 @@ export class DetailWindow {
           this.deeds.root,
         ),
         this.visits.root,
+        this.erase,
       ),
     );
     document.body.append(this.dialog);
@@ -227,6 +236,11 @@ export class DetailWindow {
     if (!this.dialog.open) this.dialog.showModal();
     this.refresh();
     this.dialog.scrollTop = 0;
+  }
+
+  /** The account is gone. */
+  hide() {
+    if (this.dialog.open) this.dialog.close();
   }
 
   close() {
@@ -344,6 +358,7 @@ export class DetailWindow {
       factList(DEEDS.filter((deed) => deeds[deed]).map((deed) => [deedName(deed), amount(deeds[deed] ?? 0)])),
     ]);
     this.visits.show(detail?.visits.length ? detail.visits : null, (visits) => [visitTable(visits)]);
+    setVisible(this.erase, !!detail);
   }
 
   private showPlayer(detail: AdminAccountDetail | null) {

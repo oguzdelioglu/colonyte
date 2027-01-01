@@ -119,6 +119,33 @@ input[type='range'].mid::-webkit-slider-runnable-track {
   );
 }
 
+/* The account */
+.sbody .set > .btn {
+  min-height: 40px;
+  padding: 7px 22px;
+  font-size: 14px;
+}
+.sbody .pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  padding: 6px 0;
+}
+.erase-window .sheet {
+  width: min(480px, 100%);
+}
+.losses {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.4;
+  list-style: disc;
+}
+.losses li::marker {
+  color: var(--danger);
+}
+
 /* Key bindings */
 .binds {
   display: grid;

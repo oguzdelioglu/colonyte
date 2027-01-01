@@ -98,6 +98,8 @@ export type JournalKind =
   | 'mute'
   | 'unmute'
   | 'login'
+  /** An account was deleted. Nobody knows whose. */
+  | 'erased'
   /** The note is the name of the family. */
   | 'familyFounded'
   | 'familyReported'
@@ -326,7 +328,7 @@ export type AdminMessage =
   | { t: 'account'; key: string; detail: AdminAccountDetail | null }
   | { t: 'done'; what: AdminDeed; ok: boolean };
 
-export type AdminDeed = 'kick' | 'ban' | 'unban' | 'bots' | 'mute' | 'unmute' | 'rename' | 'dissolve';
+export type AdminDeed = 'kick' | 'ban' | 'unban' | 'bots' | 'mute' | 'unmute' | 'rename' | 'dissolve' | 'erase';
 
 export type AdminCommand =
   | { t: 'kick'; id: number }
@@ -338,6 +340,8 @@ export type AdminCommand =
   /** Gives a family another name. With the same name only the reports are taken back. */
   | { t: 'rename'; id: number; name: string }
   | { t: 'dissolve'; id: number }
+  /** Deletes an account for good, for a player who has asked for it and cannot do it alone. */
+  | { t: 'erase'; key: string }
   | { t: 'accounts'; query: AccountQuery }
   | { t: 'account'; key: string }
   | { t: 'bots'; settings: BotSettings };

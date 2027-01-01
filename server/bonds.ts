@@ -52,6 +52,10 @@ export class BondTable {
       .map((row) => ({ ...readBond(row), other: String(row.a === account ? row.b : row.a) }));
   }
 
+  erase(account: string) {
+    this.db.prepare('DELETE FROM bonds WHERE a=:account OR b=:account').run({ account });
+  }
+
   removeOrphans() {
     this.db.exec('DELETE FROM bonds WHERE a NOT IN (SELECT id FROM players) OR b NOT IN (SELECT id FROM players)');
   }

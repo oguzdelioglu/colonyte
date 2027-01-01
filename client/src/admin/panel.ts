@@ -77,6 +77,7 @@ export class Panel {
     },
     onLift: (id) => this.send({ t: 'unban', id }),
     onMute: (key, hours) => this.send({ t: 'mute', key, hours }),
+    onErase: (key) => this.send({ t: 'erase', key }),
   });
   /** What the server has told last. */
   private state: AdminState | null = null;
@@ -196,7 +197,10 @@ export class Panel {
         break;
       case 'done':
         this.tell(text(message.ok ? `done.${message.what}` : failure(message.what)), message.ok);
-        this.detail.refresh();
+        if (message.what === 'erase' && message.ok) {
+          this.detail.hide();
+          this.accounts.request();
+        } else this.detail.refresh();
         break;
     }
   }

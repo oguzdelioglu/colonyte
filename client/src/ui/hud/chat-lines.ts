@@ -81,9 +81,9 @@ export function createLine(line: ChatLine, isHornet: boolean, onName?: (row: HTM
   if (line.ch === 'news') {
     const text = newsText(line, isHornet);
     if (!text || !line.what) return null;
-    return createElement('li', lineClass(line), {}, icon(NEWS_ICONS[line.what]), text);
+    return createElement('li', lineClass(line), { 'data-n': line.n }, icon(NEWS_ICONS[line.what]), text);
   }
-  const row = createElement('li', lineClass(line));
+  const row = createElement('li', lineClass(line), { 'data-n': line.n });
   const mark = line.kind === Kind.hornet && line.ch !== 'side' ? icon('hornet', 'ic hornet') : null;
   const canPress = onName && !line.me;
   const name = canPress

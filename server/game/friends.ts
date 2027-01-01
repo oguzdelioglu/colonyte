@@ -11,6 +11,7 @@ import {
   type Relation,
 } from '../../shared/friends.ts';
 import type { PartyNews } from '../../shared/party.ts';
+import { forgetPlayerIn } from '../accounts.ts';
 import type { Client } from '../client.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
@@ -161,6 +162,18 @@ export class Friends {
       this.write(other, keyOf(entity), null);
       this.tellList(other);
     }
+  }
+
+  /** The account of a player is deleted: it disappears from the lists of everyone who is in the game. */
+  erase(key: string) {
+    for (const entity of this.game.owned.values()) {
+      if (!entity.owner || !forgetPlayerIn(entity.owner.profile, key)) continue;
+      this.game.save(entity);
+      this.tellList(entity);
+    }
+    this.present.delete(key);
+    this.seenAt.delete(key);
+    for (const pause of this.pauses.keys()) if (pause.includes(key)) this.pauses.delete(pause);
   }
 
   // ---- questions of the rest of the game ----

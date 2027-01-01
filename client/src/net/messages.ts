@@ -273,6 +273,8 @@ export interface RefusalReport {
  * child: makes the account that of a child, or ends that.
  */
 export type AccountRequest = 'transfer' | 'backup' | 'signout' | 'child';
+/** `delete` is answered with the message `erased`. */
+export type AccountWish = AccountRequest | 'delete';
 export interface AccountAnswer {
   do: AccountRequest;
   code?: string;
@@ -313,8 +315,12 @@ export interface ServerMessages {
   chat: { l: ChatLine[]; old?: 1 };
   /** The last message was not sent. n: minutes, for a player who is muted. */
   chatno: { why: ChatRefusal; n: number };
+  /** These lines are taken back, by their numbers. */
+  chatgone: { l: number[] };
   /** The bee was opened in another tab. */
   other: object;
+  /** The account of this page was deleted, here or somewhere else. */
+  erased: object;
   /** Nobody else fits into the meadow. */
   full: object;
   /** There is no place for another hornet. */

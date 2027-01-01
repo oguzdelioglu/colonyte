@@ -59,7 +59,7 @@ const SHAPES: Readonly<Record<string, Shape>> = {
   skip: {},
   help: {},
   surge: {},
-  account: { do: oneOf('transfer', 'backup', 'signout', 'child'), token: TOKEN, on: optional(whole(0, 1)) },
+  account: { do: oneOf('transfer', 'backup', 'signout', 'child', 'delete'), token: TOKEN, on: optional(whole(0, 1)) },
   sig: { k: whole(0, 15) },
   take: { i: whole(0, 15) },
   pick: { k: text(40) },

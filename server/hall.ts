@@ -58,8 +58,9 @@ export class Hall {
   // ---- one contest ----
 
   countPlaces(contest: Row, no: number): number {
-    const row = this.db.prepare('SELECT COUNT(*) AS n FROM results WHERE contest=? AND no=?').get(contest, no);
-    return Number(row!.n);
+    // not their number: a player who was deleted has left a gap
+    const row = this.db.prepare('SELECT MAX(place) AS n FROM results WHERE contest=? AND no=?').get(contest, no);
+    return Number(row!.n ?? 0);
   }
   placeOf(contest: Contest, no: number, id: string): { place: number; points: number } | null {
     const row = this.db
@@ -163,6 +164,11 @@ export class Hall {
       .prepare("SELECT COALESCE(MAX(json_extract(figures,'$.honey')),0) AS honey FROM years WHERE no<?")
       .get(before);
     return Number(row!.honey);
+  }
+
+  /** The place of a player stays empty. */
+  erase(id: string) {
+    this.db.prepare(`DELETE FROM results WHERE contest<>'family' AND id=?`).run(id);
   }
 
   removeOrphans() {

@@ -10,3 +10,6 @@ export interface KeyHolder {
   /** the profile of a child, see server/game/children.ts */
   child?: 1;
 }
+
+/** What /api/erase says: whose account it is, with the number of the life and the level of the lineage, or that it is gone. */
+export type EraseAnswer = { name: string; lives: number; level: number } | { done: 1 };

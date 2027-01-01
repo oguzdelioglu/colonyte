@@ -411,7 +411,7 @@ test('the chronicle adds short visits together, and forgets the oldest lines', (
   );
   const { id } = (game.families as any).find(ada.account).family;
   for (let n = 0; n < CHRONICLE.kept + 20; n++)
-    game.store.families.tell(id, { at: START / 1000 + n, k: 'kin', by: 'Ada', n, what: '' });
+    game.store.families.tell(id, ada.account, { at: START / 1000 + n, k: 'kin', by: 'Ada', n, what: '' });
   assert.equal(game.store.families.chronicle(id, 0, 999).length, CHRONICLE.kept);
 });
 

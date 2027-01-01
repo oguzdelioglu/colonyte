@@ -42,6 +42,19 @@ const ORDER: Record<AccountSort, string> = {
   points: 'points DESC,updated DESC',
 };
 
+/** Removes what a profile says about another player. Returns whether there was anything. */
+export function forgetPlayerIn({ meta }: Profile, key: string): boolean {
+  const { friends = [], legacies } = meta;
+  const others = friends.filter((friend) => friend.key !== key);
+  const cards = [legacies?.bee.card, legacies?.hornet.card].filter(
+    (card) => (card as { key?: string } | null | undefined)?.key === key,
+  );
+  if (others.length === friends.length && !cards.length) return false;
+  meta.friends = others;
+  for (const card of cards) Object.assign(card as object, { by: '', key: '' });
+  return true;
+}
+
 const readRow = (row: Record<string, unknown>, profile: Profile): AccountRow => ({
   id: String(row.id),
   profile,
@@ -83,6 +96,15 @@ export class Accounts {
     edit(profile);
     this.db.prepare('UPDATE players SET data=? WHERE id=?').run(JSON.stringify(profile), id);
     return true;
+  }
+
+  /**
+   * Takes a player who is deleted out of the lists of the others, and off the cards that wait to be read. `key`: see keyOf()
+   * in game/friends.ts.
+   */
+  forgetPlayer(key: string) {
+    const rows = this.db.prepare('SELECT id FROM players WHERE instr(data,?)>0').all(JSON.stringify(key));
+    for (const { id } of rows) this.change(String(id), (profile) => forgetPlayerIn(profile, key));
   }
 
   private profileOf(id: string): Profile {

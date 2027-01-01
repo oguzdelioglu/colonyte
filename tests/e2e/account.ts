@@ -1,6 +1,7 @@
 // One account in several browsers: a code for another device, a browser that has emptied its storage, and a life that has
 // ended while the player was away. Several accounts in one browser: a code brings another one, and a full list has no room
-// for it. Silent, opens no window.
+// for it. And the end of an account: deleted from the settings, by a child only with the help of a grown-up. Silent, opens
+// no window.
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import { MAX_PEOPLE } from '../../shared/people.ts';
@@ -33,6 +34,25 @@ async function play(page: Page, name: string, age: number) {
   await joinFromMenu(page, name);
   await sendDev(page, { set: { ...FIT, age }, cell: MIDDLE_CELL });
   await waitUntil(page, `${IS_ALIVE}&&game.self.age>=${age}`);
+}
+
+/** Opens the window that deletes the account, from the pause menu. */
+async function openErasing(page: Page) {
+  const pause = page.getByRole('button', { name: en.controls.pause, exact: true });
+  if (await pause.isVisible()) await pause.tap();
+  else await page.keyboard.press('Escape');
+  await page.locator('dialog.pause [data-tile=gear]').click();
+  await page.getByRole('tab', { name: en.settings.tabAccount }).click();
+  await page.getByRole('button', { name: en.account.erase, exact: true }).click();
+  await page.getByRole('heading', { name: en.account.eraseTitle }).waitFor();
+}
+
+/** The account of this page is gone, and the page is back at the start as if nobody had played there. */
+async function isErased(page: Page, name: string) {
+  await page.getByText(en.account.erased).waitFor();
+  await waitUntil(page, `menu.visible&&${NO_WINDOW}&&${isNamed('')}`);
+  assert.equal(await evaluate(page, 'session.token'), '');
+  assert.ok(!(await evaluate<string>(page, 'JSON.stringify(localStorage)')).includes(name), 'the name is still there');
 }
 
 async function openDevices(page: Page) {
@@ -136,6 +156,43 @@ await report.step('a full list has no room: the account of the code takes the pl
     `[...document.querySelectorAll('.devices .code')].some(({textContent})=>/^\\w{5}-\\w{5}$/.test(textContent))`,
   );
 });
+
+await Promise.all([
+  report.step('deleted from the settings: the page is back at the start, and other devices begin anew', async () => {
+    await phone.tap('.btn.go');
+    await waitUntil(phone, IS_ALIVE, READY_MS);
+    await openErasing(phone);
+    await phone.getByText(messagePattern(en.account.eraseWho, { name: 'Wanderer' })).waitFor();
+    await phone.getByRole('button', { name: en.account.eraseNow }).click();
+    await phone.getByRole('button', { name: en.account.eraseSure }).click();
+    await isErased(phone, 'Wanderer');
+    await openStart(computer);
+    await waitUntil(computer, isNamed('Wanderer'));
+    const key = await evaluate(computer, 'session.token');
+    await computer.click('.btn.go');
+    await waitUntil(computer, IS_ALIVE, READY_MS);
+    assert.notEqual(await evaluate(computer, 'session.token'), key);
+    assert.ok(await evaluate(computer, 'game.self.age<9'), 'the old life goes on');
+  }),
+
+  report.step('a child needs somebody who can multiply', async () => {
+    await openStart(mourner);
+    await mourner.click('.m-who');
+    await mourner.locator('.people-window .pz-tile', { hasText: en.people.newChildNote }).click();
+    await waitUntil(mourner, `${NO_WINDOW}&&document.querySelector('#name').value.length>1`);
+    const name = await mourner.inputValue('#name');
+    await mourner.click('.btn.go');
+    await waitUntil(mourner, `${IS_ALIVE}&&document.documentElement.classList.contains('child')`, READY_MS);
+    await mourner.click('.tour .link');
+    await openErasing(mourner);
+    assert.equal(await mourner.getByRole('button', { name: en.account.eraseNow }).count(), 0);
+    const numbers = (await mourner.locator('.ask-adult').textContent())!.match(/\d+/g)!;
+    await mourner.getByRole('button', { name: String(Number(numbers[0]) * Number(numbers[1])), exact: true }).click();
+    await mourner.getByRole('button', { name: en.account.eraseNow }).click();
+    await mourner.getByRole('button', { name: en.account.eraseSure }).click();
+    await isErased(mourner, name);
+  }),
+]);
 
 report.checkConsole(testGame.consoleErrors());
 await testGame.close();

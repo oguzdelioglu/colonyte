@@ -119,14 +119,10 @@ export class Keys {
    * the code is wrong or over.
    */
   redeem(typedCode: string, now = Date.now(), known: readonly string[] = []): string | null {
-    const code = typedCode.toUpperCase().replace(/[^0-9A-Z]/g, '');
-    if (code.length !== TRANSFER_LENGTH && code.length !== BACKUP_LENGTH) return null;
-    const found = this.db
-      .prepare('SELECT player,until FROM codes WHERE hash=? AND (until=0 OR until>?)')
-      .get(hashOf(code), now);
+    const found = this.findCode(typedCode, now);
     if (!found) return null;
-    if (found.until) this.db.prepare('DELETE FROM codes WHERE hash=?').run(hashOf(code));
-    const id = String(found.player);
+    const { hash, id, isLasting } = found;
+    if (!isLasting) this.db.prepare('DELETE FROM codes WHERE hash=?').run(hash);
     const own = known.find((token) => this.accountOf(token) === id);
     if (own) return own;
     const token = createKey();
@@ -134,7 +130,27 @@ export class Keys {
     return token;
   }
 
+  private findCode(typedCode: string, now: number): { hash: string; id: string; isLasting: boolean } | null {
+    const code = typedCode.toUpperCase().replace(/[^0-9A-Z]/g, '');
+    if (code.length !== TRANSFER_LENGTH && code.length !== BACKUP_LENGTH) return null;
+    const hash = hashOf(code);
+    const found = this.db
+      .prepare('SELECT player,until FROM codes WHERE hash=? AND (until=0 OR until>?)')
+      .get(hash, now);
+    return found ? { hash, id: String(found.player), isLasting: !found.until } : null;
+  }
+
+  /** The id of the account that a code would open, or ''. The code stays good. */
+  accountOfCode(typedCode: string, now = Date.now()): string {
+    return this.findCode(typedCode, now)?.id ?? '';
+  }
+
   // ---- order ----
+
+  /** Everything that opens this account. */
+  erase(id: string) {
+    for (const table of ['keys', 'codes']) this.db.prepare(`DELETE FROM ${table} WHERE player=?`).run(id);
+  }
 
   removeOldCodes(now = Date.now()) {
     this.db.prepare('DELETE FROM codes WHERE until>0 AND until<=?').run(now);

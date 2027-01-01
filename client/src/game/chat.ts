@@ -11,6 +11,8 @@ export class Chat {
   isRead = false;
   /** New lines; `isOld`: they are from the time before the player came. */
   onLines: (lines: ChatLine[], isOld: boolean) => void = () => {};
+  /** The server takes lines back, by their numbers. */
+  onGone: (numbers: ReadonlySet<number>) => void = () => {};
   /** `text`: the message that was not sent. */
   onRefused: (why: ChatRefusal, minutes: number, text: string) => void = () => {};
   private readonly net: Net;
@@ -19,6 +21,7 @@ export class Chat {
   constructor(net: Net) {
     this.net = net;
     net.listen('chat', ({ l, old }) => this.receive(l, !!old));
+    net.listen('chatgone', ({ l }) => this.withdraw(new Set(l)));
     net.listen('chatno', ({ why, n }) => {
       this.onRefused(why, n, this.lastText);
       this.lastText = '';
@@ -29,6 +32,11 @@ export class Chat {
     this.lines = (isOld ? lines : [...this.lines, ...lines]).slice(-MAX_CHAT_LINES);
     if (!isOld && !this.isRead) this.unread += lines.filter(({ m, me }) => m !== undefined && !me).length;
     this.onLines(lines, isOld);
+  }
+
+  private withdraw(numbers: ReadonlySet<number>) {
+    this.lines = this.lines.filter(({ n }) => !numbers.has(n));
+    this.onGone(numbers);
   }
 
   setRead(isRead: boolean) {

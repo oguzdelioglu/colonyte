@@ -2,6 +2,7 @@ import { JOBS } from '../../shared/constants.ts';
 import { POINTS_PER_XP } from '../../shared/ranking.ts';
 import type { Results } from '../../shared/records.ts';
 import type { Entity } from '../entity.ts';
+import { keyOf } from './friends.ts';
 
 const countOf = ({ stat }: Entity, name: string) => +(stat[name] ?? 0).toFixed(0);
 const ageOf = ({ age }: Entity) => +age.toFixed(1);
@@ -27,6 +28,8 @@ export function makeLifeCard(entity: Entity, killer: Entity | null, generation: 
     kind: entity.kind,
     cause: entity.cause || 'age',
     by: killer?.name ?? '',
+    // whose name it is, in case that player wants to be forgotten
+    ...(killer?.owner && { key: keyOf(killer) }),
     age: ageOf(entity),
     full: entity.age >= entity.lifeDays,
     pts: Math.round(entity.experience * POINTS_PER_XP),

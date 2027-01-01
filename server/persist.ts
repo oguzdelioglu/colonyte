@@ -14,6 +14,7 @@ import { ALBUM_SCHEMA, Album } from './album.ts';
 import { BONDS_SCHEMA, BondTable } from './bonds.ts';
 import type { RaceRecord } from './duty/race.ts';
 import type { SavedLife } from './entity.ts';
+import { ErasedAccounts } from './erased.ts';
 import { FAMILIES_SCHEMA, FamilyTable } from './families.ts';
 import type { StoredFriend } from './game/friends.ts';
 import { HALL_SCHEMA, Hall } from './hall.ts';
@@ -28,7 +29,8 @@ const DAY_MS = 86400000;
 const BACKUP_FILE = /^colonyte-\d{17}\.db$/;
 
 const SCHEMA =
-  'PRAGMA journal_mode=WAL;PRAGMA synchronous=NORMAL;CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY,code TEXT,updated INTEGER,data TEXT);CREATE INDEX IF NOT EXISTS pcode ON players(code);CREATE TABLE IF NOT EXISTS world(k TEXT PRIMARY KEY,v TEXT);';
+  // secure_delete: what is deleted does not stay behind in the free parts of the file
+  'PRAGMA journal_mode=WAL;PRAGMA synchronous=NORMAL;PRAGMA secure_delete=ON;CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY,code TEXT,updated INTEGER,data TEXT);CREATE INDEX IF NOT EXISTS pcode ON players(code);CREATE TABLE IF NOT EXISTS world(k TEXT PRIMARY KEY,v TEXT);';
 
 /**
  * Columns that came later, for the ranking and the admin page. They repeat what the profile says, so that the database can
@@ -138,9 +140,12 @@ export class Store {
   readonly bonds: BondTable;
   readonly families: FamilyTable;
   readonly hall: Hall;
+  private readonly erased: ErasedAccounts;
   private db: DatabaseSync;
   constructor(file: string) {
-    if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
+    const isInMemory = file === ':memory:';
+    if (!isInMemory) mkdirSync(dirname(file), { recursive: true });
+    this.erased = new ErasedAccounts(isInMemory ? '' : `${file}.erased`);
     this.db = new DatabaseSync(file);
     this.db.exec(
       SCHEMA + BANS + VISITS_SCHEMA + KEYS_SCHEMA + ALBUM_SCHEMA + BONDS_SCHEMA + FAMILIES_SCHEMA + HALL_SCHEMA,
@@ -216,6 +221,36 @@ export class Store {
         !profile.bee && profile.hornet ? Kind.hornet : Kind.bee,
         profile.meta.child ?? 0,
       );
+  }
+
+  /**
+   * Deletes an account and everything in the other tables that tells of its player. `key`: see keyOf() in game/friends.ts.
+   * A ban of the network stays in force, without the name.
+   */
+  erase(id: string, key = '') {
+    this.db.exec('BEGIN');
+    try {
+      this.db.prepare('DELETE FROM players WHERE id=?').run(id);
+      this.db.prepare(`DELETE FROM bans WHERE player=? AND network=''`).run(id);
+      this.db.prepare(`UPDATE bans SET player='',name='' WHERE player=?`).run(id);
+      for (const table of [this.keys, this.visits, this.album, this.bonds, this.families, this.hall]) table.erase(id);
+      if (key) {
+        this.accounts.forgetPlayer(key);
+        this.album.forgetKiller(key);
+      }
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+    this.erased.add(id);
+  }
+  /** Somebody has brought a backup back: whoever was deleted since then is deleted again. */
+  private eraseAgain() {
+    for (const id of this.erased.ids()) {
+      const profile = this.get(id);
+      if (profile) this.erase(id, profile.meta.key);
+    }
   }
 
   // ---- ranking ----
@@ -328,6 +363,7 @@ export class Store {
    * up. Whoever has finished a life or has points finds everything again, however long it takes.
    */
   prune(days = ACCOUNT_DAYS) {
+    this.eraseAgain();
     this.db
       .prepare(
         `DELETE FROM players WHERE updated<? AND COALESCE(points,0)<?

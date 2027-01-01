@@ -6,6 +6,7 @@ export const settings = {
   tabSound: 'Sound',
   tabPlayers: 'Two players',
   tabInterface: 'Interface',
+  tabAccount: 'Account',
   reset: 'Reset to default',
   distance: 'Camera distance',
   fieldOfView: 'Field of view',
