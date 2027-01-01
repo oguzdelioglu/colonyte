@@ -16,7 +16,7 @@ const testGame = await TestGame.start();
 async function open(name: string, screen: Screen) {
   const page = await testGame.openPage(screen);
   page.setDefaultTimeout(6000);
-  await page.goto(`${testGame.stage.url}/?auto=${name}&q=low`, { timeout: 30_000 });
+  await page.goto(`${testGame.stage.url}/?auto=${name}&q=low`);
   await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`, 30_000);
   await sendDev(page, { set: FIT });
   return page;

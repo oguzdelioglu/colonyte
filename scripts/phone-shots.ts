@@ -538,6 +538,18 @@ const SCREENS: Record<string, Screen> = {
     wait: 600,
     close: ({ evaluate }) => evaluate('hud.chat.close()'),
   },
+  // The window before the first message, for somebody who can only be asked for the month as well.
+  rules: {
+    part: 'game',
+    open: async ({ evaluate, page }) => {
+      await evaluate(`hud.chat.open();document.querySelector('.ch-write input').value='Hello!';hud.chat.send()`);
+      await page.waitForTimeout(300);
+      await evaluate(`(()=>{const year=document.querySelector('.rules-window .inp');
+        year.value=String(new Date().getFullYear()-14);year.dispatchEvent(new Event('input'))})()`);
+    },
+    wait: 500,
+    close: ({ leave }) => leave(),
+  },
   panel: {
     part: 'game',
     open: ({ evaluate }) => evaluate('hud.toggleBoard()'),

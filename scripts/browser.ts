@@ -18,6 +18,12 @@ const PRETEND_POINTER_LOCK = `(() => {
 })()`;
 
 /**
+ * A real gamepad of the person at this computer would play along in every test, and the game would make it rumble. A
+ * virtual one, see virtual-pad.ts, is set on the object itself and therefore comes first.
+ */
+const HIDE_REAL_PADS = `Navigator.prototype.getGamepads = () => [null, null, null, null];`;
+
+/**
  * Starts the browser. The sound is always off.
  * @param vsync keeps the game loop at the frame rate of the display, as for a player (for end-to-end tests)
  * @param extraArgs further command line arguments for Chrome
@@ -41,6 +47,7 @@ export async function launch(vsync = false, extraArgs: string[] = []): Promise<B
   browser.newContext = async (options) => {
     const context = await newContext(options);
     await context.addInitScript(PRETEND_POINTER_LOCK);
+    await context.addInitScript(HIDE_REAL_PADS);
     return context;
   };
   return browser;

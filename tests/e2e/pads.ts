@@ -40,7 +40,7 @@ async function openWithPad(screen: Screen, query: string, id: string, options = 
   const page = await testGame.openPage(screen, options);
   page.setDefaultTimeout(9000);
   await VirtualPad.install(page);
-  await page.goto(`${testGame.stage.url}/?q=low${query}`, { timeout: 30_000 });
+  await page.goto(`${testGame.stage.url}/?q=low${query}`);
   await waitUntil(page, PAGE_IS_READY, 30_000);
   return new PadPlayer(page, id);
 }

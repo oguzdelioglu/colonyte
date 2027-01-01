@@ -44,7 +44,7 @@ const testGame = await TestGame.start({ DB: database });
 const { url } = testGame.stage;
 
 async function enter(page: Page, name: string, query = '') {
-  await page.goto(`${url}/?auto=${name}&q=low${query}`, { timeout: 30_000 });
+  await page.goto(`${url}/?auto=${name}&q=low${query}`);
   await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`, 30_000);
   await sendDev(page, { set: FIT, taught: 1, duty: 'free', cell: MIDDLE_CELL });
   await waitUntil(page, inMode(Mode.walk));

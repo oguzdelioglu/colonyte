@@ -11,6 +11,9 @@ import { ENGLISH } from './texts.ts';
 const SUMMER = 1.35;
 const MORNING = 0.4;
 
+/** Several pages of a test load at once, on a computer that may have other work to do. */
+const LOADING_MS = 30_000;
+
 /** The page remembers that the player has seen the tour. An empty page has no storage. */
 const SKIP_TOUR = `try{localStorage.setItem('colonyte.tour','1')}catch{}`;
 
@@ -54,6 +57,8 @@ export async function openPage(browser: Browser, screen: Screen, options: PageOp
     bypassCSP: options.bypassCSP ?? false,
   });
   const page = await context.newPage();
+  // the limit that a test sets for its steps does not count for this
+  page.setDefaultNavigationTimeout(LOADING_MS);
   const errors = collectErrors(page);
   if (!options.hasTour) await page.addInitScript(SKIP_TOUR);
   if (options.initScript !== undefined) await page.addInitScript(options.initScript);
@@ -91,11 +96,11 @@ export class TestGame {
     this.browser = browser;
   }
 
-  /** Starts server and browser. `env`: settings of the server. */
-  static async start(env: Record<string, string> = {}) {
+  /** Starts server and browser. `env`: settings of the server, `browserArguments`: further ones for Chrome. */
+  static async start(env: Record<string, string> = {}, browserArguments: string[] = []) {
     const [gameStage, browser] = await Promise.all([
       stage({ TIME_OFFSET: String(offsetFor(SUMMER, MORNING)), ...env }),
-      launch(true),
+      launch(true, browserArguments),
     ]);
     return new TestGame(gameStage, browser);
   }

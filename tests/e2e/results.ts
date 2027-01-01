@@ -34,7 +34,7 @@ const testGame = await TestGame.start({ DB: join(directory, 'game.db') });
 const { url } = testGame.stage;
 
 async function enter(page: Page, name: string) {
-  await page.goto(`${url}/?auto=${name}&q=low`, { timeout: 30_000 });
+  await page.goto(`${url}/?auto=${name}&q=low`);
   await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`, 30_000);
 }
 async function open(name: string, screen: Screen, skill: number) {

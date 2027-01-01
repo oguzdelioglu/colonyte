@@ -63,7 +63,7 @@ function findServerProcess() {
   return Number(children.trim().split('\n')[0]);
 }
 
-await waitFor(() => supervisorOutput.includes(READY_WORD), 15_000, 'the server did not start');
+await waitFor(() => supervisorOutput.includes(READY_WORD), 30_000, 'the server did not start');
 const browser = await launch(true);
 const { page, errors } = await openPage(browser, { width: 640, height: 360 }, { bypassCSP: true });
 await page.goto(`http://127.0.0.1:${port}/?q=low`);

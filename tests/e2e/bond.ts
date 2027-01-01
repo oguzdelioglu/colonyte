@@ -26,7 +26,7 @@ const THERE = { x: 900, z: 100 };
 async function open(name: string, screen: Screen, query = '') {
   const page = await testGame.openPage(screen);
   page.setDefaultTimeout(6000);
-  await page.goto(`${testGame.stage.url}/?auto=${name}&q=low${query}`, { timeout: 30_000 });
+  await page.goto(`${testGame.stage.url}/?auto=${name}&q=low${query}`);
   await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`, 30_000);
   await sendDev(page, { set: FIT, taught: 1, duty: WORK });
   return page;
