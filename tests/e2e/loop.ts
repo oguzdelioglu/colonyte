@@ -67,6 +67,8 @@ const lookAtPrey = (page: Page) =>
 async function hunt(page: Page, task: string, hitsNeeded = 1) {
   const TIME_LIMIT_MS = 22_000;
   const FAR = 20;
+  /** The server drops messages of a page that sends too many, and the next task would be among them. */
+  const HEAL_INTERVAL_MS = 400;
   await sendDev(page, { duty: task, set: FIT });
   await waitUntil(page, `game.guide.duty&&${hasTaskWithPlace(task)}`, 12_000);
   await page.mouse.move(480, 270);
@@ -76,13 +78,17 @@ async function hunt(page: Page, task: string, hitsNeeded = 1) {
   await page.mouse.down();
   try {
     const start = Date.now();
+    let healedAt = 0;
     let last = '';
     while (Date.now() - start < TIME_LIMIT_MS) {
       const progress = await lookAtPrey(page);
       if (progress.task !== task || progress.hits >= hitsNeeded) return;
       const [x, y, z] = progress.target as [number, number, number];
       const isFar = progress.distance > FAR;
-      await sendDev(page, { set: UNHURT, ...(isFar ? { tp: [x, y + 6, z + 9] } : {}) });
+      if (isFar || Date.now() - healedAt > HEAL_INTERVAL_MS) {
+        healedAt = Date.now();
+        await sendDev(page, { set: UNHURT, ...(isFar ? { tp: [x, y + 6, z + 9] } : {}) });
+      }
       await page.waitForTimeout(isFar ? 350 : 100);
       last = `${progress.hits}/${hitsNeeded}, distance ${progress.distance.toFixed(1)}`;
     }
