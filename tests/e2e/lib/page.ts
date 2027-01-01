@@ -17,9 +17,14 @@ const POLLING_MS = 30;
 
 export const evaluate = <T>(page: View, expression: string) => page.evaluate(expression) as Promise<T>;
 
-/** Waits until an expression is true in the page. */
-export const waitUntil = (page: View, condition: string, timeout = PATIENCE_MS) =>
-  page.waitForFunction(condition, undefined, { timeout, polling: POLLING_MS });
+/** Waits until an expression is true in the page. A failure tells which one it was. */
+export async function waitUntil(page: View, condition: string, timeout = PATIENCE_MS) {
+  try {
+    await page.waitForFunction(condition, undefined, { timeout, polling: POLLING_MS });
+  } catch (cause) {
+    throw new Error(`${(cause as Error).message.split('\n')[0]} It waited for ${condition}`, { cause });
+  }
+}
 
 /** Gives something that need not happen a little time. Returns whether it has happened. */
 export const comesTrue = (page: View, condition: string, timeout: number) =>

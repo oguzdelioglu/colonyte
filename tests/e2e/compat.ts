@@ -4,6 +4,7 @@
 // Silent, opens no window. Needs the history of the repository.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import type { Page } from 'playwright-core';
 import type { Ring } from '../../client/src/game/guide.ts';
 import { NO_LESSON } from '../../client/src/i18n/index.ts';
@@ -31,16 +32,18 @@ declare const game: any;
 limitTime();
 const report = new Report();
 const directory = temporaryDirectory();
+const database = join(directory, 'game.db');
 const tomorrow = copyServer(directory, 'tomorrow', { PROTOCOL: PROTOCOL + 1, MIN_PROTOCOL });
 const nextYear = copyServer(directory, 'next-year', { PROTOCOL: PROTOCOL + 1, MIN_PROTOCOL: PROTOCOL + 1 });
 const [testGame, oldPages] = await Promise.all([
-  TestGame.start({ APP_ORIGINS: PAGE_ORIGIN, DB: join(directory, 'game.db') }),
+  TestGame.start({ APP_ORIGINS: PAGE_ORIGIN, DB: database }),
   serveOldPage(directory, OLDEST_APP),
 ]);
 
-const [veteran, app, website, { page: dreamer, errors: errorsOfDreamer }] = await Promise.all([
+const [veteran, app, website, newcomer, { page: dreamer, errors: errorsOfDreamer }] = await Promise.all([
   testGame.openPage(DESKTOP),
   testGame.openPage(DESKTOP, { initScript: insideApp({ store: 'ios', version: '1.0.0', server: SERVER_ORIGIN }) }),
+  testGame.openPage(DESKTOP),
   testGame.openPage(DESKTOP),
   openPage(testGame.browser, DESKTOP),
 ]);
@@ -63,6 +66,7 @@ await Promise.all([
   open(app, testGame.stage.url, 'Ada'),
   open(website, testGame.stage.url, 'Bora'),
   open(dreamer, testGame.stage.url, 'Mina'),
+  newcomer.goto(`${testGame.stage.url}/?q=low`),
 ]);
 
 // ---- the oldest page, today's server ----
@@ -356,13 +360,22 @@ const readBee = (page: Page) =>
     page,
     '({x:game.self.x,y:game.self.y,z:game.self.z,age:game.self.age,token:session.token})',
   );
+/** As the server has written it when it stopped. */
+function countAccounts(name: string) {
+  const db = new DatabaseSync(database, { readOnly: true });
+  try {
+    return db.prepare(`SELECT count(*) AS n FROM players WHERE json_extract(data,'$.name')=?`).get(name)?.n;
+  } finally {
+    db.close();
+  }
+}
 /** Another version of the server takes over. The players see that their connection breaks. */
 async function updateServer(release: string) {
   await testGame.stage.restart(300, undefined, { RELEASE: release });
 }
 
 async function goThroughUpdates() {
-  const story = report.story('a newer server', () => [app, website]);
+  const story = report.story('a newer server', () => [app, website, newcomer]);
   await story('an app plays on with the same bee, and the website loads itself again once', async () => {
     await Promise.all([leaveCell(app), leaveCell(website)]);
     const before = await readBee(app);
@@ -378,8 +391,16 @@ async function goThroughUpdates() {
     await website.waitForTimeout(2500);
     assert.equal(visitsToWebsite, 2, 'the page has to load itself again exactly once');
   });
-  await story('an app that is too old asks for the new version, and its button opens the store', async () => {
+  await story('somebody new on an old start screen gets in with one press', async () => {
+    await evaluate(newcomer, 'window.isFirstVisit=true');
+    await newcomer.fill('#name', 'Nil');
+    await newcomer.click('.btn.go');
+    // the page loads itself again, and goes on without the menu
+    await waitUntil(newcomer, `!window.isFirstVisit&&${shows('#veil', en.app.updated)}`);
     await updateServer(nextYear);
+    assert.equal(countAccounts('Nil'), 1);
+  });
+  await story('an app that is too old asks for the new version, and its button opens the store', async () => {
     const title = app.getByRole('heading', { name: en.app.updateTitle });
     await title.waitFor();
     await app.getByRole('button', { name: en.app.update }).click();

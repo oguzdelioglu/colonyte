@@ -268,24 +268,29 @@ export class Session {
   }
 
   private enter(welcome: Welcome) {
+    // first of all: somebody new needs this key also after the page has loaded itself again
+    this.keepAccount(welcome);
     if (!this.fits(welcome)) {
       this.becomeOutdated();
       return;
     }
-    this.token = welcome.token;
     this.inv = welcome.inv;
     this.kind = welcome.kind;
     this.lives = welcome.lives;
-    save('token', welcome.token);
-    noteChild(welcome.child === 1);
-    keepPerson();
-    void backUpKeys(keyHolders());
     this.friend = '';
     this.isArrival = false;
     this.inherited = null;
     this.playing = true;
     this.hasPlace = true;
     this.onWelcome(welcome);
+  }
+
+  private keepAccount({ token, child }: Welcome) {
+    this.token = token;
+    save('token', token);
+    noteChild(child === 1);
+    keepPerson();
+    void backUpKeys(keyHolders());
   }
 
   /** A code has brought another account. Returns false when somebody plays with it in the other half of the screen. */
