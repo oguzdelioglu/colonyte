@@ -57,6 +57,9 @@ export const DUTY_HINT: Record<string, number> = {
   groom: Hint.groom,
 };
 
+/** Less resin than this is not worth a way home, and leaves room for pollen. */
+export const RESIN_TRACE = 0.01;
+
 export const isFlowerWork = (hint: number) => hint === Hint.nectar || hint === Hint.pollen;
 
 /** Offers a kind of work on a target: a cell, a flower, a place or another bee. */

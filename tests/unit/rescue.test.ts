@@ -6,12 +6,14 @@ import type { Game } from '../../server/game.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Button, Kind } from '../../shared/constants.ts';
 import { FLOWERS, Surface } from '../../shared/world.ts';
-import { advance, combCell, createGame, MIDDLE_CELL, Player } from './helpers.ts';
+import { advance, combCell, createGame, Player } from './helpers.ts';
 
 const LESSONS_DONE = 3;
 const FULL_TURN = Math.PI * 2;
 /** Nearer than this a helper counts as beside the patient, in cm. */
 const BESIDE = 14;
+const MIDDLE_ROW = 40;
+const MIDDLE_COLUMN = 30;
 
 function addForager(game: Game) {
   const player = new Player(game).join({ kind: Kind.bee });
@@ -90,19 +92,32 @@ for (const [name, placeIn] of Object.entries(OUTSIDE_PLACES))
     assert.ok(turns < 4, `${turns.toFixed(1)} turns`);
   });
 
-test('bots on the same side of the comb save a wounded player there', () => {
-  const game = createGame({ bees: 6 });
-  const player = addForager(game);
-  game.stand(player.entity, game.world.cell(MIDDLE_CELL));
-  for (const [index, helper] of game.entities.filter(({ bot, isBee }) => bot && isBee).entries()) {
-    if (helper.kind !== Kind.bee) continue;
-    game.stand(helper, game.world.cell(combCell(2, 30 + index * 3, 24)));
-    Object.assign(helper, { energy: 90, hp: 100, heat: 37 });
-  }
-  const { turns } = waitForHelp(game, player);
-  assert.ok(player.entity.hp > 0, 'nobody helped');
-  assert.ok(turns < 4, `${turns.toFixed(1)} turns`);
-});
+// bots live on one face of the comb: the others have to fly around it
+const FACES: [string, number, number][] = [
+  ['on their side of the comb', 2, 2],
+  ['on the other side of the comb', 2, 3],
+  ['on another comb', 2, 4],
+  ['on the outermost side', 0, 3],
+];
+
+for (const [name, face, home] of FACES)
+  test(`bots save a wounded player ${name}`, () => {
+    for (const seed of [7, 8, 9]) {
+      const game = createGame({ bees: 6, seed });
+      const player = addForager(game);
+      game.stand(player.entity, game.world.cell(combCell(face, MIDDLE_ROW, MIDDLE_COLUMN)));
+      for (const [index, helper] of game.entities.filter(({ bot, isBee }) => bot && isBee).entries()) {
+        if (helper.kind !== Kind.bee) continue;
+        helper.bot!.side = home;
+        game.stand(helper, game.world.cell(combCell(home, 30 + index * 3, 24)));
+        Object.assign(helper, { energy: 90, hp: 100, heat: 37 });
+      }
+      const { seconds, turns } = waitForHelp(game, player);
+      assert.ok(player.entity.hp > 0, `seed ${seed}: nobody helped`);
+      assert.ok(seconds < 30, `seed ${seed}: ${seconds.toFixed(1)} s`);
+      assert.ok(turns < 4, `seed ${seed}: ${turns.toFixed(1)} turns`);
+    }
+  });
 
 test('a player on a flower is offered the rescue before the nectar', () => {
   const game = createGame({ bees: 0 });

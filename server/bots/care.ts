@@ -5,6 +5,7 @@ import { Surface } from '../../shared/world.ts';
 import { isSwimming } from '../acts/company.ts';
 import type { Entity } from '../entity.ts';
 import type { Brain } from './brain.ts';
+import { combFace } from './pilot.ts';
 
 /** Mouth to mouth two bees are this far apart, in cm. Closer than that the nurse steps back. */
 const TOO_CLOSE = 0.8;
@@ -81,6 +82,11 @@ export function giveFirstAid(brain: Brain, patient: Entity): boolean {
     swimToPatient(brain, patient, x, z);
     return true;
   }
+  const face = patient.inside > 0.5 ? combFace(place) : -1;
+  if (face >= 0 && face !== brain.face) {
+    brain.landOnComb(face, place.y, place.z);
+    return true;
+  }
   if (body.mode !== Mode.walk) {
     if (patient.inside > 0.5) return false;
     if (brain.leaveHive()) flyToPatient(brain, patient, distance);
@@ -91,9 +97,7 @@ export function giveFirstAid(brain: Brain, patient: Entity): boolean {
     feed(bee, x / distance, y / distance, z / distance, distance);
     return true;
   }
-  const isOnSameFace =
-    body.tag === Surface.comb && place.tag === Surface.comb && body.ref === place.ref && body.nx * place.nx > 0.5;
-  if (isOnSameFace || (patient.inside < 0.5 && distance < 7 && brain.stuckTime < 1.2)) {
+  if (face >= 0 || (patient.inside < 0.5 && distance < 7 && brain.stuckTime < 1.2)) {
     input.wx = x / distance;
     input.wy = y / distance;
     input.wz = z / distance;

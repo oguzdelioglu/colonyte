@@ -46,7 +46,7 @@ export interface Bird {
 }
 
 /** Counts how long insects fly too high, warns them and finally sends a bird. */
-export function watchHighFlyers(game: Game, birds: Bird[], highFlyers: Map<Entity, number>, dt: number) {
+export function watchHighFlyers(game: Game, birds: Bird[], highFlyers: WeakMap<Entity, number>, dt: number) {
   const { sky, world } = game;
   const { season } = sky.calendar;
   const areBirdsActive = sky.night < 0.4 && season > 0.25 && season < 2.75 && sky.rain < 0.4;

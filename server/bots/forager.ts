@@ -234,11 +234,7 @@ function dance(brain: Brain) {
 
 function rest(brain: Brain, isBadWeather: boolean) {
   const { game, entity: bee } = brain;
-  const { body } = bee;
-  if (body.tag !== Surface.comb || body.mode !== Mode.walk) {
-    brain.landOnComb(brain.side, game.world.hiveY + 8, HIVE.z + (bee.id % 9) - 4);
-    return;
-  }
+  if (!brain.settleOnComb(game.world.hiveY + 8, HIVE.z + (bee.id % 9) - 4)) return;
   sleepOrShiver(brain);
   if (brain.timer >= 0) return;
   brain.timer = game.rng.range(8, 20);

@@ -7,7 +7,7 @@ import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { offerCombWork, offerHoneyToRob } from './comb-choice.ts';
 import { isSwimming, offerPartnerWork, offerRescue, offerSocialWork } from './company.ts';
-import { type Choice, setHint } from './hints.ts';
+import { type Choice, RESIN_TRACE, setHint } from './hints.ts';
 
 /** A flower with less than this is empty. */
 const MIN_FLOWER_CONTENT = 0.03;
@@ -48,7 +48,7 @@ function offerBeeWork(game: Game, bee: Entity, previous: Choice) {
     offerCombWork(game, bee);
     return;
   }
-  if (canNarrowEntrance(game, bee)) {
+  if (canPutDownResin(game, bee)) {
     setHint(bee, Hint.propolis, 0);
     return;
   }
@@ -67,12 +67,12 @@ function offerFlower({ world, flora }: Game, bee: Entity) {
   const hasPollen = species.pollen && flora.pollen[flower]! > MIN_FLOWER_CONTENT;
   if (hasNectar && bee.nectar + bee.water < 1) setHint(bee, Hint.nectar, flower);
   // resin sticks to the baskets, so there is no room for pollen
-  else if (hasPollen && bee.pollen < 1 && bee.resin <= 0) setHint(bee, Hint.pollen, flower);
+  else if (hasPollen && bee.pollen < 1 && bee.resin <= RESIN_TRACE) setHint(bee, Hint.pollen, flower);
 }
 
-/** Resin becomes propolis at the entrance of the hive, until the entrance is as narrow as it gets. */
-function canNarrowEntrance({ colony, world }: Game, bee: Entity): boolean {
-  if (bee.resin <= 0.08 || colony.gate >= FULL_CROP) return false;
+/** Resin becomes propolis at the entrance of the hive. */
+function canPutDownResin({ world }: Game, bee: Entity): boolean {
+  if (bee.resin <= RESIN_TRACE) return false;
   const { x, y, z } = bee.body;
   const distanceToMouth = Math.hypot(x - HIVE.x, y - world.hiveY - HIVE.mouthY);
   return distanceToMouth < 13 && z > HIVE.z + 26 && z < HIVE.z + 90;

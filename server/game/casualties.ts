@@ -3,6 +3,7 @@ import { Act, Mode } from '../../shared/actions.ts';
 import { DOWN_BOT_S, DOWN_S, Kind } from '../../shared/constants.ts';
 import { compareWithRecords, raiseRecords } from '../../shared/records.ts';
 import { WILD } from '../../shared/wild.ts';
+import { Surface } from '../../shared/world.ts';
 import { loseHaul } from '../acts/haul.ts';
 import { endGrapple } from '../combat/grapple.ts';
 import { call } from '../duty.ts';
@@ -17,12 +18,17 @@ const CALL_DISTANCE = 500;
 /** Bots that come, from within this distance. Someone alone far away stays alone. */
 const MAX_HELPERS = 2;
 const HELPER_DISTANCE = 700;
+/** Around the comb to another side of it is as far as this, in cm. */
+const WAY_AROUND_COMB = 70;
 /** A dead body disappears after this time, in seconds. */
 const BODY_SECONDS = 22;
 /** The colony has no queen for this long after her death, in seconds. */
 const QUEENLESS_SECONDS = 480;
 /** Whoever hit an animal within this time before its death shares the reward, in seconds. */
 const HUNT_SHARE_SECONDS = 25;
+/** Experience for saving a bee. The same bee pays again only after this time, in seconds. */
+const RESCUE_XP = 14;
+const RESCUE_PAUSE_SECONDS = 300;
 /** Counter and experience for a robber bee. */
 const ROBBER_REWARD = { key: 'robber', xp: 8 } as const;
 
@@ -85,7 +91,7 @@ export function callForHelp(game: Game, wounded: Entity) {
 export function sendHelpers(game: Game, wounded: Entity) {
   const candidates = game.entities
     .filter((entity) => canHelp(entity, wounded))
-    .sort((a, b) => a.distanceSquaredTo(wounded.body) - b.distanceSquaredTo(wounded.body));
+    .sort((a, b) => wayTo(wounded, a) - wayTo(wounded, b));
   const alreadyComing = game.entities.filter((entity) => entity.bot?.patient === wounded).length;
   let coming = alreadyComing;
   for (const { bot } of candidates) {
@@ -102,8 +108,12 @@ function canHelp(entity: Entity, wounded: Entity): boolean {
   if (entity.holder || entity.cling || entity.hp <= 40 || entity.energy <= 25) return false;
   if (bot.role === 'idle' || bot.patient === wounded) return false;
   if (entity.distanceSquaredTo(wounded.body) >= HELPER_DISTANCE * HELPER_DISTANCE) return false;
-  // inside, only those on the same side of the same comb can get there
-  return wounded.inside < 0.5 || isOnSameSurface(entity, wounded);
+  return wounded.inside < 0.5 || wounded.body.tag === Surface.comb || isOnSameSurface(entity, wounded);
+}
+
+function wayTo(wounded: Entity, helper: Entity) {
+  const distance = Math.sqrt(helper.distanceSquaredTo(wounded.body));
+  return wounded.inside < 0.5 || isOnSameSurface(helper, wounded) ? distance : distance + WAY_AROUND_COMB;
 }
 
 const isOnSameSurface = ({ body: a }: Entity, { body: b }: Entity) =>
@@ -118,8 +128,11 @@ export function revive(game: Game, wounded: Entity, rescuer: Entity) {
   wounded.body.mode = Mode.walk;
   wounded.setAct(Act.none);
   wounded.lastHurt = game.time;
-  game.gain(rescuer, 'nurse', 14);
-  game.count(rescuer, 'rescue', 1);
+  if (game.time - wounded.savedAt > RESCUE_PAUSE_SECONDS) {
+    wounded.savedAt = game.time;
+    game.gain(rescuer, 'nurse', RESCUE_XP);
+    game.count(rescuer, 'rescue', 1);
+  }
   wounded.client?.event({ t: 'saved', by: rescuer.name });
   rescuer.client?.event({ t: 'rescued', by: wounded.name });
 }

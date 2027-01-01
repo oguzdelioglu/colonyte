@@ -1,8 +1,10 @@
-// The economy of the colony: with virtual workers only, it must neither collapse nor grow without limit in 10 game years.
-// LOG=1 [SEED=1] [YEARS=2] node tests/unit/colony.test.ts prints the course of the years instead.
+// The economy of the colony: it must neither collapse nor grow without limit in 10 game years with virtual workers only,
+// and the work of many players must not ruin it.
+// LOG=1 [SEED=1] [YEARS=2] [NURSES=0] node tests/unit/colony.test.ts prints the course of the years instead.
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { UNSUITABLE } from '../../server/colony/cells.ts';
 import { Colony } from '../../server/colony.ts';
 import { Sky } from '../../server/weather.ts';
 import { Cell } from '../../shared/comb.ts';
@@ -17,6 +19,10 @@ const LOG_EVERY_S = 1200;
 /** Levels of a full cell. */
 const CELL_LEVELS = 15;
 const inFullCells = (levels: number) => Math.round(levels / CELL_LEVELS);
+/** A busy player feeds a larva in this time, without a pause. */
+const SECONDS_PER_FEEDING = 3;
+/** Larvae up to this level can be fed. */
+const HUNGRY_LEVEL = 11;
 
 function logState(colony: Colony, sky: Sky) {
   console.log(
@@ -34,7 +40,18 @@ function logState(colony: Colony, sky: Sky) {
   );
 }
 
-function simulate(seed: number, years: number, log = false) {
+/** What players do who nurse all the time: the hungriest larvae get food, and well-fed brood becomes more bees. */
+function nurse(colony: Colony, feedings: number) {
+  for (let i = 0; i < feedings; i++) {
+    const cell = colony.pick(Cell.larva, 30, (larva) => {
+      const level = colony.level(larva);
+      return level <= HUNGRY_LEVEL ? -level : UNSUITABLE;
+    });
+    if (cell >= 0) colony.feed(cell);
+  }
+}
+
+function simulate(seed: number, years: number, { log = false, nurses = 0 } = {}) {
   const rng = new Rng(seed);
   const colony = new Colony(rng);
   const sky = new Sky(rng, START);
@@ -46,6 +63,7 @@ function simulate(seed: number, years: number, log = false) {
     sky.step(STEP_S, START + elapsed);
     colony.step(STEP_S, { season: sky.calendar.season, night: sky.night, rain: sky.rain, air: sky.temp });
     colony.dirtySet.clear();
+    if (nurses) nurse(colony, (nurses * STEP_S) / SECONDS_PER_FEEDING);
     if (elapsed % SAMPLE_EVERY_S !== 0) continue;
     populations.push(colony.pop);
     stores.push(colony.honey + colony.nectar);
@@ -62,7 +80,10 @@ function simulate(seed: number, years: number, log = false) {
 }
 
 if (process.env.LOG) {
-  const result = simulate(Number(process.env.SEED ?? 1), Number(process.env.YEARS ?? 2), true);
+  const result = simulate(Number(process.env.SEED ?? 1), Number(process.env.YEARS ?? 2), {
+    log: true,
+    nurses: Number(process.env.NURSES ?? 0),
+  });
   console.log(
     result.events,
     `population ${Math.round(result.minPopulation)} to ${Math.round(result.maxPopulation)}`,
@@ -91,6 +112,15 @@ if (process.env.LOG) {
       assert.ok(minPopulation > 500, `lowest population ${minPopulation}`);
       assert.ok(maxPopulation < 9000, `highest population ${maxPopulation}`);
       assert.ok(minHoney > 1500, `lowest honey ${minHoney}`);
+    });
+
+  for (const nurses of [6, 40])
+    test(`${nurses} players who do nothing but nurse do not starve the colony in three winters`, () => {
+      for (const seed of [1, 5]) {
+        const { events, minHoney } = simulate(seed, 3, { nurses });
+        assert.ok(!events.includes('collapse'), `seed ${seed}: the colony collapsed`);
+        assert.ok(minHoney > 8000, `seed ${seed}: lowest honey ${minHoney}`);
+      }
     });
 
   test('saving and loading gives the same state', () => {

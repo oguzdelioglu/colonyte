@@ -7,6 +7,9 @@ import type { Risk } from './types.ts';
 /** Name and goal of a duty. */
 export type Task = readonly [name: string, goal: number];
 
+/** So many kinds of flowers are to be tasted. */
+export const SPECIES_TO_TASTE = 3;
+
 /** The work of each job, sized to be done in one go: one crop, one basket, one stop of work. */
 export const JOB_TASKS: Record<Job, readonly Task[]> = {
   cleaner: [
@@ -36,7 +39,7 @@ export const JOB_TASKS: Record<Job, readonly Task[]> = {
     ['nectar', 24],
     ['pollen', 14],
     ['flowers', 5],
-    ['taste', 3],
+    ['taste', SPECIES_TO_TASTE],
     ['visit', 1],
     ['dance', 1],
     ['follow', 1],

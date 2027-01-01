@@ -27,6 +27,7 @@ import { emerge, type NursingBond, rememberNurse } from './game/birth.ts';
 import { die, fall, letGo, revive } from './game/casualties.ts';
 import { Chat } from './game/chat.ts';
 import { leave, save, saveAll } from './game/departure.ts';
+import { liveThrough } from './game/downtime.ts';
 import { EntityStep } from './game/entity-step.ts';
 import { Friends } from './game/friends.ts';
 import { rankedBeings } from './game/league.ts';
@@ -71,6 +72,8 @@ export interface GameOptions {
 interface SavedWorld {
   colony: Parameters<Colony['load']>[0];
   nest: Game['nest'];
+  /** Time of the calendar at which it was stored. */
+  at: number;
 }
 
 /** As long as nobody has changed them on the admin page. */
@@ -188,6 +191,7 @@ export class Game {
     try {
       this.colony.load(saved.colony);
       this.nest = saved.nest;
+      liveThrough(this.colony, saved.at, this.now());
     } catch (error) {
       console.error('the stored colony could not be read, a new one was founded', error);
       this.colony = new Colony(this.rng);
@@ -344,8 +348,10 @@ export class Game {
   gain(entity: Entity, job: Job, experience: number) {
     const levelBefore = entity.level(job);
     const gained = experience * entity.learning;
-    entity.xp[job] += gained;
     if (entity.owner) this.countPoints(entity, entity.owner.profile, job, gained);
+    // the skill of a dead bee is of no use, the points belong to the player
+    if (!entity.alive) return;
+    entity.xp[job] += gained;
     const level = entity.level(job);
     if (level <= levelBefore) return;
     entity.client?.event({ t: 'level', job, lv: level });

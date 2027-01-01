@@ -73,19 +73,20 @@ export function sunDir(day: number): [number, number, number] {
 /** Compass angle: north (-z) is 0, east (+x) is +90°. */
 export const bearing = (x: number, z: number) => Math.atan2(x, -z);
 
-/** Average temperature (°C) by season: [season, temperature]. */
+const YEAR_END_TEMPERATURE = 10;
+/** Average temperature (°C) by season: [season, temperature]. The year ends as warm as the next one begins. */
 const SEASON_TEMPERATURES: readonly (readonly [number, number])[] = [
-  [0, 13],
+  [0, YEAR_END_TEMPERATURE],
+  [0.15, 13],
   [0.6, 18],
   [1.4, 26],
   [2, 22],
   [2.7, 13],
   [3.05, 6],
   [3.5, 3],
-  [3.95, 6],
-  [4, 6],
+  [3.8, 6],
+  [4, YEAR_END_TEMPERATURE],
 ];
-const DEFAULT_TEMPERATURE = 13;
 
 function seasonTemperature(season: number): number {
   for (let i = 0; i < SEASON_TEMPERATURES.length - 1; i++) {
@@ -94,7 +95,7 @@ function seasonTemperature(season: number): number {
     if (season >= from && season <= to)
       return fromTemperature + ((toTemperature - fromTemperature) * (season - from)) / (to - from);
   }
-  return DEFAULT_TEMPERATURE;
+  return YEAR_END_TEMPERATURE;
 }
 
 /** Temperature outside (°C) from the season, the time of day, clouds and rain (both 0..1). */

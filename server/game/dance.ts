@@ -15,8 +15,30 @@ const FOLLOW_DISTANCE = 4.2;
 const MAX_BOT_FOLLOWERS = 3;
 /** The dance counts for a duty after this many circuits. */
 const COUNTED_CIRCUIT = 2;
+/** Experience for a circuit, for everybody who learns the place, and for learning it. */
+const CIRCUIT_XP = 1;
+const LISTENER_XP = 1.5;
+const LESSON_XP = 1;
+/** One place pays for this many circuits, and once for each listener. Another flight to the flowers makes it worth telling again. */
+const PAID_CIRCUITS = 3;
 /** Walking off ends the dance, but not in the first moment, in seconds. */
 const MIN_DANCE_SECONDS = 0.6;
+
+/** What a place has paid already: circuits, and the listeners by account or number. Gathering makes a new site. */
+interface Told {
+  circuits: number;
+  listeners: Set<string | number>;
+}
+const toldSites = new WeakMap<Site, Told>();
+
+function toldAbout(site: Site): Told {
+  let told = toldSites.get(site);
+  if (!told) {
+    told = { circuits: 0, listeners: new Set() };
+    toldSites.set(site, told);
+  }
+  return told;
+}
 
 /** During a dance the velocity of the body holds other values: vx the angle to the sun, vy the time, vz the length of a run. */
 export function startDance(game: Game, entity: Entity) {
@@ -66,8 +88,12 @@ export function continueDance(game: Game, entity: Entity) {
   const circuits = Math.floor(body.vy / circuitSeconds);
   if (circuits <= entity.circuits) return;
   entity.circuits = circuits;
+  const told = toldAbout(site);
+  const knewBefore = told.listeners.size;
   const followers = tellAudience(game, entity, site, circuits);
-  game.gain(entity, 'forager', 1 + followers * 1.5);
+  const pay = (told.circuits < PAID_CIRCUITS ? CIRCUIT_XP : 0) + (told.listeners.size - knewBefore) * LISTENER_XP;
+  told.circuits++;
+  if (pay) game.gain(entity, 'forager', pay);
   if (circuits === COUNTED_CIRCUIT) game.count(entity, 'dance', 1);
   if (followers) entity.client?.event({ t: 'followers', n: followers });
 }
@@ -82,6 +108,7 @@ function wantsToStop(entity: Entity): boolean {
 /** Tells the bees around about the site and returns how many listened. */
 function tellAudience(game: Game, dancer: Entity, site: Site, circuits: number): number {
   const { body } = dancer;
+  const { listeners } = toldAbout(site);
   let followers = 0;
   for (const other of game.near(body.x, body.y, body.z, AUDIENCE_DISTANCE)) {
     if (!canWatch(dancer, other)) continue;
@@ -96,11 +123,14 @@ function tellAudience(game: Game, dancer: Entity, site: Site, circuits: number):
         sp: site.sp,
         k: circuits,
       });
-      game.gain(other, 'forager', 1);
+      const account = other.owner?.id ?? other.id;
+      if (!listeners.has(account)) game.gain(other, 'forager', LESSON_XP);
+      listeners.add(account);
       game.count(other, 'follow', 1);
     } else if (other.bot?.role === 'forager' && followers < MAX_BOT_FOLLOWERS && !other.bot.tip) {
       other.bot.tip = { ...site };
       other.bot.visits = 0;
+      listeners.add(other.id);
       followers++;
     }
   }

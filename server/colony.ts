@@ -30,6 +30,8 @@ const START_TEMPERATURE = 34.5;
 const SCAN_SECONDS = 12;
 /** Food stores the foragers aim for: near this amount they bring less (cell levels). */
 const FOOD_GOAL = 66000;
+/** A larger colony needs more for the winter. Without this, good nurses would starve it (cell levels). */
+const FOOD_PER_BEE = 26;
 /** From this population on the colony can divide. */
 const SWARM_POPULATION = 5200;
 const COLLAPSE_POPULATION = 150;
@@ -212,7 +214,8 @@ export class Colony extends CombCells {
     const foraging =
       this.pop * 0.38 * daylight * (1 - 0.9 * v.rain) * smoothStep(8, 14, v.air) * valueInSeason(BLOOM, v.season);
     const cold = clamp((14 - v.air) / 16);
-    pending.nectar += foraging * 0.031 * clamp((FOOD_GOAL - food) / 24000, 0.12, 1.25) * dt;
+    const goal = Math.max(FOOD_GOAL, FOOD_PER_BEE * this.pop);
+    pending.nectar += foraging * 0.031 * clamp((goal - food) / 24000, 0.12, 1.25) * dt;
     pending.pollen += foraging * 0.0072 * dt * this.pollenDemand();
     pending.eat += this.pop * (0.0014 + 0.0054 * cold) * dt;
     pending.lay += this.layingRate(v.season, food) * dt;

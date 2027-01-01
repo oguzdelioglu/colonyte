@@ -15,13 +15,15 @@ const WEAK_HP = 50;
 const KILL_INJURED_SECONDS = 3;
 const KILL_SECONDS = 10;
 
-/** Progress of the struggle (1 = free): per key press, per second for bots, and the loss per second. */
+/** Progress of the struggle (1 = free): per key press, per jerk of a bot, and the loss per second. */
 const PRESS_AGAINST_JAWS = 0.085;
 const PRESS_AGAINST_WEB = 0.075;
 /** A hornet is stronger than a bee and tears the threads sooner. */
 const HORNET_STRENGTH = 1.6;
-const BOT_AGAINST_JAWS = 0.055;
-const BOT_AGAINST_WEB = 0.05;
+/** Bots jerk seldom but hard: few get free from jaws in time, more from a web. Jerks per second, and what one is worth. */
+const BOT_JERKS = 0.5;
+const BOT_JERK_AGAINST_JAWS = 0.2;
+const BOT_JERK_AGAINST_WEB = 0.25;
 const STRUGGLE_LOSS = 0.06;
 
 const isCatchable = (other: Entity) =>
@@ -159,9 +161,9 @@ function effortOfKeys(bee: Entity): number {
   return bee.isHornet ? PRESS_AGAINST_WEB * HORNET_STRENGTH : PRESS_AGAINST_WEB;
 }
 
-function effortOfBot(game: Game, bee: Entity, dt: number): number {
-  if (!bee.bot) return 0;
-  return dt * (bee.holder ? BOT_AGAINST_JAWS : BOT_AGAINST_WEB) * game.rng.range(0, 2);
+function effortOfBot(game: Game, { bot, holder }: Entity, dt: number): number {
+  if (!bot || !game.rng.chance(BOT_JERKS * dt)) return 0;
+  return holder ? BOT_JERK_AGAINST_JAWS : BOT_JERK_AGAINST_WEB;
 }
 
 function escapeFromHolder(game: Game, bee: Entity, holder: Entity) {

@@ -290,7 +290,8 @@ export class Combat {
 
   /** Every kind of damage goes through here. `cause` names it in the messages to the players. */
   hurt(victim: Entity, fullDamage: number, by: Entity | null, cause: string, notes: BlowNotes = {}) {
-    if (!victim.alive || victim.isUntouchable) return;
+    // whoever lies wounded has no health to lose: only the time counts
+    if (!victim.alive || victim.hp <= 0 || victim.isUntouchable) return;
     const damage = fullDamage * (victim.has('armor') ? 0.85 : 1) * (victim.surgeSeconds > 0 ? SURGE.damage : 1);
     const isWildAnimal = victim.kind > Kind.bird;
     if (by && (isWildAnimal || victim.isRival)) victim.hitters.set(by, this.game.time);

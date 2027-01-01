@@ -194,6 +194,8 @@ export class Entity {
   /** seconds left while wounded, or until the body disappears */
   downSeconds = 0;
   lastHurt = -99;
+  /** the last time that saving it was rewarded */
+  savedAt = -1e9;
   attackCooldown = 0;
   /** an attack on its way: seconds until it touches, and whom it was aimed at */
   strikeIn = 0;

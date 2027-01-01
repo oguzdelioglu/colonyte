@@ -202,7 +202,8 @@ function updateHeat(game: Game, entity: Entity, dt: number) {
   // the heat ball sets the temperature of the bees that form it
   if (entity.body.mode !== Mode.cling)
     entity.heat += (balance - entity.heat) * (1 - Math.exp(-dt / heatInertia(balance < entity.heat)));
-  if (activity.isShivering && activity.isInside && game.sky.temp < CLUSTER_WARMING_BELOW) warmCluster(game, entity, dt);
+  const isInCluster = entity.isBee && activity.isInside && game.sky.temp < CLUSTER_WARMING_BELOW;
+  if (activity.isShivering && isInCluster) warmCluster(game, entity, dt);
 }
 
 function warmCluster(game: Game, entity: Entity, dt: number) {

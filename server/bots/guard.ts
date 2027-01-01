@@ -36,11 +36,7 @@ export function guardEntrance(brain: Brain, isBadWeather: boolean) {
 /** Eats and sleeps on the comb. */
 function goOffDuty(brain: Brain) {
   const { game, entity: bee } = brain;
-  const { body } = bee;
-  if (body.mode !== Mode.walk || body.tag !== Surface.comb) {
-    brain.landOnComb(brain.side, game.world.hiveY - 2, HIVE.z + 12);
-    return;
-  }
+  if (!brain.settleOnComb(game.world.hiveY - 2, HIVE.z + 8)) return;
   if (bee.energy < 80) {
     brain.state = 'eat';
     brain.timer = 25;

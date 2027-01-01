@@ -22,7 +22,7 @@ export class Hazards {
   /** Pesticide in the garden: on, game times of the start and the end, day on which it was last decided. */
   spray = { on: false, warn: 0, until: 0, day: -1 };
   /** Time that insects have spent too high up (s); below 0 after an attack. */
-  private highFlyers = new Map<Entity, number>();
+  private highFlyers = new WeakMap<Entity, number>();
 
   constructor(game: Game) {
     this.game = game;

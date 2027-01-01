@@ -1,8 +1,8 @@
 // Life on the comb: eating, sleeping, and the work of nurses, builders and cleaners.
-import { Act, Hint, Mode } from '../../shared/actions.ts';
+import { Act, Hint } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
 import { Button } from '../../shared/constants.ts';
-import { HIVE, Surface } from '../../shared/world.ts';
+import { HIVE } from '../../shared/world.ts';
 import { UNSUITABLE } from '../colony/cells.ts';
 import type { Brain } from './brain.ts';
 import { workOnCells } from './cell-work.ts';
@@ -13,6 +13,8 @@ const HONEY_FOR_BUILDING = 12000;
 const HUNGRY_LARVA_LEVEL = 11;
 
 export function eatFromComb(brain: Brain) {
+  // hunger does not wait for the way to its own side
+  if (brain.face >= 0) brain.side = brain.face;
   if (!workOnCells(brain, Hint.eat, Cell.honey) && !workOnCells(brain, Hint.eat, Cell.nectar)) brain.wander();
 }
 
@@ -46,12 +48,7 @@ function joinWinterCluster(brain: Brain) {
 }
 
 export function workIndoors(brain: Brain, isWinter: boolean) {
-  const { game, entity: bee } = brain;
-  const { body } = bee;
-  if (body.mode !== Mode.walk || body.tag !== Surface.comb) {
-    brain.landOnComb(brain.side, game.world.hiveY + 10, HIVE.z);
-    return;
-  }
+  if (!brain.settleOnComb(brain.game.world.hiveY + 10, HIVE.z)) return;
   if (isWinter) {
     sleepOrShiver(brain);
     return;

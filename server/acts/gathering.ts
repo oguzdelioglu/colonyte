@@ -7,6 +7,7 @@ import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { lookForGold } from './golden-dew.ts';
 import { extendHaul } from './haul.ts';
+import { RESIN_TRACE } from './hints.ts';
 import type { WorkStep } from './work-step.ts';
 
 /** Less than this counts as nothing. */
@@ -59,13 +60,14 @@ export function gatherPollen(step: WorkStep) {
 
 /** Pollen clings to the hair and is combed into the baskets, which show the colour of the species that filled them. */
 function collectPollen(game: Game, entity: Entity, flowerId: number, seconds: number) {
-  if (entity.pollen >= 1 || entity.resin > 0) return;
+  if (entity.pollen >= 1 || entity.resin > RESIN_TRACE) return;
   const species = game.world.flowers[flowerId]!.species;
   const wanted = Math.min(0.6 * seconds * gatheringRate(entity), (1 - entity.pollen) * BASKET);
   const amount = game.flora.gather(flowerId, wanted);
   if (amount <= 0) return;
   visitFlower(game, entity, flowerId);
   if (entity.pollen < 0.06) entity.pollenSp = species;
+  entity.resin = 0;
   entity.pollen += amount / BASKET;
   entity.dust = Math.min(1, entity.dust + amount * 0.4);
   game.gain(entity, 'forager', amount * 1.2);

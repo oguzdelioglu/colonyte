@@ -26,8 +26,8 @@ interface CurrentEvent {
   until: number;
   zone: number;
   at: Place;
-  /** contribution of each player */
-  who: Map<Entity, number>;
+  /** contribution of each player, by account: a new life or a lost connection does not cost the reward */
+  who: Map<string, number>;
   /** honey levels stolen by the ants or the robbers */
   lost: number;
 }
@@ -150,9 +150,9 @@ export class Events {
     event.who.clear();
     let players = 0;
     for (const { entity } of this.game.clients) {
-      if (!entity?.isBee || !entity.alive || !hasFinishedLessons(entity)) continue;
+      if (!entity?.owner || !entity.isBee || !entity.alive || !hasFinishedLessons(entity)) continue;
       players++;
-      if (entity.inside > SAFE_INSIDE) event.who.set(entity, 1);
+      if (entity.inside > SAFE_INSIDE) event.who.set(entity.owner.id, 1);
       else if (distanceToHive(entity.body) > radius) this.batter(entity);
     }
     event.n = event.who.size;
@@ -281,9 +281,10 @@ export class Events {
    *  `target` is the zone for 'sip' and the kind of animal otherwise. */
   contribute(entity: Entity, deed: 'sip' | 'kill' | 'dodge' | 'hit', target: number, amount: number) {
     const event = this.current;
-    if (!event || !entity.isBee || entity.bot || !isContribution(event, deed, target)) return;
+    const { owner } = entity;
+    if (!event || !owner || !entity.isBee || entity.bot || !isContribution(event, deed, target)) return;
     event.n = Math.min(event.goal, event.n + amount);
-    event.who.set(entity, (event.who.get(entity) ?? 0) + amount);
+    event.who.set(owner.id, (event.who.get(owner.id) ?? 0) + amount);
     if (event.n >= event.goal - 1e-6) this.end(true);
   }
 
@@ -312,10 +313,11 @@ export class Events {
   }
   private finishFor(client: Client, event: CurrentEvent, isWon: boolean) {
     const player = client.entity;
-    if (!player?.isBee) return;
-    const isRewarded = isWon && (event.who.get(player) ?? 0) > 0;
-    if (isRewarded) {
-      this.game.gain(player, event.k === 'flow' || event.k === 'storm' ? 'forager' : 'guard', REWARD.xp);
+    if (!player?.owner || !player.isBee) return;
+    const isRewarded = isWon && (event.who.get(player.owner.id) ?? 0) > 0;
+    // whoever still reads the life card gets the points
+    if (isRewarded) this.game.gain(player, event.k === 'flow' || event.k === 'storm' ? 'forager' : 'guard', REWARD.xp);
+    if (isRewarded && player.alive) {
       player.energy = Math.min(100, player.energy + REWARD.energy);
       if (player.hp > 0) player.hp = Math.min(100, player.hp + REWARD.hp);
       player.stat.event = (player.stat.event ?? 0) + 1;

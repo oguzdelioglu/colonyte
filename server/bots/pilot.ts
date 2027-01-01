@@ -2,7 +2,8 @@
 // They only write the input of the bot, the movement simulation does the rest.
 import { Mode } from '../../shared/actions.ts';
 import { Button } from '../../shared/constants.ts';
-import { COMB_BOTTOM, HIVE, Hit, Surface } from '../../shared/world.ts';
+import { clamp } from '../../shared/rng.ts';
+import { COMB, COMB_BOTTOM, HIVE, Hit, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 
@@ -11,8 +12,11 @@ const AVOID_RADIUS = 9;
 /** Beyond this horizontal distance the bot keeps its height above the ground (cm). */
 const CRUISE_DISTANCE = 70;
 const CRUISE_HEIGHT = 48;
-/** How far from the centre of its landing place a bot may come down on the comb (cm). */
+/** How far from the centre of its landing place a bot may come down on the comb, and how far from its edges (cm). */
 const LANDING_SPREAD = 10;
+const EDGE_MARGIN = 3;
+/** Whoever comes down on another face than its own tries again so many times. */
+const MAX_DETOURS = 3;
 /** The flight into the face of the comb: longest duration and the time between two thoughts (s). */
 const COMB_DIVE_SECONDS = 2.2;
 const THINK_INTERVAL_SECONDS = 0.133;
@@ -24,6 +28,9 @@ const cellPosition: number[] = [];
 
 export const laneX = (side: number) => HIVE.x + COMB_LANES[side]!;
 
+/** The face of the comb (0..5) on which somebody is, or -1. */
+export const combFace = ({ tag, ref, nx }: Entity['body']) => (tag === Surface.comb ? ref * 2 + (nx > 0 ? 1 : 0) : -1);
+
 export class Pilot {
   game: Game;
   entity: Entity;
@@ -33,6 +40,8 @@ export class Pilot {
   private landingSpot: [number, number] | null = null;
   /** Time left of the flight into the face of the comb (s). */
   private combDive = 0;
+  /** How often it has come down on another face on its way. */
+  private detours = 0;
 
   constructor(game: Game, entity: Entity) {
     this.game = game;
@@ -116,12 +125,33 @@ export class Pilot {
     return this.entity.inside > 0.3 || (Math.abs(body.x - HIVE.x) < 6 && Math.abs(body.y - hiveY - HIVE.mouthY) < 6);
   }
 
+  /** The face of the comb on which the bee stands (0..5), or -1. */
+  get face(): number {
+    const { body } = this.entity;
+    return body.mode === Mode.walk ? combFace(body) : -1;
+  }
+
+  /**
+   * Brings the bee to its own face of the comb, near (centerY, centerZ). True once it stands there. One that cannot fly, or
+   * that comes down elsewhere again and again, makes itself at home where it is.
+   */
+  settleOnComb(centerY: number, centerZ: number): boolean {
+    const { face } = this;
+    if (face >= 0 && face !== this.side) {
+      this.detours++;
+      if (!this.entity.canFly || this.detours > MAX_DETOURS) this.side = face;
+    }
+    if (face !== this.side) {
+      this.landOnComb(this.side, centerY, centerZ);
+      return false;
+    }
+    this.detours = 0;
+    return true;
+  }
+
   /** Flies into the hive and lands on the given face of the comb, near (centerY, centerZ). True once it stands there. */
   landOnComb(side: number, centerY: number, centerZ: number): boolean {
-    this.landingSpot ??= [
-      centerY + this.game.rng.range(-LANDING_SPREAD, LANDING_SPREAD) * 0.8,
-      centerZ + this.game.rng.range(-LANDING_SPREAD, LANDING_SPREAD),
-    ];
+    this.landingSpot ??= this.chooseLandingSpot(centerY, centerZ);
     const [y, z] = this.landingSpot;
     const { body } = this.entity;
     const comb = side >> 1;
@@ -138,6 +168,8 @@ export class Pilot {
     if (this.combDive > 0) {
       this.combDive -= THINK_INTERVAL_SECONDS;
       this.flyIntoComb(outward);
+      // it has missed the comb: next time another place
+      if (this.combDive <= 0) this.landingSpot = null;
       return false;
     }
     const lane = laneX(side);
@@ -148,6 +180,17 @@ export class Pilot {
       this.combDive = COMB_DIVE_SECONDS;
     }
     return false;
+  }
+
+  private chooseLandingSpot(centerY: number, centerZ: number): [number, number] {
+    const { rng, world } = this.game;
+    const y = centerY + rng.range(-LANDING_SPREAD, LANDING_SPREAD) * 0.8;
+    const z = centerZ + rng.range(-LANDING_SPREAD, LANDING_SPREAD);
+    const reach = COMB.halfZ - EDGE_MARGIN;
+    return [
+      clamp(y, world.hiveY + COMB_BOTTOM + EDGE_MARGIN, world.hiveY + COMB.top - EDGE_MARGIN),
+      clamp(z, HIVE.z - reach, HIVE.z + reach),
+    ];
   }
 
   private flyIntoComb(outward: number) {

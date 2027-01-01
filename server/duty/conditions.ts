@@ -4,10 +4,11 @@ import { Cell } from '../../shared/comb.ts';
 import { Kind } from '../../shared/constants.ts';
 import { blooms } from '../../shared/wild.ts';
 import { Surface } from '../../shared/world.ts';
+import { RESIN_TRACE } from '../acts/hints.ts';
 import { type Entity, MIN_SITE_YIELD } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { FLOWER_FIELDS } from '../zones.ts';
-import { TARGET_ANIMAL } from './catalog.ts';
+import { SPECIES_TO_TASTE, TARGET_ANIMAL } from './catalog.ts';
 
 /** Below this temperature outside no flight is asked for, in °C. */
 const MIN_FLIGHT_TEMPERATURE = -2;
@@ -20,6 +21,8 @@ type Condition = (game: Game, entity: Entity) => boolean;
 
 /** A field is worth a duty when it has more open flowers than this. */
 const MIN_FIELD_BLOOMS = 25;
+/** The entrance of the hive takes more resin while it is not narrower than this. */
+const NARROW_ENTRANCE = 0.85;
 
 /** Fit for flying: not winter, dry, bright and warm enough. */
 export function outdoors(game: Game): boolean {
@@ -75,7 +78,7 @@ function canCarryTrash({ colony, sky }: Game, entity: Entity): boolean {
     sky.rain < 0.3 &&
     sky.calendar.season < 2.9 &&
     entity.pollen < 0.05 &&
-    entity.resin <= 0
+    entity.resin <= RESIN_TRACE
   );
 }
 
@@ -102,15 +105,15 @@ const CONDITIONS: Record<string, Condition> = {
   nectar: outdoors,
   pollen: outdoors,
   water: outdoors,
-  resin: outdoors,
+  resin: (game) => outdoors(game) && game.colony.gate < NARROW_ENTRANCE,
   orient: firstFlight,
   patrol: flyable,
   visit: flyable,
   flowers: outdoors,
-  taste: outdoors,
+  taste: (game) => outdoors(game) && game.world.open.filter(Boolean).length >= SPECIES_TO_TASTE,
   race: flyable,
   field: (game) => outdoors(game) && openFields(game).length > 0,
-  trip: (game, entity) => outdoors(game) && openFields(game).length > 0 && entity.resin <= 0,
+  trip: (game, entity) => outdoors(game) && openFields(game).length > 0 && entity.resin <= RESIN_TRACE,
   dew: (game, entity) => outdoors(game) && entity.nectar + entity.water < 0.45,
 
   // animals

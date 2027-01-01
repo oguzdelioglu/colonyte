@@ -3,7 +3,7 @@ import { Cell } from '../../shared/comb.ts';
 import { WORK } from '../../shared/rules.ts';
 import { send } from '../duty.ts';
 import { payHaul } from './haul.ts';
-import { BASKET_LV, CROP_LV } from './hints.ts';
+import { BASKET_LV, CROP_LV, RESIN_TRACE } from './hints.ts';
 import type { WorkStep } from './work-step.ts';
 
 const FULL_LEVEL = 15;
@@ -19,6 +19,8 @@ const LEVELS_HELD = 4;
 /** Jelly and energy that one portion of food gives. */
 const JELLY_PER_PORTION = 0.18;
 const ENERGY_PER_PORTION = 11;
+/** How much a full load of resin narrows the entrance of the hive (0..1). */
+const GATE_PER_RESIN = 0.16;
 
 export function cleanCell(step: WorkStep) {
   const { game, entity, target } = step;
@@ -179,17 +181,18 @@ export function coolHive(step: WorkStep) {
   }
 }
 
-/** Narrows the entrance of the hive against hornets. */
+/** Narrows the entrance of the hive against hornets. When it is as narrow as it gets, the resin earns nothing. */
 export function applyPropolis(step: WorkStep) {
   const { game, entity, dt } = step;
   const { colony } = game;
   const amount = Math.min(entity.resin, dt * 0.22);
+  const useful = Math.min(amount, (1 - colony.gate) / GATE_PER_RESIN);
   entity.resin -= amount;
-  colony.gate = Math.min(1, colony.gate + amount * 0.16);
-  game.gain(entity, 'guard', amount * 9);
+  colony.gate += useful * GATE_PER_RESIN;
+  game.gain(entity, 'guard', useful * 9);
   game.count(entity, 'resin', amount);
   entity.workProgress = colony.gate;
-  if (entity.resin <= 0.01) {
+  if (entity.resin <= RESIN_TRACE) {
     entity.resin = 0;
     step.reselect();
   }
