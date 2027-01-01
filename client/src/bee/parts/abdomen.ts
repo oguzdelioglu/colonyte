@@ -84,7 +84,7 @@ export function addAbdomen(B: Builder, plan: AbdomenPlan): { geo: Geo; skin: Ski
       colors.push(color.r, color.g, color.b);
     }
   }
-  const geo = new Geo(positions, uv, tubeIndex(along, around));
+  const geo = new Geo(positions, uv, tubeIndex(along, around), null, around + 1);
   geo.colors = new Float32Array(colors);
   const skin = (_: V3, i: number): Skin => ringSkin(Math.floor(i / (around + 1)) / along, edges);
   B.add(geo, plan.material, skin, origin, true);

@@ -27,6 +27,8 @@ export const chat: Messages['chat'] = {
   newsDeath: '{name} öldü: {cause}',
   newsTitle: '{name} yeni unvan aldı: {title}',
   newsLeader: 'Bal Ligi’nin lideri artık {name}',
+  newsChampion: 'Geçen haftanın birincisi {name}, tacı artık onda',
+  newsYear: 'Koloninin {n}. yılı bitti',
   newsEvent: '{title}: başladı',
   newsWon: '{title}: başarıldı!',
   newsLost: '{title}: başarılamadı',

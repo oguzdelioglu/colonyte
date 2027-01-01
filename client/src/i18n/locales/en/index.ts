@@ -17,6 +17,7 @@ import { pad, padPlaces } from './pad.ts';
 import { party } from './party.ts';
 import { pause } from './pause.ts';
 import { notices, play, tips } from './play.ts';
+import { results } from './results.ts';
 import { settings } from './settings.ts';
 import { actions, markers, status } from './status.ts';
 import { steps, tasks, work } from './tasks.ts';
@@ -34,6 +35,7 @@ export const en = {
   tiers,
   titles,
   deeds,
+  results,
   party,
   bond,
   family,

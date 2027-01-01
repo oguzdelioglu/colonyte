@@ -129,6 +129,7 @@ export const looks: Messages['looks'] = {
   shimmerNote: 'Kanatlarında',
   flower: 'Çiçek',
   flowerNote: 'Başında',
+  crowned: 'Bu hafta yerinde taç duruyor',
   trail: 'İz',
   trailNote: 'Uçarken arkanda',
   leaf: 'Yaprak',

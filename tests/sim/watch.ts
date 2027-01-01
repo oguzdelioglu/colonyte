@@ -73,7 +73,7 @@ function watch(seconds: number, season: number, day: number, seed: number) {
   console.log('work', Object.fromEntries(roundedWork));
   console.log('deaths', deaths);
   console.log('average tick', millisecondsPerTick.toFixed(3), 'ms');
-  console.log('far away', farAway.length, 'nest', game.nest, 'colony', game.colony.summary());
+  console.log('far away', farAway.length, 'nest', game.nest.save(), 'colony', game.colony.summary());
 }
 
 const [, , seconds = '300', season = '1.2', day = '0.35', seed = '1'] = process.argv;

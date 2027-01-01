@@ -24,6 +24,7 @@ import {
   packPosition,
   surfaceBasis,
 } from '../shared/protocol.ts';
+import { crownStyle } from '../shared/results.ts';
 import { clamp } from '../shared/rng.ts';
 import { SYNERGIES, SYNERGY, type SynergyName } from '../shared/synergy.ts';
 import { WILD } from '../shared/wild.ts';
@@ -276,6 +277,8 @@ export class Entity {
   // ---- company, see game/bond.ts ----
   /** step of the strongest bond with somebody of the party who is beside it now, and with one who is anywhere here */
   bondBeside = 0;
+  /** its player was the best one of last week (see game/weeks.ts) */
+  isChampion = false;
   bondAnywhere = 0;
 
   // ---- duties ----
@@ -469,8 +472,13 @@ export class Entity {
     );
   }
   /** Beside the other one of the strongest bond both look alike. */
-  get isTwin() {
+  private get isTwin() {
     return this.bondBeside >= BOND_GIFTS.twins.step;
+  }
+  /** What everybody sees. The crown of the best player of last week takes the place of a flower. */
+  private get shownStyle() {
+    const style = this.isTwin ? twinStyle(this.style) : this.style;
+    return this.isChampion ? crownStyle(style) : style;
   }
 
   /** Whether a button was pressed in this step. */
@@ -577,8 +585,7 @@ export class Entity {
       kin: this.kin,
       pts: owner ? lineagePoints(owner.profile) : 0,
       tree: this.tree,
-      style: this.style,
-      twin: this.isTwin ? 1 : 0,
+      style: this.shownStyle,
       days: this.lifeDays,
     };
     const summary = JSON.stringify(message);
@@ -660,7 +667,7 @@ export class Entity {
     );
     net.hp = Math.round(clamp(this.hp / this.maxHp) * 250);
     net.kin = this.kin;
-    net.style = this.isTwin ? twinStyle(this.style) : this.style;
+    net.style = this.shownStyle;
     net.flags =
       (this.bot ? EntFlag.bot : 0) |
       (this.alarm > 0 ? EntFlag.alarm : 0) |

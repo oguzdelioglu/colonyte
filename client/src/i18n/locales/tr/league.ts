@@ -27,7 +27,6 @@ export const league: Messages['league'] = {
   wayRisky: 'Tek bir riskli görev yeter',
   wayDeadly: 'Tek bir ölümcül görev yeter',
   wayTasks: 'Yaklaşık {n} görev daha',
-  wayHunt: 'Her av seni yaklaştırır',
   visit: 'Bu oyunda +{n}',
   visitPlaces: '{n} sıra yukarı',
   nextTitle: '{title} unvanına {n} puan',

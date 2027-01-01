@@ -199,7 +199,12 @@
 .festive .toasts {
   transform: translate(-50%, 196px);
 }
-/* The explanation of an enemy or of a stronger bond is longer, and a family has a large seal. */
-html:not(.compact) .festive:has(.f-enemy, .f-bond, .f-family) .toasts {
+/* The explanation of an enemy or of a stronger bond is longer, a family has a large seal, and a week or a year has figures. */
+html:not(.compact) .festive:has(.f-enemy, .f-bond, .f-family, .f-won, .f-over) .toasts {
   transform: translate(-50%, 258px);
+}
+@media (min-width: 1100px) {
+  .fest:is(.f-won, .f-over) .ft p {
+    max-width: none;
+  }
 }

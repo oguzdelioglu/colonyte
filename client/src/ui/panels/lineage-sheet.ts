@@ -204,8 +204,11 @@ export class LineageWindow {
       case 'album':
         return this.life ? this.createCard(this.life) : createAlbumPage(this.lives, (id) => this.openLife(id));
       case 'look':
-        return createLookPage(session.name, lineage, (place, choice) =>
-          this.ask('tap', () => session.manageLineage({ do: 'look', place, choice })),
+        return createLookPage(
+          session.name || (session.peek?.me?.name ?? ''),
+          lineage,
+          session.isCrowned,
+          (place, choice) => this.ask('tap', () => session.manageLineage({ do: 'look', place, choice })),
         );
     }
   }

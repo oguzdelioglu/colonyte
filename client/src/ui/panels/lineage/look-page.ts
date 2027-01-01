@@ -26,7 +26,12 @@ function createChoice(place: LookPlace, choice: number, current: number, level: 
   return createElement('button', 'kin-choice', attributes, createLookSample(place, choice), lock);
 }
 
-function createPlace(place: LookPlace, { look, level }: LineageView, choose: ChooseLook): HTMLElement {
+function createPlace(
+  place: LookPlace,
+  { look, level }: LineageView,
+  isCrowned: boolean,
+  choose: ChooseLook,
+): HTMLElement {
   const current = look[place] ?? 0;
   const { name, note } = PLACE_LOOKS[place];
   const choices = [0, ...LOOKS[place].map((_, index) => index + 1)];
@@ -39,7 +44,7 @@ function createPlace(place: LookPlace, { look, level }: LineageView, choose: Cho
       '',
       {},
       t(name),
-      createElement('small', '', {}, t(note)),
+      createElement('small', '', {}, t(place === 'flower' && isCrowned ? 'looks.crowned' : note)),
       createElement('b', '', {}, t(lookName(place, current))),
     ),
     createElement(
@@ -51,7 +56,13 @@ function createPlace(place: LookPlace, { look, level }: LineageView, choose: Cho
   );
 }
 
-export function createLookPage(name: string, lineage: LineageView, choose: ChooseLook): HTMLElement[] {
+/** `isCrowned`: the player wears the crown of the week, which hides the flower. */
+export function createLookPage(
+  name: string,
+  lineage: LineageView,
+  isCrowned: boolean,
+  choose: ChooseLook,
+): HTMLElement[] {
   const preview = createElement(
     'div',
     'kin-preview',
@@ -59,5 +70,5 @@ export function createLookPage(name: string, lineage: LineageView, choose: Choos
     createElement('b', '', {}, createKinMark(lineage.level, lineage.look.crest ?? 0), name),
     createElement('small', '', {}, t('looks.preview')),
   );
-  return [preview, ...LOOK_PLACES.map((place) => createPlace(place, lineage, choose))];
+  return [preview, ...LOOK_PLACES.map((place) => createPlace(place, lineage, isCrowned, choose))];
 }

@@ -1,13 +1,26 @@
 // The stage for announcements: task done, new task, urgent task, first meeting with an enemy, new level of mastery or of the
-// lineage, a stronger bond, news of the family, a goal of the week, and the next phase of a life. They are shown one after
-// another. A new task shrinks into the task card, so the eye learns where to look.
+// lineage, a stronger bond, news of the family, a goal of the week, the next phase of a life, and the end of a week or a
+// year. They are shown one after another. A new task shrinks into the task card, so the eye learns where to look.
 import type { WornSeal } from '../game/family.ts';
 import { createElement, HEXAGON_PATH, hexSvg, type IconName, svg } from './dom.ts';
 import { createSeal } from './family/seal.ts';
 import { calm } from './store.ts';
 
 export type FestKind =
-  'done' | 'duty' | 'urgent' | 'enemy' | 'level' | 'event' | 'kin' | 'bond' | 'family' | 'goal' | 'phase';
+  | 'done'
+  | 'duty'
+  | 'urgent'
+  | 'enemy'
+  | 'level'
+  | 'event'
+  | 'kin'
+  | 'bond'
+  | 'family'
+  | 'goal'
+  | 'phase'
+  /** a contest is over, with a prize or without one */
+  | 'won'
+  | 'over';
 export interface Announcement {
   kind: FestKind;
   /** Small line above the title. */
@@ -35,7 +48,7 @@ const FLIGHT_MS = 460;
 const FADE_MS = 360;
 const CHECK_MARK = '<path class="ck" pathLength="1" d="M15.500 31 23 38.500 37 22.500"/>';
 
-const CELEBRATIONS: ReadonlySet<FestKind> = new Set(['done', 'level', 'kin', 'bond', 'family', 'goal']);
+const CELEBRATIONS: ReadonlySet<FestKind> = new Set(['done', 'level', 'kin', 'bond', 'family', 'goal', 'won']);
 /** Danger comes first: these are shown while everything else waits. */
 const isPressing = ({ kind }: Announcement) => kind === 'urgent' || kind === 'enemy';
 const isCelebration = ({ kind, icon }: Announcement) => CELEBRATIONS.has(kind) || (kind === 'event' && icon === 'star');

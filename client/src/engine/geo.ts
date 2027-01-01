@@ -24,9 +24,18 @@ export class Geo {
   normalData: Float32Array;
   /** linear colours, rgb per vertex */
   colors: Float32Array;
+  /** Vertices per row of a closed surface, in which the last one lies on the first one; 0 for an open surface. */
+  private readonly rowLength: number;
 
   /** Without `n` the normals are calculated from the triangles. */
-  constructor(p: ArrayLike<number>, uv: ArrayLike<number> | null, ix: number[], n?: ArrayLike<number>) {
+  constructor(
+    p: ArrayLike<number>,
+    uv: ArrayLike<number> | null,
+    ix: number[],
+    n: ArrayLike<number> | null,
+    rowLength = 0,
+  ) {
+    this.rowLength = rowLength;
     this.positions = new Float32Array(p);
     this.uv = uv ? new Float32Array(uv) : new Float32Array((p.length / 3) * 2);
     this.indices = ix;
@@ -62,8 +71,23 @@ export class Geo {
       v.from(n, ib).add(c).to(n, ib);
       v.from(n, ic).add(c).to(n, ic);
     }
+    this.closeSeam(n);
     for (let i = 0; i < this.count; i++) v.from(n, i).normalize().to(n, i);
     return this;
+  }
+
+  /** Where the two edges of a closed surface meet, the triangles of both sides count. Otherwise one sees an edge there. */
+  private closeSeam(n: Float32Array) {
+    const { rowLength } = this;
+    if (!rowLength) return;
+    const sum = new V3();
+    const other = new V3();
+    for (let first = 0; first < this.count; first += rowLength) {
+      const last = first + rowLength - 1;
+      sum.from(n, first).add(other.from(n, last));
+      sum.to(n, first);
+      sum.to(n, last);
+    }
   }
 
   /** Applies a 3x3 matrix (column by column); normals are turned by its cofactors. */
@@ -203,7 +227,7 @@ export function sphere(radius: number, columns: number, rows: number) {
       if (row !== 0) ix.push(a, b, d);
       if (row !== rows - 1) ix.push(b, c, d);
     }
-  return new Geo(p, uv, ix, n);
+  return new Geo(p, uv, ix, n, rowLength);
 }
 
 /** Triangles of a tube of `rings` + 1 rings with `sides` + 1 vertices each. */
@@ -245,7 +269,7 @@ export function limb(points: V3[], radius: (t: number) => number, seg = 60, side
       uv.push(t * 0.6, (side / sides) * 0.3);
     }
   }
-  const tube = new Geo(p, uv, tubeIndex(seg, sides));
+  const tube = new Geo(p, uv, tubeIndex(seg, sides), null, sides + 1);
   // A vertex in the middle shows whether the triangles face outwards.
   const middleRing = Math.round(seg / 2);
   const probe = middleRing * (sides + 1);

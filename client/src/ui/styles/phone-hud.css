@@ -237,8 +237,8 @@
 .phone .ft small {
   display: none;
 }
-/* The title alone does not say whose bond it is. */
-.phone .fest.f-bond .ft small {
+/* The title alone does not say whose bond it is, or what is over. */
+.phone .fest:is(.f-bond, .f-won, .f-over) .ft small {
   display: block;
   font-size: max(var(--least), 12px);
 }

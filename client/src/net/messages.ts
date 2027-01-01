@@ -21,6 +21,7 @@ import type { KeyHolder } from '../../../shared/people.ts';
 import type { MeadowPlaces } from '../../../shared/places.ts';
 import type { Ranking } from '../../../shared/ranking.ts';
 import type { RecordLine } from '../../../shared/records.ts';
+import type { Outcome, YearOutcome } from '../../../shared/results.ts';
 
 /** State of the colony, and of the players in the meadow. */
 export interface Colony {
@@ -190,8 +191,6 @@ export interface SelfSummary {
   tree: Tree;
   /** What the player wears, see packStyle() in shared/lineage.ts. */
   style: number;
-  /** 1: the player looks like the friend beside it, see twinStyle() in shared/bond.ts. */
-  twin: number;
   /** Length of this life in days of a bee. */
   days: number;
 }
@@ -308,6 +307,8 @@ export interface ServerMessages {
   welcome: Welcome;
   peek: Peek;
   ranking: Ranking;
+  /** A week of the league or a year of the colony is over. missed: while the player was away. */
+  results: { week?: Outcome; year?: YearOutcome; missed?: 1 };
   /** Messages and news. old: from the time before the player came; they replace what the page has. */
   chat: { l: ChatLine[]; old?: 1 };
   /** The last message was not sent. n: minutes, for a player who is muted. */

@@ -7,6 +7,7 @@ import {
   type Neighbour,
   type Period,
   type RankedPlayer,
+  type Ranking,
   TIERS,
   tierIndex,
 } from '../../../../shared/ranking.ts';
@@ -14,13 +15,14 @@ import { amount, deedName, jobName, type MessageKey, t, tierName, titleName } fr
 import { createElement, HEXAGON_PATH, type IconName, icon } from '../dom.ts';
 import { createBadge, tierClass } from './badge.ts';
 
-/** What the league shows: the players of this week or of all time, or the families of this week. */
-export type BoardName = Period | 'families';
-export const BOARDS: readonly BoardName[] = ['week', 'all', 'families'];
+/** What the league shows: the players of this week or of all time, the families of this week, or who has won before. */
+export type BoardName = Period | 'families' | 'champions';
+export const BOARDS: readonly BoardName[] = ['week', 'all', 'families', 'champions'];
 const BOARD_NAMES: Record<BoardName, MessageKey> = {
   week: 'league.week',
   all: 'league.all',
   families: 'family.league',
+  champions: 'results.title',
 };
 /** Places on the podium. */
 export const PODIUM = 3;
@@ -81,9 +83,12 @@ export function createBoardTabs(
         role: 'radio',
         'aria-checked': String(board === current),
         'data-key': board,
+        title: t(BOARD_NAMES[board]),
         onclick: () => choose(board),
       },
-      t(BOARD_NAMES[board]),
+      // where there is no room for its name the last one has a crown
+      board === 'champions' ? icon('queen') : null,
+      createElement('span', '', {}, t(BOARD_NAMES[board])),
       extra(index),
     ),
   );
@@ -271,4 +276,10 @@ export function timeLeft(seconds: number): string {
   const hours = Math.floor((seconds % DAY_S) / HOUR_S);
   if (seconds >= DAY_S) return t('league.nextWeekDays', { d: Math.floor(seconds / DAY_S), h: hours });
   return t('league.nextWeekHours', { h: hours, m: Math.floor((seconds % HOUR_S) / 60) });
+}
+
+/** The line below the title of the league. */
+export function describeBoard({ left, all, champion }: Ranking, board: BoardName): string {
+  if (board === 'all') return t('league.players', { n: all.players });
+  return board === 'champions' && champion ? t('results.lastWeek') : timeLeft(left);
 }

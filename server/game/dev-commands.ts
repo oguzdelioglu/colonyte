@@ -13,6 +13,7 @@ import { force, nextDuty, offer } from '../duty.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { earn } from '../perks.ts';
+import { currentWeek } from '../ranking.ts';
 import { countGoal } from './goals.ts';
 import type { ClientMessage } from './messages.ts';
 import { provoke } from './newcomers.ts';
@@ -78,6 +79,8 @@ interface DevCommand {
   hive?: HiveChange;
   /** brings this much prey to the nest of the hornets */
   prey?: number;
+  /** ends the week of the league or the year of the colony now */
+  end?: unknown;
 }
 
 interface HiveChange {
@@ -136,6 +139,11 @@ export function runDevCommand(game: Game, entity: Entity, message: ClientMessage
   if (command.spray) startSpraying(game);
   if (command.hive) changeHive(game, entity, command.hive);
   for (let i = 0; i < Number(command.prey ?? 0); i++) game.nest.feed(entity);
+  if (command.end === 'year') game.year.end();
+  if (command.end === 'week') {
+    game.weeks.closed = currentWeek() - 1;
+    game.weeks.closeUntil(currentWeek());
+  }
 }
 
 function changeHive(game: Game, entity: Entity, { mood, growth, snow, worn, around, numb, orphaned }: HiveChange) {

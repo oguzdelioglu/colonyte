@@ -30,7 +30,7 @@ export const status = {
   hiveTemperature: 'Temperature',
   entranceSeal: 'Entrance seal',
   queenAlive: 'Queen alive',
-  queenCare: 'Care of the queen',
+  queenCare: 'Queen’s care',
   queensGrow: 'Young queens are growing up: {share}',
   swarmReady: 'The colony is ready to swarm',
   wornCells: {

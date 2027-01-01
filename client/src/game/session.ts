@@ -6,10 +6,12 @@ import {
   type LookPlace,
   packStyle,
   type Side,
+  styleOf,
 } from '../../../shared/lineage.ts';
 import type { KeyHolder } from '../../../shared/people.ts';
 import { PROTOCOL } from '../../../shared/protocol.ts';
 import type { Ranking } from '../../../shared/ranking.ts';
+import { CROWN_LOOK, crownStyle } from '../../../shared/results.ts';
 import { language } from '../i18n/index.ts';
 import { backUpKeys } from '../net/account-keys.ts';
 import type { AccountAnswer, AccountRequest, Card, Colony, Peek, RefusalReport, Welcome } from '../net/messages.ts';
@@ -199,7 +201,9 @@ export class Session {
     });
     net.listen('lineage', ({ points, level, trees, open, book, look, lives }) => {
       this.lineage = { points, level, trees, open, book, look, lives };
-      this.style = packStyle(look);
+      // the chosen look does not know of the crown
+      const style = packStyle(look);
+      this.style = this.isCrowned ? crownStyle(style) : style;
       for (const tell of this.lineageWatchers) tell(this.lineage);
     });
     net.listen('album', (album) => {
@@ -469,6 +473,11 @@ export class Session {
 
   giveUp() {
     this.net.send({ t: 'giveup' });
+  }
+
+  /** The player wears the crown of the week, in place of the chosen flower. */
+  get isCrowned() {
+    return styleOf(this.style, 'flower') === CROWN_LOOK;
   }
 
   /** The address of the start page, also when this page is one half of the screen. */

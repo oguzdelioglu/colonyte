@@ -133,6 +133,7 @@ export class Events {
     this.game.wild.sendGuestsAway();
     event.end(isWon);
     this.game.chat.tell(isWon ? 'won' : 'lost', event.k);
+    this.game.year.count(isWon ? 'won' : 'lost');
     for (const client of this.game.clients) this.finishFor(client, event, isWon);
   }
 

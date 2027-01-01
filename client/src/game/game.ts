@@ -1,7 +1,6 @@
 // The game on the client: brings network, prediction, camera and drawing together in every frame.
 
 import { Hint, Mode } from '../../../shared/actions.ts';
-import { twinStyle } from '../../../shared/bond.ts';
 import { Button, Kind, LIFE_DAYS, MOVE } from '../../../shared/constants.ts';
 import type { Tree } from '../../../shared/lineage.ts';
 import { type Body, wishFrom } from '../../../shared/move.ts';
@@ -236,12 +235,12 @@ export class GameClient {
       scene.combBytes = net.comb;
       scene.comb.dirty = true;
     };
-    net.listen('me', ({ perks, trait, picks, streak, next, kin, pts, tree, style, twin, days }) => {
+    net.listen('me', ({ perks, trait, picks, streak, next, kin, pts, tree, style, days }) => {
       this.perks = [...(perks ?? []), ...(trait ? [trait] : [])];
       this.picks = picks ?? 0;
       this.streak = streak ?? 0;
       this.nextAbility = next;
-      this.kin = { level: kin, points: pts, tree, style: twin ? twinStyle(style) : style };
+      this.kin = { level: kin, points: pts, tree, style };
       this.lifeDays = days;
     });
     net.listen('wx', (weather) => {

@@ -22,6 +22,7 @@ import type { FamilyHerald } from './family-news.ts';
 import type { Gauges } from './gauges.ts';
 import type { HaulChip } from './haul-chip.ts';
 import type { LineageNews } from './lineage-news.ts';
+import type { ResultNews } from './result-news.ts';
 import type { ServerMessages } from './server-messages.ts';
 import type { SprayWarning } from './spray-warning.ts';
 import { DANGER_SIGNAL, eventIcon, SIGNAL_LOOKS } from './symbols.ts';
@@ -39,6 +40,7 @@ export interface HudParts {
   gauges: Gauges;
   haulChip: HaulChip;
   lineageNews: LineageNews;
+  resultNews: ResultNews;
   sprayWarning: SprayWarning;
   taskCard: TaskCard;
   tips: Tips;
@@ -76,6 +78,7 @@ export function listenToServer(context: HudContext, parts: HudParts) {
   listenToParty(listen, context);
   listenToTogether(listen, context);
   listenToFamily(listen, context, parts);
+  listen('results', (results) => parts.resultNews.add(results));
   listenToDances(listen, context);
   listen('keepsafe', ({ h }) => {
     context.toasts.show(t('account.offerInGame', { n: h }), 'key', { tone: 'good', seconds: 14, key: 'keepsafe' });

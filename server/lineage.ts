@@ -19,6 +19,7 @@ import {
   type Tree,
 } from '../shared/lineage.ts';
 import { bookPoints } from '../shared/notebook.ts';
+import { crownStyle } from '../shared/results.ts';
 import type { Entity } from './entity.ts';
 import type { StoredGoals } from './game/goals.ts';
 import type { Profile } from './persist.ts';
@@ -52,6 +53,12 @@ export function lineagePoints(profile: Profile): number {
   return pointsOf(talliesOf(profile).all) + bookPoints(book) + won;
 }
 export const levelOf = (profile: Profile) => lineageLevel(lineagePoints(profile));
+
+/** What the page of somebody who is not in the game shows. */
+export function dressOf(profile: Profile, isChampion: boolean): number {
+  const style = packStyle(lineageOf(profile).look ?? {});
+  return isChampion ? crownStyle(style) : style;
+}
 
 /** The being gets what its account has: after joining, and whenever something has changed. */
 export function applyLineage(entity: Entity) {

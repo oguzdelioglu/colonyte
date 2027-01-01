@@ -39,6 +39,9 @@ export function talliesOf(profile: Profile): Tallies {
   return tallies;
 }
 
+/** The tallies as they are, even when their week is over. */
+export const storedTallies = (profile: Profile): Tallies => profile.meta.tally ?? talliesOf(profile);
+
 export function countExperience(profile: Profile, kind: number, job: Job, experience: number) {
   const { all, week } = talliesOf(profile);
   for (const tally of [all, week]) {

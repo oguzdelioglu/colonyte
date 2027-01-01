@@ -28,6 +28,7 @@ import type { ClientMessage } from './messages.ts';
 import { placeInNest, placeOnComb } from './placement.ts';
 import { countPlaces, roomForMore } from './places.ts';
 import { fillPopulation } from './population.ts';
+import { tellMissedResults } from './results.ts';
 import { depthAtHome } from './surroundings.ts';
 
 /** How long the place of a player is kept when the server restarts. */
@@ -69,6 +70,7 @@ export function join(game: Game, client: Client, message: ClientMessage) {
     entity = game.spawn(kind);
     entity.owner = { id, profile };
     applyLineage(entity);
+    game.weeks.crown(entity);
     enterWorld(game, entity, profile, company);
   }
   game.owned.set(id, entity);
@@ -86,6 +88,7 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   game.parties.welcome(entity, company);
   game.families.welcome(entity);
   game.chat.welcome(client, entity, isBack);
+  if (entity.owner) tellMissedResults(game, client, entity.owner);
 }
 
 // ---- accounts ----

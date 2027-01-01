@@ -139,6 +139,7 @@ export const looks = {
   shimmerNote: 'On your wings',
   flower: 'Flower',
   flowerNote: 'On your head',
+  crowned: 'The crown takes its place this week',
   trail: 'Trail',
   trailNote: 'Behind you in flight',
   leaf: 'Leaf',

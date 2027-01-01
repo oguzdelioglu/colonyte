@@ -12,6 +12,8 @@ const NEWS_ICONS: Record<NewsKind, IconName> = {
   death: 'skull',
   title: 'star',
   leader: 'queen',
+  champion: 'queen',
+  year: 'sun',
   event: 'flag',
   won: 'check',
   lost: 'alarm',
@@ -31,6 +33,10 @@ export function newsText({ what, name, note = '' }: ChatLine, isHornet = false):
       return t('chat.newsTitle', { name, title: titleName(Number(note)) });
     case 'leader':
       return t('chat.newsLeader', { name });
+    case 'champion':
+      return t('chat.newsChampion', { name: note });
+    case 'year':
+      return t('chat.newsYear', { n: note });
     case 'event':
       return t('chat.newsEvent', { title: event().title });
     case 'won':

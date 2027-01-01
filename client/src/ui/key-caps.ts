@@ -57,7 +57,8 @@ const CAPS = {
   // the boards of the league: with a gamepad the first button goes back, the last one goes on
   board1: { key: { code: 'Digit1' }, pad: 'l1' },
   board2: { key: { code: 'Digit2' }, pad: null },
-  board3: { key: { code: 'Digit3' }, pad: 'r1' },
+  board3: { key: { code: 'Digit3' }, pad: null },
+  board4: { key: { code: 'Digit4' }, pad: 'r1' },
   // ---- wounded ----
   help: { action: 'use', pad: 'west' },
   give: { action: 'give', pad: 'east', isHeld: true },

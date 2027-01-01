@@ -49,6 +49,12 @@ export function calendar(time: number): Calendar {
   };
 }
 
+/** How much of the year in the game is over, and how long it is, in seconds. */
+export const secondsOfYear = (time: number) => ({
+  passed: (((time - YEAR_START_S) % YEAR_S) + YEAR_S) % YEAR_S,
+  total: YEAR_S,
+});
+
 /** The part of the year in which the bees stay together in the cluster: from the first frost to the first warm days. */
 export const isWinter = (season: number) => season >= 2.95 || season < 0.05;
 

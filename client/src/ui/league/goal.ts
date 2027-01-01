@@ -14,14 +14,13 @@ export interface Goal {
   gap: number;
 }
 
-export function describeGoal(me: Standing | null): Goal {
-  if (!me?.points) {
-    return { title: t('league.invite'), text: t('league.inviteNote', { n: MIN_POINTS }), share: 0, gap: MIN_POINTS };
-  }
+/** `from`: so many points are needed for a place. */
+export function describeGoal(me: Standing | null, from = MIN_POINTS): Goal {
+  if (!me?.points) return { title: t('league.invite'), text: t('league.inviteNote', { n: from }), share: 0, gap: from };
   const { place, points, rival } = me;
   if (!place) {
-    const gap = MIN_POINTS - points;
-    return { title: t('league.notYet'), text: t('league.enter', { n: gap }), share: points / MIN_POINTS, gap };
+    const gap = from - points;
+    return { title: t('league.notYet'), text: t('league.enter', { n: gap }), share: points / from, gap };
   }
   const title = t('league.yourPlace', { place });
   if (!rival) return { title, text: t('league.alone'), share: 1, gap: 0 };
@@ -38,10 +37,8 @@ const MAX_TASKS = 15;
 const pointsFor = (risk: Risk) => REWARDS[risk].xp * POINTS_PER_XP;
 
 /** What the player can do to reach the goal, or '' when there is nothing to say. */
-export function describeWay(gap: number, duty: Pick<Duty, 'job' | 'risk'> | null, isHornet: boolean): string {
+export function describeWay(gap: number, duty: Pick<Duty, 'job' | 'risk'> | null): string {
   if (gap <= 0) return '';
-  // the hunt itself earns the points of a hornet, not its tasks
-  if (isHornet) return t('league.wayHunt');
   // lessons have no job and earn no points
   if (duty?.job && gap <= pointsFor(duty.risk ?? 1)) return t('league.wayCurrent');
   if (gap <= pointsFor(2)) return t('league.wayRisky');
@@ -51,8 +48,8 @@ export function describeWay(gap: number, duty: Pick<Duty, 'job' | 'risk'> | null
 }
 
 /** The goal on the start screen. */
-export function createGoal(me: Standing | null): HTMLElement {
-  const { title, text, share } = describeGoal(me);
+export function createGoal(me: Standing | null, from = MIN_POINTS): HTMLElement {
+  const { title, text, share } = describeGoal(me, from);
   const goal = createElement(
     'div',
     'lg-goal',

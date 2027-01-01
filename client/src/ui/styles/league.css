@@ -501,23 +501,23 @@
   padding-top: 11px;
   border-top: 1px solid var(--line);
 }
-.lg-goal b {
+.lg-goal > b {
   grid-area: 1 / 1;
   font-size: 14.5px;
   font-weight: 600;
 }
-.lg-goal .pts {
+.lg-goal > .pts {
   grid-area: 1 / 2;
   font-weight: 600;
   color: var(--pollen);
 }
-.lg-goal span:not(.pts) {
+.lg-goal > span:not(.pts) {
   grid-column: 1 / -1;
   font-size: 13px;
   color: var(--soft);
   text-wrap: pretty;
 }
-.lg-goal i {
+.lg-goal > i {
   grid-column: 1 / -1;
   height: 6px;
   margin-top: 7px;

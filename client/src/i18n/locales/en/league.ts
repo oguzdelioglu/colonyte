@@ -32,7 +32,6 @@ export const league = {
     one: 'About {n} more task',
     other: 'About {n} more tasks',
   },
-  wayHunt: 'Every catch brings you closer',
   visit: '+{n} this visit',
   visitPlaces: {
     one: '{n} place up',

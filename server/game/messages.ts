@@ -1,7 +1,6 @@
 // Requests of the players. Every value is checked, because a client may send anything.
 import type { Channel } from '../../shared/chat.ts';
 import { Kind, SIGNALS } from '../../shared/constants.ts';
-import { packStyle } from '../../shared/lineage.ts';
 import { startSurge } from '../acts/surge.ts';
 import type { Client } from '../client.ts';
 import { skip, take } from '../duty.ts';
@@ -9,7 +8,7 @@ import type { Entity, SavedLife } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { readToken } from '../keys.ts';
 import { choose, openCard } from '../legacy.ts';
-import { levelOf, lineageOf, lineagePoints } from '../lineage.ts';
+import { dressOf, levelOf, lineagePoints } from '../lineage.ts';
 import { pick } from '../perks.ts';
 import { manageAccount, redeemCode } from './account.ts';
 import { noteActivity } from './attendance.ts';
@@ -161,7 +160,7 @@ function sendOverview(game: Game, client: Client, token: unknown) {
       kin: levelOf(profile),
       pts: lineagePoints(profile),
       free: { bee: waitingPoints(profile, Kind.bee), hornet: waitingPoints(profile, Kind.hornet) },
-      style: packStyle(lineageOf(profile).look ?? {}),
+      style: dressOf(profile, game.weeks.isChampion(id)),
       family: game.families.summaryFor(id),
     },
     places: countPlaces(game),

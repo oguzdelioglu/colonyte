@@ -14,7 +14,10 @@ layout(location = 2) in vec2 aUv;
 layout(location = 3) in vec3 aCol;
 layout(location = 4) in uvec4 aSkin;
 layout(location = 7) in int iRow;
-out vec3 vP, vN, vC, vL;
+out vec3 vP, vN, vL;
+// At the edge of a triangle the middle of a pixel can lie outside of it. The colours change so fast between two vertices
+// that one continued beyond them would become negative: a pixel in a shrill colour.
+centroid out vec3 vC;
 out vec2 vU;
 flat out int vM;
 flat out int vRow;
@@ -66,7 +69,8 @@ uniform sampler2D uEnv, uEnvHive;
 uniform int uDouble, uPollenMat;
 // rgb: mean colour of the fur, a: how much it is painted on bees that are far away
 uniform vec4 uFur;
-in vec3 vP, vN, vC, vL;
+in vec3 vP, vN, vL;
+centroid in vec3 vC;
 in vec2 vU;
 flat in int vM;
 flat in int vRow;
@@ -114,9 +118,17 @@ void main() {
   float coat = M.y;
   float coatR = M.z;
   bool isFlower = vM == FLOWER_MATERIAL;
+  float gold = 0.;
   if (isFlower) {
     albedo = flowerColor(vL, vU);
     coat = HEART[int(vL.x + .5)].w * (vL.y < .25 ? 1. : .2);
+    if (int(vL.x + .5) == CROWN) {
+      // gold, with pearls and rubies that shine, and velvet, which does not
+      gold = crownGold(vL, vU);
+      bool isVelvet = vL.y > .25;
+      coat = isVelvet ? 0. : 1. - gold;
+      rough = isVelvet ? 1. : mix(.3, .22, gold);
+    }
   }
 #ifndef GOLDEN
   // ---- state of the bee: load, fur, age, dust, wounds, wetness ----
@@ -203,7 +215,7 @@ void main() {
 #endif
     diffuse += e * albedo / PI;
     // petals are thin: the light shines through them
-    if (isFlower) diffuse += .45 * sat(-dot(N, L)) * c * albedo / PI;
+    if (isFlower) diffuse += .45 * (1. - gold) * sat(-dot(N, L)) * c * albedo / PI;
     specular += e * ggx(L, V, N, r);
     if (coat > 0.) clearcoat += sat(dot(N0, L)) * c * ggx(L, V, N0, coatRough);
   }
@@ -217,6 +229,23 @@ void main() {
   specular += refl(V, N, r) * singleScatter + multiScatter * irradiance;
   diffuse += albedo * (1. - (singleScatter + multiScatter)) * irradiance;
   vec3 c = diffuse + specular;
+  // gold reflects everything in its own colour: the green of the meadow would make brass of it
+  if (gold > 0.) {
+    const vec3 BRIGHTNESS = vec3(.3, .59, .11);
+    float light = dot(irradiance, BRIGHTNESS);
+    // how bright the mirror image is beside the mean light: the contrast makes the metal
+    float mirror = min(dot(refl(V, N, r), BRIGHTNESS) / max(light, .001), 3.);
+    vec3 metal = light * ((albedo * f.x + f.y * .5) * mirror * (.5 + mirror) + albedo * .4);
+#ifndef GOLDEN
+    // in the hive the light comes from everywhere, and the gold would glow
+    if (vIn > .5) metal *= .45;
+#endif
+    for (int i = 0; i < 2; i++) {
+      vec3 L = i == 0 ? uSunDir.xyz : uRimDir.xyz;
+      metal += sat(dot(N, L)) * (i == 0 ? uSunCol.rgb * g : uRimCol.rgb) * albedo * ggx(L, V, N, r) * 20.;
+    }
+    c = mix(c, metal, gold);
+  }
   // clearcoat over everything
   if (coat > 0.) {
     vec2 k = dfg(N0, V, coatRough);

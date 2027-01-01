@@ -171,7 +171,7 @@ test('the fifth step: both look alike while they are together', () => {
   }
   assert.equal(styleOf(ada.entity.net.style, 'crest'), 1, 'the emblem stays');
   assert.equal(styleOf(ada.entity.net.style, 'flower'), 1);
-  assert.equal(ada.lastMessage('me').twin, 1);
+  assert.equal(styleOf(ada.lastMessage('me').style, 'shimmer'), TWIN_LOOK, 'the own bee as well');
   playFor(pair, 3, TOGETHER + 200);
   assert.equal(ada.entity.net.style, packStyle({ crest: 1, flower: 1 }));
   for (const place of LOOK_PLACES) assert.ok(LOOKS[place].length < TWIN_LOOK, `${place}: nobody can choose it`);

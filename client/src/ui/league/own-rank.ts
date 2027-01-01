@@ -27,7 +27,6 @@ export interface OwnRank {
   gains: Gains;
   /** The current task, for the hint how to go on. */
   duty: Pick<Duty, 'job' | 'risk'> | null;
-  isHornet: boolean;
 }
 
 /** The tier, or the place below all tiers. The number itself stands in the cell. */
@@ -43,9 +42,9 @@ function describeNextTier(place: number): string {
   return next ? t('league.toTier', { n: place - lastPlaceOf(index - 1), tier: tierName(next.key) }) : '';
 }
 
-export function createOwnRank({ name, me, total, gains, duty, isHornet }: OwnRank): HTMLElement {
+export function createOwnRank({ name, me, total, gains, duty }: OwnRank): HTMLElement {
   const goal = describeGoal(me);
-  const way = describeWay(goal.gap, duty, isHornet);
+  const way = describeWay(goal.gap, duty);
   return createElement(
     'section',
     `own ${tierClass(me?.place ?? BOARD_SIZE + 1)}`,

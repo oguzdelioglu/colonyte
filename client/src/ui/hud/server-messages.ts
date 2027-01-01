@@ -2,6 +2,7 @@ import type { AwayNews, FamilyNews } from '../../../../shared/family.ts';
 import type { GoalKind } from '../../../../shared/goals.ts';
 import type { JointNews, JointTask } from '../../../../shared/joint.ts';
 import type { PartyNews } from '../../../../shared/party.ts';
+import type { Outcome, YearOutcome } from '../../../../shared/results.ts';
 import type { Duty } from '../../game/guide.ts';
 import type { Colony } from '../../game/session.ts';
 import type { MeadowEvent } from '../../net/messages.ts';
@@ -54,6 +55,8 @@ export interface ServerMessages {
   note: { k: string; pts: number };
   /** A goal of the week is reached, and `left` more wait. family: it was the goal of this family. */
   goal: { k: GoalKind; n: number; pts: number; left: number; family?: string };
+  /** A week of the league or a year of the colony is over. missed: while the player was away. */
+  results: { week?: Outcome; year?: YearOutcome; missed?: 1 };
 
   // ---- family ----
   familynews: { k: FamilyNews; by: string };

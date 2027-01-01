@@ -46,7 +46,9 @@ import { fillPopulation, spawnBot } from './game/population.ts';
 import { Robbers } from './game/robbers.ts';
 import { describeSelf } from './game/self-state.ts';
 import { isUnderTree, temperatureAtHome } from './game/surroundings.ts';
+import { Weeks } from './game/weeks.ts';
 import { Winter } from './game/winter.ts';
+import { Year } from './game/year.ts';
 import type { Guard } from './guard.ts';
 import { Hazards } from './hazards.ts';
 import { Joints } from './joint.ts';
@@ -152,6 +154,8 @@ export class Game {
   joints: Joints;
   families: Families;
   chat: Chat;
+  weeks: Weeks;
+  year: Year;
   /** Limits for each address. Null in simulations and unit tests. */
   guard: Guard | null;
   nest: Nest;
@@ -196,6 +200,8 @@ export class Game {
     this.joints = new Joints(this);
     this.families = new Families(this);
     this.chat = new Chat(this);
+    this.weeks = new Weeks(this);
+    this.year = new Year(this);
     this.guard = options.guard ?? null;
     this.entityStep = new EntityStep(this);
     this.loadWorld();
@@ -220,7 +226,10 @@ export class Game {
   private onColonyEvent(event: string) {
     this.broadcast({ t: 'colony', e: event });
     this.chat.tell('colony', event);
-    if (event === 'newqueen') thankHeirNurses(this);
+    if (event === 'newqueen') {
+      thankHeirNurses(this);
+      this.year.count('queens');
+    } else if (event === 'swarm') this.year.count('swarms');
     const isQueenGone = event === 'collapse' || event === 'swarm';
     if (isQueenGone) for (const entity of [...this.entities]) if (entity.kind === Kind.queen) this.remove(entity);
     fillPopulation(this, true);
@@ -382,6 +391,7 @@ export class Game {
     const before = titleFor(pointsOf(talliesOf(profile).all));
     countExperience(profile, entity.kind, job, gained);
     this.families.earn(entity, gained * POINTS_PER_XP);
+    this.year.earn(entity, gained * POINTS_PER_XP);
     const title = titleFor(pointsOf(talliesOf(profile).all));
     if (title > before) this.chat.tellTitle(entity, title);
   }
@@ -417,6 +427,7 @@ export class Game {
   step() {
     this.tick++;
     this.time += DT;
+    this.weeks.step();
     const { sky, tick } = this;
     sky.step(DT, this.now());
     if (tick % EVERY_SECOND === SEASON_OFFSET) this.world.setSeason(sky.calendar.season);
@@ -489,6 +500,7 @@ export class Game {
     this.bonds.step();
     this.joints.step();
     this.families.step();
+    this.year.step();
     this.chat.step();
     for (const client of this.clients) {
       const { entity } = client;

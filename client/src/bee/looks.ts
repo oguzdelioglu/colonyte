@@ -1,6 +1,7 @@
 // Everything that a player can wear: the colours, and the shapes of the flowers. The shaders paint with them, the
 // window of the lineage shows them as samples.
 import { LOOKS, type LookPlace } from '../../../shared/lineage.ts';
+import { CROWN_LOOK } from '../../../shared/results.ts';
 
 type Rgb = readonly [number, number, number];
 
@@ -11,7 +12,10 @@ interface LookColor {
   second: string;
 }
 
-/** In the order of `LOOKS`, then that of the twins (see `TWIN_LOOK`). The emblems have no colour of their own. */
+/**
+ * In the order of `LOOKS`, then that of the twins (see `TWIN_LOOK`), and the crown after the flowers (see `CROWN_LOOK`).
+ * The emblems have no colour of their own.
+ */
 const COLORS: Record<LookPlace, readonly LookColor[]> = {
   crest: LOOKS.crest.map(() => ({ main: '#ffd76a', second: '#f5b335' })),
   shimmer: [
@@ -28,6 +32,7 @@ const COLORS: Record<LookPlace, readonly LookColor[]> = {
     { main: '#4a78ff', second: '#2a2f86' },
     { main: '#ffd91f', second: '#d98f0c' },
     { main: '#f2fff0', second: '#8fc95e' },
+    { main: '#ffae2b', second: '#a3102e' },
   ],
   trail: [
     { main: '#ffbf33', second: '#ffe59a' },
@@ -76,7 +81,12 @@ export interface FlowerShape {
   gloss: number;
 }
 
-/** In the order of `LOOKS.flower`. */
+/** The crown has so many points, with a pearl on each. */
+export const CROWN_POINTS = 6;
+/** Its number in the shaders, where the flowers are counted from 0. */
+export const CROWN = CROWN_LOOK - 1;
+
+/** In the order of `LOOKS.flower`, then the crown. */
 export const FLOWER_SHAPES: readonly FlowerShape[] = [
   // daisy
   {
@@ -152,6 +162,21 @@ export const FLOWER_SHAPES: readonly FlowerShape[] = [
     dome: 0.16,
     mark: -0.3,
     gloss: 0.2,
+  },
+  // the crown has a shape of its own in the shader, of which only the number of its parts is told here
+  {
+    petals: 2 * CROWN_POINTS,
+    length: 1,
+    width: 1,
+    belly: 1,
+    tip: 1,
+    rise: 0,
+    droop: 0,
+    fringe: 0,
+    heart: 1,
+    dome: 1,
+    mark: 0,
+    gloss: 0,
   },
 ];
 

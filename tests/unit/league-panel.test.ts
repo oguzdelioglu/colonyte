@@ -19,6 +19,7 @@ const ranking = (me: Standing | null, left = 3 * DAY): Ranking => ({
   left,
   week: { top: [], players: 20, me },
   all: { top: [], players: 20, me },
+  champion: null,
 });
 
 test('the first ranking tells nothing, later ones tell who was passed', () => {
@@ -81,18 +82,17 @@ test('the way to the next place names the smallest task that is enough', () => {
   const calm = { job: 'forager' as const, risk: 1 as const };
   const pointsOf = (risk: 1 | 2 | 3) => REWARDS[risk].xp * 10;
   const texts = [
-    describeWay(pointsOf(1), calm, false),
-    describeWay(pointsOf(2), calm, false),
-    describeWay(pointsOf(3), calm, false),
-    describeWay(pointsOf(3) + 1, calm, false),
+    describeWay(pointsOf(1), calm),
+    describeWay(pointsOf(2), calm),
+    describeWay(pointsOf(3), calm),
+    describeWay(pointsOf(3) + 1, calm),
   ];
   assert.equal(new Set(texts).size, 4);
   assert.ok(texts.every(Boolean));
   // a lesson earns no points, so it is not the way
-  assert.equal(describeWay(pointsOf(1), null, false), describeWay(pointsOf(2), calm, false));
-  assert.equal(describeWay(0, calm, false), '');
-  assert.equal(describeWay(1e6, calm, false), '');
-  assert.ok(describeWay(1e6, null, true));
+  assert.equal(describeWay(pointsOf(1), null), describeWay(pointsOf(2), calm));
+  assert.equal(describeWay(0, calm), '');
+  assert.equal(describeWay(1e6, calm), '');
 });
 
 // ---- markers ----

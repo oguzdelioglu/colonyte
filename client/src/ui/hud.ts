@@ -27,6 +27,7 @@ import { KeyHints } from './hud/key-hints.ts';
 import { LineageNews } from './hud/lineage-news.ts';
 import { NameTags } from './hud/name-tags.ts';
 import { PartyPanel } from './hud/party-panel.ts';
+import { ResultNews } from './hud/result-news.ts';
 import { Scoreboard } from './hud/scoreboard.ts';
 import { listenToServer } from './hud/server-events.ts';
 import { SprayWarning } from './hud/spray-warning.ts';
@@ -123,6 +124,7 @@ export class Hud {
   private readonly rankTracker = new RankTracker();
   private readonly lineageNews: LineageNews;
   private readonly familyHerald: FamilyHerald;
+  private readonly resultNews: ResultNews;
   private readonly scoreboard: Scoreboard;
   private readonly tips: Tips;
   private readonly workPrompt: WorkPrompt;
@@ -175,6 +177,7 @@ export class Hud {
     this.sprayWarning = new SprayWarning(context);
     this.lineageNews = new LineageNews(context);
     this.familyHerald = new FamilyHerald(context);
+    this.resultNews = new ResultNews(context);
 
     this.fest.onBusy = (on) => this.root.classList.toggle('festive', on);
     this.fest.onShow = (fest) => this.cueAnnouncement(fest);
@@ -201,6 +204,7 @@ export class Hud {
       gauges: this.gauges,
       haulChip: this.haulChip,
       lineageNews: this.lineageNews,
+      resultNews: this.resultNews,
       sprayWarning: this.sprayWarning,
       taskCard: this.taskCard,
       tips: this.tips,
@@ -332,6 +336,7 @@ export class Hud {
     this.rankNews = null;
     this.lineageNews.reset();
     this.familyHerald.reset();
+    this.resultNews.reset();
     this.chat.reset();
     this.choice.clear();
     this.eventStrip.stop();
@@ -428,7 +433,7 @@ export class Hud {
     return this.scoreboard.scroll(pixels);
   }
 
-  /** 0: the ranking of this week, 1: of all time, 2: of the families. */
+  /** 0: the ranking of this week, 1: of all time, 2: of the families, 3: the champions. */
   chooseBoard(index: number) {
     this.scoreboard.chooseBoard(index);
   }
@@ -488,6 +493,7 @@ export class Hud {
 
   private updateSlowParts(self: SelfState, isInside: boolean) {
     this.tellRankNews(self);
+    this.resultNews.update(self);
     this.lineageNews.update(self, SLOW_UPDATE_SECONDS);
     this.familyHerald.update(self);
     this.eventStrip.update();

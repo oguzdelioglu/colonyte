@@ -75,10 +75,11 @@
 }
 .bd-head .seg button {
   min-height: 32px;
+  padding-inline: 10px;
   white-space: nowrap;
 }
 .bd-head .seg kbd {
-  margin: 0 -3px 0 7px;
+  margin: 0 -2px 0 5px;
 }
 .bd-head .seg .pg {
   margin: -0.3em -4px -0.3em 5px;
@@ -354,6 +355,10 @@
 .compact .board .lg-rows {
   flex: none;
   overflow: visible;
+}
+/* There the head of the panel stays at the top. */
+.compact .board .lg-tier {
+  position: static;
 }
 .touch .bd-close {
   display: grid;

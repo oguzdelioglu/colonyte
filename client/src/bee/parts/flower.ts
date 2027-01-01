@@ -52,7 +52,9 @@ export function addWornFlower(B: Builder, { foot, axis, size }: FlowerPlace) {
   };
 
   const { seg } = B;
-  for (let petal = 0; petal < MAX_PETALS; petal++) addGrid(PART.petal, petal, seg(18, 3), seg(14, 2), -1);
+  // an even number of columns: the tip of a petal and the points of the crown lie on the middle one
+  const columns = 2 * seg(7, 1);
+  for (let petal = 0; petal < MAX_PETALS; petal++) addGrid(PART.petal, petal, seg(18, 3), columns, -1);
   addGrid(PART.stem, 0, seg(6, 2), seg(12, 5), 0);
   addGrid(PART.heart, 0, seg(8, 2), seg(24, 8), 0);
 

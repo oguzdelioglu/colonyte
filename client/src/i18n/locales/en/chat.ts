@@ -30,6 +30,8 @@ export const chat = {
   newsDeath: '{name} has died: {cause}',
   newsTitle: '{name} is now: {title}',
   newsLeader: '{name} leads the Honey League',
+  newsChampion: '{name} was the best of last week and wears the crown',
+  newsYear: 'Year {n} of the colony is over',
   newsEvent: '{title}: it begins',
   newsWon: '{title}: done!',
   newsLost: '{title}: not achieved',

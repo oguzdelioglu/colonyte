@@ -148,5 +148,11 @@ export const timeAgo = (seconds: number) => formatTimeAgo(languageInfo(), second
 /** A moment, for example '31 Dec, 14:05'. */
 export const dateAndTime = (date: Date) =>
   date.toLocaleString(languageInfo().locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+/** The days from one moment to another, for example '21–27 Dec'. Weeks begin and end in UTC. */
+export const dateRange = (from: Date, to: Date) =>
+  new Intl.DateTimeFormat(languageInfo().locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).formatRange(
+    from,
+    to,
+  );
 export const longDate = (date: Date) =>
   date.toLocaleDateString(languageInfo().locale, { day: 'numeric', month: 'long', year: 'numeric' });

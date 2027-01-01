@@ -1,12 +1,14 @@
-// The panel behind Tab: the honey league with the own place or the own family, and the figures of the colony. On small
-// screens it covers the picture and scrolls as a whole. With a captured mouse the wheel moves the list, with a gamepad
-// the right stick, and keys switch the board.
+// The panel behind Tab: the honey league with the own place, the own family or the own trophies, and the figures of the
+// colony. On small screens it covers the picture and scrolls as a whole. With a captured mouse the wheel moves the list,
+// with a gamepad the right stick, and keys switch the board.
 import { Kind } from '../../../../shared/constants.ts';
 import type { Board, Period } from '../../../../shared/ranking.ts';
+import type { Champion } from '../../../../shared/results.ts';
 import { onDevice } from '../../game/device.ts';
 import type { RankTracker } from '../../game/rank-tracker.ts';
 import { t } from '../../i18n/index.ts';
 import { createElement, icon, keycap, rich, setMarkup, setVisible, usesCompact, usesTouch } from '../dom.ts';
+import { createChampionLine, createChampions, createOwnYear } from '../league/champions.ts';
 import { createFamilies, createOwnFamily, NameReports } from '../league/families.ts';
 import { createOwnRank } from '../league/own-rank.ts';
 import {
@@ -18,6 +20,7 @@ import {
   createNeighbours,
   createPodium,
   createRows,
+  describeBoard,
   PODIUM,
   type Selection,
   timeLeft,
@@ -95,7 +98,7 @@ export class Scoreboard {
     this.update();
   }
 
-  /** 0: this week, 1: all time, 2: the families. */
+  /** 0: this week, 1: all time, 2: the families, 3: the champions. */
   chooseBoard(index: number) {
     const board = BOARDS[index];
     if (!board || board === this.board) return;
@@ -117,6 +120,7 @@ export class Scoreboard {
     );
     this.updateLeague();
     if (this.board === 'families') this.updateOwnFamily();
+    else if (this.board === 'champions') this.updateOwnYear();
     else this.updateOwnRank(this.board);
     const { colony } = this.context.session;
     this.updatePart('colony', colony, () => {
@@ -137,8 +141,6 @@ export class Scoreboard {
 
   private createHead(): HTMLElement[] {
     const { ranking } = this.context.session;
-    const players = t('league.players', { n: ranking?.all.players ?? 0 });
-    const note = this.board === 'all' ? players : timeLeft(ranking?.left ?? 0);
     const close = createElement('button', 'bd-close', {
       type: 'button',
       tabindex: -1,
@@ -157,16 +159,27 @@ export class Scoreboard {
     };
     return [
       createElement('h2', '', {}, icon('queen'), t('league.title')),
-      createElement('p', '', {}, ranking ? note : ' '),
+      createElement('p', '', {}, ranking ? describeBoard(ranking, this.board) : ' '),
       createBoardTabs(this.board, (board) => this.chooseBoard(BOARDS.indexOf(board)), cap),
       close,
     ];
   }
 
   private updateLeague() {
-    const board = this.context.session.ranking?.[this.board];
+    const { ranking } = this.context.session;
+    if (this.board === 'champions') {
+      const { past, champion = null } = ranking ?? {};
+      this.updatePart('league', ['champions', past?.weeks, past?.years, champion], () => {
+        const scrolled = this.rows?.scrollTop ?? 0;
+        this.league.replaceChildren(...createChampions(past ?? null, champion));
+        this.placeList(scrolled);
+      });
+      return;
+    }
+    const board = ranking?.[this.board];
+    const champion = this.board === 'week' ? (ranking?.champion ?? null) : null;
     const device = [usesTouch(), usesCompact()];
-    const state = [board && { ...board, me: null }, this.board, this.selected, this.isListComplete, device];
+    const state = [board && { ...board, me: null }, this.board, champion, this.selected, this.isListComplete, device];
     this.updatePart('league', state, () => {
       if (!board) {
         this.league.replaceChildren(createPodium([], false, null));
@@ -184,7 +197,7 @@ export class Scoreboard {
       this.league.replaceChildren(
         ...('families' in board
           ? createFamilies(board, selection, this.reports, limit)
-          : this.createPlayers(board, selection, limit)),
+          : this.createPlayers(board, champion, selection, limit)),
         ...(isShort ? [this.createMoreButton(board.top.length)] : []),
         ...('near' in board && board.near?.length ? [createNeighbours(board.near)] : []),
       );
@@ -192,10 +205,16 @@ export class Scoreboard {
     });
   }
 
-  private createPlayers({ top }: Board, selection: Selection | null, limit?: number): HTMLElement[] {
+  private createPlayers(
+    { top }: Board,
+    champion: Champion | null,
+    selection: Selection | null,
+    limit?: number,
+  ): HTMLElement[] {
     const player = top[this.selected];
     return [
       createPodium(top, true, selection),
+      ...(champion ? [createChampionLine(champion)] : []),
       ...(top.length ? [] : [createEmptyNote()]),
       ...(player ? [createDetails(player)] : []),
       ...(top.length > PODIUM ? [createRows(top, selection, limit)] : []),
@@ -263,6 +282,14 @@ export class Scoreboard {
     });
   }
 
+  private updateOwnYear() {
+    const { ranking, name } = this.context.session;
+    const past = ranking?.past;
+    this.updatePart('own', ['year', name, past?.now, past?.trophies], () => {
+      this.own.replaceChildren(...(past ? [createOwnYear(past, name)] : []));
+    });
+  }
+
   private updateOwnRank(period: Period) {
     const { session, game } = this.context;
     const { ranking } = session;
@@ -273,7 +300,6 @@ export class Scoreboard {
       total: ranking?.all.me?.points ?? 0,
       gains: this.tracker.gains(period, me),
       duty: game.guide.duty && { job: game.guide.duty.job, risk: game.guide.duty.risk },
-      isHornet: session.kind === Kind.hornet,
     };
     this.updatePart('own', [state, !ranking], () => {
       this.own.replaceChildren(...(ranking ? [createOwnRank(state)] : []));

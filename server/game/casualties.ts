@@ -159,7 +159,10 @@ export function die(game: Game, entity: Entity, by: Entity | null) {
   entity.setAct(Act.none);
   entity.downSeconds = BODY_SECONDS;
   if (entity.isBee) game.colony.lose(1);
-  if (entity.isHornet && entity.bot && !entity.bot.isRaider) game.nest.lose();
+  if (entity.isHornet) {
+    game.year.count('foes');
+    if (entity.bot && !entity.bot.isRaider) game.nest.lose();
+  }
   if (entity.kind > Kind.bird || entity.isRival) rewardHunters(game, entity, by);
   else if (by && by !== entity) game.count(by, 'kill', 1);
   if (entity.kind === Kind.queen) {

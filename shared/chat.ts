@@ -11,10 +11,12 @@ export const MAX_CHAT_LINES = 200;
 
 /**
  * join, death (note: cause), title (note: its position), leader: about a player.
+ * champion (note: who was the best of last week). year (note: number of the year that is over).
  * event, won, lost (note: kind of the event), season (note: its number), colony (note: what), nest (note: what, and the
  * number of its storeys): about the meadow.
  */
-export type NewsKind = 'join' | 'death' | 'title' | 'leader' | 'event' | 'won' | 'lost' | 'season' | 'colony' | 'nest';
+export type NewsKind =
+  'join' | 'death' | 'title' | 'leader' | 'champion' | 'year' | 'event' | 'won' | 'lost' | 'season' | 'colony' | 'nest';
 
 export interface ChatLine {
   /** Number of the line. */

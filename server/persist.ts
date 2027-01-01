@@ -16,10 +16,11 @@ import type { RaceRecord } from './duty/race.ts';
 import type { SavedLife } from './entity.ts';
 import { FAMILIES_SCHEMA, FamilyTable } from './families.ts';
 import type { StoredFriend } from './game/friends.ts';
+import { HALL_SCHEMA, Hall } from './hall.ts';
 import { KEYS_SCHEMA, Keys, randomCode } from './keys.ts';
 import type { Legacies, SharedLegacy } from './legacy.ts';
 import type { StoredLineage } from './lineage.ts';
-import { pointsOf, type Tallies, talliesOf, tallyFromLives } from './ranking.ts';
+import { pointsOf, storedTallies, type Tallies, talliesOf, tallyFromLives } from './ranking.ts';
 import { VISITS_SCHEMA, Visits } from './visits.ts';
 
 const INVITE_LENGTH = 6;
@@ -136,11 +137,14 @@ export class Store {
   readonly album: Album;
   readonly bonds: BondTable;
   readonly families: FamilyTable;
+  readonly hall: Hall;
   private db: DatabaseSync;
   constructor(file: string) {
     if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
-    this.db.exec(SCHEMA + BANS + VISITS_SCHEMA + KEYS_SCHEMA + ALBUM_SCHEMA + BONDS_SCHEMA + FAMILIES_SCHEMA);
+    this.db.exec(
+      SCHEMA + BANS + VISITS_SCHEMA + KEYS_SCHEMA + ALBUM_SCHEMA + BONDS_SCHEMA + FAMILIES_SCHEMA + HALL_SCHEMA,
+    );
     this.addColumns();
     this.accounts = new Accounts(this.db);
     this.keys = new Keys(this.db);
@@ -148,6 +152,7 @@ export class Store {
     this.album = new Album(this.db);
     this.bonds = new BondTable(this.db);
     this.families = new FamilyTable(this.db);
+    this.hall = new Hall(this.db);
   }
 
   /** Brings a database from the time before the later columns up to date. */
@@ -192,7 +197,7 @@ export class Store {
     return { key, name: profile?.name ?? '', child: profile?.meta.child };
   }
   put(id: string, profile: Profile) {
-    const { all, week, no } = talliesOf(profile);
+    const { all, week, no } = storedTallies(profile);
     this.db
       .prepare(
         `INSERT INTO players(id,updated,data,points,week,week_points,name,kind,child) VALUES(?,?,?,?,?,?,?,?,?)
@@ -221,6 +226,14 @@ export class Store {
       .prepare(`SELECT id,data FROM players WHERE ${condition} ORDER BY ${points} DESC,updated LIMIT :limit`)
       .all({ week, min, limit }) as { id: string; data: string }[];
     return rows.map(({ id, data }) => ({ id, profile: JSON.parse(data) }));
+  }
+  /** Everybody who has a place in a week, best first. */
+  finishersOf(week: number, min: number): { id: string; points: number }[] {
+    const { points, condition } = BOARDS.week;
+    return this.db
+      .prepare(`SELECT id,${points} AS points FROM players WHERE ${condition} ORDER BY ${points} DESC,updated`)
+      .all({ week, min })
+      .map((row) => ({ id: String(row.id), points: Number(row.points) }));
   }
   countRanked(period: Period, week: number, min: number): number {
     const { condition } = BOARDS[period];
@@ -328,6 +341,7 @@ export class Store {
     this.album.removeOrphans();
     this.bonds.removeOrphans();
     this.families.removeOrphans();
+    this.hall.removeOrphans();
   }
   /** Makes a consistent copy while running. The newest `keep` copies stay; other files in the directory are not touched. */
   backup(directory: string, keep = 28): string {

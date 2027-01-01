@@ -17,6 +17,7 @@ import type { Client } from '../client.ts';
 import type { Game } from '../game.ts';
 import type { RankedProfile } from '../persist.ts';
 import { currentWeek, mainJobOf, mainKindOf, pointsOf, type Tally, talliesOf } from '../ranking.ts';
+import { pastFor } from './results.ts';
 
 /** The boards are read again after this time. Everyone who looks in between gets the same ones. */
 const CACHE_MS = 4000;
@@ -150,7 +151,8 @@ export function sendRanking(game: Game, client: Client, token: unknown, isWatche
     left: Math.max(0, Math.round(endOfWeek(currentWeek()) - Date.now() / 1000)),
     week: boardFor(game, 'week', id, size),
     all: boardFor(game, 'all', id, size),
-    ...(isWatched ? { families: game.families.boardFor(id) } : {}),
+    champion: game.weeks.winner(),
+    ...(isWatched ? { families: game.families.boardFor(id), past: pastFor(game, id) } : {}),
   });
 }
 

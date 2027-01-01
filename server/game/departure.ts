@@ -91,6 +91,7 @@ export function saveAll(game: Game, isRestarting: boolean) {
   for (const { visit } of game.clients) if (visit) game.store.visits.extend(visit);
   game.bonds.save();
   game.families.save(isRestarting);
+  game.year.save();
   game.store.setWorld('colony', { colony: game.colony.save(), nest: game.nest.save(), at: game.now() });
 }
 

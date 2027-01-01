@@ -1,10 +1,11 @@
-// The honey league: podium, details of one player, the other places and the player's own goal; and the same for the
-// families. It stands beside the start screen, and in a window where there is no room for it.
+// The honey league: podium, details of one player, the other places and the player's own goal; the same for the families;
+// and the champions of the past. It stands beside the start screen, and in a window where there is no room for it.
 import type { Ranking } from '../../../shared/ranking.ts';
 import type { Session } from '../game/session.ts';
 import { t } from '../i18n/index.ts';
 import { createElement, icon } from './dom.ts';
 import { focusOn } from './focus.ts';
+import { createChampionLine, createChampions, createYearGoal } from './league/champions.ts';
 import { createFamilies, createFamilyPlace, NameReports } from './league/families.ts';
 import { createGoal } from './league/goal.ts';
 import {
@@ -14,6 +15,7 @@ import {
   createEmptyNote,
   createPodium,
   createRows,
+  describeBoard,
   PODIUM,
   timeLeft,
 } from './league/parts.ts';
@@ -65,14 +67,12 @@ export class League {
 
   private createHead(): HTMLElement {
     const { ranking, board } = this;
-    const players = t('league.players', { n: ranking?.all.players ?? 0 });
-    const note = board === 'all' ? players : timeLeft(ranking?.left ?? 0);
     return createElement(
       'header',
       'lg-head',
       {},
       createElement('h2', '', {}, icon('queen'), t('league.title')),
-      createElement('p', '', {}, ranking ? note : ' '),
+      createElement('p', '', {}, ranking ? describeBoard(ranking, board) : ' '),
       createBoardTabs(board, (next) => this.choose(next, 0)),
     );
   }
@@ -88,6 +88,10 @@ export class League {
 
   private createBody(): HTMLElement[] {
     const { ranking, board } = this;
+    if (board === 'champions') {
+      const past = ranking?.past ?? null;
+      return [...createChampions(past, ranking?.champion ?? null), ...(past ? [createYearGoal(past)] : [])];
+    }
     const shown = ranking?.[board];
     if (!ranking || !shown) return [createPodium([], false, null)];
     this.selected = Math.min(this.selected, Math.max(0, shown.top.length - 1));
@@ -102,6 +106,7 @@ export class League {
     const player = top[this.selected];
     return [
       createPodium(top, true, selection),
+      ...(board === 'week' && ranking.champion ? [createChampionLine(ranking.champion)] : []),
       player ? createDetails(player) : createEmptyNote(),
       ...(top.length > PODIUM ? [createRows(top, selection)] : []),
       createGoal(me),
