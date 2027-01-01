@@ -420,11 +420,11 @@ async function checkLayout({ name, screen, halves = [1, 2], isTv = false }: Layo
   const everywhere = (act: (view: Frame, index: number) => Promise<unknown>) => Promise.all(views.map(act));
   const emit = (view: View, message: string, data: object) =>
     evaluate(view, `game.net.emit('${message}',${JSON.stringify(data)})`);
-  /** Waits until these parts are on the screen, and then looks how they lie. */
-  const check = async (moment: string, ...parts: string[]) => {
+  /** Waits until these parts are on the screen, and then looks how they lie. meanwhile: runs again and again until then. */
+  const check = async (moment: string, parts: string[], meanwhile = 'true') => {
     await everywhere(async (view, index) => {
       try {
-        await waitUntil(view, parts.map(isShown).join('&&'), LONGEST_WAIT_MS);
+        await waitUntil(view, `(${meanwhile},${parts.map(isShown).join('&&')})`, LONGEST_WAIT_MS);
       } catch {
         const missing: string[] = [];
         for (const part of parts) if (!(await evaluate(view, isShown(part)))) missing.push(part);
@@ -451,31 +451,30 @@ async function checkLayout({ name, screen, halves = [1, 2], isTv = false }: Layo
       await sendDev(view, { cell: MIDDLE_CELL + 400 * index, set: FIT, duty: 'clean' });
       await emit(view, 'chat', { l: CHAT_LINES });
     });
-    await check('a new task in the hive', ...usual, '.ch-feed');
+    await check('a new task in the hive', [...usual, '.ch-feed']);
     await sendDev(views[0]!, { event: 'flow' });
     await everywhere(async (view) => {
       await sendDev(view, { perk: 1 });
       await emit(view, 'haul', { n: 7, pts: 29 });
     });
-    await check('an announcement', ...usual, '.evt', '.haul', '.fest');
-    // all screens of this test are on one server, and each event is announced to everybody
-    await everywhere((view) => evaluate(view, 'hud.fest.clear()'));
-    await check('an event and a new ability', ...usual, '.evt', '.choice');
+    await check('an announcement', [...usual, '.evt', '.haul', '.fest']);
+    // all screens of this test are on one server, each event is announced to everybody, and the cards wait for that
+    await check('an event and a new ability', [...usual, '.evt', '.choice'], 'hud.fest.clear()');
     await everywhere((view) => evaluate(view, 'hud.choice.clear()'));
     await everywhere((view) => emit(view, 'invited', { id: 9, by: 'Lavender', s: 45 }));
-    await check('a question', '.duty', '.cells', '.life', '.party.ask');
+    await check('a question', ['.duty', '.cells', '.life', '.party.ask']);
     await everywhere(async (view) => {
       await evaluate(view, 'game.question.decline()');
       await hoverAboveMeadow(view);
       await evaluate(view, 'hud.zoneTitle.show(0,false)');
       await emit(view, 'chat', { l: CHAT_LINES.map((line) => ({ ...line, n: line.n + 50 })) });
     });
-    await check('above the meadow', ...usual, '.minimap', '.ground', '.ch-feed');
+    await check('above the meadow', [...usual, '.minimap', '.ground', '.ch-feed']);
     await everywhere(async (view) => {
       await emit(view, 'level', { job: 'forager', lv: 2 });
       await emit(view, 'friend', { id: 9, by: 'Lavender' });
     });
-    await check('above the meadow, with news', ...usual, '.minimap', '.ground', '.ch-feed', '.fest');
+    await check('above the meadow, with news', [...usual, '.minimap', '.ground', '.ch-feed', '.fest']);
   });
   await page.context().close();
 }

@@ -4,9 +4,12 @@ import { createServer, type Plugin } from 'vite';
 import { DAY_S } from '../shared/constants.ts';
 import { calendar } from '../shared/seasons.ts';
 
-/** The ports depend on the process, so that several tests can run at the same time. */
+/**
+ * The ports depend on the process, so that several tests can run at the same time. They stay below 49152: from there on
+ * the system gives ports to outgoing connections, and one of them may have just the number that a test wants.
+ */
 const SERVER_PORT = 20000 + (process.pid % 20000);
-const VITE_PORT = 40000 + (process.pid % 20000);
+const VITE_PORT = 40000 + (process.pid % 9000);
 /** The server prints this word when it accepts connections. */
 const READY_WORD = 'server ready';
 /** How long the server may take to save and exit. */
