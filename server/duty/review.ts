@@ -79,14 +79,15 @@ function runRaceClock(game: Game, entity: Entity, duty: Duty) {
 
 /** Keeps the place of an animal, or of a bee that needs warmth, up to date. */
 function followTarget(game: Game, entity: Entity, duty: Duty) {
-  const before = duty.at;
+  const told = duty.at;
   aim(game, duty, entity);
-  const after = duty.at;
-  if (!before && !after) return;
+  const now = duty.at;
+  if (!told && !now) return;
   const tolerance = duty.k === 'moth' || duty.k === 'thaw' ? MOTH_MOVED : ANIMAL_MOVED;
-  const hasMoved =
-    !before || !after || Math.hypot(before[0] - after[0], before[1] - after[1], before[2] - after[2]) > tolerance;
+  const hasMoved = !told || !now || Math.hypot(told[0] - now[0], told[1] - now[1], told[2] - now[2]) > tolerance;
   if (hasMoved) send(game, entity);
+  // the next comparison starts at the place that the player knows: many small steps are a long way
+  else duty.at = told;
 }
 
 /** A bee that is outside or carries something is not interrupted. */

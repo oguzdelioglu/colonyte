@@ -21,8 +21,15 @@ const STRAYING_MS = 40_000;
 /** With this the rim of the picture is clearly frozen. */
 const ICY = 0.12;
 
-/** The bee who cannot move any more, as soon as she lies still. */
-const NUMB_BEE = `[...game.net.remotes.values()].find(({act})=>act===${Act.sleep})`;
+/** So far from the place of the task the bee can lie (cm). */
+const NUMB_RANGE = 4;
+
+/** The bee who cannot move any more, as soon as she lies still. Others only sleep: the task says where she is. */
+const NUMB_BEE = `[...game.net.remotes.values()].find(({net,act})=>{
+  const place=game.seen(net.id);
+  const [x,y,z]=game.guide.duty.at??[];
+  return act===${Act.sleep}&&!!place&&Math.hypot(place.x-x,place.y-y,place.z-z)<${NUMB_RANGE};
+})`;
 const CELL_ABOVE_HER = `(()=>{
   const {x,y,z}=game.seen(${NUMB_BEE}.net.id);
   const distances=Array.from(game.net.comb,(_,cell)=>{

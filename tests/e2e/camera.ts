@@ -236,8 +236,12 @@ await report.step('one finger looks around; the stick alone turns too', async ()
   assertTurned(start - afterFinger, 0.31, 0.04);
   await fingers.press({ id: 1, x: 80, y: 600 });
   await fingers.move({ id: 1, x: 130, y: 600 });
-  await phone.waitForTimeout(1500);
-  const stickTurn = wrapPi(afterFinger - (await readYaw(phone)));
+  // a busy machine draws fewer frames, and with them the view turns later
+  let stickTurn = 0;
+  for (let i = 0; i < 20 && stickTurn <= 0.4; i++) {
+    await phone.waitForTimeout(250);
+    stickTurn = wrapPi(afterFinger - (await readYaw(phone)));
+  }
   await fingers.lift();
   assert.ok(stickTurn > 0.4, `turned by ${stickTurn.toFixed(3)} with the stick`);
   await phone.screenshot({ path: '.shots/camera-phone.png' });

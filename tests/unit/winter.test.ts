@@ -101,6 +101,16 @@ test('bees that stray from the cluster get numb, and a bee next to them warms th
   assert.ok(!possible(createGame(), bee, 'thaw'));
 });
 
+test('the way to a numb bee follows her, however slowly she leaves the cluster', () => {
+  const { game, player, bee } = start(NIGHT);
+  force(game, bee, 'thaw');
+  advance(game, 30, [player], () => game.winter.numb().some(({ act }) => act === Act.sleep));
+  advance(game, 1.5, [player]);
+  const [x, y, z] = player.lastMessage('duty').at;
+  const distances = game.winter.numb().map(({ body }) => Math.hypot(body.x - x, body.y - y, body.z - z));
+  assert.ok(Math.min(...distances) < 3, `the light is ${Math.min(...distances).toFixed(1)} cm away from her`);
+});
+
 test('a numb bee comes round by itself, and when it is attacked', () => {
   const { game, player } = start(NIGHT);
   const [first, second] = game.entities.filter(({ bot }) => bot?.isFree);
