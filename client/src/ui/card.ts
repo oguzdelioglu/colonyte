@@ -182,7 +182,8 @@ export class EndScreen {
       t(isHornet ? 'menu.playHornet' : 'lifeCard.bornAgain'),
     );
     rebirth.insertAdjacentHTML('beforeend', keycap('continue'));
-    const records = life.rec ?? [];
+    // one that only a newer server keeps has no words here
+    const records = (life.rec ?? []).filter(({ k }) => Object.hasOwn(RECORD_TEXTS, k));
     const news = isMissed && t(isHornet ? 'lifeCard.hornetDiedAway' : 'lifeCard.diedAway');
     return [
       ...(news ? [createElement('p', 'news', {}, icon('moon'), news)] : []),

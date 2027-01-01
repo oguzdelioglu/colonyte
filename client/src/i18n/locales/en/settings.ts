@@ -103,4 +103,5 @@ export const settings = {
   privacyHeading: 'Privacy',
   usage: 'Count my visits',
   usageNote: 'With Google Analytics and PostHog. Your name is never sent',
+  usageNoteApp: 'With PostHog. Your name is never sent',
 };

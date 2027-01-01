@@ -2,7 +2,7 @@
 // page brings all texts (see page/erase.ts), so this file knows no language.
 import type { EraseAnswer } from '../../../shared/people.ts';
 import { forgetKey, restoreKeys } from '../net/account-keys.ts';
-import { allKeys, forgetPerson, knownPeople } from '../ui/people.ts';
+import { forgetPerson, keyHolders, knownPeople } from '../ui/people.ts';
 import { loadOf } from '../ui/storage.ts';
 
 const PATH = '/api/erase';
@@ -47,14 +47,14 @@ async function findOwnAccounts(): Promise<OwnAccount[]> {
       const token = loadOf(id, 'token');
       const forget = () => {
         forgetPerson(id);
-        void forgetKey(token, allKeys());
+        void forgetKey(token, keyHolders());
       };
       return { token, isChild, forget };
     });
   }
   const holders = await restoreKeys();
   return holders.map(({ key, child }) => {
-    const others = holders.map((holder) => holder.key).filter((other) => other !== key);
+    const others = holders.filter((other) => other.key !== key);
     return { token: key, isChild: child === 1, forget: () => void forgetKey(key, others) };
   });
 }

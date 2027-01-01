@@ -22,6 +22,10 @@ export const PERK_LOOKS: Record<string, PerkLook> = {
   swift: { name: 'abilities.swift', note: 'abilities.swiftNote', icon: 'sprint' },
 };
 
+/** An ability that only a newer server knows. */
+const UNKNOWN_PERK: PerkLook = { name: 'app.unknown', note: 'app.unknownNote', icon: 'star' };
+export const perkLook = (key: string): PerkLook => PERK_LOOKS[key] ?? UNKNOWN_PERK;
+
 /** Pairs of abilities with an extra effect. */
 export const SYNERGY_LOOKS: Record<SynergyName, Omit<PerkLook, 'icon'>> = {
   gale: { name: 'synergies.gale', note: 'synergies.galeNote' },

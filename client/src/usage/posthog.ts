@@ -1,6 +1,8 @@
 // PostHog: the milestones go to our own server, which passes them on (server/usage.ts). The script of PostHog is not
 // used, because that would also bring screen recordings, surveys and automatic tracking into the game. No profiles of
 // persons are made.
+import { serverAddress } from '../platform/addresses.ts';
+import { shell } from '../platform/shell.ts';
 import { load, save } from '../ui/storage.ts';
 import { countedAddress, countedReferrer } from './address.ts';
 import type { Counter } from './analytics.ts';
@@ -21,16 +23,19 @@ function send(name: string, values: object) {
     timestamp: new Date().toISOString(),
     properties: { ...context, ...values },
   };
-  const headers = { 'content-type': 'application/json' };
+  // plain text, because an app would have to ask the server first whether it may send JSON.
   // keepalive lets the request finish on a closed page
-  void fetch(MILESTONE_URL, { method: 'POST', body: JSON.stringify(event), headers, keepalive: true }).catch(() => {
+  const request = { method: 'POST', body: JSON.stringify(event), keepalive: true };
+  void fetch(serverAddress(MILESTONE_URL), request).catch(() => {
     // Offline: the game does not depend on it.
   });
 }
 
 /** What every event says about the visit. */
 function describeVisit(isReturning: boolean) {
-  const url = new URL(countedAddress(location.href));
+  // an app counts as if its page lay on the server
+  const path = location.pathname.replace(/index\.html$/, '');
+  const url = new URL(countedAddress(serverAddress(path + location.search)));
   const referrer = countedReferrer();
   return {
     $process_person_profile: false,
@@ -48,6 +53,8 @@ function describeVisit(isReturning: boolean) {
     $screen_width: screen.width,
     $screen_height: screen.height,
     ...Object.fromEntries(url.searchParams),
+    app: shell?.store ?? 'web',
+    ...(shell ? { app_version: shell.version } : {}),
     game_language: document.documentElement.lang,
     is_returning: isReturning,
   };

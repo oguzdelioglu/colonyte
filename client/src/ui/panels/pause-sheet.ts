@@ -10,7 +10,7 @@ import { pads } from '../../game/pads.ts';
 import { isHalf, topWindow } from '../../game/seat.ts';
 import type { Session } from '../../game/session.ts';
 import { jobName, languageInfo, type MessageKey, t } from '../../i18n/index.ts';
-import { createElement, type IconName, icon, keycap, setText, setVisible, usesPad } from '../dom.ts';
+import { createElement, type IconName, icon, keycap, setText, setVisible } from '../dom.ts';
 import { tierClass } from '../league/badge.ts';
 import { honeyCell } from '../league/parts.ts';
 import { createLineageWay } from '../lineage/way.ts';
@@ -19,7 +19,7 @@ import { hasFlag } from '../player-state.ts';
 import { controlsSheet } from './controls-sheet.ts';
 import { deviceSheet } from './device-sheets.ts';
 import { familySheet, mayHaveFamily } from './family-sheet.ts';
-import { guideSheet } from './guide-sheet.ts';
+import { openGuideHere } from './guide-sheet.ts';
 import { partySheet } from './party-sheet.ts';
 import { selectSettingsTab, settingsSheet } from './settings-sheet.ts';
 import { closeSheet, sheet } from './sheet.ts';
@@ -174,13 +174,8 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
     return way.root;
   };
 
-  /** With a gamepad nobody can use another tab. */
-  const openGuide = (event: Event) => {
-    if (!usesPad()) return;
-    event.preventDefault();
-    guideSheet(reopen);
-  };
   const createTiles = () => {
+    const openGuide = (event: Event) => openGuideHere(event, reopen);
     const guideLink = { href: languageInfo().guidePath, target: '_blank', rel: 'noopener', onclick: openGuide };
     return createElement(
       'nav',

@@ -23,4 +23,6 @@ const TEXTS: Record<PartyNews, MessageKey> = {
   blocked: 'party.newsBlocked',
 };
 
-export const partyNewsText = (news: PartyNews, by: string) => t(TEXTS[news], { name: by || t('work.aBee') });
+/** '' for news that only a newer server knows. */
+export const partyNewsText = (news: PartyNews, by: string) =>
+  Object.hasOwn(TEXTS, news) ? t(TEXTS[news], { name: by || t('work.aBee') }) : '';

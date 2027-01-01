@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { resolve } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
+import { MIN_PROTOCOL } from '../shared/protocol.ts';
 import { BACKUP_HOURS } from '../shared/retention.ts';
 import { Admin } from './admin.ts';
 import { Client } from './client.ts';
@@ -37,6 +38,13 @@ const MAX_PLAYERS = Number(process.env.MAX_PLAYERS) || undefined;
 const AWAY_LIMIT = process.env.AWAY_LIMIT ? Number(process.env.AWAY_LIMIT) : undefined;
 /** Opens the admin page at /admin/. Without it there is none. */
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? '';
+/** Where the apps of the stores have their pages from, separated by commas, for example `capacitor://localhost`. */
+const APP_ORIGINS: ReadonlySet<string> = new Set(
+  (process.env.APP_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+);
 const MAX_MESSAGE_BYTES = 2048;
 const PING_INTERVAL_MS = 15000;
 const TIDY_INTERVAL_MS = 60_000;
@@ -73,6 +81,9 @@ function hasOwnOrigin(request: IncomingMessage): boolean {
   }
 }
 
+/** An app carries its pages with it. They may play and count milestones, but get nothing that needs a cookie. */
+const isFromApp = ({ headers }: IncomingMessage) => APP_ORIGINS.has(headers.origin ?? '');
+
 function forwardedAddress(request: IncomingMessage): string | undefined {
   return String(request.headers['x-forwarded-for'] ?? '')
     .split(',')
@@ -99,11 +110,11 @@ function noteRefusal(why: Refusal, ip: string) {
 }
 
 /** Tells the page why it cannot connect. A browser would not learn it from a refused handshake. */
-function turnAway(request: IncomingMessage, socket: Duplex, head: Buffer, message: { why: string }) {
+function turnAway(request: IncomingMessage, socket: Duplex, head: Buffer, message: { t: string; why?: string }) {
   webSockets.handleUpgrade(request, socket, head, (webSocket) => {
     webSocket.on('error', () => webSocket.terminate());
     webSocket.send(JSON.stringify(message));
-    webSocket.close(TURNED_AWAY, message.why);
+    webSocket.close(TURNED_AWAY, message.why ?? message.t);
     setTimeout(() => webSocket.terminate(), CLOSE_TIMEOUT_MS).unref();
   });
 }
@@ -115,7 +126,8 @@ function acceptWebSocket(request: IncomingMessage, socket: Duplex, head: Buffer)
     admin.acceptUpgrade(request, socket, head);
     return;
   }
-  const refusal = path === '/ws' && hasOwnOrigin(request) ? guard.admit(ip) : 'hasty';
+  const mayPlay = path === '/ws' && (hasOwnOrigin(request) || isFromApp(request));
+  const refusal = mayPlay ? guard.admit(ip) : 'hasty';
   // a flood of attempts gets no answer
   if (refusal === 'hasty') {
     socket.destroy();
@@ -133,8 +145,13 @@ function acceptWebSocket(request: IncomingMessage, socket: Duplex, head: Buffer)
     turnAway(request, socket, head, banMessage(ban, true));
     return;
   }
+  const origin = originOf(request.headers, request.url);
+  if (origin.protocol && origin.protocol < MIN_PROTOCOL) {
+    turnAway(request, socket, head, { t: 'outdated' });
+    return;
+  }
   webSockets.handleUpgrade(request, socket, head, (webSocket) => {
-    const client = new Client(webSocket, game, ip, originOf(request.headers, request.url));
+    const client = new Client(webSocket, game, ip, origin);
     game.clients.add(client);
     game.journal.add('visit', client);
   });
@@ -183,8 +200,11 @@ function answerPage(request: IncomingMessage, response: ServerResponse): Promise
     if (request.url === KEYS_PATH) return answerKeys(store, request, response);
     if (request.url === ERASE_PATH) return answerErase(game, request, response, addressOf(request));
   }
-  if (request.url === '/api/milestone' && passOnUsage && isOwnPage)
+  if (request.url === '/api/milestone' && passOnUsage && (isOwnPage || isFromApp(request))) {
+    // without this a page from elsewhere would see its request fail
+    if (!isOwnPage) response.setHeader('access-control-allow-origin', request.headers.origin!);
     return passOnUsage(request, response, addressOf(request));
+  }
   return serveFile(request, response);
 }
 

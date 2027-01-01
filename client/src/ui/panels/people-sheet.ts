@@ -7,13 +7,13 @@ import { forgetKey } from '../../net/account-keys.ts';
 import { createElement, icon } from '../dom.ts';
 import { createBadge } from '../hud/party-panel.ts';
 import {
-  allKeys,
   forgetPerson,
   hasRoomForPeople,
   isBeside,
   isChild,
   isUnknown,
   isVisitor,
+  keyHolders,
   knownPeople,
   noteChild,
   onPerson,
@@ -81,7 +81,7 @@ export function peopleSheet(session: Session) {
     leaving = null;
     const wasHere = id === personInUse();
     const key = forgetPerson(id);
-    if (key) void forgetKey(key, allKeys());
+    if (key) void forgetKey(key, keyHolders());
     if (wasHere) {
       usePerson(NOBODY);
       session.switchPerson();

@@ -2,12 +2,15 @@
 
 import './ui/ui.css';
 import { SIDES } from '../../shared/lineage.ts';
+import { describeVersion } from '../../shared/page-version.ts';
+import { PROTOCOL } from '../../shared/protocol.ts';
 import { World } from '../../shared/world.ts';
 import { Sound } from './audio/engine.ts';
 import { Crew } from './bee/crew.ts';
 import { goToCouchOnTv } from './couch/entrance.ts';
 import { checkPrograms, initGL, programs, stats } from './engine/gl.ts';
 import { detectQuality, tune } from './engine/quality.ts';
+import { watchAchievements } from './game/achievements.ts';
 import { watchDevices } from './game/device.ts';
 import { GameClient } from './game/game.ts';
 import { couch, isHalf, seat } from './game/seat.ts';
@@ -20,19 +23,22 @@ import { canvas, cover, labelPage, nextFrame, parameters, preparePage } from './
 import { applySettings, zoomCamera } from './main/player-settings.ts';
 import { restoreKeys, takeCodeFromAddress } from './net/account-keys.ts';
 import { Net } from './net/net.ts';
+import { openLinksOutside, serverAddress } from './platform/addresses.ts';
+import { shell } from './platform/shell.ts';
 import { Backdrop, meadowOnly } from './ui/backdrop.ts';
 import { EndScreen } from './ui/card.ts';
 import { nameOfTwo } from './ui/family/names.ts';
 import { Hud } from './ui/hud.ts';
 import { Menu } from './ui/menu.ts';
+import { leaveTopWindow } from './ui/pad-focus.ts';
 import { LineageWindow } from './ui/panels/lineage-sheet.ts';
-import { recoverSheet } from './ui/panels.ts';
+import { recoverSheet, updateSheet } from './ui/panels.ts';
 import { allKeys, onPerson, restorePeople } from './ui/people.ts';
 import { load, loadSettingsOfPerson, onSettings, settings } from './ui/store.ts';
 import { TouchPad } from './ui/touch.ts';
 import { Wheel } from './ui/wheel.ts';
 import { countMilestone } from './usage/analytics.ts';
-import { arrivalQuery, noteArrival } from './usage/arrival.ts';
+import { describeArrival, noteArrival } from './usage/arrival.ts';
 import { askForConsent } from './usage/consent-bar.ts';
 import { watchMilestones } from './usage/milestones.ts';
 
@@ -48,8 +54,12 @@ const PROGRAMS_PER_FRAME = 5;
 
 type DrawFrame = (dt: number, frameMs: number) => void;
 
-const serverUrl = () =>
-  `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${arrivalQuery(noteArrival())}`;
+/** The address of the connection. It tells the server which version this page is, and how the visit began. */
+function connectionAddress() {
+  const version = describeVersion({ protocol: PROTOCOL, store: shell?.store ?? '', app: shell?.version ?? '' });
+  const values = new URLSearchParams({ ...version, ...describeArrival(noteArrival()) });
+  return `${serverAddress('/ws').replace(/^http/, 'ws')}?${values}`;
+}
 
 /** Runs in every frame of the browser, or less often when the player limits the frame rate. */
 function runFrames(drawFrame: DrawFrame) {
@@ -125,6 +135,7 @@ async function boot() {
   const isAutomatic = automaticName !== null;
   const isManual = parameters.has('manual');
   const code = takeCodeFromAddress();
+  openLinksOutside(document);
   watchDevices();
   preparePage();
   if (isAutomatic) cover(true, t('app.loading'));
@@ -140,7 +151,7 @@ async function boot() {
   const padControl = new PadControl(sound);
   let world: World | null = null;
   let runningApp: App | null = null;
-  const session = new Session(net, serverUrl(), () => world?.digest ?? null);
+  const session = new Session(net, connectionAddress(), () => world?.digest ?? null);
   const menu = new Menu(session);
   const wheel = new Wheel((signal) => {
     session.signal(signal);
@@ -148,6 +159,11 @@ async function boot() {
   });
   session.onSwitch = () => menu.forgetName();
   session.onErased = () => menu.say(t('account.erased'));
+  session.onOutdated = () => updateSheet();
+  session.onStatus = (status) => {
+    menu.refresh();
+    if (status === 'version' && !shell) cover(true, t('app.updated'));
+  };
   onPerson(() => {
     loadSettingsOfPerson();
     menu.showPerson();
@@ -159,6 +175,9 @@ async function boot() {
   }
   if (seat !== 2) askForConsent(document.body);
   watchMilestones(net, session);
+  watchAchievements(net, session);
+  // a window closes, otherwise the pause menu opens
+  shell?.onBack?.(() => runningApp?.noticePress() || leaveTopWindow() || (runningApp?.goBack() ?? false));
   session.connect();
   const accountFound = isAutomatic ? Promise.resolve() : findAccounts(session);
   if (code) void accountFound.then(() => acceptCode(net, session, code));

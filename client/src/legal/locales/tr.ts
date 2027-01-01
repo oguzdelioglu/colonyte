@@ -57,7 +57,7 @@ export const tr: LegalMessages = {
       },
       {
         name: 'Girişler',
-        what: 'Ne zaman gelip gittiğin, internet adresin (IP), ülken, dilin, cihazının ve tarayıcının türü; tarayıcın söylüyorsa seni buraya getiren sayfa, uygulama, kampanya ya da arkadaş bağlantısı.',
+        what: 'Ne zaman gelip gittiğin, internet adresin (IP), ülken, dilin, cihazının ve tarayıcının ya da uygulamanın türü; tarayıcın söylüyorsa seni buraya getiren sayfa, uygulama, kampanya ya da arkadaş bağlantısı.',
         purpose:
           'Oyunu başkaları için bozanları bulmak, sunucuyu korumak ve insanların oyunu nereden öğrendiğini görmek için.',
         time: '{visitDays} gün. Oyunu ilk kez nasıl bulduğun hesabınla birlikte kalır.',
@@ -113,7 +113,7 @@ export const tr: LegalMessages = {
     statisticsTitle: 'İstatistikler',
     statistics: [
       'Google Analytics ve PostHog oyunun nasıl kullanıldığını sayar. Bu baştan açıktır ve tek basışla biter: başlangıç ekranında ya da sonradan ayarların “Hesap” sayfasında.',
-      'Sayılanlar oyunun adımlarıdır: ilk uçuş, biten bir görev, bir ömrün sonu, oyunda geçen süre, görüntünün ne kadar akıcı olduğu ve hatalar. Yanında cihazın, tarayıcının ve ekranın türü, dil, seni buraya getiren sayfa ve iki hizmetin ülkeni bulduğu internet adresin gider.',
+      'Sayılanlar oyunun adımlarıdır: ilk uçuş, biten bir görev, bir ömrün sonu, oyunda geçen süre, görüntünün ne kadar akıcı olduğu ve hatalar. Yanında cihazın, tarayıcının ya da uygulamanın ve ekranın türü, dil, seni buraya getiren sayfa ve iki hizmetin ülkeni bulduğu internet adresin gider.',
       'Adın, hesabın ve mesajların hiçbir zaman gönderilmez. Reklam işlevleri kapalıdır. PostHog ABD’de çalışır, Google ise başka ülkelerde de.',
     ],
     statisticsLinks: { google: 'Google verileri nasıl kullanır', posthog: 'PostHog verileri nasıl kullanır' },

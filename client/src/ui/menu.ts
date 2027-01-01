@@ -10,6 +10,7 @@ import type { Peek, Refusal, RefusalDetails, Session } from '../game/session.ts'
 import { dateAndTime, jobName, language, languageInfo, type MessageKey, setLanguage, t } from '../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
 import { REPO } from '../links.ts';
+import { shell } from '../platform/shell.ts';
 import { createElement, type IconName, icon, logo, setText, setVisible, usesPad } from './dom.ts';
 import { createFamilySummary } from './family/summary.ts';
 import { focusOn } from './focus.ts';
@@ -17,7 +18,7 @@ import { League } from './league.ts';
 import { createLineageWay, type LineageWay } from './lineage/way.ts';
 import { pageLink } from './page-link.ts';
 import { renew } from './panels/sheet.ts';
-import { guideSheet, leagueSheet, peopleSheet, recoverSheet, settingsSheet } from './panels.ts';
+import { leagueSheet, openGuideHere, peopleSheet, recoverSheet, settingsSheet } from './panels.ts';
 import { isChild, isUnknown, isVisitor, knownPeople, useGuest, useNewPerson } from './people.ts';
 import { readyName } from './ready-names.ts';
 import { SEASONS } from './seasons.ts';
@@ -51,7 +52,7 @@ const wayContent = (symbol: IconName, name: MessageKey, note: MessageKey) => [
 
 /** Why the player is not let in. */
 export function refusalText(why: Refusal, { s = 0, until = 0, reason = '' }: RefusalDetails = {}): string {
-  const key = why === 'excluded' && !until ? 'app.excludedForGood' : REFUSALS[why];
+  const key = why === 'excluded' && !until ? 'app.excludedForGood' : (REFUSALS[why] ?? 'app.unknownReason');
   const text = t(key, { n: Math.max(1, Math.ceil(s / 60)), time: dateAndTime(new Date(until)) });
   return reason ? `${text} ${t('app.reason', { reason })}` : text;
 }
@@ -228,7 +229,17 @@ export class Menu {
         { type: 'button', 'aria-label': t('pause.settings'), onclick: openSettings },
         icon('gear'),
       ),
+      this.createQuitButton(),
     );
+  }
+
+  /** Only an app that fills the screen of a computer can be left. Not from a half: somebody may be playing beside it. */
+  private createQuitButton(): HTMLElement | null {
+    if (!shell?.quit || isHalf()) return null;
+    const label = t('menu.quit');
+    const onclick = () => shell?.quit?.();
+    const attributes = { type: 'button', 'aria-label': label, title: label, onclick };
+    return createElement('button', 'btn quiet m-quit', attributes, icon('exit'));
   }
 
   /** Who plays. Somebody who is alone in this browser only sees the symbol. */
@@ -249,12 +260,8 @@ export class Menu {
   }
 
   private createMain(): HTMLElement {
-    // a gamepad cannot use another page, so the guide opens in a window
     const openGuide = (event: Event) => {
-      if (!usesPad()) return;
-      event.preventDefault();
-      this.onTap();
-      guideSheet();
+      if (openGuideHere(event)) this.onTap();
     };
     return createElement(
       'main',
@@ -469,7 +476,7 @@ export class Menu {
 
   /** Shows the latest state of the server: saved life, places for hornets, season and population. */
   refresh() {
-    const { peek, status } = this.session;
+    const { peek } = this.session;
     const savedName = peek?.me?.name;
     const hasOwnName = this.nameWasTyped || (this.nameInput.value && !this.isNameSuggested);
     if (savedName && !hasOwnName) {
@@ -486,15 +493,20 @@ export class Menu {
     renew(this.family, family ? [createFamilySummary(family)] : []);
     if (peek) this.updateWorldState(peek);
     this.updateRanking();
-    const { sentAway } = this.session;
-    if (sentAway) {
-      this.say(refusalText(sentAway.why, sentAway), true);
-      this.isNoteAboutConnection = true;
-    } else if (status === 'offline') {
-      this.say(t('menu.serverUnreachable'), true);
+    const obstacle = this.obstacleText();
+    if (obstacle) {
+      this.say(obstacle, true);
       this.isNoteAboutConnection = true;
     } else if (this.isNoteAboutConnection) this.say('');
     this.updatePlayButton();
+  }
+
+  /** What keeps the player from the server, or ''. */
+  private obstacleText(): string {
+    const { sentAway, status } = this.session;
+    if (sentAway) return refusalText(sentAway.why, sentAway);
+    if (status === 'version') return t('app.updateNote');
+    return status === 'offline' ? t('menu.serverUnreachable') : '';
   }
 
   /** How full the meadow is on both sides. More players bring more places. */

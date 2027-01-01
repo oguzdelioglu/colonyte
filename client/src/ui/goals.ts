@@ -25,8 +25,12 @@ export const GOAL_LOOKS: Record<GoalKind, GoalLook> = {
   loot: { text: 'goals.loot', icon: 'drop' },
 };
 
+/** A goal that only a newer server knows. */
+const UNKNOWN_GOAL: GoalLook = { text: 'goals.unknown', icon: 'star' };
+export const goalLook = (k: GoalKind): GoalLook => (Object.hasOwn(GOAL_LOOKS, k) ? GOAL_LOOKS[k] : UNKNOWN_GOAL);
+
 /** What a goal asks for: Visit 30 flowers. */
-export const goalText = (k: GoalKind, n: number): string => t(GOAL_LOOKS[k].text, { n });
+export const goalText = (k: GoalKind, n: number): string => t(goalLook(k).text, { n });
 
 /** A goal with its symbol, and how far it has come. The note stands below. */
 export function createGoal({ k, n, c }: { k: GoalKind; n: number; c: number }, note = ''): HTMLElement {
@@ -35,7 +39,7 @@ export function createGoal({ k, n, c }: { k: GoalKind; n: number; c: number }, n
     'div',
     `goal${isReached ? ' on' : ''}`,
     { style: `--v:${Math.min(1, c / n).toFixed(3)}` },
-    icon(isReached ? 'check' : GOAL_LOOKS[k].icon),
+    icon(isReached ? 'check' : goalLook(k).icon),
     createElement('b', '', {}, goalText(k, n)),
     createElement('em', '', {}, t('notebook.count', { n: Math.min(c, n), total: n })),
     createElement('i'),

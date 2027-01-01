@@ -86,7 +86,10 @@ export function startContents() {
   keepChapterInOtherLanguage(() => openChapter);
 }
 
-/** `onScroll` runs at most once per frame, `onReaderScroll` when the reader and not a link moves the page. */
+/**
+ * `onScroll` runs at most once per frame and also when the chapters move by themselves, `onReaderScroll` when the reader
+ * and not a link moves the page.
+ */
 function followScrolling(onScroll: () => void, onReaderScroll: () => void) {
   let isWaiting = false;
   const scheduleScroll = () => {
@@ -98,6 +101,8 @@ function followScrolling(onScroll: () => void, onReaderScroll: () => void) {
     });
   };
   addEventListener('scroll', scheduleScroll, { passive: true });
+  // pictures arrive, and in the window of the game the page has no head
+  new ResizeObserver(scheduleScroll).observe(document.body);
   addEventListener('wheel', onReaderScroll, { passive: true });
   addEventListener('touchmove', onReaderScroll, { passive: true });
   document.addEventListener('keydown', (event) => {

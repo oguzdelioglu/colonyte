@@ -15,5 +15,13 @@ export const app = {
   openedElsewhere: 'Your bee was opened in another tab.',
   continueHere: 'Continue here',
   updated: 'The game was updated. Reloading…',
+  updateTitle: 'There is a new version',
+  updateText:
+    'The meadow has moved on, and this version of the game can no longer enter it. Your bee, your lineage and your friends are waiting in the new one.',
+  update: 'Update the game',
+  updateNote: 'Update the game to play on.',
+  unknown: 'Something new',
+  unknownNote: 'This version of the game does not know it yet. The next update brings it.',
+  unknownReason: 'That did not work. An update of the game may help.',
   clickToLook: 'Click to look around',
 };

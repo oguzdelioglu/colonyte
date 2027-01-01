@@ -91,6 +91,7 @@ Oyun kendi WebGL 2 motorunu kullanır ve **tek çalışma zamanı bağımlılı�
 | Botlar | Oyuncularla aynı girdi arayüzünü kullanır. Kovanı doldurur, insanlar geldikçe çekilir. İsimli olanlar “bot” işareti taşır ve sıralamaya girmez. |
 | Yönetim paneli | `/admin/` kimin bağlı olduğunu ve nerede olduğunu canlı, tüm oyuncuları da filtreler, hayatlar ve girişlerle gösterir. Girişler internet adresini içerir ve 30 gün sonra silinir; oyundan çıkarma, yasak ve bot sayısı oradan yönetilir. Oyuncuların şikâyet ettiği mesajlar ve adlar, 24 saatten ne kaldığıyla birlikte orada bekler. Yalnız sunucuda `ADMIN_PASSWORD` varsa açılır. |
 | Kayıt | `node:sqlite` ile SQLite. Arının anahtarı her cihazında ayrıdır; hepsi kaybolursa bir kod arını geri getirir. Unutulmak isteyen, hesabını ayarlardan ya da kendi sayfasından siler; geri yüklenen bir yedek onu geri getirmez. |
+| Güncelleme | Web sayfası her güncellemeden sonra kendini yeniden yükler. Mağaza uygulaması ise dosyalarını bir süre korur, bu yüzden sunucu eski sürümlerle de konuşur: iletiler yalnız eklenerek değişir, testler de en eski sürümün gerçek dosyalarıyla oynar. |
 
 Apple M3 Max üzerinde, oyuna sığan en yüksek sayı olan 200 sahte oyuncuyla bir sunucu adımı ortalama 4,6 ms sürdü, adımların %99'u 8,9 ms'nin altında kaldı. İstemci başına saniyede yaklaşık 8,5 KB gitti.
 

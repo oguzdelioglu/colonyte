@@ -111,6 +111,22 @@ function isInView(element: HTMLElement, root: HTMLElement): boolean {
   return middle >= frame.top && middle <= frame.top + frame.height;
 }
 
+/** Closes a window. Returns false when it has to stay until the player has made a choice in it. */
+function leave({ root }: Layer): boolean {
+  const button = [...root.querySelectorAll<HTMLElement>('[data-back]')].find(canBeMarked);
+  if (button) button.click();
+  // windows close the way they do with Escape
+  else if (root.matches('dialog')) root.dispatchEvent(new Event('cancel', { cancelable: true }));
+  else return false;
+  return true;
+}
+
+/** For the back button of a phone. Returns whether a window was open that could be closed. */
+export function leaveTopWindow(): boolean {
+  const layer = findLayer();
+  return !!layer && leave(layer);
+}
+
 export class PadFocus {
   private readonly mark = createElement('div', 'pad-mark', { 'aria-hidden': 'true' });
   /** What the buttons do in this window. */
@@ -338,15 +354,9 @@ export class PadFocus {
     this.setMark((isDone && form?.querySelector<HTMLElement>('.go')) || field, false);
   }
 
-  private goBack({ root }: Layer) {
-    if (this.keyboard.isOpen) {
-      this.keyboard.close();
-      return;
-    }
-    const button = [...root.querySelectorAll<HTMLElement>('[data-back]')].find(canBeMarked);
-    if (button) button.click();
-    // windows close the way they do with Escape
-    else if (root.matches('dialog')) root.dispatchEvent(new Event('cancel', { cancelable: true }));
+  private goBack(layer: Layer) {
+    if (this.keyboard.isOpen) this.keyboard.close();
+    else leave(layer);
   }
 
   /** Starts the game on the start screen, and closes a window. */

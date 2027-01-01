@@ -10,6 +10,10 @@ import { calendar } from '../shared/seasons.ts';
  */
 const SERVER_PORT = 20000 + (process.pid % 20000);
 const VITE_PORT = 40000 + (process.pid % 9000);
+/** Where Vite serves the pages. */
+export const PAGE_ORIGIN = `http://127.0.0.1:${VITE_PORT}`;
+/** Where the game server is, for a page that does not ask the server from which it comes. */
+export const SERVER_ORIGIN = `http://127.0.0.1:${SERVER_PORT}`;
 /** The server prints this word when it accepts connections. */
 const READY_WORD = 'server ready';
 /** How long the server may take to save and exit. */
@@ -34,12 +38,14 @@ export function offsetFor(season: number, day: number) {
   return best;
 }
 
-/** Only the game server, with the messages for development. RELEASE=<directory> starts a packed version instead. */
+/** Only the game server, with the messages for development. RELEASE=<directory> starts another version instead. */
 export async function server(env: Record<string, string> = {}) {
+  // scripts often watch for minutes without touching anything
+  const usual = { PORT: String(SERVER_PORT), DB: ':memory:', DEV: '1', AWAY_LIMIT: '0' };
+  const settings: NodeJS.ProcessEnv = { ...process.env, ...usual, ...env };
   const child = spawn(process.execPath, ['server/main.ts'], {
-    cwd: process.env.RELEASE ?? '.',
-    // scripts often watch for minutes without touching anything
-    env: { ...process.env, PORT: String(SERVER_PORT), DB: ':memory:', DEV: '1', AWAY_LIMIT: '0', ...env },
+    cwd: settings.RELEASE ?? '.',
+    env: settings,
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   process.on('exit', () => child.kill('SIGKILL'));
@@ -58,7 +64,7 @@ export async function server(env: Record<string, string> = {}) {
   return {
     port: SERVER_PORT,
     ws: `ws://127.0.0.1:${SERVER_PORT}/ws`,
-    api: `http://127.0.0.1:${SERVER_PORT}/api`,
+    api: `${SERVER_ORIGIN}/api`,
     close,
   };
 }
@@ -84,14 +90,17 @@ export async function stage(env: Record<string, string> = {}, plugins: Plugin[] 
   let gameServer = await starting;
   return {
     ...gameServer,
-    /** Like a new version: for some seconds there is no server. `meanwhile` can change the database of the next one. */
-    restart: async (pauseMs: number, meanwhile?: () => void) => {
+    /**
+     * Like a new version: for some seconds there is no server. `meanwhile` can change the database of the next one, and
+     * `changes` its settings.
+     */
+    restart: async (pauseMs: number, meanwhile?: () => void, changes: Record<string, string> = {}) => {
       await gameServer.close();
       meanwhile?.();
       await new Promise((resolve) => setTimeout(resolve, pauseMs));
-      gameServer = await server(env);
+      gameServer = await server({ ...env, ...changes });
     },
-    url: `http://127.0.0.1:${VITE_PORT}`,
+    url: PAGE_ORIGIN,
     close: async () => {
       await vite.close().catch(() => {});
       await gameServer.close();

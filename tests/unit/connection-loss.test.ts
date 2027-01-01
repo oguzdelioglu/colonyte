@@ -251,7 +251,12 @@ test('bee and hornet keep their legacies apart', () => {
 test('profiles from the time of a single legacy keep what they had, and an old card is still shown', () => {
   const store = new Store(':memory:');
   const { id, token } = store.keys.create();
-  const card = { name: 'Old', kind: Kind.hornet, cause: 'bird' };
+  const counters = 'flowers nectar pollen fed clean built honey dances rescues balls prey km'.split(' ');
+  const card = {
+    ...Object.fromEntries(counters.map((name) => [name, 0])),
+    ...{ name: 'Old', kind: Kind.hornet, cause: 'bird', by: '', age: 9, full: false, pts: 120, gen: 1 },
+    ...{ job: 'hunter', lv: [1, 0, 0, 0, 0], trait: 'crop', life: 3, date: 1_750_000_000_000 },
+  };
   const meta = { lives: 3, best: 12, seen: 0, inv: 'X', heir: { forager: 40 }, trait: 'crop', perks: ['swift'], card };
   store.put(id, { name: 'Old', bee: null, hornet: null, meta });
   const game = createGame({ store });

@@ -325,6 +325,8 @@ export interface ServerMessages {
   chatgate: { is: ChatGate; from: AgeGroup; young?: 1 };
   /** The bee was opened in another tab. */
   other: object;
+  /** This page is too old for the server, which has closed the connection. See MIN_PROTOCOL. */
+  outdated: object;
   /** The account of this page was deleted, here or somewhere else. */
   erased: object;
   /** The name of the player broke the rules. This is the new one. */

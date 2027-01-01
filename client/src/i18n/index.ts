@@ -52,7 +52,7 @@ const format = (message: Message, values?: MessageValues) => formatMessage(langu
 /** The text of a message, for example t('status.day', { d: 3 }). */
 export const t = (key: MessageKey, values?: MessageValues): string => format(findMessage(messages(), key), values);
 
-/** Looks a name up that comes from the server, where an unknown one must not break the page. */
+/** Looks a name up that comes from the server. It can be newer than this page, so an unknown name must not break it. */
 function lookup<Table extends object>(table: Table, name: string | undefined): Table[keyof Table] | undefined {
   return name !== undefined && Object.hasOwn(table, name) ? table[name as keyof Table] : undefined;
 }
@@ -61,7 +61,11 @@ function lookup<Table extends object>(table: Table, name: string | undefined): T
 
 /** A hornet has names of its own for some jobs. */
 export const jobName = (job: string, isHornet = false) =>
-  format((isHornet ? lookup(messages().hornetJobs, job) : undefined) ?? lookup(messages().jobs, job) ?? '');
+  format(
+    (isHornet ? lookup(messages().hornetJobs, job) : undefined) ??
+      lookup(messages().jobs, job) ??
+      messages().app.unknown,
+  );
 export const deedName = (deed: string) => format(lookup(messages().deeds, deed) ?? '');
 /** Title of a player in the ranking, by its position in TITLE_POINTS. */
 export const titleName = (title: number) => format(messages().titles.list[title] ?? '');
@@ -69,7 +73,7 @@ export const titleName = (title: number) => format(messages().titles.list[title]
 export const tierName = (tier: Tier) => format(messages().tiers[tier]);
 export const zoneName = (zone: number) => format(lookup(messages().places, ZONE_KEYS[zone]) ?? '');
 export const flowerName = (key: string | undefined) => format(lookup(messages().flowers, key) ?? '');
-export const causeOfDeath = (cause: string) => format(lookup(messages().causes, cause) ?? messages().causes.age);
+export const causeOfDeath = (cause: string) => format(lookup(messages().causes, cause) ?? messages().causes.unknown);
 export const compassDirections = () => messages().compass.directions.map((direction) => format(direction));
 /** Names that a player may take for a bee, and for a family. */
 export const readyNames = () => messages().readyNames.map((name) => format(name));
@@ -77,7 +81,8 @@ export const readyFamilyNames = () => messages().familyNames.map((name) => forma
 
 /** What the work key does right now. `name` is the bee it would act on. */
 export function workLabel(hint: number, name = ''): string {
-  const label = lookup(messages().work, HINT_NAMES[hint]) ?? '';
+  const work = HINT_NAMES[hint];
+  const label = work === undefined ? messages().app.unknown : (lookup(messages().work, work) ?? '');
   return format(label, { name: name || t('work.someone') });
 }
 
@@ -93,15 +98,16 @@ const HORNET_LESSONS_FROM = 20;
 /** Step of a task that is not a lesson. */
 export const NO_LESSON = 99;
 
-const titled = (entry: { title: Message; text: Message }, zone: number): TitledText => {
+/** Without an entry it is something that only a newer server knows. */
+const titled = (entry: { title: Message; text: Message } | undefined, zone: number): TitledText => {
+  if (!entry) return { title: t('app.unknown'), text: t('app.unknownNote') };
   const values = { place: zoneName(zone) };
   return { title: format(entry.title, values), text: format(entry.text, values) };
 };
 
 export function taskText(duty: string, step: number, zone = ANYWHERE): TitledText {
   const { lessons, hornetLessons, duties } = messages().tasks;
-  const entry = lessons[step] ?? hornetLessons[step - HORNET_LESSONS_FROM] ?? lookup(duties, duty) ?? duties.free;
-  return titled(entry, zone);
+  return titled(lessons[step] ?? hornetLessons[step - HORNET_LESSONS_FROM] ?? lookup(duties, duty), zone);
 }
 
 /** Position in the lessons, counted from 1, or null for an ordinary task. */
@@ -117,7 +123,7 @@ export function lessonProgress(step: number): { n: number; total: number } | nul
 export function eventText(event: string, zone = ANYWHERE, isHornet = false): TitledText {
   const { events, hornetEvents } = messages().tasks;
   const ofHornets = isHornet ? lookup(hornetEvents, event) : undefined;
-  return titled(ofHornets ?? lookup(events, event) ?? events.flow, zone);
+  return titled(ofHornets ?? lookup(events, event), zone);
 }
 
 // ---- numbers and units ----

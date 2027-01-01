@@ -1,5 +1,6 @@
 // Vibration: short patterns on a phone, the two motors of the gamepad. The player can switch it off.
 import { clamp } from '../engine/math.ts';
+import { shell } from '../platform/shell.ts';
 import { settings } from '../ui/store.ts';
 import { deviceInUse } from './device.ts';
 import { pads } from './pads.ts';
@@ -71,7 +72,8 @@ export function buzz(name: string, value = 0) {
     return;
   }
   try {
-    navigator.vibrate?.(next.phone);
+    if (shell?.vibrate) shell.vibrate(next.phone);
+    else navigator.vibrate?.(next.phone);
   } catch {
     /* no vibration */
   }

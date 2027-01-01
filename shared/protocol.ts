@@ -1,9 +1,9 @@
 // The network protocol. Everything that is sent often (input and snapshots) is binary, rare events are JSON in text
-// frames. A change to the binary format needs a new PROTOCOL number. The parts are in ./protocol.
+// frames. Older versions of the game must go on understanding both, see ./protocol/messages.ts. The parts are in ./protocol.
 export { Reader, Writer } from './protocol/bytes.ts';
 export { EntFlag, type NetEntity, readEntity, writeEntity } from './protocol/entities.ts';
 export { INPUT_BYTES, type NetInput, quantInput, readInput, writeInput } from './protocol/input.ts';
-export { Msg, PROTOCOL } from './protocol/messages.ts';
+export { MIN_PROTOCOL, Msg, PROTOCOL } from './protocol/messages.ts';
 export {
   packAngle,
   packDirection,

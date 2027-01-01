@@ -104,4 +104,5 @@ export const settings: Messages['settings'] = {
   privacyHeading: 'Gizlilik',
   usage: 'Ziyaretlerim sayılsın',
   usageNote: 'Google Analytics ve PostHog ile. Adın hiçbir zaman gönderilmez',
+  usageNoteApp: 'PostHog ile. Adın hiçbir zaman gönderilmez',
 };

@@ -22,6 +22,8 @@ services:
       MAX_PLAYERS_PER_IP: "8"
       # Milestones of players who have allowed the counting go through the game server to PostHog (server/usage.ts)
       USAGE_URL: https://us.i.posthog.com/i/v0/e/
+      # Apps from the stores carry their pages with them, which therefore have an origin of their own. For the first app:
+      # APP_ORIGINS: "https://localhost,capacitor://localhost"
     volumes: ["${DATA_DIR:-/data/colonyte}:/data"]
     networks: [coolify]
     # Other live projects run on the same machine: the game cannot take more than its share

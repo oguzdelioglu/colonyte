@@ -54,7 +54,7 @@ export class PadControl {
   update(dt: number) {
     if (pads.poll()) {
       useDevice('pad');
-      this.app?.noticePad();
+      this.app?.noticePress();
     }
     const isInUse = deviceInUse() === 'pad';
     this.wasInUse = isInUse;
@@ -72,7 +72,7 @@ export class PadControl {
     this.sound.allow();
     const { app } = this;
     // the press was the answer to the question whether somebody is there
-    if (app?.noticePad()) return;
+    if (app?.noticePress()) return;
     if (this.focus.isActive) {
       // the first press after another device only shows where the mark is
       if (!isFirst) this.focus.press(button);

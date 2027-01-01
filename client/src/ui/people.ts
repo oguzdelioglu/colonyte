@@ -34,8 +34,14 @@ const isKnown = (id: string) => !!loadOf(id, 'token') || !!loadOf(id, 'name');
 export const knownPeople = (): Person[] =>
   PLACES.filter(isKnown).map((id) => ({ id, name: loadOf(id, 'name'), isChild: loadOf(id, 'child') === '1' }));
 
-/** The keys of all accounts that are open in this browser. */
-export const allKeys = (): string[] => PLACES.map((id) => loadOf(id, 'token')).filter(Boolean);
+/** Everybody whose account is open in this browser. */
+export const keyHolders = (): KeyHolder[] =>
+  PLACES.filter((id) => loadOf(id, 'token')).map((id) => ({
+    key: loadOf(id, 'token'),
+    name: loadOf(id, 'name'),
+    ...(loadOf(id, 'child') === '1' ? { child: 1 } : {}),
+  }));
+export const allKeys = (): string[] => keyHolders().map(({ key }) => key);
 
 /** Nobody has said yet who plays. */
 export const isUnknown = () => personInUse() === NOBODY;

@@ -2,11 +2,12 @@
 import { deviceInUse } from '../game/device.ts';
 import { pads } from '../game/pads.ts';
 import { couch, isHalf, KEYBOARD, leaveFor, topWindow } from '../game/seat.ts';
+import { pageAddress } from '../platform/addresses.ts';
 import { load, save } from '../ui/storage.ts';
 import { type CouchRecord, saveRecord } from './record.ts';
 import { padKey } from './seats.ts';
 
-const PATH = '/couch/';
+const PATH = pageAddress('/couch/');
 /** On a narrower screen nobody would see much in half of it. */
 const MIN_WIDTH = 900;
 

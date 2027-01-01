@@ -74,6 +74,8 @@ export const causes = {
   ant: 'Overrun by ants',
   mouse: 'Bitten by a mouse',
   age: 'Died of old age, work done',
+  /** One that only a newer server knows. */
+  unknown: 'Reached the end of its life',
 };
 
 /** Comparison of a life with the best results of all lives before. */

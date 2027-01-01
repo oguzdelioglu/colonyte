@@ -5,6 +5,8 @@ import type { GoalKind } from '../../../shared/goals.ts';
 import type { Device } from '../game/device.ts';
 import type { PadKind } from '../game/pad-kinds.ts';
 import { seat } from '../game/seat.ts';
+import { serverAddress } from '../platform/addresses.ts';
+import { shell } from '../platform/shell.ts';
 import { isSpared, onPerson } from '../ui/people.ts';
 import { load, save } from '../ui/storage.ts';
 import { SITE } from './address.ts';
@@ -60,10 +62,14 @@ export interface Counter {
 
 type Consent = 'yes' | 'no' | '';
 
-const COUNTERS: Counter[] = [google, posthog];
+/** No app of a store carries the script of Google. */
+const COUNTERS: Counter[] = shell ? [posthog] : [google, posthog];
 
 /** Whether this page is counted at all. Of two halves at one screen only the first one is: it is one visit. */
-export const isCounted = () => seat !== 2 && (location.hostname === SITE || location.hostname === `www.${SITE}`);
+export function isCounted(): boolean {
+  const { hostname } = new URL(serverAddress('/'));
+  return seat !== 2 && (hostname === SITE || hostname === `www.${SITE}`);
+}
 
 /** The answer of the player; '' as long as there is none. */
 export const consent = () => load('usage') as Consent;

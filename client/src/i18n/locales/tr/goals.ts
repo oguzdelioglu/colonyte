@@ -13,6 +13,7 @@ export const goals: Messages['goals'] = {
   moreLeft: 'Bu hafta {n} hedef kaldı',
   allDone: 'Bu haftanın bütün hedefleri tamam',
   hint: 'Bu hafta: {goals}',
+  unknown: 'Bir sonraki güncellemeyle gelen hedef',
 
   duty: '{n} görev bitir',
   flowers: '{n} çiçeğe uğra',

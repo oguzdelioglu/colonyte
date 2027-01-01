@@ -3,6 +3,7 @@
 import type { Session } from '../../game/session.ts';
 import { t } from '../../i18n/index.ts';
 import { addressWithCode } from '../../net/account-keys.ts';
+import { serverAddress } from '../../platform/addresses.ts';
 import { createElement, icon, setText, setVisible } from '../dom.ts';
 import { focusOn } from '../focus.ts';
 import { hasRoomForPeople } from '../people.ts';
@@ -28,7 +29,7 @@ function createCopyButton(textToCopy: () => string): HTMLButtonElement {
 /** Shows the codes of this player, and on how many devices the account is open. */
 export function deviceSheet(session: Session, onClose: () => void) {
   const known = { code: '', written: '', devices: 1, hasWritten: false };
-  let { origin } = location;
+  let origin = serverAddress();
   let renewal = 0;
   let refresh = () => {};
 

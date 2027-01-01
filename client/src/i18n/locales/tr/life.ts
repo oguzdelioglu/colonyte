@@ -71,6 +71,7 @@ export const causes: Messages['causes'] = {
   ant: 'Karıncalara yenildi',
   mouse: 'Farenin dişine geldi',
   age: 'Yaşlılıktan, işini bitirerek öldü',
+  unknown: 'Ömrünün sonuna geldi',
 };
 
 export const records: Messages['records'] = {

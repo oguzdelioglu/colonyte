@@ -9,14 +9,12 @@ import { launch } from '../../scripts/browser.ts';
 import { server } from '../../scripts/stage.ts';
 import { HAS_JOINED } from './lib/conditions.ts';
 import { evaluate } from './lib/page.ts';
+import { catchMilestones, SITE, SITE_IS_HERE } from './lib/public-site.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, LANDSCAPE, openPage, PHONE, type Screen } from './lib/test-game.ts';
 import { ENGLISH, en, TURKISH, tr } from './lib/texts.ts';
 
-const SITE = 'colonyte.com';
 const GOOGLE = /^https:\/\/[^/]*(google|googletagmanager|google-analytics)\.com\//;
-/** Our own server passes these on to PostHog. The server of the test would refuse them. */
-const MILESTONES = /\/api\/milestone$/;
 const QUESTION = 'section.consent';
 /** Stands for the script of Google: leaves the cookie and sends one request, which the content policy has to allow. */
 const STAND_IN = `document.cookie='_ga=test;path=/;domain=.${SITE}';document.cookie='_ga_TEST=test;path=/';
@@ -29,15 +27,9 @@ mkdirSync('.shots', { recursive: true });
 const report = new Report();
 const game = await server({ LIMIT_IP: '50' });
 const browser = await launch(true, [
-  // requests of a page that is closing slip past the stand-ins: no other name leads anywhere
-  `--host-resolver-rules=MAP ${SITE} 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`,
+  SITE_IS_HERE,
   `--unsafely-treat-insecure-origin-as-secure=http://${SITE}:${game.port}`,
 ]);
-interface PosthogEvent {
-  event: string;
-  distinct_id: string;
-  properties: Record<string, unknown>;
-}
 const allErrors: string[][] = [];
 
 async function visit(screen: Screen, { host = SITE, locale = ENGLISH, path = '/' } = {}) {
@@ -48,11 +40,7 @@ async function visit(screen: Screen, { host = SITE, locale = ENGLISH, path = '/'
     requests.push(route.request().url());
     return route.fulfill({ contentType: 'text/javascript', body: STAND_IN });
   });
-  const events: PosthogEvent[] = [];
-  await page.context().route(MILESTONES, (route) => {
-    events.push(JSON.parse(route.request().postData()!));
-    return route.fulfill({ status: 204 });
-  });
+  const events = await catchMilestones(page.context());
   await page.goto(`http://${host}:${game.port}${path}`);
   await page.waitForSelector('.btn.go');
   return { page, requests, events };

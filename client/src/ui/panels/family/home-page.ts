@@ -6,7 +6,7 @@ import { styleOf } from '../../../../../shared/lineage.ts';
 import { amount, longDate, t, timeAgo } from '../../../i18n/index.ts';
 import { createElement, icon } from '../../dom.ts';
 import { sealColor } from '../../family/looks.ts';
-import { createGoal, familyGoalNote, GOAL_LOOKS, goalText, untilNextGoals } from '../../goals.ts';
+import { createGoal, familyGoalNote, goalLook, goalText, untilNextGoals } from '../../goals.ts';
 import { createBadge } from '../../hud/party-panel.ts';
 import { createKinMark } from '../../lineage/dress.ts';
 import { createRow, factsOf, iconButton, listOf, textButton } from '../list-parts.ts';
@@ -52,7 +52,7 @@ function createMember(view: FamilyView, member: FamilyMember, index: number, { l
   const style = view.members.find(([number]) => number === n)?.[4] ?? 0;
   const { k, n: size } = view.goal;
   const part = share
-    ? createElement('em', 'fam-share', { title: goalText(k, size) }, icon(GOAL_LOOKS[k].icon), `+${amount(share)}`)
+    ? createElement('em', 'fam-share', { title: goalText(k, size) }, icon(goalLook(k).icon), `+${amount(share)}`)
     : null;
   const takeOut = () => remove?.(n);
   const button =

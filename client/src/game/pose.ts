@@ -3,11 +3,11 @@
 import { Mode } from '../../../shared/actions.ts';
 import { Kind, MOVE } from '../../../shared/constants.ts';
 import { climbedShare, hatchDepth } from '../../../shared/hatching.ts';
-import { styleOf } from '../../../shared/lineage.ts';
 import { unpackLook } from '../../../shared/protocol.ts';
 import { FLOWERS, Hit, type World } from '../../../shared/world.ts';
 import type { AnimInput } from '../bee/animator.ts';
 import { SPECIES } from '../bee/crew.ts';
+import { wornLook } from '../bee/looks.ts';
 import { damp, type V3 } from '../engine/math.ts';
 import type { Scene } from '../world/scene.ts';
 
@@ -92,8 +92,8 @@ export function setLook(input: AnimInput, packedLook: number) {
 
 /** What a player has chosen to wear, packed as in the snapshot. */
 export function wear(input: AnimInput, style: number) {
-  input.shimmer = styleOf(style, 'shimmer');
-  input.flower = styleOf(style, 'flower');
+  input.shimmer = wornLook(style, 'shimmer');
+  input.flower = wornLook(style, 'flower');
 }
 
 /** Robbers have lost their hair in many fights: they are dark and shiny. */

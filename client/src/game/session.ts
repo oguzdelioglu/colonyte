@@ -16,7 +16,18 @@ import { language } from '../i18n/index.ts';
 import { backUpKeys, forgetKey } from '../net/account-keys.ts';
 import type { AccountAnswer, AccountWish, Card, Colony, Peek, RefusalReport, Welcome } from '../net/messages.ts';
 import type { Net } from '../net/net.ts';
-import { allKeys, forgetPerson, isChild, isVisitor, makePlaceFor, noteChild, readPerson } from '../ui/people.ts';
+import { serverAddress } from '../platform/addresses.ts';
+import { shell } from '../platform/shell.ts';
+import {
+  allKeys,
+  forgetPerson,
+  isChild,
+  isVisitor,
+  keyHolders,
+  makePlaceFor,
+  noteChild,
+  readPerson,
+} from '../ui/people.ts';
 import { keepPerson, NOBODY, personInUse, usePerson } from '../ui/storage.ts';
 import { load, save } from '../ui/store.ts';
 import { beforeLeaving, neighbour, reloadPage } from './seat.ts';
@@ -33,7 +44,7 @@ export type LineageRequest =
   | { do: 'spread' | 'reset'; side: Side }
   | { do: 'look'; place: LookPlace; choice: number };
 
-/** other: the bee was opened in another tab. version: the page is older than the server. */
+/** other: the bee was opened in another tab. version: the page is older than the server. Both stay until somebody acts. */
 export type Status = 'connecting' | 'online' | 'offline' | 'other' | 'version';
 
 /** Waiting time before the next attempt to connect. */
@@ -87,6 +98,8 @@ export class Session {
   onErased: () => void = () => {};
   /** The player has another name than before. */
   onRenamed: () => void = () => {};
+  /** This app is too old for the server, and the player has to get a new one from its store. */
+  onOutdated: () => void = () => {};
   /** The lineage as the server has told it last, and who wants to hear of the next answer. */
   lineage: LineageView | null = null;
   private readonly lineageWatchers = new Set<(lineage: LineageView) => void>();
@@ -137,7 +150,7 @@ export class Session {
     });
     net.listen('close', () => {
       this.hasPlace = false;
-      if (this.status === 'other' || this.status === 'version') return;
+      if (this.isParted) return;
       this.setStatus('offline');
       this.retry();
     });
@@ -145,6 +158,12 @@ export class Session {
       this.playing = false;
       this.setStatus('other');
     });
+    net.listen('outdated', () => this.becomeOutdated());
+  }
+
+  /** The connection was given up for a reason, so it does not come back by itself. */
+  private get isParted() {
+    return this.status === 'other' || this.status === 'version';
   }
 
   private listenToServer() {
@@ -232,17 +251,25 @@ export class Session {
       else this.askForRanking(this.isRankingWatched ? RANKING_INTERVAL_WATCHED_MS : RANKING_INTERVAL_IN_GAME_MS);
     }, PEEK_INTERVAL_MS);
     addEventListener('online', () => {
-      if (!this.net.open) this.connectAtOnce();
+      if (!this.net.open && !this.isParted) this.connectAtOnce();
     });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && !this.net.open && this.status === 'offline') this.connectAtOnce();
     });
   }
 
+  /**
+   * Whether this page can play with the server. A page of the website gets the same version by loading itself again. An app
+   * keeps its files until its store brings new ones, and plays on as long as the meadow is the same.
+   */
+  private fits({ protocol, digest }: Welcome) {
+    const own = this.digest();
+    return (own === null || digest === own) && (protocol === PROTOCOL || shell !== null);
+  }
+
   private enter(welcome: Welcome) {
-    const digest = this.digest();
-    if (welcome.protocol !== PROTOCOL || (digest !== null && welcome.digest !== digest)) {
-      this.reloadForNewVersion();
+    if (!this.fits(welcome)) {
+      this.becomeOutdated();
       return;
     }
     this.token = welcome.token;
@@ -252,7 +279,7 @@ export class Session {
     save('token', welcome.token);
     noteChild(welcome.child === 1);
     keepPerson();
-    void backUpKeys(allKeys());
+    void backUpKeys(keyHolders());
     this.friend = '';
     this.isArrival = false;
     this.inherited = null;
@@ -264,7 +291,7 @@ export class Session {
   /** A code has brought another account. Returns false when somebody plays with it in the other half of the screen. */
   private openAccount(holder: KeyHolder): boolean {
     if (!makePlaceFor(holder)) return false;
-    void backUpKeys(allKeys());
+    void backUpKeys(keyHolders());
     this.findPerson();
     return true;
   }
@@ -272,7 +299,7 @@ export class Session {
   /** The account was deleted: nobody can go on with it, and whoever plays next says who they are. */
   private loseAccount() {
     const key = forgetPerson(personInUse());
-    if (key) void forgetKey(key, allKeys());
+    if (key) void forgetKey(key, keyHolders());
     usePerson(NOBODY);
     this.switchPerson();
     this.onErased();
@@ -331,7 +358,20 @@ export class Session {
     this.retryTimer = window.setTimeout(() => this.connect(), seconds * 1000 * (0.8 + Math.random() * 0.4));
   }
 
-  /** The server runs a new version: the page reloads once. If that does not help, the message stays. */
+  /** The server runs a version that this page cannot play with. */
+  private becomeOutdated() {
+    if (!shell) {
+      this.reloadForNewVersion();
+      return;
+    }
+    this.playing = false;
+    this.hasPlace = false;
+    this.net.drop();
+    this.setStatus('version');
+    this.onOutdated();
+  }
+
+  /** The page reloads once. If that does not help, the message stays. */
   private reloadForNewVersion() {
     this.rememberLife();
     this.playing = false;
@@ -426,6 +466,7 @@ export class Session {
     this.inherited = null;
     this.playing = true;
     if (this.net.open) this.join();
+    else if (this.status === 'version') this.becomeOutdated();
     else if (this.status === 'other') {
       this.setStatus('connecting');
       this.connect();
@@ -444,6 +485,7 @@ export class Session {
     this.playing = false;
     this.hasPlace = false;
     this.isArrival = true;
+    if (this.status === 'version') return;
     this.net.drop();
     this.setStatus('connecting');
     this.connect();
@@ -504,8 +546,8 @@ export class Session {
     return styleOf(this.style, 'flower') === CROWN_LOOK;
   }
 
-  /** The address of the start page, also when this page is one half of the screen. */
+  /** The address of the start page, also when this page is one half of the screen or the page of an app. */
   get invite() {
-    return `${location.origin}/?with=${this.inv}`;
+    return serverAddress(`/?with=${this.inv}`);
   }
 }

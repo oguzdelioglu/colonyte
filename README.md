@@ -91,24 +91,26 @@ The game uses its own WebGL 2 engine and has **one runtime dependency**, [`ws`](
 | Bots | Use the same input interface as players. They fill the hive and leave as people join. Those with a name carry the mark “bot” and are never ranked. |
 | Admin page | `/admin/` shows live who is connected and where, and every player with filters, lives and visits, with kicks, bans and the number of bots. Messages and names that players have reported wait there, each with what is left of its 24 hours. Visits hold the internet address and are deleted after 30 days. It exists only when the server has an `ADMIN_PASSWORD`. |
 | Saves | SQLite through `node:sqlite`. Each of your devices keeps its own key to your bee; a code brings it back when all of them are lost. Whoever wants to be forgotten deletes the account in the settings or on a page of its own, and a restored copy of the database does not bring it back. |
+| Updates | After an update a page of the website loads itself again. An app from a store would keep its files for a while, so the server also speaks with older versions: messages change only by addition, and the tests play with the real files of the oldest one. |
 
 With 200 simulated players, the most that fit into the game, a server step took 4.6 ms on average and 8.9 ms at the 99th percentile on an Apple M3 Max. Each client received about 8.5 KB per second.
 
 ```
 client/src/
-  engine/  WebGL 2 pipeline, light, shadows, quality levels
-  bee/     anatomy, skeleton, inverse kinematics, animation, hair, wings
-  world/   terrain, grass, flowers, hive, water, animals, weather
-  game/    camera, input, prediction, task guidance
-  ui/      menu, HUD, settings
-  couch/   the page around two players at one screen
-  i18n/    all texts: English is the source, Turkish the second language
-  guide/   the game guide, filled from the game's own data at build time
-  legal/   privacy policy, terms of use, and the page that deletes an account
-  admin/   the admin page
-shared/    rules, movement, protocol and world, used by both sides
-server/    simulation, colony, combat, tasks, bots, storage
-tests/     unit, browser, load, image comparison and long-run simulation
+  engine/   WebGL 2 pipeline, light, shadows, quality levels
+  bee/      anatomy, skeleton, inverse kinematics, animation, hair, wings
+  world/    terrain, grass, flowers, hive, water, animals, weather
+  game/     camera, input, prediction, task guidance
+  ui/       menu, HUD, settings
+  couch/    the page around two players at one screen
+  platform/ what an app from a store does differently from a browser
+  i18n/     all texts: English is the source, Turkish the second language
+  guide/    the game guide, filled from the game's own data at build time
+  legal/    privacy policy, terms of use, and the page that deletes an account
+  admin/    the admin page
+shared/     rules, movement, protocol and world, used by both sides
+server/     simulation, colony, combat, tasks, bots, storage
+tests/      unit, browser, load, image comparison and long-run simulation
 ```
 
 ## Tests

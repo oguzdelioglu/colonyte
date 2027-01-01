@@ -41,9 +41,12 @@ export const PLACE_LOOKS: Record<LookPlace, PlaceLook> = {
   trail: { name: 'looks.trail', note: 'looks.trailNote' },
 };
 
-/** Name of a choice, 1 for the first one of the place. */
-export const lookName = (place: LookPlace, choice: number): MessageKey =>
-  choice ? LOOK_NAMES[LOOKS[place][choice - 1]![0]] : 'looks.none';
+/** Name of a choice, 1 for the first one of the place. It can have been made in a newer version of the game. */
+export function lookName(place: LookPlace, choice: number): MessageKey {
+  if (!choice) return 'looks.none';
+  const look = LOOKS[place][choice - 1];
+  return look ? LOOK_NAMES[look[0]] : 'app.unknown';
+}
 
 export interface PageLook {
   name: MessageKey;

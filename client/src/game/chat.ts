@@ -13,6 +13,8 @@ export class Chat {
   isRead = false;
   /** What stands between the player and the first message, as the server has told it last. */
   gate: ChatGate = 'ask';
+  /** The age from which the chat is open in the country of the player. */
+  opensAt: AgeGroup = 13;
   onGate: () => void = () => {};
   /** New lines; `isOld`: they are from the time before the player came. */
   onLines: (lines: ChatLine[], isOld: boolean) => void = () => {};
@@ -29,6 +31,7 @@ export class Chat {
     net.listen('chatgone', ({ l }) => this.withdraw(new Set(l)));
     net.listen('chatgate', ({ is, from, young }) => {
       this.gate = is;
+      this.opensAt = from;
       noteChatGate(is === 'closed' ? from : 0, !!young);
       this.onGate();
     });

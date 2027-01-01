@@ -1,7 +1,6 @@
 // A "photo" of one animal: many pictures through different points of the lens are added up, as in the original bee
 // scene. The start screen and the life card use it.
 
-import { styleOf } from '../../../shared/lineage.ts';
 import {
   bindTarget,
   caps,
@@ -19,6 +18,7 @@ import {
 import { Color, frustum, lookMat, mul, ortho, TAU, V3 } from '../engine/math.ts';
 import { EnvMap } from '../engine/pmrem.ts';
 import { hoverBones, hoverMatrix, hoverPhase } from './hover.ts';
+import { wornLook } from './looks.ts';
 import type { BeeRenderer } from './renderer.ts';
 import { PARAM, Pose, ROW } from './rig.ts';
 import { ACCUM_F, FINAL_F, MEADOW_F, STUDIO_SKY } from './shaders.ts';
@@ -175,8 +175,8 @@ export class Portrait {
     data[wing] = this.phase(t);
     data[wing + 3] = 1;
     const look = (ROW.params + PARAM.look) * 4;
-    data[look] = styleOf(this.style, 'shimmer');
-    data[look + 1] = styleOf(this.style, 'flower');
+    data[look] = wornLook(this.style, 'shimmer');
+    data[look + 1] = wornLook(this.style, 'flower');
     r.begin();
     r.submit({
       row: 0,

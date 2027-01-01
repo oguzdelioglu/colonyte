@@ -18,11 +18,8 @@ import {
   usesPhone,
 } from './dom.ts';
 import { DUTY_ICON } from './hud/symbols.ts';
-import { PERK_LOOKS, SYNERGY_LOOKS } from './perks.ts';
+import { perkLook, SYNERGY_LOOKS } from './perks.ts';
 import { pips } from './risk.ts';
-
-export { PERK_LOOKS, perkRow } from './perks.ts';
-export { pips } from './risk.ts';
 
 /** A task on offer, as the server sends it. */
 export interface Offer {
@@ -297,7 +294,7 @@ export class Choice {
   private drawPerks() {
     this.cards.replaceChildren(
       ...this.perks.map((key, index) => {
-        const perk = PERK_LOOKS[key] ?? PERK_LOOKS.wings!;
+        const perk = perkLook(key);
         const pairs = completedBy(this.ownPerks(), key).map((name) => SYNERGY_LOOKS[name]);
         return this.createCard(index, {
           icon: perk.icon,

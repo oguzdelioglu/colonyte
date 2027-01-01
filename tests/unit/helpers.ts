@@ -12,6 +12,7 @@ import { Cell, neighbors } from '../../shared/comb.ts';
 import { AUTUMN_S, Button, DAY_S, DT, Kind, SPRING_S, SUMMER_S, WINTER_S, YEAR_S } from '../../shared/constants.ts';
 import type { NetInput } from '../../shared/protocol.ts';
 import { CELLS_PER_SIDE, COMB, type Flower, Surface } from '../../shared/world.ts';
+import { readLikePage14 } from './page-14.ts';
 
 const TICKS_PER_SECOND = 30;
 /** A practised player releases the key this far into the bright zone (share of its width). */
@@ -111,8 +112,9 @@ export class Player {
   }
 
   private receive(message: any) {
-    if (message.t === 'ev') this.received.push(...message.l);
-    else this.received.push(message);
+    const messages = message.t === 'ev' ? message.l : [message];
+    messages.forEach(readLikePage14);
+    this.received.push(...messages);
     if (message.t === 'welcome') this.token = message.token;
   }
 

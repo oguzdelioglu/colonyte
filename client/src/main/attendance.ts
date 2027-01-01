@@ -37,8 +37,8 @@ export class Attendance {
     topWindow.document.title = text;
   }
 
-  /** The player has used the gamepad. Returns whether that was the answer to the question. */
-  noticePad(): boolean {
+  /** The player has pressed something that is no event of the page. Returns whether that was the answer to the question. */
+  noticePress(): boolean {
     return this.watch.notice();
   }
 

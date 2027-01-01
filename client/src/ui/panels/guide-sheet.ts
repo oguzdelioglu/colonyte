@@ -1,7 +1,10 @@
-// The game guide in a window. With a gamepad nobody can use another tab, so the guide comes to the player.
+// The game guide in a window. With a gamepad nobody can use another tab, and an app has none: then the guide comes to the
+// player.
 import { languageInfo, t } from '../../i18n/index.ts';
-import { createElement, icon, padCapOf } from '../dom.ts';
-import { backButton, sheet } from './sheet.ts';
+import { openLinksOutside, pageAddress } from '../../platform/addresses.ts';
+import { shell } from '../../platform/shell.ts';
+import { createElement, icon, padCapOf, usesPad } from '../dom.ts';
+import { backButton, closeSheet, sheet } from './sheet.ts';
 
 /** A chapter counts as open when its heading is at most this far below the upper edge (px). */
 const CHAPTER_LINE = 140;
@@ -14,20 +17,30 @@ function turnPage(frame: HTMLIFrameElement, step: number) {
   next?.scrollIntoView({ behavior: 'instant' });
 }
 
-/** The ways back to the game are of no use in the window, and the keys in the texts become buttons of the gamepad. */
-function prepare({ documentElement: page }: Document) {
+/** The ways back to the game are of no use in the window. With a gamepad the keys in the texts become its buttons. */
+function prepare(guide: Document) {
+  const { documentElement: page } = guide;
+  openLinksOutside(guide);
+  // after a click in the guide its page has the keyboard, and the window would not hear of this key
+  guide.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !event.defaultPrevented) closeSheet();
+  });
   page.classList.add('in-game');
+  if (!usesPad()) return;
   for (const cap of page.querySelectorAll<HTMLElement>('[data-k]')) {
     const picture = padCapOf(cap.dataset.k!);
     if (picture) cap.innerHTML = picture;
   }
 }
 
-export function guideSheet(onClose: () => void = () => {}) {
+/** For the links to the guide. Returns whether it has opened in a window; otherwise the browser follows the link. */
+export function openGuideHere(event: Event, onClose: () => void = () => {}): boolean {
+  if (!shell && !usesPad()) return false;
+  event.preventDefault();
   sheet(
     () => {
       const frame: HTMLIFrameElement = createElement('iframe', 'guide-frame', {
-        src: languageInfo().guidePath,
+        src: pageAddress(languageInfo().guidePath),
         title: t('menu.guide'),
         onload: () => frame.contentDocument && prepare(frame.contentDocument),
       });
@@ -43,4 +56,5 @@ export function guideSheet(onClose: () => void = () => {}) {
     onClose,
     { className: 'guide-window' },
   );
+  return true;
 }

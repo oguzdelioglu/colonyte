@@ -7,7 +7,7 @@ import { amount, t } from '../../i18n/index.ts';
 import { escapeHtml } from '../dom.ts';
 import { familyNewsText } from '../family/news.ts';
 import type { Announcement } from '../fest.ts';
-import { GOAL_LOOKS, goalText } from '../goals.ts';
+import { goalLook, goalText } from '../goals.ts';
 import { load, save } from '../storage.ts';
 import type { HudContext } from './context.ts';
 import { isInLesson, isQuiet } from './quiet.ts';
@@ -129,7 +129,7 @@ export class FamilyHerald {
       small: t(family ? 'goals.familyReached' : 'goals.reached'),
       title: goalText(k, n),
       sub: escapeHtml([gift, family ? '' : rest].filter(Boolean).join(' · ')),
-      icon: GOAL_LOOKS[k].icon,
+      icon: goalLook(k).icon,
       seconds: GOAL_SECONDS,
     });
   }

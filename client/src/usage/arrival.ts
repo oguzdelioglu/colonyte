@@ -39,9 +39,8 @@ export function noteArrival(): Arrival {
   return arrival;
 }
 
-/** The same as the query of the connection to the server. Empty values are left out. */
-export function arrivalQuery({ referrer, campaign, mark, isInvited }: Arrival): string {
+/** The same as values for the address of the connection. What is empty is left out. */
+export function describeArrival({ referrer, campaign, mark, isInvited }: Arrival): Record<string, string> {
   const values = { r: referrer, s: campaign[0], m: campaign[1], c: campaign[2], k: mark, w: isInvited ? '1' : '' };
-  const query = new URLSearchParams(Object.entries(values).filter(([, value]) => value)).toString();
-  return query && `?${query}`;
+  return Object.fromEntries(Object.entries(values).filter(([, value]) => value));
 }

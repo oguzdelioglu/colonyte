@@ -1,7 +1,7 @@
 // A second place for the keys of a browser: a cookie that no script can read. Some browsers empty the storage of a page
 // that was not opened for a week. The cookie stays, and with it the way back into the accounts of everyone who plays there.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { KEYS_COOKIE, MAX_PEOPLE } from '../shared/people.ts';
+import { ACCOUNT_KEY, KEYS_COOKIE, MAX_PEOPLE } from '../shared/people.ts';
 import { COOKIE_DAYS } from '../shared/retention.ts';
 import type { Keys } from './keys.ts';
 import type { Store } from './persist.ts';
@@ -11,8 +11,7 @@ export const KEYS_PATH = '/api/keys';
 /** In seconds. Every visit starts the time anew. */
 const MAX_AGE = COOKIE_DAYS * 86400;
 const MAX_BODY_BYTES = 1024;
-/** The letters of a key, and what separates two of them. */
-const KEY = /^[\w-]{20,80}$/;
+/** What separates two keys. */
 const SEPARATOR = '.';
 
 function keysInCookie({ headers }: IncomingMessage): string[] {
@@ -24,7 +23,7 @@ function keysInCookie({ headers }: IncomingMessage): string[] {
 function selectKeys(keys: Keys, candidates: readonly unknown[]): Map<string, string> {
   const byAccount = new Map<string, string>();
   for (const candidate of candidates) {
-    if (typeof candidate !== 'string' || !KEY.test(candidate)) continue;
+    if (typeof candidate !== 'string' || !ACCOUNT_KEY.test(candidate)) continue;
     const account = keys.accountOf(candidate);
     if (account && !byAccount.has(account)) byAccount.set(account, candidate);
     if (byAccount.size === MAX_PEOPLE) break;

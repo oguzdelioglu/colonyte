@@ -29,6 +29,8 @@ export const chat = {
   },
   rulesFirst: 'Before your first message',
   birthYear: 'In which year were you born?',
+  /** In an app, when the account of the phone tells the age. */
+  ageKnown: 'Your age group comes from your device',
   birthYearNote: 'Only your age group is kept, not the year',
   birthYearWrong: 'Write the year with four digits.',
   birthMonth: 'And in which month?',

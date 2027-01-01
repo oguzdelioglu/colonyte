@@ -31,6 +31,10 @@ export const menu = {
   },
   bots: { one: '{n} bot', other: '{n} bots' },
   consent: 'We count visits with Google Analytics and PostHog, which sets cookies. Your name is never sent.',
+  /** Only in an app that fills the screen of a computer. */
+  quit: 'Quit the game',
+  /** For the apps of the stores. They have neither cookies nor Google Analytics. */
+  consentApp: 'We count visits with PostHog. Your name is never sent.',
   consentMore: 'Details:',
   consentYes: 'OK',
   consentNo: 'Turn it off',

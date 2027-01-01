@@ -59,6 +59,16 @@ test('the address of the connection is only read as text of limited length', () 
   assert.ok(nonsense.campaign.length <= 120);
 });
 
+test('an app names its store and its version instead of a browser', () => {
+  const headers = { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148' };
+  const app = originOf(headers, '/ws?v=15&a=ios&n=1.2.0');
+  assert.deepEqual([app.protocol, app.device, app.source], [15, 'iPhone · App Store 1.2.0', 'direct']);
+  const desktop = originOf({ 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/150.0' }, '/ws?v=15&a=steam&n=1.0');
+  assert.equal(desktop.device, 'Windows · Steam 1.0');
+  const website = originOf({ 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/150.0' }, '/ws?v=14');
+  assert.deepEqual([website.protocol, website.device], [14, 'Windows · Chrome']);
+});
+
 const EVERYONE: AccountQuery = { q: '', status: 'all', kind: -1, country: '', source: 'any', sort: 'seen', limit: 50 };
 
 function visit(game: ReturnType<typeof createGame>, name: string, origin: Partial<Origin>, token = '') {

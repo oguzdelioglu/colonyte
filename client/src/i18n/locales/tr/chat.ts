@@ -25,6 +25,7 @@ export const chat: Messages['chat'] = {
   muted: '{n} dakika daha yazamazsın.',
   rulesFirst: 'İlk mesajından önce',
   birthYear: 'Hangi yıl doğdun?',
+  ageKnown: 'Yaş grubun cihazından alındı',
   birthYearNote: 'Yalnız yaş grubun saklanır, yıl saklanmaz',
   birthYearWrong: 'Yılı dört rakamla yaz.',
   birthMonth: 'Peki hangi ay?',

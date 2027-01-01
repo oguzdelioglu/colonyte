@@ -15,6 +15,7 @@ export const goals = {
   },
   allDone: 'All goals of this week are done',
   hint: 'This week: {goals}',
+  unknown: 'A goal that comes with the next update',
 
   duty: {
     one: 'Finish {n} task',

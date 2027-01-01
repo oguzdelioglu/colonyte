@@ -11,13 +11,14 @@ import { couch, isHalf, isLeavingOnPurpose, seat } from '../game/seat.ts';
 import type { Session, Welcome } from '../game/session.ts';
 import { lessonProgress, t } from '../i18n/index.ts';
 import type { Net } from '../net/net.ts';
+import { shell } from '../platform/shell.ts';
 import type { Backdrop } from '../ui/backdrop.ts';
 import type { EndScreen } from '../ui/card.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';
 import type { Hud } from '../ui/hud.ts';
 import { type Menu, refusalText } from '../ui/menu.ts';
 import type { LineageWindow } from '../ui/panels/lineage-sheet.ts';
-import { chatRulesSheet, closeSheet, partySheet, pauseSheet, restSheet, sheetOpen } from '../ui/panels.ts';
+import { chatRulesSheet, closeSheet, partySheet, pauseSheet, restSheet, sheetOpen, updateSheet } from '../ui/panels.ts';
 import { mayChat } from '../ui/people.ts';
 import { dashOf } from '../ui/player-state.ts';
 import { load, save, settings } from '../ui/store.ts';
@@ -184,9 +185,18 @@ export class App {
     void input.lock();
   }
 
-  /** The player has used the gamepad. Returns whether that was the answer to the question "are you still there". */
-  noticePad(): boolean {
-    return this.attendance.noticePad();
+  /**
+   * The player has used the gamepad, or the back button of a phone. Returns whether that was the answer to the question
+   * "are you still there".
+   */
+  noticePress(): boolean {
+    return this.attendance.noticePress();
+  }
+
+  /** The back button of a phone, when no window is open. Returns false on the start screen: there the game is left. */
+  goBack(): boolean {
+    if (this.isSteering()) this.commands.start('pause');
+    return !this.parts.menu.visible;
   }
 
   /** Takes mouse, keys and touch buttons away from the player. */
@@ -368,6 +378,10 @@ export class App {
     };
     session.onRest = () => this.greetAfterRest();
     session.onRenamed = () => menu.forgetName();
+    session.onOutdated = () => {
+      this.returnToMenu();
+      updateSheet(() => this.parts.sound.cue('tap'));
+    };
     session.onErased = () => {
       closeSheet(true);
       this.returnToMenu();
@@ -400,7 +414,8 @@ export class App {
     session.onStatus = (status) => {
       menu.refresh();
       if (status === 'version') {
-        cover(true, t('app.updated'));
+        // the page loads itself again
+        if (!shell) cover(true, t('app.updated'));
         return;
       }
       if (this.state === 'menu') return;
@@ -506,9 +521,9 @@ export class App {
     net.listen('ranking', ({ week }) => pad.showPlace(week.me?.place ?? 0));
   }
 
-  /** Outside of the hive the tab does not close by accident. During development it does not ask. */
+  /** Outside of the hive the tab does not close by accident. An app, and a page during development, do not ask. */
   private confirmLeaving() {
-    if (import.meta.env?.DEV) return;
+    if (shell || import.meta.env?.DEV) return;
     addEventListener('beforeunload', (event) => {
       const { self } = this.parts.net;
       if (isLeavingOnPurpose()) return;

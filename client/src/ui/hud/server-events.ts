@@ -335,7 +335,7 @@ function listenToColony(listen: Listen, { fest, toasts, cue }: HudContext, { spr
         icon: 'nest',
         seconds: 4,
       });
-    } else {
+    } else if (event === 'founded' || event === 'ended') {
       const isNew = event === 'founded';
       const text = isNew ? t('notices.nestFounded') : t('notices.nestEnded', { n });
       toasts.show(text, 'nest', { tone: isNew ? 'good' : '', seconds: 9, key: 'nest' });
@@ -468,8 +468,10 @@ const GOOD_NEWS: ReadonlySet<PartyNews> = new Set(['joined', 'youJoined', 'frien
 
 function listenToParty(listen: Listen, { toasts, cue }: HudContext) {
   listen('partynews', ({ k, by }) => {
+    const text = partyNewsText(k, by);
+    if (!text) return;
     const isWelcome = GOOD_NEWS.has(k);
-    toasts.show(partyNewsText(k, by), 'friend', { tone: isWelcome ? 'good' : '', key: 'party' });
+    toasts.show(text, 'friend', { tone: isWelcome ? 'good' : '', key: 'party' });
     cue(isWelcome ? 'level' : 'soft');
   });
   listen('invited', () => cue('offer'));

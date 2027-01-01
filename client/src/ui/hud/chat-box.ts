@@ -296,7 +296,7 @@ export class ChatBox {
   }
 
   private explain(why: ChatRefusal, minutes: number, text: string) {
-    const note = t(REFUSALS[why], { n: minutes });
+    const note = t(REFUSALS[why] ?? 'app.unknownReason', { n: minutes });
     if (this.isOpen) this.append(createNote(note));
     else this.pass(createNote(note), NEWS_SECONDS);
     // the words are not lost

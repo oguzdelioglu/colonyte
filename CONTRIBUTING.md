@@ -90,6 +90,10 @@ If you changed something that players see or feel, also run the matching browser
 | `npm run e2e:tour` | tour of the screen for new players |
 | `npm run e2e:guide` | game guide and menu links (run `npm run build` first) |
 | `npm run e2e:legal` | privacy policy, terms of use, and the page that deletes an account |
+| `npm run e2e:consent` | the note about counting, and what is counted after which answer |
+| `npm run e2e:update` | an update and a crash of the server while somebody plays |
+| `npm run e2e:compat` | older pages with the server of today, and pages of today with newer servers (needs the history of the repository) |
+| `npm run e2e:app` | what the game does differently inside of an app from a store |
 | `npm run e2e:settings` | every settings tab, live effect and key rebinding |
 | `npm run e2e:solid` | collisions match the visible surfaces |
 | `npm run e2e:audio` | sound (measured, not audible) |
@@ -135,11 +139,26 @@ The check turns green for exactly the commit that you signed, and the maintainer
 - **Dependencies:** the game ships with one runtime dependency (`ws`). New ones need approval in an issue first, including development tools.
 - **Server authority:** the server never trusts the client. Every new message is validated, limited in rate, and tested with bad input.
 - **Data about players:** whoever stores something new, or for longer, changes the privacy policy as well, in every language, and its date in `client/src/legal/facts.ts`. What an account owns is deleted with it (`server/game/erase.ts`).
-- **Protocol:** a change to the binary format needs a new protocol version. New JSON event fields do not.
-- **World:** the server and every client build the same world from the same code. A change that alters `world.digest` needs an agreed issue.
+- **Messages and world:** an app from a store goes on playing for weeks with a newer server. Read [Older versions](#older-versions) before you change a message, the binary format, the world or the way a bee moves.
+- **Apps:** whatever an app of a store does differently from a browser goes through `client/src/platform/`. The rest of the game does not ask where it runs.
 - **Performance:** no allocations in per-frame code where they can be avoided. Name the device you measured on.
 - **Tests:** a bug fix comes with a test that fails without it. Tests make no sound and contact no outside servers.
 - **Look of the bee:** the bee is protected by `npm run golden`, which compares it with stored frames. Do not change the reference images.
+
+## Older versions
+
+When the server has a newer version, a page of the website loads itself again. An app from a store cannot do that. It carries its files with it, and until the store has looked at the next version and the player has installed it, the old one plays with the new server. The server is therefore always updated before the apps are, and it takes care of both.
+
+`shared/protocol/messages.ts` has two numbers: `PROTOCOL`, the version of the messages, and `MIN_PROTOCOL`, the oldest one that may still play. For everything in between:
+
+- **Messages change only by addition.** New messages and new fields are always possible. Whoever does not know a message ignores it, and what has an unknown name, such as a new task, look or cause of death, gets a neutral text (`app.unknown`). A field that pages read is never left out, renamed or given another type, and the server never depends on a field that an older page does not send.
+- **The binary snapshot grows only at its end.** A field in the middle would move everything behind it.
+- **The world is the same on both sides.** An app whose meadow has another `world.digest` cannot play at all. Such a change needs an agreed issue and waits until `MIN_PROTOCOL` rises. The same is true for the way a bee moves, unless older pages keep getting the old values.
+- **What an older page cannot show** is not sent to it. A new way to move, for example, is only for pages that know it: `client.origin.protocol >= 15`.
+- **`PROTOCOL` rises** with everything that an older page would miss, so that the website loads itself again.
+- **`MIN_PROTOCOL` rises** only when every store has had an app of that version for at least 60 days. Whoever is still older is asked to update.
+
+`tests/unit/page-14.ts` is the record of what a page of version 14 needs. Every message of every unit test has to satisfy it. `npm run e2e:compat` plays with the real files of the oldest version, which it builds from the commit `OLDEST_APP`. Both change only when `MIN_PROTOCOL` rises: then a record of that version takes the place of the old one.
 
 ## Languages
 

@@ -75,6 +75,10 @@
   .birth .m-note {
     grid-row: 4;
   }
+  /* The device has told the age, so there is no question above it. */
+  .birth .m-note:first-child {
+    grid-row: 1;
+  }
   .birth .btn {
     grid-row: 5;
     align-self: end;

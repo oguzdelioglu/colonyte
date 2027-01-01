@@ -1,6 +1,6 @@
 // Everything that a player can wear: the colours, and the shapes of the flowers. The shaders paint with them, the
 // window of the lineage shows them as samples.
-import { LOOKS, type LookPlace } from '../../../shared/lineage.ts';
+import { LOOKS, type LookPlace, styleOf } from '../../../shared/lineage.ts';
 import { CROWN_LOOK } from '../../../shared/results.ts';
 
 type Rgb = readonly [number, number, number];
@@ -49,6 +49,12 @@ export const colorsOf = (place: LookPlace) => COLORS[place];
 
 /** The colours of a choice, 1 for the first one. */
 export const lookColor = (place: LookPlace, choice: number): LookColor | undefined => COLORS[place][choice - 1];
+
+/** What a packed style shows in this place. What only a newer version has is left out: no shader here could draw it. */
+export function wornLook(style: number, place: LookPlace): number {
+  const choice = styleOf(style, place);
+  return lookColor(place, choice) ? choice : 0;
+}
 
 const channel = (hex: string, index: number) => {
   const value = Number.parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16) / 255;

@@ -6,8 +6,10 @@ import { type MessageKey, t } from '../../i18n/index.ts';
 import type { IconName } from '../dom.ts';
 import { GOAL_LOOKS, goalText } from '../goals.ts';
 
-/** `by` is a player or the family, so the texts get it under both names. agreed: the question itself shows it. */
-const NEWS: Record<Exclude<FamilyNews, 'agreed'>, MessageKey> = {
+/** What needs words. That the other one has agreed, the question itself shows. */
+type NewsInWords = Exclude<FamilyNews, 'agreed'>;
+/** `by` is a player or the family, so the texts get it under both names. */
+const NEWS: Record<NewsInWords, MessageKey> = {
   asked: 'family.newsAsked',
   declined: 'bond.newsDeclined',
   busy: 'family.newsBusy',
@@ -28,9 +30,11 @@ const NEWS: Record<Exclude<FamilyNews, 'agreed'>, MessageKey> = {
   reported: 'chat.reported',
 };
 
-/** '' for news that needs no words. */
+const hasWords = (k: FamilyNews): k is NewsInWords => Object.hasOwn(NEWS, k);
+
+/** '' for news that needs no words, or that only a newer server knows. */
 export const familyNewsText = (k: FamilyNews, by: string): string =>
-  k === 'agreed' ? '' : t(NEWS[k], { name: by || t('work.aBee'), family: by, n: REPORT_HOURS });
+  hasWords(k) ? t(NEWS[k], { name: by || t('work.aBee'), family: by, n: REPORT_HOURS }) : '';
 
 const LINES: Record<ChronicleKind, { text: MessageKey; icon: IconName }> = {
   founded: { text: 'family.lineFounded', icon: 'seal' },

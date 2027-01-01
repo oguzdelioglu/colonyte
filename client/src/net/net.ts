@@ -1,7 +1,7 @@
 // Connection to the server: clock, snapshots and samples of the other entities. ?lag=120 adds an artificial delay in ms.
 
 import { Mode } from '../../../shared/actions.ts';
-import { DT } from '../../../shared/constants.ts';
+import { DT, Kind } from '../../../shared/constants.ts';
 import {
   decodeRuns,
   Msg,
@@ -48,6 +48,8 @@ const ACTION_AGE_STEPS = 15;
 const MAX_CLOCK_LEAD_SECONDS = 1;
 /** One changed flower or cell: its number (2 bytes) and its value. */
 const CHANGE_BYTES = 3;
+/** The server can be newer than this page. Nobody here knows how to draw another kind of being, so it stays unseen. */
+const KNOWN_KINDS: ReadonlySet<number> = new Set(Object.values(Kind));
 
 type Handler = (message: never) => void;
 
@@ -93,8 +95,18 @@ export class Net {
     this.handlers.set(name, handlers);
   }
 
+  /**
+   * Messages without a listener come from a newer server and are passed over. A listener that stumbles over something new
+   * in one that it knows does not keep the others from hearing it.
+   */
   private emit(name: string, message: unknown) {
-    for (const handler of this.handlers.get(name) ?? []) handler(message as never);
+    for (const handler of this.handlers.get(name) ?? []) {
+      try {
+        handler(message as never);
+      } catch (error) {
+        reportError(error);
+      }
+    }
   }
 
   // ---- connection ----
@@ -271,7 +283,7 @@ export class Net {
     const goneCount = reader.u8();
     for (let i = 0; i < changedCount; i++) {
       const entity = readEntity(reader, this.known);
-      if (entity) this.addSample(entity, time);
+      if (entity && KNOWN_KINDS.has(entity.kind)) this.addSample(entity, time);
     }
     for (let i = 0; i < goneCount; i++) {
       const id = reader.u16();

@@ -16,5 +16,13 @@ export const app: Messages['app'] = {
   openedElsewhere: 'Arın başka bir sekmede açıldı.',
   continueHere: 'Burada devam et',
   updated: 'Oyun güncellendi. Sayfa yenileniyor…',
+  updateTitle: 'Yeni sürüm hazır',
+  updateText:
+    'Çayır yenilendi, oyunun bu sürümü artık oraya giremiyor. Arın, soyun ve arkadaşların yeni sürümde seni bekliyor.',
+  update: 'Oyunu güncelle',
+  updateNote: 'Oynamaya devam etmek için oyunu güncelle.',
+  unknown: 'Yeni bir şey',
+  unknownNote: 'Oyunun bu sürümü bunu henüz tanımıyor. Bir sonraki güncelleme getirecek.',
+  unknownReason: 'Bu kez olmadı. Oyunu güncellemek işe yarayabilir.',
   clickToLook: 'Etrafa bakmak için tıkla',
 };

@@ -29,6 +29,8 @@ export const menu: Messages['menu'] = {
   bots: '{n} bot',
   consent:
     'Ziyaretleri Google Analytics ve PostHog ile sayıyoruz, bunun için çerez kullanılıyor. Adın hiçbir zaman gönderilmez.',
+  quit: 'Oyundan çık',
+  consentApp: 'Ziyaretleri PostHog ile sayıyoruz. Adın hiçbir zaman gönderilmez.',
   consentMore: 'Ayrıntı:',
   consentYes: 'Tamam',
   consentNo: 'Kapat',

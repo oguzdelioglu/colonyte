@@ -60,7 +60,7 @@ export const en = {
       },
       {
         name: 'Visits',
-        what: 'When you came and went, your internet address (IP), your country and language, the kind of device and browser, and what led you here, as far as your browser tells it: a page, an app, a campaign or the link of a friend.',
+        what: 'When you came and went, your internet address (IP), your country and language, the kind of device and of browser or app, and what led you here, as far as your browser tells it: a page, an app, a campaign or the link of a friend.',
         purpose:
           'To find out who spoils the game for others, to protect the server, and to see how people learn of the game.',
         time: '{visitDays} days. How you found the game the first time stays with your account.',
@@ -116,7 +116,7 @@ export const en = {
     statisticsTitle: 'Statistics',
     statistics: [
       'Google Analytics and PostHog count how the game is used. This is on from the beginning, and one press ends it: on the start page, or later in the settings under “Account”.',
-      'What is counted are steps of the game, such as the first flight, a finished task or the end of a life, the time in the game, how smoothly the picture runs, and errors. With them go the kind of device, browser and screen, the language, the page that led you here, and your internet address, from which the two services work out the country.',
+      'What is counted are steps of the game, such as the first flight, a finished task or the end of a life, the time in the game, how smoothly the picture runs, and errors. With them go the kind of device, of browser or app and of screen, the language, the page that led you here, and your internet address, from which the two services work out the country.',
       'Your name, your account and your messages are never sent. The functions for advertising are switched off. PostHog works in the United States, and Google in other countries as well.',
     ],
     statisticsLinks: { google: 'How Google uses the data', posthog: 'How PostHog uses the data' },

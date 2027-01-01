@@ -1,9 +1,14 @@
 // Where a connection comes from: kind of device and country, as far as the headers tell, and the page or platform that has
-// led to the game, as our page tells it in the address of the connection. For the admin page.
+// led to the game, as our page tells it in the address of the connection. For the admin page. And which version of the game
+// it is.
 import type { IncomingHttpHeaders } from 'node:http';
-import { type Arrival, NO_ARRIVAL, type Source, sourceOf } from '../shared/sources.ts';
+import { readVersion, STORES } from '../shared/page-version.ts';
+import { type Arrival, type Source, sourceOf } from '../shared/sources.ts';
 
 export interface Origin {
+  /** See PROTOCOL; 0: an older page of the website, or a program that does not tell. */
+  protocol: number;
+  /** System and browser, or system and app. */
   device: string;
   /** two letters, or '' */
   country: string;
@@ -17,6 +22,7 @@ export interface Origin {
   invited: boolean;
 }
 export const UNKNOWN_ORIGIN: Origin = {
+  protocol: 0,
   device: '',
   country: '',
   source: '',
@@ -61,11 +67,8 @@ const MAX_CAMPAIGN = 120;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/g;
 
 /** What the page tells, see client/src/usage/arrival.ts. Anybody can write anything here: it is only text. */
-function readArrival(address: string): Arrival {
-  const at = address.indexOf('?');
-  if (at < 0) return NO_ARRIVAL;
-  const query = new URLSearchParams(address.slice(at));
-  const read = (name: string) => (query.get(name) ?? '').replace(CONTROL_CHARACTERS, '').slice(0, MAX_REFERRER).trim();
+function readArrival(values: URLSearchParams): Arrival {
+  const read = (name: string) => (values.get(name) ?? '').replace(CONTROL_CHARACTERS, '').slice(0, MAX_REFERRER).trim();
   const referrer = read('r').split(/[?#]/)[0]!;
   return {
     referrer: /^(https?|android-app):\/\//.test(referrer) ? referrer : '',
@@ -80,9 +83,13 @@ export function originOf(headers: IncomingHttpHeaders, address = ''): Origin {
   const agent = String(headers['user-agent'] ?? '');
   // set by Cloudflare. XX and T1 are not countries
   const country = String(headers['cf-ipcountry'] ?? '').toUpperCase();
-  const arrival = readArrival(address);
+  const values = new URLSearchParams(address.split('?')[1]);
+  const arrival = readArrival(values);
+  const { protocol, store, app } = readVersion(values);
+  const program = store ? `${STORES[store]} ${app}`.trim() : nameIn(agent, BROWSERS);
   return {
-    device: [nameIn(agent, SYSTEMS), nameIn(agent, BROWSERS)].filter(Boolean).join(' · '),
+    protocol,
+    device: [nameIn(agent, SYSTEMS), program].filter(Boolean).join(' · '),
     country: /^[A-Z]{2}$/.test(country) && country !== 'XX' ? country : '',
     source: sourceOf(arrival, agent),
     referrer: arrival.referrer,
