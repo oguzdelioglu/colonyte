@@ -3,6 +3,7 @@
 import { padName } from '../game/pad-kinds.ts';
 import { type Couch, type Half, KEYBOARD, type Seat, type SeatDevice, type SeatPlayer } from '../game/seat.ts';
 import { load, prepareHalf, save } from '../ui/storage.ts';
+import { Doorway, otherOf } from './doorway.ts';
 import { type CouchRecord, saveRecord } from './record.ts';
 import { Seats } from './seats.ts';
 
@@ -22,8 +23,6 @@ interface Frame {
   isReady: boolean;
 }
 
-const otherOf = (seat: Seat): Seat => (seat === 1 ? 2 : 1);
-
 function addressOf(seat: Seat): string {
   const query = new URLSearchParams(location.search);
   if (seat === 2) for (const key of [...query.keys()]) if (!FOR_BOTH.has(key)) query.delete(key);
@@ -40,6 +39,7 @@ export class CouchPage implements Couch {
   private readonly root: HTMLElement;
   private readonly seats: Seats;
   private readonly frames = new Map<Seat, Frame>();
+  private readonly doorway = new Doorway();
   private isSwapped: boolean;
   private isForTv = load('tv') === '1';
   /** The second half waits here until the first one has been loaded. */
@@ -76,6 +76,7 @@ export class CouchPage implements Couch {
     const page = frame?.element.contentWindow;
     if (!frame || !page) return;
     Object.assign(frame, { half, player: null, isReady: false });
+    this.doorway.clear(seat);
     page.addEventListener('keydown', () => this.seats.pressKey(seat), true);
     const click = ({ pointerType }: PointerEvent) => {
       if (pointerType !== 'touch') this.seats.click(seat);
@@ -132,6 +133,7 @@ export class CouchPage implements Couch {
     if (!frame || !this.isShared) return;
     frame.half?.onLeave();
     this.frames.delete(seat);
+    this.doorway.clear(seat);
     // the button that was pressed may be in this frame
     setTimeout(() => frame.element.remove());
     this.seats.close(seat);
@@ -141,11 +143,17 @@ export class CouchPage implements Couch {
     return this.frames.get(seat)?.player ?? null;
   }
 
+  turnToEnter(seat: Seat) {
+    return this.doorway.enter(seat);
+  }
+
   tellPlayer(seat: Seat, player: SeatPlayer | null) {
     const frame = this.frames.get(seat);
-    if (!frame || (!player && !frame.player)) return;
-    frame.player = player;
-    this.tellHalves();
+    if (frame && (player || frame.player)) {
+      frame.player = player;
+      this.tellHalves();
+    }
+    this.doorway.clear(seat);
   }
 
   reload() {

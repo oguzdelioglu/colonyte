@@ -58,6 +58,9 @@ export interface Couch {
   close(seat: Seat): void;
   /** Who plays in the half, or null while nobody is in the game there. */
   playerOf(seat: Seat): SeatPlayer | null;
+  /** Two who begin in the same moment enter the game one after the other, so the second one knows who is there. */
+  turnToEnter(seat: Seat): Promise<void>;
+  /** The player is in the game, or null: not any more, or not after all. */
   tellPlayer(seat: Seat, player: SeatPlayer | null): void;
 
   // ---- the screen ----

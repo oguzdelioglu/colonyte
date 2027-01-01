@@ -30,7 +30,7 @@ import {
 } from '../ui/people.ts';
 import { keepPerson, NOBODY, personInUse, usePerson } from '../ui/storage.ts';
 import { load, save } from '../ui/store.ts';
-import { beforeLeaving, neighbour, reloadPage } from './seat.ts';
+import { beforeLeaving, couch, isHalf, neighbour, reloadPage, seat } from './seat.ts';
 
 export type { Card, Colony, Peek, Welcome } from '../net/messages.ts';
 
@@ -145,7 +145,7 @@ export class Session {
     net.listen('open', () => {
       this.failedAttempts = 0;
       this.setStatus('online');
-      if (this.playing) this.join();
+      if (this.playing) void this.join();
       else this.ask();
     });
     net.listen('close', () => {
@@ -437,7 +437,12 @@ export class Session {
   }
 
   /** Into the saved life, or after a life card into the next one. */
-  private join() {
+  private async join() {
+    if (this.isArrival && couch && isHalf() && seat) {
+      await couch.turnToEnter(seat);
+      // the player has gone back to the start screen, or there is no connection any more
+      if (!this.playing || !this.net.open) return;
+    }
     const beside = this.isArrival ? neighbour()?.invite : undefined;
     this.net.send({
       ...(this.inherited === null ? { t: 'join' } : { t: 'reborn', trait: this.inherited }),
@@ -465,7 +470,7 @@ export class Session {
     save('name', name);
     this.inherited = null;
     this.playing = true;
-    if (this.net.open) this.join();
+    if (this.net.open) void this.join();
     else if (this.status === 'version') this.becomeOutdated();
     else if (this.status === 'other') {
       this.setStatus('connecting');
@@ -496,7 +501,7 @@ export class Session {
     this.kind = kind;
     this.inherited = trait;
     this.playing = true;
-    if (this.net.open) this.join();
+    if (this.net.open) void this.join();
     else this.connectAtOnce();
   }
 

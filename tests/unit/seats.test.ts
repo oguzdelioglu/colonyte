@@ -1,6 +1,7 @@
 // Two players at one screen: who plays with what, and what the page with both halves remembers of it.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { mock } from 'node:test';
+import { Doorway } from '../../client/src/couch/doorway.ts';
 import { type CouchRecord, readText } from '../../client/src/couch/record.ts';
 import { type PadState, padKey, Seats } from '../../client/src/couch/seats.ts';
 import { KEYBOARD } from '../../client/src/game/seat.ts';
@@ -176,4 +177,39 @@ test('the record survives a reload, and nonsense gives none', () => {
   });
   for (const text of [null, '', '{', '[]', 'null', '{"halves":[]}', '{"halves":"12"}'])
     assert.equal(readText(text), null);
+});
+
+test('two who begin in the same moment go in one after the other, and nobody waits for long', async () => {
+  const doorway = new Doorway();
+  const order: string[] = [];
+  const enter = (seat: 1 | 2) => doorway.enter(seat).then(() => order.push(`${seat} goes in`));
+  const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+  const both = Promise.all([enter(2), enter(1)]);
+  await settle();
+  assert.deepEqual(order, ['2 goes in']);
+  // the connection of the first one was lost, and it knocks again: nobody is in its way
+  await enter(2);
+  assert.deepEqual(order, ['2 goes in', '2 goes in']);
+  doorway.clear(2);
+  await both;
+  assert.equal(order.at(-1), '1 goes in');
+
+  // alone, or after the other one has arrived, there is nothing to wait for
+  doorway.clear(1);
+  await enter(2);
+  assert.equal(order.at(-1), '2 goes in');
+
+  // the other one never arrives
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const late = enter(1);
+    await settle();
+    assert.equal(order.at(-1), '2 goes in');
+    mock.timers.tick(5000);
+    await late;
+    assert.equal(order.at(-1), '1 goes in');
+  } finally {
+    mock.timers.reset();
+  }
 });
