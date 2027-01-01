@@ -12,6 +12,10 @@ interface Point {
   y: number;
   z: number;
 }
+/** A round place on a comb side that the walkers leave free. */
+export interface Clearing extends Point {
+  radius: number;
+}
 /** A bee on the comb. It moves only up and down (y) and to the front and back (z). */
 interface Walker {
   actor: Actor;
@@ -54,6 +58,8 @@ interface Flyer {
 const WALKER_RANGE = 48;
 const PLACEMENT_ATTEMPTS = 6;
 const ENTRANCE_RANGE = 520;
+/** Two bees are on the same comb side if their distances from it differ by less than this (cm). */
+const SAME_SIDE = 1.2;
 /** What the walkers do when they stand still. */
 const PASTIMES = [Act.none, Act.clean, Act.nurse, Act.none, Act.groom, Act.fan, Act.nurse, Act.none];
 
@@ -61,6 +67,12 @@ const random = Math.random;
 const randomPastime = () => PASTIMES[Math.floor(random() * PASTIMES.length)]!;
 /** Direction in which a comb side faces. */
 const facing = (side: number) => (side & 1 ? 1 : -1);
+/** x of a comb side */
+const surfaceOf = (side: number) => HIVE.x + ((side >> 1) - 1) * COMB.gap + facing(side) * COMB.halfT;
+const isWithin = (clearing: Clearing | null, side: number, y: number, z: number) =>
+  clearing !== null &&
+  Math.abs(clearing.x - surfaceOf(side)) < SAME_SIDE &&
+  Math.hypot(clearing.y - y, clearing.z - z) < clearing.radius;
 
 const newWalker = (actor: Actor): Walker => ({
   actor,
@@ -116,20 +128,29 @@ export class Ambient {
 
   // ---- on the comb ----
 
-  /** player: place of the player. others: places of the real bees. */
-  inside(dt: number, time: number, player: Point, others: Point[], comb: Uint8Array | null) {
+  /** player: place of the player. others: places of the real bees. clearing: where no walker goes. */
+  inside(
+    dt: number,
+    time: number,
+    player: Point,
+    others: readonly Point[],
+    comb: Uint8Array | null,
+    clearing: Clearing | null = null,
+  ) {
     if (!comb) return;
     const stand = MOVE[0]!.stand;
     for (const walker of this.walkers) {
       walker.actTime += dt;
       walker.wait -= dt;
       const isFar = walker.side < 0 || Math.abs(walker.y - player.y) + Math.abs(walker.z - player.z) > WALKER_RANGE;
-      if (isFar) this.place(walker, player, comb);
+      if (isFar) this.place(walker, player, comb, clearing);
       if (walker.side < 0) continue;
       if (walker.wait <= 0) this.chooseTarget(walker, comb);
       walkToTarget(walker, dt);
-      const x = HIVE.x + ((walker.side >> 1) - 1) * COMB.gap + facing(walker.side) * (COMB.halfT + stand);
+      const x = surfaceOf(walker.side) + facing(walker.side) * stand;
       this.makeWay(walker, x, player, others);
+      // gently: whoever stands in the middle has a long way out
+      if (clearing) avoid(walker, clearing, x, clearing.radius, 1.2);
       this.moveWalker(walker, dt);
       this.drawWalker(walker, x, stand, dt, time);
     }
@@ -141,7 +162,7 @@ export class Ambient {
   }
 
   /** Puts the walker on a random built place around the player. */
-  private place(walker: Walker, player: Point, comb: Uint8Array) {
+  private place(walker: Walker, player: Point, comb: Uint8Array, clearing: Clearing | null) {
     const { hiveY } = this.world;
     for (let attempt = 0; attempt < PLACEMENT_ATTEMPTS; attempt++) {
       const side = Math.floor(random() * COMB.sides);
@@ -149,7 +170,7 @@ export class Ambient {
       const distance = (walker.side < 0 ? 3 : 14) + random() * 18;
       const y = clamp(player.y + Math.sin(angle) * distance, hiveY + COMB_BOTTOM + 2, hiveY + COMB.top - 2);
       const z = clamp(player.z + Math.cos(angle) * distance, HIVE.z - COMB.halfZ + 1.5, HIVE.z + COMB.halfZ - 1.5);
-      if (!this.isBuilt(comb, side, y, z)) continue;
+      if (!this.isBuilt(comb, side, y, z) || isWithin(clearing, side, y, z)) continue;
       const heading = random() * TAU;
       walker.side = side;
       walker.y = y;
@@ -180,9 +201,9 @@ export class Ambient {
     walker.wait = 3 + random() * 9;
   }
 
-  private makeWay(walker: Walker, x: number, player: Point, others: Point[]) {
-    avoidBee(walker, player, x, 3.2, 5);
-    for (const other of others) avoidBee(walker, other, x, 2.1, 4);
+  private makeWay(walker: Walker, x: number, player: Point, others: readonly Point[]) {
+    avoid(walker, player, x, 3.2, 5);
+    for (const other of others) avoid(walker, other, x, 2.1, 4);
     for (const other of this.walkers)
       if (other !== walker && other.side === walker.side) pushAway(walker, other.y, other.z, 1.35, 3);
   }
@@ -342,11 +363,11 @@ function walkToTarget(walker: Walker, dt: number) {
   }
 }
 
-/** Turns away from a real bee on the same comb side (at `x`) and gives the old target up. */
-function avoidBee(walker: Walker, bee: Point, x: number, radius: number, strength: number) {
-  if (Math.abs(bee.x - x) > 1.2 || !pushAway(walker, bee.y, bee.z, radius, strength)) return;
-  walker.targetY = walker.y + (walker.y - bee.y);
-  walker.targetZ = walker.z + (walker.z - bee.z);
+/** Turns away from a real bee or a clearing on the same comb side (at `x`) and gives the old target up. */
+function avoid(walker: Walker, place: Point, x: number, radius: number, strength: number) {
+  if (Math.abs(place.x - x) > SAME_SIDE || !pushAway(walker, place.y, place.z, radius, strength)) return;
+  walker.targetY = walker.y + (walker.y - place.y);
+  walker.targetZ = walker.z + (walker.z - place.z);
 }
 
 /** Pushes the walker away from a point that is nearer than `radius`. Returns whether it was. */

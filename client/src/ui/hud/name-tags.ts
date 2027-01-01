@@ -1,5 +1,6 @@
 // Names above other players, and above the bots that have one: those are marked. Whoever is among the best hundred
-// of the week carries the sign of that place before the name, and every player the level of the lineage behind it.
+// of the week carries the sign of that place before the name, and every player the level of the lineage and the seal of the
+// family behind it.
 import { plainBotName } from '../../../../shared/bots.ts';
 import { Kind, MOVE } from '../../../../shared/constants.ts';
 import { styleOf } from '../../../../shared/lineage.ts';
@@ -8,6 +9,7 @@ import { clamp } from '../../engine/math.ts';
 import { t } from '../../i18n/index.ts';
 import type { Remote } from '../../net/net.ts';
 import { createElement, setText, setVisible } from '../dom.ts';
+import { createSmallSeal } from '../family/seal.ts';
 import { icon } from '../icons.ts';
 import { createBadge } from '../league/badge.ts';
 import { createKinMark } from '../lineage/dress.ts';
@@ -57,13 +59,14 @@ export class NameTags {
         const tag = this.tagOf(id, remote);
         this.showPlace(tag, id);
         this.showLineage(tag, remote);
+        this.showSeal(tag, id);
         this.showShield(tag, self.kind === Kind.hornet && !!(remote.net.flags & EntFlag.spared));
         this.colorMate(tag, id);
         const { style } = tag;
         style.transform = `translate(${point[0].toFixed(1)}px,${point[1].toFixed(1)}px)`;
         const strength = hidesName(covered, point[0], point[1])
           ? 0
-          : clamp((this.isMate(id) ? 1.9 : 1.3) - range / 150);
+          : clamp((this.isClose(id) ? 1.9 : 1.3) - range / 150);
         style.opacity = strength.toFixed(2);
       }
     }
@@ -87,7 +90,11 @@ export class NameTags {
     this.ghostTag.style.opacity = (clamp(range / 6) * opacity * 1.4).toFixed(2);
   }
 
-  private isMate = (id: number) => this.context.game.party.mateOf(id) !== undefined;
+  /** The names of the party and the family are seen from further away. */
+  private isClose(id: number): boolean {
+    const { party, family } = this.context.game;
+    return party.mateOf(id) !== undefined || family.relativeOf(id) !== undefined;
+  }
 
   private colorMate(tag: HTMLElement, id: number) {
     const color = this.context.game.party.mateOf(id)?.color ?? '';
@@ -113,6 +120,15 @@ export class NameTags {
     tag.dataset.kin = shown;
     tag.querySelector('.kin-mark')?.remove();
     if (kin) tag.querySelector('.nn')!.after(createKinMark(kin, crest));
+  }
+
+  private showSeal(tag: HTMLElement, id: number) {
+    const seal = this.context.game.family.sealOf(id);
+    const shown = seal ? `${seal.emblem}:${seal.color}` : '';
+    if ((tag.dataset.seal ?? '') === shown) return;
+    tag.dataset.seal = shown;
+    tag.querySelector('.seal')?.remove();
+    if (seal) (tag.querySelector('.kin-mark') ?? tag.querySelector('.nn'))!.after(createSmallSeal(seal));
   }
 
   /** Hornets see who cannot be hunted yet. */

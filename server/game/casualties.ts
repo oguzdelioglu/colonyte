@@ -194,6 +194,7 @@ function endLife(game: Game, entity: Entity, owner: Owner, by: Entity | null) {
   meta.lives++;
   meta.best = Math.max(meta.best, entity.age);
   if (card.full) note(entity, 'moment', 'fulllife');
+  game.families.noteLife(entity);
   game.store.album.add(id, card);
   // the card stays until the player has chosen what passes on, also when the connection is lost before
   bequeath(profile, entity, card);

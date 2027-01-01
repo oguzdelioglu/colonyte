@@ -1,6 +1,7 @@
 // Counts visits and a few milestones with Google Analytics and PostHog. The counting is on from the beginning and ends
 // at once when the player says no. It works on the public site only, so local servers, tests and copies of the game are
 // never counted. Names of players never leave the game.
+import type { GoalKind } from '../../../shared/goals.ts';
 import type { Device } from '../game/device.ts';
 import type { PadKind } from '../game/pad-kinds.ts';
 import { seat } from '../game/seat.ts';
@@ -33,6 +34,13 @@ interface Milestones {
   lineage_level: { level: number };
   /** The bond with another player has reached this step, 1 to 5. */
   bond_step: { step: number };
+  /** A goal of the week is reached. family: the one of the whole family. */
+  goal_reached: { goal: GoalKind; family: boolean };
+  /** how: by hand in the window of the family, or with one key when the game has asked two players */
+  family_founded: { how: 'hand' | 'offer' };
+  family_joined: { how: 'invitation' | 'offer' };
+  /** The family has reached one of the levels that are counted. Every member who is there counts it. */
+  family_level: { level: number };
   /** The window of the lineage is opened. from: what stands behind it. */
   lineage_opened: { from: 'game' | 'menu' | 'card' };
   invite_shared: Record<string, never>;

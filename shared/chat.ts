@@ -1,7 +1,7 @@
-// The chat: what server and page share. Everyone talks to all players, to the own side or to the party. News of the
-// meadow stand between the messages; they come as names of what has happened, so that each page can word them.
+// The chat: what server and page share. Everyone talks to all players, to the own side, to the party or to the family.
+// News of the meadow stand between the messages; they come as names of what has happened, so that each page can word them.
 
-export const CHANNELS = ['all', 'side', 'party'] as const;
+export const CHANNELS = ['all', 'side', 'party', 'family'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 /** Characters of a message. */
@@ -39,5 +39,5 @@ export interface ChatLine {
   note?: string;
 }
 
-/** Why a message was not sent. alone: the player has no party. */
-export type ChatRefusal = 'slow' | 'repeat' | 'link' | 'muted' | 'alone';
+/** Why a message was not sent. alone: the player has no party. single: it has no family, or is alone in it. */
+export type ChatRefusal = 'slow' | 'repeat' | 'link' | 'muted' | 'alone' | 'single';

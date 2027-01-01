@@ -1,0 +1,337 @@
+/* Families: their seal, beside names and large, the goals of the week, and the window with members and chronicle. */
+
+/* ---- the seal beside names, in announcements and on cards ---- */
+
+.nm .seal {
+  margin-left: 4px;
+  vertical-align: -0.26em;
+}
+/* On the comb: the name of the own family above its corner, and those of the members who sleep there */
+.nm.kin-home {
+  color: var(--honey);
+  font-size: max(var(--least), 14px);
+  font-weight: 700;
+}
+.nm.kin-bed {
+  color: var(--soft);
+  font-weight: 500;
+}
+.nm .zz {
+  width: 11px;
+  height: 11px;
+  margin-left: 3px;
+  vertical-align: -1px;
+  opacity: 0.8;
+}
+/* In an announcement, in place of the cell */
+.fh .seal {
+  width: 118%;
+  height: auto;
+}
+html:not(.compact, .half) .fest.f-family .fh {
+  width: 92px;
+  height: 92px;
+}
+/* On the card of a question */
+.party .pq:has(> .seal) {
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 1px 12px;
+}
+.party .pq > .seal {
+  grid-area: 1 / 1 / span 2;
+  align-self: center;
+  width: 42px;
+  height: 42px;
+}
+
+/* ---- a goal of the week ---- */
+
+.goal {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 13px;
+  padding: 11px 15px 13px;
+  background: rgb(255 244 217 / 0.055);
+  border-radius: 13px;
+}
+.goal .ic {
+  display: block;
+  width: 22px;
+  height: 22px;
+  color: var(--pollen);
+}
+.goal b {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.goal em {
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.goal i {
+  grid-column: 2 / -1;
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--k, var(--honey)) calc(var(--v, 0) * 100%), rgb(255 244 217 / 0.16) 0);
+}
+.goal small {
+  grid-column: 2 / -1;
+  margin-top: 7px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--soft);
+}
+.goal.on {
+  --k: var(--leaf);
+  background: rgb(104 120 24 / 0.3);
+}
+.goal.on .ic {
+  color: var(--leaf);
+}
+
+/* The page of the lineage with all goals of the week */
+.kin[data-page='goals'] .sbody {
+  gap: 17px;
+}
+.kin-goals {
+  display: grid;
+  gap: 8px;
+}
+.kin .kin-goals h3 {
+  align-items: center;
+  margin-bottom: 2px;
+}
+.kin .kin-goals h3 small {
+  margin-left: auto;
+}
+
+/* ---- on the start screen ---- */
+
+.m-home:empty {
+  display: none;
+}
+.m-ways > .m-home {
+  flex-basis: 100%;
+}
+.m-family {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 9px;
+  padding: 2px 4px 2px 12px;
+}
+.m-family .seal {
+  grid-row: span 2;
+  width: 38px;
+  height: 38px;
+  margin-right: 4px;
+}
+.m-family b {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-family em {
+  font-size: 13px;
+  font-style: normal;
+  color: var(--pollen);
+}
+.m-family small {
+  grid-column: 2 / -1;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--soft);
+}
+/* Somebody is in the game: a green dot before the names. */
+.m-family.on small::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  vertical-align: 1px;
+  background: var(--leaf);
+  border-radius: 50%;
+}
+/* Small screens: the ways below it stay side by side. */
+@media (max-width: 560px), (max-height: 680px) {
+  .m-ways > .m-home {
+    order: -1;
+  }
+}
+/* Here the form needs the room. */
+@media (max-height: 740px) {
+  .m-home {
+    display: none;
+  }
+}
+
+/* ---- the window ---- */
+
+.family .kin-head .seal {
+  margin: -3px -2px;
+}
+.family .sbody {
+  gap: 17px;
+}
+.family section {
+  display: grid;
+  gap: 9px;
+}
+.family .sbody h3 small {
+  margin-left: auto;
+}
+.family .fam-news {
+  margin: -2px 24px 0;
+  color: var(--pollen);
+}
+.fam-news:empty {
+  display: none;
+}
+
+/* What a family gives, for everyone who has none yet */
+.fam-gifts {
+  display: grid;
+  gap: 9px;
+}
+.fam-gifts li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  gap: 13px;
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+.fam-gifts .ic {
+  display: block;
+  width: 22px;
+  height: 22px;
+  color: var(--honey);
+}
+.family .field {
+  margin-top: 3px;
+}
+.family .field + h3,
+.family .kin-choices + h3 {
+  margin-top: -3px;
+}
+.family h3 + .kin-choices {
+  margin-top: -9px;
+}
+.kin-choices.fam-colors {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+.kin-choice > .seal.small {
+  width: 76%;
+  height: auto;
+}
+
+/* Members */
+.fam-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.fam-name b {
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fam-name .hornet {
+  display: block;
+  width: 15px;
+  height: 15px;
+  color: #ffb39c;
+}
+.fam-name .kin-mark {
+  font-size: max(var(--least), 13px);
+}
+.pb .here {
+  position: absolute;
+  right: -2px;
+  bottom: 0;
+  width: 9px;
+  height: 9px;
+  background: var(--leaf);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2.5px #1d150a;
+}
+.pt .fam-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 6px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--pollen);
+}
+.fam-share .ic {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+.family .fam-way {
+  justify-self: start;
+}
+.fam-way .ic {
+  color: var(--honey);
+}
+.family .link {
+  justify-self: start;
+}
+
+/* The chronicle */
+.fam-day ul {
+  display: grid;
+  gap: 5px;
+}
+.fam-day li {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px 9px 13px;
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  background: rgb(255 244 217 / 0.045);
+  border-radius: 10px;
+}
+.fam-day .ic {
+  display: block;
+  width: 19px;
+  height: 19px;
+  color: var(--soft);
+}
+/* What all of them have reached together stands out. */
+.fam-day :is(.k-founded, .k-level, .k-goal) {
+  background: rgb(120 72 8 / 0.46);
+}
+:is(.k-founded, .k-level, .k-goal) .ic {
+  color: var(--pollen);
+}
+
+/* Low windows: the seal is no higher than the two lines beside it. */
+@media (max-height: 560px) {
+  .family .kin-head .seal {
+    width: 40px;
+    height: 40px;
+  }
+  .family .sbody {
+    gap: 13px;
+  }
+  .family .fam-news {
+    margin-inline: 18px;
+  }
+}

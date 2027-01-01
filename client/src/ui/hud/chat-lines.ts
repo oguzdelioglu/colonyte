@@ -70,6 +70,7 @@ export function createLine(line: ChatLine, onName?: (row: HTMLElement) => void):
   const parts = [line.place ? createBadge(line.place) : null, mark, name];
   row.append(...parts.filter((part) => part !== null), createElement('span', 'tx', {}, line.m ?? ''));
   if (line.ch === 'party') row.title = t('chat.party');
+  if (line.ch === 'family') row.title = t('chat.family');
   if (line.ch === 'side') row.title = t(line.kind === Kind.hornet ? 'chat.hornets' : 'chat.bees');
   return row;
 }

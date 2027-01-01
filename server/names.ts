@@ -66,14 +66,14 @@ function isOffensive(name: string): boolean {
 }
 
 /** The name as others may see it, or the fallback when nothing usable is left. */
-export function cleanName(raw: string, fallback: string): string {
+export function cleanName(raw: string, fallback: string, length = MAX_NAME_LENGTH): string {
   const visible = raw
     .normalize('NFC')
     .replace(/[\p{C}\p{Zl}\p{Zp}<>]/gu, '')
     .replace(/\s+/g, ' ')
     .trim();
   // the spread counts whole characters, so that an emoji is never cut in half
-  const name = [...visible].slice(0, MAX_NAME_LENGTH).join('').trim();
+  const name = [...visible].slice(0, length).join('').trim();
   if (!name || isOffensive(name)) return fallback;
   return name;
 }

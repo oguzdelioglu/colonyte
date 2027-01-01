@@ -3,6 +3,7 @@ import { POINTS_PER_XP } from '../../shared/ranking.ts';
 import { REWARDS } from '../../shared/rules.ts';
 import { chargeSurge } from '../acts/surge.ts';
 import type { Entity } from '../entity.ts';
+import { countGoal } from '../game/goals.ts';
 import type { Game } from '../game.ts';
 import { countDeed } from '../ranking.ts';
 import { give, nextDuty, send } from './assign.ts';
@@ -18,6 +19,8 @@ const STREAK_BONUS = 0.1;
 export function finish(game: Game, entity: Entity, duty: Duty) {
   entity.stat.duty = (entity.stat.duty ?? 0) + 1;
   if (entity.owner) countDeed(entity.owner.profile, 'duty', 1);
+  countGoal(game, entity, 'duty', 1);
+  if (duty.mate !== undefined) countGoal(game, entity, 'joint', 1);
   const reward = REWARDS[duty.risk ?? 1];
   const countsForStreak = duty.step === PLAIN && duty.k !== 'emerge';
   if (countsForStreak) {

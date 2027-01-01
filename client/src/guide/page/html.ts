@@ -32,6 +32,9 @@ export function table(columns: Row, rows: readonly Row[], className = ''): strin
 export const terms = (facts: readonly Fact[]) =>
   facts.map(([term, value]) => `<div><dt>${term}</dt><dd>${value}</dd></div>`).join('');
 
+/** Each term with its explanation below it. */
+export const definitions = (facts: readonly Fact[]) => `<dl class="terms">${terms(facts)}</dl>`;
+
 export const image = (name: string, alt: string, width: number, height: number) =>
   `<img class="" src="${IMAGES}${name}.webp" alt="${alt}" width="${width}" height="${height}" loading="lazy" decoding="async">`;
 

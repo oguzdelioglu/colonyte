@@ -2,7 +2,17 @@
 // Every message also carries its name in the field `t`.
 
 import type { ChatLine, ChatRefusal } from '../../../shared/chat.ts';
+import type {
+  AwayNews,
+  FamilyCandidate,
+  FamilyHere,
+  FamilyNews,
+  FamilyNow,
+  FamilyView,
+  Seal,
+} from '../../../shared/family.ts';
 import type { FriendInfo, Inviters } from '../../../shared/friends.ts';
+import type { FamilyGoal, GoalKind, GoalsView } from '../../../shared/goals.ts';
 import type { JointNews, JointPart, JointTask } from '../../../shared/joint.ts';
 import type { AlbumEntry, LineageView, Side, Tree } from '../../../shared/lineage.ts';
 import type { MatePlace, PartyCandidate, PartyMember, PartyNews } from '../../../shared/party.ts';
@@ -34,6 +44,14 @@ export interface Colony {
   ranked: [id: number, place: number][];
 }
 
+/** The family of a player who has not joined yet. here: names of the members who are in the game. */
+export interface PeekFamily extends Seal {
+  name: string;
+  level: number;
+  here: string[];
+  goal: FamilyGoal;
+}
+
 /** What the menu shows before the player joins. */
 export interface Peek {
   me: {
@@ -49,6 +67,7 @@ export interface Peek {
     style: number;
     /** The profile of a child. */
     child?: 1;
+    family: PeekFamily | null;
   } | null;
   places: MeadowPlaces;
   players: number;
@@ -250,6 +269,21 @@ export interface AccountAnswer {
   child?: 0 | 1;
 }
 
+/**
+ * Somebody asks the player into a family, or (offer) two who are often together are asked whether they want to be one.
+ * name, emblem and color: of the family that is there already. head: the page words the name of a new one.
+ */
+export interface FamilyQuestion extends FromBee, Partial<Seal> {
+  /** Seconds to answer. */
+  s: number;
+  name?: string;
+  offer?: 1;
+  /** Of an offer: the other one, and whether it is a child. */
+  id?: number;
+  child?: 1;
+  head?: 1;
+}
+
 /** Content of every message, by its name. */
 export interface ServerMessages {
   // ---- session ----
@@ -291,6 +325,23 @@ export interface ServerMessages {
   kin: { lv: number; from: number; free: number };
   /** A new entry in the notebook, see shared/notebook.ts, and the points for the lineage. */
   note: { k: string; pts: number };
+
+  /** The goals of the week, and one that is reached: `left` more wait. family: it was the goal of this family. */
+  goals: GoalsView;
+  goal: { k: GoalKind; n: number; pts: number; left: number; family?: string };
+
+  // ---- family ----
+  /** The family of the player as it is now, or null. view: what its window shows, when the page has asked for it. */
+  family: { now: FamilyNow | null; view?: FamilyView | null };
+  /** All families of which somebody is here. */
+  families: { l: FamilyHere[] };
+  familynews: { k: FamilyNews; by: string };
+  familyask: FamilyQuestion;
+  /** Who could be asked into the family. */
+  familypeople: { l: FamilyCandidate[] };
+  /** What has happened while the player was away. */
+  familyaway: AwayNews;
+  familylevel: { lv: number; from: number };
 
   // ---- world ----
   col: Colony;
@@ -369,6 +420,8 @@ export interface ServerMessages {
   burst: { n: number };
   /** The opponent is no match for the player: this fight gives no points. */
   unfair: FromEntity;
+  /** The opponent is of the same family, and the fight gives no points either. */
+  relative: FromEntity;
   alarm: Point;
   hunt: { id: number };
   chase: { id: number };

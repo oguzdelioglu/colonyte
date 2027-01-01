@@ -23,10 +23,12 @@ import { measureFrames } from './benchmark.ts';
 import { ChaseCam } from './camera.ts';
 import { Chat } from './chat.ts';
 import { contactShadows } from './contact-shadows.ts';
+import { Family } from './family.ts';
 import { Friends, type Question } from './friends.ts';
 import { FullFlowers } from './full-flowers.ts';
 import { Ghost } from './ghost.ts';
 import { Glades } from './glades.ts';
+import { Goals } from './goals.ts';
 import { Guide } from './guide.ts';
 import { Hatching } from './hatching.ts';
 import { Impacts } from './impacts.ts';
@@ -39,6 +41,7 @@ import { Predictor } from './predict.ts';
 import { isCarried, Ride } from './ride.ts';
 import { pixelRatio } from './seat.ts';
 import { Signs } from './signs.ts';
+import { Sleepers } from './sleepers.ts';
 import { Storm } from './storm.ts';
 import { Surge } from './surge.ts';
 import { Threats } from './threat.ts';
@@ -101,6 +104,8 @@ export class GameClient {
   readonly party: Party;
   readonly friends: Friends;
   readonly together: Together;
+  readonly family: Family;
+  readonly goals: Goals;
   readonly chat: Chat;
   readonly storm: Storm;
   readonly surge: Surge;
@@ -123,6 +128,8 @@ export class GameClient {
   private readonly trails = new Trails(this);
   private readonly fullFlowers = new FullFlowers(this);
   private readonly ambient: Ambient;
+  /** The members of the family who are not here. */
+  readonly sleepers = new Sleepers(this);
 
   /** Seconds since the start. */
   time = 0;
@@ -179,6 +186,8 @@ export class GameClient {
     this.party = new Party(net);
     this.friends = new Friends(net);
     this.together = new Together(net);
+    this.family = new Family(net);
+    this.goals = new Goals(net);
     this.chat = new Chat(net);
     this.storm = new Storm(net);
     this.surge = new Surge(this);
@@ -324,7 +333,7 @@ export class GameClient {
 
   /** Another player waits for an answer. */
   get question(): Question | null {
-    return this.party.invitation ?? this.together.question ?? this.friends.question;
+    return this.party.invitation ?? this.together.question ?? this.friends.question ?? this.family.question;
   }
 
   /** Where another bee or animal is drawn. */
@@ -413,7 +422,7 @@ export class GameClient {
     others.addCargo(player, !!self && (self.flags & Flag.cargo) !== 0, dt);
     scene.critters.end();
     this.addAmbientBees(player, inside, dt);
-    if (inside > 0.02) scene.blobs = contactShadows(player, others, this.cam.cam.pos);
+    if (inside > 0.02) scene.blobs = contactShadows(player, others, this.sleepers.list, this.cam.cam.pos);
     others.forgetGone();
     crew.finish();
 
@@ -524,6 +533,7 @@ export class GameClient {
     this.party.update(dt);
     this.friends.update(dt);
     this.together.update(dt);
+    this.family.update(dt);
     guide.update(dt, player, inside > 0.5, self);
     const stage = guide.step?.target ? `${guide.duty?.k}|${guide.step.messageKey}` : '';
     this.wayArrows.update(dt, stage, settings.arrows, this.visionOn);
@@ -534,15 +544,19 @@ export class GameClient {
     if (isInWeb) scene.critters.pull = [player.x, player.y, player.z, 1];
   }
 
-  /** Decorative bees: on the combs around the player, and in front of the hive by day in the warm seasons. */
+  /**
+   * Decorative bees: on the combs around the player, in the corner of the family, and in front of the hive by day in the
+   * warm seasons.
+   */
   private addAmbientBees(player: Body, inside: number, dt: number) {
-    const { scene, ambient, others } = this;
+    const { scene, ambient, others, sleepers } = this;
     if (inside > 0.3 && player.kind !== Kind.hornet) {
       const nearby: Sample[] = [];
       for (const { kind, state } of others.all())
         if (!isAnimal(kind) && axisDistance(state, player) < AMBIENT_RANGE) nearby.push(state);
-      ambient.inside(dt, this.time, player, nearby, scene.combBytes);
-    }
+      sleepers.update(dt, player, nearby);
+      ambient.inside(dt, this.time, player, nearby, scene.combBytes, sleepers.clearing);
+    } else sleepers.list.length = 0;
     if (inside < 0.9) {
       const { season } = scene.calendar;
       const isWinter = season < 0.15 || season > 2.85;

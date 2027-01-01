@@ -720,7 +720,7 @@
     width: min(100%, (100dvh - var(--st) - var(--sb) - 92px) * 0.8);
   }
   /* A gamepad has a button for the way back. */
-  .pad .kin .sfoot:not(:has([data-back])) {
+  .pad .kin .sfoot:not(:has([data-back], .go)) {
     display: none;
   }
 }
@@ -736,7 +736,7 @@
   html:not(.pad) .kin-close {
     display: grid;
   }
-  .kin .sfoot:not(:has([data-back])) {
+  .kin .sfoot:not(:has([data-back], .go)) {
     display: none;
   }
 }

@@ -1,10 +1,13 @@
 // The stage for announcements: task done, new task, urgent task, first meeting with an enemy, new level of mastery or of the
-// lineage, a stronger bond, and the next phase of a life. They are shown one after another. A new task shrinks into the task
-// card, so the eye learns where to look.
+// lineage, a stronger bond, news of the family, a goal of the week, and the next phase of a life. They are shown one after
+// another. A new task shrinks into the task card, so the eye learns where to look.
+import type { WornSeal } from '../game/family.ts';
 import { createElement, HEXAGON_PATH, hexSvg, type IconName, svg } from './dom.ts';
+import { createSeal } from './family/seal.ts';
 import { calm } from './store.ts';
 
-export type FestKind = 'done' | 'duty' | 'urgent' | 'enemy' | 'level' | 'event' | 'kin' | 'bond' | 'phase';
+export type FestKind =
+  'done' | 'duty' | 'urgent' | 'enemy' | 'level' | 'event' | 'kin' | 'bond' | 'family' | 'goal' | 'phase';
 export interface Announcement {
   kind: FestKind;
   /** Small line above the title. */
@@ -13,6 +16,8 @@ export interface Announcement {
   /** Line below the title, as finished markup because of the key caps. */
   sub: string;
   icon: IconName;
+  /** The seal of a family takes the place of the symbol. */
+  seal?: WornSeal;
   /** How long it stays, in seconds. */
   seconds: number;
   /** Where it flies to when it closes. */
@@ -30,7 +35,7 @@ const FLIGHT_MS = 460;
 const FADE_MS = 360;
 const CHECK_MARK = '<path class="ck" pathLength="1" d="M15.500 31 23 38.500 37 22.500"/>';
 
-const CELEBRATIONS: ReadonlySet<FestKind> = new Set(['done', 'level', 'kin', 'bond']);
+const CELEBRATIONS: ReadonlySet<FestKind> = new Set(['done', 'level', 'kin', 'bond', 'family', 'goal']);
 /** Danger comes first: these are shown while everything else waits. */
 const isPressing = ({ kind }: Announcement) => kind === 'urgent' || kind === 'enemy';
 const isCelebration = ({ kind, icon }: Announcement) => CELEBRATIONS.has(kind) || (kind === 'event' && icon === 'star');
@@ -49,14 +54,22 @@ function confettiPiece(index: number): HTMLElement {
   return createElement('i', 'cf', { style: style.join(';') });
 }
 
-function createBanner(fest: Announcement): HTMLElement {
-  const isDone = fest.kind === 'done';
+/** A symbol in a comb cell, or the seal of a family. */
+function createEmblem({ kind, icon, seal }: Announcement): HTMLElement {
+  if (seal) return createElement('div', 'fh', {}, createSeal(seal, seal.level));
+  const isDone = kind === 'done';
   const outline = `<path class="g" d="${HEXAGON_PATH}"/><path class="f" d="${HEXAGON_PATH}"/>${isDone ? CHECK_MARK : ''}`;
-  const banner = createElement('div', `fest f-${fest.kind}`);
-  banner.innerHTML = `<div class="fh">${hexSvg(outline)}${isDone ? '' : svg(fest.icon)}</div><div class="ft"><small></small><h2></h2><p>${fest.sub}</p></div>`;
-  banner.querySelector('small')!.textContent = fest.small;
-  banner.querySelector('h2')!.textContent = fest.title;
-  return banner;
+  const emblem = createElement('div', 'fh');
+  emblem.innerHTML = hexSvg(outline) + (isDone ? '' : svg(icon));
+  return emblem;
+}
+
+function createBanner(fest: Announcement): HTMLElement {
+  const text = createElement('div', 'ft');
+  text.innerHTML = `<small></small><h2></h2><p>${fest.sub}</p>`;
+  text.querySelector('small')!.textContent = fest.small;
+  text.querySelector('h2')!.textContent = fest.title;
+  return createElement('div', `fest f-${fest.kind}`, {}, createEmblem(fest), text);
 }
 
 /** Shrinks a banner into its target, then removes it. */

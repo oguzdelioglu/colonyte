@@ -1,11 +1,12 @@
 // The friends of the player, those who would like to be, and blocked players. The server keeps the list.
+import type { Seal } from '../../../shared/family.ts';
 import type { FriendInfo, Inviters, Relation } from '../../../shared/friends.ts';
 import type { JointTask } from '../../../shared/joint.ts';
 import type { Net } from '../net/net.ts';
 
-/** Another player waits for an answer: come into my party, be my friend, or do we do this task together? */
+/** Another player waits for an answer: come into my party, be my friend, do we do this task together, are we a family? */
 export interface Question {
-  about: 'party' | 'friend' | 'task';
+  about: 'party' | 'friend' | 'task' | 'family';
   by: string;
   secondsLeft: number;
   seconds: number;
@@ -13,8 +14,10 @@ export interface Question {
   decline(): void;
   /** The other one cannot ask again. Members of the own party are not blocked. */
   block?(): void;
-  /** The task for two and the member who shares it. Both have to agree: whether the player has, and the other one has. */
   task?: JointTask;
+  /** The family that is there already. Without it two players could found a new one. */
+  family?: Seal & { name: string; isOwn: boolean };
+  /** The one with whom the player would share the task or the family. Both are asked: has the player agreed, has the other? */
   mate?: number;
   isAnswered?: boolean;
   isOtherReady?: boolean;

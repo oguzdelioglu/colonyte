@@ -31,6 +31,7 @@ export function release(game: Game, client: Client) {
   endVisit(game, client);
   client.entity = null;
   if (!entity || entity.client !== client) return;
+  game.families.farewell(entity);
   entity.client = null;
   sendHome(game, entity);
 }
@@ -89,6 +90,7 @@ export function saveAll(game: Game, isRestarting: boolean) {
   }
   for (const { visit } of game.clients) if (visit) game.store.visits.extend(visit);
   game.bonds.save();
+  game.families.save(isRestarting);
   game.store.setWorld('colony', { colony: game.colony.save(), nest: game.nest, at: game.now() });
 }
 

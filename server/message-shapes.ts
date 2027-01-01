@@ -1,5 +1,6 @@
 // The shape of every text message that a page can send. Whatever does not fit has not been sent by our page.
 import { CHANNELS } from '../shared/chat.ts';
+import { EMBLEMS, SEAL_COLORS } from '../shared/family.ts';
 import { BRANCHES, LOOK_PLACES, SIDES } from '../shared/lineage.ts';
 import { MAX_PEOPLE } from '../shared/people.ts';
 
@@ -42,6 +43,8 @@ const JOIN: Shape = {
   beside: optional(text(100)),
   // for a new account: 1 for the profile of a child
   child: optional(whole(0, 1)),
+  // 1: the page forgets this account when it is closed
+  guest: optional(whole(0, 1)),
 };
 
 const SHAPES: Readonly<Record<string, Shape>> = {
@@ -81,6 +84,17 @@ const SHAPES: Readonly<Record<string, Shape>> = {
     n: optional(whole(0, 99)),
   },
   joint: { do: oneOf('ask', 'yes', 'no'), id: optional(whole(0, MAX_ID)) },
+  // id: a player to invite, or the family that is reported. name: for a new family, a change, or the answer to the
+  // question. token: for a report from the start page
+  family: {
+    do: oneOf('open', 'found', 'change', 'people', 'invite', 'accept', 'decline', 'leave', 'remove', 'report'),
+    id: optional(whole(0, Number.MAX_SAFE_INTEGER)),
+    n: optional(whole(0, 99)),
+    name: optional(text(200)),
+    emblem: optional(whole(0, EMBLEMS.length - 1)),
+    color: optional(whole(0, SEAL_COLORS - 1)),
+    token: optional(TOKEN),
+  },
   friends: {
     do: oneOf('add', 'accept', 'remove', 'block', 'unblock', 'inviters'),
     id: optional(whole(0, MAX_ID)),

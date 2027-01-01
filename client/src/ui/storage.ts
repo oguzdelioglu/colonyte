@@ -5,7 +5,17 @@ import { type Seat, seat } from '../game/seat.ts';
 
 const PREFIX = 'colonyte.';
 /** Account and name, what somebody has seen already, and how they like to play. */
-const PERSONAL: ReadonlySet<string> = new Set(['token', 'name', 'child', 'tour', 'tips', 'flown', 'again', 'own']);
+const PERSONAL: ReadonlySet<string> = new Set([
+  'token',
+  'name',
+  'child',
+  'tour',
+  'tips',
+  'flown',
+  'again',
+  'own',
+  'goals',
+]);
 
 /** The first person of a browser. Their keys carry no number: they are older than the others. */
 export const FIRST_PERSON = '';

@@ -333,9 +333,6 @@
   color: var(--cream);
   font-weight: 600;
 }
-html:not(.touch) .pz-tiles {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
 
 /* The guide in a window */
 .guide-window .sheet {
@@ -415,16 +412,14 @@ html:not(.touch) .pz-tiles {
   flex: 1;
   padding-inline: 4px;
 }
+/* The setting shows each look in its own colours, also where no gamepad is in use. */
 .looks .pg {
+  display: inline-flex;
   margin: 0 0.06em;
 }
 .seg button:has(.looks) {
   display: grid;
   place-items: center;
-}
-/* The setting shows each look in its own colours, also where no gamepad is in use. */
-.seg .pg {
-  display: inline-flex;
 }
 .seg button[aria-checked='true'] .pg {
   filter: none;

@@ -12,6 +12,7 @@ import { JOBS, Kind } from '../../../shared/constants.ts';
 import { ENTRIES } from '../../../shared/notebook.ts';
 import { DEEDS, titleFor } from '../../../shared/ranking.ts';
 import { amount, dateAndTime, deedName, distance, jobName, t, taskText, titleName } from '../i18n/index.ts';
+import { bondName } from '../ui/bond.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';
 import { PERK_LOOKS } from '../ui/perks.ts';
 import { createSureButton } from './card.ts';
@@ -119,6 +120,8 @@ export class DetailWindow {
     best: text('detail.best'),
     played: text('detail.played', { days: VISIT_DAYS }),
     party: text('detail.party'),
+    family: text('chat.family'),
+    bonds: text('detail.bonds'),
     friends: t('party.friends'),
     inviters: text('detail.inviters'),
   });
@@ -323,14 +326,7 @@ export class DetailWindow {
     this.showConnection();
     const others = detail?.neighbours ?? [];
     this.connection.set('neighbours', others.length ? JSON.stringify(others) : '', () =>
-      others.map(({ key, name }) =>
-        createElement(
-          'button',
-          'link',
-          { type: 'button', onclick: () => this.switchTo(key) },
-          name || text('bans.nobody'),
-        ),
-      ),
+      others.map(({ key, name }) => this.linkTo(key, name)),
     );
     this.showPlayer(detail);
     this.banned.show(detail?.ban ?? null, (ban) => {
@@ -355,7 +351,7 @@ export class DetailWindow {
     setVisible(player.root.parentElement!, !!detail);
     if (!detail) return;
     const { account, best, weekPoints, place, weekPlace, visitCount, playSeconds, party, friends, inviters } = detail;
-    const { lineage: level, entries } = detail;
+    const { lineage: level, entries, family, bonds } = detail;
     const placed = (points: number, at: number) =>
       `${amount(points)}${at ? ` · ${text('detail.place', { n: at })}` : ''}`;
     player.set('points', `${placed(account.points, place)} · ${titleName(titleFor(account.points))}`);
@@ -366,8 +362,19 @@ export class DetailWindow {
     const visits = text('detail.visitCount', { n: visitCount });
     player.set('played', visitCount ? `${duration(playSeconds)} · ${visits}` : text('detail.unknown'));
     player.set('party', party.join(', '));
+    player.set('family', family ? `${family.name} · ${text('families.level', { n: family.level })}` : '');
+    player.set('bonds', bonds.length ? JSON.stringify(bonds) : '', () =>
+      bonds.map(({ key, name, step }) =>
+        createElement('span', '', {}, this.linkTo(key, name), createElement('small', '', {}, ` ${bondName(step)}`)),
+      ),
+    );
     player.set('friends', friends.join(', '));
     player.set('inviters', t(INVITERS[inviters]));
+  }
+
+  private linkTo(key: string, name: string): HTMLElement {
+    const open = { type: 'button', onclick: () => this.switchTo(key) };
+    return createElement('button', 'link', open, name || text('bans.nobody'));
   }
 
   private switchTo(key: string) {

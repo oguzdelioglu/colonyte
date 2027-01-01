@@ -20,6 +20,7 @@ import { padGlyph } from '../../client/src/ui/pad-glyphs.ts';
 import { type Box, nearestInDirection, nearestTo, Repeater, stickDirection } from '../../client/src/ui/pad-moves.ts';
 import { change, settings } from '../../client/src/ui/store.ts';
 import { cleanName } from '../../server/names.ts';
+import { FAMILY_NAME_LENGTH } from '../../shared/family.ts';
 
 const XBOX = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)';
 const PLAYSTATION = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
@@ -471,7 +472,9 @@ test('a direction that was held before the window opened does not move its mark'
 
 test('the server takes every suggested name as it is', () => {
   for (const { messages } of Object.values(LANGUAGES)) {
-    assert.equal(new Set(messages.readyNames).size, messages.readyNames.length);
-    for (const name of messages.readyNames) assert.equal(cleanName(String(name), '-'), name);
+    const { readyNames, familyNames } = messages;
+    for (const names of [readyNames, familyNames]) assert.equal(new Set(names).size, names.length);
+    for (const name of readyNames) assert.equal(cleanName(String(name), '-'), name);
+    for (const name of familyNames) assert.equal(cleanName(String(name), '-', FAMILY_NAME_LENGTH), name);
   }
 });

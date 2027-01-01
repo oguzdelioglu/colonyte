@@ -17,6 +17,7 @@ import {
   WORLD_HALF,
   YEAR_S,
 } from '../../../../shared/constants.ts';
+import { MIN_FAMILY_POINTS, RANKED_FAMILY_SIZE } from '../../../../shared/family.ts';
 import { GOLD } from '../../../../shared/gold.ts';
 import { HAUL_FROM, HAUL_FULL } from '../../../../shared/haul.ts';
 import { ABILITY_AT, FAIR_LEVELS, PLACE_AT } from '../../../../shared/lineage.ts';
@@ -33,7 +34,8 @@ import type { IconName } from '../../ui/dom.ts';
 import { bloomCalendar, lifeBar, yearBar } from './charts.ts';
 import { controlTable, screenTour } from './controls.ts';
 import { creatureCards } from './creatures.ts';
-import { figure, heading, icon, image, list, note, paragraphs, steps, table, terms } from './html.ts';
+import { familySection } from './family.ts';
+import { definitions, figure, heading, icon, image, list, note, paragraphs, steps, table, terms } from './html.ts';
 import { lineageSection } from './lineage.ts';
 import { map, ZONES_ON_MAP } from './map.ts';
 import { abilityList, eventTable, rewardTable, synergyList, taskTables } from './tasks.ts';
@@ -237,6 +239,7 @@ function chatRules({ g, t }: Text): string {
     [t('chat.all'), g('chat.all')],
     [`${t('chat.bees')} / ${t('chat.hornets')}`, g('chat.side')],
     [t('chat.party'), g('chat.party')],
+    [t('chat.family'), g('chat.family')],
     [t('chat.news'), g('chat.news')],
   ].map(([name, readers]) => [`<b>${name}</b>`, readers!]);
   return (
@@ -249,6 +252,9 @@ function chatRules({ g, t }: Text): string {
 /** The latest changes, each with a link to its place in the guide. */
 function newsList({ g }: Text): string {
   const january = [
+    ['family', g('news.family')],
+    ['corner', g('news.corner')],
+    ['goals', g('news.goals')],
     ['together', g('news.bond')],
     ['tasks-for-two', g('news.tasksForTwo')],
     ['lineage', g('news.lineage')],
@@ -368,6 +374,7 @@ function tasksAndGrowth(text: Text): Chapter {
       },
       { id: 'lineage', title: g('sections.lineage'), body: lineageSection(text) },
       { id: 'together', title: g('sections.together'), body: togetherSection(text) },
+      { id: 'family', title: g('sections.family'), body: familySection(text) },
       { id: 'league', title: g('sections.league'), body: leagueRules(text) },
       { id: 'events', title: g('sections.events'), body: paragraphs(g('events.intro')) + eventTable(text) },
     ],
@@ -387,9 +394,10 @@ function tierTable({ g, rich, game }: Text): string {
 function leagueRules(text: Text): string {
   const { g, t, game, number, rich } = text;
   const titles = game.titles.list.map((title, index) => [rich(title), number(TITLE_POINTS[index] ?? 0)] as const);
-  const periods = terms([
+  const periods = definitions([
     [t('league.week'), g('league.week')],
     [t('league.all'), g('league.all')],
+    [t('family.league'), g('league.families', { members: RANKED_FAMILY_SIZE, points: MIN_FAMILY_POINTS })],
   ]);
   return (
     paragraphs(g('league.intro', { points: POINTS_PER_XP })) +
@@ -397,7 +405,7 @@ function leagueRules(text: Text): string {
     paragraphs(g('league.enter', { n: MIN_POINTS }), g('league.panel'), g('league.tiers')) +
     tierTable(text) +
     paragraphs(g('league.titles')) +
-    terms(titles)
+    table([g('league.title'), g('lineage.points')], titles, 'num')
   );
 }
 

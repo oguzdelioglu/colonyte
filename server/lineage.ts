@@ -20,6 +20,7 @@ import {
 } from '../shared/lineage.ts';
 import { bookPoints } from '../shared/notebook.ts';
 import type { Entity } from './entity.ts';
+import type { StoredGoals } from './game/goals.ts';
 import type { Profile } from './persist.ts';
 import { pointsOf, talliesOf } from './ranking.ts';
 
@@ -33,6 +34,9 @@ export interface StoredLineage {
   /** first times: the day of each entry, counted from 1970 */
   book?: Record<string, number>;
   look?: Look;
+  /** the goals of a week, and the points that goals have brought so far (see game/goals.ts) */
+  goals?: StoredGoals;
+  won?: number;
 }
 
 const DAY_MS = 86400000;
@@ -42,9 +46,11 @@ export function lineageOf({ meta }: Profile): StoredLineage {
   return meta.lineage;
 }
 
-/** All points of the league that were ever earned, and those of the notebook. They never become fewer. */
-export const lineagePoints = (profile: Profile) =>
-  pointsOf(talliesOf(profile).all) + bookPoints(profile.meta.lineage?.book ?? {});
+/** All points of the league that were ever earned, those of the notebook and of the goals. They never become fewer. */
+export function lineagePoints(profile: Profile): number {
+  const { book = {}, won = 0 } = profile.meta.lineage ?? {};
+  return pointsOf(talliesOf(profile).all) + bookPoints(book) + won;
+}
 export const levelOf = (profile: Profile) => lineageLevel(lineagePoints(profile));
 
 /** The being gets what its account has: after joining, and whenever something has changed. */

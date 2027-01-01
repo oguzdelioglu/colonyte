@@ -150,6 +150,7 @@ export function sendRanking(game: Game, client: Client, token: unknown, isWatche
     left: Math.max(0, Math.round(endOfWeek(currentWeek()) - Date.now() / 1000)),
     week: boardFor(game, 'week', id, size),
     all: boardFor(game, 'all', id, size),
+    ...(isWatched ? { families: game.families.boardFor(id) } : {}),
   });
 }
 

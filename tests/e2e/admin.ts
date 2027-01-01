@@ -1,5 +1,5 @@
-// The admin page: sign in, watch players come, take one out, ban and lift the ban, change the bots. And in the game: the
-// names of the bots carry their mark. Silent, opens no window.
+// The admin page: sign in, watch players come, rename and dissolve a family, take a player out, ban and lift the ban, change
+// the bots. And in the game: the names of the bots carry their mark. Silent, opens no window.
 import assert from 'node:assert/strict';
 import { en as adminEn } from '../../client/src/admin/locales/en.ts';
 import { HIVE } from '../../shared/world.ts';
@@ -65,6 +65,24 @@ await report.step('all players: live, with filters, and a press opens the detail
   await detail.locator('.s-visits tbody tr').waitFor();
   await detail.getByRole('button', { name: adminEn.detail.close }).click();
   await accounts.getByRole('button', { name: adminEn.filter.all }).click();
+});
+
+await report.step('a family appears with its member, gets another name, and is dissolved', async () => {
+  const card = admin.locator('.c-families');
+  const family = (name: string) => card.locator('li', { hasText: name });
+  await card.getByText(adminEn.families.empty).waitFor();
+  await evaluate(player, `game.family.found('Bad Words',{emblem:0,color:2})`);
+  await family('Bad Words').getByRole('button', { name: 'Ada' }).waitFor();
+  await family('Bad Words').getByRole('button', { name: adminEn.families.rename }).click();
+  await card.getByLabel(adminEn.families.name).fill('Good Words');
+  await card.getByRole('button', { name: adminEn.families.save }).click();
+  await waitUntil(player, `game.family.now?.name==='Good Words'`);
+  const dissolve = family('Good Words').getByRole('button', { name: adminEn.families.dissolve });
+  await dissolve.click();
+  assert.equal(await dissolve.textContent(), adminEn.families.dissolveSure);
+  await dissolve.click();
+  await card.getByText(adminEn.families.empty).waitFor();
+  await waitUntil(player, '!game.family.now');
 });
 
 await report.step(

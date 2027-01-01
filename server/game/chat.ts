@@ -1,5 +1,5 @@
-// The chat: messages to everyone, to the own side and to the party, and the news of the meadow. The last lines stay in
-// memory for players who arrive later; nothing is written to the database. Bots never write.
+// The chat: messages to everyone, to the own side, to the party and to the family, and the news of the meadow. The last
+// lines stay in memory for players who arrive later; nothing is written to the database. Bots never write.
 import type { AdminChatLine } from '../../shared/admin.ts';
 import {
   type Channel,
@@ -41,8 +41,8 @@ interface StoredLine {
   line: ChatLine;
   /** The account that has written it; '' for news. */
   account: string;
-  /** The accounts that can read it; null: see `canRead`. */
-  party: ReadonlySet<string> | null;
+  /** The accounts that can read it, when it is only for the party or the family; null: see `canRead`. */
+  circle: ReadonlySet<string> | null;
   /** The accounts that have reported it. */
   reporters: Set<string>;
 }
@@ -85,23 +85,34 @@ export class Chat {
     }
     const text = cleanMessage(raw, MAX_CHAT_LENGTH);
     if (!text) return;
-    const party = channel === 'party' ? new Set(this.game.parties.accountsWith(id)) : null;
-    const refusal = this.refusalFor(id, text, party);
+    const circle = this.circleOf(id, channel);
+    const refusal = this.refusalFor(id, text, channel, circle);
     if (refusal) {
       this.refuse(client, refusal);
       return;
     }
     const place = rankedBeings(this.game).find(([being]) => being === entity.id)?.[1];
     const line: ChatLine = { ...this.lineAbout(entity), ch: channel, m: text, ...(place ? { place } : {}) };
-    const stored: StoredLine = { line, account: id, party, reporters: new Set() };
+    const stored: StoredLine = { line, account: id, circle, reporters: new Set() };
     this.messages.push(stored);
     if (this.messages.length > MAX_CHAT_LINES) this.messages.shift();
     this.deliver(stored);
     this.onLine(describe(stored));
   }
 
-  private refusalFor(account: string, text: string, party: ReadonlySet<string> | null): ChatRefusal | null {
-    if (party && party.size < 2) return 'alone';
+  /** The accounts for which a message is meant; null for everybody. */
+  private circleOf(account: string, channel: Channel): ReadonlySet<string> | null {
+    if (channel === 'party') return new Set(this.game.parties.accountsWith(account));
+    return channel === 'family' ? new Set(this.game.families.accountsWith(account)) : null;
+  }
+
+  private refusalFor(
+    account: string,
+    text: string,
+    channel: Channel,
+    circle: ReadonlySet<string> | null,
+  ): ChatRefusal | null {
+    if (circle && circle.size < 2) return channel === 'family' ? 'single' : 'alone';
     if (hasLink(text)) return 'link';
     const { time } = this.game;
     const pace = this.paces.get(account) ?? { left: BURST, at: time, last: '', lastAt: 0 };
@@ -138,7 +149,7 @@ export class Chat {
   tell(what: NewsKind, note = '', entity: Entity | null = null) {
     if (entity?.isChild) return;
     const line: ChatLine = { ...this.lineAbout(entity), ch: 'news', what, note };
-    const stored: StoredLine = { line, account: '', party: null, reporters: new Set() };
+    const stored: StoredLine = { line, account: '', circle: null, reporters: new Set() };
     this.news.push(stored);
     if (this.news.length > MAX_NEWS_KEPT) this.news.shift();
     this.deliver(stored);
@@ -150,9 +161,9 @@ export class Chat {
 
   // ---- who reads what ----
 
-  private canRead({ line, party }: StoredLine, reader: Entity): boolean {
+  private canRead({ line, circle }: StoredLine, reader: Entity): boolean {
     if (!reader.owner || reader.isChild) return false;
-    if (party) return party.has(reader.owner.id);
+    if (circle) return circle.has(reader.owner.id);
     if (line.ch === 'side' && line.kind !== reader.kind) return false;
     return !line.key || !this.game.friends.hasBlocked(reader, line.key);
   }

@@ -41,12 +41,13 @@
   visibility: hidden;
 }
 
-/* Title, period and the way out */
+/* Title, the boards and the way out */
 .bd-head {
   grid-area: head;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 4px 14px;
+  gap: 1px 16px;
 }
 .bd-head h2 {
   display: flex;
@@ -67,7 +68,10 @@
   color: var(--soft);
 }
 .bd-head .seg {
-  margin-left: auto;
+  grid-area: 1 / 2 / span 2;
+}
+.bd-head .bd-close {
+  grid-area: 1 / 3 / span 2;
 }
 .bd-head .seg button {
   min-height: 32px;
@@ -114,6 +118,23 @@
 .own .lg-cell svg {
   width: 54px;
   height: 62px;
+}
+/* The own family: its seal stands where the cell of the player is. */
+.own > .seal {
+  width: 62px;
+  height: 62px;
+  margin: -3px;
+}
+.own > .iw .ic {
+  width: 40px;
+  height: 40px;
+  color: var(--honey);
+}
+.own-goal .goal {
+  margin-top: 9px;
+}
+.own-goal .goal small {
+  color: rgb(255 244 217 / 0.84);
 }
 .own-who b,
 .own-who span {
@@ -383,18 +404,14 @@
     gap: 14px;
   }
   .bd-head {
-    display: grid;
     grid-template-columns: 1fr auto;
-  }
-  .bd-head p {
-    grid-column: 1;
   }
   .bd-head .bd-close {
     grid-area: 1 / 2 / span 2;
   }
   .bd-head .seg {
-    grid-column: 1 / -1;
-    margin: 4px 0 0;
+    grid-area: 3 / 1 / auto / -1;
+    margin-top: 7px;
   }
   .bd-head .seg button {
     flex: 1;

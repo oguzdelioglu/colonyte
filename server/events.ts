@@ -9,6 +9,7 @@ import { tellHaul } from './acts/haul.ts';
 import type { Client } from './client.ts';
 import { hasFinishedLessons } from './duty.ts';
 import type { Entity } from './entity.ts';
+import { countGoal } from './game/goals.ts';
 import { note } from './game/notebook.ts';
 import type { Game } from './game.ts';
 import { FLOWER_FIELDS, Zone } from './zones.ts';
@@ -318,6 +319,7 @@ export class Events {
     if (isRewarded) {
       this.game.gain(player, event.k === 'flow' || event.k === 'storm' ? 'forager' : 'guard', REWARD.xp);
       note(player, 'event', event.k);
+      countGoal(this.game, player, 'event', 1);
     }
     if (isRewarded && player.alive) {
       player.energy = Math.min(100, player.energy + REWARD.energy);

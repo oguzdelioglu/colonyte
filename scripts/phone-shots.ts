@@ -6,6 +6,8 @@
 import { mkdirSync } from 'node:fs';
 import type { Frame, Page } from 'playwright-core';
 import { WebSocket } from 'ws';
+import { Mode } from '../shared/actions.ts';
+import { cornerCell } from '../shared/family.ts';
 import { GHOST_RATE, PathRecorder } from '../shared/ghost.ts';
 import { RINGS, ringAt } from '../shared/rings.ts';
 import { STORM_SECONDS } from '../shared/storm.ts';
@@ -164,6 +166,87 @@ const FRIENDS = [
   { key: 'f', name: 'Nettle', is: 'blocked', id: 0, kind: 0 },
 ];
 
+const HOUR_S = 3600;
+/** So many hours ago, in seconds since 1970. */
+const hoursAgo = (hours: number) => Math.round(Date.now() / 1000 - hours * HOUR_S);
+/** The family in the pictures, of which the player is the head, and what its window shows. */
+const FAMILY = {
+  name: 'Clover Hill',
+  emblem: 11,
+  color: 0,
+  level: 7,
+  corner: 0,
+  n: 1,
+  head: 1,
+  goal: { k: 'flowers', n: 72, c: 51 },
+  members: [
+    [1, 'Elif', 900, 0, 0x1223],
+    [2, 'Mira', 901, 0, 0x0403],
+    [3, 'Vespa', 0, 1, 0x0001],
+    [4, 'Papatya', 0, 0, 0],
+  ],
+};
+/** The same a little later: most of its members sleep in their corner of the comb. */
+const SLEEPING_FAMILY = {
+  ...FAMILY,
+  level: 18,
+  members: ['Elif', 'Mira', 'Vespa', 'Papatya', 'Bombus', 'Kiraz', 'Deniz', 'Ada'].map((name, index) => {
+    const isHornet = index === 2;
+    return [index + 1, name, index ? 0 : 900, Number(isHornet), [0, 0x0403, 1, 0, 0x0220, 0x0330, 0, 0x0110][index]];
+  }),
+};
+const FAMILY_VIEW = {
+  ...FAMILY,
+  founded: hoursAgo(700),
+  points: 11_240,
+  week: 2310,
+  place: 3,
+  list: [
+    { n: 1, name: 'Elif', kind: 0, id: 900, seen: hoursAgo(0), kin: 25, week: 1290, points: 6110, share: 31 },
+    { n: 2, name: 'Mira', kind: 0, id: 901, seen: hoursAgo(0), kin: 18, week: 740, points: 3320, share: 20 },
+    { n: 3, name: 'Vespa', kind: 1, id: 0, seen: hoursAgo(3.2), kin: 9, week: 280, points: 1640, share: 0 },
+    { n: 4, name: 'Papatya', kind: 0, id: 0, seen: hoursAgo(190), kin: 2, week: 0, points: 170, share: 0 },
+  ],
+  chronicle: [
+    { at: hoursAgo(1), k: 'level', by: '', n: 7, what: '' },
+    { at: hoursAgo(3), k: 'played', by: 'Vespa', n: 280, what: '' },
+    { at: hoursAgo(26), k: 'kin', by: 'Mira', n: 18, what: '' },
+    { at: hoursAgo(27), k: 'life', by: 'Elif', n: 31, what: '' },
+    { at: hoursAgo(29), k: 'goal', by: '', n: 9, what: 'joint' },
+    { at: hoursAgo(190), k: 'joined', by: 'Papatya', n: 0, what: '' },
+    { at: hoursAgo(700), k: 'founded', by: 'Elif', n: 0, what: '' },
+  ],
+};
+/** The league of families: name, emblem, colour, level, members, points and how many of them are here. */
+const FAMILY_LEAGUE: [string, number, number, number, number, number, number][] = [
+  ['Honey Pot', 1, 1, 31, 6, 4820, 2],
+  ['Waggle Dancers', 4, 4, 16, 4, 3175, 0],
+  ['Clover Hill', 11, 0, 7, 4, 2310, 2],
+  ['Lavender Lane', 2, 5, 9, 3, 1904, 1],
+  ['', 7, 3, 5, 2, 1290, 0],
+  ['Foxglove', 5, 7, 4, 5, 866, 0],
+  ['Morning Dew', 3, 2, 2, 2, 310, 0],
+];
+const FAMILY_BOARD = {
+  families: 7,
+  me: { place: 3, points: 2310 },
+  top: FAMILY_LEAGUE.map(([name, emblem, color, level, members, points, here], index) => ({
+    ...{ id: index + 1, name, emblem, color, level, members, points, here },
+    ...(name === FAMILY.name ? { me: 1 } : {}),
+  })),
+};
+const GOALS = [
+  { k: 'flowers', n: 30, c: 21 },
+  { k: 'rescue', n: 2, c: 2 },
+  { k: 'hunt', n: 5, c: 0 },
+];
+const RELATIVES_TO_BE = [
+  { id: 11, name: 'Bombus', kind: 0, how: 'party' },
+  { id: 12, name: 'Honeysuckle', kind: 1, how: 'friend' },
+  { id: 13, name: 'Lavender', kind: 0, how: 'home' },
+  { id: 14, name: 'Zephyr', kind: 0, how: 'near', busy: 1 },
+];
+
 /** The chat in the pictures: channel, name, side, place and text, or a piece of news. */
 const CHAT = [
   { ch: 'news', what: 'join', name: 'Lavender' },
@@ -240,6 +323,13 @@ function actionsOf(page: Page, view: Page | Frame, { hasMouse = false, pad: hasP
     ];
     await emit('mates', { l: places });
   };
+  /** The server of the stage has no families, so they are added to its ranking. */
+  const rankFamilies = () =>
+    evaluate(
+      `(()=>{const{net}=session,emit=net.emit.bind(net),families=${JSON.stringify(FAMILY_BOARD)};` +
+        `net.emit=(name,message)=>emit(name,name==='ranking'?{...message,families}:message);` +
+        `net.emit('ranking',session.ranking)})()`,
+    );
   const press = async (selector: string) => {
     const target = view.locator(selector).first();
     // a real click or touch would change the device
@@ -261,8 +351,8 @@ function actionsOf(page: Page, view: Page | Frame, { hasMouse = false, pad: hasP
   };
   /** On phones the cards wait behind a button. */
   const openCards = () => evaluate(`document.querySelector('.choice.folded .ch')?.click()`);
-  const actions = { evaluate, until, dev, fly, press, pause, leave, closeWindow, choose, openCards, emit, showParty };
-  return { page, pad, hasMouse, hasPad: !!hasPad, ...actions };
+  const actions = { evaluate, until, dev, fly, press, pause, leave, closeWindow, choose, openCards, emit };
+  return { page, pad, hasMouse, hasPad: !!hasPad, showParty, rankFamilies, ...actions };
 }
 
 /** A touch screen has the most stops. */
@@ -284,6 +374,20 @@ const SCREENS: Record<string, Screen> = {
     needsTouch: true,
     open: ({ press }) => press('.m-chip'),
     wait: 900,
+    close: ({ closeWindow }) => closeWindow(),
+  },
+  families: {
+    part: 'menu',
+    open: async ({ page, evaluate, press, rankFamilies }) => {
+      await rankFamilies();
+      await evaluate(`session.token||='x'`);
+      const isBeside = await evaluate(`!!document.querySelector('.m-league')?.offsetWidth`);
+      if (!isBeside) await press('.m-chip');
+      await page.waitForTimeout(300);
+      await press(`${isBeside ? '.m-league' : 'dialog'} [data-key=families]`);
+      await press(`${isBeside ? '.m-league' : 'dialog'} [data-key=place1]`);
+    },
+    wait: 700,
     close: ({ closeWindow }) => closeWindow(),
   },
   settings: {
@@ -312,7 +416,8 @@ const SCREENS: Record<string, Screen> = {
   known: {
     part: 'menu',
     open: async ({ evaluate }) => {
-      const me = { name: 'Papatya', bee: { age: 12.4, hp: 90 }, hornet: null, lives: 6, ...LINEAGE_SUMMARY };
+      const family = { ...FAMILY, here: ['Mira', 'Vespa'] };
+      const me = { name: 'Papatya', bee: { age: 12.4, hp: 90 }, hornet: null, lives: 6, ...LINEAGE_SUMMARY, family };
       await evaluate(`session.peek.me=${JSON.stringify(me)};session.style=${LINEAGE_SUMMARY.style};menu.refresh()`);
     },
     wait: 700,
@@ -379,6 +484,20 @@ const SCREENS: Record<string, Screen> = {
     open: ({ evaluate }) => evaluate('hud.toggleBoard()'),
     wait: 900,
     close: ({ evaluate }) => evaluate('hud.toggleBoard()'),
+  },
+  // The families on the same panel, for a player who belongs to one.
+  clans: {
+    part: 'game',
+    open: async ({ evaluate, emit, rankFamilies }) => {
+      await rankFamilies();
+      await emit('family', { now: FAMILY });
+      await evaluate('hud.toggleBoard();hud.chooseBoard(2)');
+    },
+    wait: 900,
+    close: async ({ evaluate, emit }) => {
+      await evaluate('hud.chooseBoard(0);hud.toggleBoard()');
+      await emit('family', { now: null });
+    },
   },
   fly: { part: 'game', open: ({ fly }) => fly(300, 100, 30, { duty: 'nectar' }), wait: 6500 },
   announce: { part: 'game', open: ({ dev }) => dev({ duty: 'field' }), wait: 1300 },
@@ -626,6 +745,16 @@ const SCREENS: Record<string, Screen> = {
     },
     wait: 1300,
   },
+  goals: {
+    part: 'game',
+    open: async ({ press, emit }) => {
+      await emit('family', { now: FAMILY });
+      await emit('goals', { own: GOALS, won: 1250, left: 3.4 * 86_400 });
+      await press('dialog .tab[data-k=goals]');
+    },
+    wait: 600,
+    close: ({ emit }) => emit('family', { now: null }),
+  },
   notebook: { part: 'game', open: ({ press }) => press('dialog .tab[data-k=notebook]'), wait: 500 },
   album: {
     part: 'game',
@@ -658,6 +787,114 @@ const SCREENS: Record<string, Screen> = {
       await leave();
       await page.waitForTimeout(150);
       await evaluate(`document.querySelector('dialog .go')?.click()`);
+    },
+  },
+  // A family: how it is founded, its window, the two questions, and the news. The server of the stage knows nothing of it,
+  // so the page does not ask.
+  found: {
+    part: 'game',
+    open: async ({ page, pause, press, evaluate }) => {
+      await evaluate(`(()=>{const send=game.net.send.bind(game.net);game.net.send=(m)=>m.t==='family'||send(m)})()`);
+      await evaluate('Math.random=()=>0.3');
+      await pause();
+      await page.waitForTimeout(200);
+      await press('dialog [data-tile=seal]');
+    },
+    wait: 700,
+  },
+  relatives: {
+    part: 'game',
+    open: async ({ emit, page }) => {
+      await emit('family', { now: FAMILY, view: FAMILY_VIEW });
+      await page.waitForTimeout(400);
+    },
+    wait: 400,
+  },
+  chronicle: { part: 'game', open: ({ press }) => press('dialog .tab[data-k=chronicle]'), wait: 400 },
+  adopt: {
+    part: 'game',
+    open: async ({ press, emit }) => {
+      await press('dialog .tab[data-k=invite]');
+      await emit('familypeople', { l: RELATIVES_TO_BE });
+    },
+    wait: 500,
+  },
+  reseal: {
+    part: 'game',
+    open: ({ press }) => press('dialog .tab[data-k=seal]'),
+    wait: 400,
+    close: async ({ page, leave, evaluate }) => {
+      await leave();
+      await page.waitForTimeout(150);
+      await evaluate(`document.querySelector('dialog .go')?.click()`);
+    },
+  },
+  adopted: {
+    part: 'game',
+    open: ({ emit }) => emit('familyask', { by: 'Mira', name: 'Clover Hill', emblem: 11, color: 0, s: 45 }),
+    wait: 700,
+    close: ({ evaluate }) => evaluate('game.question?.decline()'),
+  },
+  couple: {
+    part: 'game',
+    open: ({ emit }) => emit('familyask', { offer: 1, head: 1, by: 'Mira', id: 901, s: 45 }),
+    wait: 700,
+    close: ({ evaluate }) => evaluate('game.question?.decline()'),
+  },
+  welcomed: {
+    part: 'game',
+    open: async ({ dev, until, emit }) => {
+      // in the cell nobody hears of anything
+      await dev({ cell: MIDDLE_CELL, duty: 'clean', set: FIT });
+      await until(`!document.querySelector('.fest')`, 20_000);
+      await emit('family', { now: FAMILY });
+      await emit('familynews', { k: 'founded', by: FAMILY.name });
+      await until(`document.querySelector('.f-family')`);
+    },
+    wait: 1400,
+    close: ({ until }) => until(`!document.querySelector('.fest')`),
+  },
+  missing: {
+    part: 'game',
+    open: async ({ until, emit }) => {
+      const played = [
+        { by: 'Mira', n: 740 },
+        { by: 'Vespa', n: 280 },
+      ];
+      await emit('familyaway', { away: 40_000, played, level: 7, up: 1, goal: 'flowers', joined: ['Papatya'] });
+      await until(`document.querySelector('.f-family')`);
+    },
+    wait: 1300,
+    close: ({ until }) => until(`!document.querySelector('.fest')`, 12_000),
+  },
+  goalwon: {
+    part: 'game',
+    open: async ({ until, emit }) => {
+      await emit('goal', { k: 'flowers', n: 30, pts: 250, left: 2 });
+      await until(`document.querySelector('.f-goal')`);
+    },
+    wait: 1300,
+    close: ({ until }) => until(`!document.querySelector('.fest')`),
+  },
+  corner: {
+    part: 'game',
+    open: async ({ dev, emit, evaluate, until }) => {
+      const [x, y, z, facing] = (await evaluate(`game.world.cell(${cornerCell(0)})`)) as number[];
+      await dev({ tp: [x! + facing! * 0.3, y! - 2.4, z! - 0.5], set: { ...FIT, mode: Mode.walk } });
+      await until(`Math.abs(game.self.y-(${y! - 2.4}))<2&&game.self.mode===${Mode.walk}`);
+      const { emblem, color, level } = SLEEPING_FAMILY;
+      await emit('families', {
+        l: [
+          [0, emblem, color, level, [900]],
+          [4, 9, 3, 52, [901]],
+        ],
+      });
+      await emit('family', { now: SLEEPING_FAMILY });
+    },
+    wait: 1500,
+    close: async ({ emit }) => {
+      await emit('families', { l: [] });
+      await emit('family', { now: null });
     },
   },
   options: {
@@ -894,7 +1131,8 @@ async function fillLeague(address: string) {
 const CHAINS = [
   ['known', 'beside', 'worn'],
   ['both', 'agreed'],
-  ['tree', 'notebook', 'album', 'oldcard', 'dress'],
+  ['tree', 'goals', 'notebook', 'album', 'oldcard', 'dress'],
+  ['found', 'relatives', 'chronicle', 'adopt', 'reseal'],
   ['padtab', 'padkeys', 'padlearn'],
   ['devices', 'written'],
   ['tour', ...TOUR_STOPS, 'tourend'],

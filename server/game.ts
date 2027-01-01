@@ -5,7 +5,7 @@ import { type BotSettings, readBotSettings } from '../shared/bots.ts';
 import { AWAY, DT, type Job, Kind, MIN_BEES, SNAP_EVERY, TICK } from '../shared/constants.ts';
 import { MAX_PLAYERS } from '../shared/places.ts';
 import type { SelfState } from '../shared/protocol.ts';
-import { titleFor } from '../shared/ranking.ts';
+import { POINTS_PER_XP, titleFor } from '../shared/ranking.ts';
 import { Rng } from '../shared/rng.ts';
 import { calendar } from '../shared/seasons.ts';
 import { Surface, World } from '../shared/world.ts';
@@ -30,7 +30,9 @@ import { Chat } from './game/chat.ts';
 import { leave, save, saveAll } from './game/departure.ts';
 import { liveThrough } from './game/downtime.ts';
 import { EntityStep } from './game/entity-step.ts';
+import { Families } from './game/family.ts';
 import { Friends } from './game/friends.ts';
+import { countGoal, reviewGoals } from './game/goals.ts';
 import { rankedBeings } from './game/league.ts';
 import { makeLifeCard } from './game/life-card.ts';
 import { reviewLineage } from './game/lineage.ts';
@@ -144,6 +146,7 @@ export class Game {
   friends: Friends;
   bonds: Bonds;
   joints: Joints;
+  families: Families;
   chat: Chat;
   /** Limits for each address. Null in simulations and unit tests. */
   guard: Guard | null;
@@ -186,6 +189,7 @@ export class Game {
     this.friends = new Friends(this);
     this.bonds = new Bonds(this);
     this.joints = new Joints(this);
+    this.families = new Families(this);
     this.chat = new Chat(this);
     this.guard = options.guard ?? null;
     this.entityStep = new EntityStep(this);
@@ -365,10 +369,11 @@ export class Game {
     if (level <= levelBefore) return;
     entity.client?.event({ t: 'level', job, lv: level });
   }
-  /** Experience of a player counts for the ranking. A new title is news for everyone. */
+  /** Experience of a player counts for the ranking and for the family. A new title is news for everyone. */
   private countPoints(entity: Entity, profile: Profile, job: Job, gained: number) {
     const before = titleFor(pointsOf(talliesOf(profile).all));
     countExperience(profile, entity.kind, job, gained);
+    this.families.earn(entity, gained * POINTS_PER_XP);
     const title = titleFor(pointsOf(talliesOf(profile).all));
     if (title > before) this.chat.tellTitle(entity, title);
   }
@@ -377,6 +382,7 @@ export class Game {
     entity.stat[counter] = (entity.stat[counter] ?? 0) + amount;
     if (entity.owner) {
       countDeed(entity.owner.profile, counter, amount);
+      countGoal(this, entity, counter, amount);
       noteDeed(entity, counter);
     }
     if (entity.duty) progress(this, entity, counter, amount);
@@ -475,6 +481,7 @@ export class Game {
     this.friends.tidy();
     this.bonds.step();
     this.joints.step();
+    this.families.step();
     this.chat.step();
     for (const client of this.clients) {
       const { entity } = client;
@@ -483,6 +490,7 @@ export class Game {
         countPlayedTime(this, client, entity.owner);
         reviewProtection(client, entity);
         reviewLineage(this, client, entity);
+        reviewGoals(this, client, entity);
         reviewPerks(this, entity);
       }
       entity.sendSummary();

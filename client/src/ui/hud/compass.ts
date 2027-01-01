@@ -29,7 +29,7 @@ const ENEMY_DISTANCE = 110;
 const ICON_SIZE = 24;
 
 /** These markers move to the edge instead of disappearing. */
-const KEPT_AT_EDGE = new Set<MarkKind>(['event', 'gold', 'hive', 'alarm', 'sos']);
+const KEPT_AT_EDGE = new Set<MarkKind>(['event', 'gold', 'hive', 'alarm', 'sos', 'corner']);
 /** These are no danger to run from, or not worth a symbol. */
 const HIDDEN_ENEMIES = new Set<Threat['kind']>(['web', 'bee', 'grub']);
 

@@ -8,11 +8,11 @@ export function leagueSheet(session: Session, onTap: () => void) {
   const updateMenu = session.onRanking;
   session.onRanking = (ranking) => {
     updateMenu(ranking);
-    league.update(ranking);
+    league.update();
   };
   sheet(
     () => {
-      league = new League(session.ranking);
+      league = new League(session);
       league.onTap = onTap;
       return [league.root, backButton()];
     },

@@ -5,6 +5,7 @@
   --bees: var(--pollen);
   --hornets: #ff9a6b;
   --mates: #9fd8ff;
+  --kin: #ffb0cb;
   position: absolute;
   left: var(--sl);
   bottom: calc(var(--sb) + 156px + var(--chip, 0px) + var(--party, 0px));
@@ -69,6 +70,10 @@
 .chat .c-party {
   --to: var(--mates);
   color: var(--mates);
+}
+.chat .c-family {
+  --to: var(--kin);
+  color: var(--kin);
 }
 .chat .c-news,
 .chat .c-note {
@@ -143,6 +148,9 @@
 .ch-panel[data-to='party'] {
   --to: var(--mates);
 }
+.ch-panel[data-to='family'] {
+  --to: var(--kin);
+}
 .ch-panel[hidden] {
   display: none;
 }
@@ -178,6 +186,9 @@
 }
 .ch-tabs .t-party {
   --to: var(--mates);
+}
+.ch-tabs .t-family {
+  --to: var(--kin);
 }
 .ch-tabs button:hover {
   color: var(--cream);

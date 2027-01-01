@@ -150,7 +150,9 @@ await story('companions: both hear of the new step, and a call leads one to the 
   await waitUntil(bora, `game.guide.step.messageKey==='steps.goToMate'`);
   await waitUntil(bora, showsToast(named(en.bond.calls, 'Ada')));
   await waitUntil(bora, shows('.duty', named(en.steps.goToMate, 'Ada')));
-  await flyTo(bora, BESIDE);
+  // right to the other one, who has drifted a little in the wind
+  const { x, z } = await evaluate<{ x: number; z: number }>(ada, '({x:game.self.x+12,z:game.self.z})');
+  await flyTo(bora, { x, z });
   await waitUntil(bora, `game.guide.step.messageKey!=='steps.goToMate'`);
 });
 

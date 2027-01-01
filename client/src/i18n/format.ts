@@ -32,6 +32,25 @@ export function formatPercent({ locale }: Locale, share: number, decimals = 0): 
   return cached(numberFormats, `${locale}/%${decimals}`, () => new Intl.NumberFormat(locale, options)).format(share);
 }
 
+const MINUTE_S = 60;
+const HOUR_S = 60 * MINUTE_S;
+const DAY_S = 24 * HOUR_S;
+/** Each unit with the seconds from which it is used: 90 minutes are still minutes. */
+const TIME_UNITS: readonly [Intl.RelativeTimeFormatUnit, number, number][] = [
+  ['month', 30 * DAY_S, 60 * DAY_S],
+  ['week', 7 * DAY_S, 14 * DAY_S],
+  ['day', DAY_S, DAY_S],
+  ['hour', HOUR_S, 2 * HOUR_S],
+  ['minute', MINUTE_S, 0],
+];
+
+/** Writes how long ago something was: 5 minutes ago, yesterday, 3 weeks ago. */
+export function formatTimeAgo({ locale }: Locale, seconds: number): string {
+  const [unit, size] = TIME_UNITS.find(([, , from]) => seconds >= from) ?? TIME_UNITS.at(-1)!;
+  const count = Math.max(1, Math.floor(seconds / size));
+  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-count, unit);
+}
+
 /** Picks the plural form for {n}. */
 function chooseForm({ locale }: Locale, message: Message, values?: MessageValues): string {
   if (typeof message === 'string') return message;

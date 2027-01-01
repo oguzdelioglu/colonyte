@@ -14,7 +14,7 @@ import { language } from '../i18n/index.ts';
 import { backUpKeys } from '../net/account-keys.ts';
 import type { AccountAnswer, AccountRequest, Card, Colony, Peek, RefusalReport, Welcome } from '../net/messages.ts';
 import type { Net } from '../net/net.ts';
-import { allKeys, isChild, makePlaceFor, noteChild, readPerson } from '../ui/people.ts';
+import { allKeys, isChild, isVisitor, makePlaceFor, noteChild, readPerson } from '../ui/people.ts';
 import { keepPerson } from '../ui/storage.ts';
 import { load, save } from '../ui/store.ts';
 import { beforeLeaving, neighbour, reloadPage } from './seat.ts';
@@ -357,6 +357,11 @@ export class Session {
     return this.colony?.ranked.find(([being]) => being === id)?.[1] ?? 0;
   }
 
+  /** Somebody finds the name of a family in the ranking bad. */
+  reportFamily(id: number) {
+    this.net.send({ t: 'family', do: 'report', id, token: this.token });
+  }
+
   /** While the panel with the ranking is open, its numbers follow the game. */
   watchRanking(isWatched: boolean) {
     this.isRankingWatched = isWatched;
@@ -376,6 +381,8 @@ export class Session {
       ...(this.friend ? { with: this.friend } : {}),
       ...(beside ? { beside } : {}),
       ...(isChild() ? { child: 1 } : {}),
+      // nobody can be in a family with somebody who is forgotten afterwards
+      ...(isVisitor() ? { guest: 1 } : {}),
     });
   }
 

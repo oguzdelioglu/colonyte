@@ -2,6 +2,7 @@
 import type { BotSettings } from './bots.ts';
 import type { Channel } from './chat.ts';
 import type { Job } from './constants.ts';
+import type { Seal } from './family.ts';
 import type { Inviters } from './friends.ts';
 import type { Deed } from './ranking.ts';
 
@@ -85,7 +86,23 @@ export interface AdminServerState {
 }
 
 export type JournalKind =
-  'visit' | 'join' | 'leave' | 'gone' | 'death' | 'refused' | 'kick' | 'ban' | 'unban' | 'mute' | 'unmute' | 'login';
+  | 'visit'
+  | 'join'
+  | 'leave'
+  | 'gone'
+  | 'death'
+  | 'refused'
+  | 'kick'
+  | 'ban'
+  | 'unban'
+  | 'mute'
+  | 'unmute'
+  | 'login'
+  /** The note is the name of the family. */
+  | 'familyFounded'
+  | 'familyReported'
+  | 'familyRenamed'
+  | 'familyDissolved';
 export interface JournalEntry {
   n: number;
   /** ms since 1970 */
@@ -205,6 +222,10 @@ export interface AdminAccountDetail {
   deeds: Partial<Record<Deed, number>>;
   friends: string[];
   party: string[];
+  /** name and level of the family; null: has none */
+  family: { name: string; level: number } | null;
+  /** those with whom the player has a bond, the strongest first; `step` 1..5 */
+  bonds: { key: string; name: string; step: number }[];
   inviters: Inviters;
   /** the last ones, newest first */
   visits: AdminVisit[];
@@ -216,6 +237,26 @@ export interface AdminAccountDetail {
   ban: Ban | null;
   /** until when the player cannot write in the chat, ms since 1970; 0: can write */
   muted: number;
+}
+
+export const MAX_FAMILIES_SHOWN = 100;
+
+/** A family with its members. */
+export interface AdminFamily extends Seal {
+  id: number;
+  name: string;
+  level: number;
+  /** of all time and of this week */
+  points: number;
+  weekPoints: number;
+  /** ms since 1970 */
+  founded: number;
+  /** players who have reported the name */
+  reports: number;
+  /** because of that the others no longer see the name in the ranking */
+  isHidden: boolean;
+  /** the head of the family first */
+  members: { key: string; name: string; kind: number; here: boolean }[];
 }
 
 /** What one source has brought in the last VISIT_DAYS days. */
@@ -267,6 +308,8 @@ export type AdminMessage =
   | { t: 'bans'; list: Ban[] }
   | { t: 'chat'; list: AdminChatLine[] }
   | { t: 'said'; line: AdminChatLine }
+  /** Those with reports first; `count`: how many there are altogether. */
+  | { t: 'families'; list: AdminFamily[]; count: number }
   | {
       t: 'accounts';
       query: AccountQuery;
@@ -281,7 +324,9 @@ export type AdminMessage =
       sources: AdminSource[];
     }
   | { t: 'account'; key: string; detail: AdminAccountDetail | null }
-  | { t: 'done'; what: 'kick' | 'ban' | 'unban' | 'bots' | 'mute' | 'unmute'; ok: boolean };
+  | { t: 'done'; what: AdminDeed; ok: boolean };
+
+export type AdminDeed = 'kick' | 'ban' | 'unban' | 'bots' | 'mute' | 'unmute' | 'rename' | 'dissolve';
 
 export type AdminCommand =
   | { t: 'kick'; id: number }
@@ -290,6 +335,9 @@ export type AdminCommand =
   | { t: 'unban'; id: number }
   /** Keeps an account from writing in the chat for so many hours; 0 lifts it. */
   | { t: 'mute'; key: string; hours: number }
+  /** Gives a family another name. With the same name only the reports are taken back. */
+  | { t: 'rename'; id: number; name: string }
+  | { t: 'dissolve'; id: number }
   | { t: 'accounts'; query: AccountQuery }
   | { t: 'account'; key: string }
   | { t: 'bots'; settings: BotSettings };

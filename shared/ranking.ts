@@ -1,4 +1,5 @@
 // The honey league: points for everything a player does, in a week and since the beginning. Bots take no part.
+import type { FamilyBoard } from './family.ts';
 
 /** Experience as it is shown: whole numbers that grow visibly with every piece of work. */
 export const POINTS_PER_XP = 10;
@@ -93,4 +94,6 @@ export interface Ranking {
   left: number;
   week: Board;
   all: Board;
+  /** Only for somebody who looks at the boards. */
+  families?: FamilyBoard;
 }

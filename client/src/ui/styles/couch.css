@@ -119,9 +119,6 @@ html:has(.join-note:not([hidden])) #menu {
   padding: 6px 20px;
   font-size: 14px;
 }
-html .people-window .pz-tiles {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
 .pz-tile small {
   display: block;
   margin-top: 2px;

@@ -1,11 +1,12 @@
-// The admin page behind /admin/: who is connected, what happens, bans and bots. The page itself is a static file without
-// secrets; everything it shows comes through a WebSocket that needs a session (admin/auth.ts).
+// The admin page behind /admin/: who is connected, what happens, bans, families and bots. The page itself is a static file
+// without secrets; everything it shows comes through a WebSocket that needs a session (admin/auth.ts).
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { WebSocket, WebSocketServer } from 'ws';
 import type { AdminMessage } from '../shared/admin.ts';
 import { AdminAuth } from './admin/auth.ts';
 import { readCommand, runCommand } from './admin/commands.ts';
+import { listFamilies } from './admin/families.ts';
 import { History } from './admin/history.ts';
 import { describeNow } from './admin/state.ts';
 import type { Game } from './game.ts';
@@ -43,6 +44,7 @@ export class Admin {
   /** The open pages, and when their session ends. */
   private readonly pages = new Map<WebSocket, number>();
   private samples = 0;
+  private familiesHaveChanged = false;
   private soon: NodeJS.Timeout | null = null;
 
   constructor(options: AdminOptions) {
@@ -53,6 +55,7 @@ export class Admin {
       console.log('ADMIN_PASSWORD is too short: the admin page stays closed');
     options.game.journal.onEntry = (entry) => {
       this.broadcast({ t: 'news', entry });
+      if (entry.what.startsWith('family')) this.familiesHaveChanged = true;
       this.sendStateSoon();
     };
     options.game.chat.onLine = (line) => this.broadcast({ t: 'said', line });
@@ -113,6 +116,7 @@ export class Admin {
       if (!command || end < Date.now()) return;
       send(page, runCommand(game, command));
       if (command.t === 'ban' || command.t === 'unban') this.sendBans();
+      if (command.t === 'rename' || command.t === 'dissolve') this.sendFamilies();
       if (command.t !== 'accounts' && command.t !== 'account') this.sendStateSoon();
     });
     send(page, { t: 'state', ...describeNow(game) });
@@ -120,6 +124,7 @@ export class Admin {
     send(page, { t: 'chat', list: game.chat.list() });
     send(page, { t: 'history', list: this.history.list() });
     send(page, { t: 'bans', list: game.moderation.list() });
+    send(page, { t: 'families', ...listFamilies(game) });
   }
 
   // ---- news for the pages ----
@@ -131,6 +136,7 @@ export class Admin {
     if (!this.pages.size) return;
     for (const [page, end] of this.pages) if (end < Date.now()) page.close(SESSION_OVER, 'session over');
     this.broadcast({ t: 'state', ...describeNow(this.options.game) });
+    if (this.familiesHaveChanged) this.sendFamilies();
   }
   private sendStateSoon() {
     if (this.soon || !this.pages.size) return;
@@ -142,12 +148,17 @@ export class Admin {
   private sendBans() {
     this.broadcast({ t: 'bans', list: this.options.game.moderation.list() });
   }
+  private sendFamilies() {
+    this.familiesHaveChanged = false;
+    this.broadcast({ t: 'families', ...listFamilies(this.options.game) });
+  }
   private sample() {
     this.history.sample();
     if (++this.samples % SAMPLES_PER_SAVE === 0) this.history.save();
     if (!this.pages.size) return;
     this.broadcast({ t: 'history', list: this.history.list() });
     this.sendBans();
+    this.sendFamilies();
   }
 
   /** Before the server ends. */

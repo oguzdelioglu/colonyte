@@ -67,6 +67,9 @@ export function handleMessage(game: Game, client: Client, message: ClientMessage
     case 'joint':
       game.joints.request(client, message);
       break;
+    case 'family':
+      game.families.request(client, message);
+      break;
     case 'friends':
       game.friends.request(client, message);
       break;
@@ -159,6 +162,7 @@ function sendOverview(game: Game, client: Client, token: unknown) {
       pts: lineagePoints(profile),
       free: { bee: waitingPoints(profile, Kind.bee), hornet: waitingPoints(profile, Kind.hornet) },
       style: packStyle(lineageOf(profile).look ?? {}),
+      family: game.families.summaryFor(id),
     },
     places: countPlaces(game),
     players: countPlayers(game),

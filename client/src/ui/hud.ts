@@ -19,6 +19,8 @@ import { DamageFeedback } from './hud/damage.ts';
 import { introduceEnemies } from './hud/enemy-introductions.ts';
 import { EvadeWarning } from './hud/evade-warning.ts';
 import { EventStrip } from './hud/event-strip.ts';
+import { FamilyCorner } from './hud/family-corner.ts';
+import { FamilyHerald } from './hud/family-news.ts';
 import { Gauges } from './hud/gauges.ts';
 import { HaulChip } from './hud/haul-chip.ts';
 import { KeyHints } from './hud/key-hints.ts';
@@ -105,6 +107,7 @@ export class Hud {
   private readonly foeMarks: FoeMarks;
   private readonly worldMarkers: WorldMarkers;
   private readonly nameTags: NameTags;
+  private readonly familyCorner: FamilyCorner;
   private readonly damage: DamageFeedback;
   private readonly evadeWarning: EvadeWarning;
   private readonly gauges: Gauges;
@@ -119,6 +122,7 @@ export class Hud {
   readonly chat: ChatBox;
   private readonly rankTracker = new RankTracker();
   private readonly lineageNews: LineageNews;
+  private readonly familyHerald: FamilyHerald;
   private readonly scoreboard: Scoreboard;
   private readonly tips: Tips;
   private readonly workPrompt: WorkPrompt;
@@ -151,6 +155,7 @@ export class Hud {
     this.foeMarks = new FoeMarks(game);
     this.worldMarkers = new WorldMarkers(context);
     this.nameTags = new NameTags(context);
+    this.familyCorner = new FamilyCorner(context);
     this.damage = new DamageFeedback(context);
     this.evadeWarning = new EvadeWarning(context);
     this.gauges = new Gauges(context);
@@ -169,6 +174,7 @@ export class Hud {
     this.statusScreens = new StatusScreens(context, () => this.help());
     this.sprayWarning = new SprayWarning(context);
     this.lineageNews = new LineageNews(context);
+    this.familyHerald = new FamilyHerald(context);
 
     this.fest.onBusy = (on) => this.root.classList.toggle('festive', on);
     this.fest.onShow = (fest) => this.cueAnnouncement(fest);
@@ -189,6 +195,7 @@ export class Hud {
       damage: this.damage,
       evadeWarning: this.evadeWarning,
       eventStrip: this.eventStrip,
+      familyHerald: this.familyHerald,
       foeMarks: this.foeMarks,
       gauges: this.gauges,
       haulChip: this.haulChip,
@@ -269,6 +276,7 @@ export class Hud {
       this.evadeWarning.root,
       this.foeMarks.root,
       this.worldMarkers.root,
+      this.familyCorner.root,
       this.nameTags.root,
       ...this.damage.arrows,
       this.damage.hitMark,
@@ -322,6 +330,7 @@ export class Hud {
   private reset() {
     this.rankNews = null;
     this.lineageNews.reset();
+    this.familyHerald.reset();
     this.chat.reset();
     this.choice.clear();
     this.eventStrip.stop();
@@ -418,9 +427,14 @@ export class Hud {
     return this.scoreboard.scroll(pixels);
   }
 
-  /** 0: the ranking of this week, 1: of all time. */
-  chooseRankingPeriod(index: number) {
-    this.scoreboard.choosePeriod(index);
+  /** 0: the ranking of this week, 1: of all time, 2: of the families. */
+  chooseBoard(index: number) {
+    this.scoreboard.chooseBoard(index);
+  }
+
+  /** The ranking before or after the one that is shown. */
+  stepBoard(step: number) {
+    this.scoreboard.stepBoard(step);
   }
 
   update(dt: number) {
@@ -468,11 +482,13 @@ export class Hud {
     this.worldMarkers.update(self, isHelpless, markerArea);
     this.foeMarks.update(dt, markerArea, isDead || self.hp <= 0);
     this.nameTags.update(self, isDead, this.covered.boxes);
+    this.familyCorner.update(isDead, this.covered.boxes);
   }
 
   private updateSlowParts(self: SelfState, isInside: boolean) {
     this.tellRankNews(self);
     this.lineageNews.update(self, SLOW_UPDATE_SECONDS);
+    this.familyHerald.update(self);
     this.eventStrip.update();
     this.zoneTitle.update(self, isInside, SLOW_UPDATE_SECONDS);
     this.gauges.update(self, isInside);

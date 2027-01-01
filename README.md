@@ -16,11 +16,12 @@ There is nothing to install and no account. Type a name and you are in the hive.
 ## What you do
 
 - **Live a whole life.** One bee day takes 4 minutes, a life takes 168 minutes of play. You start as a cleaner and grow into nurse, builder, guard and forager. Your bee sleeps in its cell while you are away.
-- **Raise a lineage.** Bees die, your lineage stays. Everything you earn raises its level for good. Each level gives a point for the tree of inheritance, and every new life can share them out differently. The lives you have lived stay in an album, and a notebook keeps the first time of everything.
+- **Raise a lineage.** Bees die, your lineage stays. Everything you earn raises its level for good, and three goals a week add to it. Each level gives a point for the tree of inheritance, and every new life can share them out differently. The lives you have lived stay in an album, and a notebook keeps the first time of everything.
 - **Work for one colony.** Nectar, pollen, brood, comb and temperature are shared by everyone. Winter comes every four hours and the stored honey decides how the colony gets through it.
-- **Talk like bees, or type.** Dance on the comb and the bees behind you learn the direction and distance of your flowers. The chat has a channel for everyone, one for each side, one for your party, and the news of the meadow.
+- **Talk like bees, or type.** Dance on the comb and the bees behind you learn the direction and distance of your flowers. The chat has a channel for everyone, one for each side, one for your party, one for your family, and the news of the meadow.
 - **Form a party.** Up to six players of one side see each other everywhere, on the screen, on the compass and on the map. Invite players nearby or send a friend the link.
 - **Do things together.** Two players side by side get tasks for two: one dances and the other finds the flowers, one lures the lizard and the other strikes. The bond between them grows over months and outlives every bee.
+- **Found a family.** Up to twelve players stay together for good: with a name, a seal, and a corner in the comb where everybody who is not playing sleeps. Each week brings a goal for the whole family, and the families have a league of their own.
 - **Share the screen.** Two people play side by side at one computer or television, with the keyboard and a gamepad or with two gamepads. A whole family can use the same browser, and small children get a profile without a chat.
 - **Keep your friends.** Add the players you like and see when they are in the game. You choose who may invite you, and you can block a player.
 - **Hunt and be hunted.** Mantises wait in the lavender, frogs on the pond, lizards on the poppy slope. Dodge at the right moment and strike back.
@@ -42,6 +43,9 @@ There is nothing to install and no account. Type a name and you are in the hive.
   </tr>
   <tr>
     <td colspan="3"><img src="client/src/guide/img/couch-en.webp" alt="Two players at one screen: one above the clover, the other one on the comb"></td>
+  </tr>
+  <tr>
+    <td colspan="3"><img src="client/src/guide/img/family-en.webp" alt="The corner of a family in the comb: a wax seal, lit cells around it, and eight sleeping bees"></td>
   </tr>
 </table>
 
@@ -78,7 +82,7 @@ The game uses its own WebGL 2 engine and has **one runtime dependency**, [`ws`](
 | Two players | The page `/couch/` shows the whole game twice, in two frames of the same origin. It alone reads the gamepads and hands each one to its half, so whatever works for one player works for two. |
 | Guard | Every message is checked against its exact shape. Connections, players and new lives are limited for each network, and nonsense or floods lead to a ban for a while. |
 | Bots | Use the same input interface as players. They fill the hive and leave as people join. Those with a name carry the mark “bot” and are never ranked. |
-| Admin page | `/admin/` shows live who is connected and where, and every player with filters, lives and visits, with kicks, bans and the number of bots. Visits hold the internet address and are deleted after 30 days. It exists only when the server has an `ADMIN_PASSWORD`. |
+| Admin page | `/admin/` shows live who is connected and where, and every player with filters, lives and visits, with kicks, bans and the number of bots. Families whose name was reported come first in a list of their own. Visits hold the internet address and are deleted after 30 days. It exists only when the server has an `ADMIN_PASSWORD`. |
 | Saves | SQLite through `node:sqlite`. Each of your devices keeps its own key to your bee; a code brings it back when all of them are lost. |
 
 With 200 simulated players, the most that fit into the game, a server step took 4.6 ms on average and 8.9 ms at the 99th percentile on an Apple M3 Max. Each client received about 8.5 KB per second.

@@ -134,8 +134,10 @@
   margin-top: 8px;
 }
 .lg-head .seg button {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 32px;
+  padding-inline: 8px;
+  white-space: nowrap;
 }
 
 /* The best three, on cells full of honey */
@@ -211,6 +213,35 @@
   paint-order: stroke;
   stroke: rgb(255 244 217 / 0.6);
   stroke-width: 2px;
+}
+/* Families have their seal there, with the place below it. */
+.lg-seal {
+  display: grid;
+  justify-items: center;
+}
+.lg-seal .seal {
+  width: 56px;
+  height: 56px;
+}
+.p1 .lg-seal .seal {
+  width: 72px;
+  height: 72px;
+}
+.lg-seal .bdg {
+  height: 23px;
+  margin: -9px 0 -2px;
+}
+/* Names of families are longer: they have two lines, above the points. */
+.lg-step:has(.lg-seal) b {
+  display: grid;
+  align-content: end;
+  min-height: 2.4em;
+  max-height: 2.4em;
+  margin-top: 1px;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .lg-step .iw:has(.crown) {
   height: 17px;
@@ -337,6 +368,13 @@
   color: var(--soft);
 }
 
+/* Somebody finds the name of a family bad */
+.lg-info .lg-report {
+  justify-self: start;
+  margin-top: 5px;
+  font-size: max(var(--least), 12.5px);
+}
+
 /* The other places */
 .lg-rows {
   position: relative;
@@ -433,6 +471,10 @@
 }
 .lg-row .pts {
   margin-left: auto;
+}
+:is(.lg-row, .lg-info p) > .seal {
+  width: 19px;
+  height: 19px;
 }
 .league .me b {
   color: var(--pollen);

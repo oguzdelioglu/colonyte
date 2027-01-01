@@ -22,6 +22,7 @@ import { restoreKeys, takeCodeFromAddress } from './net/account-keys.ts';
 import { Net } from './net/net.ts';
 import { Backdrop, meadowOnly } from './ui/backdrop.ts';
 import { EndScreen } from './ui/card.ts';
+import { nameOfTwo } from './ui/family/names.ts';
 import { Hud } from './ui/hud.ts';
 import { Menu } from './ui/menu.ts';
 import { LineageWindow } from './ui/panels/lineage-sheet.ts';
@@ -182,6 +183,8 @@ async function boot() {
   menu.progress(WORLD_READY);
   await nextFrame();
   const game = new GameClient(canvas, quality, crew, world, net);
+  game.family.nameWith = (mate, isWithChild) => nameOfTwo(session.name, mate, isWithChild);
+  lineage.game = game;
   const end = new EndScreen(backdrop, session);
   end.onLineage = (side) => lineage.open({ behind: 'card', side });
   forceTime(game);

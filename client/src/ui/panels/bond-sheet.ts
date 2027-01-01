@@ -1,12 +1,18 @@
 // The window of the bond with a member of the party: how strong it is, what it gives, what comes next, and what the two
 // have done together so far.
 import { BOND_POINTS, BOND_STEPS, type BondInfo, bondExtra, bondStep, wayToBondStep } from '../../../../shared/bond.ts';
+import { FAMILY_SIZE } from '../../../../shared/family.ts';
 import type { GameClient } from '../../game/game.ts';
 import type { Mate } from '../../game/party.ts';
+import type { Session } from '../../game/session.ts';
 import { amount, longDate, type MessageKey, percent, raceTime, t } from '../../i18n/index.ts';
 import { bondName, giftIcon, giftText } from '../bond.ts';
-import { createElement, icon } from '../dom.ts';
+import { createElement, icon, setText } from '../dom.ts';
+import { nameOfTwo } from '../family/names.ts';
 import { honeyCell, honeyLevel } from '../league/parts.ts';
+import { isChild } from '../people.ts';
+import { familySheet, mayHaveFamily } from './family-sheet.ts';
+import { factsOf } from './list-parts.ts';
 import { actionButton, backButton, closeSheet, rebuildSheet, sheet } from './sheet.ts';
 
 const REFRESH_MS = 200;
@@ -17,8 +23,6 @@ const NO_BOND: BondInfo = { points: 0, minutes: 0, tasks: 0, relay: 0, since: 0 
 interface BondSheetOptions {
   /** Number of the member in the party. */
   n: number;
-  /** The side that the two play. */
-  kind: number;
   /** Back to where the window was opened. */
   onBack: () => void;
   /** Back to the game. */
@@ -78,13 +82,11 @@ function createFacts({ points, minutes, tasks, relay, since }: BondInfo): HTMLEl
   ];
   if (relay) facts.push(['bond.relay', raceTime(relay)]);
   if (since) facts.push(['bond.since', longDate(new Date(since * 1000))]);
-  const rows = facts.map(([label, value]) =>
-    createElement('div', '', {}, createElement('dt', '', {}, t(label)), createElement('dd', '', {}, value)),
-  );
-  return createElement('dl', 'bond-facts', {}, ...rows);
+  return factsOf(facts);
 }
 
-export function bondSheet(game: GameClient, { n, kind, onBack, onLeave }: BondSheetOptions) {
+export function bondSheet(session: Session, game: GameClient, options: BondSheetOptions) {
+  const { n, onBack, onLeave } = options;
   const mateNow = () => game.party.mates.find((mate) => mate.n === n);
   let mate: Mate | undefined = mateNow();
   let shown = '';
@@ -92,6 +94,30 @@ export function bondSheet(game: GameClient, { n, kind, onBack, onLeave }: BondSh
     if (mate) game.together.ask(mate.id);
     closeSheet(true);
     onLeave();
+  };
+  /** Two who like to play together can be a family. */
+  const createFamilyWay = ({ id, name }: Mate) => {
+    const { family } = game;
+    if (!mayHaveFamily(game) || isChild() || !id || family.sealOf(id)) return null;
+    const found = () => {
+      const nameOfBoth = nameOfTwo(session.name, name, false);
+      familySheet(session, game, { name: nameOfBoth, onClose: () => bondSheet(session, game, options) });
+    };
+    if (!family.now) return actionButton('seal', 'family.foundTogether', found);
+    const ask = () => {
+      family.invite(id);
+      button.disabled = true;
+      setText(button, t('party.asked'));
+    };
+    const label = t('family.askInto', { name });
+    const button: HTMLButtonElement = createElement(
+      'button',
+      'btn',
+      { type: 'button', onclick: ask },
+      icon('seal'),
+      label,
+    );
+    return family.now.members.length < FAMILY_SIZE ? button : null;
   };
   const build = () => {
     const { name = '', id = 0, bond = NO_BOND } = mate ?? {};
@@ -102,9 +128,10 @@ export function bondSheet(game: GameClient, { n, kind, onBack, onLeave }: BondSh
         'div',
         'sbody',
         {},
-        createGifts(bondStep(bond.points), kind),
+        createGifts(bondStep(bond.points), session.kind),
         createElement('p', '', {}, t('bond.ways', { ...BOND_POINTS })),
         createFacts(bond),
+        mate ? createFamilyWay(mate) : null,
       ),
       createElement(
         'div',
@@ -123,7 +150,7 @@ export function bondSheet(game: GameClient, { n, kind, onBack, onLeave }: BondSh
       closeSheet();
       return;
     }
-    const state = JSON.stringify([mate.name, mate.id, mate.bond]);
+    const state = JSON.stringify([mate.name, mate.id, mate.bond, game.family.sealOf(mate.id)]);
     if (shown && state !== shown) rebuildSheet(opened);
     shown = state;
   };

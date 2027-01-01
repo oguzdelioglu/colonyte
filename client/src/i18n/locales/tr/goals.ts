@@ -1,0 +1,31 @@
+import type { Messages } from '../../types.ts';
+
+export const goals: Messages['goals'] = {
+  title: 'Hedefler',
+  note: 'Zaten yaptığın işleri sayar. Her biri soyuna {points} puan kazandırır.',
+  nextDays: 'Yeni hedefler: {d} gün {h} sa sonra',
+  nextHours: 'Yeni hedefler: {h} sa {m} dk sonra',
+  notYet: 'İlk hedeflerin derslerden sonra başlar.',
+  won: 'Hedefler soyuna şimdiye kadar {n} puan kazandırdı.',
+  reached: 'Haftanın hedefi tamam',
+  familyReached: 'Ailen hedefine ulaştı',
+  gift: 'Soyuna +{points} puan',
+  moreLeft: 'Bu hafta {n} hedef kaldı',
+  allDone: 'Bu haftanın bütün hedefleri tamam',
+  hint: 'Bu hafta: {goals}',
+
+  duty: '{n} görev bitir',
+  flowers: '{n} çiçeğe uğra',
+  feed: '{n} kez yavru besle',
+  build: '{n} petek hücresi ör',
+  clean: '{n} hücre temizle',
+  dance: '{n} kez dans et',
+  hunt: '{n} hayvan avla',
+  rescue: '{n} yaralı arıyı kurtar',
+  dodge: '{n} saldırıdan sıyrıl',
+  event: '{n} koloni olayına katıl',
+  joint: '{n} ortak görev bitir',
+  nestfood: 'Yuvaya {n} av getir',
+  prey: '{n} arı yakala',
+  loot: '{n} kez bal çal',
+};

@@ -10,6 +10,8 @@ const ACTIVE_SECONDS = 90;
 /** Somebody who is called again and again is only led to the caller after this pause, in seconds. */
 const CALL_PAUSE = 30;
 
+const NO_BOND: Bond = { points: 0, seconds: 0, tasks: 0, relay: 0, since: 0, seen: 0, asked: 0 };
+
 const nowSeconds = () => Math.round(Date.now() / 1000);
 
 export class Bonds {
@@ -39,6 +41,17 @@ export class Bonds {
   /** The members of the party of a player who are beside it right now. */
   besideOf(entity: Entity): Entity[] {
     return this.game.parties.matesHere(entity).filter((mate) => areTogether(entity, mate));
+  }
+
+  /** How long two players have been side by side in all, in seconds, and how often they were asked to be a family. */
+  historyOf(one: Entity, other: Entity): Readonly<Pick<Bond, 'seconds' | 'asked'>> {
+    return this.entry(one.owner!.id, other.owner!.id).bond;
+  }
+
+  noteFamilyAsked(one: Entity, other: Entity, times: number) {
+    const entry = this.entry(one.owner!.id, other.owner!.id);
+    entry.bond.asked = Math.max(entry.bond.asked, times);
+    entry.isNew = true;
   }
 
   // ---- what strengthens it ----
@@ -127,7 +140,7 @@ export class Bonds {
     const key = pair.join(' ');
     let entry = this.known.get(key);
     if (!entry) {
-      const bond = this.game.store.bonds.get(pair) ?? { points: 0, seconds: 0, tasks: 0, relay: 0, since: 0, seen: 0 };
+      const bond = this.game.store.bonds.get(pair) ?? { ...NO_BOND };
       entry = { pair, bond, isNew: false };
       this.known.set(key, entry);
     }

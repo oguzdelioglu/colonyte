@@ -1,6 +1,8 @@
 // The accounts for the admin page: the list with its filters, and everything about a single one.
 import type { AccountQuery, AdminAccount, AdminAccountDetail, AdminLife } from '../../shared/admin.ts';
+import { bondStep } from '../../shared/bond.ts';
 import { JOBS, type Job, Kind } from '../../shared/constants.ts';
+import { familyLevel } from '../../shared/family.ts';
 import { MIN_POINTS, type Period } from '../../shared/ranking.ts';
 import type { AccountRow } from '../accounts.ts';
 import { type Entity, levelFor, MAX_HP, type SavedLife } from '../entity.ts';
@@ -10,6 +12,7 @@ import { currentWeek, pointsOf, type Tally, talliesOf } from '../ranking.ts';
 
 const VISITS_SHOWN = 20;
 const NEIGHBOURS_SHOWN = 12;
+const BONDS_SHOWN = 12;
 const USUAL_HEALTH = 100;
 
 export function listAccounts({ clients, store }: Game, query: AccountQuery) {
@@ -71,6 +74,8 @@ export function describeAccount(game: Game, key: string): AdminAccountDetail | n
     deeds: Object.fromEntries(Object.entries(all.deeds).map(([deed, count]) => [deed, Math.floor(count)])),
     friends: (meta.friends ?? []).filter(({ is }) => is === 'friend').map(({ name }) => name),
     party: entity?.owner ? game.parties.matesOf(entity.owner.id) : [],
+    family: describeFamily(game, key),
+    bonds: describeBonds(game, key),
     inviters: meta.inviters ?? 'all',
     visits: store.visits.of(key, VISITS_SHOWN).map(({ lang, ...visit }) => visit),
     visitCount: visits,
@@ -81,6 +86,19 @@ export function describeAccount(game: Game, key: string): AdminAccountDetail | n
     ban: store.findBan('player', key),
     muted: (meta.muted ?? 0) > Date.now() ? meta.muted! : 0,
   };
+}
+
+function describeFamily({ store, families }: Game, key: string): AdminAccountDetail['family'] {
+  const family = families.get(store.families.idOf(key));
+  return family && { name: family.name, level: familyLevel(family.points) };
+}
+
+function describeBonds({ store }: Game, key: string): AdminAccountDetail['bonds'] {
+  return store.bonds
+    .of(key)
+    .map(({ other, points }) => ({ key: other, name: store.accounts.nameOf(other), step: bondStep(points) }))
+    .filter(({ step }) => step > 0)
+    .slice(0, BONDS_SHOWN);
 }
 
 /** The life that is being lived, if it is one of this kind, otherwise the stored one. */

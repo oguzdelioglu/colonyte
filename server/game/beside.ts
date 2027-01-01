@@ -31,6 +31,9 @@ const IN_SIGHT = 30;
 
 const spot = new Hit();
 
+/** Whether two players are in the same home, as far as the server can tell. */
+export const isSameHome = (one: Client, other: Client) => networkOf(one.ip) === networkOf(other.ip);
+
 /**
  * Finds the one whose code the page has sent. `beside` only works within a network, because it stands for two people in
  * one room, and the same goes for children: nobody else can take them along.
@@ -48,8 +51,7 @@ export function findCompany(
   for (const other of game.clients) {
     const host = other.entity;
     if (other === client || host?.owner?.profile.meta.inv !== code || host.kind !== kind) continue;
-    const isNear = networkOf(other.ip) === networkOf(client.ip);
-    const isAllowed = isNear || !(isAtScreen || isChild || host.isChild);
+    const isAllowed = isSameHome(other, client) || !(isAtScreen || isChild || host.isChild);
     return isAllowed ? { host, isAtScreen } : null;
   }
   return null;

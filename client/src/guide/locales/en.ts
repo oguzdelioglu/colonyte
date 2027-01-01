@@ -52,6 +52,7 @@ export const en = {
     abilities: 'Levels and abilities',
     lineage: 'Your lineage',
     together: 'Playing together',
+    family: 'Families and weekly goals',
     league: 'Honey League',
     events: 'Colony events',
     creatures: 'Hunters and prey',
@@ -305,6 +306,39 @@ export const en = {
     cluster: 'For winter, night and rain. Stand side by side on the comb, and both of you hold {warm}.',
     harvest: 'Nothing counts while the guard is more than {distance} cm away. {n} stings drive the robber away.',
   },
+  family: {
+    intro:
+      'A party ends when you leave the game. A family stays: after a month it is still there, with everything you have done for it. Up to {n} players belong to one, and honey bees and hornets can be in the same family.',
+    alt: 'A wax seal in the comb with lit cells around it, and sleeping bees beside it',
+    caption:
+      'The corner of a family in the comb: its seal, a lit cell for every level, and the members who are not playing right now, asleep side by side.',
+    foundTitle: 'How a family begins',
+    byHand:
+      'Open the pause menu, choose “{family}”, and give it a name and a seal. From the same window you can ask people from your party, your friends, those at home with you and everybody on your side. They have {seconds} seconds to say yes.',
+    byOffer:
+      'It also begins by itself: when you have played side by side for {home} at home, or for {apart} with somebody elsewhere, the game asks both of you whether you want to be a family. One key from each of you is enough.',
+    head: 'Whoever founds the family is its head, and changes name and seal. When the head leaves, the one who has been in it for the longest time takes over. Only somebody from the same home can bring a child into a family. A child cannot leave it alone: that is up to the head of the family.',
+    cornerTitle: 'Your corner of the comb',
+    corner:
+      'The seal of the family hangs in the comb of the hive. Around it sleeps everyone who is not playing at the moment, and there they wake up when they come back. Press “{show}” in the window of the family, and a mark leads you there. Hornets have a nest of their own, so only honey bees sleep in the corner.',
+    levelTitle: 'The level of the family',
+    levels:
+      'Every point that a member earns for the league also counts for the family, and the level never falls. Each level lights one more cell around the seal, up to {n}. Some levels give the seal a finer rim:',
+    rim: 'Rim of the seal',
+    wax: 'Plain wax',
+    leaves: 'Leaves',
+    silver: 'Silver',
+    gold: 'Gold',
+    light: 'Gold in a wreath of light',
+    goalsTitle: 'Goals of the week',
+    goals:
+      'Every Monday at 0:00 UTC brings {n} goals for you and one for your family. They count what you do anyway. Each of your three is worth {points} points for your lineage. When your family reaches its goal, everyone who has helped gets {lineage} points for the lineage, and the family itself {family}. Below level {level} of the lineage, goals are half as large.',
+    goalList: 'The goal of a family grows with the number of its members. Your own three come from this list:',
+    goal: 'Goal',
+    who: 'For whom',
+    everybody: 'Everybody',
+    away: 'When you come back after an hour or longer, a card tells you what has happened in the family meanwhile. Its chronicle keeps who has joined, who has played, and what you have reached together.',
+  },
   howTo: {
     clean: 'Dark cells are dirty. Press again for each one and release in the bright part.',
     groom: 'Just walk up to the glowing bee. It waits for you.',
@@ -339,6 +373,8 @@ export const en = {
       'Everything that earns skill also earns points for the ranking: 1 skill is {points} points. Only players take part, never bots.',
     week: 'Starts from zero every Monday at 0:00 UTC, so a newcomer can win it.',
     all: 'Adds up all your lives, as a bee and as a hornet. Death takes no points away.',
+    families:
+      'What all members of a family have earned this week. A family needs {members} members and {points} points. You can report a bad name there: after a few reports it is hidden until somebody has looked at it.',
     enter: 'You enter the ranking with {n} points. On the start page, tap a player to see title, job and deeds.',
     panel:
       'In the game, {colony} opens the ranking: your place, whom you can pass next, and which task is enough for it. The first hundred of the week carry a badge beside their names: three crowns, then purple, gold, silver and bronze.',
@@ -346,6 +382,7 @@ export const en = {
     tier: 'Tier',
     places: 'Places',
     titles: 'Your title follows your points of all time:',
+    title: 'Title',
   },
   surge: {
     title: 'Royal jelly',
@@ -440,6 +477,7 @@ export const en = {
     all: 'Everyone in the meadow.',
     side: 'Only your own side. Bees and hornets cannot read each other here.',
     party: 'Only your party.',
+    family: 'Only your family. Here honey bees and hornets can read each other.',
     news: 'What has happened: arrivals, deaths, new titles, colony events. Nobody writes here.',
     name: 'Press a name to add the player as a friend, to invite, report or block them.',
     manners:
@@ -449,6 +487,10 @@ export const en = {
   news: {
     intro: 'The latest changes to the game, the newest first.',
     january: 'January 2027',
+    family:
+      'Families: up to twelve players who stay together for good, with a name, a seal, a level and a place in the league.',
+    corner: 'Every family has a corner in the comb. Whoever is not playing sleeps there beside the others.',
+    goals: 'Three goals of your own every week, and one that the whole family reaches together.',
     bond: 'A bond between two players, which grows while they play side by side. Each of its five steps gives them something.',
     tasksForTwo:
       'Six tasks for two: a relay race, nectar from mouth to mouth, a dance that leads the other one, decoy and strike, a cluster, and a guarded harvest.',
@@ -516,7 +558,7 @@ export const en = {
       'A little. A full tree of inheritance makes a bee about a quarter stronger, and it takes many lives to fill it. New players are protected at first, and whoever beats a player more than {n} levels below gets no points for it. The race of the Honey League begins again every Monday, for everybody at zero.',
     friend: 'How do I play with a friend?',
     friendAnswer:
-      'Open “Party and friends” (key Y, or the pause screen). Send the link: whoever opens it is born in the cell next to yours and is in your party at once. Players who are already in the meadow are in the list and can be invited there. Up to six on the same side form a party and see each other everywhere: with name, health and distance on the screen, on the compass and on the map. Whoever plays side by side also gets tasks for two.',
+      'Open “Party and friends” (key Y, or the pause screen). Send the link: whoever opens it is born in the cell next to yours and is in your party at once. Players who are already in the meadow are in the list and can be invited there. Up to six on the same side form a party and see each other everywhere: with name, health and distance on the screen, on the compass and on the map. Whoever plays side by side also gets tasks for two. A party ends with the evening; if you want to stay together for good, found a family.',
     block: 'How do I add friends, and how do I stop invitations?',
     blockAnswer:
       'In the same window, press the person with the plus beside a name. When the other player says yes, both see each other in the list of friends and get a message when the friend joins. Invitations can come from everyone, only from friends, or from nobody. A blocked player can neither invite you nor ask to be your friend, and does not learn about it.',
@@ -533,7 +575,7 @@ export const en = {
       'Follow the icon on the compass. From afar you see a beam of light, up close a blinking flower or cell. If it does not work out, ask for another task.',
     privacy: 'What do the operators of the game see?',
     privacyAnswer:
-      'Your name, your bee and where it is, your points, your notebook, the cards of your lives, friends, party and the bonds with other players, what you write in the chat, and for every visit when it began and ended, your internet address, your country, the language, the kind of device, and the page or app that led you here if your browser tells it. The first way you came is kept with your account. Chat messages are never written to a disk: the server keeps the last 200 for at most twelve hours. The visits are deleted after 30 days; a backup can hold them about a week longer. They help to find out who spoils the game for others. The visits of a child profile are stored without the address, and statistics never count them. A cookie holds a second copy of the key to your account, so that your bee is still there when the browser empties its storage; it serves nothing else. An account without points is deleted after {days} days without a visit, one with progress is kept. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address.',
+      'Your name, your bee and where it is, your points, your notebook, the cards of your lives, friends, party, the bonds with other players, your family and its chronicle, what you write in the chat, and for every visit when it began and ended, your internet address, your country, the language, the kind of device, and the page or app that led you here if your browser tells it. The first way you came is kept with your account. Chat messages are never written to a disk: the server keeps the last 200 for at most twelve hours. The visits are deleted after 30 days; a backup can hold them about a week longer. They help to find out who spoils the game for others. The visits of a child profile are stored without the address, and statistics never count them. A cookie holds a second copy of the key to your account, so that your bee is still there when the browser empties its storage; it serves nothing else. An account without points is deleted after {days} days without a visit, one with progress is kept. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address.',
     browsers: 'Which browsers work?',
     browsersAnswer: 'Current versions of Chrome, Safari, Firefox and Edge with WebGL 2.',
   },

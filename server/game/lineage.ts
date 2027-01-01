@@ -111,6 +111,7 @@ export function reviewLineage(game: Game, client: Client, entity: Entity) {
   lineage.told = level;
   applyLineage(entity);
   entity.sendSummary();
+  if (told !== undefined) game.families.noteLineage(entity, told, level);
   if (level > 0) client.event({ t: 'kin', lv: level, from: told ?? -1, free: waitingPoints(profile, entity.kind) });
 }
 

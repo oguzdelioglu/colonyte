@@ -21,6 +21,10 @@ const ICONS: Record<JournalEntry['what'], IconName> = {
   mute: 'block',
   unmute: 'check',
   login: 'key',
+  familyFounded: 'seal',
+  familyReported: 'flag',
+  familyRenamed: 'seal',
+  familyDissolved: 'seal',
 };
 
 function sentence({ what, name, note }: JournalEntry): string {

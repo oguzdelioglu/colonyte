@@ -17,7 +17,7 @@ const COME = SIGNALS.indexOf('come');
 function createPair(points = 0, kind: number = Kind.bee, game: Game = createGame({ hornets: false })) {
   const [ada, bora] = joinAsPair(game, kind);
   if (points) {
-    const bond = { points, seconds: points * 60, tasks: 0, relay: 0, since: 1000, seen: 1000 };
+    const bond = { points, seconds: points * 60, tasks: 0, relay: 0, since: 1000, seen: 1000, asked: 0 };
     game.store.bonds.put([ada.account, bora.account].sort() as [string, string], bond);
     // what was known before has to be read again
     (game.bonds as any).known.clear();

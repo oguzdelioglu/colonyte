@@ -7,6 +7,7 @@ export const chat = {
   bees: 'Bees',
   hornets: 'Hornets',
   party: 'Party',
+  family: 'Family',
   news: 'News',
   writeTo: 'Write to: {who}',
   send: 'Send',
@@ -20,6 +21,7 @@ export const chat = {
   repeated: 'You have just written that.',
   noLinks: 'Links cannot be sent.',
   noParty: 'You are not in a party',
+  noFamily: 'Nobody else is in your family yet',
   muted: {
     one: 'You cannot write for {n} more minute.',
     other: 'You cannot write for {n} more minutes.',

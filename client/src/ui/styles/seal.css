@@ -1,0 +1,71 @@
+/* The seal of a family: wax in its colour, with a lobe for each of the twelve it can have. Also for the admin page. */
+
+.seal {
+  flex: none;
+  display: inline-block;
+  width: 64px;
+  height: 64px;
+}
+.seal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.seal .wax {
+  fill: var(--seal);
+  stroke: color-mix(in srgb, var(--seal) 58%, #1a0e02);
+  stroke-width: 1.6;
+}
+.seal .dip {
+  fill: color-mix(in srgb, var(--seal) 86%, #1a0e02);
+  stroke: color-mix(in srgb, var(--seal) 62%, #1a0e02);
+  stroke-width: 1.4;
+}
+.seal .shine {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.5);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.seal .e {
+  fill: #2a1604;
+}
+.seal .ln {
+  fill: none;
+  stroke: #2a1604;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The rim becomes finer with the level: leaves, silver, gold, a wreath of light. */
+.seal .leaves {
+  fill: color-mix(in srgb, var(--seal) 48%, #1a0e02);
+}
+.rim2 {
+  --rim: #e3eaee;
+}
+.rim3,
+.rim4 {
+  --rim: #ffd76a;
+}
+:is(.rim2, .rim3, .rim4) :is(.wax, .dip) {
+  stroke: var(--rim);
+}
+:is(.rim2, .rim3, .rim4) .leaves {
+  fill: var(--rim);
+  stroke: color-mix(in srgb, var(--rim) 40%, #1a0e02);
+  stroke-width: 0.7;
+}
+.rim4 svg {
+  filter: drop-shadow(0 0 7px rgb(255 205 80 / 0.85));
+}
+
+/* Beside a name, as high as its letters */
+.seal.small {
+  width: 1.3em;
+  height: 1.3em;
+}
+.seal.small .wax {
+  stroke: none;
+}

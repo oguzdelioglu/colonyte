@@ -79,6 +79,8 @@ export class Client {
   account: { id: string; name: string } | null = null;
   /** the key with which the page has opened the account; '': not in the game yet */
   token = '';
+  /** the page forgets the account when it is closed: somebody who only has a try beside others */
+  isGuest = false;
   /** number of the visit in the database (see visits.ts); 0: not in the game */
   visit = 0;
   /** round trip time, ms */

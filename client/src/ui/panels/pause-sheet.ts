@@ -18,6 +18,7 @@ import { isChild, mayChat } from '../people.ts';
 import { hasFlag } from '../player-state.ts';
 import { controlsSheet } from './controls-sheet.ts';
 import { deviceSheet } from './device-sheets.ts';
+import { familySheet, mayHaveFamily } from './family-sheet.ts';
 import { guideSheet } from './guide-sheet.ts';
 import { partySheet } from './party-sheet.ts';
 import { selectSettingsTab, settingsSheet } from './settings-sheet.ts';
@@ -166,7 +167,10 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
   const createLineage = () => {
     const { points, level, tree } = game.kin;
     const way = createLineageWay(() => actions.openLineage(reopen));
-    way.show({ points, free: freePoints(tree, level, sideOf(session.kind)) });
+    const free = freePoints(tree, level, sideOf(session.kind));
+    const goalsLeft = game.goals.own.filter(({ n, c }) => c < n).length;
+    // points that wait to be given come first, then what the week still asks for
+    way.show({ points, free, note: !free && goalsLeft ? t('goals.moreLeft', { n: goalsLeft }) : undefined });
     return way.root;
   };
 
@@ -183,6 +187,7 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
       'pz-tiles',
       { 'aria-label': t('pause.title') },
       tile('friend', 'party.open', () => partySheet(session, game, reopen)),
+      mayHaveFamily(game) ? tile('seal', 'family.title', () => familySheet(session, game, { onClose: reopen })) : null,
       // a touch screen has a button for each of these two
       mayChat() ? tile('chat', 'chat.title', closeAnd(actions.openChat), { className: 'off-touch' }) : null,
       isChild() ? null : tile('queen', 'league.title', closeAnd(actions.openLeague), { className: 'off-touch' }),

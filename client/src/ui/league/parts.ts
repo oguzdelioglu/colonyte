@@ -10,11 +10,18 @@ import {
   TIERS,
   tierIndex,
 } from '../../../../shared/ranking.ts';
-import { amount, deedName, jobName, t, tierName, titleName } from '../../i18n/index.ts';
+import { amount, deedName, jobName, type MessageKey, t, tierName, titleName } from '../../i18n/index.ts';
 import { createElement, HEXAGON_PATH, type IconName, icon } from '../dom.ts';
 import { createBadge, tierClass } from './badge.ts';
 
-export const PERIODS: Period[] = ['week', 'all'];
+/** What the league shows: the players of this week or of all time, or the families of this week. */
+export type BoardName = Period | 'families';
+export const BOARDS: readonly BoardName[] = ['week', 'all', 'families'];
+const BOARD_NAMES: Record<BoardName, MessageKey> = {
+  week: 'league.week',
+  all: 'league.all',
+  families: 'family.league',
+};
 /** Places on the podium. */
 export const PODIUM = 3;
 const HORNET = 1;
@@ -59,24 +66,24 @@ export function honeyCell(place: number, level: number): HTMLElement {
   return cell;
 }
 
-/** The buttons that switch between the week and all time. `extra`: something behind the name of the period. */
-export function createPeriodTabs(
-  current: Period,
-  choose: (period: Period) => void,
+/** The buttons that switch between the boards. `extra`: something behind the name of a board. */
+export function createBoardTabs(
+  current: BoardName,
+  choose: (board: BoardName) => void,
   extra: (index: number) => Node | null = () => null,
 ): HTMLElement {
-  const tabs = PERIODS.map((period, index) =>
+  const tabs = BOARDS.map((board, index) =>
     createElement(
       'button',
       '',
       {
         type: 'button',
         role: 'radio',
-        'aria-checked': String(period === current),
-        'data-key': period,
-        onclick: () => choose(period),
+        'aria-checked': String(board === current),
+        'data-key': board,
+        onclick: () => choose(board),
       },
-      t(`league.${period}`),
+      t(BOARD_NAMES[board]),
       extra(index),
     ),
   );
@@ -95,17 +102,20 @@ export function createMarks({ kind, online }: Pick<RankedPlayer, 'kind' | 'onlin
   return marks;
 }
 
-/** A player as a button, or as a plain row where nothing can be chosen. */
-function createPlayer(
+/** Whoever has a place on a board: a player or a family. */
+type Ranked = Pick<RankedPlayer, 'name' | 'points' | 'me'>;
+
+/** A place as a button, or as a plain row where nothing can be chosen. */
+export function createEntry(
   className: string,
   index: number,
-  player: Pick<RankedPlayer, 'name' | 'points' | 'me'>,
+  { name, points, me }: Ranked,
   parts: (Node | null)[],
   selection: Selection | null,
 ) {
-  const classes = `${className}${player.me ? ' me' : ''}`;
+  const classes = `${className}${me ? ' me' : ''}`;
   if (!selection) return createElement('div', classes, {}, ...parts);
-  const label = [t('league.place', { place: index + 1 }), player.name, t('league.points', { n: player.points })];
+  const label = [t('league.place', { place: index + 1 }), name, t('league.points', { n: points })];
   return createElement(
     'button',
     classes,
@@ -120,20 +130,31 @@ function createPlayer(
   );
 }
 
-/** The best three on their cells. Places nobody has yet are marked as free once the ranking is `known`. */
-export function createPodium(top: RankedPlayer[], known: boolean, selection: Selection | null): HTMLElement {
+/** The cell of somebody on the podium. The honey shows the share of what the best one has. */
+const honeyPicture = (place: number, share: number) => honeyCell(place, honeyLevel(share));
+
+/**
+ * The best three, each with a `picture`. Places nobody has yet are empty cells, and marked as free once the ranking is
+ * `known`.
+ */
+export function createPodium<Row extends Ranked>(
+  top: readonly Row[],
+  known: boolean,
+  selection: Selection | null,
+  picture: (place: number, share: number, row: Row) => HTMLElement = honeyPicture,
+): HTMLElement {
   const best = top[0]?.points ?? 1;
   const steps = Array.from({ length: PODIUM }, (_, index) => {
-    const player = top[index];
+    const row = top[index];
     const parts = [
-      index === 0 && player ? icon('queen', 'ic crown') : null,
-      honeyCell(index + 1, player ? honeyLevel(player.points / best) : 0),
-      createElement('b', '', {}, player?.name ?? (known ? t('league.free') : '')),
-      createElement('span', 'pts', {}, player ? amount(player.points) : ''),
+      index === 0 && row ? icon('queen', 'ic crown') : null,
+      row ? picture(index + 1, row.points / best, row) : honeyCell(index + 1, 0),
+      createElement('b', '', {}, row?.name ?? (known ? t('league.free') : '')),
+      createElement('span', 'pts', {}, row ? amount(row.points) : ''),
     ];
-    const className = `lg-step p${index + 1}${player ? '' : ' free'}`;
-    const step = player
-      ? createPlayer(className, index, player, parts, selection)
+    const className = `lg-step p${index + 1}${row ? '' : ' free'}`;
+    const step = row
+      ? createEntry(className, index, row, parts, selection)
       : createElement('div', className, {}, ...parts);
     return createElement('li', '', {}, step);
   });
@@ -176,7 +197,7 @@ export function createRows(top: RankedPlayer[], selection: Selection | null, lim
       tier = tierIndex(place);
       list.append(createTierHead(tier));
     }
-    const row = createPlayer('lg-row', index, player, rowParts(place, player), selection);
+    const row = createEntry('lg-row', index, player, rowParts(place, player), selection);
     row.style.setProperty('--v', `${((player.points / best) * 100).toFixed(1)}%`);
     list.append(createElement('li', tierClass(place), {}, row));
   }
@@ -189,7 +210,7 @@ export function createRows(top: RankedPlayer[], selection: Selection | null, lim
 /** The own place further down, between its neighbours. */
 export function createNeighbours(neighbours: Neighbour[]): HTMLElement {
   const rows = neighbours.map((player) =>
-    createElement('li', '', {}, createPlayer('lg-row', 0, player, rowParts(player.place, player), null)),
+    createElement('li', '', {}, createEntry('lg-row', 0, player, rowParts(player.place, player), null)),
   );
   return createElement('ol', 'lg-near', { start: neighbours[0]?.place ?? 1 }, ...rows);
 }

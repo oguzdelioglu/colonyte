@@ -84,6 +84,11 @@ export function closeSheet(silent = false) {
   if (!silent) closing.done();
 }
 
+/** Back to the game: closes this window, and those that come back when it closes. */
+export function leaveSheets() {
+  while (current) closeSheet();
+}
+
 onLanguageChange(() => {
   if (current) rebuildSheet(current);
 });
@@ -119,6 +124,15 @@ export function carefulButton(
   const button = createElement('button', className, { type: 'button', onclick: press }, t(label));
   return button;
 }
+
+/** Only low windows show it: they have no room for the line of buttons below. */
+export const closeButton = () =>
+  createElement(
+    'button',
+    'kin-close',
+    { type: 'button', 'aria-label': t('pause.back'), 'data-pad': 'no', onclick: () => closeSheet() },
+    icon('close'),
+  );
 
 export const backButton = () =>
   createElement('button', 'btn', { type: 'button', onclick: () => closeSheet() }, t('pause.back'));

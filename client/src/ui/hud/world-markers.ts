@@ -10,7 +10,7 @@ import type { HudContext } from './context.ts';
 import { DUTY_ICON, isPlaced, markIcon, SIGNAL_LOOKS } from './symbols.ts';
 
 /** These markers move to the edge of the screen instead of disappearing. */
-const KEPT_AT_EDGE = new Set<MarkKind>(['goal', 'sos', 'alarm', 'signal', 'food', 'gold']);
+const KEPT_AT_EDGE = new Set<MarkKind>(['goal', 'sos', 'alarm', 'signal', 'food', 'gold', 'corner']);
 /** Closer than this the player has arrived. */
 const ARRIVED_DISTANCE = 1.6;
 /** Markers beyond this distance are small. */

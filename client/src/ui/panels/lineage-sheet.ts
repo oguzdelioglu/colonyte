@@ -1,22 +1,25 @@
-// The window of the lineage: its level, and below it four pages with the tree of inheritance, the notebook, the album and
-// the look. Every press is a question to the server, whose answer builds the pages anew.
+// The window of the lineage: its level, and below it pages with the tree of inheritance, the goals of the week, the
+// notebook, the album and the look. Every press is a question to the server, whose answer builds the pages anew.
 import type { AlbumEntry, LineageView, Side } from '../../../../shared/lineage.ts';
+import type { GameClient } from '../../game/game.ts';
 import type { Card, Session } from '../../game/session.ts';
 import { t } from '../../i18n/index.ts';
 import type { Backdrop } from '../backdrop.ts';
 import { createCardPicture, savePicture } from '../card-picture.ts';
-import { createElement, icon } from '../dom.ts';
+import { createElement } from '../dom.ts';
 import { createLevelCell, measureLevel } from '../lineage/way.ts';
 import { createAlbumPage } from './lineage/album-page.ts';
+import { createGoalsPage, goalsInUse } from './lineage/goals-page.ts';
 import { createLookPage } from './lineage/look-page.ts';
 import { createNotebookPage } from './lineage/notebook-page.ts';
 import { createTreePage } from './lineage/tree-page.ts';
-import { actionButton, backButton, closeSheet, type OpenSheet, paragraph, renew, sheet } from './sheet.ts';
+import { actionButton, backButton, closeButton, type OpenSheet, paragraph, renew, sheet } from './sheet.ts';
 import { createTabBar, type TabLook } from './tabs.ts';
 
-export type LineageTab = 'tree' | 'notebook' | 'album' | 'look';
+export type LineageTab = 'tree' | 'goals' | 'notebook' | 'album' | 'look';
 const TABS: readonly TabLook<LineageTab>[] = [
   { name: 'tree', icon: 'lineage', label: 'lineage.tree' },
+  { name: 'goals', icon: 'flag', label: 'goals.title' },
   { name: 'notebook', icon: 'book', label: 'lineage.notebook' },
   { name: 'album', icon: 'album', label: 'lineage.album' },
   { name: 'look', icon: 'wing', label: 'lineage.look' },
@@ -24,6 +27,10 @@ const TABS: readonly TabLook<LineageTab>[] = [
 
 /** What lies behind the window. The running game and the start screen stay visible beside it, the life card does not. */
 type Behind = 'game' | 'menu' | 'card';
+/** The goals are counted in the game alone. */
+const tabsFor = (behind: Behind) => TABS.filter(({ name }) => behind === 'game' || name !== 'goals');
+/** How often the page with the goals is compared with what has been done meanwhile. */
+const GOALS_REFRESH_MS = 300;
 /** Class of the page while the window stands beside the insect of the start screen. */
 const BESIDE_PORTRAIT = 'lineage-open';
 /** A window that is wider than this share of the page leaves no room beside it. */
@@ -58,12 +65,7 @@ function createHead({ points }: LineageView): HTMLElement[] {
       createElement('p', '', {}, t('lineage.progress', { n: missing, level: level + 1 })),
       createElement('i', '', { style: `--v:${share.toFixed(3)}` }),
     ),
-    createElement(
-      'button',
-      'kin-close',
-      { type: 'button', 'aria-label': t('pause.back'), 'data-pad': 'no', onclick: () => closeSheet() },
-      icon('close'),
-    ),
+    closeButton(),
   ];
 }
 
@@ -72,6 +74,8 @@ export class LineageWindow {
   /** The player looks at the tree of this side: 0 bee, 1 hornet. */
   onSide: (side: Side) => void = () => {};
   onOpen: (behind: Behind) => void = () => {};
+  /** Null while the page is still loading. */
+  game: GameClient | null = null;
   private readonly session: Session;
   private readonly backdrop: Backdrop;
   private opened: OpenSheet | null = null;
@@ -87,6 +91,7 @@ export class LineageWindow {
   private foot = createElement('div', 'sfoot');
   /** The level in the head, which pours its honey only once. */
   private shownLevel = -1;
+  private shownGoals = '';
 
   constructor(session: Session, backdrop: Backdrop) {
     this.session = session;
@@ -103,7 +108,7 @@ export class LineageWindow {
     const page = document.documentElement;
     this.behind = behind;
     this.side = side;
-    this.tab = tab;
+    this.tab = tabsFor(behind).some(({ name }) => name === tab) ? tab : 'tree';
     this.lives = null;
     this.life = null;
     this.shownLevel = -1;
@@ -113,7 +118,9 @@ export class LineageWindow {
     page.classList.toggle('docked', behind === 'game');
     page.classList.toggle(BESIDE_PORTRAIT, behind === 'menu');
     this.backdrop.isWatched = behind === 'menu';
+    const refreshing = setInterval(() => this.refreshGoals(), GOALS_REFRESH_MS);
     opened.dialog.addEventListener('close', () => {
+      clearInterval(refreshing);
       if (this.opened !== opened) return;
       this.opened = null;
       page.classList.remove(BESIDE_PORTRAIT);
@@ -131,7 +138,7 @@ export class LineageWindow {
   }
 
   private build(): HTMLElement[] {
-    const tabs = createTabBar(TABS, (tab) => {
+    const tabs = createTabBar(tabsFor(this.behind), (tab) => {
       this.onCue('tap');
       tabs.mark(tab);
       this.showTab(tab);
@@ -151,6 +158,11 @@ export class LineageWindow {
     this.opened?.dialog.setAttribute('data-page', tab);
     this.fill();
     this.page.scrollTop = 0;
+  }
+
+  /** The bee goes on working while the window is open. */
+  private refreshGoals() {
+    if (this.tab === 'goals' && this.game && goalsInUse(this.game) !== this.shownGoals) this.fill();
   }
 
   /** The server has answered, or the player has turned to another page. */
@@ -183,6 +195,10 @@ export class LineageWindow {
           spread: () => this.ask('perk', () => session.manageLineage({ do: 'spread', side })),
           takeBack: () => this.ask('tap', () => session.manageLineage({ do: 'reset', side })),
         });
+      case 'goals':
+        if (!this.game) return [];
+        this.shownGoals = goalsInUse(this.game);
+        return createGoalsPage(this.game);
       case 'notebook':
         return createNotebookPage(lineage);
       case 'album':

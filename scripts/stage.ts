@@ -81,9 +81,10 @@ export async function stage(env: Record<string, string> = {}, plugins: Plugin[] 
   let gameServer = await starting;
   return {
     ...gameServer,
-    /** Like a new version: for some seconds there is no server. */
-    restart: async (pauseMs: number) => {
+    /** Like a new version: for some seconds there is no server. `meanwhile` can change the database of the next one. */
+    restart: async (pauseMs: number, meanwhile?: () => void) => {
       await gameServer.close();
+      meanwhile?.();
       await new Promise((resolve) => setTimeout(resolve, pauseMs));
       gameServer = await server(env);
     },

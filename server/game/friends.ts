@@ -171,6 +171,9 @@ export class Friends {
   hasBlocked(entity: Entity, key: string): boolean {
     return this.relation(entity, key) === 'blocked';
   }
+  isFriend(entity: Entity, other: Entity): boolean {
+    return this.relation(entity, keyOf(other)) === 'friend';
+  }
 
   /** Whether `host` can invite `guest` to a party. */
   mayInvite(host: Entity, guest: Entity): boolean {

@@ -1,8 +1,11 @@
-// A name for a bee, for everyone who does not want to think of one or has no keyboard.
-import { readyNames } from '../i18n/index.ts';
+// A name for a bee or for a family, for everyone who does not want to think of one or has no keyboard.
+import { readyFamilyNames, readyNames } from '../i18n/index.ts';
 
-/** Another name than the one before. */
-export function readyName(before = ''): string {
-  const names = readyNames().filter((name) => name !== before);
+/** Another one than before. */
+function pick(all: readonly string[], before: string): string {
+  const names = all.filter((name) => name !== before);
   return names[Math.floor(Math.random() * names.length)]!;
 }
+
+export const readyName = (before = '') => pick(readyNames(), before);
+export const readyFamilyName = (before = '') => pick(readyFamilyNames(), before);

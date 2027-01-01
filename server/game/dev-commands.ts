@@ -1,6 +1,7 @@
 // Commands for tests: teleporting and changing the state of the world. They work only with DEV=1.
 import { Mode } from '../../shared/actions.ts';
 import { Kind } from '../../shared/constants.ts';
+import { GOAL_KINDS } from '../../shared/goals.ts';
 import { isJointTask } from '../../shared/joint.ts';
 import type { EventKind } from '../../shared/notebook.ts';
 import { clingTo } from '../combat/ball.ts';
@@ -9,6 +10,7 @@ import { force, nextDuty, offer } from '../duty.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { earn } from '../perks.ts';
+import { countGoal } from './goals.ts';
 import type { ClientMessage } from './messages.ts';
 import { provoke } from './newcomers.ts';
 
@@ -50,6 +52,13 @@ interface DevCommand {
   joint?: unknown;
   /** adds this many points to the bond of the two */
   bond?: number;
+  /** the two have been together for so many seconds more */
+  beside?: number;
+  /** adds this many points to the family */
+  family?: number;
+  /** the player has done what one of the goals of the week asks for, this many times */
+  goal?: string;
+  times?: number;
   /** adds a hornet at a distance from the player, which stands still or hunts the player */
   hornet?: Offset;
   /** the same with a robber bee */
@@ -89,10 +98,13 @@ export function runDevCommand(game: Game, entity: Entity, message: ClientMessage
   if (command.taught) markLessonsFinished(entity);
   if (typeof command.duty === 'string') force(game, entity, command.duty);
   else if (command.duty) nextDuty(game, entity);
-  const mate = command.joint || command.bond ? nearestMate(game, entity) : undefined;
+  const mate = command.joint || command.bond || command.beside ? nearestMate(game, entity) : undefined;
   if (mate && typeof command.joint === 'string' && isJointTask(command.joint))
     game.joints.start(command.joint, [entity, mate]);
   if (mate && command.bond) game.bonds.strengthen(entity, mate, Number(command.bond));
+  if (mate && command.beside) game.bonds.strengthen(entity, mate, 0, { seconds: Number(command.beside) });
+  if (command.family) game.families.earn(entity, Number(command.family));
+  for (const kind of GOAL_KINDS) if (command.goal === kind) countGoal(game, entity, kind, Number(command.times ?? 1));
   if (command.hornet) addOpponent(game.spawnBot(Kind.hornet), entity, command.hornet, command);
   if (command.clear)
     for (const other of [...game.entities]) if (other.bot && (other.isHornet || other.isRival)) game.remove(other);

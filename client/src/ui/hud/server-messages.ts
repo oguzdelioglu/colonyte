@@ -1,3 +1,5 @@
+import type { AwayNews, FamilyNews } from '../../../../shared/family.ts';
+import type { GoalKind } from '../../../../shared/goals.ts';
 import type { JointNews, JointTask } from '../../../../shared/joint.ts';
 import type { PartyNews } from '../../../../shared/party.ts';
 import type { Duty } from '../../game/guide.ts';
@@ -49,6 +51,14 @@ export interface ServerMessages {
   kin: { lv: number; from: number; free: number };
   /** A new entry in the notebook. */
   note: { k: string; pts: number };
+  /** A goal of the week is reached, and `left` more wait. family: it was the goal of this family. */
+  goal: { k: GoalKind; n: number; pts: number; left: number; family?: string };
+
+  // ---- family ----
+  familynews: { k: FamilyNews; by: string };
+  familyask: FromBee;
+  familyaway: AwayNews;
+  familylevel: { lv: number; from: number };
 
   // ---- fight ----
   /** The player was hurt. d: damage, c: cause, x and z: where it came from. */
@@ -81,8 +91,9 @@ export interface ServerMessages {
   ballkill: object;
   /** A hornet has burst out of a ball. */
   burst: object;
-  /** The opponent is no match: no points. */
+  /** The opponent is no match, or of the same family: no points. */
   unfair: FromBee & { id: number };
+  relative: FromBee & { id: number };
 
   // ---- colony ----
   /** An event of the colony. k: name, n: progress, s: seconds left. */

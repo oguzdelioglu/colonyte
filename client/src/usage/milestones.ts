@@ -11,8 +11,9 @@ import { countMilestone, isCounted, type Side } from './analytics.ts';
 
 const HORNET = 1;
 const FLIGHT_CHECK_MS = 2000;
-/** The levels of a lineage that show how far players come. */
+/** The levels of a lineage, and of a family, that show how far players come. */
 const COUNTED_LEVELS = [1, 5, 10, 20, 30, 50, 100];
+const countedLevels = (from: number, to: number) => COUNTED_LEVELS.filter((level) => from < level && level <= to);
 /** One fault can repeat in every frame. */
 const MAX_ERRORS = 3;
 const MAX_ERROR_LENGTH = 200;
@@ -27,18 +28,36 @@ export function watchMilestones(net: Net, session: Session) {
   net.listen('kin', ({ lv, from }) => {
     // a lineage that is older than its levels is told how far it has come: nobody has reached anything then
     if (from < 0) return;
-    for (const level of COUNTED_LEVELS) if (from < level && level <= lv) countMilestone('lineage_level', { level });
+    for (const level of countedLevels(from, lv)) countMilestone('lineage_level', { level });
   });
   net.listen('bond', ({ lv: step }) => countMilestone('bond_step', { step }));
+  net.listen('goal', ({ k, family }) => countMilestone('goal_reached', { goal: k, family: !!family }));
   net.listen('death', ({ card }) =>
     countMilestone('life_end', { side: sideOf(card.kind), cause: card.cause, age_days: Math.floor(card.age) }),
   );
+  watchFamilies(net);
   watchNextLives(net);
   if (!isCounted()) return;
   watchGamepad();
   watchSecondPlayer();
   watchErrors();
   if (!load('flown')) watchFirstFlight(net, session);
+}
+
+/** How families come about: by hand, or because the game has asked two players who are together again and again. */
+function watchFamilies(net: Net) {
+  let offeredUntil = 0;
+  net.listen('familyask', ({ offer, s }) => {
+    offeredUntil = offer ? performance.now() + s * 1000 : 0;
+  });
+  net.listen('familynews', ({ k }) => {
+    const isOffer = performance.now() < offeredUntil;
+    if (k === 'founded') countMilestone('family_founded', { how: isOffer ? 'offer' : 'hand' });
+    if (k === 'youJoined') countMilestone('family_joined', { how: isOffer ? 'offer' : 'invitation' });
+  });
+  net.listen('familylevel', ({ lv, from }) => {
+    for (const level of countedLevels(from, lv)) countMilestone('family_level', { level });
+  });
 }
 
 /** How many players go on after a life, and how fast. */

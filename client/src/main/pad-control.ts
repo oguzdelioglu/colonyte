@@ -118,7 +118,7 @@ export class PadControl {
   private usePanel({ parts: { hud } }: App, button: PadButton): boolean {
     if (!hud.isMapOpen && !hud.isBoardOpen) return false;
     if (button === backButton() || button === PAUSE_BUTTON || workOf(button).press === 'map') hud.closePanels();
-    else if (hud.isBoardOpen && (button === 'l1' || button === 'r1')) hud.chooseRankingPeriod(button === 'l1' ? 0 : 1);
+    else if (hud.isBoardOpen && (button === 'l1' || button === 'r1')) hud.stepBoard(button === 'l1' ? -1 : 1);
     else return false;
     return true;
   }

@@ -54,8 +54,10 @@ const CAPS = {
   choice1: { key: { code: 'Digit1' }, pad: 'dpadLeft' },
   choice2: { key: { code: 'Digit2' }, pad: 'dpadUp' },
   choice3: { key: { code: 'Digit3' }, pad: 'dpadRight' },
-  period1: { key: { code: 'Digit1' }, pad: 'l1' },
-  period2: { key: { code: 'Digit2' }, pad: 'r1' },
+  // the boards of the league: with a gamepad the first button goes back, the last one goes on
+  board1: { key: { code: 'Digit1' }, pad: 'l1' },
+  board2: { key: { code: 'Digit2' }, pad: null },
+  board3: { key: { code: 'Digit3' }, pad: 'r1' },
   // ---- wounded ----
   help: { action: 'use', pad: 'west' },
   give: { action: 'give', pad: 'east', isHeld: true },
@@ -72,7 +74,8 @@ const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;
 /** Longer names need more room. */
 const MAX_SHORT_NAME = 2;
 
-const escapeHtml = (value: string) => value.replace(/[&<>"]/g, (character) => ENTITIES[character]!);
+/** Text as markup. */
+export const escapeHtml = (value: string) => value.replace(/[&<>"]/g, (character) => ENTITIES[character]!);
 
 /** The movement keys written side by side: WASD. */
 export const moveKeys = () => MOVEMENT.map((action) => keyName(primary(action))).join('');

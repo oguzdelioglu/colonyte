@@ -1,4 +1,5 @@
-// What the admin can do: take somebody out of the game, ban, lift a ban, look for accounts and change the bots.
+// What the admin can do: take somebody out of the game, ban, lift a ban, look for accounts, look after the names of the
+// families and change the bots.
 import {
   ACCOUNT_SORTS,
   ACCOUNT_STATUSES,
@@ -53,9 +54,11 @@ export function readCommand(source: string): AdminCommand | null {
     return null;
   }
   if (!isRecord(message)) return null;
-  const { t, id, key, network, hours, reason, query, settings } = message;
+  const { t, id, key, network, hours, reason, query, settings, name } = message;
   const hasId = Number.isSafeInteger(id);
-  if ((t === 'kick' || t === 'unban') && hasId) return { t, id: id as number };
+  if ((t === 'kick' || t === 'unban' || t === 'dissolve') && hasId) return { t, id: id as number };
+  // the name is checked like one that a player chooses
+  if (t === 'rename') return hasId && typeof name === 'string' ? { t, id: id as number, name } : null;
   if (t === 'accounts') {
     const wanted = readQuery(query);
     return wanted && { t, query: wanted };
@@ -90,6 +93,10 @@ export function runCommand(game: Game, command: AdminCommand): AdminMessage {
       if (ok) game.journal.add(hours ? 'mute' : 'unmute', null, '', game.store.accounts.nameOf(key));
       return { t: 'done', what: hours ? 'mute' : 'unmute', ok };
     }
+    case 'rename':
+      return { t: 'done', what: 'rename', ok: game.families.rename(command.id, command.name) };
+    case 'dissolve':
+      return { t: 'done', what: 'dissolve', ok: game.families.dissolve(command.id) };
     case 'bots':
       game.setBots(command.settings);
       return { t: 'done', what: 'bots', ok: true };

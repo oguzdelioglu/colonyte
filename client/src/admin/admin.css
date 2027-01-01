@@ -1,6 +1,7 @@
 /* The admin page: the colors of the game, but an ordinary page that scrolls and whose text can be selected. */
 @import '../ui/styles/base.css';
 @import '../ui/styles/logo.css';
+@import '../ui/styles/seal.css';
 
 /* the columns of a row stay in place when one of them is empty */
 .c-connection {
@@ -561,6 +562,9 @@ button.link:hover {
   margin-top: 2px;
   color: var(--soft);
 }
+.journal button.link {
+  white-space: normal;
+}
 .journal [data-what='join'] svg {
   color: var(--pollen);
 }
@@ -615,6 +619,66 @@ button.link:hover {
 .facts dd {
   margin: 0;
   text-align: right;
+}
+
+/* ---- families ---- */
+.c-families .scroll {
+  max-height: 560px;
+}
+.families > li {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1.3fr) minmax(110px, 0.8fr) minmax(0, 1.3fr) 330px;
+  gap: 6px 14px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.families > li:first-child {
+  border-top: 0;
+}
+.families .seal {
+  width: 42px;
+  height: 42px;
+}
+.families > li > div:not(.c-actions, .kin) {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.families b {
+  font-weight: 600;
+}
+.families .kin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+}
+.families .kin .status {
+  max-width: 100%;
+  padding-left: 15px;
+  background: radial-gradient(circle at 5px 0.71em, var(--soft) 3px, transparent 3.5px);
+  font-weight: 500;
+}
+.families .kin .status.on {
+  background: radial-gradient(circle at 5px 0.71em, var(--leaf) 4px, transparent 4.5px);
+}
+.families .c-actions {
+  grid-column: 5;
+  flex-wrap: wrap;
+}
+.families form {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.families form input {
+  flex: 1 1 200px;
+  width: auto;
+}
+.families .reports {
+  justify-self: start;
 }
 
 /* ---- chart ---- */
@@ -733,7 +797,8 @@ dialog.detail {
   margin-right: 10px;
   font-size: 14px;
 }
-.f-neighbours dd {
+.f-neighbours dd,
+.f-bonds dd {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
@@ -920,6 +985,18 @@ dialog.ban h2 {
   .c-actions button {
     flex: 1;
     min-height: 40px;
+  }
+  .families > li {
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+  .families > li > *:not(:nth-child(-n + 2)) {
+    grid-column: 2;
+  }
+  .families .c-actions {
+    text-align: inherit;
+  }
+  .families .c-actions button {
+    flex: 1 1 auto;
   }
   .c-condition {
     align-self: center;

@@ -10,10 +10,10 @@ const CARDS = 3;
 export function createKeyHandler(app: App, commands: Commands): (code: string, isDown: boolean) => boolean {
   const { hud, wheel } = app.parts;
 
-  /** 1 and 2 switch the ranking in its panel, 1 to 3 take an offered choice, otherwise 1 to 6 send a signal. */
+  /** 1 to 3 switch the ranking in its panel or take an offered choice, otherwise 1 to 6 send a signal. */
   const pressDigit = (digit: number) => {
     if (hud.isBoardOpen) {
-      hud.chooseRankingPeriod(digit - 1);
+      hud.chooseBoard(digit - 1);
       return;
     }
     if (digit <= CARDS && !wheel.open && hud.choice.take(digit - 1)) return;

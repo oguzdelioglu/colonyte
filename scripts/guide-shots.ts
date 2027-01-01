@@ -4,7 +4,11 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import type { Frame, Page } from 'playwright-core';
+import { Mode } from '../shared/actions.ts';
+import { cellSide } from '../shared/comb.ts';
 import { Kind } from '../shared/constants.ts';
+import { cornerCell } from '../shared/family.ts';
+import { packStyle } from '../shared/lineage.ts';
 import { AREAS } from '../shared/wild.ts';
 import { NEST } from '../shared/world.ts';
 import { collectErrors, launch } from './browser.ts';
@@ -16,7 +20,7 @@ import { PAD_IDS, VirtualPad } from './virtual-pad.ts';
 
 const OUTPUT = 'client/src/guide/img';
 const RAW = '.shots/guide';
-const TIME_LIMIT_MS = 110_000;
+const TIME_LIMIT_MS = 170_000;
 /** Pages that take pictures at the same time. */
 const MAX_PAGES = 3;
 /** Late summer. */
@@ -464,6 +468,97 @@ async function takeRelay({ name, locale, mate }: (typeof RELAYS)[number]) {
   saveAsWebp(name, width);
 }
 
+// ---- the corner of a family on the comb ----
+
+const FAMILIES = [
+  {
+    name: 'family-tr',
+    locale: 'tr-TR',
+    title: 'Yonca Tepesi',
+    members: ['Mira', 'Deniz', 'Papatya', 'Bora', 'Kiraz', 'Ada', 'Defne', 'Rüzgâr', 'Nehir'],
+  },
+  {
+    name: 'family-en',
+    locale: 'en-US',
+    title: 'Clover Hill',
+    members: ['Mira', 'Robin', 'Poppy', 'Basil', 'Hazel', 'Ada', 'Juniper', 'Finn', 'Olive'],
+  },
+];
+const FAMILY_SEAL = { emblem: 1, color: 3, level: 17, corner: 0 };
+/** Shimmer, flower and trail of the members, in turn. */
+const MEMBER_LOOKS = [
+  {},
+  { shimmer: 3 },
+  { flower: 2 },
+  {},
+  { shimmer: 4, flower: 3 },
+  {},
+  { shimmer: 1 },
+  { flower: 4 },
+  {},
+];
+/** Where the player stands, seen from the seal: above it and to the side, in cm. */
+const BESIDE_SEAL = { up: 2.7, ahead: -4.7 };
+/** Only the scene, with the names in it: those of the family, not those of the bots behind the comb. */
+const ONLY_NAMES = '#hud>:not(:has(.nm)),.nm:has(.bt){display:none!important}';
+/** So far from the seal nobody but the members is to be seen, in cm. */
+const CORNER_REACH = 4.3;
+
+function cornerView({ world }: any, _seconds: number, cell: number) {
+  const [x, y, z, facing] = world.cell(cell);
+  return [x + facing * 8.7, y - 2.2, z - 2, x, y + 0.3, z + 0.1, 0.8];
+}
+
+/** Whether none of the bees that walk about in the hive hides the seal or a member. */
+function isCornerFree({ world, others, ambient }: any, _seconds: number, cell: number, side: number, reach: number) {
+  const [x, y, z] = world.cell(cell);
+  const isNear = (bee: any) => Math.hypot(bee.y - y, bee.z - z) < reach;
+  const walkers = ambient.walkers.filter((walker: any) => walker.side === side);
+  const bees = [...others.all()].map(({ state }: any) => state).filter((bee: any) => Math.abs(bee.x - x) < 2);
+  return ![...walkers, ...bees].some(isNear);
+}
+
+/** The seal of a family, and its members asleep around it. The player has come to have a look. */
+async function takeFamily({ name, locale, title, members }: (typeof FAMILIES)[number]) {
+  const [width, height] = DISPLAY_SIZE;
+  const page = await openGame(locale);
+  const { evaluate, command } = director(page);
+  await page.setViewportSize({ width, height });
+  const cell = cornerCell(FAMILY_SEAL.corner);
+  const [x, y, z, facing] = (await evaluate(`game.world.cell(${cell})`)) as [number, number, number, number];
+  await command({
+    set: { ...HEALTHY_FORAGER, mode: Mode.walk },
+    duty: 'free',
+    tp: [x + facing * 0.3, y + BESIDE_SEAL.up, z + BESIDE_SEAL.ahead],
+  });
+  const self = (await evaluate('game.net.self.id')) as number;
+  const now = {
+    ...FAMILY_SEAL,
+    name: title,
+    n: 1,
+    goal: { k: 'flowers', n: 72, c: 51 },
+    members: members.map((member, index) => [
+      index + 1,
+      member,
+      index ? 0 : self,
+      Kind.bee,
+      packStyle(MEMBER_LOOKS[index] ?? {}),
+    ]),
+  };
+  const { corner, emblem, color, level } = FAMILY_SEAL;
+  await page.addStyleTag({ content: ONLY_NAMES });
+  await evaluate(`game.net.emit('families',${JSON.stringify({ l: [[corner, emblem, color, level, [self]]] })})`);
+  await evaluate(`game.net.emit('family',${JSON.stringify({ now })})`);
+  await evaluate(`film.view=${inPage(cornerView, cell)}`);
+  await page.waitForTimeout(2500);
+  const isFree = `(${inPage(isCornerFree, cell, cellSide(cell), CORNER_REACH)})(game,0)`;
+  await page.waitForFunction(isFree, undefined, { timeout: 30_000, polling: 100 });
+  await page.screenshot({ path: `${RAW}/${name}.png` });
+  saveAsWebp(name, width);
+  // the next one comes to the same place
+  await page.context().close();
+}
+
 const only = (process.argv[2] ?? '').split(',').filter(Boolean);
 mkdirSync(OUTPUT, { recursive: true });
 mkdirSync(RAW, { recursive: true });
@@ -510,6 +605,7 @@ try {
   for (const shared of SHARED_SCREENS) if (!only.length || only.includes(shared.name)) await takeSharedScreen(shared);
   await Promise.all(LINEAGE_WINDOWS.filter(({ name }) => !only.length || only.includes(name)).map(takeLineage));
   await Promise.all(RELAYS.filter(({ name }) => !only.length || only.includes(name)).map(takeRelay));
+  for (const family of FAMILIES) if (!only.length || only.includes(family.name)) await takeFamily(family);
 } finally {
   await browser.close();
   await game.close();

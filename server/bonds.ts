@@ -2,7 +2,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 
 export const BONDS_SCHEMA =
-  'CREATE TABLE IF NOT EXISTS bonds(a TEXT,b TEXT,points REAL,seconds REAL,tasks INTEGER,relay INTEGER,since INTEGER,seen INTEGER,PRIMARY KEY(a,b)) WITHOUT ROWID;CREATE INDEX IF NOT EXISTS bother ON bonds(b);';
+  'CREATE TABLE IF NOT EXISTS bonds(a TEXT,b TEXT,points REAL,seconds REAL,tasks INTEGER,relay INTEGER,since INTEGER,seen INTEGER,asked INTEGER,PRIMARY KEY(a,b)) WITHOUT ROWID;CREATE INDEX IF NOT EXISTS bother ON bonds(b);';
 
 export interface Bond {
   points: number;
@@ -15,6 +15,8 @@ export interface Bond {
   /** when it began and when the two were last together, in seconds since 1970 */
   since: number;
   seen: number;
+  /** how often the two were asked whether they want to be a family (see game/family.ts) */
+  asked: number;
 }
 
 /** Two accounts in the order of the table. */
@@ -32,14 +34,14 @@ export class BondTable {
     return row ? readBond(row) : null;
   }
 
-  put(pair: Pair, { points, seconds, tasks, relay, since, seen }: Bond) {
+  put(pair: Pair, { points, seconds, tasks, relay, since, seen, asked }: Bond) {
     this.db
       .prepare(
-        `INSERT INTO bonds(a,b,points,seconds,tasks,relay,since,seen) VALUES(?,?,?,?,?,?,?,?)
+        `INSERT INTO bonds(a,b,points,seconds,tasks,relay,since,seen,asked) VALUES(?,?,?,?,?,?,?,?,?)
          ON CONFLICT(a,b) DO UPDATE SET points=excluded.points,seconds=excluded.seconds,tasks=excluded.tasks,
-         relay=excluded.relay,since=excluded.since,seen=excluded.seen`,
+         relay=excluded.relay,since=excluded.since,seen=excluded.seen,asked=excluded.asked`,
       )
-      .run(...pair, points, seconds, tasks, relay, since, seen);
+      .run(...pair, points, seconds, tasks, relay, since, seen, asked);
   }
 
   /** The bonds of an account, the strongest first. */
@@ -62,4 +64,5 @@ const readBond = (row: Record<string, unknown>): Bond => ({
   relay: Number(row.relay),
   since: Number(row.since),
   seen: Number(row.seen),
+  asked: Number(row.asked),
 });

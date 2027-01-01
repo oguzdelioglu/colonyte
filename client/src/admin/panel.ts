@@ -1,5 +1,12 @@
 // The page of somebody who has signed in: puts the parts together and hands every message of the server to them.
-import type { AdminAccount, AdminCommand, AdminMessage, AdminPerson, AdminState } from '../../../shared/admin.ts';
+import type {
+  AdminAccount,
+  AdminCommand,
+  AdminDeed,
+  AdminMessage,
+  AdminPerson,
+  AdminState,
+} from '../../../shared/admin.ts';
 import { language, setLanguage } from '../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';
@@ -11,14 +18,18 @@ import { createLogo } from './card.ts';
 import { ChatList } from './chat.ts';
 import { Connection, logOut } from './connection.ts';
 import { DetailWindow } from './detail.ts';
+import { FamilyList } from './families.ts';
 import { ServerFacts, Tiles } from './figures.ts';
 import { HistoryChart } from './history-chart.ts';
 import { JournalList } from './journal.ts';
 import { LiveMap } from './live-map.ts';
 import { People } from './people.ts';
-import { text } from './texts.ts';
+import { type AdminKey, text } from './texts.ts';
 
 const NOTE_MS = 3500;
+
+/** Why something did not work. A name for a family goes through the same filter as in the game. */
+const failure = (what: AdminDeed): AdminKey => (what === 'rename' ? 'done.badName' : 'done.failed');
 
 export function createLanguageButton(): HTMLButtonElement {
   const next = LANGUAGE_CODES[(LANGUAGE_CODES.indexOf(language()) + 1) % LANGUAGE_CODES.length]!;
@@ -53,6 +64,10 @@ export class Panel {
     onOpen: ({ key }) => this.open(key),
     onBan: (account) => this.banAccount(account),
   });
+  private readonly families = new FamilyList({
+    onOpen: (key) => this.open(key),
+    onSend: (command) => this.send(command),
+  });
   private readonly detail = new DetailWindow({
     onRequest: (key) => this.send({ t: 'account', key }),
     onKick: ({ id }) => this.send({ t: 'kick', id }),
@@ -76,7 +91,16 @@ export class Panel {
       'div',
       'columns',
       {},
-      createElement('div', 'wide', {}, this.people.root, this.accounts.root, this.history.root, this.bans.root),
+      createElement(
+        'div',
+        'wide',
+        {},
+        this.people.root,
+        this.accounts.root,
+        this.families.root,
+        this.history.root,
+        this.bans.root,
+      ),
       createElement(
         'div',
         'narrow',
@@ -161,6 +185,9 @@ export class Panel {
         this.accounts.request();
         this.detail.refresh();
         break;
+      case 'families':
+        this.families.update(message.list, message.count);
+        break;
       case 'accounts':
         this.accounts.receive(message);
         break;
@@ -168,7 +195,7 @@ export class Panel {
         this.detail.receive(message.key, message.detail);
         break;
       case 'done':
-        this.tell(text(message.ok ? `done.${message.what}` : 'done.failed'), message.ok);
+        this.tell(text(message.ok ? `done.${message.what}` : failure(message.what)), message.ok);
         this.detail.refresh();
         break;
     }

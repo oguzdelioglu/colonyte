@@ -9,17 +9,20 @@ import type { GameClient } from '../../game/game.ts';
 import { actionOf } from '../../game/keys.ts';
 import { colorOf, type Party } from '../../game/party.ts';
 import type { Session } from '../../game/session.ts';
-import { distance, type MessageKey, t } from '../../i18n/index.ts';
+import { distance, t } from '../../i18n/index.ts';
 import { createPips } from '../bond.ts';
-import { createElement, type IconName, icon } from '../dom.ts';
+import { createElement, icon } from '../dom.ts';
 import { focusOn } from '../focus.ts';
 import { createBadge, mateNote } from '../hud/party-panel.ts';
 import { partyNewsText } from '../party-news.ts';
 import { isChild } from '../people.ts';
 import { bondSheet } from './bond-sheet.ts';
+import { familySheet, familyWayLabel, mayHaveFamily } from './family-sheet.ts';
 import { inviteSheet } from './invite-sheet.ts';
+import { createRow, iconButton, listOf, textButton } from './list-parts.ts';
 import { choiceRow } from './setting-rows.ts';
 import { actionButton, backButton, closeSheet, heading, sheet } from './sheet.ts';
+import { wideTile } from './tiles.ts';
 
 const LIST_INTERVAL_MS = 3000;
 const REFRESH_MS = 200;
@@ -27,8 +30,6 @@ const REFRESH_MS = 200;
 const ASKED_MS = 45_000;
 /** A friend is only removed by a second press within this time. */
 const CONFIRM_MS = 4000;
-
-type Child = Node | string | null;
 
 /** Fills an element again only when `state` has changed, and keeps the focus on the same button. */
 function createSection(element: HTMLElement, build: () => (Node | string)[]) {
@@ -43,29 +44,6 @@ function createSection(element: HTMLElement, build: () => (Node | string)[]) {
     if (key) focusOn(element.querySelector<HTMLElement>(`[data-key="${key}"]`));
   };
 }
-
-/** A line of a list: picture, name with a note below, and what can be done. */
-const createRow = (picture: Node, name: string, note: string, ...actions: Child[]) =>
-  createElement(
-    'li',
-    '',
-    {},
-    picture,
-    createElement('span', '', {}, name, note ? createElement('small', '', {}, note) : null),
-    createElement('span', 'do', {}, ...actions),
-  );
-
-const textButton = (key: string, label: MessageKey, onclick: () => void) =>
-  createElement('button', 'btn', { type: 'button', 'data-key': key, onclick }, t(label));
-
-function iconButton(key: string, symbol: IconName, label: MessageKey, name: string, onclick: () => void) {
-  const title = t(label, { name });
-  const className = symbol === 'befriend' ? 'px add' : 'px';
-  const attributes = { type: 'button', 'data-key': key, title, 'aria-label': title, onclick };
-  return createElement('button', className, attributes, icon(symbol));
-}
-
-const listOf = (rows: HTMLElement[]) => createElement('ul', 'pt', {}, ...rows);
 
 export function partySheet(session: Session, game: GameClient, onClose: () => void) {
   const { party, friends } = game;
@@ -109,7 +87,7 @@ export function partySheet(session: Session, game: GameClient, onClose: () => vo
   /** The way to the window of the bond. It shows how strong the bond is. */
   const createBond = ({ n, name, bond }: PartyMember) => {
     const title = t('bond.open', { name });
-    const onclick = () => bondSheet(game, { n, kind: session.kind, onBack: reopen, onLeave: onClose });
+    const onclick = () => bondSheet(session, game, { n, onBack: reopen, onLeave: onClose });
     const attributes = { type: 'button', 'data-key': `o${n}`, title, 'aria-label': title, style: `--k:${colorOf(n)}` };
     const pips = createPips(bondStep(bond?.points ?? 0));
     return createElement('button', 'px bond', { ...attributes, onclick }, icon('bond'), pips);
@@ -240,6 +218,10 @@ export function partySheet(session: Session, game: GameClient, onClose: () => vo
   };
 
   const reopen = () => partySheet(session, game, onClose);
+  const createFamilyWay = () =>
+    mayHaveFamily(game)
+      ? wideTile('seal', familyWayLabel(game), 'family.note', () => familySheet(session, game, { onClose: reopen }))
+      : null;
   const createLink = () => actionButton('share', 'party.link', () => inviteSheet(session, reopen));
   const createInviters = () =>
     choiceRow(
@@ -249,7 +231,10 @@ export function partySheet(session: Session, game: GameClient, onClose: () => vo
       (who) => friends.letInvite(who),
     );
   /** Strangers and children do not find each other here. */
-  const createLists = () => (isChild() ? [members] : [members, known, others, blocked, createInviters(), createLink()]);
+  const createLists = () =>
+    isChild()
+      ? [members, createFamilyWay()]
+      : [members, createFamilyWay(), known, others, blocked, createInviters(), createLink()];
   const opened = sheet(
     () => [heading('party.open'), asking, news, createElement('div', 'pt-lists', {}, ...createLists()), backButton()],
     onClose,

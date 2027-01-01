@@ -11,9 +11,11 @@ import { dateAndTime, jobName, language, languageInfo, type MessageKey, setLangu
 import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
 import { REPO } from '../links.ts';
 import { createElement, type IconName, icon, logo, setText, setVisible, usesPad } from './dom.ts';
+import { createFamilySummary } from './family/summary.ts';
 import { focusOn } from './focus.ts';
 import { League } from './league.ts';
 import { createLineageWay, type LineageWay } from './lineage/way.ts';
+import { renew } from './panels/sheet.ts';
 import { guideSheet, leagueSheet, peopleSheet, recoverSheet, settingsSheet } from './panels.ts';
 import { isChild, isUnknown, isVisitor, knownPeople, useGuest, useNewPerson } from './people.ts';
 import { readyName } from './ready-names.ts';
@@ -92,6 +94,8 @@ export class Menu {
   private league!: League;
   /** Only for players who have one. */
   private lineage!: LineageWay;
+  /** Stays empty for everyone who has none. */
+  private readonly family = createElement('div', 'm-home');
   /** Another player joins at this screen. */
   private addButton!: HTMLElement;
   /** Left and right edge of the free space between text and ranking, as shares of the width. Null: no ranking there. */
@@ -138,7 +142,7 @@ export class Menu {
       this.onLineage();
     });
     this.main = this.createMain();
-    this.league = new League(this.session.ranking);
+    this.league = new League(this.session);
     this.league.root.classList.add('m-league');
     this.league.onTap = () => this.onTap();
     this.root.replaceChildren(this.createTopBar(), this.main, this.league.root, this.createFooter());
@@ -182,7 +186,7 @@ export class Menu {
   }
 
   updateRanking() {
-    this.league.update(this.session.ranking);
+    this.league.update();
   }
 
   private createTopBar(): HTMLElement {
@@ -264,6 +268,7 @@ export class Menu {
         'm-ways',
         {},
         this.lineage.root,
+        this.family,
         createElement(
           'a',
           'm-guide',
@@ -474,6 +479,8 @@ export class Menu {
     this.savedLife.textContent = savedLife;
     setVisible(this.savedLife, !!savedLife);
     this.updateLineage(peek?.me ?? null);
+    const family = peek?.me?.family;
+    renew(this.family, family ? [createFamilySummary(family)] : []);
     if (peek) this.updateWorldState(peek);
     this.updateRanking();
     const { sentAway } = this.session;

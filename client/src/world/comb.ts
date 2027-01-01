@@ -4,6 +4,7 @@ import { CELLS, COMB, HIVE, type World } from '../../../shared/world.ts';
 import { drawMesh, gl, type Mesh, Program, texture, type UniVal, updateTexture } from '../engine/gl.ts';
 import type { Camera } from '../engine/pipeline.ts';
 import { combMesh } from './comb/mesh.ts';
+import { CornerSeals } from './comb/seals.ts';
 import { COMB_VERTEX, combFragment, HATCHING, MAX_OPEN_CELLS } from './comb/shader.ts';
 
 /** Number of bees with a contact shadow on the comb. */
@@ -28,6 +29,8 @@ export class Comb {
   wantedCell: [number, number, number, number] = [-1, 0, 0, -1];
   /** cells of hatching bees: number of the cell and size of the hole in its cap */
   openCells: readonly (readonly [number, number])[] = [];
+  /** The corners of the families. */
+  readonly corners: CornerSeals;
   private readonly openBuffer = new Float32Array(MAX_OPEN_CELLS * 2);
   private clock = 0;
 
@@ -42,6 +45,7 @@ export class Comb {
       filter: 'nearest',
     });
     this.mesh = combMesh(world);
+    this.corners = new CornerSeals(world, this.shadowCount);
   }
 
   /** Is the camera close enough to the hive to see the comb? */
@@ -77,5 +81,6 @@ export class Comb {
       uOpen: this.openBuffer,
     });
     drawMesh(this.mesh);
+    this.corners.draw(cam, u, this.shadowBuffer, [this.selectedCell, this.wantedCell[3]], dt);
   }
 }

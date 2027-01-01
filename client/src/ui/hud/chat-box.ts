@@ -12,9 +12,18 @@ import { createLine, createNote } from './chat-lines.ts';
 import type { HudContext } from './context.ts';
 
 type Tab = 'any' | Channel | 'news';
-const TABS: readonly Tab[] = ['any', 'all', 'side', 'party', 'news'];
+const TABS: readonly Tab[] = ['any', 'all', 'side', 'party', 'family', 'news'];
 /** Where a message goes that is written in each tab. */
-const TARGETS: Record<Tab, Channel> = { any: 'all', all: 'all', side: 'side', party: 'party', news: 'all' };
+const TARGETS: Record<Tab, Channel> = {
+  any: 'all',
+  all: 'all',
+  side: 'side',
+  party: 'party',
+  family: 'family',
+  news: 'all',
+};
+/** Of these channels nobody is without others to read. */
+const CLOSE_CHANNELS: ReadonlySet<ChatLine['ch']> = new Set(['party', 'family']);
 
 /** A line stays this long while the chat is closed (s); the end of it fades. */
 const LINE_SECONDS = 11;
@@ -31,6 +40,7 @@ const REFUSALS: Record<ChatRefusal, MessageKey> = {
   link: 'chat.noLinks',
   muted: 'chat.muted',
   alone: 'chat.noParty',
+  single: 'chat.noFamily',
 };
 
 export class ChatBox {
@@ -114,15 +124,28 @@ export class ChatBox {
     if (tab === 'any') return t('chat.any');
     if (tab === 'all') return t('chat.all');
     if (tab === 'party') return t('chat.party');
+    if (tab === 'family') return t('chat.family');
     if (tab === 'news') return t('chat.news');
     return t(session.kind === Kind.hornet ? 'chat.hornets' : 'chat.bees');
   }
 
-  private showTab(tab: Tab) {
+  /** The tabs that there are for this player: without a family there is none for it. */
+  private openTabs = () => TABS.filter((tab) => tab !== 'family' || this.context.game.family.now);
+
+  /** Why nobody would read what is written in this tab, or null. */
+  private loneliness(tab: Tab): string | null {
+    const { party, family } = this.context.game;
+    if (tab === 'party' && !party.mates.length) return t('chat.noParty');
+    return tab === 'family' && (family.now?.members.length ?? 0) < 2 ? t('chat.noFamily') : null;
+  }
+
+  private showTab(wanted: Tab) {
+    const tabs = this.openTabs();
+    const tab = tabs.includes(wanted) ? wanted : 'any';
     this.tab = tab;
     const { game, session } = this.context;
     this.tabs.replaceChildren(
-      ...TABS.map((one) =>
+      ...tabs.map((one) =>
         createElement(
           'button',
           `t-${one}${session.kind === Kind.hornet ? ' hornet' : ''}`,
@@ -141,10 +164,9 @@ export class ChatBox {
         ),
       ),
     );
-    const isAlone = tab === 'party' && !game.party.mates.length;
     const target = TARGETS[tab];
     this.panel.dataset.to = target === 'side' && session.kind === Kind.hornet ? 'hornets' : target;
-    this.input.placeholder = isAlone ? t('chat.noParty') : t('chat.writeTo', { who: this.tabName(target) });
+    this.input.placeholder = this.loneliness(tab) ?? t('chat.writeTo', { who: this.tabName(target) });
     this.log.replaceChildren(...game.chat.lines.filter((line) => this.belongs(line)).flatMap(this.createRow));
     if (!this.log.childElementCount) this.log.append(createNote(t('chat.empty')));
     this.log.scrollTop = this.log.scrollHeight;
@@ -210,7 +232,7 @@ export class ChatBox {
       if (line.ch === 'news' && (isPhone || line.me)) continue;
       const row = createLine(line);
       if (row) this.pass(row, line.ch === 'news' ? NEWS_SECONDS : LINE_SECONDS);
-      if (line.ch === 'party' && !line.me && !this.isOpen) this.context.cue('soft');
+      if (CLOSE_CHANNELS.has(line.ch) && !line.me && !this.isOpen) this.context.cue('soft');
     }
   }
 
@@ -283,8 +305,9 @@ export class ChatBox {
     if (event.isComposing || event.repeat) return;
     if (event.key === 'Tab') {
       event.preventDefault();
-      const step = event.shiftKey ? TABS.length - 1 : 1;
-      this.showTab(TABS[(TABS.indexOf(this.tab) + step) % TABS.length]!);
+      const tabs = this.openTabs();
+      const step = event.shiftKey ? tabs.length - 1 : 1;
+      this.showTab(tabs[(tabs.indexOf(this.tab) + step) % tabs.length]!);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       this.close();

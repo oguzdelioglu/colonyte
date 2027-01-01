@@ -6,6 +6,8 @@ import { chat } from './chat.ts';
 import { controls, signals } from './controls.ts';
 import { couch, people } from './couch.ts';
 import { creatures } from './creatures.ts';
+import { family, familyNames } from './family.ts';
+import { goals } from './goals.ts';
 import { deeds, league, tiers, titles } from './league.ts';
 import { abilities, causes, jobs, lifeCard, records, synergies } from './life.ts';
 import { album, branches, lineage, looks, moments, notebook, phases } from './lineage.ts';
@@ -34,6 +36,9 @@ export const en = {
   deeds,
   party,
   bond,
+  family,
+  familyNames,
+  goals,
   chat,
   pause,
   couch,

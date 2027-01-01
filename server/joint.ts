@@ -152,6 +152,11 @@ export class Joints {
     if (running) this.cancel(running, 'left', entity);
   }
 
+  /** Whether somebody is asked, or is doing a task for two right now. */
+  isBusy(entity: Entity): boolean {
+    return !!this.questionOf(entity) || !!this.runningOf(entity);
+  }
+
   // ---- questions ----
 
   private questionOf = (entity: Entity) => this.questions.find(({ members }) => members.includes(entity));

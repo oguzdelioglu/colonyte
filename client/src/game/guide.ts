@@ -35,7 +35,8 @@ export type MarkKind =
   | 'friend'
   | 'mate'
   | 'event'
-  | 'gold';
+  | 'gold'
+  | 'corner';
 
 export interface Mark {
   key: string;
@@ -93,6 +94,9 @@ const EXHAUSTED_ENERGY = 12;
 const VISIBLE_RINGS = 3;
 /** Whoever has come this near to a friend who calls has arrived. */
 const BESIDE_CALLER = 30;
+/** The way to the corner of the family is shown for so long at most, or until the player is this near (s, cm). */
+const CORNER_SECONDS = 180;
+const AT_CORNER = 5;
 
 const horizontalDistance = (body: Body, x: number, z: number) => Math.hypot(x - body.x, z - body.z);
 
@@ -220,6 +224,11 @@ export class Guide {
     return mark;
   }
 
+  /** Leads to the corner of the family on the comb. The player has asked for it. */
+  leadToCorner([x, y, z]: Vec3, family: string, color: string) {
+    this.addMark('corner', 'corner', x, y, z, family, CORNER_SECONDS).color = color;
+  }
+
   // ---- every frame ----
 
   update(dt: number, body: Body, inside: boolean, self: SelfState) {
@@ -263,6 +272,8 @@ export class Guide {
       }
       if (mark.id !== undefined) this.followBee(mark, mark.id);
       if (mark.kind === 'dance' && horizontalDistance(body, mark.x, mark.z) < PATCH_RADIUS) this.marks.delete(key);
+      const range = Math.hypot(mark.x - body.x, mark.y - body.y, mark.z - body.z);
+      if (mark.kind === 'corner' && range < AT_CORNER) this.marks.delete(key);
     }
   }
 

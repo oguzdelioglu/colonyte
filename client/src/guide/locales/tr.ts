@@ -53,6 +53,7 @@ export const tr: GuideMessages = {
     abilities: 'Düzey ve yetenekler',
     lineage: 'Soy',
     together: 'Birlikte oynamak',
+    family: 'Aileler ve haftalık hedefler',
     league: 'Bal Ligi',
     events: 'Koloni olayları',
     creatures: 'Avcılar ve avlar',
@@ -305,6 +306,39 @@ export const tr: GuideMessages = {
     cluster: 'Kış, gece ve yağmur için. Petekte yan yana durun, ikiniz de {warm} basılı tutun.',
     harvest: 'Nöbetçi {distance} cm’den uzaktayken toplananlar sayılmaz. Yağmacıyı {n} iğne kovar.',
   },
+  family: {
+    intro:
+      'Parti, oyundan çıkınca biter. Aile kalır: bir ay sonra da yerindedir, onun için yaptığınız her şeyle birlikte. Bir ailede en çok {n} oyuncu olur, bal arısı da eşek arısı da aynı ailede yer alabilir.',
+    alt: 'Petekte bir mum mühür, çevresinde parlayan hücreler ve yanında uyuyan arılar',
+    caption:
+      'Bir ailenin petekteki köşesi: mührü, her seviye için parlayan bir hücre ve o sırada oynamayan üyeler, yan yana uykuda.',
+    foundTitle: 'Aile nasıl kurulur',
+    byHand:
+      'Mola menüsünde “{family}”yi seç, aileye bir ad ve bir mühür ver. Aynı pencereden partindekileri, arkadaşlarını, aynı evdekileri ve kendi tarafındakileri çağırabilirsin. Kabul etmek için {seconds} saniyeleri var.',
+    byOffer:
+      'Kendiliğinden de başlar: aynı evde {home}, başka yerdeki biriyle {apart} yan yana oynadığınızda oyun ikinize de bir aile olmak isteyip istemediğinizi sorar. Her birinizin tek tuşa basması yeter.',
+    head: 'Aileyi kuran kişi aile büyüğüdür, adı ve mührü o değiştirir. Aile büyüğü ayrılırsa yerine ailede en uzun süredir bulunan kişi geçer. Çocuğu aileye aynı evden biri alır. Çocuk tek başına ayrılamaz, onu aileden ancak aile büyüğü çıkarabilir.',
+    cornerTitle: 'Petekteki köşeniz',
+    corner:
+      'Ailenin mührü kovandaki petekte asılıdır. O sırada oynamayan herkes çevresinde uyur, döndüğünde de orada uyanır. Aile penceresinde “{show}” düğmesine basınca bir işaret seni oraya götürür. Eşek arılarının kendi yuvası olduğu için köşede yalnız bal arıları uyur.',
+    levelTitle: 'Ailenin seviyesi',
+    levels:
+      'Bir üyenin lig için kazandığı her puan aileye de yazılır ve seviye hiç düşmez. Her seviye mührün çevresinde bir hücre daha yakar, en çok {n} hücre. Bazı seviyelerde mührün kenarı daha gösterişli olur:',
+    rim: 'Mührün kenarı',
+    wax: 'Düz mum',
+    leaves: 'Yapraklar',
+    silver: 'Gümüş',
+    gold: 'Altın',
+    light: 'Işık çelenginde altın',
+    goalsTitle: 'Haftanın hedefleri',
+    goals:
+      'Her pazartesi 00.00’da (UTC) sana {n}, ailene bir hedef gelir. Hedefler zaten yaptığın işleri sayar. Kendi hedeflerinin her biri soyuna {points} puan kazandırır. Ailen hedefine ulaşınca yardım eden herkesin soyuna {lineage}, ailenin kendisine {family} puan yazılır. Soy seviyen {level} olana kadar hedefler yarı büyüklüktedir.',
+    goalList: 'Ailenin hedefi üye sayısıyla büyür. Kendi üç hedefin bu listeden gelir:',
+    goal: 'Hedef',
+    who: 'Kimler için',
+    everybody: 'Herkes',
+    away: 'Bir saatten uzun bir aradan sonra döndüğünde bir kart, sen yokken ailede neler olduğunu anlatır. Ailenin günlüğünde kimin katıldığı, kimin oynadığı ve birlikte neye ulaştığınız yazılıdır.',
+  },
   howTo: {
     clean: 'Koyu tabanlı gözler kirlidir. Her göz için yeniden bas, parlak bölümde bırak.',
     groom: 'Işıldayan arıya yaklaşman yeter, o da seni bekler.',
@@ -339,6 +373,8 @@ export const tr: GuideMessages = {
       'Ustalık kazandıran her iş sıralama için puan da kazandırır: 1 ustalık {points} puandır. Yarışa yalnız oyuncular katılır, botlar katılmaz.',
     week: 'Her pazartesi 00.00’da (UTC) sıfırdan başlar, yeni gelen de kazanabilir.',
     all: 'Arı ve eşek arısı olarak yaşadığın bütün ömürleri toplar. Ölünce puan kaybetmezsin.',
+    families:
+      'Bir ailenin bütün üyelerinin bu hafta kazandıkları. Ailenin {members} üyesi ve {points} puanı olmalıdır. Kötü bir adı oradan şikâyet edebilirsin: birkaç şikâyetten sonra, biri bakana kadar gizlenir.',
     enter:
       'Sıralamaya {n} puanla girersin. Açılış sayfasında bir oyuncuya dokununca unvanını, mesleğini ve başarılarını görürsün.',
     panel:
@@ -347,6 +383,7 @@ export const tr: GuideMessages = {
     tier: 'Kademe',
     places: 'Sıralar',
     titles: 'Unvanın tüm zamanlardaki puanına göre yükselir:',
+    title: 'Unvan',
   },
   surge: {
     title: 'Arı sütü',
@@ -440,6 +477,7 @@ export const tr: GuideMessages = {
     all: 'Çayırdaki herkes.',
     side: 'Yalnız kendi tarafın. Bal arıları ile eşek arıları burada birbirini okuyamaz.',
     party: 'Yalnız partin.',
+    family: 'Yalnız ailen. Bal arıları ile eşek arıları burada birbirini okuyabilir.',
     news: 'Olup bitenler: gelenler, ölenler, yeni unvanlar, koloni olayları. Buraya kimse yazmaz.',
     name: 'Bir isme basınca o oyuncuyu arkadaş ekleyebilir, partine çağırabilir, şikâyet edebilir ya da engelleyebilirsin.',
     manners: 'Birkaç oyuncunun şikâyet ettiği kişi bir süre yazamaz. Bağlantılar gönderilmez, küfürler gizlenir.',
@@ -448,6 +486,9 @@ export const tr: GuideMessages = {
   news: {
     intro: 'Oyundaki son değişiklikler, en yenisi üstte.',
     january: 'Ocak 2027',
+    family: 'Aileler: kalıcı olarak bir arada olan en çok on iki oyuncu. Adı, mührü, seviyesi ve ligde bir yeri var.',
+    corner: 'Her ailenin petekte bir köşesi var. Oynamayanlar orada ötekilerin yanında uyuyor.',
+    goals: 'Her hafta sana üç hedef, bir de bütün ailenin birlikte ulaştığı bir hedef.',
     bond: 'Yan yana oynayan iki oyuncu arasında büyüyen bir bağ. Beş basamağının her biri ikisine de bir şey kazandırıyor.',
     tasksForTwo:
       'İki kişilik altı görev: bayrak yarışı, ağızdan ağıza nektar, ötekine yol gösteren dans, oyala ve vur, salkım ve nöbetli hasat.',
@@ -515,7 +556,7 @@ export const tr: GuideMessages = {
       'Biraz. Dolu bir miras ağacı arıyı yaklaşık dörtte bir güçlendirir ve dolması pek çok ömür sürer. Yeni oyuncular başta korunur, kendinden {n} seviyeden fazla düşük bir oyuncuyu yenen de puan alamaz. Bal Ligi’ndeki yarış her pazartesi herkes için sıfırdan başlar.',
     friend: 'Arkadaşımla nasıl oynarım?',
     friendAnswer:
-      '“Parti ve arkadaşlar” penceresini aç (Y tuşu ya da mola ekranı). Bağlantıyı gönder: bağlantıyla gelen, komşu hücrende doğar ve hemen partine girer. O sırada çayırda olan oyuncular listede görünür, oradan da çağırabilirsin. Aynı taraftan altı kişiye kadar parti kurulur. Üyeler birbirini her yerde görür: ekranda adı, canı ve uzaklığıyla, ayrıca pusulada ve haritada. Yan yana oynayanlara ortak görevler de gelir.',
+      '“Parti ve arkadaşlar” penceresini aç (Y tuşu ya da mola ekranı). Bağlantıyı gönder: bağlantıyla gelen, komşu hücrende doğar ve hemen partine girer. O sırada çayırda olan oyuncular listede görünür, oradan da çağırabilirsin. Aynı taraftan altı kişiye kadar parti kurulur. Üyeler birbirini her yerde görür: ekranda adı, canı ve uzaklığıyla, ayrıca pusulada ve haritada. Yan yana oynayanlara ortak görevler de gelir. Parti akşamla birlikte biter; kalıcı olarak bir arada olmak isterseniz aile kurun.',
     block: 'Nasıl arkadaş eklerim, davetleri nasıl durdururum?',
     blockAnswer:
       'Aynı pencerede, ismin yanındaki artılı kişi simgesine bas. Karşı taraf kabul edince ikiniz de birbirinizi arkadaş listesinde görür, arkadaşın oyuna girince haber alırsın. Seni partiye herkes, yalnız arkadaşların ya da hiç kimse çağırabilir; bunu sen seçersin. Engellediğin oyuncu seni çağıramaz, arkadaşlık da isteyemez; engellendiği ona söylenmez.',
@@ -532,7 +573,7 @@ export const tr: GuideMessages = {
       'Pusuladaki simgeyi izle. Uzaktaysa ışık sütunu, yakındaysa yanıp sönen çiçek ya da göz görürsün. Bir türlü olmuyorsa başka görev iste.',
     privacy: 'Oyunu işletenler neleri görür?',
     privacyAnswer:
-      'Adını, arını ve nerede olduğunu, puanını, defterini, ömürlerinin kartlarını, arkadaşlarını, partini ve başka oyuncularla bağlarını, sohbette yazdıklarını; her girişin için de ne zaman başlayıp bittiğini, internet adresini (IP), ülkeni, dilini, cihazının türünü ve tarayıcın söylüyorsa seni buraya getiren sayfayı ya da uygulamayı. İlk geliş yolun hesabınla birlikte saklanır. Sohbet mesajları diske hiç yazılmaz: sunucu son 200 mesajı en çok on iki saat tutar. Giriş kayıtları 30 gün sonra silinir; yedeklerde yaklaşık bir hafta daha kalabilir. Bu bilgiler oyunu başkaları için bozanları bulmaya yarar. Çocuk profilinin girişleri adres olmadan saklanır ve istatistiklere hiç girmez. Hesap anahtarının ikinci bir kopyası çerezde durur; tarayıcı deposunu boşaltsa da arın böylece yerinde kalır, çerez başka hiçbir işe yaramaz. Puanı olmayan bir hesap {days} gün hiç açılmazsa silinir, ilerlemesi olan hesap kalır. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresten üretilen bir kod da saklanır.',
+      'Adını, arını ve nerede olduğunu, puanını, defterini, ömürlerinin kartlarını, arkadaşlarını, partini, başka oyuncularla bağlarını, aileni ve onun günlüğünü, sohbette yazdıklarını; her girişin için de ne zaman başlayıp bittiğini, internet adresini (IP), ülkeni, dilini, cihazının türünü ve tarayıcın söylüyorsa seni buraya getiren sayfayı ya da uygulamayı. İlk geliş yolun hesabınla birlikte saklanır. Sohbet mesajları diske hiç yazılmaz: sunucu son 200 mesajı en çok on iki saat tutar. Giriş kayıtları 30 gün sonra silinir; yedeklerde yaklaşık bir hafta daha kalabilir. Bu bilgiler oyunu başkaları için bozanları bulmaya yarar. Çocuk profilinin girişleri adres olmadan saklanır ve istatistiklere hiç girmez. Hesap anahtarının ikinci bir kopyası çerezde durur; tarayıcı deposunu boşaltsa da arın böylece yerinde kalır, çerez başka hiçbir işe yaramaz. Puanı olmayan bir hesap {days} gün hiç açılmazsa silinir, ilerlemesi olan hesap kalır. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresten üretilen bir kod da saklanır.',
     browsers: 'Hangi tarayıcılar çalışır?',
     browsersAnswer: 'WebGL 2 destekleyen güncel Chrome, Safari, Firefox ve Edge.',
   },

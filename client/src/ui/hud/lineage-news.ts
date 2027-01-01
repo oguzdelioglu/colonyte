@@ -1,15 +1,15 @@
 // News of the lineage: a new level and what it opens, new entries in the notebook, and the next phase of a life. They wait
 // for a quiet moment and come one after another.
-import { Mode } from '../../../../shared/actions.ts';
 import { type Job, jobForAge, Kind } from '../../../../shared/constants.ts';
 import { type LookPlace, type Opening, openedBetween } from '../../../../shared/lineage.ts';
 import type { SelfState } from '../../../../shared/protocol.ts';
-import { jobName, lessonProgress, type MessageKey, NO_LESSON, t } from '../../i18n/index.ts';
+import { jobName, type MessageKey, t } from '../../i18n/index.ts';
 import type { IconName } from '../dom.ts';
 import { crestIcon } from '../lineage/dress.ts';
 import { lookOfEntry } from '../lineage/entries.ts';
 import { lookName } from '../lineage/names.ts';
 import type { HudContext } from './context.ts';
+import { isInLesson, isQuiet } from './quiet.ts';
 import type { ServerMessages } from './server-messages.ts';
 
 type NewLevel = ServerMessages['kin'];
@@ -84,21 +84,11 @@ export class LineageNews {
   update(self: SelfState, dt: number) {
     this.watchAge(self);
     this.untilEntries -= dt;
-    if (!this.isQuiet(self)) return;
+    if (!isQuiet(this.context, self)) return;
     const next = this.waiting.shift();
     if (next) next();
     else if (this.level) this.tellLevel(this.level);
-    else if (this.entries.length && this.untilEntries <= 0 && !this.isInLesson()) this.tellEntries();
-  }
-
-  private isQuiet({ hp, mode }: SelfState): boolean {
-    const { fest } = this.context;
-    return !fest.hold && !fest.busy && hp > 0 && mode !== Mode.dead && mode !== Mode.cell;
-  }
-
-  /** The lessons need the attention of a new player. */
-  private isInLesson(): boolean {
-    return lessonProgress(this.context.game.guide.duty?.step ?? NO_LESSON) !== null;
+    else if (this.entries.length && this.untilEntries <= 0 && !isInLesson(this.context)) this.tellEntries();
   }
 
   private tellLevel({ lv: level, from, free }: NewLevel) {

@@ -4,7 +4,7 @@ import { HINT_NAMES } from '../../../shared/actions.ts';
 import type { Tier } from '../../../shared/ranking.ts';
 import { ZONE_KEYS } from '../../../shared/world.ts';
 import { load, save } from '../ui/store.ts';
-import { findMessage, formatMessage, formatNumber, formatPercent, formatShortNumber } from './format.ts';
+import { findMessage, formatMessage, formatNumber, formatPercent, formatShortNumber, formatTimeAgo } from './format.ts';
 import { isLanguage, LANGUAGES, type Language, matchLanguage } from './languages.ts';
 import type { Message, MessageKey, Messages, MessageValues } from './types.ts';
 
@@ -69,8 +69,9 @@ export const zoneName = (zone: number) => format(lookup(messages().places, ZONE_
 export const flowerName = (key: string | undefined) => format(lookup(messages().flowers, key) ?? '');
 export const causeOfDeath = (cause: string) => format(lookup(messages().causes, cause) ?? messages().causes.age);
 export const compassDirections = () => messages().compass.directions.map((direction) => format(direction));
-/** Names that a player may take for a bee. */
+/** Names that a player may take for a bee, and for a family. */
 export const readyNames = () => messages().readyNames.map((name) => format(name));
+export const readyFamilyNames = () => messages().familyNames.map((name) => format(name));
 
 /** What the work key does right now. `name` is the bee it would act on. */
 export function workLabel(hint: number, name = ''): string {
@@ -138,6 +139,8 @@ export function distance(centimetres: number): string {
 export const raceTime = (ms: number, decimals = 2) => t('actions.seconds', { n: amount(ms / 1000, decimals) });
 
 export const lowerCase = (text: string) => text.toLocaleLowerCase(languageInfo().locale);
+/** How long ago something was: 5 minutes ago, yesterday, 3 weeks ago. */
+export const timeAgo = (seconds: number) => formatTimeAgo(languageInfo(), seconds);
 /** A moment, for example '31 Dec, 14:05'. */
 export const dateAndTime = (date: Date) =>
   date.toLocaleString(languageInfo().locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });

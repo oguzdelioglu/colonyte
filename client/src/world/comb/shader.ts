@@ -21,6 +21,25 @@ export const MAX_OPEN_CELLS = 3;
 /** Line before the shaders for a comb on which bees hatch: such cells have a hole in the cap and real depth. */
 export const HATCHING = '#define HATCHING\n';
 
+/** What the contact shadows of the bees leave of the light at P, on a surface with the normal N. */
+export const beeShade = (beeCount: number) => `
+uniform vec4 uBlob[${beeCount}];
+
+float beeShade(vec3 P, vec3 N) {
+  float light = 1.;
+  for (int i = 0; i < ${beeCount}; i++) {
+    vec4 B = uBlob[i];
+    if (B.w <= 0.) break;
+    vec3 r = B.xyz - P;
+    float h = dot(r, N);
+    if (h < -.2 || h > 3.) continue;
+    vec3 lat = r - N * h;
+    float k = dot(lat, lat) / (B.w * B.w * (1. + h * .5));
+    light *= 1. - .62 * exp(-k * 1.5) * smoothstep(3., .2, h);
+  }
+  return light;
+}`;
+
 /** blobCount: number of bees that cast a contact shadow. */
 export const combFragment = (blobCount: number) => `
 in vec3 vP, vN;
@@ -28,7 +47,6 @@ in vec4 vL;
 out vec4 o;
 uniform highp usampler2D uComb;
 uniform sampler2D uNoise;
-uniform vec4 uBlob[${blobCount}];
 uniform int uSel;
 uniform vec4 uWant; // content, lowest and highest level, nearest cell; content -1 means nothing is wanted
 uniform float uPulse;
@@ -38,6 +56,7 @@ uniform vec2 uOpen[${MAX_OPEN_CELLS}]; // number of the cell and size of the hol
 ${NOISE}
 ${PBR}
 ${ENV}
+${beeShade(blobCount)}
 const float CW = ${COMB.cell.toFixed(1)},
   RH = ${COMB.row.toFixed(4)},
   WALL = .030;
@@ -383,18 +402,7 @@ void main() {
       al = mix(al, vec3(1., .72, .2), g);
     }
   }
-  // contact shadows of the bees
-  vec3 W = vP;
-  for (int i = 0; i < ${blobCount}; i++) {
-    vec4 B = uBlob[i];
-    if (B.w <= 0.) break;
-    vec3 r = B.xyz - W;
-    float h = dot(r, Ng);
-    if (h < -.2 || h > 3.) continue;
-    vec3 lat = r - Ng * h;
-    float k = dot(lat, lat) / (B.w * B.w * (1. + h * .5));
-    ao *= 1. - .62 * exp(-k * 1.5) * smoothstep(3., .2, h);
-  }
+  ao *= beeShade(vP, Ng);
   // light
   vec3 c = al * envAt(N, 1., 1.) * ao * 1.12;
   vec2 dg = dfg(N, V, ro);

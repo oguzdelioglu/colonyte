@@ -199,7 +199,7 @@
 .festive .toasts {
   transform: translate(-50%, 196px);
 }
-/* The explanation of an enemy or of a stronger bond is longer. */
-html:not(.compact) .festive:has(.f-enemy, .f-bond) .toasts {
+/* The explanation of an enemy or of a stronger bond is longer, and a family has a large seal. */
+html:not(.compact) .festive:has(.f-enemy, .f-bond, .f-family) .toasts {
   transform: translate(-50%, 258px);
 }

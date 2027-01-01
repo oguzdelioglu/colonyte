@@ -66,7 +66,7 @@ const code = sourceFiles(SOURCE_FOLDER).map((path) => ({ path, text: readFileSyn
 test('every text is used', () => {
   /** Looked up by a name that comes from the rules, the server or the gamepad. */
   const byName =
-    /^(tasks|work|jobs|causes|places|flowers|compass|abilities|titles|tiers|deeds|zones|howTo|padPlaces|readyNames)\./;
+    /^(tasks|work|jobs|causes|places|flowers|compass|abilities|titles|tiers|deeds|zones|howTo|padPlaces|readyNames|familyNames)\./;
   const all = code.map((file) => file.text).join('\n');
   const unused = Object.values(sets).flatMap((languages) =>
     [...languages[DEFAULT_LANGUAGE]!.keys()].filter((key) => {

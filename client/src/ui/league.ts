@@ -1,34 +1,44 @@
-// The honey league: podium, details of one player, the other places and the player's own goal. It stands beside the
-// start screen, and in a window where there is no room for it.
-import type { Period, Ranking } from '../../../shared/ranking.ts';
+// The honey league: podium, details of one player, the other places and the player's own goal; and the same for the
+// families. It stands beside the start screen, and in a window where there is no room for it.
+import type { Ranking } from '../../../shared/ranking.ts';
+import type { Session } from '../game/session.ts';
 import { t } from '../i18n/index.ts';
 import { createElement, icon } from './dom.ts';
 import { focusOn } from './focus.ts';
+import { createFamilies, createFamilyPlace, NameReports } from './league/families.ts';
 import { createGoal } from './league/goal.ts';
 import {
+  type BoardName,
+  createBoardTabs,
   createDetails,
   createEmptyNote,
-  createPeriodTabs,
   createPodium,
   createRows,
   PODIUM,
   timeLeft,
 } from './league/parts.ts';
+import { isVisitor } from './people.ts';
 
 export class League {
   readonly root = createElement('section', 'league', { 'aria-label': t('league.title') });
   onTap: () => void = () => {};
+  private readonly session: Session;
+  private readonly reports: NameReports;
   private ranking: Ranking | null = null;
-  private period: Period = 'week';
-  /** Position of the player whose details are shown. */
+  private board: BoardName = 'week';
+  /** Position of the player or the family whose details are shown. */
   private selected = 0;
   private shown = '';
 
-  constructor(ranking: Ranking | null) {
-    this.update(ranking);
+  constructor(session: Session) {
+    this.session = session;
+    this.reports = new NameReports((id) => session.reportFamily(id));
+    this.update();
   }
 
-  update(ranking: Ranking | null) {
+  /** The session has a new ranking. */
+  update() {
+    const { ranking } = this.session;
     // the honey is poured in once, not with every new number
     const isStill = !!this.ranking && !!ranking;
     this.ranking = ranking;
@@ -40,7 +50,7 @@ export class League {
     const { ranking } = this;
     // the time left alone changes nothing that has to be built again more than once a minute
     const left = timeLeft(ranking?.left ?? 0);
-    const content = JSON.stringify([ranking && { ...ranking, left }, this.period, this.selected]);
+    const content = JSON.stringify([ranking && { ...ranking, left }, this.board, this.selected]);
     if (content === this.shown) return;
     this.shown = content;
     const focused = this.root.contains(document.activeElement)
@@ -54,34 +64,41 @@ export class League {
   }
 
   private createHead(): HTMLElement {
-    const { ranking, period } = this;
+    const { ranking, board } = this;
     const players = t('league.players', { n: ranking?.all.players ?? 0 });
-    const note = period === 'week' ? timeLeft(ranking?.left ?? 0) : players;
+    const note = board === 'all' ? players : timeLeft(ranking?.left ?? 0);
     return createElement(
       'header',
       'lg-head',
       {},
       createElement('h2', '', {}, icon('queen'), t('league.title')),
       createElement('p', '', {}, ranking ? note : ' '),
-      createPeriodTabs(period, (next) => this.choose(next, 0)),
+      createBoardTabs(board, (next) => this.choose(next, 0)),
     );
   }
 
-  private choose(period: Period, selected: number) {
-    if (period === this.period && selected === this.selected) return;
+  private choose(board: BoardName, selected: number) {
+    if (board === this.board && selected === this.selected) return;
     this.onTap();
-    const isStill = period === this.period;
-    this.period = period;
+    const isStill = board === this.board;
+    this.board = board;
     this.selected = selected;
     this.draw(isStill);
   }
 
   private createBody(): HTMLElement[] {
-    const { ranking } = this;
-    if (!ranking) return [createPodium([], false, null)];
-    const { top, me } = ranking[this.period];
-    this.selected = Math.min(this.selected, Math.max(0, top.length - 1));
-    const selection = { index: this.selected, choose: (index: number) => this.choose(this.period, index) };
+    const { ranking, board } = this;
+    const shown = ranking?.[board];
+    if (!ranking || !shown) return [createPodium([], false, null)];
+    this.selected = Math.min(this.selected, Math.max(0, shown.top.length - 1));
+    const selection = { index: this.selected, choose: (index: number) => this.choose(board, index) };
+    if ('families' in shown) {
+      // only an account can report a name, and a guest cannot be in a family
+      const reports = this.session.token ? this.reports : null;
+      const own = isVisitor() ? [] : [createFamilyPlace(shown.me)];
+      return [...createFamilies(shown, selection, reports), ...own];
+    }
+    const { top, me } = shown;
     const player = top[this.selected];
     return [
       createPodium(top, true, selection),

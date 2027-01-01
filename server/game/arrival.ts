@@ -23,6 +23,7 @@ import { awayLimit, noteActivity } from './attendance.ts';
 import { type Company, findCompany, introduce, placeBeside } from './beside.ts';
 import { beBorn, beBornAgain } from './birth.ts';
 import { sendHome } from './departure.ts';
+import { forgetGoals } from './goals.ts';
 import type { ClientMessage } from './messages.ts';
 import { placeInNest, placeOnComb } from './placement.ts';
 import { countPlaces, roomForMore } from './places.ts';
@@ -47,6 +48,7 @@ export function join(game: Game, client: Client, message: ClientMessage) {
     return;
   }
   client.lang = message.lang === 'tr' ? 'tr' : 'en';
+  client.isGuest = message.guest === 1;
   const visitor = recognize(game, readToken(message.token));
   const isChild = visitor.profile ? !!visitor.profile.meta.child : message.child === 1;
   const kind = message.kind === 1 && !isChild ? Kind.hornet : Kind.bee;
@@ -82,6 +84,7 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   if (company && !isBack) introduce(entity, company.host);
   game.friends.welcome(entity);
   game.parties.welcome(entity, company);
+  game.families.welcome(entity);
   game.chat.welcome(client, entity, isBack);
 }
 
@@ -240,13 +243,22 @@ function returnToPlace(game: Game, entity: Entity, at: Profile['meta']['at']): b
     Object.assign(body, at.body);
     if (body.mode === Mode.dance) body.mode = Mode.walk;
     else if (body.mode !== Mode.walk) Object.assign(body, { mode: Mode.fly, nx: 0, ny: 1, nz: 0, air: 1 });
-  } else if (entity.isBee) placeOnComb(game, entity, game.rng.pick(RETURN_SIDES));
-  else placeInNest(game, entity);
+  } else if (entity.isHornet) placeInNest(game, entity);
+  else if (!placeInBed(game, entity)) placeOnComb(game, entity, game.rng.pick(RETURN_SIDES));
   if (depthAtHome(game, entity) > 0.5) {
     entity.energy = Math.max(entity.energy, HOME_ENERGY);
     entity.heat = Math.max(entity.heat, HOME_HEAT);
   }
   return isBackSoon;
+}
+
+/** A bee of a family wakes up in the corner of its family. Returns whether there is one. */
+function placeInBed(game: Game, entity: Entity): boolean {
+  const bed = game.families.bedOf(entity.owner!.id);
+  if (!bed) return false;
+  game.stand(entity, game.world.cell(bed.cell));
+  Object.assign(entity.body, { hy: bed.up, hz: bed.ahead });
+  return true;
 }
 
 function beginLife(game: Game, entity: Entity, profile: Profile, company: Company | null) {
@@ -265,9 +277,11 @@ function beginLife(game: Game, entity: Entity, profile: Profile, company: Compan
 // ---- first messages ----
 
 function sendWelcome(game: Game, client: Client, entity: Entity, token: string, { meta }: Profile) {
-  // the page starts without a party and without friends
+  // the page starts without a party, friends, a family and goals
   game.parties.forget(client);
   game.friends.forget(client);
+  game.families.forget(client);
+  forgetGoals(client);
   client.raw({
     t: 'welcome',
     id: entity.id,

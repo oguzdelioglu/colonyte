@@ -145,6 +145,29 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
+/* In the pause they fill two rows, the longer one above. There are six to nine of them: a touch screen has buttons for
+   chat and league, a child has neither, and not everybody can have a family. */
+:is(.touch, .child) .pause .pz-tiles:has(> :nth-child(7 of :not(.off-touch))) {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+:is(.touch, .child) .pause .pz-tiles:has(> :nth-child(7 of :not(.off-touch))) > * {
+  grid-column: span 4;
+}
+:is(.touch, .child) .pause .pz-tiles:has(> :nth-child(7 of :not(.off-touch))) > :nth-child(-n + 4 of :not(.off-touch)) {
+  grid-column: span 3;
+}
+html:not(.touch) .pause .pz-tiles:has(> :nth-child(8)) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+html:not(.touch) .pause .pz-tiles:has(> :nth-child(9)) {
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+}
+html:not(.touch) .pause .pz-tiles:has(> :nth-child(9)) > * {
+  grid-column: span 5;
+}
+html:not(.touch) .pause .pz-tiles:has(> :nth-child(9)) > :nth-child(-n + 5) {
+  grid-column: span 4;
+}
 .pz-tile {
   display: grid;
   justify-items: center;

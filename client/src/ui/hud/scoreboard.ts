@@ -1,24 +1,28 @@
-// The panel behind Tab: the honey league with the own place, and the figures of the colony. On small screens it covers
-// the picture and scrolls as a whole. With a captured mouse the wheel moves the list, with a gamepad the right stick,
-// and keys switch the period.
+// The panel behind Tab: the honey league with the own place or the own family, and the figures of the colony. On small
+// screens it covers the picture and scrolls as a whole. With a captured mouse the wheel moves the list, with a gamepad
+// the right stick, and keys switch the board.
 import { Kind } from '../../../../shared/constants.ts';
-import type { Period } from '../../../../shared/ranking.ts';
+import type { Board, Period } from '../../../../shared/ranking.ts';
 import { onDevice } from '../../game/device.ts';
 import type { RankTracker } from '../../game/rank-tracker.ts';
 import { t } from '../../i18n/index.ts';
 import { createElement, icon, keycap, rich, setMarkup, setVisible, usesCompact, usesTouch } from '../dom.ts';
+import { createFamilies, createOwnFamily, NameReports } from '../league/families.ts';
 import { createOwnRank } from '../league/own-rank.ts';
 import {
+  BOARDS,
+  type BoardName,
+  createBoardTabs,
   createDetails,
   createEmptyNote,
   createNeighbours,
-  createPeriodTabs,
   createPodium,
   createRows,
-  PERIODS,
   PODIUM,
+  type Selection,
   timeLeft,
 } from '../league/parts.ts';
+import { isVisitor } from '../people.ts';
 import { createColonyFacts } from './colony-facts.ts';
 import type { HudContext } from './context.ts';
 
@@ -39,13 +43,14 @@ export class Scoreboard {
   private readonly league = createElement('section', 'bd-league league');
   private readonly own = createElement('div', 'bd-own');
   private readonly colony = createElement('div', 'bd-colony');
-  private period: Period = 'week';
+  private readonly reports: NameReports;
+  private board: BoardName = 'week';
   private selected = NOBODY;
   /** The short list has been opened: all places are shown. */
   private isListComplete = false;
   /** The list has just appeared and still has to move to the own row. */
   private mustFindOwnRow = false;
-  /** When the panel was opened or the period was changed. */
+  /** When the panel was opened or the board was changed. */
   private pouredAt = 0;
   /** What the parts show at the moment, to build them again only after a change. */
   private shown = { head: '', league: '', own: '', colony: '' };
@@ -54,6 +59,7 @@ export class Scoreboard {
     this.context = context;
     this.tracker = tracker;
     this.onTap = onTap;
+    this.reports = new NameReports((id) => context.session.reportFamily(id));
     this.root.append(this.head, this.own, this.league, this.colony);
     setVisible(this.root, false);
     onDevice(() => this.update());
@@ -89,24 +95,29 @@ export class Scoreboard {
     this.update();
   }
 
-  /** 0: this week, 1: all time. */
-  choosePeriod(index: number) {
-    const period = PERIODS[index];
-    if (!period || period === this.period) return;
+  /** 0: this week, 1: all time, 2: the families. */
+  chooseBoard(index: number) {
+    const board = BOARDS[index];
+    if (!board || board === this.board) return;
     this.onTap();
-    this.period = period;
+    this.board = board;
     this.pourAgain();
     this.update();
+  }
+
+  stepBoard(step: number) {
+    this.chooseBoard(BOARDS.indexOf(this.board) + step);
   }
 
   /** Runs whenever the ranking, the colony or the task may have changed. */
   update() {
     if (!this.isOpen) return;
-    this.updatePart('head', [timeLeft(this.context.session.ranking?.left ?? 0), this.period, usesTouch()], () =>
+    this.updatePart('head', [timeLeft(this.context.session.ranking?.left ?? 0), this.board, usesTouch()], () =>
       this.head.replaceChildren(...this.createHead()),
     );
     this.updateLeague();
-    this.updateOwnRank();
+    if (this.board === 'families') this.updateOwnFamily();
+    else this.updateOwnRank(this.board);
     const { colony } = this.context.session;
     this.updatePart('colony', colony, () => {
       if (colony) this.colony.replaceChildren(createColonyFacts(colony, this.context.game.net.now()));
@@ -124,7 +135,7 @@ export class Scoreboard {
   private createHead(): HTMLElement[] {
     const { ranking } = this.context.session;
     const players = t('league.players', { n: ranking?.all.players ?? 0 });
-    const note = this.period === 'week' ? timeLeft(ranking?.left ?? 0) : players;
+    const note = this.board === 'all' ? players : timeLeft(ranking?.left ?? 0);
     const close = createElement('button', 'bd-close', {
       type: 'button',
       tabindex: -1,
@@ -138,22 +149,21 @@ export class Scoreboard {
     else setMarkup(close, `${keycap('closeBoard')} ${t('league.close')}`);
     const cap = (index: number) => {
       const holder = createElement('span', 'bd-cap off-touch');
-      holder.innerHTML = keycap(index ? 'period2' : 'period1');
+      holder.innerHTML = keycap(`board${index + 1}`);
       return holder;
     };
     return [
       createElement('h2', '', {}, icon('queen'), t('league.title')),
       createElement('p', '', {}, ranking ? note : ' '),
-      createPeriodTabs(this.period, (period) => this.choosePeriod(PERIODS.indexOf(period)), cap),
+      createBoardTabs(this.board, (board) => this.chooseBoard(BOARDS.indexOf(board)), cap),
       close,
     ];
   }
 
   private updateLeague() {
-    const { ranking } = this.context.session;
-    const board = ranking?.[this.period];
+    const board = this.context.session.ranking?.[this.board];
     const device = [usesTouch(), usesCompact()];
-    const state = [board && { ...board, me: null }, this.period, this.selected, this.isListComplete, device];
+    const state = [board && { ...board, me: null }, this.board, this.selected, this.isListComplete, device];
     this.updatePart('league', state, () => {
       if (!board) {
         this.league.replaceChildren(createPodium([], false, null));
@@ -167,18 +177,26 @@ export class Scoreboard {
       const isShort = usesCompact() && !this.isListComplete && board.top.length > SHORT_LIST;
       const scrolled = this.rows?.scrollTop ?? 0;
       const selection = usesTouch() ? { index: this.selected, choose } : null;
-      const { top, near } = board;
-      const player = top[this.selected];
+      const limit = isShort ? SHORT_LIST : undefined;
       this.league.replaceChildren(
-        createPodium(top, true, selection),
-        ...(top.length ? [] : [createEmptyNote()]),
-        ...(player ? [createDetails(player)] : []),
-        ...(top.length > PODIUM ? [createRows(top, selection, isShort ? SHORT_LIST : undefined)] : []),
-        ...(isShort ? [this.createMoreButton(top.length)] : []),
-        ...(near?.length ? [createNeighbours(near)] : []),
+        ...('families' in board
+          ? createFamilies(board, selection, this.reports, limit)
+          : this.createPlayers(board, selection, limit)),
+        ...(isShort ? [this.createMoreButton(board.top.length)] : []),
+        ...('near' in board && board.near?.length ? [createNeighbours(board.near)] : []),
       );
       this.placeList(scrolled);
     });
+  }
+
+  private createPlayers({ top }: Board, selection: Selection | null, limit?: number): HTMLElement[] {
+    const player = top[this.selected];
+    return [
+      createPodium(top, true, selection),
+      ...(top.length ? [] : [createEmptyNote()]),
+      ...(player ? [createDetails(player)] : []),
+      ...(top.length > PODIUM ? [createRows(top, selection, limit)] : []),
+    ];
   }
 
   private get rows() {
@@ -230,15 +248,27 @@ export class Scoreboard {
     return true;
   }
 
-  private updateOwnRank() {
+  private updateOwnFamily() {
     const { session, game } = this.context;
     const { ranking } = session;
-    const me = ranking?.[this.period].me ?? null;
+    const { now } = game.family;
+    const me = ranking?.families?.me ?? null;
+    // a guest cannot be in a family
+    const isShown = !!ranking && !isVisitor();
+    this.updatePart('own', ['family', now, me, isShown], () => {
+      this.own.replaceChildren(...(isShown ? [createOwnFamily(now, me)] : []));
+    });
+  }
+
+  private updateOwnRank(period: Period) {
+    const { session, game } = this.context;
+    const { ranking } = session;
+    const me = ranking?.[period].me ?? null;
     const state = {
       name: session.name,
       me,
       total: ranking?.all.me?.points ?? 0,
-      gains: this.tracker.gains(this.period, me),
+      gains: this.tracker.gains(period, me),
       duty: game.guide.duty && { job: game.guide.duty.job, risk: game.guide.duty.risk },
       isHornet: session.kind === Kind.hornet,
     };

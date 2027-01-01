@@ -17,6 +17,7 @@ import type { HudContext } from './context.ts';
 import type { DamageFeedback } from './damage.ts';
 import type { EvadeWarning } from './evade-warning.ts';
 import type { EventStrip } from './event-strip.ts';
+import type { FamilyHerald } from './family-news.ts';
 import type { Gauges } from './gauges.ts';
 import type { HaulChip } from './haul-chip.ts';
 import type { LineageNews } from './lineage-news.ts';
@@ -32,6 +33,7 @@ export interface HudParts {
   damage: DamageFeedback;
   evadeWarning: EvadeWarning;
   eventStrip: EventStrip;
+  familyHerald: FamilyHerald;
   foeMarks: FoeMarks;
   gauges: Gauges;
   haulChip: HaulChip;
@@ -72,6 +74,7 @@ export function listenToServer(context: HudContext, parts: HudParts) {
   listenToOtherBees(listen, context);
   listenToParty(listen, context);
   listenToTogether(listen, context);
+  listenToFamily(listen, context, parts);
   listenToDances(listen, context);
   listen('keepsafe', ({ h }) => {
     context.toasts.show(t('account.offerInGame', { n: h }), 'key', { tone: 'good', seconds: 14, key: 'keepsafe' });
@@ -253,6 +256,9 @@ function listenToFight(listen: Listen, context: HudContext, parts: HudParts) {
   });
   listen('unfair', (message) => {
     context.toasts.show(t('notices.unfair', { name: nameOf(message) }), 'guard', { seconds: 6, key: 'unfair' });
+  });
+  listen('relative', (message) => {
+    context.toasts.show(t('notices.relative', { name: nameOf(message) }), 'seal', { seconds: 6, key: 'unfair' });
   });
   listen('grapple', () => context.cue('clasp'));
   listen('shaken', () => context.cue('dodge'));
@@ -462,6 +468,14 @@ function listenToTogether(listen: Listen, { fest, session, toasts, cue }: HudCon
     toasts.show(t('bond.calls', { name: by }), 'come', { tone: 'good', seconds: 7, key: 'call' });
     cue('offer');
   });
+}
+
+function listenToFamily(listen: Listen, { cue }: HudContext, { familyHerald }: HudParts) {
+  listen('familyask', () => cue('offer'));
+  listen('familynews', (news) => familyHerald.addNews(news));
+  listen('familylevel', (level) => familyHerald.addLevel(level));
+  listen('familyaway', (away) => familyHerald.addAway(away));
+  listen('goal', (goal) => familyHerald.addGoal(goal));
 }
 
 function listenToDances(listen: Listen, context: HudContext) {
