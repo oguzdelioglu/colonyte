@@ -1,7 +1,7 @@
 // How two bees fight: they circle each other, always trying to get behind the opponent, dart in to sting or to clasp it,
 // and back off before the answer comes. Used by bees that defend the hive and by robbers.
 import { Mode } from '../../shared/actions.ts';
-import { Button } from '../../shared/constants.ts';
+import { Button, Kind } from '../../shared/constants.ts';
 import { Surface } from '../../shared/world.ts';
 import { canGrapple } from '../combat/grapple.ts';
 import type { Entity } from '../entity.ts';
@@ -25,6 +25,8 @@ const ENGAGE_DISTANCE = 13;
 const CLASP_CHANCE = 0.4;
 /** Distance within which two bees on the comb walk towards each other instead of taking off (cm). */
 const WALKING_DISTANCE = 16;
+/** How much further away from its middle a mouse is stung (cm). */
+const SIZE_OF_MOUSE = 1.4;
 
 /** Bots that are fighting this one right now. */
 export function countDuelists(game: Game, opponent: Entity): number {
@@ -157,22 +159,24 @@ export class Duel {
   }
 
   /** On the comb they run at each other. */
-  private fightOnComb({ body: target }: Entity) {
+  private fightOnComb({ body: target, kind }: Entity) {
     const { brain } = this;
     const { body, input, attackCooldown } = brain.entity;
+    const size = kind === Kind.mouse ? SIZE_OF_MOUSE : 0;
     const x = target.x - body.x;
     const y = target.y - body.y;
     const z = target.z - body.z;
     const distance = Math.hypot(x, y, z) || 1;
-    const pace = distance > 1.8 ? 1 : 0.2;
+    const pace = distance > 1.8 + size ? 1 : 0.2;
     input.wx = (x / distance) * pace;
     input.wy = (y / distance) * pace;
     input.wz = (z / distance) * pace;
-    input.btn = distance < STRIKE_DISTANCE && attackCooldown <= 0 && brain.thoughts % 2 ? Button.attack : 0;
+    input.btn = distance < STRIKE_DISTANCE + size && attackCooldown <= 0 && brain.thoughts % 2 ? Button.attack : 0;
   }
 }
 
-function isOnSameComb({ body: a }: Entity, { body: b }: Entity): boolean {
+/** Both walk on the same side of the same comb, not far from each other. */
+export function isOnSameComb({ body: a }: Entity, { body: b }: Entity): boolean {
   if (a.tag !== Surface.comb || b.tag !== Surface.comb || b.mode !== Mode.walk || a.ref !== b.ref) return false;
   if (a.nx * b.nx <= 0) return false;
   return (a.y - b.y) ** 2 + (a.z - b.z) ** 2 < WALKING_DISTANCE * WALKING_DISTANCE;

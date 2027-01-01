@@ -183,10 +183,11 @@ export class Guide {
     );
   }
 
-  private markEvent({ at, zone, s, k }: MeadowEvent) {
+  private markEvent({ at, zone, s, k, id }: MeadowEvent) {
     const [x, y, z] = at;
     const mark = this.addMark('event', 'event', x, zone === HIVE_ZONE ? y : y + 14, z, '', s);
     mark.icon = k;
+    if (id) mark.id = id;
   }
 
   private listenToBees() {

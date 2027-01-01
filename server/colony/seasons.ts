@@ -2,7 +2,7 @@
 import { lerp } from '../../shared/rng.ts';
 
 /** Points of a curve: [season, value]. */
-type SeasonCurve = [number, number][];
+export type SeasonCurve = [number, number][];
 
 /** Wealth of flowers. */
 export const BLOOM: SeasonCurve = [
@@ -17,27 +17,40 @@ export const BLOOM: SeasonCurve = [
   [4, 0.3],
 ];
 
-/** Pace at which the queen lays eggs. */
+/** Pace at which the queen lays eggs: most of all in spring, when the colony grows. */
 export const EGG_LAYING: SeasonCurve = [
-  [0, 0.35],
-  [0.4, 1],
-  [1.3, 1],
-  [1.9, 0.6],
-  [2.4, 0.2],
+  [0, 0.6],
+  [0.25, 1.3],
+  [0.9, 1.45],
+  [1.4, 1.05],
+  [1.9, 0.65],
+  [2.4, 0.25],
   [2.75, 0],
-  [3.7, 0],
-  [4, 0.35],
+  [3.3, 0],
+  [3.7, 0.25],
+  [4, 0.6],
+];
+
+/** Edge of the brood nest (see nestZone): it grows in spring and draws together before the winter. */
+export const BROOD_NEST: SeasonCurve = [
+  [0, 0.9],
+  [0.35, 1.15],
+  [1.2, 1.15],
+  [2, 0.92],
+  [2.7, 0.7],
+  [3.6, 0.7],
+  [4, 0.9],
 ];
 
 /** Share of the population that dies per second: 1 / lifetime (s). Winter bees live longest. */
 export const MORTALITY: SeasonCurve = [
-  [0, 1 / 3600],
-  [0.6, 1 / 2700],
-  [1.8, 1 / 2700],
-  [2.4, 1 / 6000],
-  [3, 1 / 13000],
-  [3.8, 1 / 9000],
-  [4, 1 / 3600],
+  [0, 1 / 5000],
+  [0.6, 1 / 3000],
+  [1.8, 1 / 2600],
+  [2.4, 1 / 3600],
+  [3, 1 / 8000],
+  [3.8, 1 / 8000],
+  [4, 1 / 5000],
 ];
 
 export function valueInSeason(curve: SeasonCurve, season: number): number {

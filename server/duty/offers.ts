@@ -1,11 +1,11 @@
 // After finished work the player may choose: the duty that was given, or one of two others with a different danger.
 // Whoever does not choose simply continues with the given one.
-import { JOBS, type Job } from '../../shared/constants.ts';
+import { JOBS } from '../../shared/constants.ts';
 import { REWARDS } from '../../shared/rules.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { makeDuty, remember, send } from './assign.ts';
-import { DEADLY_TASKS, HORNET_TASKS, JOB_TASKS } from './catalog.ts';
+import { DEADLY_TASKS, HORNET_TASKS, JOB_TASKS, type JobTask } from './catalog.ts';
 import { possible } from './conditions.ts';
 import { PLAIN } from './lessons.ts';
 import { type Duty, isInterruption } from './types.ts';
@@ -20,13 +20,10 @@ const DRAWS_PER_RISK = 14;
 /** In the last round any danger will do. */
 const ANY_RISK = 0;
 
-type OfferedTask = readonly [name: string, goal: number, job: Job | ''];
-
-const BEE_OFFERS: readonly OfferedTask[] = [
-  ...JOBS.flatMap((job) => JOB_TASKS[job].map(([name, goal]): OfferedTask => [name, goal, job])),
-  ...DEADLY_TASKS.map(([name, goal]): OfferedTask => [name, goal, 'guard']),
+const BEE_OFFERS: readonly JobTask[] = [
+  ...JOBS.flatMap((job) => JOB_TASKS[job].map(([name, goal]): JobTask => [name, goal, job])),
+  ...DEADLY_TASKS.map(([name, goal]): JobTask => [name, goal, 'guard']),
 ];
-const HORNET_OFFERS: readonly OfferedTask[] = HORNET_TASKS.map(([name, goal]): OfferedTask => [name, goal, '']);
 
 const riskLevel = (duty: Duty) => duty.risk ?? 1;
 
@@ -52,7 +49,7 @@ function isReplaceable(duty: Duty): boolean {
 /** Tries to find one duty for each other level of danger and fills up with any. */
 function drawChoices(game: Game, entity: Entity, current: Duty): Duty[] {
   const choices = [current];
-  const tasks = entity.isHornet ? HORNET_OFFERS : BEE_OFFERS;
+  const tasks = entity.isHornet ? HORNET_TASKS : BEE_OFFERS;
   const isUnsuitable = (name: string) =>
     choices.some((choice) => choice.k === name) ||
     entity.recentDuties.slice(0, 2).includes(name) ||

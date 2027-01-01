@@ -5,7 +5,7 @@ import { drawMesh, gl, type Mesh, Program, type UniVal } from '../engine/gl.ts';
 import type { Camera } from '../engine/pipeline.ts';
 import type { Quality } from '../engine/quality.ts';
 import { meshDetail } from './props/detail.ts';
-import { addBranches, addTrees, addWebStalks } from './props/forest.ts';
+import { addBranches, addHollows, addTrees, addWebStalks } from './props/forest.ts';
 import { buildEntrance, buildRoom, buildTrunk } from './props/hive-tree.ts';
 import { buildHornetLog } from './props/hornet-log.ts';
 import { SolidBuilder } from './props/mesh-builder.ts';
@@ -42,6 +42,10 @@ export class Props {
   chunks: Chunk[] = [];
   /** the chunks to draw in this frame */
   private vis: Chunk[] = [];
+  /** how much snow lies in the entrance of the hive, 0..1 */
+  drift = 0;
+  /** nest of the hornets: 0..1, how far the cells reach, and the share of them that is in use */
+  readonly brood = [0.5, 0];
   /** the entrance of the hive */
   private readonly gatePosition: number[];
   /** middle of the hornet log and half its length */
@@ -67,6 +71,7 @@ export class Props {
     this.addChunk(buildEntrance(world, detail), true);
     this.addChunk(buildHornetLog(world, detail), false);
     addTrees(world, detail, builderAt);
+    addHollows(world, detail, builderAt);
     this.addChunk(addBranches(world, detail, builderAt), false);
     addWebStalks(world, builderAt);
     addObjects(world, detail, builderAt);
@@ -102,6 +107,8 @@ export class Props {
     this.program.set({
       ...u,
       uGate: this.gatePosition,
+      uDrift: this.drift,
+      uBrood: this.brood,
       uNest: this.nestPosition,
       uBlob: this.blobValues,
       uNestAx: NEST_AXIS,

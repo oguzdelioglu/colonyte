@@ -31,6 +31,11 @@ const LANDMARKS: Record<number, Landmark> = {
 const ANIMAL_RADIUS: Record<string, number> = { moth: 5, ant: 16, dragonfly: 40 };
 const DEFAULT_ANIMAL_RADIUS = 26;
 const DODGE_RADIUS = 34;
+/** How far from the hive the bees fly to relieve themselves, and the radius of that place, in cm. */
+const AIRING_DISTANCE = 190;
+const AIRING_RADIUS = 46;
+/** Radius around a numb bee on the comb. */
+const NUMB_RADIUS = 3;
 
 export function placeOfZone({ world }: Game, zone: number): At {
   switch (zone) {
@@ -54,6 +59,11 @@ const around = ({ body }: Entity, radius: number): At => [body.x, body.y, body.z
 function nearestAnimal({ wild }: Game, kind: number | number[], entity: Entity, radius: number): At | undefined {
   const animal = wild.nearest(kind, entity);
   return animal ? around(animal, radius) : undefined;
+}
+
+function nearestNumb({ winter }: Game, entity: Entity): At | undefined {
+  const [nearest] = winter.numb().sort((a, b) => a.distanceSquaredTo(entity.body) - b.distanceSquaredTo(entity.body));
+  return nearest && around(nearest, NUMB_RADIUS);
 }
 
 function nearestDew({ world }: Game, entity: Entity): At {
@@ -89,6 +99,13 @@ export function aim(game: Game, duty: Duty, entity: Entity) {
     case 'trip':
       // the way out, then the way home
       duty.at = duty.n >= 2 ? [...world.gate(30), 26] : placeOfZone(game, duty.zone!);
+      return;
+    case 'airing':
+      // out into the open, then home
+      duty.at = duty.n >= 1 ? [...world.gate(30), 26] : [...world.gate(AIRING_DISTANCE), AIRING_RADIUS];
+      return;
+    case 'thaw':
+      duty.at = nearestNumb(game, entity);
       return;
     case 'dew':
       duty.at = nearestDew(game, entity);

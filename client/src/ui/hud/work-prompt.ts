@@ -51,7 +51,7 @@ const isClimbingOut = ({ mode, workProgress }: SelfState) => mode === Mode.cell 
 function isWork(self: SelfState): boolean {
   const { hint, mode } = self;
   if (isClimbingOut(self)) return false;
-  if (hint <= Hint.land || hint === Hint.inspect || hint === Hint.dance) return false;
+  if (hint <= Hint.land || hint === Hint.dance) return false;
   return mode !== Mode.dance && mode !== Mode.cling;
 }
 

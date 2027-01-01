@@ -147,7 +147,7 @@ export const FLOWERS: FlowerSpec[] = [
     nectar: 0.8,
     pollen: 1.5,
     refill: 120,
-    bloom: [3.72, 0.55],
+    bloom: [3.22, 0.55],
     color: [0.3, 0.13, 0.6],
     pollenColor: [0.9, 0.3, 0.01],
     sway: 0.4,

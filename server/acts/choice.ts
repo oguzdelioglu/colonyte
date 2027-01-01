@@ -48,8 +48,12 @@ function offerBeeWork(game: Game, bee: Entity, previous: Choice) {
     offerCombWork(game, bee);
     return;
   }
-  if (canPutDownResin(game, bee)) {
+  if (bee.resin > RESIN_TRACE && isAtMouth(game, bee)) {
     setHint(bee, Hint.propolis, 0);
+    return;
+  }
+  if (!bee.bot && game.winter.isSnowedIn && isAtMouth(game, bee)) {
+    setHint(bee, Hint.snow, 0);
     return;
   }
   const isThirsty = bee.water + bee.nectar < FULL_CROP || (!bee.bot && bee.energy < REST);
@@ -70,10 +74,9 @@ function offerFlower({ world, flora }: Game, bee: Entity) {
   else if (hasPollen && bee.pollen < 1 && bee.resin <= RESIN_TRACE) setHint(bee, Hint.pollen, flower);
 }
 
-/** Resin becomes propolis at the entrance of the hive. */
-function canPutDownResin({ world }: Game, bee: Entity): boolean {
-  if (bee.resin <= RESIN_TRACE) return false;
-  const { x, y, z } = bee.body;
+/** At the entrance of the hive, where resin becomes propolis and where the snow lies. */
+function isAtMouth({ world }: Game, { body }: Entity): boolean {
+  const { x, y, z } = body;
   const distanceToMouth = Math.hypot(x - HIVE.x, y - world.hiveY - HIVE.mouthY);
   return distanceToMouth < 13 && z > HIVE.z + 26 && z < HIVE.z + 90;
 }

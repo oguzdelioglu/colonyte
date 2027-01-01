@@ -101,13 +101,37 @@ export const tasks = {
       title: 'Warm the cluster',
       text: 'Hold {warm} near the middle of the comb and shiver to keep the colony warm.',
     },
+    repair: {
+      title: 'Mend the comb',
+      text: 'Close broken cells with fresh wax.',
+    },
+    royal: {
+      title: 'Raise a queen',
+      text: 'Feed the young queens in their cells with royal jelly.',
+    },
+    uncap: {
+      title: 'Open the stores',
+      text: 'Open sealed honey for the bees that heat the hive.',
+    },
+    snow: {
+      title: 'Clear the snow',
+      text: 'Snow blocks the entrance and lets the damp in. Push it out.',
+    },
+    thaw: {
+      title: 'Numb with cold',
+      text: 'Bees have strayed from the cluster. Warm them up again.',
+    },
+    airing: {
+      title: 'Cleansing flight',
+      text: 'In winter bees wait for a mild hour to leave the hive. Fly a round and be quick.',
+    },
     groom: {
       title: 'Groom your sisters',
       text: 'Clean two different bees. Grooming heals them.',
     },
     give: {
       title: 'Share your nectar',
-      text: 'Pass the nectar in your crop to bees in the hive.',
+      text: 'Pass nectar or honey to bees in the hive, from mouth to mouth.',
     },
     patrol: {
       title: 'Patrol the tree',
@@ -207,7 +231,7 @@ export const tasks = {
     },
     nestfood: {
       title: 'Feed the nest',
-      text: 'Bring prey to the paper nest and hold {use}.',
+      text: 'Bring prey to the paper nest and hold {use}. It makes the nest grow.',
     },
     emerge: {
       title: 'Reborn',
@@ -279,6 +303,25 @@ export const tasks = {
       title: 'Storm front',
       text: 'A storm is closing in from all sides. Be in the hive when it arrives. Until then loads earn a double bonus.',
     },
+    exodus: {
+      title: 'The swarm moves out',
+      text: 'The old queen moves to a hollow tree with half of the bees. Fly beside her and keep the hornets off.',
+    },
+    frost: {
+      title: 'Night of frost',
+      text: 'The cluster is getting cold. Hold {warm} on the comb, best side by side, and warm the numb bees.',
+    },
+    mouse: {
+      title: 'A mouse in the hive',
+      text: 'It eats honey and breaks the comb. Sting it from behind, and get out of its reach when it rears up.',
+    },
+  },
+  /** The same events as the players on the side of the hornets see them. */
+  hornetEvents: {
+    exodus: {
+      title: 'A swarm in the air',
+      text: 'A queen is on her way with her bees. Bite her before she reaches the hollow tree.',
+    },
   },
 };
 
@@ -299,6 +342,13 @@ export const steps = {
   needJelly: 'You are out of royal jelly. First eat pollen from the blinking cell',
   queen: 'Walk to the queen and hold {use}',
   nurse: 'Walk to the glowing nurse and hold {use}',
+  repair: 'Walk to the blinking broken cell and hold {use}',
+  royal: 'Walk to the blinking queen cell and hold {use}',
+  uncap: 'Walk to the blinking sealed honey and hold {use}',
+  draw: 'Take honey from the blinking cell: hold {use}',
+  snow: 'Land in the snow at the entrance and hold {use}',
+  thaw: 'Walk to the glowing numb bee and hold {use}',
+  airing: 'Fly to the beam of light',
   groom: 'Walk to the glowing bee and hold {use}',
   give: 'Walk to the glowing bee and share with {use}',
   guard: 'Land at the entrance and hold {guard}',
@@ -391,6 +441,12 @@ export const work = {
   dew: 'Lick pine honeydew',
   take: 'Pick up the waste',
   loot: 'Steal honey',
+  repair: 'Mend the cell',
+  royal: 'Feed the young queen',
+  uncap: 'Open the honey',
+  snow: 'Clear the snow',
+  thaw: 'Warm {name}',
+  draw: 'Take honey',
   someone: 'this bee',
   aBee: 'A bee',
 };

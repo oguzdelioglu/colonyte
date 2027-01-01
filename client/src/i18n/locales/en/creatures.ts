@@ -14,6 +14,7 @@ export const creatures = {
   moth: 'Wax moth',
   ant: 'Ant',
   grub: 'Caterpillar',
+  mouse: 'Mouse',
   robber: 'Robber bee',
   raidingAnt: 'Raiding ant',
   spiderWeb: 'Spider web',

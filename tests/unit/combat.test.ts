@@ -148,7 +148,7 @@ test('wrestling: whoever does nothing loses but survives, and the dash key tears
 });
 
 test('robbers: an unguarded hive loses honey, and the robber flies off with it', () => {
-  const game = createGame({ bees: 2 });
+  const game = createGame({ bees: 0 });
   const robber = game.robbers.send();
   let stolen = 0;
   game.events.stolen = (levels: number) => {

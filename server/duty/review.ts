@@ -34,7 +34,8 @@ export function review(game: Game, entity: Entity) {
   if (duty.k === 'follow' && entity.inside > 0.5) askForDance(game, entity);
   if (duty.k === 'ask' && entity.inside > 0.5) callNurse(game, entity);
   if (duty.k === 'race') runRaceClock(game, entity, duty);
-  if (isAboutAnimal(duty)) followAnimal(game, entity, duty);
+  if (duty.k === 'thaw' && entity.inside > 0.5) game.winter.provideNumb(entity);
+  if (isAboutAnimal(duty) || duty.k === 'thaw') followTarget(game, entity, duty);
   replaceIfImpossible(game, entity, duty);
 }
 
@@ -76,12 +77,13 @@ function runRaceClock(game: Game, entity: Entity, duty: Duty) {
   send(game, entity);
 }
 
-function followAnimal(game: Game, entity: Entity, duty: Duty) {
+/** Keeps the place of an animal, or of a bee that needs warmth, up to date. */
+function followTarget(game: Game, entity: Entity, duty: Duty) {
   const before = duty.at;
   aim(game, duty, entity);
   const after = duty.at;
   if (!before && !after) return;
-  const tolerance = duty.k === 'moth' ? MOTH_MOVED : ANIMAL_MOVED;
+  const tolerance = duty.k === 'moth' || duty.k === 'thaw' ? MOTH_MOVED : ANIMAL_MOVED;
   const hasMoved =
     !before || !after || Math.hypot(before[0] - after[0], before[1] - after[1], before[2] - after[2]) > tolerance;
   if (hasMoved) send(game, entity);

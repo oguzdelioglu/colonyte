@@ -108,6 +108,11 @@ export class CombCells {
     return bestScore <= -1e8 ? -1 : best;
   }
 
+  /** All cells of a type, for types with few cells. */
+  cellsOf(type: number): number[] {
+    return [...this.lists[type]!.subarray(0, this.count[type])];
+  }
+
   /** Whether a cell can be built here: an empty place next to a finished cell or at the top. */
   frontier(i: number) {
     if (this.type(i) !== Cell.none) return false;

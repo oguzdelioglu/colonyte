@@ -61,7 +61,8 @@ export const Hint = {
   give: 13,
   ask: 14,
   rescue: 15,
-  inspect: 16,
+  /** Mending a worn cell. */
+  repair: 16,
   propolis: 17,
   dance: 18,
   feedQueen: 19,
@@ -71,7 +72,8 @@ export const Hint = {
   secretion: 23,
   cool: 24,
   eatPollen: 25,
-  cap: 26,
+  /** Royal jelly for a young queen in her cell. */
+  royal: 26,
   emerge: 27,
   drinkSap: 28,
   /** Licking dew and resting: possible on every surface when the energy runs out. */
@@ -82,6 +84,14 @@ export const Hint = {
   take: 31,
   /** Hornet: stealing honey from the comb. */
   loot: 32,
+  /** Winter: opening a sealed cell for the bees that heat. */
+  uncap: 33,
+  /** Winter: clearing the snow out of the entrance. */
+  snow: 34,
+  /** Winter: warming a numb bee. */
+  thaw: 35,
+  /** Filling the crop from a cell, to pass the honey on. */
+  draw: 36,
 } as const;
 export type Hint = (typeof Hint)[keyof typeof Hint];
 /** Name of each hint, by its number. */

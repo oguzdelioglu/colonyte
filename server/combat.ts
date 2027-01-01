@@ -50,6 +50,8 @@ const STING_DAMAGE_TO_HORNET = 5.5;
 /** Robber bees sting players less hard, and bots of both colonies fight each other for a while. */
 const ROBBER_STING_DAMAGE = 11;
 const STING_DAMAGE_AMONG_BOTS = 9;
+/** A mouse hardly feels the bots. */
+const STING_DAMAGE_OF_BOT_TO_MOUSE = 0.3;
 const RIPOSTE_FACTOR = 1.6;
 /** Ages at which the sting is strongest (bee days). */
 const PRIME_AGE = [15, 24] as const;
@@ -73,6 +75,7 @@ const roundToTenth = (value: number) => Math.round(value * 10) / 10;
 /** Base damage by who stings whom. */
 function stingDamage(bee: Entity, victim: Entity): number {
   if (victim.isHornet) return STING_DAMAGE_TO_HORNET;
+  if (bee.bot && victim.kind === Kind.mouse) return STING_DAMAGE_OF_BOT_TO_MOUSE;
   if (bee.bot && victim.bot && (bee.isRival || victim.isRival)) return STING_DAMAGE_AMONG_BOTS;
   return bee.isRival ? ROBBER_STING_DAMAGE : STING_DAMAGE;
 }
@@ -251,8 +254,7 @@ export class Combat {
     }
     victim.venom = Math.min(1, victim.venom + (isSoft ? VENOM_SOFT : VENOM));
     this.springBack(bee);
-    learnFromFight(this.game, bee, victim, 3);
-    this.game.count(bee, 'sting', 1);
+    if (learnFromFight(this.game, bee, victim, 3)) this.game.count(bee, 'sting', 1);
     if (victim.isHornet || victim.isBee) this.alarm(bee.body.x, bee.body.y, bee.body.z, bee.isBee ? bee : victim);
   }
 
@@ -288,9 +290,9 @@ export class Combat {
     this.hurt(victim, damage, hornet, 'hornet', { isSoft });
     victim.body.vx += (victim.body.x - hornet.body.x) * 9;
     victim.body.vz += (victim.body.z - hornet.body.z) * 9;
-    learnFromFight(this.game, hornet, victim, 1.5);
+    const counts = learnFromFight(this.game, hornet, victim, 1.5);
     if (!victim.isBee && victim.kind !== Kind.queen) return;
-    this.game.count(hornet, 'bite', 1);
+    if (counts) this.game.count(hornet, 'bite', 1);
     this.alarm(victim.body.x, victim.body.y, victim.body.z, victim);
   }
 
@@ -314,6 +316,7 @@ export class Combat {
       // the heat of a ball belongs to all of its bees
       (by && cause !== 'ball' ? by.strength : 1) *
       victim.toughness *
+      victim.shield *
       (victim.has('armor') ? 0.85 : 1) *
       (victim.surgeSeconds > 0 ? SURGE.damage : 1) *
       (victim.isChild ? CHILD.damage : 1);
@@ -327,6 +330,7 @@ export class Combat {
     victim.cause = cause;
     victim.lastBy = by;
     this.reportHit(victim, damage, by, cause, notes);
+    if (by) this.game.events.contribute(by, 'hit', victim.foeKind, 1);
     if (isWildAnimal) this.game.wild.onHurt(victim, by);
     if (victim.bot) victim.bot.onHurt(by);
     if (victim.hp <= 0) this.game.fall(victim, by);

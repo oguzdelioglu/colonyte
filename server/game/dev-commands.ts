@@ -1,9 +1,12 @@
 // Commands for tests: teleporting and changing the state of the world. They work only with DEV=1.
 import { Mode } from '../../shared/actions.ts';
+import { Cell } from '../../shared/comb.ts';
 import { Kind } from '../../shared/constants.ts';
 import { GOAL_KINDS } from '../../shared/goals.ts';
 import { isJointTask } from '../../shared/joint.ts';
 import type { EventKind } from '../../shared/notebook.ts';
+import { COMB } from '../../shared/world.ts';
+import { FULL_LEVEL } from '../colony/cells.ts';
 import { clingTo } from '../combat/ball.ts';
 import { markLessonsFinished } from '../duty/lessons.ts';
 import { force, nextDuty, offer } from '../duty.ts';
@@ -71,6 +74,26 @@ interface DevCommand {
   chase?: number;
   /** starts spraying the garden */
   spray?: unknown;
+  /** changes the state of the colony */
+  hive?: HiveChange;
+  /** brings this much prey to the nest of the hornets */
+  prey?: number;
+}
+
+interface HiveChange {
+  /** 0..1: how much it wants to swarm. From 0.4 on it raises young queens. */
+  mood?: number;
+  /** 0..1: how far the young queens are */
+  growth?: number;
+  /** 0..1: snow in the entrance */
+  snow?: number;
+  /** breaks this many cells around the one with this number */
+  worn?: number;
+  around?: number;
+  /** a bee strays from the cluster */
+  numb?: unknown;
+  /** the queen dies */
+  orphaned?: unknown;
 }
 
 export function runDevCommand(game: Game, entity: Entity, message: ClientMessage) {
@@ -111,6 +134,23 @@ export function runDevCommand(game: Game, entity: Entity, message: ClientMessage
   if (command.robber) addOpponent(game.robbers.send(), entity, command.robber, command);
   if (command.ball) surroundHornet(game, entity, command.ball);
   if (command.spray) startSpraying(game);
+  if (command.hive) changeHive(game, entity, command.hive);
+  for (let i = 0; i < Number(command.prey ?? 0); i++) game.nest.feed(entity);
+}
+
+function changeHive(game: Game, entity: Entity, { mood, growth, snow, worn, around, numb, orphaned }: HiveChange) {
+  const { colony, winter } = game;
+  const { succession } = colony;
+  if (mood !== undefined) succession.mood = mood;
+  if (growth !== undefined) {
+    succession.growth = growth;
+    for (const cell of colony.cellsOf(Cell.queen)) colony.set(cell, Cell.queen, Math.floor(growth * FULL_LEVEL), false);
+  }
+  if (snow !== undefined) winter.drift = snow;
+  for (let i = 0; i < (worn ?? 0); i++) colony.wear((around ?? 0) + i * 2 - (worn ?? 0) + (i % 3) * COMB.cols);
+  if (numb) winter.provideNumb(entity);
+  const queen = game.entities.find(({ kind }) => kind === Kind.queen);
+  if (orphaned && queen) game.die(queen, null);
 }
 
 function teleport(entity: Entity, [x, y, z]: Offset, mode: number) {

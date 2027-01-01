@@ -275,6 +275,9 @@
   font-size: 13px;
   color: var(--soft);
 }
+.facts + .facts {
+  margin-top: 12px;
+}
 .facts h3 {
   display: flex;
   justify-content: space-between;

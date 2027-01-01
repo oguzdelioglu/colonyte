@@ -1,11 +1,11 @@
-// How bees react to hornets and robbers: answering an alarm, joining the ball of bees around the hornet, stopping a robber
-// at the entrance, or fleeing into the hive.
+// How bees react to hornets, robbers and mice: answering an alarm, joining the ball of bees around the hornet, stopping a
+// robber at the entrance, mobbing a mouse on their comb, or fleeing into the hive.
 import { Mode } from '../../shared/actions.ts';
-import { BALL, Button } from '../../shared/constants.ts';
+import { BALL, Button, Kind } from '../../shared/constants.ts';
 import { HIVE, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Brain } from './brain.ts';
-import { countDuelists, startDuel } from './duel.ts';
+import { countDuelists, isOnSameComb, startDuel } from './duel.ts';
 
 /** From how far away an alarm is answered (cm). */
 const ALARM_RADIUS = 130;
@@ -18,6 +18,8 @@ const CLING_DISTANCE = 3.4;
 const GUARD_SIGHT = 85;
 const BEE_SIGHT = 15;
 const MAX_DEFENDERS = 2;
+/** A mouse on their comb is mobbed by more of them. */
+const MAX_DEFENDERS_AGAINST_MOUSE = 5;
 const DUEL_SECONDS = 14;
 /** Robbers are only followed this far from the entrance (cm). */
 const ROBBER_PURSUIT_RADIUS = 170;
@@ -27,7 +29,7 @@ export function noticeDanger(brain: Brain) {
   const { game, entity: bee } = brain;
   const { x, y, z } = bee.body;
   const isGuard = brain.role === 'guard';
-  if (stopRobber(brain, isGuard ? GUARD_SIGHT : BEE_SIGHT)) return;
+  if (stopIntruder(brain, isGuard ? GUARD_SIGHT : BEE_SIGHT)) return;
   const alarm = game.combat.nearestAlarm(x, y, z, isGuard ? GUARD_ALARM_RADIUS : ALARM_RADIUS);
   // about half of the other bees answer; which ones changes with every alarm
   const isVolunteer = alarm !== null && (bee.id * 7 + Math.floor(alarm.t)) % 10 < 5 && bee.energy > 40;
@@ -47,28 +49,33 @@ export function noticeDanger(brain: Brain) {
   }
 }
 
-/** Turns to a robber in sight that has not enough opponents yet. */
-function stopRobber(brain: Brain, sight: number): boolean {
+/** Turns to a robber or a mouse in sight that has not enough opponents yet. */
+function stopIntruder(brain: Brain, sight: number): boolean {
   const { game, entity: bee } = brain;
   if (bee.hp < 45 || bee.energy < 30) return false;
-  for (const robber of game.entities) {
-    if (!robber.isRival || !canStop(brain, robber) || robber.distanceSquaredTo(bee.body) > sight * sight) continue;
-    if (countDuelists(game, robber) >= MAX_DEFENDERS) continue;
-    startDuel(brain, robber, DUEL_SECONDS);
+  for (const intruder of game.entities) {
+    const isMouse = intruder.kind === Kind.mouse;
+    if (!isMouse && !intruder.isRival) continue;
+    if (!canStop(brain, intruder) || intruder.distanceSquaredTo(bee.body) > sight * sight) continue;
+    if (countDuelists(game, intruder) >= (isMouse ? MAX_DEFENDERS_AGAINST_MOUSE : MAX_DEFENDERS)) continue;
+    startDuel(brain, intruder, DUEL_SECONDS);
     return true;
   }
   return false;
 }
 
-const canStop = ({ game }: Brain, robber: Entity) =>
-  !robber.gone &&
-  robber.isOnFeet &&
-  robber.distanceSquaredTo({ x: HIVE.x, y: game.world.hiveY, z: HIVE.z + 60 }) < ROBBER_PURSUIT_RADIUS ** 2;
+function canStop({ game, entity: bee }: Brain, intruder: Entity): boolean {
+  if (intruder.gone || !intruder.isOnFeet || intruder.hp <= 0) return false;
+  // nobody runs after a mouse that has leapt away
+  if (intruder.kind === Kind.mouse) return isOnSameComb(bee, intruder);
+  const entrance = { x: HIVE.x, y: game.world.hiveY, z: HIVE.z + 60 };
+  return intruder.distanceSquaredTo(entrance) < ROBBER_PURSUIT_RADIUS ** 2;
+}
 
-export function fightRobber(brain: Brain, dt: number) {
-  const { entity: bee, opponent: robber } = brain;
-  if (robber && canStop(brain, robber) && brain.timer > 0 && bee.hp > 20) {
-    brain.duel.step(robber, dt);
+export function fightIntruder(brain: Brain, dt: number) {
+  const { entity: bee, opponent: intruder } = brain;
+  if (intruder && canStop(brain, intruder) && brain.timer > 0 && bee.hp > 20) {
+    brain.duel.step(intruder, dt);
     return;
   }
   brain.state = 'start';

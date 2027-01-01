@@ -140,6 +140,10 @@ export function reach(game: Game, entity: Entity) {
     dropTrash(game, entity);
     return;
   }
+  if (duty.k === 'airing') {
+    checkAiring(game, entity, duty);
+    return;
+  }
   if (!RING_AND_ZONE_DUTIES.includes(duty.k)) return;
   const isRace = duty.k === 'race';
   if (isRace) recordFlight(game, entity, duty);
@@ -168,6 +172,14 @@ function checkTrip(game: Game, entity: Entity, duty: Duty) {
     duty.n = Trip.homebound;
     send(game, entity);
   }
+}
+
+/** Out into the open, and home again. */
+function checkAiring(game: Game, entity: Entity, duty: Duty) {
+  const [x, y, z, radius] = duty.at!;
+  const isHomebound = stepsDone(duty) >= 1;
+  const isThere = isHomebound ? entity.inside > 0.5 : entity.distanceSquaredTo({ x, y, z }) < radius * radius;
+  if (isThere) game.count(entity, 'airing', 1);
 }
 
 function dropTrash(game: Game, entity: Entity) {

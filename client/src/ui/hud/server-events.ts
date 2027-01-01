@@ -1,10 +1,11 @@
 // Turns the messages of the server into announcements, short notices and changes of the HUD.
+import { Kind } from '../../../../shared/constants.ts';
 import { HAUL_FROM } from '../../../../shared/haul.ts';
 import type { JointNews } from '../../../../shared/joint.ts';
 import type { PartyNews } from '../../../../shared/party.ts';
 import { completedBy } from '../../../../shared/synergy.ts';
 import { FLOWERS } from '../../../../shared/world.ts';
-import { KIND_OF } from '../../game/threat.ts';
+import { KIND_OF, type ThreatKind } from '../../game/threat.ts';
 import { distance, eventText, flowerName, jobName, type MessageKey, raceTime, t } from '../../i18n/index.ts';
 import { bondName, giftIcon, giftText } from '../bond.ts';
 import type { Choice } from '../choice.ts';
@@ -185,7 +186,7 @@ function listenToMastery(listen: Listen, context: HudContext, { choice, gauges }
     }
   });
   listen('level', (message) => {
-    const job = jobName(message.job);
+    const job = jobName(message.job, context.session.kind === Kind.hornet);
     context.fest.push({
       kind: 'level',
       small: job,
@@ -210,6 +211,12 @@ function hitCue({ end, crit, soft }: ServerMessages['hit']): string {
   return soft ? 'soften' : 'hit';
 }
 
+function defeatNotice(kind: ThreatKind, isOwn: boolean): string {
+  // nobody kills a mouse
+  if (kind === 'mouse') return t('notices.mouseGone');
+  return t(isOwn ? 'notices.defeated' : 'notices.defeatedTogether', { animal: t(FOE_LOOKS[kind].name) });
+}
+
 function listenToFight(listen: Listen, context: HudContext, parts: HudParts) {
   const { damage, evadeWarning, foeMarks, gauges } = parts;
   listen('hurt', (message) => {
@@ -231,8 +238,7 @@ function listenToFight(listen: Listen, context: HudContext, parts: HudParts) {
   listen('slain', (message) => {
     const kind = KIND_OF[message.k];
     if (!kind) return;
-    const animal = t(FOE_LOOKS[kind].name);
-    const notice = t(message.own ? 'notices.defeated' : 'notices.defeatedTogether', { animal });
+    const notice = defeatNotice(kind, !!message.own);
     const reward = message.xp ? `  +${message.xp}` : '';
     context.toasts.show(notice + reward, FOE_LOOKS[kind].icon, { tone: 'good', key: 'slain' });
   });
@@ -300,13 +306,34 @@ function listenToEnemies(listen: Listen, { toasts, cue }: HudContext) {
   });
 }
 
-function listenToColony(listen: Listen, { toasts, cue }: HudContext, { sprayWarning, updateColony }: HudParts) {
+function listenToColony(listen: Listen, { fest, toasts, cue }: HudContext, { sprayWarning, updateColony }: HudParts) {
   listen('col', (colony) => updateColony(colony));
   listen('colony', (message) => {
     const notice = colonyNotice(message.e);
     if (!notice) return;
     toasts.show(t(notice.text), notice.icon, { tone: notice.tone, seconds: 8 });
     cue(notice.tone === 'bad' ? 'warn' : 'level');
+  });
+  listen('crowned', ({ n }) => {
+    toasts.show(t('notices.queenRaised', { n }), 'queen', { tone: 'good', seconds: 8, key: 'crowned' });
+    cue('level');
+  });
+  listen('nest', ({ e: event, n, xp = 0 }) => {
+    if (event === 'grown') {
+      fest.push({
+        kind: 'event',
+        small: t('play.nestGrown'),
+        title: t('play.nestStorey', { n }),
+        sub: [t('play.nestGrownNote'), xp ? t('play.nestEarned', { n: xp }) : ''].filter(Boolean).join(' · '),
+        icon: 'nest',
+        seconds: 4,
+      });
+    } else {
+      const isNew = event === 'founded';
+      const text = isNew ? t('notices.nestFounded') : t('notices.nestEnded', { n });
+      toasts.show(text, 'nest', { tone: isNew ? 'good' : '', seconds: 9, key: 'nest' });
+    }
+    cue('level');
   });
   listen('hz', (message) => sprayWarning.setActive(!!message.spray));
   listen('spray', (message) => {
@@ -315,17 +342,27 @@ function listenToColony(listen: Listen, { toasts, cue }: HudContext, { sprayWarn
   });
 }
 
+/** What an event that was lost has cost. */
+const LOSSES: Record<string, MessageKey> = {
+  exodus: 'play.swarmLost',
+  frost: 'play.frostLost',
+  mouse: 'play.mouseFed',
+};
+
+function lossText({ k, lost }: ServerMessages['evend'], isHornet: boolean): string {
+  if (isHornet && k === 'exodus') return t('play.queenGotAway');
+  const loss = LOSSES[k];
+  if (loss) return t(loss);
+  return lost ? t('play.eventHoneyLost', { n: Math.round(lost) }) : t('play.eventLate');
+}
+
 function listenToColonyEvents(listen: Listen, context: HudContext, { eventStrip }: HudParts) {
-  const { fest, toasts } = context;
+  const { fest, toasts, session } = context;
+  const isHornet = () => session.kind === Kind.hornet;
   listen('event', (message) => {
-    eventStrip.start({
-      name: message.k,
-      progress: message.n,
-      goal: message.goal,
-      endsAt: context.time + message.s,
-    });
+    eventStrip.show(message);
     if (!message.fresh || !context.isShown) return;
-    const event = eventText(message.k, message.zone);
+    const event = eventText(message.k, message.zone, isHornet());
     fest.push({
       kind: 'event',
       small: t('play.eventStarted'),
@@ -344,15 +381,14 @@ function listenToColonyEvents(listen: Listen, context: HudContext, { eventStrip 
     eventStrip.stop();
     if (!context.isShown) return;
     if (!message.ok) {
-      const notice = message.lost ? t('play.eventHoneyLost', { n: Math.round(message.lost) }) : t('play.eventLate');
-      toasts.show(notice, eventIcon(message.k), { tone: 'bad', seconds: 6, key: 'ev' });
+      toasts.show(lossText(message, isHornet()), eventIcon(message.k), { tone: 'bad', seconds: 7, key: 'ev' });
       return;
     }
     fest.push({
       kind: 'event',
-      small: eventText(message.k).title,
-      title: t('play.eventWon'),
-      sub: rich(t(message.mine ? 'play.eventWonReward' : 'play.eventWonOthers')),
+      small: eventText(message.k, undefined, isHornet()).title,
+      title: t(isHornet() ? 'play.queenFallen' : 'play.eventWon'),
+      sub: rich(message.mine ? t('play.eventWonReward', { n: message.xp ?? 0 }) : t('play.eventWonOthers')),
       icon: 'star',
       seconds: 3.4,
     });

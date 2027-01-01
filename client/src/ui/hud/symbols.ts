@@ -55,6 +55,9 @@ const EVENT_ICON: Record<string, IconName> = {
   swarm: 'dragonfly',
   robbers: 'sting',
   storm: 'storm',
+  exodus: 'queen',
+  frost: 'snow',
+  mouse: 'mouse',
 };
 export const eventIcon = (event: string): IconName => EVENT_ICON[event] ?? 'star';
 
@@ -105,6 +108,12 @@ export const DUTY_ICON: Record<string, IconName> = {
   nestfood: 'nest',
   sap: 'drop',
   warm: 'warm',
+  repair: 'hex',
+  royal: 'queen',
+  uncap: 'drop',
+  snow: 'snow',
+  thaw: 'warm',
+  airing: 'wing',
   emerge: 'exit',
   ask: 'drop',
   exit: 'exit',

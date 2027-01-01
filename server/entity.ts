@@ -182,9 +182,13 @@ export class Entity {
   /** 0 outside … 1 inside the hive or the nest */
   inside = 0;
   sheltered = false;
+  /** Share of every blow that gets through: less for a queen among her swarm and for a guest whom many fight. */
+  shield = 1;
 
   // ---- loads (0..1) ----
   nectar = 0;
+  /** part of it that was taken out of the stores, which earns nothing when it goes back there */
+  drawn = 0;
   pollen = 0;
   pollenSp = 0;
   water = 0;

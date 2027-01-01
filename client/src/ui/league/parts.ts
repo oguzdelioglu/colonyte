@@ -242,7 +242,12 @@ export function createDetails(player: RankedPlayer): HTMLElement {
       ...createMarks(player),
       createElement('em', '', {}, titleName(player.title)),
     ),
-    createElement('small', '', {}, `${jobName(player.job)} · ${t('league.life', { n: player.lives })}`),
+    createElement(
+      'small',
+      '',
+      {},
+      `${jobName(player.job, player.kind === HORNET)} · ${t('league.life', { n: player.lives })}`,
+    ),
     deeds.length ? createElement('ul', '', {}, ...deeds) : null,
   );
 }

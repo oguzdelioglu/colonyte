@@ -2,23 +2,24 @@
 import { Cell, neighbors } from '../../shared/comb.ts';
 import { WORK } from '../../shared/rules.ts';
 import { send } from '../duty.ts';
+import { rememberHeirNurse } from '../game/birth.ts';
 import { payHaul } from './haul.ts';
-import { BASKET_LV, CROP_LV, RESIN_TRACE } from './hints.ts';
+import { BASKET_LV, CROP_LV, MIN_NECTAR, MIN_POLLEN, RESIN_TRACE } from './hints.ts';
 import type { WorkStep } from './work-step.ts';
 
 const FULL_LEVEL = 15;
 /** Levels that a bee unloads per second at skill 1. */
 const UNLOAD_RATE = 8;
-/** Smaller remains in the crop and in the baskets are dropped. */
-const MIN_NECTAR = 0.02;
-const MIN_POLLEN = 0.03;
 const WAX_PER_LEVEL = 0.011;
+const WAX_PER_REPAIR = 0.05;
 /** Levels a player builds per unit of work: with good timing and without. */
 const LEVELS_WELL_TIMED = 6;
 const LEVELS_HELD = 4;
 /** Jelly and energy that one portion of food gives. */
 const JELLY_PER_PORTION = 0.18;
 const ENERGY_PER_PORTION = 11;
+/** Levels of honey that a bee takes out of a cell for others. */
+const DRAWN_LEVELS = 9;
 /** How much a full load of resin narrows the entrance of the hive (0..1). */
 const GATE_PER_RESIN = 0.16;
 
@@ -120,12 +121,18 @@ export function storeNectar(step: WorkStep) {
   const { colony } = game;
   const levels = unloadedLevels(step);
   if (levels >= 1) {
-    const carried = Math.max(1, Math.round(entity.nectar * CROP_LV * entity.cropFactor));
+    const fullCrop = CROP_LV * entity.cropFactor;
+    const carried = Math.max(1, Math.round(entity.nectar * fullCrop));
     const stored = colony.store(target, Cell.nectar, Math.min(levels, carried));
-    entity.nectar = stored >= carried ? 0 : Math.max(0, entity.nectar - stored / (CROP_LV * entity.cropFactor));
+    // honey that was only borrowed from another cell earns nothing
+    const returned = Math.min(stored, Math.ceil(Math.min(entity.drawn, entity.nectar) * fullCrop));
+    entity.drawn = Math.max(0, entity.drawn - returned / fullCrop);
+    entity.nectar = stored >= carried ? 0 : Math.max(0, entity.nectar - stored / fullCrop);
     if (entity.nectar < MIN_NECTAR) entity.nectar = 0;
-    game.gain(entity, 'forager', stored * 0.1);
-    game.count(entity, 'nectar', stored);
+    if (stored > returned) {
+      game.gain(entity, 'forager', (stored - returned) * 0.1);
+      game.count(entity, 'nectar', stored - returned);
+    }
     if (!entity.nectar) payHaul(game, entity);
     if (!stored || colony.level(target) >= FULL_LEVEL || !entity.nectar) step.reselect();
   }
@@ -148,6 +155,16 @@ export function storePollen(step: WorkStep) {
     if (!stored || colony.level(target) >= FULL_LEVEL || !entity.pollen) step.reselect();
   }
   entity.workProgress = colony.level(target) / FULL_LEVEL;
+}
+
+/** Fills the crop from a cell, to pass the honey on to others. */
+export function drawHoney(step: WorkStep) {
+  const { game, entity, target } = step;
+  if (!step.advanceUnit(WORK.draw, 'nurse')) return;
+  const share = game.colony.draw(target, DRAWN_LEVELS) / (CROP_LV * entity.cropFactor);
+  entity.nectar = Math.min(1 - entity.water, entity.nectar + share);
+  entity.drawn = Math.min(entity.nectar, entity.drawn + share);
+  step.reselect();
 }
 
 export function eatHoney(step: WorkStep) {
@@ -183,6 +200,65 @@ export function ripenHoney(step: WorkStep) {
     game.gain(entity, 'builder', 2 * factor);
     game.count(entity, 'honey', 1);
     serveNextDoor(step, 'honey', (cell) => colony.ripen(cell));
+  }
+  step.reselect();
+}
+
+/** Mends the broken walls of a worn cell with wax. */
+export function repairCell(step: WorkStep) {
+  const { game, entity, target } = step;
+  const { colony } = game;
+  const factor = step.advanceUnit(WORK.repair, 'builder');
+  if (!factor) return;
+  if (colony.repair(target)) {
+    entity.wax = Math.max(0, entity.wax - WAX_PER_REPAIR);
+    game.gain(entity, 'builder', 1.8 * factor);
+    game.count(entity, 'repair', 1);
+    serveNextDoor(step, 'repair', (cell) => colony.repair(cell));
+  }
+  step.reselect();
+}
+
+/** Royal jelly for a young queen, who grows up faster with it. */
+export function feedHeir(step: WorkStep) {
+  const { game, entity, target } = step;
+  const factor = step.advanceUnit(WORK.royal, 'nurse');
+  if (!factor) return;
+  if (game.colony.succession.nourish(target)) {
+    entity.jelly = Math.max(0, entity.jelly - 0.1);
+    game.gain(entity, 'nurse', 1.8 * factor);
+    game.count(entity, 'royal', 1);
+    rememberHeirNurse(game, entity);
+  }
+  step.reselect();
+}
+
+/** In a frosty night the honey of one cell is worth so many seconds of shivering. */
+const WARM_MEAL = 5;
+
+/** Winter: opens a sealed cell for the bees that keep the cluster warm. */
+export function uncapCell(step: WorkStep) {
+  const { game, entity, target } = step;
+  const { colony } = game;
+  const factor = step.advanceUnit(WORK.uncap, 'builder');
+  if (!factor) return;
+  if (colony.uncap(target)) {
+    game.gain(entity, 'builder', 1.2 * factor);
+    game.count(entity, 'uncap', 1);
+    game.events.contribute(entity, 'warm', 0, WARM_MEAL);
+    serveNextDoor(step, 'uncap', (cell) => colony.uncap(cell));
+  }
+  step.reselect();
+}
+
+/** Winter: clears the snow out of the entrance. */
+export function shovelSnow(step: WorkStep) {
+  const { game, entity } = step;
+  const factor = step.advanceUnit(WORK.snow, 'cleaner');
+  if (!factor) return;
+  if (game.winter.shovel()) {
+    game.gain(entity, 'cleaner', 1.8 * factor);
+    game.count(entity, 'snow', 1);
   }
   step.reselect();
 }

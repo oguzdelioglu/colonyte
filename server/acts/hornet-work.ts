@@ -3,7 +3,7 @@ import { WORK } from '../../shared/rules.ts';
 import { note } from '../game/notebook.ts';
 import type { WorkStep } from './work-step.ts';
 
-const MAX_NEST_SUGAR = 200;
+const JUICE_PER_LEVEL = 1.5;
 /** Honey levels taken from a cell at once. */
 const LOOT_LEVELS = 6;
 /** Honey levels that fill the crop of a robber bee. */
@@ -21,7 +21,7 @@ export function lootHoney(step: WorkStep) {
     game.combat.alarm(entity.body.x, entity.body.y, entity.body.z, null);
   } else if (levels > 0) {
     entity.energy = Math.min(100, entity.energy + levels * 3);
-    game.nest.sugar = Math.min(MAX_NEST_SUGAR, game.nest.sugar + levels * 1.5);
+    game.nest.addJuice(levels * JUICE_PER_LEVEL);
     game.gain(entity, 'guard', 4 * factor);
     game.count(entity, 'loot', 1);
     game.combat.alarm(entity.body.x, entity.body.y, entity.body.z, null);
@@ -32,7 +32,7 @@ export function lootHoney(step: WorkStep) {
 /** Brings prey to the larvae. */
 export function feedNest(step: WorkStep) {
   if (!step.advanceUnit(WORK.nest, 'nurse')) return;
-  step.game.feedNest(step.entity);
+  step.game.nest.feed(step.entity);
   step.reselect();
 }
 
@@ -40,7 +40,7 @@ export function feedNest(step: WorkStep) {
 export function drinkSecretion(step: WorkStep) {
   const { game, entity, dt } = step;
   const amount = Math.min(game.nest.sugar, dt * 9);
-  game.nest.sugar -= amount;
+  game.nest.addJuice(-amount);
   entity.energy = Math.min(100, entity.energy + amount * 2);
   entity.hp = Math.min(100, entity.hp + dt * 5);
   game.count(entity, 'sap', amount * 2);

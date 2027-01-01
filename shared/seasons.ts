@@ -49,6 +49,9 @@ export function calendar(time: number): Calendar {
   };
 }
 
+/** The part of the year in which the bees stay together in the cluster: from the first frost to the first warm days. */
+export const isWinter = (season: number) => season >= 2.95 || season < 0.05;
+
 /** How far a flower is open, 0..1. bloom: [start, end] in seasons; a start after the end spans the turn of the year. */
 export function bloomAt(bloom: readonly [number, number], season: number): number {
   const [start, endInYear] = bloom;

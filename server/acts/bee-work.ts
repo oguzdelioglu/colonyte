@@ -10,6 +10,8 @@ import type { WorkStep } from './work-step.ts';
 const REACH_SQUARED = 36;
 /** Energy that a hungry bee gets per portion. */
 const ENERGY_PER_PORTION = 11;
+/** In a frosty night one more bee that heats is worth so many seconds of shivering. */
+const WARM_BEE = 6;
 
 const isInReach = (entity: Entity, other: Entity) => other.distanceSquaredTo(entity.body) <= REACH_SQUARED;
 
@@ -35,6 +37,23 @@ export function groomBee(step: WorkStep) {
   partner.client?.event({ t: 'groomed', by: entity.name });
   game.gain(entity, 'cleaner', 1.6 * factor);
   unique(game, entity, 'groom', partner.id);
+  step.reselect();
+}
+
+/** Warms a numb bee with the flight muscles until it moves again. */
+export function thawBee(step: WorkStep) {
+  const { game, entity } = step;
+  const partner = findPartner(step);
+  if (!partner?.bot?.isNumb) {
+    step.reselect();
+    return;
+  }
+  const factor = step.advanceUnit(WORK.thaw, 'nurse');
+  if (!factor) return;
+  partner.bot.comeRound();
+  game.gain(entity, 'nurse', 2.2 * factor);
+  game.count(entity, 'thaw', 1);
+  game.events.contribute(entity, 'warm', 0, WARM_BEE);
   step.reselect();
 }
 

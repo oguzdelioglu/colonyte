@@ -9,6 +9,7 @@ export { grub } from './critter-mesh/grub.ts';
 export { lizard } from './critter-mesh/lizard.ts';
 export { MANTIS_ARMS, MANTIS_LEGS, mantis } from './critter-mesh/mantis.ts';
 export { moth } from './critter-mesh/moth.ts';
+export { mouse } from './critter-mesh/mouse.ts';
 export { limbs, merge, sheet } from './critter-mesh/parts.ts';
 export { skinMesh } from './critter-mesh/skin-mesh.ts';
 export { SPIDER_LEGS, spider } from './critter-mesh/spider.ts';

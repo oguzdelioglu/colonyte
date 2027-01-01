@@ -24,8 +24,6 @@ const HELPER_DISTANCE = 700;
 const WAY_AROUND_COMB = 70;
 /** A dead body disappears after this time, in seconds. */
 const BODY_SECONDS = 22;
-/** The colony has no queen for this long after her death, in seconds. */
-const QUEENLESS_SECONDS = 480;
 /** Whoever hit an animal within this time before its death shares the reward, in seconds. */
 const HUNT_SHARE_SECONDS = 25;
 /** Experience for saving a bee. The same bee pays again only after this time, in seconds. */
@@ -36,7 +34,7 @@ const ROBBER_REWARD = { key: 'robber', xp: 8 } as const;
 
 // ---- wounded ----
 
-/** Health is gone: a bee lies wounded and can be saved, everyone else dies at once. */
+/** Health is gone: a bee lies wounded and can be saved, a mouse runs away, everyone else dies at once. */
 export function fall(game: Game, entity: Entity, by: Entity | null) {
   if (!entity.alive) return;
   entity.hp = 0;
@@ -47,6 +45,11 @@ export function fall(game: Game, entity: Entity, by: Entity | null) {
   loseHaul(game, entity);
   game.combat.drop(entity, true);
   letGo(game, entity);
+  if (entity.kind === Kind.mouse) {
+    rewardHunters(game, entity, by);
+    game.wild.driveOff(entity);
+    return;
+  }
   if (!entity.isBee || entity.cause === 'age') {
     game.die(entity, by);
     return;
@@ -156,10 +159,11 @@ export function die(game: Game, entity: Entity, by: Entity | null) {
   entity.setAct(Act.none);
   entity.downSeconds = BODY_SECONDS;
   if (entity.isBee) game.colony.lose(1);
+  if (entity.isHornet && entity.bot && !entity.bot.isRaider) game.nest.lose();
   if (entity.kind > Kind.bird || entity.isRival) rewardHunters(game, entity, by);
   else if (by && by !== entity) game.count(by, 'kill', 1);
   if (entity.kind === Kind.queen) {
-    game.colony.queenless = QUEENLESS_SECONDS;
+    game.colony.succession.loseQueen();
     game.broadcast({ t: 'colony', e: 'queendead' });
     game.chat.tell('colony', 'queendead');
   }

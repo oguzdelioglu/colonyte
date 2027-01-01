@@ -183,6 +183,9 @@
 .phone .evt .a {
   display: none;
 }
+.phone .evt .d {
+  font-size: max(var(--least), 11.5px);
+}
 .phone .evt .ic {
   width: 15px;
   height: 15px;

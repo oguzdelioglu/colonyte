@@ -188,6 +188,7 @@ export class Gauges {
   }
 
   private nestText(): string {
-    return `${t('menu.hornet')} · ${t('status.nestSecretion')} ${this.context.session.colony?.nest ?? 0}`;
+    const { colony } = this.context.session;
+    return colony?.storey ? t('status.nestLine', { n: colony.storey, juice: colony.nest }) : t('status.nestEmpty');
   }
 }

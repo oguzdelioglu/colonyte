@@ -23,7 +23,7 @@ import { Flora } from './flora.ts';
 import { countPlayedTime } from './game/account.ts';
 import { join } from './game/arrival.ts';
 import { reviewAttendance } from './game/attendance.ts';
-import { emerge, type Nursing, rememberNurse } from './game/birth.ts';
+import { emerge, type Nursing, rememberNurse, thankHeirNurses } from './game/birth.ts';
 import { Bonds } from './game/bond.ts';
 import { die, fall, letGo, revive } from './game/casualties.ts';
 import { Chat } from './game/chat.ts';
@@ -46,10 +46,12 @@ import { fillPopulation, spawnBot } from './game/population.ts';
 import { Robbers } from './game/robbers.ts';
 import { describeSelf } from './game/self-state.ts';
 import { isUnderTree, temperatureAtHome } from './game/surroundings.ts';
+import { Winter } from './game/winter.ts';
 import type { Guard } from './guard.ts';
 import { Hazards } from './hazards.ts';
 import { Joints } from './joint.ts';
 import { Moderation } from './moderation.ts';
+import { Nest, type SavedNest } from './nest.ts';
 import { reviewPerks } from './perks.ts';
 import { type Profile, Store } from './persist.ts';
 import { countDeed, countExperience, pointsOf, talliesOf } from './ranking.ts';
@@ -78,7 +80,7 @@ export interface GameOptions {
 /** The state of the world as it is stored. */
 interface SavedWorld {
   colony: Parameters<Colony['load']>[0];
-  nest: Game['nest'];
+  nest: SavedNest;
   /** Time of the calendar at which it was stored. */
   at: number;
 }
@@ -98,7 +100,6 @@ const MAX_DELAY_MS = 500;
 const MAX_CLOCK_DRIFT = 5;
 const CLOCK_CORRECTION = 0.02;
 const MAX_ID = 65535;
-const MAX_NEST_SUGAR = 200;
 
 // ---- how often things happen, in ticks. The offsets spread the work ----
 const EVERY_SECOND = TICK;
@@ -124,6 +125,8 @@ export class Game {
   owned = new Map<string, Entity>();
   /** who fed the larva in each cell */
   nursings = new Map<number, Nursing>();
+  /** how often each account has fed the young queens */
+  heirNursings = new Map<string, number>();
   rng: Rng;
   tickMs = new Float32Array(TIMED_TICKS);
   /** Average duration of a tick, in ms. */
@@ -141,6 +144,7 @@ export class Game {
   store: Store;
   wild: Wild;
   events: Events;
+  winter: Winter;
   robbers: Robbers;
   parties: Parties;
   friends: Friends;
@@ -150,8 +154,7 @@ export class Game {
   chat: Chat;
   /** Limits for each address. Null in simulations and unit tests. */
   guard: Guard | null;
-  /** the nest of the hornets */
-  nest = { sugar: 60, larvae: 12, fed: 0 };
+  nest: Nest;
   bots: BotSettings;
   moderation: Moderation;
   /** what has happened lately, for the admin page */
@@ -184,6 +187,8 @@ export class Game {
     this.hazards = new Hazards(this);
     this.wild = new Wild(this, options.wild ?? options.hornets ?? true);
     this.events = new Events(this);
+    this.winter = new Winter(this);
+    this.nest = new Nest(this);
     this.robbers = new Robbers(this, options.hornets ?? true);
     this.parties = new Parties(this);
     this.friends = new Friends(this);
@@ -194,6 +199,7 @@ export class Game {
     this.guard = options.guard ?? null;
     this.entityStep = new EntityStep(this);
     this.loadWorld();
+    this.nest.step();
     this.colony.onEvent = (event) => this.onColonyEvent(event);
     fillPopulation(this, true);
   }
@@ -203,7 +209,7 @@ export class Game {
     if (!saved) return;
     try {
       this.colony.load(saved.colony);
-      this.nest = saved.nest;
+      this.nest.load(saved.nest);
       liveThrough(this.colony, saved.at, this.now());
     } catch (error) {
       console.error('the stored colony could not be read, a new one was founded', error);
@@ -214,7 +220,9 @@ export class Game {
   private onColonyEvent(event: string) {
     this.broadcast({ t: 'colony', e: event });
     this.chat.tell('colony', event);
-    if (event === 'collapse') for (const entity of this.entities) if (entity.kind === Kind.queen) this.remove(entity);
+    if (event === 'newqueen') thankHeirNurses(this);
+    const isQueenGone = event === 'collapse' || event === 'swarm';
+    if (isQueenGone) for (const entity of [...this.entities]) if (entity.kind === Kind.queen) this.remove(entity);
     fillPopulation(this, true);
   }
 
@@ -390,15 +398,6 @@ export class Game {
   rememberNurse(nurse: Entity, cell: number) {
     rememberNurse(this, nurse, cell);
   }
-  /** A hornet feeds its prey to the larvae of the nest. */
-  feedNest(hornet: Entity) {
-    hornet.prey = Math.max(0, hornet.prey - 1);
-    this.nest.sugar = Math.min(MAX_NEST_SUGAR, this.nest.sugar + 42);
-    this.nest.fed++;
-    hornet.energy = Math.min(100, hornet.energy + 18);
-    this.gain(hornet, 'nurse', 6);
-    this.count(hornet, 'nestfood', 1);
-  }
 
   // ---- casualties ----
   fall(entity: Entity, by: Entity | null) {
@@ -453,8 +452,14 @@ export class Game {
   }
   private stepColony() {
     const { colony, sky, nest } = this;
-    colony.step(COLONY_TICKS / TICK, { season: sky.calendar.season, night: sky.night, rain: sky.rain, air: sky.temp });
-    nest.sugar = Math.max(0, Math.min(MAX_NEST_SUGAR, nest.sugar + 0.03 - nest.sugar * 0.0002));
+    colony.step(COLONY_TICKS / TICK, {
+      season: sky.calendar.season,
+      night: sky.night,
+      rain: sky.rain,
+      air: sky.temp,
+      snow: this.winter.drift,
+    });
+    nest.stepJuice(COLONY_TICKS / TICK);
     if (this.clients.size) {
       this.sendChanges();
       return;
@@ -474,7 +479,9 @@ export class Game {
     }
   }
   private reviewPlayers() {
+    this.nest.step();
     fillPopulation(this);
+    this.winter.step();
     reviewAttendance(this);
     this.parties.tidy();
     this.friends.step();
@@ -518,6 +525,9 @@ export class Game {
       hornets: this.countAlive(Kind.hornet),
       players: countPlayers(this),
       nest: Math.round(this.nest.sugar),
+      storey: this.nest.storey,
+      growth: +this.nest.growth.toFixed(2),
+      snow: +this.winter.drift.toFixed(2),
       ranked: rankedBeings(this),
     };
   }

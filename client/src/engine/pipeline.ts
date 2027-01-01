@@ -68,6 +68,8 @@ export interface PostFx {
   /** colours as a bee sees them, 0..1 */
   vision: number;
   hurt: number;
+  /** ice at the rim of the picture, 0..1 */
+  frost?: number;
   /** saturation */
   sat: number;
   vignette: number;
@@ -228,7 +230,7 @@ export class Pipeline {
       uC: hasDepthOfField ? this.composite!.tex : this.hdr.tex,
       uBloom: this.q.bloom ? this.bloomLevels[0]!.tex : this.black,
       uShaft: shaftStrength ? this.shafts!.tex : this.black,
-      uK: [0, BLOOM_STRENGTH * fx.bloom, shaftStrength * SHAFT_STRENGTH, exposure],
+      uK: [fx.frost ?? 0, BLOOM_STRENGTH * fx.bloom, shaftStrength * SHAFT_STRENGTH, exposure],
       uShaftCol: atmosphere.sunColor,
       uTint: fx.tint,
       uFx: [fx.vision, fx.hurt, fx.sat, time],

@@ -6,6 +6,7 @@ import { Sky } from '../../server/weather.ts';
 import { Cell } from '../../shared/comb.ts';
 import { WINTER_S, YEAR_S } from '../../shared/constants.ts';
 import { Rng } from '../../shared/rng.ts';
+import { isWinter } from '../../shared/seasons.ts';
 
 /** Epoch second at which the simulation begins: years start at second 7200 with winter, this is 600 s into spring. */
 const START = 7200 + WINTER_S + 600;
@@ -47,7 +48,10 @@ export function simulateYears(seed: number, years: number, { nurses = 0, onSampl
   let emptySeconds = 0;
   for (let elapsed = 0; elapsed < years * YEAR_S; elapsed += STEP_S) {
     sky.step(STEP_S, START + elapsed);
-    colony.step(STEP_S, { season: sky.calendar.season, night: sky.night, rain: sky.rain, air: sky.temp });
+    const { season } = sky.calendar;
+    // the worst case: nobody ever clears the snow out of the entrance
+    const snow = isWinter(season) ? 1 : 0;
+    colony.step(STEP_S, { season, night: sky.night, rain: sky.rain, air: sky.temp, snow });
     colony.dirtySet.clear();
     if (nurses) nurse(colony, (nurses * STEP_S) / SECONDS_PER_FEEDING);
     const food = colony.honey + colony.nectar;

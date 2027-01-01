@@ -2,6 +2,7 @@
 import { Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
 import { Kind } from '../../shared/constants.ts';
+import { isWinter } from '../../shared/seasons.ts';
 import { blooms } from '../../shared/wild.ts';
 import { Surface } from '../../shared/world.ts';
 import { RESIN_TRACE } from '../acts/hints.ts';
@@ -12,6 +13,14 @@ import { SPECIES_TO_TASTE, TARGET_ANIMAL } from './catalog.ts';
 
 /** Below this temperature outside no flight is asked for, in °C. */
 const MIN_FLIGHT_TEMPERATURE = -2;
+/** From this temperature on there is work outside, and in winter, when the sun of a mild day has to do, in °C. */
+const WARM_ENOUGH = 10;
+const MILD_WINTER_DAY = 5;
+/** Work at the entrance, and carrying waste out, in °C. */
+const MIN_WATCH_TEMPERATURE = 2;
+const MIN_CARRYING_TEMPERATURE = 3;
+/** The season in which the flowers of the year are gone (0..4). */
+const LATE = 2.9;
 /** The first flight is asked for down to this temperature, which only a winter night with rain falls below, °C. */
 const MIN_FIRST_FLIGHT_TEMPERATURE = -5;
 /** From this much rain on (0..1) not even the first flight is asked for. */
@@ -21,14 +30,24 @@ type Condition = (game: Game, entity: Entity) => boolean;
 
 /** A field is worth a duty when it has more open flowers than this. */
 const MIN_FIELD_BLOOMS = 25;
+/** Honey is given away only while the colony has more than this (cell levels). */
+const MIN_STORES = 900;
+/** Hornets raid a hive with at least this much honey (cell levels). */
+const MIN_LOOT = 200;
+/** So much snow in the entrance is worth a duty (0..1). */
+const MIN_SNOW = 0.3;
 /** The entrance of the hive takes more resin while it is not narrower than this. */
 const NARROW_ENTRANCE = 0.85;
 
-/** Fit for flying: not winter, dry, bright and warm enough. */
-export function outdoors(game: Game): boolean {
-  const { calendar, rain, night, temp } = game.sky;
-  return calendar.season < 2.9 && rain < 0.3 && night < 0.6 && temp > 10;
+/** Fit for work in the meadow: dry, bright and warm enough, with flowers that are open. */
+export function outdoors({ sky, world }: Game): boolean {
+  const { calendar, rain, night, temp } = sky;
+  const isLate = calendar.season >= LATE;
+  return rain < 0.3 && night < 0.6 && temp > (isLate ? MILD_WINTER_DAY : WARM_ENOUGH) && world.open.includes(true);
 }
+
+/** The animals of the meadow sleep through the cold part of the year. */
+const isAnimalSeason = ({ sky }: Game) => sky.calendar.season < LATE && sky.temp > WARM_ENOUGH;
 
 /** Good enough for a flight that needs no flowers: also in winter and in the evening, but not in the rain. */
 export function flyable({ sky }: Game): boolean {
@@ -69,14 +88,13 @@ const hasNoPrey: Condition = (_game, entity) => entity.prey <= 0;
 const isAnimalAbout =
   (name: string): Condition =>
   (game) =>
-    outdoors(game) && game.wild.countAlive(TARGET_ANIMAL[name]!) > 0;
+    outdoors(game) && isAnimalSeason(game) && game.wild.countAlive(TARGET_ANIMAL[name]!) > 0;
 
 function canCarryTrash({ colony, sky }: Game, entity: Entity): boolean {
   return (
     colony.count[Cell.dirty]! >= 4 &&
-    sky.temp > 11 &&
+    sky.temp > MIN_CARRYING_TEMPERATURE &&
     sky.rain < 0.3 &&
-    sky.calendar.season < 2.9 &&
     entity.pollen < 0.05 &&
     entity.resin <= RESIN_TRACE
   );
@@ -88,14 +106,23 @@ const CONDITIONS: Record<string, Condition> = {
   ask: (_game, entity) => entity.energy < 92,
   clean: ({ colony }) => colony.count[Cell.dirty]! >= 4,
   feed: ({ colony }) => colony.count[Cell.larva]! >= 40,
-  queen: ({ colony }) => colony.queenless <= 0,
+  queen: ({ colony }) => colony.succession.hasQueen && !colony.succession.isSwarming,
   honey: ({ colony }) => colony.count[Cell.nectar]! >= 30,
   build: ({ colony }) => colony.count[Cell.none]! >= 40,
-  guard: ({ sky }) => sky.temp > 9 && sky.calendar.season < 2.95,
+  guard: ({ sky }) => sky.temp > MIN_WATCH_TEMPERATURE,
   warm: ({ sky }) => sky.temp < 12,
   groom: hasCompany,
-  give: (game, entity) => hasCompany(game, entity) && (entity.nectar > 0.05 || outdoors(game)),
+  give: (game, entity) => hasCompany(game, entity) && (entity.nectar > 0.05 || game.colony.honey > MIN_STORES),
   trash: canCarryTrash,
+  repair: ({ colony }) => colony.count[Cell.worn]! >= 4,
+  royal: ({ colony }) => colony.succession.hasHeirs,
+
+  // in winter
+  uncap: ({ colony, sky }) => isWinter(sky.calendar.season) && colony.honey > MIN_STORES,
+  snow: ({ winter }) => winter.drift > MIN_SNOW,
+  thaw: (game, entity) => isWinter(game.sky.calendar.season) && hasCompany(game, entity),
+  airing: (game) => isWinter(game.sky.calendar.season) && flyable(game) && game.sky.temp > MIN_CARRYING_TEMPERATURE,
+
   follow: (game, entity) => outdoors(game) && dancers(game, entity).length > 0,
   dance: (game, entity) => outdoors(game) && !!entity.site && entity.site.q > MIN_SITE_YIELD,
 
@@ -114,7 +141,7 @@ const CONDITIONS: Record<string, Condition> = {
   race: flyable,
   field: (game) => outdoors(game) && openFields(game).length > 0,
   trip: (game, entity) => outdoors(game) && openFields(game).length > 0 && entity.resin <= RESIN_TRACE,
-  dew: (game, entity) => outdoors(game) && entity.nectar + entity.water < 0.45,
+  dew: (game, entity) => outdoors(game) && game.sky.calendar.season < LATE && entity.nectar + entity.water < 0.45,
 
   // animals
   crab: isAnimalAbout('crab'),
@@ -122,10 +149,11 @@ const CONDITIONS: Record<string, Condition> = {
   lizard: isAnimalAbout('lizard'),
   dragonfly: isAnimalAbout('dragonfly'),
   grub: isAnimalAbout('grub'),
-  ant: (game) => outdoors(game) && game.wild.countAlive(Kind.ant) >= 2,
+  ant: (game) => outdoors(game) && isAnimalSeason(game) && game.wild.countAlive(Kind.ant) >= 2,
   moth: ({ wild }) => wild.countAlive(Kind.moth) > 0,
   dodge: (game) =>
     outdoors(game) &&
+    isAnimalSeason(game) &&
     game.wild.countAlive(Kind.mantis) + game.wild.countAlive(Kind.lizard) + game.wild.countAlive(Kind.dragonfly) > 0,
 
   // hornets
@@ -133,7 +161,8 @@ const CONDITIONS: Record<string, Condition> = {
   bite: hasNoPrey,
   nestfood: (_game, entity) => entity.prey > 0,
   sap: (_game, entity) => entity.energy < 80 && entity.prey <= 0,
-  loot: ({ colony, sky }, entity) => entity.prey <= 0 && colony.honey > 200 && sky.calendar.season < 2.9,
+  loot: (game, entity) =>
+    entity.prey <= 0 && game.colony.honey > MIN_LOOT && (!isWinter(game.sky.calendar.season) || flyable(game)),
 };
 
 export function possible(game: Game, entity: Entity, name: string): boolean {

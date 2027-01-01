@@ -11,6 +11,17 @@ const SIGHT = 95;
 const HUNT_PAUSE_SECONDS = 330;
 const HUNT_PAUSE_PER_DAY = 6;
 const MIN_HUNT_PAUSE_SECONDS = 150;
+/** With less health than this it goes home. One that has come for a swarm gives up sooner. */
+const WOUNDED = 34;
+const DISCOURAGED = 62;
+/** Energy with which it leaves the nest, and with which it does when the larvae have hardly any juice left. */
+const RESTED = 85;
+const HUNGRY = 55;
+const SCARCE_JUICE = 5;
+/** For a swarm it comes back again and again, until somebody draws it away: with this chance, for so long (s). */
+const RAID_SECONDS = 40;
+const TURN_CHANCE = 0.4;
+const TURN_SECONDS = [3.5, 6] as const;
 /** Values of `target` while hunting. */
 const AT_HIVE = 0;
 const AT_LAIR = 1;
@@ -65,7 +76,8 @@ function chooseUrgentState(brain: Brain) {
     brain.state = 'escape';
     brain.timer = 5;
   }
-  if (hornet.hp < 34 && brain.state !== 'home' && brain.state !== 'nest') {
+  const limit = brain.isRaider ? DISCOURAGED : WOUNDED;
+  if (hornet.hp < limit && brain.state !== 'home' && brain.state !== 'nest') {
     brain.state = 'home';
     brain.timer = 60;
   }
@@ -104,7 +116,8 @@ function restInNest(brain: Brain, isInNest: boolean) {
     input.btn = Button.use;
     return;
   }
-  const isRested = hornet.energy > 85 && hornet.hp > 70 && !staysInNest(brain) && brain.timer < 0;
+  const enough = brain.game.nest.sugar > SCARCE_JUICE ? RESTED : HUNGRY;
+  const isRested = hornet.energy > enough && hornet.hp > 70 && !staysInNest(brain) && brain.timer < 0;
   if (isRested || hornet.prey > 0) {
     brain.state = hornet.prey > 0 ? 'home' : 'hunt';
     brain.timer = rng.range(50, 90);
@@ -233,6 +246,19 @@ export function startChase(brain: Brain, bee: Entity, seconds: number) {
   bee.client?.event({ t: 'hunt', id: hornet.id });
 }
 
+/** Goes for the queen of a swarm as soon as it has nothing else on its mind. */
+export function pursue(brain: Brain, queen: Entity) {
+  if (brain.state === 'hunt' || brain.state === 'start') startChase(brain, queen, RAID_SECONDS);
+}
+
+/** Somebody who stings it may draw it away from the queen for a while. */
+export function turnAgainst(brain: Brain, bee: Entity) {
+  const { rng } = brain.game;
+  const isBusy = brain.state !== 'chase' || brain.opponent === bee || brain.opponent?.isBee;
+  if (isBusy || bee.isProtected || bee.isChild || !rng.chance(TURN_CHANCE)) return;
+  startChase(brain, bee, rng.range(...TURN_SECONDS));
+}
+
 function chase(brain: Brain, dt: number) {
   const { game, entity: hornet, opponent: bee } = brain;
   const { body, input } = hornet;
@@ -242,8 +268,9 @@ function chase(brain: Brain, dt: number) {
     brain.lairUntil = 0;
     return;
   }
-  // after biting a player it turns away before the next attack: that leaves a moment to escape
-  const hasJustBitten = bee.owner && bee.lastBy === hornet && game.time - bee.lastHurt < 0.3;
+  // after biting a player or a queen it turns away before the next attack: that leaves a moment to escape
+  const isSpared = bee.owner || !bee.isBee;
+  const hasJustBitten = isSpared && bee.lastBy === hornet && game.time - bee.lastHurt < 0.3;
   if (hasJustBitten) brain.retreatTime = game.rng.range(1.5, 2.4);
   if (bee.client && brain.thoughts % 10 === 0) bee.client.event({ t: 'chase', id: hornet.id });
   if (brain.retreatTime > 0) {
@@ -261,7 +288,9 @@ function chase(brain: Brain, dt: number) {
   );
   if (distance < 6) aimAt(brain, bee);
   input.btn = distance > 16 && hornet.energy > 50 ? Button.sprint : 0;
-  if (distance < 2.9 && brain.thoughts % 2) input.btn = bee.hp < 60 || !bee.isOnFeet ? Button.guard : Button.attack;
+  // a queen is too heavy to be carried away
+  const canCarry = bee.isBee && (bee.hp < 60 || !bee.isOnFeet);
+  if (distance < 2.9 && brain.thoughts % 2) input.btn = canCarry ? Button.guard : Button.attack;
 }
 
 function hasLostPrey(brain: Brain, bee: Entity): boolean {

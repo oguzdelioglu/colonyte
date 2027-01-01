@@ -13,6 +13,7 @@ import type {
 } from '../../../shared/family.ts';
 import type { FriendInfo, Inviters } from '../../../shared/friends.ts';
 import type { FamilyGoal, GoalKind, GoalsView } from '../../../shared/goals.ts';
+import type { SwarmStage } from '../../../shared/hollows.ts';
 import type { JointNews, JointPart, JointTask } from '../../../shared/joint.ts';
 import type { AlbumEntry, LineageView, Side, Tree } from '../../../shared/lineage.ts';
 import type { MatePlace, PartyCandidate, PartyMember, PartyNews } from '../../../shared/party.ts';
@@ -31,15 +32,25 @@ export interface Colony {
   larva: number;
   dirty: number;
   clean: number;
+  worn: number;
   built: number;
   temp: number;
   gate: number;
   gen: number;
   queen: number | boolean;
+  /** 0..1: how well the queen is fed, how much the colony wants to swarm, how far the young queens have grown. */
+  care: number;
+  mood: number;
+  heirs?: number;
+  /** 0..1: how much snow lies in the entrance. */
+  snow: number;
   bees: number;
   hornets: number;
   players: number;
+  /** Juice of the larvae in the nest of the hornets, its storeys (0: there is none), and 0..1 of the next one. */
   nest: number;
+  storey: number;
+  growth: number;
   /** Beings in the game that are on the board of the week, with their places. */
   ranked: [id: number, place: number][];
 }
@@ -218,7 +229,7 @@ export interface HitReport {
   soft?: number;
 }
 
-/** An event of the whole meadow. */
+/** An event of the whole meadow. k: its kind, n: progress, s: seconds left, fresh: 1 when it has just begun. */
 export interface MeadowEvent {
   k: string;
   n: number;
@@ -227,6 +238,13 @@ export interface MeadowEvent {
   zone: number;
   at: [number, number, number];
   fresh: number;
+  /** The one it is about: the queen of the swarm, or the mouse. */
+  id?: number;
+  /** The swarm. hp: health of the queen in percent, alone: 1 when nobody is with her, to: the hollow in which it will live. */
+  hp?: number;
+  stage?: SwarmStage;
+  alone?: number;
+  to?: [number, number, number];
 }
 
 interface FromBee {
@@ -347,6 +365,10 @@ export interface ServerMessages {
   col: Colony;
   /** News about the colony, for example 'queendead'. */
   colony: { e: string };
+  /** The new queen has hatched, and the player has fed her `n` times. */
+  crowned: { n: number };
+  /** The nest of the hornets and its storeys. xp: what the player has earned with it. Only hornets are told. */
+  nest: { e: 'founded' | 'grown' | 'ended'; n: number; xp?: number };
   wx: WeatherReport;
   /** Hazards on arrival: 1 for every web that is whole, and whether pesticide is in the air. */
   hz: { webs: number[]; spray: number };
@@ -355,7 +377,7 @@ export interface ServerMessages {
   /** Pesticide starts in `s` seconds, or has ended. */
   spray: { on: number; s?: number };
   event: MeadowEvent;
-  evend: { k: string; ok: number; mine: number; lost?: number };
+  evend: { k: string; ok: number; mine: number; xp?: number; lost?: number };
 
   // ---- tasks and progress ----
   me: SelfSummary;

@@ -1,40 +1,53 @@
 // The colony: the 28,800 cells of the comb are its real state. Virtual workers (the population) keep the basic order
 // going, players and bots work on the same cells by hand. The economy follows the seasons and balances itself.
 import { BROOD, CELLS, Cell, cellRow, cellSide, packCell } from '../shared/comb.ts';
-import { YEAR_S } from '../shared/constants.ts';
 import { decodeRuns, encodeRuns, Msg, Writer } from '../shared/protocol.ts';
-import { clamp, type Rng, smoothStep } from '../shared/rng.ts';
+import { clamp, lerp, type Rng, smoothStep } from '../shared/rng.ts';
 import { CombCells, FULL_LEVEL, UNSUITABLE } from './colony/cells.ts';
+import { type ColonyEnv, NEST_TEMPERATURE, summerHeat, winterLoss } from './colony/climate.ts';
 import { furnishComb } from './colony/founding.ts';
-import { BLOOM, EGG_LAYING, MORTALITY, valueInSeason } from './colony/seasons.ts';
+import { BLOOM, BROOD_NEST, EGG_LAYING, MORTALITY, valueInSeason } from './colony/seasons.ts';
+import { Succession } from './colony/succession.ts';
 
+export type { ColonyEnv } from './colony/climate.ts';
 export { BLOOM } from './colony/seasons.ts';
-
-/** What the colony feels of the world outside. */
-export interface ColonyEnv {
-  /** 0..4: spring, summer, autumn, winter. */
-  season: number;
-  /** 0..1 */
-  night: number;
-  /** 0..1 */
-  rain: number;
-  /** Temperature (°C). */
-  air: number;
-}
 
 export const POP_START = 2400;
 export const HONEY_GOAL = 2600;
 
-const START_TEMPERATURE = 34.5;
 /** Time in which the virtual workers visit every cell once (s). */
 const SCAN_SECONDS = 12;
 /** Food stores the foragers aim for: near this amount they bring less (cell levels). */
 const FOOD_GOAL = 66000;
 /** A larger colony needs more for the winter. Without this, good nurses would starve it (cell levels). */
 const FOOD_PER_BEE = 26;
-/** From this population on the colony can divide. */
-const SWARM_POPULATION = 5200;
+/** A swarm takes this share of the bees along, and honey for the journey (cell levels, at most a share of the stores). */
+const SWARM_SHARE = 0.45;
+const SWARM_HONEY = 6000;
+const SWARM_HONEY_SHARE = 0.25;
 const COLLAPSE_POPULATION = 150;
+/** Eggs of a hungry queen and of one who is fed all the time, compared with the usual ones. */
+const LAYING_WHEN_HUNGRY = 0.7;
+const LAYING_WHEN_FED = 1.3;
+/** How well the bees of the court feed the queen when nobody helps them (0..1). */
+export const USUAL_CARE = 0.5;
+
+/** So many dirty and worn cells always remain for the players. */
+const SPARE_DIRTY_CELLS = 70;
+const SPARE_WORN_CELLS = 60;
+/** A cell from which a bee has hatched is worn with this chance. */
+const WEAR_BY_BROOD = 0.05;
+/** In frost the wax gets brittle: below this temperature outside (°C), with this chance for each visit of a clean cell,
+ *  until so many cells are worn. */
+const FROST = { below: 2, chance: 0.0002, limit: 150 } as const;
+/** A night of frost in which nobody kept the cluster warm: share of the bees and of the eggs and larvae that die, and the
+ *  number of cells that break. */
+const FREEZING = { bees: 0.06, brood: 0.3, cells: 45 } as const;
+/** Warmth of the cluster that the bees can make up for by shivering (°C), and the time in which that wears off (s). */
+const MOST_WARMTH = 4;
+const WARMTH_SECONDS = 20;
+/** What the honey of a cell that was opened for them is good for (°C). */
+const WARMTH_PER_MEAL = 0.5;
 /** Most cells in one network message. */
 const DELTA_CELLS = 700;
 /** Players only see four shades of hunger: the level with which a larva of this satiety is shown. */
@@ -49,23 +62,24 @@ type SavedColony = ReturnType<Colony['save']>;
 export class Colony extends CombCells {
   pop = POP_START;
   /** Temperature of the brood nest (°C). */
-  temp = START_TEMPERATURE;
+  temp = NEST_TEMPERATURE;
   /** 0..1: how far the entrance is narrowed with propolis. */
   gate = 0;
   /** Cooling by water and fanning; wears off. */
   cooling = 0;
-  /** Heating by shivering bees; wears off. */
-  heatWork = 0;
+  /** Heating by shivering bees (°C); wears off. */
+  warmth = 0;
+  /** 0..1: how well the queen is fed. */
+  queenCare = USUAL_CARE;
   generation = 1;
-  /** Time until a new queen has grown up (s); 0 = there is a queen. */
-  queenless = 0;
-  /** Year of the last swarm. */
-  swarmed = -1;
+  /** The queen, the young queens and the swarm. */
+  readonly succession = new Succession(this);
   /** Contributions in total, for the display. */
   made = { bees: 0, honey: 0 };
   onEvent: (e: string) => void = () => {};
   /** The next cell the virtual workers visit. */
   private nextCell = 0;
+  private isFrosty = false;
   /** Work and goods that do not yet add up to a whole cell level, egg or cell. */
   private pending = { nectar: 0, pollen: 0, eat: 0, lay: 0, build: 0 };
   private writer = new Writer(8192);
@@ -80,8 +94,8 @@ export class Colony extends CombCells {
     this.clear();
     furnishComb(this, this.rng, keep);
     this.pop = POP_START;
-    this.queenless = 0;
-    this.temp = START_TEMPERATURE;
+    this.succession.reset();
+    this.temp = NEST_TEMPERATURE;
     this.gate = 0;
   }
 
@@ -91,19 +105,22 @@ export class Colony extends CombCells {
     const food = this.honey + this.nectar;
     const heatStress = clamp((this.temp - 36.6) / 3);
     const coldStress = clamp((31.5 - this.temp) / 5);
+    this.isFrosty = v.air < FROST.below;
     this.visitCells(dt, food, heatStress, coldStress);
     const { built } = this;
     this.collectAndConsume(dt, v, food);
     this.storeHarvest();
     const isStarving = this.feedPopulation();
-    this.layEggs();
+    this.layEggs(valueInSeason(BROOD_NEST, v.season));
     this.buildComb(dt, v, food, built);
     const mortality = valueInSeason(MORTALITY, v.season) * (1 + coldStress * 5 + heatStress * 2);
     this.pop = Math.max(0, this.pop - this.pop * (mortality + (isStarving ? 0.006 : 0)) * dt);
     this.regulateTemperature(dt, v, food);
     this.gate = Math.max(0, this.gate - dt / 5400);
-    this.raiseQueen(dt);
-    this.swarmOrCollapse(v, food, built);
+    const news = this.succession.step(dt, v, this.pop);
+    if (news === 'swarm') this.divide();
+    else if (news) this.onEvent(news);
+    if (this.pop < COLLAPSE_POPULATION) this.collapse();
   }
 
   /** Goes through the cells in order; one round takes 12 seconds. */
@@ -133,8 +150,14 @@ export class Colony extends CombCells {
         if (age > BROOD.pupa + (cell % 97)) this.hatch(cell);
         break;
       case Cell.dirty:
-        // some dirty cells always remain for the players
-        if (this.count[Cell.dirty]! > 70 && this.rng.next() < 0.22) this.set(cell, Cell.clean, 0);
+        if (this.count[Cell.dirty]! > SPARE_DIRTY_CELLS && this.rng.next() < 0.22) this.set(cell, Cell.clean, 0);
+        break;
+      case Cell.worn:
+        if (this.count[Cell.worn]! > SPARE_WORN_CELLS && !this.isFrosty && this.rng.next() < 0.1)
+          this.set(cell, Cell.clean, 0);
+        break;
+      case Cell.clean:
+        if (this.isFrosty && this.count[Cell.worn]! < FROST.limit && this.rng.next() < FROST.chance) this.wear(cell);
         break;
       case Cell.nectar:
         this.thickenNectar(cell, age);
@@ -184,7 +207,13 @@ export class Colony extends CombCells {
   private hatch(cell: number) {
     this.pop += 1 + this.care[cell]! * 0.25;
     this.made.bees++;
-    this.set(cell, Cell.dirty, 0);
+    if (this.rng.next() < WEAR_BY_BROOD) this.wear(cell);
+    else this.set(cell, Cell.dirty, 0);
+  }
+
+  /** The walls of the cell break: it stays empty until somebody repairs it. */
+  wear(cell: number) {
+    this.set(cell, Cell.worn, 0);
   }
 
   private thickenNectar(cell: number, age: number) {
@@ -228,11 +257,13 @@ export class Colony extends CombCells {
 
   /** Eggs per second. */
   private layingRate(season: number, food: number): number {
-    if (this.queenless > 0) return 0;
-    const isBroodNestUncomfortable = this.temp > 38 || this.temp < 30;
+    const { hasQueen, isSwarming } = this.succession;
+    if (!hasQueen || isSwarming) return 0;
+    const isBroodNestUncomfortable = this.temp > 38 || this.temp < 29;
     return (
       1.3 *
       valueInSeason(EGG_LAYING, season) *
+      lerp(LAYING_WHEN_HUNGRY, LAYING_WHEN_FED, this.queenCare) *
       clamp(this.pop / 1200, 0.3, 1.2) *
       clamp(food / 5000, 0.1, 1) *
       (isBroodNestUncomfortable ? 0.3 : 1)
@@ -262,10 +293,11 @@ export class Colony extends CombCells {
     return this.eat(units) < units * 0.5;
   }
 
-  private layEggs() {
+  /** `edge`: how far out the brood nest reaches. Eggs for which there is no room in it are lost. */
+  private layEggs(edge: number) {
     while (this.pending.lay >= 1) {
       this.pending.lay--;
-      const cell = this.pick(Cell.clean, 12, (i) => (this.zone[i]! < 0.92 ? -this.zone[i]! : UNSUITABLE));
+      const cell = this.pick(Cell.clean, 12, (i) => (this.zone[i]! < edge ? -this.zone[i]! : UNSUITABLE));
       if (cell >= 0) this.set(cell, Cell.egg, 0);
     }
   }
@@ -289,41 +321,40 @@ export class Colony extends CombCells {
     return cellRow(cell) * 0.02 + (isMiddleComb ? 1 : 0) + this.rng.next();
   }
 
-  /** In summer water and fanning cool the hive, in winter the cluster keeps it warm. */
+  /** In summer water and fanning cool the hive, in winter the cluster keeps it warm and shivering bees help. */
   private regulateTemperature(dt: number, v: ColonyEnv, food: number) {
     this.cooling = Math.max(0, this.cooling - dt * 0.02);
-    this.heatWork = Math.max(0, this.heatWork - dt * 0.12);
-    const summerHeat = Math.max(0, v.air - 29) * 0.42;
+    this.warmth = Math.min(MOST_WARMTH, this.warmth) * Math.exp(-dt / WARMTH_SECONDS);
     const cooling = Math.min(this.cooling, 3) * 0.9;
-    const target = 34.6 + summerHeat - cooling - this.winterHeatLoss(v.air, food);
+    const loss = Math.max(0, winterLoss(v, this.pop, food) - this.warmth);
+    const target = NEST_TEMPERATURE + summerHeat(v.air) - cooling - loss;
     this.temp += (Math.max(target, v.air + 4) - this.temp) * (1 - Math.exp(-dt / 40));
   }
 
-  /** A small or hungry cluster cannot keep warm; shivering bees help (°C). */
-  private winterHeatLoss(air: number, food: number): number {
-    if (air >= 14) return 0;
-    const missingBees = clamp((1100 - this.pop) / 1100) * 9;
-    return Math.max(0, missingBees + (food < 60 ? 12 : 0) - Math.min(4, this.heatWork));
+  /** The old queen moves out with nearly half of the bees: the natural limit of the growth. */
+  divide() {
+    this.pop *= 1 - SWARM_SHARE;
+    this.eat(Math.min(SWARM_HONEY, (this.honey + this.nectar) * SWARM_HONEY_SHARE));
+    this.generation++;
+    this.succession.settle();
+    this.onEvent('swarm');
   }
 
-  private raiseQueen(dt: number) {
-    if (this.queenless <= 0) return;
-    this.queenless = Math.max(0, this.queenless - dt);
-    if (this.queenless === 0) this.onEvent('newqueen');
-  }
-
-  /** A crowded and full colony divides in spring: the natural limit of its growth. A tiny one starts again. */
-  private swarmOrCollapse({ season }: ColonyEnv, food: number, built: number) {
-    const year = Math.floor(this.time / YEAR_S);
-    const isSwarmSeason = season > 0.45 && season < 1.6 && this.swarmed !== year;
-    if (isSwarmSeason && this.pop > SWARM_POPULATION && this.count[Cell.clean]! < built * 0.12) {
-      this.swarmed = year;
-      this.pop *= 0.55;
-      this.eat(Math.min(6000, food * 0.25));
-      this.generation++;
-      this.onEvent('swarm');
+  /** The cluster got too cold in a night of frost. */
+  freeze() {
+    const { rng } = this;
+    this.pop *= 1 - FREEZING.bees;
+    for (const type of [Cell.egg, Cell.larva]) {
+      for (const cell of this.cellsOf(type)) if (rng.next() < FREEZING.brood) this.set(cell, Cell.dirty, 0);
     }
-    if (this.pop >= COLLAPSE_POPULATION) return;
+    for (let i = 0; i < FREEZING.cells; i++) {
+      const cell = this.pick(Cell.clean, 1, () => 0);
+      if (cell >= 0) this.wear(cell);
+    }
+  }
+
+  /** So few bees cannot go on. Others move in and start again. */
+  private collapse() {
     this.onEvent('collapse');
     this.generation++;
     this.found();
@@ -339,6 +370,21 @@ export class Colony extends CombCells {
 
   clean(i: number) {
     if (this.type(i) !== Cell.dirty) return false;
+    this.set(i, Cell.clean, 0);
+    return true;
+  }
+
+  /** Opens a sealed cell: the honey feeds the bees that heat. */
+  uncap(i: number) {
+    if (this.type(i) !== Cell.honey || this.level(i) < FULL_LEVEL) return false;
+    this.draw(i, 1);
+    this.warmth += WARMTH_PER_MEAL;
+    return true;
+  }
+
+  /** Makes a worn cell usable again. */
+  repair(i: number) {
+    if (this.type(i) !== Cell.worn) return false;
     this.set(i, Cell.clean, 0);
     return true;
   }
@@ -413,6 +459,7 @@ export class Colony extends CombCells {
 
   /** The numbers shown to the players. */
   summary() {
+    const { hasQueen, hasHeirs, growth, mood } = this.succession;
     return {
       pop: Math.round(this.pop),
       honey: Math.round(this.honey),
@@ -422,11 +469,15 @@ export class Colony extends CombCells {
       larva: this.count[Cell.larva]!,
       dirty: this.count[Cell.dirty]!,
       clean: this.count[Cell.clean]!,
+      worn: this.count[Cell.worn]!,
       built: this.built,
       temp: +this.temp.toFixed(1),
       gate: +this.gate.toFixed(2),
       gen: this.generation,
-      queen: this.queenless > 0 ? 0 : 1,
+      queen: hasQueen ? 1 : 0,
+      care: +this.queenCare.toFixed(2),
+      mood: +mood.toFixed(2),
+      heirs: hasHeirs ? +growth.toFixed(2) : undefined,
     };
   }
 
@@ -439,13 +490,13 @@ export class Colony extends CombCells {
       temp: this.temp,
       gate: this.gate,
       gen: this.generation,
-      queenless: this.queenless,
-      swarmed: this.swarmed,
+      succession: this.succession.save(),
       made: this.made,
     };
   }
 
-  load(o: SavedColony) {
+  /** `queenless`: in older saves the seconds until the next queen, who did not grow up in a cell then. */
+  load(o: Omit<SavedColony, 'succession'> & { succession?: SavedColony['succession']; queenless?: number }) {
     const cells = decodeRuns(new Uint8Array(Buffer.from(o.cells, 'base64')), CELLS);
     const ageBytes = Buffer.from(o.ages, 'base64');
     const ages = new Uint16Array(ageBytes.buffer.slice(ageBytes.byteOffset, ageBytes.byteOffset + ageBytes.length));
@@ -454,8 +505,8 @@ export class Colony extends CombCells {
     this.temp = o.temp;
     this.gate = o.gate;
     this.generation = o.gen;
-    this.queenless = o.queenless;
-    this.swarmed = o.swarmed;
     this.made = o.made;
+    if (o.succession) this.succession.load(o.succession);
+    else if (o.queenless) this.succession.loseQueen();
   }
 }

@@ -1,4 +1,5 @@
 // Trunks, branches and the dry stalks that hold the spider webs.
+import { HOLE, hollowsOf } from '../../../../shared/hollows.ts';
 import { lerp, Rng, TAU } from '../../../../shared/rng.ts';
 import { type Limb, limbRadius, treeRadius, type Web, type World } from '../../../../shared/world.ts';
 import { BARK_DEPTH, barkRelief } from './bark.ts';
@@ -26,6 +27,37 @@ export function addTrees(world: World, detail: MeshDetail, builderAt: BuilderAt)
       material: tree.pine ? Material.pine : Material.oak,
       seed: tree.seed,
       relief: barkRelief(100 + index, 0.8, Math.min(BARK_DEPTH, tree.r * 0.026)),
+    });
+  });
+}
+
+/** Outline of a hole: healed bark around it, then inwards to a floor just above the trunk. */
+const HOLE_PROFILE: Profile = [
+  [-1.2, 2.2],
+  [-0.1, 1.98],
+  [0.55, 1.7],
+  [1.05, 1.44],
+  [1.2, 1.24],
+  [1.0, 1.08],
+  [0.7, 0.98],
+  [0.5, 0.88],
+  [0.45, 0.4],
+  [0.45, 0],
+].map(([position, radius]) => [position!, radius! * HOLE.radius]);
+
+/** The hollow trees in which a swarm can settle. */
+export function addHollows(world: World, detail: MeshDetail, builderAt: BuilderAt) {
+  hollowsOf(world).forEach(({ x, y, z, nx, ny, nz }, index) => {
+    addTurnedBody(builderAt(x, z), {
+      origin: [x, y, z],
+      axis: [nx, ny, nz],
+      profile: HOLE_PROFILE,
+      sides: detail.sides(30),
+      material: Material.knot,
+      seed: 0.3 + index * 0.2,
+      // higher than wide, and not quite round
+      relief: (angle, _position, radius) =>
+        -radius * (0.2 * Math.sin(angle) ** 2 + 0.05 * Math.sin(angle * 3 + index * 2) + 0.03 * Math.sin(angle * 7)),
     });
   });
 }

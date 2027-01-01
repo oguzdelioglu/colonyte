@@ -11,6 +11,7 @@ interface Notice {
 const COLONY_NOTICES: Record<string, Notice> = {
   queendead: { text: 'notices.queenDied', icon: 'queen', tone: 'bad' },
   newqueen: { text: 'notices.queenNew', icon: 'queen', tone: 'good' },
+  heirs: { text: 'notices.queensGrow', icon: 'queen', tone: 'good' },
   swarm: { text: 'notices.swarmed', icon: 'hex', tone: 'good' },
   collapse: { text: 'notices.collapsed', icon: 'hex', tone: 'bad' },
 };

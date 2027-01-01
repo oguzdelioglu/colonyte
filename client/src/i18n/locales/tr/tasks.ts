@@ -102,13 +102,37 @@ export const tasks: Messages['tasks'] = {
       title: 'Salkımı ısıt',
       text: 'Peteğin ortasında {warm} basılı tutup titre. Koloni üşümesin.',
     },
+    repair: {
+      title: 'Peteği onar',
+      text: 'Kırılan gözleri taze mumla kapat.',
+    },
+    royal: {
+      title: 'Kraliçe yetiştir',
+      text: 'Kraliçe adaylarını gözlerinde arı sütüyle besle.',
+    },
+    uncap: {
+      title: 'Bal gözlerini aç',
+      text: 'Kovanı ısıtan arılara sırlı baldan pay aç.',
+    },
+    snow: {
+      title: 'Kar temizliği',
+      text: 'Kar kovan ağzını kapatıyor, içerisi nemleniyor. Karı dışarı it.',
+    },
+    thaw: {
+      title: 'Uyuşan arılar',
+      text: 'Salkımdan ayrılan arılar soğuktan uyuştu. Yanlarına git, ısıt.',
+    },
+    airing: {
+      title: 'Kış uçuşu',
+      text: 'Arılar kışın dışarı çıkmak için ılık bir saat bekler. Bir tur at, oyalanmadan dön.',
+    },
     groom: {
       title: 'Kardeşlerini temizle',
       text: 'İki farklı arının tozunu al. Temizlenen arı iyileşir.',
     },
     give: {
       title: 'Nektarını paylaş',
-      text: 'Kursağındaki nektarı kovandaki arılara ağızdan ver.',
+      text: 'Kovandaki arılara ağızdan nektar ya da bal ver.',
     },
     patrol: {
       title: 'Kovanı kolaçan et',
@@ -208,7 +232,7 @@ export const tasks: Messages['tasks'] = {
     },
     nestfood: {
       title: 'Yuvayı besle',
-      text: 'Avını kâğıt yuvaya götür, {use} basılı tut.',
+      text: 'Avını kâğıt yuvaya götür, {use} basılı tut. Yuva onunla büyür.',
     },
     emerge: {
       title: 'Yeniden doğ',
@@ -280,6 +304,24 @@ export const tasks: Messages['tasks'] = {
       title: 'Fırtına cephesi',
       text: 'Fırtına her yandan yaklaşıyor. Geldiğinde kovanda ol. O zamana dek uçuş primi iki kat.',
     },
+    exodus: {
+      title: 'Oğul çıkıyor',
+      text: 'Eski kraliçe arıların yarısıyla bir ağaç kovuğuna taşınıyor. Yanında uç, eşek arılarını ondan uzak tut.',
+    },
+    frost: {
+      title: 'Ayaz gecesi',
+      text: 'Salkım üşüyor. Petekte {warm} basılı tut, yan yana daha çok ısıtır. Uyuşmuş arıları da ısıt.',
+    },
+    mouse: {
+      title: 'Kovanda fare var',
+      text: 'Bal yiyor ve peteği kırıyor. Arkasından sok, doğrulunca uzaklaş.',
+    },
+  },
+  hornetEvents: {
+    exodus: {
+      title: 'Havada oğul var',
+      text: 'Bir kraliçe arılarıyla yolda. Ağaç kovuğuna varmadan onu ısır.',
+    },
   },
 };
 
@@ -299,6 +341,13 @@ export const steps: Messages['steps'] = {
   needJelly: 'Arı sütün bitti. Önce yanıp sönen gözden polen ye',
   queen: 'Kraliçeye yaklaş, {use} basılı tut',
   nurse: 'Işıldayan bakıcıya yaklaş, {use} basılı tut',
+  repair: 'Yanıp sönen kırık göze yürü, {use} basılı tut',
+  royal: 'Yanıp sönen kraliçe gözüne yürü, {use} basılı tut',
+  uncap: 'Yanıp sönen sırlı bal gözüne yürü, {use} basılı tut',
+  draw: 'Yanıp sönen gözden bal al: {use} basılı tut',
+  snow: 'Kovan ağzındaki kara kon, {use} basılı tut',
+  thaw: 'Işıldayan uyuşmuş arıya yürü, {use} basılı tut',
+  airing: 'Işık sütununa uç',
   groom: 'Işıldayan arıya yaklaş, {use} basılı tut',
   give: 'Işıldayan arıya yaklaş, {use} ile nektar ver',
   guard: 'Kovan ağzına kon, {guard} basılı tut',
@@ -389,6 +438,12 @@ export const work: Messages['work'] = {
   dew: 'Çam balı yala',
   take: 'Çöpü yüklen',
   loot: 'Bal çal',
+  repair: 'Gözü onar',
+  royal: 'Kraliçe adayını besle',
+  uncap: 'Bal gözünü aç',
+  snow: 'Karı temizle',
+  thaw: '{name} adlı arıyı ısıt',
+  draw: 'Bal al',
   someone: 'Bu',
   aBee: 'Bir arı',
 };

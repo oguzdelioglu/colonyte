@@ -1,4 +1,4 @@
-// The animals of the wild: crab spider, mantis, dragonfly, lizard, wax moth, ant and caterpillar (grub).
+// The animals of the wild: crab spider, mantis, dragonfly, lizard, wax moth, ant, caterpillar (grub) and mouse.
 // Every attack is announced first (warning time) and then aims at the place where the player is at that moment: a dash
 // to the side avoids it and gives a short chance to strike back.
 // Animals without a player nearby sleep; bot bees are not hunted as hard as players.
@@ -16,6 +16,7 @@ import { flyLikeDragonfly, onDragonflyHurt } from './wild/dragonfly.ts';
 import { crawlLikeGrub } from './wild/grub.ts';
 import { liveLikeLizard, onLizardHurt } from './wild/lizard.ts';
 import { crawlLikeMoth, onMothHurt } from './wild/moth.ts';
+import { driveOff, liveLikeMouse, onMouseHurt } from './wild/mouse.ts';
 import { turnTo } from './wild/movement.ts';
 import { findPlace, isPlayerNear, takeFlowerColor } from './wild/placement.ts';
 
@@ -32,6 +33,8 @@ const RETREAT_RADIUS = 160;
 const ANGER_SECONDS = 8;
 /** Key of the moth night in the table of the next births. */
 const MOTH_VISIT = 'moth';
+/** These guests decide for themselves how long they stay. */
+const STUBBORN_GUESTS: readonly number[] = [Kind.moth, Kind.mouse];
 
 const birthKey = (zone: number, kind: number) => `${zone}:${kind}`;
 
@@ -95,7 +98,7 @@ export class Wild {
       animal,
       spec,
       zone,
-      state: 'rest',
+      state: kind === Kind.mouse ? 'enter' : 'rest',
       stateTimeLeft: rng.range(2, 8),
       attackCooldown: 1.5,
       target: null,
@@ -110,6 +113,8 @@ export class Wild {
       angerLeft: 0,
       phase: rng.range(0, 6.28),
       progress: 0,
+      leap: null,
+      leaps: 0,
     };
     if (place.flower >= 0) takeFlowerColor(this.game.world, beast);
     this.list.push(beast);
@@ -120,6 +125,15 @@ export class Wild {
     const index = this.list.indexOf(beast);
     if (index >= 0) this.list.splice(index, 1);
     if (beast.animal.alive) this.game.remove(beast.animal);
+  }
+
+  /** The animals that came with an event leave, or only those of one kind. */
+  sendGuestsAway(kind = -1) {
+    for (const beast of [...this.list]) {
+      const own = beast.animal.kind;
+      const isMeant = kind < 0 ? !STUBBORN_GUESTS.includes(own) : own === kind;
+      if (beast.guest && isMeant) this.remove(beast);
+    }
   }
 
   /** Every 2 seconds: animals in season settle, the dead are replaced after a while, those out of season leave. */
@@ -190,7 +204,9 @@ export class Wild {
     for (const beast of [...this.list]) {
       const { body } = beast.animal;
       if (beast.animal.gone || !beast.animal.alive) continue;
-      if (!isPlayerNear(this.game, body.x, body.y, body.z, AWAKE_RADIUS)) {
+      // a mouse plunders whether anybody is watching or not
+      const isAwake = beast.animal.kind === Kind.mouse || isPlayerNear(this.game, body.x, body.y, body.z, AWAKE_RADIUS);
+      if (!isAwake) {
         this.sleep(beast);
         continue;
       }
@@ -239,6 +255,9 @@ export class Wild {
       case Kind.moth:
         crawlLikeMoth(this, beast, dt);
         break;
+      case Kind.mouse:
+        liveLikeMouse(this, beast, dt);
+        break;
       default:
         crawlLikeGrub(this, beast, dt);
     }
@@ -253,5 +272,12 @@ export class Wild {
     else if (entity.kind === Kind.lizard) onLizardHurt(beast);
     else if (entity.kind === Kind.ant && by) onAntHurt(beast);
     else if (entity.kind === Kind.moth) onMothHurt(beast);
+    else if (entity.kind === Kind.mouse) onMouseHurt(this, beast);
+  }
+
+  /** An animal that is too large to be killed has had enough. */
+  driveOff(entity: Entity) {
+    const beast = this.beastOf(entity);
+    if (beast) driveOff(beast);
   }
 }

@@ -1,5 +1,6 @@
 // Markers in the world: goal, hive, food, alarms, signals of other bees and colony events.
 import { Mode } from '../../../../shared/actions.ts';
+import { Kind } from '../../../../shared/constants.ts';
 import type { SelfState } from '../../../../shared/protocol.ts';
 import type { Mark, MarkKind } from '../../game/guide.ts';
 import { distance, eventText, t } from '../../i18n/index.ts';
@@ -9,7 +10,7 @@ import { settings } from '../store.ts';
 import type { HudContext } from './context.ts';
 import { DUTY_ICON, isPlaced, markIcon, SIGNAL_LOOKS } from './symbols.ts';
 
-/** These markers move to the edge of the screen instead of disappearing. */
+/** These markers always move to the edge of the screen instead of disappearing. */
 const KEPT_AT_EDGE = new Set<MarkKind>(['goal', 'sos', 'alarm', 'signal', 'food', 'gold', 'corner']);
 /** Closer than this the player has arrived. */
 const ARRIVED_DISTANCE = 1.6;
@@ -45,10 +46,19 @@ function createPin(symbolName: IconName): MarkerPin {
 /** The goal gets its place first; the others make way. */
 const goalFirst = (a: Mark, b: Mark) => Number(b.kind === 'goal') - Number(a.kind === 'goal');
 
-function labelOf(mark: Mark): string {
+function labelOf(mark: Mark, isHornet: boolean): string {
   if (mark.kind === 'signal') return t(SIGNAL_LOOKS[Number(mark.icon)]?.name ?? 'signals.come');
-  if (mark.kind === 'event') return eventText(mark.icon ?? '').title;
+  if (mark.kind === 'event') return eventText(mark.icon ?? '', undefined, isHornet).title;
   return mark.label;
+}
+
+/** Whether the mark moves to the edge of the screen instead of disappearing. */
+function isKeptAtEdge({ kind, icon: symbol, id }: Mark): boolean {
+  // of the party only the wounded are shown at the edge: the list has an arrow to everyone
+  if (kind === 'mate') return symbol === 'sos';
+  // an event that is about somebody moves around with that one
+  if (kind === 'event') return id !== undefined;
+  return KEPT_AT_EDGE.has(kind);
 }
 
 export class WorldMarkers {
@@ -73,9 +83,7 @@ export class WorldMarkers {
         if (!mark.world || !isPlaced(mark)) continue;
         const range = Math.hypot(mark.x - self.x, mark.y - self.y, mark.z - self.z);
         if (this.isNeedless(mark, self, range)) continue;
-        // of the party only the wounded are shown at the edge: the list has an arrow to everyone
-        const isKept = KEPT_AT_EDGE.has(mark.kind) || (mark.kind === 'mate' && mark.icon === 'sos');
-        const atEdge = isKept ? 'withRoom' : 'never';
+        const atEdge = isKeptAtEdge(mark) ? 'withRoom' : 'never';
         const spot = place(game, area, mark.x, mark.y, mark.z, atEdge);
         if (!spot) continue;
         seen.add(mark.key);
@@ -94,6 +102,7 @@ export class WorldMarkers {
     const { guide, threats } = this.context.game;
     if (mark.kind === 'alarm') return self.mode === Mode.cling || self.clingers > 0 || !!threats.hunter;
     if (mark.kind === 'mate') return mark.icon !== 'sos' && settings.names && range < NAME_TAG_DISTANCE;
+    if (mark.kind === 'event') return threats.list.some(({ id }) => id === mark.id);
     if (mark.kind !== 'goal') return false;
     if (range < ARRIVED_DISTANCE) return true;
     const { step } = guide;
@@ -117,7 +126,7 @@ export class WorldMarkers {
     pin.root.style.opacity = isWayArrow ? this.context.game.wayArrows.strength.toFixed(2) : '';
     setVisible(pin.arrow, spot.arrowAngle !== null);
     if (spot.arrowAngle !== null) pin.arrow.style.transform = `rotate(${spot.arrowAngle}rad)`;
-    setText(pin.label, labelOf(mark));
+    setText(pin.label, labelOf(mark, this.context.session.kind === Kind.hornet));
     setText(pin.distance, range > MIN_SHOWN_DISTANCE ? distance(range) : '');
   }
 

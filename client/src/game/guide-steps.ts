@@ -1,6 +1,6 @@
 // The next step of every task: what to do, and where.
 
-import { Mode } from '../../../shared/actions.ts';
+import { Act, Mode } from '../../../shared/actions.ts';
 import { Cell, cellLevel, cellType, neighbors } from '../../../shared/comb.ts';
 import { Kind } from '../../../shared/constants.ts';
 import { EntFlag, Flag } from '../../../shared/protocol.ts';
@@ -22,6 +22,7 @@ import {
   leaveHive,
   leaveHome,
   leaveNest,
+  MAX_LEVEL,
   nearestCell,
   type Step,
   type StepContext,
@@ -39,6 +40,8 @@ const MIN_RIPE_LEVEL = 8;
 const MIN_LOOT_LEVEL = 3;
 /** Away from the entrance, where the guards stand. */
 const isDeepInside = (z: number) => z < HIVE.z + 34;
+/** A bee this near to the place of the task is the numb one (cm). */
+const NUMB_RANGE = 4;
 /** Bees further away from the entrance are no longer marked as prey. */
 const PREY_RANGE = 170;
 
@@ -130,9 +133,56 @@ function helpBee(context: StepContext, messageKey: MessageKey, onlyBots: boolean
   return beeStep(messageKey, bee);
 }
 
+/** The nectar comes from the flowers, or the honey from the stores. */
 function giveNectar(context: StepContext): Step {
   if (context.self.nectar >= 0.05) return helpBee(context, 'steps.give', true);
-  return visitFlower(context, 'nectar');
+  if (!context.isInside) return visitFlower(context, 'nectar');
+  const honey = nearestCell(context, Cell.honey, 1);
+  if (honey >= 0) return cellStep(context, 'steps.draw', honey, Cell.honey, 1);
+  return cellStep(context, 'steps.draw', nearestCell(context, Cell.nectar, 1), Cell.nectar, 1);
+}
+
+function repairComb(context: StepContext): Step {
+  if (!context.isInside) return goHome(context);
+  return cellStep(context, 'steps.repair', nearestCell(context, Cell.worn), Cell.worn);
+}
+
+function raiseQueen(context: StepContext): Step {
+  if (!context.isInside) return goHome(context);
+  const jellyStep = makeJelly(context, 0.1);
+  if (jellyStep) return jellyStep;
+  return cellStep(context, 'steps.royal', nearestCell(context, Cell.queen), Cell.queen);
+}
+
+// ---- winter ----
+
+function openHoney(context: StepContext): Step {
+  if (!context.isInside) return goHome(context);
+  return cellStep(context, 'steps.uncap', nearestCell(context, Cell.honey, MAX_LEVEL), Cell.honey, MAX_LEVEL);
+}
+
+function clearSnow(context: StepContext): Step {
+  const { isInside, body, world } = context;
+  if (isInside && isDeepInside(body.z)) return leaveHive(context);
+  return { messageKey: 'steps.snow', target: world.gate(4), radius: 14 };
+}
+
+/** The server knows where the numb bee lies. As soon as it is in sight the way leads to the bee itself. */
+function warmNumbBee(context: StepContext): Step {
+  const { isInside, duty, finder, body } = context;
+  if (!isInside) return goHome(context);
+  const numb = finder.entity(body, ({ act }, _id, { x, y, z }) => {
+    const [siteX, siteY, siteZ] = duty.at ?? [x, y, z];
+    return act === Act.sleep && Math.hypot(x - siteX, y - siteY, z - siteZ) < NUMB_RANGE;
+  });
+  return numb ? beeStep('steps.thaw', numb) : goToSite(context, 'steps.thaw');
+}
+
+/** Out to the beam of light, and home again. */
+function flyRound(context: StepContext): Step | null {
+  const { isInside, duty } = context;
+  if (duty.n >= 1) return isInside ? null : goHome(context);
+  return isInside ? leaveHive(context) : goToSite(context, 'steps.airing');
 }
 
 function dance(context: StepContext): Step {
@@ -333,7 +383,13 @@ const PLANS: Record<string, (context: StepContext) => Step | null> = {
   race: atSite('steps.race'),
   dew: atSite('steps.honeydew'),
   loot: robHoney,
+  repair: repairComb,
+  royal: raiseQueen,
   warm: (context) => (context.isInside ? atCombCentre(context, 'steps.warm', 8, 7) : goHome(context)),
+  uncap: openHoney,
+  snow: clearSnow,
+  thaw: warmNumbBee,
+  airing: flyRound,
   rescue: helpFriend('steps.rescue', 9),
   defend: helpFriend('steps.defend', 0),
   ...JOINT_PLANS,

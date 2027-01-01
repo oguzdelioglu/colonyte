@@ -76,6 +76,9 @@
   .has-ev {
     --ev: 38px;
   }
+  .has-ev.has-note {
+    --ev: 57px;
+  }
   .ground {
     top: 30%;
   }

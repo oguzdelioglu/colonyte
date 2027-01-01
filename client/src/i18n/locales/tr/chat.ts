@@ -31,4 +31,7 @@ export const chat: Messages['chat'] = {
   newsWon: '{title}: başarıldı!',
   newsLost: '{title}: başarılamadı',
   newsSeason: 'Mevsim: {season}',
+  newsNestFounded: 'Genç bir eşek arısı kraliçesi ormanda yuva kurdu',
+  newsNestGrown: 'Eşek arısı yuvası artık {n} katlı',
+  newsNestEnded: 'Don, eşek arısı yuvasını bitirdi. Yuva {n} katlıydı',
 };

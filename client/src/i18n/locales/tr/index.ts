@@ -10,7 +10,7 @@ import { creatures } from './creatures.ts';
 import { family, familyNames } from './family.ts';
 import { goals } from './goals.ts';
 import { deeds, league, tiers, titles } from './league.ts';
-import { abilities, causes, jobs, lifeCard, records, synergies } from './life.ts';
+import { abilities, causes, hornetJobs, jobs, lifeCard, records, synergies } from './life.ts';
 import { album, branches, lineage, looks, moments, notebook, phases } from './lineage.ts';
 import { menu } from './menu.ts';
 import { readyNames } from './names.ts';
@@ -62,6 +62,7 @@ export const tr: Messages = {
   creatures,
   abilities,
   jobs,
+  hornetJobs,
   causes,
   lifeCard,
   records,

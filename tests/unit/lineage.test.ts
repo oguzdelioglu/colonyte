@@ -171,7 +171,7 @@ test('a level that opens something says what, and everything is opened once', ()
 test('notebook: every page is complete and every entry is worth something', () => {
   assert.equal(PAGES.flower.length, FLOWERS.length);
   assert.equal(PAGES.zone.length, ZONE_KEYS.length);
-  assert.equal(PAGES.creature.length, 12);
+  assert.equal(PAGES.creature.length, 13);
   assert.equal(new Set(CREATURES).size, CREATURES.length);
   const entries = PAGE_NAMES.flatMap((page) => PAGES[page].map((subject) => entryOf(page, subject)));
   assert.equal(new Set(entries).size, ENTRIES);
@@ -529,8 +529,8 @@ test('claw: the last gift carries two prey to the nest', () => {
   kill();
   assert.equal(hornet.prey, 2);
   const { fed } = game.nest;
-  game.feedNest(hornet);
-  game.feedNest(hornet);
+  game.nest.feed(hornet);
+  game.nest.feed(hornet);
   assert.deepEqual([hornet.prey, game.nest.fed - fed], [0, 2]);
 });
 

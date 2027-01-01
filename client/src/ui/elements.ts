@@ -25,17 +25,20 @@ export function createElement<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
+/** The markup that each element shows, to leave it alone while nothing changes. */
+const lastMarkup = new WeakMap<HTMLElement, string>();
+
 /** Sets the text of an element. */
 export const setText = (element: HTMLElement, value: string) => {
-  if (element.textContent !== value) element.textContent = value;
+  if (element.textContent === value) return;
+  element.textContent = value;
+  lastMarkup.delete(element);
 };
 
 /** Shows or hides an element. */
 export const setVisible = (element: HTMLElement, visible: boolean) => {
   if (element.hidden === visible) element.hidden = !visible;
 };
-
-const lastMarkup = new WeakMap<HTMLElement, string>();
 
 /** Sets the markup of an element. Only for trusted markup: texts go through `rich` first. */
 export function setMarkup(element: HTMLElement, markup: string) {

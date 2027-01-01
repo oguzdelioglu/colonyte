@@ -1,4 +1,5 @@
 // The visible world: light by time, season and weather; here all parts of the landscape and the hive come together.
+import { STOREYS } from '../../../shared/nest.ts';
 import { type Calendar, calendar } from '../../../shared/seasons.ts';
 import type { World } from '../../../shared/world.ts';
 import type { UniVal } from '../engine/gl.ts';
@@ -17,6 +18,7 @@ import { HIVE_SKY } from './hive-light.ts';
 import { Motes } from './motes.ts';
 import { Props } from './props.ts';
 import { type Atmosphere, atmosphere, envSky, Sky } from './sky.ts';
+import { SwarmCloud } from './swarm-cloud.ts';
 import { Terrain } from './terrain.ts';
 import { Water } from './water.ts';
 
@@ -34,6 +36,9 @@ const WEATHER_KEYS = ['cloud', 'rain', 'fog', 'windX', 'windZ', 'snow'] as const
 
 /** Wind speed that counts as 1 in the shaders. */
 const WIND_UNIT = 9;
+
+/** How quickly the cells of the hornets follow a change of the nest, per second. */
+const NEST_CHANGE = 0.5;
 
 /** Seconds between two updates of the reflections. */
 const REFLECTION_INTERVAL = 1.2;
@@ -61,6 +66,7 @@ export class Scene {
   motes: Motes;
   comb: Comb;
   critters: Critters;
+  swarm: SwarmCloud;
   /** state of every cell, from the server */
   combBytes: Uint8Array | null = null;
   /** contact shadows of the bees: x, y, z relative to the camera, and radius */
@@ -94,6 +100,11 @@ export class Scene {
   uniforms: Record<string, UniVal> = {};
   /** bee relative to the camera, body scale */
   private focus = [0, 0, 0, 1];
+  /** How much snow lies in the entrance of the hive, 0..1, from the server. */
+  drift = 0;
+  /** The nest of the hornets, from the server: its storeys (0: there is none), and 0..1 of the next one. */
+  nest: { storey: number; growth: number } | null = null;
+  private showsNest = false;
   /** Places with short grass, see game/glades.ts. */
   glades: readonly Glade[] = [];
   /** The camera is inside the hive and the entrance is not in the picture: only the hive is drawn. */
@@ -111,6 +122,7 @@ export class Scene {
     this.motes = new Motes(q);
     this.comb = new Comb(world, q.heroLod > 1);
     this.critters = new Critters(world, q);
+    this.swarm = new SwarmCloud(q);
     this.calendar = calendar(epoch);
     this.atmosphere = atmosphere(this.calendar.day, 0.2, 0, this.calendar.season, 0);
     this.env.bake({ uSky: this.atmosphere.sky });
@@ -126,10 +138,24 @@ export class Scene {
     this.world.setSeason(this.calendar.season);
     this.updateWeather(weather, dt);
     this.updateSeason();
+    this.props.drift += (this.drift - this.props.drift) * damp(1.5, dt);
+    this.updateNest(dt);
     this.updateMotes();
     this.motes.tick(dt, this.wind);
     this.updateReflections(dt);
     this.uniforms = { ...this.shared.uniforms, uEnv: this.env.tex, uEnvHive: this.hive.tex };
+  }
+
+  /** The cells of the hornets follow the size of the nest. Those of a nest that has ended stay, and are empty. */
+  private updateNest(dt: number) {
+    if (!this.nest) return;
+    const { storey, growth } = this.nest;
+    const { brood } = this.props;
+    const step = this.showsNest ? damp(NEST_CHANGE, dt) : 1;
+    const reach = Math.min(1, (storey - 1 + growth) / (STOREYS.length - 1));
+    if (storey) brood[0]! += (reach - brood[0]!) * step;
+    brood[1]! += ((storey ? 1 : 0) - brood[1]!) * step;
+    this.showsNest = true;
   }
 
   private updateWeather(target: Weather, dt: number) {
@@ -250,6 +276,7 @@ export class Scene {
   transparent(cam: Camera) {
     if (this.inside > 0.7) return;
     this.critters.transparent(cam, this.uniforms, this.calendar.day);
+    this.swarm.draw(cam, this.uniforms);
     this.motes.draw(this.uniforms, this.foliage.atlas);
   }
 }

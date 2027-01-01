@@ -1,4 +1,5 @@
 // The figures of the colony in the panel: stores, brood, climate, and whether the honey will last through the winter.
+import { juiceOf, STOREYS } from '../../../../shared/nest.ts';
 import { calendar } from '../../../../shared/seasons.ts';
 import { clamp } from '../../engine/math.ts';
 import type { Colony } from '../../game/session.ts';
@@ -20,6 +21,10 @@ const WINTER_HONEY_PER_BEE = 5.8;
 const NECTAR_TO_HONEY = 0.6;
 /** Levels of a full cell. */
 const CELL_LEVELS = 15;
+/** So many worn cells are nothing unusual. */
+const MANY_WORN_CELLS = 80;
+/** From this much snow in the entrance on the hive feels it. */
+const NOTICEABLE_SNOW = 0.3;
 
 type Fact = [label: MessageKey, value: string, level: number, color?: string];
 
@@ -43,7 +48,19 @@ function factsOf(colony: Colony): Fact[] {
     ['status.brood', amount(colony.brood), colony.brood / FULL_BROOD, '#e8dcb8'],
     ['status.hiveTemperature', temperature, temperatureLevel, '#f08a3c'],
     ['status.entranceSeal', percent(colony.gate), colony.gate, '#a3502a'],
+    ['status.queenCare', percent(colony.care), colony.queen ? colony.care : 0, '#c98be0'],
   ];
+}
+
+/** What is going on in the hive besides, with a mark when somebody should do something about it. */
+function newsOf(colony: Colony): [text: string, isWarning: boolean][] {
+  const { queen, heirs, mood, worn, snow } = colony;
+  const news: [string, boolean][] = [[t(queen ? 'status.queenAlive' : 'status.queenDead'), !queen]];
+  if (heirs !== undefined) news.push([t('status.queensGrow', { share: percent(heirs) }), false]);
+  if (queen && mood >= 1) news.push([t('status.swarmReady'), false]);
+  if (worn > MANY_WORN_CELLS) news.push([t('status.wornCells', { n: worn }), true]);
+  if (snow > NOTICEABLE_SNOW) news.push([t('status.snowedIn'), true]);
+  return news;
 }
 
 function createWinterNote(colony: Colony): HTMLElement {
@@ -51,6 +68,24 @@ function createWinterNote(colony: Colony): HTMLElement {
   if (missing <= 0) return createElement('p', '', {}, t('status.winterReady'));
   const grams = amount((missing / CELL_LEVELS) * HONEY_GRAMS);
   return createElement('p', 'warn', {}, t('status.winterShort', { grams }));
+}
+
+/** The nest of the hornets, for those who live in it. */
+export function createNestFacts({ storey, growth, nest, hornets }: Colony): HTMLElement {
+  const facts: Fact[] = [
+    ['status.nestStoreys', `${storey} / ${STOREYS.length}`, storey / STOREYS.length],
+    ['status.nestGrowth', percent(growth), growth],
+    ['status.nestSecretion', amount(nest), nest / juiceOf(STOREYS.length), '#f08a3c'],
+  ];
+  const workers = createElement('small', '', {}, t('status.hornets', { n: hornets }));
+  return createElement(
+    'section',
+    'facts',
+    { 'aria-label': t('status.nest') },
+    createElement('h3', '', {}, t('status.nest'), workers),
+    storey ? createElement('ul', '', {}, ...facts.map(createFact)) : null,
+    createElement('p', '', {}, t(storey ? 'status.nestNote' : 'status.nestEmpty')),
+  );
 }
 
 /** `now`: time of the calendar in seconds. */
@@ -72,7 +107,7 @@ export function createColonyFacts(colony: Colony, now: number): HTMLElement {
       createElement('small', '', {}, `${t('status.generation', { n: colony.gen })} · ${players} · ${bots}`),
     ),
     createElement('ul', '', {}, ...factsOf(colony).map(createFact)),
-    createElement('p', colony.queen ? '' : 'warn', {}, t(colony.queen ? 'status.queenAlive' : 'status.queenDead')),
+    ...newsOf(colony).map(([text, isWarning]) => createElement('p', isWarning ? 'warn' : '', {}, text)),
     createWinterNote(colony),
     createElement('p', '', {}, t('status.season', { minutes, season: nextSeason })),
   );

@@ -1,7 +1,7 @@
-// The queen: walks over the brood nest and lays eggs into clean cells.
+// The queen: walks over the brood nest and lays eggs into clean cells. With a swarm she moves out, see journey.ts.
 import { Act, Mode } from '../../shared/actions.ts';
 import { Cell, cellSide } from '../../shared/comb.ts';
-import { CELLS_PER_SIDE, COMB, Surface } from '../../shared/world.ts';
+import { CELLS_PER_SIDE, COMB, HIVE, Surface } from '../../shared/world.ts';
 import { UNSUITABLE } from '../colony/cells.ts';
 import type { Brain } from './brain.ts';
 import { findCell } from './cell-work.ts';
@@ -14,6 +14,10 @@ const BROOD_NEST_EDGE = 0.95;
 
 /** The cell in the middle of the brood nest, for a queen that finds no clean one. */
 const NEST_CENTRE = 2 * CELLS_PER_SIDE + 40 * COMB.cols + 30;
+/** The side of the comb on which she lives. */
+const QUEEN_SIDE = 2;
+/** On the way back from a swarm she gives up after so long without getting ahead, and is simply there (s). */
+const LOST_SECONDS = 9;
 
 const cellPosition: number[] = [];
 
@@ -21,11 +25,19 @@ export function ruleAsQueen(brain: Brain, dt: number) {
   const { game, entity: queen } = brain;
   const { colony } = game;
   const { body, input } = queen;
+  if (brain.journey) {
+    brain.journey.follow(brain, dt);
+    return;
+  }
+  if (brain.isReturning) {
+    const isHome = brain.landOnComb(QUEEN_SIDE, game.world.hiveY + 4, HIVE.z);
+    if (isHome || brain.stuckTime > LOST_SECONDS) brain.isReturning = false;
+    return;
+  }
   if (body.tag !== Surface.comb || body.mode !== Mode.walk) {
     returnToBroodNest(brain);
     return;
   }
-  queen.energy = Math.max(12, queen.energy - dt * 0.12);
   if (brain.state === 'lay') {
     layEgg(brain);
     return;
@@ -42,9 +54,10 @@ export function ruleAsQueen(brain: Brain, dt: number) {
   input.wy *= 0.8;
   input.wz *= 0.8;
   if (distance >= 0.4) return;
-  if (colony.queenless <= 0 && game.sky.calendar.season < LAST_LAYING_SEASON) {
+  if (game.sky.calendar.season < LAST_LAYING_SEASON) {
     brain.state = 'lay';
-    brain.timer = LAY_SECONDS;
+    // whoever is well fed lays faster
+    brain.timer = LAY_SECONDS / (0.5 + colony.queenCare);
     queen.setAct(Act.lay);
   } else brain.target = -1;
 }
@@ -55,7 +68,7 @@ function returnToBroodNest(brain: Brain) {
   const { game, entity: queen } = brain;
   const { colony } = game;
   queen.body.mode = Mode.walk;
-  const cleanCell = colony.pick(Cell.clean, 60, (i) => (cellSide(i) === 2 ? -colony.zone[i]! : UNSUITABLE));
+  const cleanCell = colony.pick(Cell.clean, 60, (i) => (cellSide(i) === QUEEN_SIDE ? -colony.zone[i]! : UNSUITABLE));
   game.stand(queen, game.world.cell(cleanCell >= 0 ? cleanCell : NEST_CENTRE, cellPosition));
 }
 

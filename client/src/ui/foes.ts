@@ -31,9 +31,12 @@ export const FOE_LOOKS: Record<ThreatKind, FoeLook> = {
   moth: { icon: 'moth', name: 'creatures.moth', height: 1 },
   ant: { icon: 'ant', name: 'creatures.ant', height: 0.9 },
   grub: { icon: 'grub', name: 'creatures.grub', height: 1.1 },
+  mouse: { icon: 'mouse', name: 'creatures.mouse', height: 2.6 },
 };
 
-const LARGE_KINDS = new Set<ThreatKind>(['hornet', 'bird', 'mantis', 'lizard', 'dragonfly']);
+const LARGE_KINDS = new Set<ThreatKind>(['hornet', 'bird', 'mantis', 'lizard', 'dragonfly', 'mouse', 'queen']);
+/** They are after food and not after the player, even when they have just struck. */
+const NO_HUNTERS = new Set<ThreatKind>(['crab', 'ant', 'mouse']);
 /** Most markers at the same time, without those that chase the player. */
 const MAX_BEES = 5;
 const MAX_LARGE = 5;
@@ -160,7 +163,9 @@ export class FoeMarks {
   /** Enemies that matter although they do not chase the player keep a marker at the edge if there is room. */
   private atEdge(threat: Threat, isTarget: boolean): AtEdge {
     const isNearHornet = threat.kind === 'hornet' && threat.distance < HORNET_EDGE_DISTANCE;
-    return isTarget || isNearHornet || threat.id === this.game.guide.step?.targetId ? 'withRoom' : 'never';
+    const { step, marks } = this.game.guide;
+    const isWanted = threat.id === step?.targetId || threat.id === marks.get('event')?.id;
+    return isTarget || isNearHornet || isWanted ? 'withRoom' : 'never';
   }
 
   /** Counts the threat and says whether its group already has enough markers. */
@@ -221,8 +226,7 @@ export class FoeMarks {
 
   private labelOf(threat: Threat, isAttacking: boolean): string {
     if (isAttacking) return t('creatures.stalking');
-    if (threat.isHunting && threat.kind !== 'crab' && threat.kind !== 'ant' && !threat.isHarmless)
-      return t('creatures.hunting');
+    if (threat.isHunting && !NO_HUNTERS.has(threat.kind) && !threat.isHarmless) return t('creatures.hunting');
     return threat.bot || !threat.name ? t(FOE_LOOKS[threat.kind].name) : threat.name;
   }
 

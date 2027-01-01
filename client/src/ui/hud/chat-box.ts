@@ -172,9 +172,12 @@ export class ChatBox {
     this.log.scrollTop = this.log.scrollHeight;
   }
 
+  private get isHornet() {
+    return this.context.session.kind === Kind.hornet;
+  }
   private belongs = ({ ch }: ChatLine) => this.tab === 'any' || this.tab === ch;
   private createRow = (line: ChatLine): HTMLElement[] => {
-    const row = createLine(line, (element) => this.showActions(line, element));
+    const row = createLine(line, this.isHornet, (element) => this.showActions(line, element));
     return row ? [row] : [];
   };
 
@@ -230,7 +233,7 @@ export class ChatBox {
     for (const line of lines) {
       // on a phone there is only room for what people say
       if (line.ch === 'news' && (isPhone || line.me)) continue;
-      const row = createLine(line);
+      const row = createLine(line, this.isHornet);
       if (row) this.pass(row, line.ch === 'news' ? NEWS_SECONDS : LINE_SECONDS);
       if (CLOSE_CHANNELS.has(line.ch) && !line.me && !this.isOpen) this.context.cue('soft');
     }

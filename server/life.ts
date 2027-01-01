@@ -8,6 +8,7 @@ import { clamp } from '../shared/rng.ts';
 import { SURGE } from '../shared/surge.ts';
 import { SYNERGY } from '../shared/synergy.ts';
 import { HIVE } from '../shared/world.ts';
+import { USUAL_CARE } from './colony.ts';
 import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
 
@@ -21,6 +22,13 @@ const DEADLY_COLD = 9;
 const COOLING_FROM = 40;
 /** Warming the winter cluster counts only below this outside temperature, °C. */
 const CLUSTER_WARMING_BELOW = 14;
+/** What a shivering bee gives to the cluster per second, °C. The bots are only there to keep themselves warm. */
+const CLUSTER_WARMTH = 0.045;
+const CLUSTER_WARMTH_OF_BOTS = 0.002;
+/** The queen loses so much energy per second, and never falls below the first value while there are stores like these. */
+const QUEEN_HUNGER = 0.14;
+const COURT_FOOD = 900;
+const STARVING_QUEEN = 12;
 /** A bee recovers when it has not been hurt for this long. */
 const RECOVERY_DELAY_SECONDS = 6;
 /** Health lost for every day beyond the natural life span. */
@@ -67,7 +75,7 @@ export function live(game: Game, entity: Entity, dt: number) {
   const { body } = entity;
   if (body.mode === Mode.dead) return;
   if (entity.kind === Kind.queen) {
-    liveAsQueen(entity, dt);
+    liveAsQueen(game, entity, dt);
     return;
   }
   if (entity.kind > Kind.hornet) return;
@@ -109,12 +117,16 @@ export function live(game: Game, entity: Entity, dt: number) {
   updateFlight(game, entity);
 }
 
-/** Laying eggs makes the queen hungry, so the nurses always have work. */
-function liveAsQueen(queen: Entity, dt: number) {
-  queen.speed = 1;
-  queen.canFly = false;
+/** Laying eggs makes the queen hungry. Her court keeps her going, but only nurses who bring jelly feed her well. */
+function liveAsQueen({ colony }: Game, queen: Entity, dt: number) {
+  const journey = queen.bot?.journey;
+  queen.speed = journey?.pace ?? 1;
+  queen.canFly = !!journey || !!queen.bot?.isReturning;
+  queen.shield = journey ? SHIELD_OF_SWARM : 1;
   queen.hp = Math.min(queen.maxHp, queen.hp + dt * 0.5);
-  queen.energy = Math.max(20, queen.energy - dt * 0.08);
+  const least = colony.honey + colony.nectar > COURT_FOOD ? USUAL_CARE * 100 : STARVING_QUEEN;
+  queen.energy = Math.max(least, queen.energy - dt * QUEEN_HUNGER);
+  colony.queenCare = queen.energy / 100;
 }
 
 /** A wounded bee dies when its time runs out. Being carried slows this down, and a hornet's grip stops it. */
@@ -220,12 +232,16 @@ function towardsComfort(balance: number, endurance: number): number {
   return nearest + (balance - nearest) * (1 - BOON.endurance.heat * endurance);
 }
 
+/** Share of a blow that reaches the queen through the bees of her swarm. */
+const SHIELD_OF_SWARM = 0.45;
+
 function warmCluster(game: Game, entity: Entity, dt: number) {
-  game.colony.heatWork += dt * 0.03;
+  game.colony.warmth += dt * (entity.bot ? CLUSTER_WARMTH_OF_BOTS : CLUSTER_WARMTH);
   // about once per second
   if (entity.client && (game.tick & 31) === 0) {
     game.gain(entity, 'nurse', 0.25);
     game.count(entity, 'warm', 1);
+    game.events.contribute(entity, 'warm', 0, 1);
   }
 }
 

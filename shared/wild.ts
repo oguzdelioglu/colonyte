@@ -5,7 +5,7 @@ import { distanceTo } from './world/landmarks.ts';
 import { Zone } from './world/zones.ts';
 import { FLOWERS, HIVE, treeRadius, type World } from './world.ts';
 
-export type WildKey = 'crab' | 'mantis' | 'dragonfly' | 'lizard' | 'moth' | 'ant' | 'grub';
+export type WildKey = 'crab' | 'mantis' | 'dragonfly' | 'lizard' | 'moth' | 'ant' | 'grub' | 'mouse';
 export interface WildSpec {
   key: WildKey;
   hp: number;
@@ -128,7 +128,24 @@ export const WILD: Record<number, WildSpec> = {
     xp: 5,
     night: true,
   },
+  [Kind.mouse]: {
+    key: 'mouse',
+    hp: 420,
+    see: 9,
+    reach: 6.5,
+    aim: 1.1,
+    dmg: 30,
+    cool: 3.4,
+    speed: 11,
+    stand: 1.25,
+    head: 0.3,
+    xp: 24,
+    night: true,
+  },
 };
+/** In the last moment of its warning the mouse no longer follows its victim (s). Then it hits everybody who is this near to
+ *  the place it has aimed at (cm): who has run or flown away is safe. */
+export const MOUSE_BITE = { lockSeconds: 0.45, radius: 2.5 } as const;
 /** How dangerous a zone is (1 calm, 2 risky, 3 deadly) and who lives there. The order is that of ZONE_KEYS. */
 export interface Ground {
   risk: 1 | 2 | 3;

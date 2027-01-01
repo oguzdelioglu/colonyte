@@ -166,7 +166,7 @@ export const FINAL = `
 in vec2 u;
 out vec4 o;
 uniform sampler2D uC, uBloom, uShaft;
-// unused, bloom, light shafts, exposure
+// ice at the rim, bloom, light shafts, exposure
 uniform vec4 uK;
 uniform vec3 uShaftCol, uTint;
 // bee vision, pain, saturation, time
@@ -182,6 +182,35 @@ vec2 facet(vec2 p) {
   vec4 h = floor(vec4(p, p - vec2(.5, 1.)) / s.xyxy) + .5;
   vec4 d = vec4(p - h.xy * s, p - (h.zw + .5) * s);
   return dot(d.xy, d.xy) < dot(d.zw, d.zw) ? h.xy * s : (h.zw + .5) * s;
+}
+
+float random(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// Smooth value noise, 0..1.
+float noise(vec2 p) {
+  vec2 i = floor(p),
+    f = fract(p);
+  f = f * f * (3. - 2. * f);
+  return mix(
+    mix(random(i), random(i + vec2(1, 0)), f.x),
+    mix(random(i + vec2(0, 1)), random(i + vec2(1, 1)), f.x),
+    f.y);
+}
+
+// Ice on the picture: needles in the three directions of a crystal, large and small ones.
+float needles(vec2 p) {
+  float s = 0.;
+  p += .05 * vec2(noise(p * 5.), noise(p * 5. + 9.));
+  for (int i = 0; i < 3; i++) {
+    float a = float(i) * 1.0472 + .35,
+      k = float(i) * 17.;
+    vec2 q = vec2(p.x * cos(a) + p.y * sin(a), p.y * cos(a) - p.x * sin(a));
+    s = max(s, smoothstep(.5, .95, noise(q * vec2(4.5, 46.) + k)));
+    s = max(s, .7 * smoothstep(.55, .95, noise(q * vec2(13., 120.) + k + 5.)));
+  }
+  return s;
 }
 
 // Distance from the centre of a hexagon; .5 at its edge.
@@ -233,6 +262,13 @@ void main() {
   c *= 1. - uVig.x * edgeDistance * 1.5;
   c = mix(c, vec3(.45, .02, .0) * l * 1.6, uFx.y * smoothstep(.12, .62, edgeDistance * 2.) * .75);
   c += facets * (1. - cell) * vec3(.30, .045, .012) * (.35 + l);
+  // cold: ice grows from the rim inwards
+  if (uK.x > .004) {
+    vec2 p = v * vec2(uVig.y, 1.);
+    float growth = smoothstep(1. - .66 * uK.x, 1.12 - .2 * uK.x, sqrt(edgeDistance * 2.) + .22 * (noise(p * 7.) - .4)),
+      cover = growth * (.3 + .7 * (growth > 0. ? needles(p) : 0.)) * (.35 + .5 * uK.x);
+    c = mix(c, vec3(.56, .72, .86) * (.3 + .9 * l), cover);
+  }
   // film grain hides banding in the 8-bit picture
   c = srgb(clamp(c, 0., 1.));
   c += (grain(gl_FragCoord.xy + fract(uFx.w) * 61.) - .5) / 170.;

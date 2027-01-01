@@ -36,7 +36,8 @@ export function isPreyOf(beast: Beast, other: Entity): boolean {
   if (other.isHornet && beast.animal.kind === Kind.ant && beast.animal.lastBy !== other) return false;
   if (!other.isOnFeet || other.isUntouchable) return false;
   if (mode === Mode.held || mode === Mode.cell || mode === Mode.cling) return false;
-  if (beast.animal.kind !== Kind.ant && other.inside >= 0.3) return false;
+  const isHuntingInside = beast.animal.kind === Kind.ant || beast.animal.kind === Kind.mouse;
+  if (!isHuntingInside && other.inside >= 0.3) return false;
   // each animal only hunts a third of the bots
   return !other.bot || (other.bot.role !== 'idle' && (beast.animal.id + other.id) % 3 === 0);
 }

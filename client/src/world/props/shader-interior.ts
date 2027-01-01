@@ -52,6 +52,9 @@ float mouthSun(vec3 q, vec3 ax, float hf, float r, vec3 L) {
 
 /** The paper comb of the hornets: hexagonal cells with eggs, larvae and pupae under silk caps. */
 export const PAPER_BROOD = `
+// The nest: 0..1, how far the cells of each comb reach, and the share of them that is in use.
+uniform vec2 uBrood;
+
 // Distance of a point from the centre of a hexagon.
 float hexD6(vec2 p) {
   p = abs(p);
@@ -83,10 +86,12 @@ void brood(
     fw = fwidth(h.x) + fwidth(h.y),
     rn = hash2(id * 3. + vS.x * 50. + 7.),
     r2 = hash2(id * 5. + vS.x * 31. + 90.);
-  if (rr > .90) return;
-  float ring = rr + (rn - .5) * .30;
-  // empty centre, pupae around it, then larvae, eggs at the edge
-  int t = ring < .24 ? 0 : ring < .52 ? 3 : ring < .80 ? 2 : 1;
+  // a young nest has few cells: new ones are added at the edge
+  float reach = mix(.34, .90, uBrood.x);
+  if (rr > reach) return;
+  float ring = rr / reach * .90 + (rn - .5) * .30 + .30 * (1. - uBrood.x);
+  // where the first hornets have hatched the cells are empty; pupae around them, then larvae, eggs at the edge
+  int t = ring < .24 || fract(r2 * 7.) >= uBrood.y ? 0 : ring < .52 ? 3 : ring < .80 ? 2 : 1;
   // the ray into the cell
   float wall = smoothstep(.415 - fw * .6, .455 + fw * .6, e);
   vec3 rd = vec3(d.x * K, abs(d.y) * K, d.z * K);

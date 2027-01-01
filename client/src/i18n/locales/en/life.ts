@@ -48,6 +48,11 @@ export const jobs = {
   guard: 'Guard',
   forager: 'Forager',
 };
+/** What a hornet calls the same work. */
+export const hornetJobs = {
+  guard: 'Hunter',
+  forager: 'Scout',
+};
 
 /** How a life ended. */
 export const causes = {
@@ -67,6 +72,7 @@ export const causes = {
   lizard: 'Eaten by a lizard',
   dragonfly: 'Fell to a dragonfly',
   ant: 'Overrun by ants',
+  mouse: 'Bitten by a mouse',
   age: 'Died of old age, work done',
 };
 

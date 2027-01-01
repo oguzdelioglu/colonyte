@@ -4,6 +4,7 @@ import type { JointNews, JointTask } from '../../../../shared/joint.ts';
 import type { PartyNews } from '../../../../shared/party.ts';
 import type { Duty } from '../../game/guide.ts';
 import type { Colony } from '../../game/session.ts';
+import type { MeadowEvent } from '../../net/messages.ts';
 import type { Offer } from '../choice.ts';
 import type { DoneMessage } from './task-card.ts';
 
@@ -96,13 +97,16 @@ export interface ServerMessages {
   relative: FromBee & { id: number };
 
   // ---- colony ----
-  /** An event of the colony. k: name, n: progress, s: seconds left. */
-  event: { k: string; n: number; goal: number; s: number; zone?: number; fresh?: number };
-  /** An event ended. mine: the player had a share, lost: honey that was stolen. */
-  evend: { k: string; ok: Bit; mine: Bit; lost?: number };
+  event: MeadowEvent;
+  /** An event ended. mine: the player had a share and gets xp for it, lost: honey that was stolen. */
+  evend: { k: string; ok: Bit; mine: Bit; xp?: number; lost?: number };
   /** The storm front has reached the player. */
   caught: object;
   colony: { e: string };
+  /** The new queen has hatched, and the player has fed her `n` times. */
+  crowned: { n: number };
+  /** The nest of the hornets and its storeys. xp: what the player has earned with it. */
+  nest: { e: 'founded' | 'grown' | 'ended'; n: number; xp?: number };
   col: Colony;
   /** State of the hazards when the player joins. */
   hz: { spray: Bit };

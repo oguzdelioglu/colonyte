@@ -59,7 +59,9 @@ function lookup<Table extends object>(table: Table, name: string | undefined): T
 
 // ---- names ----
 
-export const jobName = (job: string) => format(lookup(messages().jobs, job) ?? '');
+/** A hornet has names of its own for some jobs. */
+export const jobName = (job: string, isHornet = false) =>
+  format((isHornet ? lookup(messages().hornetJobs, job) : undefined) ?? lookup(messages().jobs, job) ?? '');
 export const deedName = (deed: string) => format(lookup(messages().deeds, deed) ?? '');
 /** Title of a player in the ranking, by its position in TITLE_POINTS. */
 export const titleName = (title: number) => format(messages().titles.list[title] ?? '');
@@ -111,9 +113,11 @@ export function lessonProgress(step: number): { n: number; total: number } | nul
   return null;
 }
 
-export function eventText(event: string, zone = ANYWHERE): TitledText {
-  const { events } = messages().tasks;
-  return titled(lookup(events, event) ?? events.flow, zone);
+/** `isHornet`: for the players of the other side, who sometimes want the opposite. */
+export function eventText(event: string, zone = ANYWHERE, isHornet = false): TitledText {
+  const { events, hornetEvents } = messages().tasks;
+  const ofHornets = isHornet ? lookup(hornetEvents, event) : undefined;
+  return titled(ofHornets ?? lookup(events, event) ?? events.flow, zone);
 }
 
 // ---- numbers and units ----

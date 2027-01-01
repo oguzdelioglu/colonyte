@@ -254,10 +254,10 @@ test('a hornet that shivers in its own nest does not warm the bees', () => {
   const { entity } = player;
   advance(game, 2, [player]);
   assert.ok(entity.inside > 0.5 && Math.abs(entity.body.x - NEST.x) < 90, 'at home in the nest');
-  const { heatWork } = game.colony;
   player.input.btn = Button.warm;
   advance(game, 20, [player]);
   assert.ok(game.sky.temp < 10, 'a winter day');
   assert.equal(entity.xp.nurse, 0);
-  assert.ok(game.colony.heatWork <= heatWork, 'the hive gets no heat from the nest');
+  // one player gives 0.9, what there is comes from the bots that keep themselves warm
+  assert.ok(game.colony.warmth < 0.4, `the hive gets no heat from the nest: ${game.colony.warmth}`);
 });

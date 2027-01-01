@@ -168,6 +168,8 @@ void main() {
       aa = max(fw * .75, .004),
       rim = 1. - smoothstep(WALL - aa, WALL + aa, e);
     if (t == 0) rim *= .25 + .75 * lv;
+    // a worn cell: pieces of its wall have broken off
+    if (t == 9) rim *= 1. - smoothstep(.36, .46, texture(uNoise, q * .62 + rn * 7.).g);
     // the view ray in the axes of the cell: x = world z, y = world y, z = depth
     vec3 d = vec3(-V.z, -V.y, abs(dot(V, Ng)));
     d.z = max(d.z, .06);
@@ -197,7 +199,12 @@ void main() {
     } else if (t == 8 && lv > .99) {
       D = .035;
       cap = true;
-    } else if (t == 6) D = mix(.90, .16, lv);
+    } else if (t == 10) {
+      // the cell of a young queen stands on it
+      D = .02;
+      cap = true;
+    } else if (t == 9) D = .17;
+    else if (t == 6) D = mix(.90, .16, lv);
     else if (t == 7 || t == 8) D = mix(.90, .10, lv);
     else if (t == 4) D = .93;
 #ifdef HATCHING
@@ -254,6 +261,9 @@ void main() {
       // the chewed edge: thin, light and torn
       ia = mix(ia, vec3(.80, .60, .34), chew * .8);
       n = normalize(n + vec3(-lp * 3. + nf.gb - .5, 0.) * chew);
+    } else if (t == 10) {
+      ir = .5;
+      ia0 = .8;
     // wax cap over honey
     } else if (cap) {
       n = vec3(lp * .7, 1.) + vec3(texture(uNoise, p * .61 + rn).rg - .5, 0.) * 1.1;
@@ -274,6 +284,18 @@ void main() {
       n = vec3((g.rg - .5) * 1.5 + lp * .8, 1.);
       ir = .88;
       ia0 = max(ia0, .45) * (.7 + .3 * g.r);
+    // a worn cell has caved in: old, dull wax with cracks and holes
+    } else if (t == 9) {
+      vec4 g = texture(uNoise, p * .24 + rn * 5.),
+        k = texture(uNoise, p * 1.3 + rn);
+      float gap = max(
+        smoothstep(.050, .006, abs(g.r + (k.r - .5) * .10 - .5)),
+        smoothstep(.58, .70, g.g + (k.g - .5) * .12)
+      );
+      ia = mix(waxCol(.9, k.r) * vec3(.92, .96, 1.1), vec3(.070, .040, .018), gap);
+      n = normalize(vec3((g.ba - .5) * 2.4 + (k.rg - .5) * .9, 1.));
+      ir = .9;
+      ia0 = mix(.92, .35, gap);
     // nectar and honey: deeper liquid absorbs more light
     } else if (t == 7 || t == 8) {
       float th = 1. - D;
@@ -380,7 +402,9 @@ void main() {
             ? vec3(.22, .12, .03)
             : t == 8
               ? (lv > .99 ? vec3(.66, .52, .28) : vec3(.24, .11, .02))
-              : t == 4 ? vec3(.50, .43, .32) : t == 0 ? wax * .9 : wax * .56;
+              : t == 4
+                ? vec3(.50, .43, .32)
+                : t == 9 ? vec3(.235, .175, .115) : t == 0 || t == 10 ? wax * .9 : wax * .56;
       al = mix(al, mix(mc, wax, .32), far);
       N = normalize(mix(N, Ng, far));
       ro = mix(ro, .55, far);

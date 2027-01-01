@@ -27,9 +27,11 @@ const STINGABLE = new Set<number>([
   Kind.lizard,
   Kind.moth,
   Kind.ant,
+  Kind.mouse,
 ]);
 
-const isStingable = (other: Entity) => STINGABLE.has(other.kind) && other.isOnFeet;
+// a mouse that runs away has no health left either
+const isStingable = (other: Entity) => STINGABLE.has(other.kind) && other.isOnFeet && other.hp > 0;
 
 /** Bees sting enemies of the colony and robber bees; those only sting the bees of the colony. */
 export const isStingableBy = (attacker: Entity) => (other: Entity) =>

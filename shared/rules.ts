@@ -56,6 +56,12 @@ export const WORK = {
   rescue: 4,
   nest: 2.6,
   loot: 2.4,
+  repair: 2.6,
+  royal: 2.4,
+  uncap: 2.2,
+  snow: 2.4,
+  thaw: 3.4,
+  draw: 1.6,
 } as const;
 /** The bright zone: where it may start (fraction of the ring), how long it stays open (s) and its size limits.
  *  Past the zone the work slows down to `drag`. `grace` forgives a release that is this close to either edge. */

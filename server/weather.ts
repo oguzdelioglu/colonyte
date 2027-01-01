@@ -64,6 +64,8 @@ const REGIME_WEIGHTS: [string, number][][] = [
 
 /** Time constant of the transition between two regimes (s). */
 const TRANSITION_SECONDS = 14;
+/** The same for the cold of a night of frost (s). */
+const FROST_SECONDS = 10;
 
 const roundToQuarter = (value: number) => Math.round(4 * value) / 4;
 const roundToHundredth = (value: number) => +value.toFixed(2);
@@ -82,6 +84,9 @@ export class Sky {
   calendar: Calendar;
   windX = 0;
   windZ = 0;
+  /** So much colder it gets in a night of frost, and how much of that has come (°C). */
+  frost = 0;
+  private chill = 0;
   /** Fixed regime, for tests. */
   force: string | null = null;
   /** The next regime, when an event decides about it. */
@@ -106,7 +111,8 @@ export class Sky {
     if (now > this.until || (this.force && this.force !== this.name)) this.startRegime(now);
     this.approachRegime(dt);
     const { day, season } = this.calendar;
-    this.temp = airTemp(day, season, this.cloud, this.rain);
+    this.chill += (this.frost - this.chill) * (1 - Math.exp(-dt / FROST_SECONDS));
+    this.temp = airTemp(day, season, this.cloud, this.rain) - this.chill;
     this.updateSnow(dt, season);
     const sunHeight = Math.sin((day - 0.25) * Math.PI * 2);
     this.night = 1 - smoothStep(-0.2, 0.06, sunHeight);

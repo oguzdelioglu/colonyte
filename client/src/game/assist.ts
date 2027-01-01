@@ -37,7 +37,7 @@ const MIN_AIM_DISTANCE = 3.5;
 /** An enemy further above or below the surface than this is not reached on foot (cm). */
 const MAX_FOE_HEIGHT = 4.5;
 /** Work that may wait while the bee walks to the place of its task. */
-const MINOR_HINTS = new Set<number>([Hint.none, Hint.eat, Hint.eatPollen, Hint.ripen, Hint.rest]);
+const MINOR_HINTS = new Set<number>([Hint.none, Hint.eat, Hint.eatPollen, Hint.ripen, Hint.uncap, Hint.rest]);
 
 const hit = new Hit();
 const wind = { x: 0, z: 0 };
@@ -65,6 +65,7 @@ function wishAlongSurface(wish: number[], strength: number) {
 /** Distance that the bee keeps from a flying target. */
 function attackDistance(isHornet: boolean, foe: Threat): number {
   if (isHornet) return 1.5;
+  if (foe.kind === 'mouse') return 2.6;
   return foe.kind === 'mantis' || foe.kind === 'lizard' ? 1.7 : 1.25;
 }
 
@@ -75,6 +76,9 @@ function isAttacking(buttons: number, self: SelfState, foe: Threat): boolean {
   if (self.kind === Kind.hornet) return !(self.flags & (Flag.holding | Flag.prey));
   return (foe.kind === 'hornet' || foe.kind === 'robber') && foe.distance < 18;
 }
+
+/** So far from its middle a walking bee stops (cm): beside the flank of the mouse, and right at all others. */
+const standingDistance = (foe: Threat) => (foe.kind === 'mouse' ? 2.8 : 0.9);
 
 const isTied = (mode: number) => mode === Mode.held || mode === Mode.cell || mode === Mode.grapple;
 
@@ -136,7 +140,8 @@ export class Assist {
       const along = (threat.x - body.x) * fx + (threat.y - body.y) * fy + (threat.z - body.z) * fz;
       const alignment = along / (threat.distance || 1);
       if (alignment < 0 && threat.distance > 9) continue;
-      const isQuarry = quarry.includes(threat.kind);
+      // a queen outside of her hive is the best prey of all
+      const isQuarry = quarry.includes(threat.kind) || threat.kind === 'queen';
       const cost =
         (threat.distance + 4) *
         (1 + 1.2 * (1 - alignment)) *
@@ -191,8 +196,9 @@ export class Assist {
     measureSurfaceWay(body, foe.x, foe.y, foe.z);
     if (Math.abs(surfaceWay.height) >= MAX_FOE_HEIGHT) return buttons & Button.attack ? buttons | Button.up : null;
     this.busy = 'foe';
-    wishAlongSurface(wish, surfaceWay.length > 0.9 ? 1 : 0);
-    return surfaceWay.length > 2 ? buttons | Button.sprint : buttons;
+    const left = surfaceWay.length - standingDistance(foe);
+    wishAlongSurface(wish, left > 0 ? 1 : 0);
+    return left > 1.1 ? buttons | Button.sprint : buttons;
   }
 
   private flyToFoe(

@@ -8,9 +8,16 @@ import type { Game } from '../game.ts';
 const isFair = (attacker: Entity, victim: Entity) =>
   !attacker.owner || !victim.owner || attacker.kin - victim.kin <= FAIR_LEVELS;
 
-/** Experience for a blow that has hit. When there is none, the attacker is told why. */
-export function learnFromFight(game: Game, attacker: Entity, victim: Entity, experience: number) {
-  if (game.families.areRelatives(attacker, victim)) attacker.client?.notify('relative', victim);
-  else if (isFair(attacker, victim)) game.gain(attacker, 'guard', experience);
-  else attacker.client?.notify('unfair', victim);
+/**
+ * Experience for a blow that has hit. When there is none, the attacker is told why, and the blow counts for nothing else
+ * either: the result is false.
+ */
+export function learnFromFight(game: Game, attacker: Entity, victim: Entity, experience: number): boolean {
+  const refusal = game.families.areRelatives(attacker, victim) ? 'relative' : 'unfair';
+  if (refusal === 'relative' || !isFair(attacker, victim)) {
+    attacker.client?.notify(refusal, victim);
+    return false;
+  }
+  game.gain(attacker, 'guard', experience);
+  return true;
 }

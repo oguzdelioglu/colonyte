@@ -44,6 +44,7 @@ import { Signs } from './signs.ts';
 import { Sleepers } from './sleepers.ts';
 import { Storm } from './storm.ts';
 import { Surge } from './surge.ts';
+import { Swarm } from './swarm.ts';
 import { Threats } from './threat.ts';
 import { Together } from './together.ts';
 import { Trails } from './trails.ts';
@@ -74,6 +75,10 @@ const CELL_HINTS = new Set<number>([
   Hint.build,
   Hint.ripen,
   Hint.cool,
+  Hint.repair,
+  Hint.royal,
+  Hint.uncap,
+  Hint.draw,
 ]);
 /** Health below which the heartbeat is heard and the picture loses its colours. */
 const LOW_HEALTH = 40;
@@ -83,6 +88,9 @@ const DASH_START_RISE = 0.4;
 const AMBIENT_WALKERS: Record<string, number> = { high: 60, mid: 40 };
 const FEW_AMBIENT_WALKERS = 18;
 const AMBIENT_RANGE = 60;
+/** Body temperatures between which ice covers more and more of the picture (°C), and how much a night of frost shows. */
+const CHILLED = [27, 13] as const;
+const FROST_NIGHT = 0.3;
 /** Below this speed the view does not turn into the direction of flight. */
 const MIN_FOLLOW_SPEED = 14;
 
@@ -130,6 +138,8 @@ export class GameClient {
   private readonly ambient: Ambient;
   /** The members of the family who are not here. */
   readonly sleepers = new Sleepers(this);
+  /** The bees that move out with the old queen. */
+  private readonly swarm: Swarm;
 
   /** Seconds since the start. */
   time = 0;
@@ -204,6 +214,7 @@ export class GameClient {
     this.signs = new Signs(this);
     const walkers = AMBIENT_WALKERS[q.name] ?? FEW_AMBIENT_WALKERS;
     this.ambient = new Ambient(crew, world, walkers, Math.round(walkers / 4));
+    this.swarm = new Swarm(this);
     this.listenToState();
     this.listenToHazards();
     this.listenToFights();
@@ -235,6 +246,10 @@ export class GameClient {
     });
     net.listen('wx', (weather) => {
       this.weather = weather;
+    });
+    net.listen('col', ({ snow, storey, growth }) => {
+      this.scene.drift = snow;
+      this.scene.nest = { storey, growth };
     });
   }
 
@@ -432,6 +447,7 @@ export class GameClient {
     this.signs.draw(inside < 0.5);
     if (inside < 0.5) this.fullFlowers.draw(dt);
     this.updatePostFx(player, weakness, beat, dt);
+    this.freezePicture(self, dt);
     this.render(player, dt);
     this.onFrame(dt);
   }
@@ -563,6 +579,7 @@ export class GameClient {
       const activity = clamp((1 - scene.atmosphere.night * 1.6) * (1 - scene.weather.rain * 2) * (isWinter ? 0 : 1));
       ambient.outside(dt, this.time, activity, this.cam.cam.pos);
     }
+    this.swarm.update(dt, inside < 0.9);
   }
 
   /** Double heartbeat 0..1, which becomes faster with the weakness of the player. */
@@ -592,6 +609,16 @@ export class GameClient {
     impacts.fadeJolt(dt);
     const [joltX, joltY, joltStrength] = impacts.jolt;
     fx.hit = [joltX, joltY, joltStrength, weakness * (0.12 + 0.6 * beat) * (this.shakeOn ? 1 : 0.5)];
+  }
+
+  /** Ice grows from the rim of the picture when the player gets cold, and a little in a night of frost. */
+  private freezePicture(self: SelfState | null, dt: number) {
+    const { fx, guide } = this;
+    const isCold = self !== null && self.mode !== Mode.dead;
+    const chill = isCold ? smooth(...CHILLED, self.heat) : 0;
+    const frosty = guide.marks.get('event')?.icon === 'frost' ? FROST_NIGHT : 0;
+    const frost = fx.frost ?? 0;
+    fx.frost = frost + (Math.max(chill, frosty) - frost) * damp(0.9, dt);
   }
 
   private render(player: Body, dt: number) {

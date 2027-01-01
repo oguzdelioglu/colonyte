@@ -2,10 +2,24 @@
 import { Cell } from '../../shared/comb.ts';
 import { JOBS, type Job, jobForAge } from '../../shared/constants.ts';
 import { RACE_COURSES } from '../../shared/rings.ts';
+import { isWinter } from '../../shared/seasons.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { Zone } from '../zones.ts';
-import { DEADLY_TASKS, findTask, HORNET_TASKS, isOutside, JOB_TASKS, OUTINGS, riskOf } from './catalog.ts';
+import {
+  DEADLY_TASKS,
+  findTask,
+  HORNET_TASKS,
+  isOutside,
+  JOB_TASKS,
+  type JobTask,
+  NEST_FOOD,
+  OUTINGS,
+  riskOf,
+  type Task,
+  WARMING,
+  WINTER_TASKS,
+} from './catalog.ts';
 import { openFields, outdoors, possible } from './conditions.ts';
 import {
   BEE_LESSONS,
@@ -35,6 +49,9 @@ const OUTING_CHANCE = 0.3;
 const MOST_INSIDE_IN_A_ROW = 2;
 /** The last outings are not repeated, as long as there are others. */
 const DIFFERENT_OUTINGS = 3;
+/** Chance of shivering in the cluster on a cold night, and of work that only the winter brings. */
+const WARMING_CHANCE = 0.6;
+const WINTER_WORK_CHANCE = 0.5;
 
 // ---- what the colony needs ----
 const LOW_FOOD = 26000;
@@ -157,16 +174,25 @@ function chooseOuting(game: Game, entity: Entity, ownJob: Job, previous: string)
 }
 
 function chooseHornetWork(game: Game, entity: Entity, previous: string): Duty {
-  const assign = (name: string, goal: number) => {
+  const assign = ([name, goal, job]: JobTask) => {
     remember(entity, name);
-    return makeDuty(game, entity, name, goal);
+    return makeDuty(game, entity, name, goal, job);
   };
-  if (entity.prey > 0) return assign('nestfood', 1);
+  if (entity.prey > 0) return assign(NEST_FOOD);
   const suitable = HORNET_TASKS.filter(
     ([name]) => name !== previous && name !== entity.recentDuties[0] && possible(game, entity, name),
   );
-  const [name, goal] = game.rng.pick(suitable.length ? suitable : HORNET_TASKS.slice(0, 1));
-  return assign(name, goal);
+  return assign(game.rng.pick(suitable.length ? suitable : HORNET_TASKS.slice(0, 1)));
+}
+
+/** Keeping warm together, and in winter everything else that the cold brings. Null: ordinary work is next. */
+function chooseColdWork(game: Game, entity: Entity, previous: string): string | null {
+  const inWinter = isWinter(game.sky.calendar.season);
+  if (!game.rng.chance(inWinter ? WINTER_WORK_CHANCE : WARMING_CHANCE)) return null;
+  const recent = [previous, ...entity.recentDuties.slice(0, inWinter ? 2 : 0)];
+  const names = inWinter ? WINTER_TASKS : WARMING.slice(0, 1).map(String);
+  const suitable = names.filter((name) => !recent.includes(name) && possible(game, entity, name));
+  return suitable.length ? game.rng.pick(suitable) : null;
 }
 
 /** Ordinary work. `previous` is not given again. */
@@ -179,7 +205,9 @@ function chooseWork(game: Game, entity: Entity, previous = ''): Duty {
   };
   const ownJob = jobForAge(entity.age);
   const job = chooseJob(game, ownJob);
-  if (previous !== 'warm' && possible(game, entity, 'warm') && rng.chance(0.6)) return assign('warm', 15, 'nurse');
+  const coldWork = chooseColdWork(game, entity, previous);
+  const coldTask = coldWork && findTask(coldWork);
+  if (coldWork && coldTask) return assign(coldWork, coldTask.goal, coldTask.job);
   if (previous !== 'water' && game.colony.temp > HOT_HIVE && outdoors(game)) return assign('water', 0.5, 'forager');
   const outing = chooseOuting(game, entity, ownJob, previous);
   const task = outing && findTask(outing);
@@ -238,13 +266,14 @@ export function force(game: Game, entity: Entity, name: string) {
 }
 
 function makeNamedDuty(game: Game, entity: Entity, name: string): Duty {
-  const isNamed = ([taskName]: readonly [string, number]) => taskName === name;
+  const isNamed = ([taskName]: Task) => taskName === name;
+  const ofHornets = entity.isHornet && [...HORNET_TASKS, NEST_FOOD].find(({ 0: taskName }) => taskName === name);
+  if (ofHornets) return makeDuty(game, entity, ...ofHornets);
   const deadly = DEADLY_TASKS.find(isNamed);
   if (deadly && !entity.isHornet) return makeDuty(game, entity, name, deadly[1], 'guard');
   const task = findTask(name);
-  const goal = task?.goal ?? HORNET_TASKS.find(isNamed)?.[1];
-  if (goal !== undefined) {
-    const duty = makeDuty(game, entity, name, goal, task?.job ?? '');
+  if (task) {
+    const duty = makeDuty(game, entity, name, task.goal, task.job);
     if (name === 'visit') duty.zone = Zone.daisy;
     return duty;
   }

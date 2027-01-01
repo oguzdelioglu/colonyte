@@ -308,7 +308,7 @@ function sendWelcome(game: Game, client: Client, entity: Entity, token: string, 
   tellGold(game, entity);
   entity.sendSummary();
   propose(game, entity);
-  const event = entity.isBee ? game.events.state() : null;
+  const event = game.events.stateFor(entity);
   if (event) client.raw(event);
 }
 

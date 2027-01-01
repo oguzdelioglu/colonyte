@@ -48,7 +48,7 @@ const SIGHT: Record<ThreatKind, number> = {
   web: 75,
   bee: 130,
   robber: 140,
-  queen: 0,
+  queen: 260,
   crab: 26,
   mantis: 120,
   lizard: 130,
@@ -56,6 +56,7 @@ const SIGHT: Record<ThreatKind, number> = {
   ant: 40,
   moth: 60,
   grub: 45,
+  mouse: 60,
 };
 /** The animals of the task are seen from at least this far. */
 const QUARRY_SIGHT = 170;
@@ -74,13 +75,14 @@ export const KIND_OF: Record<number, ThreatKind> = {
   [Kind.moth]: 'moth',
   [Kind.ant]: 'ant',
   [Kind.grub]: 'grub',
+  [Kind.mouse]: 'mouse',
   [ROBBER]: 'robber',
 };
-const MEEK_KINDS = new Set<ThreatKind>(['moth', 'grub']);
+const MEEK_KINDS = new Set<ThreatKind>(['moth', 'grub', 'queen']);
 /** They leave new players alone. */
 const SPARING_KINDS = new Set<ThreatKind>(['hornet', 'robber']);
 /** What can get into the hive. */
-const INTRUDERS = new Set<ThreatKind>(['hornet', 'bee', 'robber', 'moth', 'ant']);
+const INTRUDERS = new Set<ThreatKind>(['hornet', 'bee', 'robber', 'moth', 'ant', 'mouse']);
 
 /** Kinds that a task is looking for. */
 export const QUARRY: Record<string, ThreatKind[]> = {
@@ -217,10 +219,10 @@ export class Threats {
     const distance = Math.hypot(x - view.x, y - view.y, z - view.z);
     const isHot = (this.hotUntil.get(id) ?? 0) > this.time;
     if (distance > sightOf(kind, net.kind, senses) && !isHot) return;
-    if (kind === 'bee' && this.isSafeBee(net.flags, place)) return;
+    if ((kind === 'bee' || kind === 'queen') && this.isSafeBee(net.flags, place)) return;
     if (senses.isInside && !INTRUDERS.has(kind)) return;
     if (!senses.isInside && kind === 'moth') return;
-    const hasHealth = net.kind <= Kind.hornet || net.kind === Kind.spider || net.kind >= Kind.crab;
+    const hasHealth = net.kind <= Kind.queen || net.kind === Kind.spider || net.kind >= Kind.crab;
     this.list.push({
       id,
       kind,
@@ -298,9 +300,13 @@ export class Threats {
   }
 }
 
-/** Bees fear hornets and the robbers of another colony, hornets hunt all bees. The rest of the meadow is a threat to both. */
+/**
+ * Bees fear hornets and the robbers of another colony. Hornets hunt all bees, and the queen of a swarm that is on its way.
+ * The rest of the meadow is a threat to both.
+ */
 function threatKind(entityKind: number, isBee: boolean, isRival: boolean): ThreatKind | null {
   if (entityKind === Kind.hornet) return isBee ? 'hornet' : null;
+  if (entityKind === Kind.queen) return isBee ? null : 'queen';
   if (entityKind === Kind.bee && isBee) return isRival ? 'robber' : null;
   if (entityKind === Kind.bee) return 'bee';
   return KIND_OF[entityKind] ?? null;
@@ -316,10 +322,13 @@ function sightOf(kind: ThreatKind, entityKind: number, senses: Senses): number {
   return sight;
 }
 
+/** They are slow, or busy with something else: only from near they are a danger. */
+const SHORT_ALARM = new Set<ThreatKind>(['ant', 'crab', 'mouse']);
+
 /** From this distance on a threat begins to show at the edge of the screen. */
 function alarmDistance(threat: Threat): number {
   if (threat.kind === 'robber') return threat.isHunting ? 90 : 40;
   if (threat.isHunting) return 420;
   if (threat.kind === 'hornet') return 130;
-  return threat.kind === 'ant' || threat.kind === 'crab' ? 24 : 80;
+  return SHORT_ALARM.has(threat.kind) ? 24 : 80;
 }

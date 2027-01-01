@@ -10,7 +10,8 @@ const namesIn = (game: ReturnType<typeof createGame>, kind: number) =>
   game.entities.filter((entity) => entity.kind === kind && !entity.owner && entity.name).map(({ name }) => name);
 
 test('names: every one carries the mark and is there only once', () => {
-  const game = createGame({ bees: 28, hornets: true });
+  // in autumn the nest of the hornets has all its workers
+  const game = createGame({ bees: 28, hornets: true, season: 2.2 });
   advance(game, 20);
   const bees = namesIn(game, Kind.bee);
   const hornets = namesIn(game, Kind.hornet);

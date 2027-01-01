@@ -17,9 +17,11 @@ const NEWS_ICONS: Record<NewsKind, IconName> = {
   lost: 'alarm',
   season: 'sun',
   colony: 'hex',
+  nest: 'nest',
 };
 
-export function newsText({ what, name, note = '' }: ChatLine): string {
+export function newsText({ what, name, note = '' }: ChatLine, isHornet = false): string {
+  const event = () => eventText(note, undefined, isHornet);
   switch (what) {
     case 'join':
       return t('chat.newsJoin', { name });
@@ -30,11 +32,11 @@ export function newsText({ what, name, note = '' }: ChatLine): string {
     case 'leader':
       return t('chat.newsLeader', { name });
     case 'event':
-      return t('chat.newsEvent', { title: eventText(note).title });
+      return t('chat.newsEvent', { title: event().title });
     case 'won':
-      return t('chat.newsWon', { title: eventText(note).title });
+      return t('chat.newsWon', { title: event().title });
     case 'lost':
-      return t('chat.newsLost', { title: eventText(note).title });
+      return t('chat.newsLost', { title: event().title });
     case 'season': {
       const season = SEASONS[Number(note)];
       return season ? t('chat.newsSeason', { season: t(season) }) : '';
@@ -43,9 +45,20 @@ export function newsText({ what, name, note = '' }: ChatLine): string {
       const notice = colonyNotice(note);
       return notice ? t(notice.text) : '';
     }
+    case 'nest':
+      return nestNews(note);
     default:
       return '';
   }
+}
+
+/** note: what has happened to the nest of the hornets, and how many storeys it has. */
+function nestNews(note: string): string {
+  const [event, storeys] = note.split(' ');
+  const n = Number(storeys);
+  if (event === 'founded') return t('chat.newsNestFounded');
+  if (event === 'grown') return t('chat.newsNestGrown', { n });
+  return event === 'ended' ? t('chat.newsNestEnded', { n }) : '';
 }
 
 /** Class with the colour of the line. */
@@ -54,10 +67,13 @@ function lineClass({ ch, kind, me }: ChatLine): string {
   return `cl c-${ch}${ch === 'side' ? side : ''}${me ? ' me' : ''}`;
 }
 
-/** onName: what a press on the name does; without it the name is plain text. Null for news that this page cannot word. */
-export function createLine(line: ChatLine, onName?: (row: HTMLElement) => void): HTMLElement | null {
+/**
+ * isHornet: the side of the reader. onName: what a press on the name does; without it the name is plain text. Null for
+ * news that this page cannot word.
+ */
+export function createLine(line: ChatLine, isHornet: boolean, onName?: (row: HTMLElement) => void): HTMLElement | null {
   if (line.ch === 'news') {
-    const text = newsText(line);
+    const text = newsText(line, isHornet);
     if (!text || !line.what) return null;
     return createElement('li', lineClass(line), {}, icon(NEWS_ICONS[line.what]), text);
   }

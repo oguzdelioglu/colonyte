@@ -48,6 +48,7 @@ export function findPlace(wild: Wild, kind: number, zone: number): Place | null 
   if (kind === Kind.lizard) return placeOnStone(game, zone, stand);
   if (kind === Kind.ant) return zone === Zone.forest ? placeAtDew(game, stand) : placeOnHiveTrunk(game, stand);
   if (kind === Kind.moth) return placeOnComb(game, stand);
+  if (kind === Kind.mouse) return placeBesideBoard(game, stand);
   return placeOnGround(game, zone, stand);
 }
 
@@ -122,6 +123,15 @@ function placeOnHiveTrunk(game: Game, stand: number): Place {
     HIVE.z + Math.cos(angle) * 66,
     stand,
   );
+}
+
+/** A mouse climbs up beside the landing board. */
+function placeBesideBoard({ world, rng }: Game, stand: number): Place {
+  const [entranceX, entranceY] = world.gate(0);
+  const angle = rng.chance(0.5) ? 0.5 : -0.5;
+  const x = entranceX + Math.sin(angle) * 66;
+  const z = HIVE.z + Math.cos(angle) * 66;
+  return pullToSurface(world, x, entranceY - 26, z, stand);
 }
 
 function placeOnComb(game: Game, stand: number): Place | null {

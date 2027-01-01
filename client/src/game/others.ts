@@ -69,6 +69,9 @@ const LANDED_DISTANCE = 1.4;
 /** A frog snaps only at what is closer than this. */
 const FROG_RANGE = 20;
 const CARGO_RANGE = 60;
+/** How far a blow throws an animal: the light ones farther, the mouse hardly at all. */
+const LIGHTNESS: Partial<Record<number, number>> = { [Kind.ant]: 1.2, [Kind.moth]: 1.2, [Kind.mouse]: 0.12 };
+const USUAL_LIGHTNESS = 0.55;
 
 /** Distance along the axes, cheaper than the true one. */
 export const axisDistance = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) =>
@@ -312,15 +315,16 @@ export class Others {
     const { effects, time } = this.game;
     const { x, y, z } = body.state;
     body.hitAt = time;
-    body.flash = 0.8;
+    // many bees sting a mouse at the same time: it must not glow all the while
+    body.flash = body.kind === Kind.mouse ? 0.4 : 0.8;
     effects.burst('hit', x, y + 0.4, z, 0, 1, 0, 0.6, 1.1);
-    if (!hp) effects.burst('fall', x, y, z, 0, 1, 0, 1, 1.2);
+    // a mouse runs away, all others fall
+    if (!hp && body.kind !== Kind.mouse) effects.burst('fall', x, y, z, 0, 1, 0, 1, 1.2);
   }
 
   private throwAnimal({ state, kind }: OtherBody, kick: Kick, dt: number) {
     kick.step(dt);
-    const isLight = kind === Kind.ant || kind === Kind.moth;
-    const lightness = isLight ? 1.2 : 0.55;
+    const lightness = LIGHTNESS[kind] ?? USUAL_LIGHTNESS;
     state.x += kick.x * lightness;
     state.y += kick.y * lightness * 0.5;
     state.z += kick.z * lightness;

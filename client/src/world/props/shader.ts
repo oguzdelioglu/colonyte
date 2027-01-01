@@ -1,4 +1,5 @@
 // Shaders of the solid things: one program for all materials, selected per vertex.
+import { HOLE } from '../../../../shared/hollows.ts';
 import { ENV, FOG, NOISE, PBR, SHADOW } from '../../engine/light.ts';
 import { WORLD } from '../common/glsl.ts';
 import { Material } from './material.ts';
@@ -15,11 +16,27 @@ flat out int vM;
 flat out vec3 vS;
 #ifdef DEPTH
 uniform mat4 uLight;
+#else
+uniform vec3 uGate; // the entrance of the hive
+uniform float uDrift; // how much snow lies in it
+
+// Thickness of the snow in the entrance: heaps to both sides of the floor, a path between them, little above.
+float drift(vec3 g) {
+  float r = max(length(g.xy), .1),
+    floorward = smoothstep(.35, -.75, g.y / r),
+    heap = mix(.25, 1.7, smoothstep(.22, .78, abs(g.x) / r));
+  return uDrift * mix(.35, heap, floorward) * (1. + .3 * sin(g.z * 1.1 + g.x * 2.3))
+    * smoothstep(-22., -5., g.z) * smoothstep(9.5, 5.5, r);
+}
 #endif
 
 void main() {
   vP = aP - uCam.xyz;
   vN = aN.xyz;
+#ifndef DEPTH
+  // where the landing board begins the surface stays, or there would be a gap between the two
+  if (int(aM.x) == ${Material.gate}) vP += vN * drift(aP - uGate) * (1. - smoothstep(0., .3, aQ.z));
+#endif
   vAo = aN.w;
   vQ = aQ;
   vM = int(aM.x);
@@ -39,6 +56,7 @@ flat in int vM;
 flat in vec3 vS;
 out vec4 o;
 uniform vec3 uGate; // the entrance of the hive
+uniform float uDrift; // how much snow lies in it
 ${NOISE}
 ${WORLD}
 ${SHADOW}
@@ -99,8 +117,8 @@ void main() {
     K = 1.;
   H = 0.;
   R = .85;
-  // inn: inside the hive, moss: cover, trans: light through thin parts, seam: where two meshes meet
-  float inn = 0., moss = 0., trans = 0., seam = 0.;
+  // inn: inside the hive, moss: cover, trans: light through thin parts, seam: where two meshes meet, dark: no light gets in
+  float inn = 0., moss = 0., trans = 0., seam = 0., dark = 0.;
   if (vM == ${Material.oak}) {
     vec3 g = W - uGate;
     // the area around the entrance is a mesh of its own
@@ -151,6 +169,17 @@ void main() {
       R = mix(r1, R, q);
     }
     K = 1.;
+  } else if (vM == ${Material.knot}) {
+    // bark that turns into healed wood, in rings around the darkness
+    vec4 b = tri(W * .15, N0),
+      c = tri(W * .47, N0);
+    bark(vec2(W.x - W.z, W.y), 1.2, vec3(.030, .021, .014), vec3(.165, .120, .080));
+    float rg = .5 + .5 * sin(vQ.z * 3.1 + b.g * 6.),
+      healed = smoothstep(${(HOLE.radius * 1.75).toFixed(2)}, ${(HOLE.radius * 1.3).toFixed(2)}, vQ.z + b.r * 1.6);
+    A = mix(A, mix(vec3(.05, .034, .022), vec3(.165, .115, .074), rg * .4 + b.r * .6) * (.75 + .4 * c.r), healed);
+    H = mix(H, rg * .3 + b.r * .5 + c.r * .15, healed);
+    dark = smoothstep(${(HOLE.radius * 1.14).toFixed(2)}, ${(HOLE.radius * 0.9).toFixed(2)}, vQ.z);
+    seam = smoothstep(${(HOLE.radius * 1.8).toFixed(2)}, ${(HOLE.radius * 2.3).toFixed(2)}, vQ.z);
   } else if (vM == ${Material.pine}) {
     vec4 a = nz(vQ.xy * vec2(.045, .016)),
       c = nz(vQ.xy * .27);
@@ -345,7 +374,13 @@ void main() {
   // snow, but not inside
   float snow = uSea.z * smoothstep(.42, .70, N0.y + mz.r * .35 - .1)
     * (1. - step(.5, float(vM == ${Material.hive} || vM == ${Material.rot} || vM == ${Material.paper})));
-  if (vM == ${Material.gate}) snow *= smoothstep(5.6, 8., length(W.xy - uGate.xy));
+  if (vM == ${Material.gate}) {
+    // the traffic of the bees keeps the mouth free, until more snow drifts in than they can carry out
+    vec3 g = W - uGate;
+    float r = length(g.xy),
+      cover = smoothstep(.26, .60, uDrift * 1.15 + N0.y * .45 + (mz.r - .5) * .9 - .55) * smoothstep(-25., -12., g.z);
+    snow = max(snow * smoothstep(5.6, 8., r), cover * smoothstep(12., 8.5, r));
+  } else if (vM == ${Material.fungus}) snow = max(snow, smoothstep(.3, .8, uDrift + mz.r - .4) * step(.3, N0.y));
   A = mix(A, vec3(.72, .77, .84), snow);
   H *= 1. - snow * .8;
   N = bumped(N, vP, H, K * mix(.10, .5, fine));
@@ -353,7 +388,7 @@ void main() {
   bool nest = vM == ${Material.rot} || vM == ${Material.paper},
     hole = vM == ${Material.hive} || vM == ${Material.gate};
   float wet = nest ? 0. : uSea.w * (1. - snow) * (1. - inn),
-    occ = vAo * (1. - .45 * max(0., -H) * .6) * (1. - .42 * seam);
+    occ = vAo * (1. - .45 * max(0., -H) * .6) * (1. - .42 * seam) * (1. - .97 * dark);
   if (vM == ${Material.paper} && abs(N0.y) > .9)
     brood(vQ, vP / dist, vS.z * 30., sign(N0.y), A, R, N, occ, trans);
   vec3 V = -vP / dist,
@@ -364,7 +399,7 @@ void main() {
   A *= 1. - .35 * wet;
   R = mix(R, .3, wet * .7);
   vec3 L = uSunDir.xyz;
-  float sh = inn > .98 ? 0. : sunShadow(vP, N0) * (1. - inn),
+  float sh = inn > .98 ? 0. : sunShadow(vP, N0) * (1. - inn) * (1. - dark),
     nl = dot(N, L);
   if (hole || (vM == ${Material.fungus} && seam > 0.))
     sh *= length(W.xy - uGate.xy) > 7.2 && W.z > uGate.z - 20.

@@ -78,8 +78,8 @@ export function carryPrey(game: Game, hornet: Entity, dt: number) {
   bee.holder = null;
   bee.cause = 'hornet';
   game.die(bee, hornet);
+  if (!learnFromFight(game, hornet, bee, 5)) return;
   takePrey(hornet, bee);
-  learnFromFight(game, hornet, bee, 5);
   game.count(hornet, 'prey', 1);
 }
 

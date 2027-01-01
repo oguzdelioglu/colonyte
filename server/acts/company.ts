@@ -32,6 +32,7 @@ const PARTNER_DUTIES: Record<string, PartnerWork> = {
   give: { hint: Hint.give, isReady: (entity) => entity.nectar > 0.03 },
   mouth: { hint: Hint.give, isReady: (entity) => entity.nectar > 0.03 && entity.duty?.part === 'give' },
   ask: { hint: Hint.ask, isReady: (entity) => entity.energy < 97 },
+  thaw: { hint: Hint.thaw, isReady: () => true },
 };
 
 /**
@@ -55,7 +56,7 @@ export function offerPartnerWork(game: Game, entity: Entity, previous: Choice): 
     }
   }
   if (!nearest) return false;
-  if (nearest.bot) nearest.bot.pause(1, entity);
+  if (nearest.bot && !nearest.bot.isNumb) nearest.bot.pause(1, entity);
   // on the way to the queen no work in the cells is offered
   if (nearestDistance > PARTNER_REACH) return duty === 'queen';
   setHint(entity, work.hint, nearest.id);
@@ -68,6 +69,7 @@ function isPossiblePartner(entity: Entity, other: Entity): boolean {
   if (other.body.mode !== Mode.walk || !isOnSameSide(entity, other)) return false;
   if (duty.k === 'queen') return true;
   if (duty.k === 'groom') return !duty.seen?.includes(other.id);
+  if (duty.k === 'thaw') return !!other.bot?.isNumb;
   return duty.mate === undefined ? !!other.bot : other.id === duty.mate;
 }
 
@@ -140,6 +142,7 @@ const isRealWork = (hint: number) =>
 function chooseSocialHint(entity: Entity, other: Entity, isFaceToFace: boolean): number {
   if (!isFaceToFace || other.body.mode !== Mode.walk) return Hint.none;
   if (other.kind === Kind.queen) return entity.jelly > 0.15 && other.energy < 92 ? Hint.feedQueen : Hint.none;
+  if (other.bot?.isNumb) return entity.bot ? Hint.none : Hint.thaw;
   if (canGive(entity, other)) return Hint.give;
   if (canGroom(entity, other)) return Hint.groom;
   if (canAsk(entity, other)) return Hint.ask;
@@ -167,6 +170,7 @@ function socialScore(entity: Entity, hint: number, distance: number): number {
     case Hint.feedQueen:
       return 120;
     case Hint.groom:
+    case Hint.thaw:
       return 112 - distance;
     case Hint.give:
       return 110 - distance;

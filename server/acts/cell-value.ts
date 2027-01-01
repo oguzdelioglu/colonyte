@@ -1,9 +1,10 @@
 // How useful a cell of the comb is for a bee, and what it would do there.
 import { Hint } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
+import { isWinter } from '../../shared/seasons.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
-import { DUTY_HINT } from './hints.ts';
+import { DUTY_HINT, MIN_NECTAR, MIN_POLLEN } from './hints.ts';
 
 const FULL_LEVEL = 15;
 /** Larvae above this level have had enough. */
@@ -42,11 +43,12 @@ export function evaluateCell(game: Game, entity: Entity, cell: number): Readonly
   considerCare(game, entity, cell, type, level);
   considerStoring(game, entity, cell, type, level);
   considerFood(entity, type, level);
+  considerHoney(game, entity, type, level);
   addBonuses(entity, cell);
   return best;
 }
 
-/** Larvae, dirty cells and building. */
+/** Larvae, young queens, dirty and worn cells, and building. */
 function considerCare({ colony }: Game, entity: Entity, cell: number, type: number, level: number) {
   if (type === Cell.larva && level <= FED_LARVA_LEVEL && entity.jelly >= 0.1) {
     consider(Hint.feedLarva, 60 + (FED_LARVA_LEVEL - level) * 2);
@@ -55,19 +57,23 @@ function considerCare({ colony }: Game, entity: Entity, cell: number, type: numb
     if (entity.duty?.k !== 'trash') consider(Hint.clean, 50);
     else if (entity.cargo <= 0) consider(Hint.take, 120);
   }
-  if (type === Cell.none && entity.wax >= 0.05 && colony.frontier(cell)) consider(Hint.build, 40 + level);
+  if (type === Cell.queen && entity.jelly >= 0.1 && !entity.bot && colony.succession.isHungry(cell))
+    consider(Hint.royal, 95);
+  if (entity.wax < 0.05) return;
+  if (type === Cell.none && colony.frontier(cell)) consider(Hint.build, 40 + level);
+  if (type === Cell.worn && !entity.bot) consider(Hint.repair, 52);
 }
 
 /** Nectar, pollen and water that the bee carries. */
 function considerStoring({ colony }: Game, entity: Entity, cell: number, type: number, level: number) {
   const zone = colony.zone[cell]!;
   const hasRoom = level < FULL_LEVEL;
-  if (entity.nectar > 0.034) {
+  if (entity.nectar > MIN_NECTAR) {
     if (type === Cell.nectar && hasRoom) consider(Hint.storeNectar, 75);
     else if (type === Cell.honey && hasRoom) consider(Hint.storeNectar, 76);
     else if (type === Cell.clean) consider(Hint.storeNectar, 45 + Math.min(zone, 1.5) * 18);
   }
-  if (entity.pollen > 0.05) {
+  if (entity.pollen > MIN_POLLEN) {
     if (type === Cell.pollen && hasRoom) consider(Hint.storePollen, 78);
     else if (type === Cell.clean) consider(Hint.storePollen, 56 - Math.abs(zone - POLLEN_RING) * 20);
   }
@@ -78,16 +84,25 @@ function considerFood(entity: Entity, type: number, level: number) {
   if ((type === Cell.honey || type === Cell.nectar) && entity.energy < 92) {
     consider(Hint.eat, 30 + (entity.energy < 50 ? 50 : 0));
   }
-  if (type === Cell.pollen && entity.jelly < 0.85 && entity.pollen <= 0.05) {
+  if (type === Cell.pollen && entity.jelly < 0.85 && entity.pollen <= MIN_POLLEN) {
     consider(Hint.eatPollen, 28 + (entity.jelly < 0.2 ? 20 : 0));
   }
   if (type === Cell.nectar && level >= RIPE_LEVEL) consider(Hint.ripen, 22);
 }
 
+/** Honey for others: for the hungry ones, or in winter for the bees that heat. */
+function considerHoney({ sky }: Game, entity: Entity, type: number, level: number) {
+  if (entity.bot) return;
+  const isStore = type === Cell.honey || type === Cell.nectar;
+  if (isStore && entity.duty?.k === 'give' && entity.nectar < 0.05) consider(Hint.draw, 90);
+  const isSealed = type === Cell.honey && level >= FULL_LEVEL;
+  if (isSealed && isWinter(sky.calendar.season)) consider(Hint.uncap, 34);
+}
+
 function addBonuses(entity: Entity, cell: number) {
   const { hint } = best;
   const duty = entity.duty?.k;
-  const needsJelly = (duty === 'queen' || duty === 'feed') && entity.jelly < 0.2;
+  const needsJelly = (duty === 'queen' || duty === 'feed' || duty === 'royal') && entity.jelly < 0.2;
   if (hint === Hint.eatPollen && needsJelly) best.score += JELLY_BONUS;
   const focus = entity.bot?.focus;
   if (focus && focus.hint === hint && (focus.cell === cell || focus.cell < 0)) best.score += FOCUS_BONUS;

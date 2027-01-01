@@ -4,14 +4,23 @@ import { test } from 'node:test';
 import { payHaul } from '../../server/acts/haul.ts';
 import { makeDuty, send } from '../../server/duty/assign.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
-import { Cell } from '../../shared/comb.ts';
-import { Kind } from '../../shared/constants.ts';
+import { Cell, neighbors } from '../../shared/comb.ts';
+import { Button, Kind } from '../../shared/constants.ts';
 import { type Flight, flightAt, GHOST_RATE, PathRecorder, unpackPath } from '../../shared/ghost.ts';
 import { HAUL_FROM, HAUL_FULL, haulXp } from '../../shared/haul.ts';
 import { compareWithRecords, raiseRecords } from '../../shared/records.ts';
 import { RACE_COURSES, RINGS, ringAt } from '../../shared/rings.ts';
 import { World } from '../../shared/world.ts';
-import { advance, createGame, type GameSetup, Player, placeInAir, workOn } from './helpers.ts';
+import {
+  advance,
+  cellInFront,
+  createGame,
+  type GameSetup,
+  MIDDLE_CELL,
+  Player,
+  placeInAir,
+  workOn,
+} from './helpers.ts';
 
 /** A forager that has finished its lessons. */
 function startForager(setup: GameSetup = {}) {
@@ -116,6 +125,23 @@ test('different flowers count once each, and are paid when the load is stored', 
   assert.ok(entity.xp.forager > skill + haulXp(5) * 0.99);
   assert.equal(entity.haul.length, 0);
   assert.equal(player.lastMessage('haul').n, 0);
+});
+
+test('a load is stored to the last drop, and only then the bonus is paid', () => {
+  for (const load of [{ nectar: 1 }, { nectar: 0.5 }, { pollen: 1 }, { pollen: 0.55 }]) {
+    const setup = startForager();
+    const { game, player, entity } = setup;
+    visitFlowers(setup, 4);
+    game.stand(entity, game.world.cell(MIDDLE_CELL));
+    advance(game, 0.2, [player]);
+    Object.assign(entity, { nectar: 0, pollen: 0, ...load });
+    const middle = cellInFront(game, entity);
+    for (const cell of [middle, ...neighbors(middle, [])]) game.colony.set(cell, Cell.clean, 0);
+    player.input.btn = Button.use;
+    advance(game, 9, [player], () => !entity.haul.length);
+    assert.equal(entity.nectar + entity.pollen, 0, JSON.stringify(load));
+    assert.equal(entity.haul.length, 0);
+  }
 });
 
 test('whoever is knocked down loses the bonus and half of the load', () => {

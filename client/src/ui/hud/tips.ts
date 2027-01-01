@@ -28,6 +28,8 @@ const HOT = 41.5;
 /** Without progress for so many seconds the player learns how to skip a task. */
 const STUCK_SECONDS = 95;
 const OLD_AGE_DAYS = 38;
+/** Snow in the entrance that is worth a word, 0..1. */
+const MUCH_SNOW = 0.5;
 
 export class Tips {
   readonly root = createElement('div', 'tip sh');
@@ -134,6 +136,7 @@ export class Tips {
     if (game.assist.foe && game.assist.foe.distance < 30 && isFlying && !fest.busy) this.showOnce('tips.attack', 7);
     if (isInside && self.mode === Mode.walk && lesson >= FIRST_WALKING_LESSON && game.guide.step?.cell !== undefined)
       this.showOnce('tips.walk', 7);
+    if (isInside && lesson > LAST_LESSON && (session.colony?.snow ?? 0) > MUCH_SNOW) this.showOnce('tips.snow', 8);
     if (game.guide.idle > STUCK_SECONDS && self.mode !== Mode.cling)
       this.show(usesTouch() ? 'tips.skipTouch' : 'tips.skip');
     if (!isInside) this.updateForForager(self);

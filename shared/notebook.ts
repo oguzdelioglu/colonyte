@@ -4,7 +4,7 @@ import { Kind } from './constants.ts';
 import { FLOWERS } from './world/flowers.ts';
 import { ZONE_KEYS } from './world/zones.ts';
 
-export const EVENT_KINDS = ['flow', 'ants', 'moths', 'swarm', 'robbers', 'storm'] as const;
+export const EVENT_KINDS = ['flow', 'ants', 'moths', 'swarm', 'robbers', 'storm', 'exodus', 'frost', 'mouse'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 /** Everything that lives here besides the bees. */
@@ -21,6 +21,7 @@ export const CREATURES = [
   Kind.moth,
   Kind.ant,
   Kind.grub,
+  Kind.mouse,
 ] as const;
 /** So near one has to come to get to know a creature, in cm. The large ones are seen from farther away. */
 export const SIGHT = 70;

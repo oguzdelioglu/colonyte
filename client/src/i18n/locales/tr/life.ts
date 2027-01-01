@@ -47,6 +47,10 @@ export const jobs: Messages['jobs'] = {
   guard: 'Bekçi',
   forager: 'Tarlacı',
 };
+export const hornetJobs: Messages['hornetJobs'] = {
+  guard: 'Avcı',
+  forager: 'Kâşif',
+};
 
 export const causes: Messages['causes'] = {
   hornet: 'Eşek arısına yenildi',
@@ -65,6 +69,7 @@ export const causes: Messages['causes'] = {
   lizard: 'Kertenkeleye yem oldu',
   dragonfly: 'Yusufçuğa yenildi',
   ant: 'Karıncalara yenildi',
+  mouse: 'Farenin dişine geldi',
   age: 'Yaşlılıktan, işini bitirerek öldü',
 };
 

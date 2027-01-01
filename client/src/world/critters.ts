@@ -35,6 +35,9 @@ const SPRAY_PUFFS = 150;
 /** An animal is visible up to its radius × this factor. */
 const VIEW_FACTOR = 240;
 
+/** What lives on the comb or comes in from outside; nothing else is drawn inside the hive. */
+const SEEN_INSIDE: ReadonlySet<number> = new Set([Kind.moth, Kind.mouse, CRUMB]);
+
 /** Number of frames after which an animal that the game no longer reports is forgotten. */
 const FORGET_FRAMES = 30;
 
@@ -71,7 +74,9 @@ function updateTint(beast: Beast, state: CritterIn) {
 /** Rim light; a hit shows as a red flash. */
 function updateGlow(beast: Beast, state: CritterIn) {
   const hurt = state.hurt ?? 0;
-  beast.glow = hurt > 0.02 ? [1.6, 0.5 + 0.5 * hurt, 0.3, hurt * 1.4] : (state.glow ?? NO_GLOW);
+  const share = CRITTER_KINDS[kindIndex(state.kind)]!.glow ?? 1;
+  const [red, green, blue, strength] = hurt > 0.02 ? [1.6, 0.5 + 0.5 * hurt, 0.3, hurt * 1.4] : (state.glow ?? NO_GLOW);
+  beast.glow = [red!, green! * share, blue! * share, strength! * share];
 }
 
 export class Critters {
@@ -152,18 +157,19 @@ export class Critters {
     return this.kinds[kindIndex(beast.kind)]!;
   }
 
-  /** insideHive: only what lives on the comb is drawn, the moths and the rubbish. */
+  /** insideHive: only what belongs there is drawn. */
   opaque(u: Record<string, UniVal>, insideHive = false) {
     let isPrepared = false;
     for (const beast of this.visible) {
-      if (insideHive && beast.kind !== Kind.moth && beast.kind !== CRUMB) continue;
+      if (insideHive && !SEEN_INSIDE.has(beast.kind)) continue;
       if (!isPrepared) {
         this.program.set(u);
         gl.disable(gl.CULL_FACE);
         isPrepared = true;
       }
       const { body, surface } = this.meshesOf(beast);
-      this.program.set({ uB: beast.matrices, uK: surface, uTint: beast.tint, uGlow: beast.glow });
+      const inside = this.world.inHive(beast.x, beast.y, beast.z);
+      this.program.set({ uB: beast.matrices, uK: surface, uTint: beast.tint, uGlow: beast.glow, uInside: inside });
       drawMesh(body);
     }
   }

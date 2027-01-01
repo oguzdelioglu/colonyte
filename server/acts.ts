@@ -6,7 +6,7 @@ import { Button } from '../shared/constants.ts';
 import { HATCH } from '../shared/hatching.ts';
 import { BRIGHT_ZONE, REST } from '../shared/rules.ts';
 import { Surface } from '../shared/world.ts';
-import { askForFood, feedQueen, giveFood, groomBee, rescueBee } from './acts/bee-work.ts';
+import { askForFood, feedQueen, giveFood, groomBee, rescueBee, thawBee } from './acts/bee-work.ts';
 import { evaluateCell } from './acts/cell-value.ts';
 import { isAtWater, offerWork } from './acts/choice.ts';
 import { isCellInReach } from './acts/comb-choice.ts';
@@ -15,13 +15,18 @@ import {
   buildCell,
   cleanCell,
   coolHive,
+  drawHoney,
   eatHoney,
   eatPollen,
+  feedHeir,
   feedLarva,
+  repairCell,
   ripenHoney,
+  shovelSnow,
   storeNectar,
   storePollen,
   takeTrash,
+  uncapCell,
 } from './acts/comb-work.ts';
 import { drinkWater, gatherDew, gatherNectar, gatherPollen, gatherResin } from './acts/gathering.ts';
 import { HINT_ACT, isFlowerWork, setHint } from './acts/hints.ts';
@@ -62,6 +67,12 @@ const WORK_BY_HINT: Record<number, (step: WorkStep) => void> = {
   [Hint.feedNest]: feedNest,
   [Hint.secretion]: drinkSecretion,
   [Hint.drinkSap]: drinkSap,
+  [Hint.repair]: repairCell,
+  [Hint.royal]: feedHeir,
+  [Hint.uncap]: uncapCell,
+  [Hint.snow]: shovelSnow,
+  [Hint.thaw]: thawBee,
+  [Hint.draw]: drawHoney,
 };
 
 /** An exhausted player is offered only food until the energy has recovered. */

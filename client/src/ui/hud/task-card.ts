@@ -1,4 +1,5 @@
 // The task card: what to do, how far it is done, and as a second line the next step with its distance.
+import { Kind } from '../../../../shared/constants.ts';
 import { RINGS } from '../../../../shared/rings.ts';
 import { ZONE_KEYS } from '../../../../shared/world.ts';
 import { clamp } from '../../engine/math.ts';
@@ -189,9 +190,10 @@ export class TaskCard {
     setText(elements.count, '');
     elements.bar.style.setProperty('--v', '1');
     context.cue('done');
+    const isHornet = context.session.kind === Kind.hornet;
     const rewards = [
       message.e > 0 ? t('play.rewardEnergy', { n: message.e }) : '',
-      message.xp > 0 ? t('play.rewardSkill', { n: message.xp, job: jobName(message.job) }) : '',
+      message.xp > 0 ? t('play.rewardSkill', { n: message.xp, job: jobName(message.job, isHornet) }) : '',
       message.pts > 0 ? t('play.rewardPoints', { n: message.pts }) : '',
       message.total % MILESTONE === 0 ? t('play.taskNumber', { n: message.total }) : '',
     ];

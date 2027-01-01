@@ -23,7 +23,7 @@ import {
   timeLeft,
 } from '../league/parts.ts';
 import { isVisitor } from '../people.ts';
-import { createColonyFacts } from './colony-facts.ts';
+import { createColonyFacts, createNestFacts } from './colony-facts.ts';
 import type { HudContext } from './context.ts';
 
 /** Nothing is chosen. */
@@ -120,7 +120,10 @@ export class Scoreboard {
     else this.updateOwnRank(this.board);
     const { colony } = this.context.session;
     this.updatePart('colony', colony, () => {
-      if (colony) this.colony.replaceChildren(createColonyFacts(colony, this.context.game.net.now()));
+      if (!colony) return;
+      const isHornet = this.context.session.kind === Kind.hornet;
+      const facts = createColonyFacts(colony, this.context.game.net.now());
+      this.colony.replaceChildren(...(isHornet ? [createNestFacts(colony)] : []), facts);
     });
   }
 

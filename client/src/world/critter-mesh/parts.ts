@@ -80,8 +80,10 @@ export function merge(parts: Skin[]): Skin {
   return merged;
 }
 
-/** Normal of a grid of points, always with a positive y. */
-function gridNormal(rows: Point[][], row: number, column: number): Point {
+const UP: Point = [0, 1, 0];
+
+/** Normal of a grid of points, on the side to which `facing` points. */
+function gridNormal(rows: Point[][], row: number, column: number, facing: Point): Point {
   const after = rows[Math.min(rows.length - 1, row + 1)]![column]!;
   const before = rows[Math.max(0, row - 1)]![column]!;
   const line = rows[row]!;
@@ -96,20 +98,22 @@ function gridNormal(rows: Point[][], row: number, column: number): Point {
   const x = uy * vz - uz * vy;
   const y = uz * vx - ux * vz;
   const z = ux * vy - uy * vx;
-  const factor = (y < 0 ? -1 : 1) / (Math.hypot(x, y, z) || 1);
+  const isBehind = x * facing[0] + y * facing[1] + z * facing[2] < 0;
+  const factor = (isBehind ? -1 : 1) / (Math.hypot(x, y, z) || 1);
   return [x * factor, y * factor, z * factor];
 }
 
 /**
  * Flat leaf with an upper and a lower side, for wings and tails.
  * rows: points across the leaf, from its root to its tip; u runs along the rows, v across them.
- * bones: two bones and the weight of the first one.
+ * bones: two bones and the weight of the first one. facing: roughly where the upper side looks.
  */
 export function sheet(
   rows: Point[][],
   thickness: number,
   bones: (u: number) => [number, number, number],
   paint: (u: number, v: number, isTop: boolean) => Paint,
+  facing = UP,
 ): Skin {
   const builder = new SkinBuilder();
   const lastRow = rows.length - 1;
@@ -120,7 +124,7 @@ export function sheet(
     for (let row = 0; row <= lastRow; row++)
       for (let column = 0; column <= lastColumn; column++) {
         const point = rows[row]![column]!;
-        const [nx, ny, nz] = gridNormal(rows, row, column);
+        const [nx, ny, nz] = gridNormal(rows, row, column, facing);
         const height = thickness * side * Math.sin(Math.PI * clamp(column / lastColumn, 0.02, 0.98));
         builder.addVertex(
           [point[0] + nx * height, point[1] + ny * height, point[2] + nz * height],

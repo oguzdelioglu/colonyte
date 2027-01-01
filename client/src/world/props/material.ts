@@ -24,4 +24,6 @@ export const Material = {
   limb: 15,
   /** entrance of the hive: lip and tunnel */
   gate: 16,
+  /** hole in a tree where a branch broke off */
+  knot: 17,
 } as const;

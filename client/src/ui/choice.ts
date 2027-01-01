@@ -91,6 +91,7 @@ export class Choice {
   private goesOn = false;
   /** The abilities the player already has. */
   ownPerks: () => string[] = () => [];
+  isHornet: () => boolean = () => false;
   onTake: (i: number) => void = () => {};
   onPick: (k: string) => void = () => {};
   /** The choice of a task has closed. same: the player stays with the current one. */
@@ -280,7 +281,7 @@ export class Choice {
         const notes = [
           isCurrent ? t('play.chooseTaskCurrent') : '',
           t('play.rewardEnergy', { n: offer.e }),
-          offer.xp ? `+${offer.xp} ${jobName(offer.job)}` : '',
+          offer.xp ? `+${offer.xp} ${jobName(offer.job, this.isHornet())}` : '',
         ];
         return this.createCard(index, {
           icon: DUTY_ICON[offer.k] ?? 'come',

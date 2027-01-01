@@ -1,8 +1,10 @@
 // Honeycomb: 28,800 cells on six flat faces. What a cell contains (egg, larva, cap, pollen, nectar, honey) is read from
-// a texture with the state sent by the server.
+// a texture with the state sent by the server. The cells of young queens stand out of it, they are meshes of their own.
+import { Cell } from '../../../shared/comb.ts';
 import { CELLS, COMB, HIVE, type World } from '../../../shared/world.ts';
 import { drawMesh, gl, type Mesh, Program, texture, type UniVal, updateTexture } from '../engine/gl.ts';
 import type { Camera } from '../engine/pipeline.ts';
+import { Cradles } from './comb/cradles.ts';
 import { combMesh } from './comb/mesh.ts';
 import { CornerSeals } from './comb/seals.ts';
 import { COMB_VERTEX, combFragment, HATCHING, MAX_OPEN_CELLS } from './comb/shader.ts';
@@ -31,6 +33,7 @@ export class Comb {
   openCells: readonly (readonly [number, number])[] = [];
   /** The corners of the families. */
   readonly corners: CornerSeals;
+  private readonly cradles: Cradles;
   private readonly openBuffer = new Float32Array(MAX_OPEN_CELLS * 2);
   private clock = 0;
 
@@ -46,6 +49,7 @@ export class Comb {
     });
     this.mesh = combMesh(world);
     this.corners = new CornerSeals(world, this.shadowCount);
+    this.cradles = new Cradles(world);
   }
 
   /** Is the camera close enough to the hive to see the comb? */
@@ -61,10 +65,11 @@ export class Comb {
     if (this.dirty) {
       this.dirty = false;
       updateTexture(this.cellTexture, 0, 0, COMB.cols, COMB.rows * COMB.sides, bytes, gl.R8UI);
+      this.cradles.read(bytes);
     }
     this.clock += dt;
     this.shadowBuffer.fill(0);
-    this.shadowBuffer.set(bees.slice(0, this.shadowCount * 4));
+    this.shadowBuffer.set([...this.cradles.shadows(cam), ...bees].slice(0, this.shadowCount * 4));
     gl.disable(gl.CULL_FACE);
     this.openBuffer.fill(-1);
     this.openBuffer.set(this.openCells.slice(0, MAX_OPEN_CELLS).flat());
@@ -81,6 +86,8 @@ export class Comb {
       uOpen: this.openBuffer,
     });
     drawMesh(this.mesh);
-    this.corners.draw(cam, u, this.shadowBuffer, [this.selectedCell, this.wantedCell[3]], dt);
+    const neededCells = [this.selectedCell, this.wantedCell[3]];
+    this.corners.draw(cam, u, this.shadowBuffer, neededCells, dt);
+    this.cradles.draw(cam, u, this.clock, neededCells, this.wantedCell[0] === Cell.queen);
   }
 }

@@ -34,4 +34,10 @@ export const chat = {
   newsWon: '{title}: done!',
   newsLost: '{title}: not achieved',
   newsSeason: 'Season: {season}',
+  newsNestFounded: 'A young hornet queen has founded a nest in the forest',
+  newsNestGrown: 'The hornet nest now has {n} storeys',
+  newsNestEnded: {
+    one: 'The frost has ended the hornet nest. It had {n} storey',
+    other: 'The frost has ended the hornet nest. It had {n} storeys',
+  },
 };

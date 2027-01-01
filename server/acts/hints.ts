@@ -40,6 +40,12 @@ export const HINT_ACT: Record<number, number> = {
   [Hint.dew]: Act.drink,
   [Hint.take]: Act.clean,
   [Hint.loot]: Act.drink,
+  [Hint.repair]: Act.build,
+  [Hint.royal]: Act.nurse,
+  [Hint.uncap]: Act.build,
+  [Hint.snow]: Act.clean,
+  [Hint.thaw]: Act.shiver,
+  [Hint.draw]: Act.drink,
 };
 
 /** The work of the current duty is preferred, so that the player sees it when a place offers several things to do. */
@@ -55,8 +61,14 @@ export const DUTY_HINT: Record<string, number> = {
   water: Hint.cool,
   give: Hint.give,
   groom: Hint.groom,
+  repair: Hint.repair,
+  royal: Hint.royal,
+  uncap: Hint.uncap,
 };
 
+/** Smaller remains in the crop and in the baskets are dropped. Both are less than one level of a cell. */
+export const MIN_NECTAR = 0.02;
+export const MIN_POLLEN = 0.03;
 /** Less resin than this is not worth a way home, and leaves room for pollen. */
 export const RESIN_TRACE = 0.01;
 

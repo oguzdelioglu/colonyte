@@ -4,7 +4,9 @@ import { CELLS, CELLS_PER_SIDE, COMB } from './world.ts';
 /**
  * Content of a cell. The level means:
  * none (not built yet): progress of the building; larva: how well fed it is;
- * pollen, nectar and honey: how full the cell is, where honey at 15 is capped.
+ * pollen, nectar and honey: how full the cell is, where honey at 15 is capped;
+ * queen (a young queen grows up in it): how far she is.
+ * worn: an old cell whose walls have to be repaired before anything goes in again.
  */
 export const Cell = {
   none: 0,
@@ -16,6 +18,7 @@ export const Cell = {
   pollen: 6,
   nectar: 7,
   honey: 8,
+  worn: 9,
   queen: 10,
 } as const;
 export type Cell = (typeof Cell)[keyof typeof Cell];

@@ -24,8 +24,8 @@ export const BEE_LESSONS: readonly Lesson[] = [
 ];
 const HORNET_LESSONS: readonly Lesson[] = [
   { k: 'exit', goal: 1, job: '' },
-  { k: 'prey', goal: 1, job: '' },
-  { k: 'nestfood', goal: 1, job: '' },
+  { k: 'prey', goal: 1, job: 'guard' },
+  { k: 'nestfood', goal: 1, job: 'nurse' },
   { k: 'sap', goal: 20, job: '' },
 ];
 

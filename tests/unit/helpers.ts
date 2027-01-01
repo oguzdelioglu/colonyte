@@ -19,14 +19,15 @@ const RELEASE_AT = 0.3;
 /** Years are counted from this epoch second (see shared/seasons.ts). They start with winter. */
 const YEAR_ZERO = 7200;
 
-/** Epoch second for a season (0..4, 0 is the start of spring) and a time of day (0..1). */
-export function epochFor(season: number, timeOfDay: number) {
+/** Epoch second for a season (0..4, 0 is the start of spring) and the next time of day (0..1) after that. Without a
+ *  time of day it is exactly this season. */
+export function epochFor(season: number, timeOfDay?: number) {
   const lengths = [SPRING_S, SUMMER_S, AUTUMN_S, WINTER_S];
   const starts = [WINTER_S, WINTER_S + SPRING_S, WINTER_S + SPRING_S + SUMMER_S, 0];
   const index = Math.floor(season);
-  let epoch = YEAR_ZERO + YEAR_S * 1000 + starts[index]! + (season - index) * lengths[index]!;
-  epoch += ((((timeOfDay - ((epoch / DAY_S) % 1)) % 1) + 1) % 1) * DAY_S;
-  return epoch;
+  const epoch = YEAR_ZERO + YEAR_S * 1000 + starts[index]! + (season - index) * lengths[index]!;
+  if (timeOfDay === undefined) return epoch;
+  return epoch + ((((timeOfDay - ((epoch / DAY_S) % 1)) % 1) + 1) % 1) * DAY_S;
 }
 
 /** Number of a comb cell. Sides 2 and 3 are the two faces of the middle comb. */

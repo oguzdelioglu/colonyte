@@ -30,6 +30,8 @@ const FALLBACK_CELL = 2 * CELLS_PER_SIDE + CORE_ROW * COMB.cols + 30;
 const FRIEND_FALLBACK_CELL = 2 * CELLS_PER_SIDE + 2000;
 /** Experience for the nurse whose larva became a player. */
 const NURSE_XP = 6;
+/** The same for everyone who has raised the new queen. */
+const HEIR_NURSE_XP = 12;
 
 /** Whoever feeds a larva is thanked by the player who is born from it. */
 export function rememberNurse(game: Game, nurse: Entity, cell: number) {
@@ -118,6 +120,22 @@ function thankNurse(game: Game, bee: Entity, cell: number) {
   game.gain(nurse, 'nurse', NURSE_XP);
   // the new player has no connection yet: join() sets it after the birth
   queueMicrotask(() => bee.client?.event({ t: 'raised', by: nurse.name }));
+}
+
+/** Remembers who brings royal jelly to the young queens. */
+export function rememberHeirNurse(game: Game, { owner }: Entity) {
+  if (owner) game.heirNursings.set(owner.id, (game.heirNursings.get(owner.id) ?? 0) + 1);
+}
+
+/** A new queen has hatched: everyone who has fed her hears of it. */
+export function thankHeirNurses(game: Game) {
+  for (const [id, feedings] of game.heirNursings) {
+    const nurse = game.owned.get(id);
+    if (!nurse?.client) continue;
+    nurse.client.event({ t: 'crowned', n: feedings });
+    game.gain(nurse, 'nurse', HEIR_NURSE_XP);
+  }
+  game.heirNursings.clear();
 }
 
 /** Brings a nurse close to the cell, who will give the new bee its first food. */

@@ -68,7 +68,7 @@ export function crawl(
 }
 
 /** Keeps the feet on the ground and leans the body along the slope. */
-function stayOnSurface(world: World, animal: Entity, dt: number) {
+export function stayOnSurface(world: World, animal: Entity, dt: number) {
   const { body, kind } = animal;
   const { stand } = MOVE[kind]!;
   // large animals walk between the flowers instead of climbing them

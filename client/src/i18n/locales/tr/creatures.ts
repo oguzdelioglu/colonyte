@@ -15,6 +15,7 @@ export const creatures: Messages['creatures'] = {
   moth: 'Mum güvesi',
   ant: 'Karınca',
   grub: 'Tırtıl',
+  mouse: 'Fare',
   robber: 'Yağmacı arı',
   raidingAnt: 'Karınca akıncısı',
   spiderWeb: 'Örümcek ağı',

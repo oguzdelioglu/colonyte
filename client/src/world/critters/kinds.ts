@@ -10,6 +10,7 @@ import { grub } from '../critter-mesh/grub.ts';
 import { lizard } from '../critter-mesh/lizard.ts';
 import { mantis } from '../critter-mesh/mantis.ts';
 import { moth } from '../critter-mesh/moth.ts';
+import { mouse } from '../critter-mesh/mouse.ts';
 import { spider } from '../critter-mesh/spider.ts';
 import type { Model, Skin } from '../critter-mesh/types.ts';
 import type { Place } from './beast.ts';
@@ -23,15 +24,18 @@ import { poseGrub } from './poses/grub.ts';
 import { poseLizard } from './poses/lizard.ts';
 import { poseMantis } from './poses/mantis.ts';
 import { poseMoth } from './poses/moth.ts';
+import { poseMouse } from './poses/mouse.ts';
 import { poseSpider } from './poses/spider.ts';
 
 /** Not an animal: the rubbish that a bee carries is drawn in the same way. */
-export const CRUMB = 13;
+export const CRUMB = 14;
 
 export interface CritterKind {
   build: (detail: number) => Model & { wing?: Skin };
   /** uK in the shader: frequency of the texture, bumpiness, fuzz, translucency */
   surface: [number, number, number, number];
+  /** share of the glow at the edge, for an animal that fills the picture and would shine like a lamp */
+  glow?: number;
   pose: (poser: Poser, prey: Place | null) => void;
 }
 
@@ -51,6 +55,7 @@ export const CRITTER_KINDS: CritterKind[] = [
   { build: moth, surface: [0.7, 0.4, 1.4, 0.3], pose: poseMoth },
   { build: ant, surface: [0.9, 0.25, 0.5, 0.05], pose: poseAnt },
   { build: grub, surface: [0.5, 0.35, 0.9, 0.45], pose: poseGrub },
+  { build: mouse, surface: [0.55, 0.5, 0.5, 0.08], glow: 0.22, pose: poseMouse },
   { build: crumb, surface: [0.8, 0.5, 0.3, 0.2], pose: poseCrumb },
 ];
 

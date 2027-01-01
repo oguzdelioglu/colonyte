@@ -6,12 +6,13 @@ import { FLOWERS, HIVE, Surface } from '../../shared/world.ts';
 import type { Entity, Site } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { giveFirstAid, visitNewborn } from './care.ts';
-import { defend, fightRobber, flee, noticeDanger } from './danger.ts';
+import { defend, fightIntruder, flee, noticeDanger } from './danger.ts';
 import { Duel, startDuel } from './duel.ts';
 import { forage } from './forager.ts';
 import { guardEntrance } from './guard.ts';
-import { huntAsHornet, startChase } from './hornet.ts';
+import { huntAsHornet, startChase, turnAgainst } from './hornet.ts';
 import { eatFromComb, workIndoors } from './house.ts';
+import type { Journey } from './journey.ts';
 import { laneX, Pilot } from './pilot.ts';
 import { ruleAsQueen } from './queen.ts';
 import { attack, rob, startRaid } from './robber.ts';
@@ -33,6 +34,8 @@ export type Role =
 
 /** A bot that has not moved for this long frees itself (s). */
 const STUCK_SECONDS = 9;
+/** One that cannot get further on its way out of the cluster gets numb where it is (s). */
+const STRAYING_STOPS = 1.5;
 /** How long a bot tries to reach an injured player (s). */
 const RESCUE_SECONDS = 52;
 const DANCE_SECONDS = 24;
@@ -63,8 +66,11 @@ export class Brain extends Pilot {
   readonly duel = new Duel(this);
   /** Robber: game time until which it picks no fight. */
   peaceUntil = 0;
-  /** Robber: has come for somebody in a field, not for the honey in the hive. */
+  /** Robber: has come for somebody in a field, not for the honey in the hive. Hornet: has come for a swarm. */
   isRaider = false;
+  /** Queen: her way with the swarm, and whether she is on the way back from it. */
+  journey: Journey | null = null;
+  isReturning = false;
   /** Newborn player: the bot goes there and feeds them. */
   newborn: Entity | null = null;
   /** Injured player the bot is on the way to rescue. */
@@ -80,6 +86,10 @@ export class Brain extends Pilot {
   /** Hornet: place where it lies in wait, and the game time until which it stays there. */
   lair = [0, 100, -400];
   lairUntil = 0;
+  /** Numb with cold, away from the winter cluster: time until it comes round by itself (s), and where it strays to. */
+  private numbSeconds = 0;
+  private strayY = 0;
+  private strayZ = 0;
   private helpDelay = 0;
   private helpTimeLeft = 0;
   private pauseLeft = 0;
@@ -125,6 +135,52 @@ export class Brain extends Pilot {
     this.helpDelay = this.game.rng.range(3, 8);
   }
 
+  // ---- winter ----
+  get isNumb() {
+    return this.numbSeconds > 0;
+  }
+
+  /** Nobody needs it right now, and it has no role that it may not leave. */
+  get isFree() {
+    const isWorker = ['forager', 'builder', 'cleaner', 'guard'].includes(this.role);
+    return isWorker && !this.isNumb && !this.newborn && !this.patient && this.pauseLeft <= 0;
+  }
+
+  /** Leaves the warm middle of the comb and gets numb there. */
+  stray(seconds: number) {
+    const { rng, world } = this.game;
+    const angle = rng.range(0, 6.28);
+    const distance = rng.range(15, 23);
+    this.numbSeconds = seconds;
+    this.strayY = world.hiveY + 8 + Math.sin(angle) * distance * 0.8;
+    this.strayZ = HIVE.z + Math.cos(angle) * distance;
+  }
+
+  /** Somebody has warmed it, or something else has happened to it. */
+  comeRound() {
+    this.numbSeconds = 0;
+    if (this.entity.act === Act.sleep) this.entity.setAct(Act.none);
+  }
+
+  private beNumb(dt: number) {
+    const { entity: bee } = this;
+    const { body, input } = bee;
+    this.numbSeconds -= dt;
+    if (!this.isNumb || body.tag !== Surface.comb) {
+      this.comeRound();
+      return;
+    }
+    this.stop();
+    const y = this.strayY - body.y;
+    const z = this.strayZ - body.z;
+    const distance = Math.hypot(y, z);
+    if (bee.act !== Act.sleep && distance > 1.5 && this.stuckTime < STRAYING_STOPS) {
+      this.watchMovement(dt);
+      input.wy = (y / distance) * 0.3;
+      input.wz = (z / distance) * 0.3;
+    } else bee.setAct(Act.sleep);
+  }
+
   /** Hornet or robber: goes after this bee; a player is told about it. */
   hunt(opponent: Entity, seconds: number) {
     if (this.role === 'robber') attack(this, opponent);
@@ -137,6 +193,7 @@ export class Brain extends Pilot {
   }
 
   onHurt(by: Entity | null) {
+    if (this.isNumb) this.comeRound();
     if (this.role === 'robber') {
       if (by?.isBee) attack(this, by);
       return;
@@ -145,6 +202,7 @@ export class Brain extends Pilot {
       startDuel(this, by, DUEL_SECONDS);
       return;
     }
+    if (this.role === 'hornet' && this.isRaider && by?.owner) turnAgainst(this, by);
     if (!by?.isHornet || this.role === 'queen' || this.role === 'hornet') return;
     if (this.role === 'guard' || this.game.rng.chance(0.25)) {
       this.opponent = by;
@@ -159,7 +217,12 @@ export class Brain extends Pilot {
     this.timer -= dt;
     this.thoughts++;
     if (this.isHelpless) {
+      this.numbSeconds = 0;
       this.actHelpless();
+      return;
+    }
+    if (this.isNumb) {
+      this.beNumb(dt);
       return;
     }
     if (this.pauseLeft > 0) {
@@ -297,7 +360,7 @@ export class Brain extends Pilot {
     const isAware = this.state === 'defend' || this.state === 'flee' || this.state === 'duel';
     if (!isAware && this.thoughts % 4 === 0) noticeDanger(this);
     if (this.state === 'duel') {
-      fightRobber(this, dt);
+      fightIntruder(this, dt);
       return true;
     }
     if (this.state === 'defend') {

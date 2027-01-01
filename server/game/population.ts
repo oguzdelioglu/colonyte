@@ -4,6 +4,7 @@ import { clamp } from '../../shared/rng.ts';
 import { HIVE } from '../../shared/world.ts';
 import { chooseBotName } from '../bots/names.ts';
 import { Brain, type Role } from '../bots.ts';
+import { USUAL_CARE } from '../colony.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { placeInNest, placeOnComb } from './placement.ts';
@@ -63,19 +64,37 @@ export function spawnBot(game: Game, kind: number, role?: Role, isAbroad = false
 }
 
 function becomeQueen(game: Game, queen: Entity) {
+  const { cradle } = game.colony.succession;
   queen.hp = queen.maxHp;
+  queen.energy = USUAL_CARE * 100;
   queen.bot = new Brain(game, queen, 'queen');
-  placeOnComb(game, queen, QUEEN_SIDE);
+  // a young one climbs out of the cell in which she has grown up
+  if (cradle >= 0) game.stand(queen, game.world.cell(cradle));
+  else placeOnComb(game, queen, QUEEN_SIDE);
 }
+
+const HORNET_AGE: AgeRange = [6, 28];
 
 function becomeHornet(game: Game, hornet: Entity) {
   const { rng } = game;
   const brain = new Brain(game, hornet, 'hornet');
   hornet.bot = brain;
-  hornet.age = rng.range(6, 28);
+  hornet.age = rng.range(...HORNET_AGE);
   placeInNest(game, hornet);
   brain.state = 'nest';
   brain.timer = rng.range(4, 26);
+}
+
+/** A hornet that does not come from the nest: it lies in wait for a swarm, in the air at this place. */
+export function spawnRaider(game: Game, x: number, y: number, z: number): Entity {
+  const hornet = game.spawn(Kind.hornet);
+  const brain = new Brain(game, hornet, 'hornet');
+  hornet.bot = brain;
+  hornet.age = game.rng.range(...HORNET_AGE);
+  Object.assign(hornet.body, { x, y, z });
+  brain.isRaider = true;
+  brain.state = 'hunt';
+  return hornet;
 }
 
 function becomeWorker(game: Game, bee: Entity, role: Role, isAbroad: boolean) {
@@ -114,8 +133,8 @@ export function fillPopulation(game: Game, atOnce = false) {
   }
   if (bees > wantedBees) withdrawBee(game, bees - wantedBees);
   const hasQueen = game.entities.some((entity) => entity.kind === Kind.queen && entity.alive);
-  if (game.colony.queenless <= 0 && !hasQueen) spawnBot(game, Kind.queen);
-  adjustHornets(game, bees);
+  if (game.colony.succession.hasQueen && !hasQueen) spawnBot(game, Kind.queen);
+  adjustHornets(game, bees, atOnce);
   adjustNames(game, atOnce);
 }
 
@@ -158,13 +177,16 @@ function withdrawBee(game: Game, surplus: number) {
   }
 }
 
-function adjustHornets(game: Game, bees: number) {
+/** The workers of the nest. Another one only takes the place of a fallen one after minutes. */
+function adjustHornets(game: Game, bees: number, atOnce: boolean) {
   const wanted = wantedBotHornets(game, bees);
   const present = game.countAlive(Kind.hornet, (entity) => !entity.owner);
   if (present < wanted) {
-    spawnBot(game, Kind.hornet);
+    if (atOnce) for (let missing = wanted - present; missing > 0; missing--) spawnBot(game, Kind.hornet);
+    else if (game.nest.hatches()) spawnBot(game, Kind.hornet);
     return;
   }
+  game.nest.rest();
   if (present === wanted) return;
   const resting = game.entities.find(
     (entity) => entity.isHornet && entity.bot && !entity.owner && entity.inside > 0.5 && !entity.clingers.size,
@@ -174,8 +196,6 @@ function adjustHornets(game: Game, bees: number) {
 
 function wantedBotHornets(game: Game, bees: number): number {
   if (!game.hasHornets) return 0;
-  const { season } = game.sky.calendar;
-  const inSeason = season > 0.9 && season < 2.8 ? game.bots.hornets : 0;
   const allowed = hornetCap(Math.max(bees, game.minBees));
-  return Math.max(0, Math.min(inSeason, allowed) - game.hornetPlayers);
+  return Math.max(0, Math.min(game.nest.workers, allowed) - game.hornetPlayers);
 }

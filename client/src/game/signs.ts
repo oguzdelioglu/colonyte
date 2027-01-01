@@ -25,8 +25,15 @@ const SPARKLE_RANGE = 160;
 const BEAM_RANGE = 22;
 const FLOWER_RANGE = 120;
 
-const HALO_RADIUS: Partial<Record<ThreatKind, number>> = { web: 4, frog: 9, bird: 12, lizard: 7, mantis: 7 };
-const AIM_RADIUS: Partial<Record<ThreatKind, number>> = { bee: 1.5, ant: 1.5, moth: 1.5, mantis: 3.6, lizard: 3.6 };
+const HALO_RADIUS: Partial<Record<ThreatKind, number>> = { web: 4, frog: 9, bird: 12, lizard: 7, mantis: 7, mouse: 7 };
+const AIM_RADIUS: Partial<Record<ThreatKind, number>> = {
+  bee: 1.5,
+  ant: 1.5,
+  moth: 1.5,
+  mantis: 3.6,
+  lizard: 3.6,
+  mouse: 3.6,
+};
 const DEFAULT_AIM_RADIUS = 2.3;
 
 const colorOf = (step: Step | null): Color => {
