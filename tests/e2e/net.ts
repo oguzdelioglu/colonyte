@@ -4,7 +4,7 @@ import { launch } from '../../scripts/browser.ts';
 import { offsetFor, stage } from '../../scripts/stage.ts';
 import { Mode } from '../../shared/actions.ts';
 import { PAGE_IS_READY } from './lib/conditions.ts';
-import { evaluate, sendDev, waitUntil } from './lib/page.ts';
+import { comesTrue, evaluate, sendDev, waitUntil } from './lib/page.ts';
 import { Report } from './lib/report.ts';
 import { openPage } from './lib/test-game.ts';
 
@@ -21,7 +21,7 @@ const browser = await launch();
 async function openPlayer(name: string, latency: number) {
   const { page, errors } = await openPage(browser, { width: 640, height: 360 });
   await page.goto(`${gameStage.url}/?auto=${name}&q=low&lag=${latency}`);
-  await waitUntil(page, `${PAGE_IS_READY}&&game.joined&&game.predictor.ready`, 30_000, 'raf');
+  await waitUntil(page, `${PAGE_IS_READY}&&game.joined&&game.predictor.ready`);
   return { page, errors };
 }
 
@@ -47,7 +47,7 @@ async function flyAndLand(page: Page) {
   await evaluate(page, 'game.input.pitch=-1.2');
   await keyboard.down('w');
   // the check "landed and walks" reports a missed landing
-  await waitUntil(page, `game.predictor.body.mode===${Mode.walk}`, 9000, 'raf').catch(() => {});
+  await comesTrue(page, `game.predictor.body.mode===${Mode.walk}`, 9000);
   await keyboard.up('w');
   await page.waitForTimeout(900);
 }

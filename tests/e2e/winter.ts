@@ -2,10 +2,10 @@
 // runs away, and a night of frost in which two bees keep the cluster warm. Silent, opens no window.
 import assert from 'node:assert/strict';
 import { offsetFor } from '../../scripts/stage.ts';
-import { Act, Mode } from '../../shared/actions.ts';
+import { Act, Hint, Mode } from '../../shared/actions.ts';
 import { Button, Kind } from '../../shared/constants.ts';
 import { announces, hasTaskWithPlace, inMode, shows } from './lib/conditions.ts';
-import { evaluate, holdKey, sendDev, type View, waitUntil } from './lib/page.ts';
+import { comesTrue, evaluate, holdKey, sendDev, type View, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, FIT, PHONE, TestGame } from './lib/test-game.ts';
 import { en } from './lib/texts.ts';
@@ -16,8 +16,6 @@ const MIDDLE_CELL = 17130;
 /** Snow that nearly closes the entrance, and what is left after the first load. */
 const DEEP_SNOW = 0.9;
 const LESS_SNOW = 0.8;
-/** A bee that leaves the cluster walks for a while before she gets numb. */
-const STRAYING_MS = 40_000;
 /** With this the rim of the picture is clearly frozen. */
 const ICY = 0.12;
 
@@ -38,30 +36,31 @@ const CELL_ABOVE_HER = `(()=>{
   });
   return distances.indexOf(Math.min(...distances.filter(Number.isFinite)));
 })()`;
+const CAN_WARM_HER = `game.self.hint===${Hint.thaw}`;
+const IS_WARM = 'game.guide.duty.n>=1';
 const IS_MOUSE_INSIDE = `(()=>{
   const mouse=[...game.net.remotes.values()].find(({net})=>net.kind===${Kind.mouse});
   const place=mouse&&game.seen(mouse.net.id);
   return !!place&&game.world.inHive(place.x,place.y,place.z)>.9;
 })()`;
 
-limitTime(110);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start({ TIME_OFFSET: String(offsetFor(WINTER, NOON)) });
 const [ada, bora] = await Promise.all([testGame.openFitPlayer(DESKTOP), testGame.openFitPlayer(PHONE)]);
 const pages = [ada, bora];
 
 /** Presses a button of the phone until a condition is true. */
-async function holdTouch(page: View, button: number, condition: string, timeout?: number) {
+async function holdTouch(page: View, button: number, condition: string) {
   await evaluate(page, `game.input.touchButtons|=${button}`);
-  await waitUntil(page, condition, timeout);
+  await waitUntil(page, condition);
   await evaluate(page, `game.input.touchButtons&=~${button}`);
 }
 const standOn = async (page: View, cell: number) => {
   await sendDev(page, { cell, set: FIT });
   await waitUntil(page, inMode(Mode.walk));
 };
-const bothSee = (condition: string, timeout?: number) =>
-  Promise.all(pages.map((page) => waitUntil(page, condition, timeout)));
+const bothSee = (condition: string) => Promise.all(pages.map((page) => waitUntil(page, condition)));
 
 await Promise.all(pages.map((page) => sendDev(page, { taught: 1, duty: 'free', wx: 'clear', cell: MIDDLE_CELL })));
 await bothSee(inMode(Mode.walk));
@@ -75,7 +74,7 @@ const clearSnow = () =>
       await waitUntil(ada, `game.scene.props.drift>${LESS_SNOW}`);
       const [x, y, z] = await evaluate<number[]>(ada, 'game.world.gate(0)');
       await sendDev(ada, { tp: [x! - 1.5, y! - 3, z! + 9], mode: Mode.walk, set: FIT });
-      await holdKey(ada, 'KeyE', 'game.guide.duty.n>=1', 12_000);
+      await holdKey(ada, 'KeyE', 'game.guide.duty.n>=1');
       await waitUntil(ada, `session.colony.snow<${LESS_SNOW}`);
     },
     () => [ada],
@@ -88,9 +87,16 @@ const warmNumbBee = () =>
       await standOn(bora, MIDDLE_CELL);
       await sendDev(bora, { hive: { numb: 1 }, duty: 'thaw' });
       await waitUntil(bora, hasTaskWithPlace('thaw'));
-      await waitUntil(bora, `!!${NUMB_BEE}`, STRAYING_MS);
-      await standOn(bora, await evaluate<number>(bora, CELL_ABOVE_HER));
-      await holdTouch(bora, Button.use, 'game.guide.duty.n>=1', 12_000);
+      // somebody who walks by can push one of them aside
+      for (let attempt = 0; attempt < 5; attempt++) {
+        // she walks away from the cluster for a while before she gets numb
+        await waitUntil(bora, `!!${NUMB_BEE}`);
+        await standOn(bora, await evaluate<number>(bora, CELL_ABOVE_HER));
+        if (!(await comesTrue(bora, CAN_WARM_HER, 4000))) continue;
+        await holdTouch(bora, Button.use, `${IS_WARM}||!(${CAN_WARM_HER})`);
+        if (await comesTrue(bora, IS_WARM, 1000)) return;
+      }
+      assert.fail('the numb bee stays cold');
     },
     () => [bora],
   );
@@ -103,9 +109,9 @@ await report.step(
     await standOn(ada, MIDDLE_CELL);
     await sendDev(ada, { event: 'mouse' });
     await bothSee(shows('.evt .a', en.tasks.events.mouse.title));
-    await waitUntil(ada, IS_MOUSE_INSIDE, 20_000);
+    await waitUntil(ada, IS_MOUSE_INSIDE);
     await sendDev(ada, { slay: Kind.mouse });
-    await bothSee(announces(en.play.eventWon), 15_000);
+    await bothSee(announces(en.play.eventWon));
     await waitUntil(ada, `!document.querySelector('.evt').checkVisibility()`);
   },
   () => pages,
@@ -119,8 +125,8 @@ await report.step(
     await bothSee(shows('.evt .a', en.tasks.events.frost.title));
     await bothSee(`game.fx.frost>${ICY}`);
     await Promise.all([
-      holdKey(ada, 'KeyR', `parseInt(document.querySelector('.evt .n').textContent)>=5`, 15_000),
-      holdTouch(bora, Button.warm, `parseInt(document.querySelector('.evt .n').textContent)>=5`, 15_000),
+      holdKey(ada, 'KeyR', `parseInt(document.querySelector('.evt .n').textContent)>=5`),
+      holdTouch(bora, Button.warm, `parseInt(document.querySelector('.evt .n').textContent)>=5`),
     ]);
     const temperature = await evaluate<number>(ada, 'session.colony.temp');
     assert.ok(temperature < 36, `${temperature} °C`);

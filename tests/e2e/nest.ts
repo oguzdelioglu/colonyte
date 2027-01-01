@@ -19,12 +19,12 @@ const NOON = 0.45;
 const AT_LARVAE = { along: -14, above: 11 };
 const IS_DONE = `document.querySelector('.duty').classList.contains('ok')`;
 
-limitTime(80);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start({ TIME_OFFSET: String(offsetFor(SPRING, NOON)) });
 const page = await testGame.openPage(DESKTOP);
 await page.goto(`${testGame.stage.url}/?auto=Vespa&kind=${Kind.hornet}&q=low`);
-await waitUntil(page, `${PAGE_IS_READY}&&game.joined&&game.self&&${VEIL_IS_GONE}`, 30_000);
+await waitUntil(page, `${PAGE_IS_READY}&&game.joined&&game.self&&${VEIL_IS_GONE}`);
 await sendDev(page, { taught: 1, duty: 'free', wx: 'clear', set: FIT });
 
 const story = report.story('nest', () => [page]);
@@ -40,7 +40,7 @@ async function feedLarvae() {
   const { along, above } = AT_LARVAE;
   await sendDev(page, { tp: [NEST.x + NEST.ax * along, nestY + NEST.ay * along + above, NEST.z + NEST.az * along] });
   await waitUntil(page, inMode(Mode.walk));
-  await holdKey(page, 'KeyE', IS_DONE, 12_000);
+  await holdKey(page, 'KeyE', IS_DONE);
 }
 
 await story('it has one storey, which the line below the gauges says', async () => {
@@ -64,7 +64,7 @@ await story('the card starts anew when the next task begins with the same instru
 await story('with enough prey the next storey is finished', async () => {
   const storey = await evaluate<number>(page, 'session.colony.storey');
   await sendDev(page, { prey: Math.ceil((STOREYS[storey]! - STOREYS[storey - 1]!) / PLAYER_PREY) });
-  await waitUntil(page, announces(messagePattern(en.play.nestStorey, { n: storey + 1 })), 20_000);
+  await waitUntil(page, announces(messagePattern(en.play.nestStorey, { n: storey + 1 })));
   await waitUntil(page, `game.scene.nest.storey>=${storey + 1}`);
   await page.keyboard.press('Tab');
   const facts = page.locator('.board').getByRole('region', { name: en.status.nest });

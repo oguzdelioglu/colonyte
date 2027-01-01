@@ -46,7 +46,7 @@ function reportCulling(report: Report, viewCount: number, mistakes: CullingMista
     console.log(`     ${changedPixels} pixels are missing  camera ${from} → ${to}`);
 }
 
-limitTime(100);
+limitTime();
 const report = new Report();
 const views = {
   surfaces: [...surfaceViews(isWanted)],
@@ -56,7 +56,7 @@ const [gameStage, browser] = await Promise.all([stage({ TIME_OFFSET: String(offs
 try {
   const { page, errors } = await openPage(browser, PICTURE);
   await page.goto(`${gameStage.url}/?auto=Tester&manual&q=${process.env.Q ?? 'high'}`);
-  await waitUntil(page, `${PAGE_IS_READY}&&game.joined&&game.net.self`, 30_000, 'raf');
+  await waitUntil(page, `${PAGE_IS_READY}&&game.joined&&game.net.self`);
   await page.evaluate(installProbe, PICTURE);
   // One call without a pause: no message from the server changes the world between two views.
   const { surfaces, mistakes } = await page.evaluate(({ surfaces, culling }) => {

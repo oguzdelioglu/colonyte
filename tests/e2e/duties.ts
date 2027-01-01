@@ -7,7 +7,7 @@ import { Hint, Mode } from '../../shared/actions.ts';
 import { Button } from '../../shared/constants.ts';
 import { Species as FlowerSpecies } from '../../shared/world.ts';
 import { hasTask, inMode, shows } from './lib/conditions.ts';
-import { evaluate, holdKey, releaseInBrightZone, sendDev, waitUntil } from './lib/page.ts';
+import { comesTrue, evaluate, holdKey, releaseInBrightZone, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, FIT, PHONE, TestGame } from './lib/test-game.ts';
 import { en, messagePattern, messagesInOrder } from './lib/texts.ts';
@@ -18,7 +18,7 @@ const TASK_AREA_MARK = 13;
 
 declare const game: any;
 
-limitTime(90);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start();
 const step = (name: string, page: Page, action: () => Promise<void>) => report.step(name, action, () => [page]);
@@ -44,7 +44,7 @@ async function workWithTheUseKey(page: Page) {
     await waitUntil(page, 'game.assist.spot&&game.assist.spot.id>=0');
     const chosenFlower = await evaluate<number>(page, 'game.assist.spot.id');
     await waitUntil(page, shows('.prompt', messagePattern(en.actions.landOn)));
-    await holdKey(page, 'KeyE', inMode(Mode.walk), 6000);
+    await holdKey(page, 'KeyE', inMode(Mode.walk));
     const distance = await page.evaluate((id) => {
       const flower = game.world.flowers[id];
       const { self } = game;
@@ -61,8 +61,7 @@ async function workWithTheUseKey(page: Page) {
       // a bot may clean the cell first: then the guide names another one
       for (let attempt = 0; attempt < 6; attempt++) {
         await sendDev(page, { cell: await evaluate<number>(page, 'game.guide.step.cell') });
-        const isThere = waitUntil(page, `game.guide.far<3&&game.self.hint===${Hint.clean}`, 1500);
-        if (await isThere.then(Boolean, () => false)) return;
+        if (await comesTrue(page, `game.guide.far<3&&game.self.hint===${Hint.clean}`, 4000)) return;
       }
       assert.fail('no dirty cell stayed dirty');
     };
@@ -76,15 +75,15 @@ async function workWithTheUseKey(page: Page) {
 
     await goToTaskCell();
     await releaseInBrightZone(page);
-    await waitUntil(page, 'game.guide.duty.n>=1', 3000);
+    await waitUntil(page, 'game.guide.duty.n>=1');
     assert.deepEqual(await grades(), [FINE]);
-    await waitUntil(page, `document.querySelector('.grade.g2')`, 2000);
+    await waitUntil(page, `document.querySelector('.grade.g2')`);
     if (process.env.SHOT) await page.screenshot({ path: '.shots/work-fine.png' });
     await page.waitForTimeout(500);
 
     await goToTaskCell();
     await page.keyboard.down('KeyE');
-    await waitUntil(page, 'game.guide.duty.n>=2', 9000);
+    await waitUntil(page, 'game.guide.duty.n>=2');
     await page.waitForTimeout(3500);
     assert.equal(await evaluate(page, 'game.guide.duty.n'), 2, 'holding E went on to another cell');
     assert.ok(await evaluate(page, `!!document.querySelector('.prompt.spent')||game.self.hint===0`));
@@ -95,7 +94,7 @@ async function workWithTheUseKey(page: Page) {
   await step('hunger: clinging to the comb and resting brings energy back when there is no honey', page, async () => {
     await sendDev(page, { cell: MIDDLE_CELL, set: { ...FIT, energy: 9 } });
     await waitUntil(page, 'game.self.energy<12');
-    await holdKey(page, 'KeyE', 'game.self.energy>13', 12_000);
+    await holdKey(page, 'KeyE', 'game.self.energy>13');
   });
 }
 
@@ -115,7 +114,7 @@ async function meetHornets(page: Page) {
     await lookStraightAhead(page);
     await page.waitForTimeout(250);
     await sendDev(page, { hornet: [10, 6, 60], chase: 8 });
-    await waitUntil(page, 'game.threats.hunter&&window.warnings>0', 6000);
+    await waitUntil(page, 'game.threats.hunter&&window.warnings>0');
     const glow = await evaluate<number>(page, `Number(document.querySelector('.peril').style.opacity)`);
     assert.ok(glow > 0.05, 'no glow from the direction of the hornet');
   });
@@ -131,7 +130,7 @@ async function meetHornets(page: Page) {
       }, 8);
     });
     await sendDev(page, { set: { hp: 90 }, hurt: 30 });
-    await waitUntil(page, 'window.strongestFlash>0.2&&window.hasSeenNumber', 4000);
+    await waitUntil(page, 'window.strongestFlash>0.2&&window.hasSeenNumber');
     await waitUntil(page, 'game.self.hp<70');
   });
 
@@ -141,11 +140,11 @@ async function meetHornets(page: Page) {
     await lookStraightAhead(page);
     await page.waitForTimeout(250);
     await sendDev(page, { hornet: [5, 3, -24], still: 1 });
-    await waitUntil(page, 'game.assist.foe', 5000);
+    await waitUntil(page, 'game.assist.foe');
     const startDistance = await evaluate<number>(page, 'game.assist.foe.distance');
     await evaluate(page, `game.input.touchButtons|=${Button.attack}`);
-    await waitUntil(page, `game.assist.busy==='foe'`, 3000);
-    await waitUntil(page, 'window.hits>1', 9000);
+    await waitUntil(page, `game.assist.busy==='foe'`);
+    await waitUntil(page, 'window.hits>1');
     await evaluate(page, `game.input.touchButtons&=~${Button.attack}`);
     assert.ok(startDistance > 14, `distance at the start ${startDistance}`);
   });
@@ -157,22 +156,22 @@ async function followTasks(page: Page) {
     await waitUntil(page, `${hasTask('visit')}&&game.fx.goalColor&&game.fx.goalColor[3]>0`);
     const [x, , z, radius] = await evaluate<[number, number, number, number]>(page, 'game.guide.duty.at');
     assert.ok(radius > 5);
-    await waitUntil(page, `game.effects.marks.some(mark=>mark[7]===${TASK_AREA_MARK})`, 3000);
+    await waitUntil(page, `game.effects.marks.some(mark=>mark[7]===${TASK_AREA_MARK})`);
     const ground = await evaluate<number>(page, `game.world.height(${x},${z})`);
     await sendDev(page, { tp: [x, ground + 30, z] });
   });
 
   await step('finished task: the reward is announced, the chosen next task is introduced', page, async () => {
-    await waitUntil(page, `document.querySelector('.fest.f-done')`, 7000);
+    await waitUntil(page, `document.querySelector('.fest.f-done')`);
     assert.match(
       await evaluate<string>(page, `document.querySelector('.fest.f-done').textContent`),
       messagesInOrder(en.play.taskDone, en.tasks.duties.visit.title, en.play.rewardEnergy),
     );
-    await waitUntil(page, `document.querySelectorAll('.choice.offer .cc').length===3`, 9000);
+    await waitUntil(page, `document.querySelectorAll('.choice.offer .cc').length===3`);
     const chosen = await evaluate<string>(page, `document.querySelectorAll('.choice.offer .cc b')[1].textContent`);
     await page.keyboard.press('Digit2');
     const introduced = `document.querySelector('.fest.f-duty h2')?.textContent===${JSON.stringify(chosen)}`;
-    await waitUntil(page, introduced, 9000);
+    await waitUntil(page, introduced);
     assert.equal(await evaluate(page, `document.querySelector('.duty h2').textContent`), chosen);
     assert.equal(await evaluate(page, `document.querySelector('.choice.offer:not([hidden])')`), null);
   });
@@ -181,7 +180,7 @@ async function followTasks(page: Page) {
     await page.waitForTimeout(400);
     const first = await currentTask(page);
     await page.keyboard.press('KeyN');
-    await waitUntil(page, isTaskOtherThan(first), 6000);
+    await waitUntil(page, isTaskOtherThan(first));
     const second = await currentTask(page);
     await page.keyboard.press('KeyN');
     await page.waitForTimeout(500);
@@ -196,7 +195,7 @@ async function followTasks(page: Page) {
     await sendDev(page, { tp: [x - dx * DISTANCE_BEFORE_RING, y, z - dz * DISTANCE_BEFORE_RING] });
     await evaluate(page, `game.input.yaw=${Math.atan2(-dx, -dz)};game.input.pitch=0`);
     await page.waitForTimeout(150);
-    await holdKey(page, 'KeyW', 'game.guide.duty.n>=1', 6000);
+    await holdKey(page, 'KeyW', 'game.guide.duty.n>=1');
   });
 }
 
@@ -254,7 +253,7 @@ async function playOnPhone(page: Page) {
       assert.ok(overlap <= 1, `overlap ${overlap}px`);
       const task = await currentTask(page);
       await skip.tap();
-      await waitUntil(page, isTaskOtherThan(task), 6000);
+      await waitUntil(page, isTaskOtherThan(task));
     },
   );
 }

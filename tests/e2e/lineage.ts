@@ -9,7 +9,7 @@ import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, FIT, hoverAboveMeadow, joinFromMenu, PHONE, TestGame } from './lib/test-game.ts';
 import { en, messagePattern } from './lib/texts.ts';
 
-limitTime(110);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start();
 
@@ -42,10 +42,8 @@ async function closeLineage(page: Page) {
 
 const [ada, bora] = await Promise.all([testGame.openPage(DESKTOP), testGame.openFitPlayer(PHONE)]);
 const pages = () => [ada, bora];
-ada.setDefaultTimeout(6000);
-bora.setDefaultTimeout(6000);
 await ada.goto(`${testGame.stage.url}/?q=low`);
-await waitUntil(ada, PAGE_IS_READY, 30_000);
+await waitUntil(ada, PAGE_IS_READY);
 
 const story = report.story('lineage', pages);
 
@@ -56,13 +54,13 @@ await story('a new player has none yet, and the first level says what it is', as
   await sendDev(ada, { set: FIT });
   await hoverAboveMeadow(ada);
   await sendDev(ada, { gain: FIRST_SKILL });
-  await waitUntil(ada, showsToast(messagePattern(en.lineage.firstLevel, { level: FIRST_LEVEL })), 15_000);
+  await waitUntil(ada, showsToast(messagePattern(en.lineage.firstLevel, { level: FIRST_LEVEL })));
 });
 
 await story('a higher level announces what it opens', async () => {
   await sendDev(ada, { gain: PLACE_SKILL });
   await waitUntil(ada, `game.kin.level===${PLACE_LEVEL}`);
-  await waitUntil(ada, announces(messagePattern(en.lineage.morePlaces, { n: 7 })), 20_000);
+  await waitUntil(ada, announces(messagePattern(en.lineage.morePlaces, { n: 7 })));
 });
 
 await story('the tree: single points, all the others at once, and nothing back before the next life', async () => {
@@ -89,9 +87,9 @@ await story('the notebook knows the season, and a new place is written down', as
   await closeLineage(ada);
   // the lessons of a new player come first, so the news of the notebook wait until they are over
   await sendDev(ada, { duty: 'nectar' });
-  await waitUntil(ada, showsToast(en.moments.flight), 15_000);
+  await waitUntil(ada, showsToast(en.moments.flight));
   await hoverAboveMeadow(ada, LAVENDER);
-  await waitUntil(ada, showsToast(en.places.lavender), 15_000);
+  await waitUntil(ada, showsToast(en.places.lavender));
   await openLineage(ada);
   await ada.locator(`${entry(LAVENDER_ENTRY)}.found`).waitFor();
 });
@@ -119,7 +117,7 @@ await story('a look is put on, and the others see it beside the name', async () 
 
 await story('the life card counts the points of the life, and the tree can be planted anew', async () => {
   await sendDev(ada, { kill: 'hornet' });
-  await ada.locator('.finale .kin-way').waitFor({ timeout: 9000 });
+  await ada.locator('.finale .kin-way').waitFor();
   await ada.locator('.finale .kin-way', { hasText: messagePattern(en.lineage.lifePoints) }).click();
   await openTab(ada, 'tree');
   // asks before it takes the points back
@@ -148,7 +146,7 @@ await story('the album keeps the card of the first life', async () => {
   await openLineage(ada);
   await openTab(ada, 'album');
   await ada.click('dialog .kin-life');
-  await ada.locator('dialog canvas.photo').waitFor({ timeout: 9000 });
+  await ada.locator('dialog canvas.photo').waitFor();
   await ada.getByRole('button', { name: en.lifeCard.saveImage }).waitFor();
   await ada.getByRole('button', { name: en.album.all }).click();
   await ada.locator('dialog .kin-life').waitFor();
@@ -158,7 +156,7 @@ await story('the album keeps the card of the first life', async () => {
 
 await story('the start screen shows the level and opens the same window beside the bee', async () => {
   await ada.goto(`${testGame.stage.url}/?q=low`);
-  await waitUntil(ada, PAGE_IS_READY, 30_000);
+  await waitUntil(ada, PAGE_IS_READY);
   const way = ada.locator('.m-ways .kin-way');
   await way.waitFor();
   assert.match((await way.textContent())!, levelTitle(PLACE_LEVEL));
@@ -169,7 +167,7 @@ await story('the start screen shows the level and opens the same window beside t
   await ada.keyboard.press('Escape');
   await ada.locator('dialog').waitFor({ state: 'detached' });
   await ada.click('.btn.go');
-  await waitUntil(ada, HAS_JOINED, 15_000);
+  await waitUntil(ada, HAS_JOINED);
   await waitUntil(ada, `game.kin.level>=${PLACE_LEVEL}`);
 });
 

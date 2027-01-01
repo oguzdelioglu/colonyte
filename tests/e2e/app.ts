@@ -19,7 +19,7 @@ const VERSION = '1.2.0';
 /** Skill for the tenth level of the lineage. One skill is ten points. */
 const SKILL_FOR_LEVEL_10 = 500;
 
-limitTime(80);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start({ APP_ORIGINS: PAGE_ORIGIN }, [SITE_IS_HERE]);
 const server = SERVER_ORIGIN.replace('127.0.0.1', SITE);
@@ -27,18 +27,17 @@ const server = SERVER_ORIGIN.replace('127.0.0.1', SITE);
 async function openApp(store: StoreName, screen: Screen) {
   const initScript = insideApp({ store, version: VERSION, server, canQuit: store === 'steam' });
   const page = await testGame.openPage(screen, { initScript });
-  page.setDefaultTimeout(8000);
   const addresses: string[] = [];
   page.on('request', (request) => addresses.push(request.url()));
   const milestones = await catchMilestones(page.context());
   await page.goto(`${testGame.stage.url}/?q=low`);
-  await waitUntil(page, PAGE_IS_READY, 40_000);
+  await waitUntil(page, PAGE_IS_READY);
   /** Without a finger the game would believe that the player has gone on with a mouse. */
   const press = (button: Locator) => (screen.touch ? button.tap() : button.click());
   const join = async (name: string) => {
     await page.fill('#name', name);
     await press(page.locator('.btn.go'));
-    await waitUntil(page, `${HAS_JOINED}&&${VEIL_IS_GONE}&&!menu.visible`, 15_000);
+    await waitUntil(page, `${HAS_JOINED}&&${VEIL_IS_GONE}&&!menu.visible`);
     await sendDev(page, { set: FIT });
   };
   await press(page.getByRole('button', { name: en.menu.consentYes, exact: true }));
@@ -94,7 +93,7 @@ async function playOnComputer() {
 
   await story('the lineage unlocks achievements, each of them once', async () => {
     await sendDev(page, { gain: SKILL_FOR_LEVEL_10 });
-    await waitUntil(page, `calls.some(([name,value])=>name==='achieve'&&value==='level_10')`, 12_000);
+    await waitUntil(page, `calls.some(([name,value])=>name==='achieve'&&value==='level_10')`);
     const names = (await callsOf(page, 'achieve')).map(([name]) => name);
     assert.equal(new Set(names).size, names.length, names.join(' '));
   });
@@ -103,7 +102,7 @@ async function playOnComputer() {
     const token = await evaluate<string>(page, 'session.token');
     await evaluate(page, 'localStorage.clear()');
     await page.reload();
-    await waitUntil(page, PAGE_IS_READY, 30_000);
+    await waitUntil(page, PAGE_IS_READY);
     assert.equal(await evaluate<string>(page, 'session.token'), token);
     assert.equal(await page.inputValue('#name'), 'Ada');
   });

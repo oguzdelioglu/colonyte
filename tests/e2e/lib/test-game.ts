@@ -4,15 +4,12 @@ import { collectErrors, launch } from '../../../scripts/browser.ts';
 import { offsetFor, stage } from '../../../scripts/stage.ts';
 import { Mode } from '../../../shared/actions.ts';
 import { HAS_JOINED, inMode, PAGE_IS_READY, VEIL_IS_GONE } from './conditions.ts';
-import { evaluate, holdKey, sendDev, type View, waitUntil } from './page.ts';
+import { evaluate, holdKey, PATIENCE_MS, sendDev, type View, waitUntil } from './page.ts';
 import { ENGLISH } from './texts.ts';
 
 /** Season (0..4, 1 is the start of summer) and time of day (0..1) of the tests. */
 const SUMMER = 1.35;
 const MORNING = 0.4;
-
-/** Several pages of a test load at once, on a computer that may have other work to do. */
-const LOADING_MS = 30_000;
 
 /** The page remembers that the player has seen the tour. An empty page has no storage. */
 const SKIP_TOUR = `try{localStorage.setItem('colonyte.tour','1')}catch{}`;
@@ -57,8 +54,7 @@ export async function openPage(browser: Browser, screen: Screen, options: PageOp
     bypassCSP: options.bypassCSP ?? false,
   });
   const page = await context.newPage();
-  // the limit that a test sets for its steps does not count for this
-  page.setDefaultNavigationTimeout(LOADING_MS);
+  page.setDefaultTimeout(PATIENCE_MS);
   const errors = collectErrors(page);
   if (!options.hasTour) await page.addInitScript(SKIP_TOUR);
   if (options.initScript !== undefined) await page.addInitScript(options.initScript);
@@ -66,15 +62,14 @@ export async function openPage(browser: Browser, screen: Screen, options: PageOp
 }
 
 /** Types a name in the menu and starts to play. */
-export async function joinFromMenu(page: View, name: string, polling?: number | 'raf') {
+export async function joinFromMenu(page: View, name: string) {
   await page.fill('#name', name);
   await page.click('.btn.go');
-  await waitUntil(page, HAS_JOINED, 15_000, polling);
+  await waitUntil(page, HAS_JOINED);
 }
 
 /** Chews through the cap of the cell until the bee walks on the comb. */
-export const leaveCell = (page: Page, timeout?: number, polling?: number | 'raf') =>
-  holdKey(page, 'KeyE', inMode(Mode.walk), timeout, polling);
+export const leaveCell = (page: Page) => holdKey(page, 'KeyE', inMode(Mode.walk));
 
 /** A place where nothing is in the way. */
 const OPEN_MEADOW = { x: 300, z: 100 };
@@ -115,7 +110,7 @@ export class TestGame {
   async openPlayer(screen: Screen, options: PlayerOptions = {}) {
     const page = await this.openPage(screen, options);
     await page.goto(`${this.stage.url}/?auto=Tester&q=${options.quality ?? 'low'}`);
-    await waitUntil(page, `${PAGE_IS_READY}&&game.joined&&game.self`, 30_000);
+    await waitUntil(page, `${PAGE_IS_READY}&&game.joined&&game.self`);
     return page;
   }
 

@@ -10,6 +10,8 @@ export const CAP_PICTURES = { keys: 'kbd', touch: '.tk', pad: '.pg' } as const;
 
 /** More steps than any way through a window needs. */
 const MAX_STEPS = 60;
+/** So often in a row a list can be built again while the mark is on its way to a button. */
+const MAX_REBUILDS = 5;
 /** A window that has just opened takes no press for a quarter of a second. */
 const GUARD_MS = 300;
 
@@ -48,12 +50,18 @@ export class PadPlayer<V extends View = Page> {
       this.page,
       `!!document.querySelector('.pad-on')&&!!document.querySelector(${JSON.stringify(selector)})`,
     );
+    await this.reaches(selector);
+  }
+
+  /** Moves the mark to an element that is there. Returns false when the element has gone on the way. */
+  private async reaches(selector: string): Promise<boolean> {
     const names: string[] = [];
     /** How many presses in a row have not moved the mark. */
     let stuck = 0;
     for (let step = 0; step < MAX_STEPS; step++) {
       const way = await this.wayTo(selector);
-      if (!way) return;
+      if (way === 'there') return true;
+      if (way === 'gone') return false;
       stuck = way.hasMoved ? 0 : stuck + 1;
       // around something that is in the way
       await this.pad.press(stuck % 2 ? way.other : way.direction);
@@ -82,7 +90,20 @@ export class PadPlayer<V extends View = Page> {
 
   /** Goes to every button of the window on top, one after the other. Returns how many there are. */
   async visitAll(): Promise<number> {
-    const count = await this.page.evaluate(() => {
+    for (let index = 0; ; index++) {
+      for (let rebuilds = 0; ; rebuilds++) {
+        const count = await this.numberButtons();
+        if (index >= count) return count;
+        if (await this.reaches(`[data-visit="${index}"]`)) break;
+        // with news for a list its buttons are new ones, without a number
+        assert.ok(rebuilds < MAX_REBUILDS, `button ${index} of ${count} does not stay`);
+      }
+    }
+  }
+
+  /** Gives the buttons of the window on top numbers, from 0 on. Returns how many there are. */
+  private numberButtons(): Promise<number> {
+    return this.page.evaluate(() => {
       for (const old of document.querySelectorAll<HTMLElement>('[data-visit]')) delete old.dataset.visit;
       const roots = ['dialog[open]', '#menu:not([hidden])'].map((selector) => document.querySelector(selector));
       const buttons = [...roots.find(Boolean)!.querySelectorAll<HTMLElement>('a[href], button, input')].filter(
@@ -91,15 +112,13 @@ export class PadPlayer<V extends View = Page> {
       for (const [index, button] of buttons.entries()) button.dataset.visit = String(index);
       return buttons.length;
     });
-    for (let index = 0; index < count; index++) await this.markTo(`[data-visit="${index}"]`);
-    return count;
   }
 
   /** Holds a button until a condition is true. */
-  async holdUntil(button: PadButton, condition: string, timeout?: number) {
+  async holdUntil(button: PadButton, condition: string) {
     await this.pad.set(button, 1);
     try {
-      await waitUntil(this.page, condition, timeout);
+      await waitUntil(this.page, condition);
     } finally {
       await this.pad.set(button, 0);
       await this.pad.waitFrames();
@@ -124,12 +143,13 @@ export class PadPlayer<V extends View = Page> {
     }, CAP_PICTURES[device]);
   }
 
-  /** The direction to an element, and another one for the case that the first leads nowhere. Null: it is there. */
+  /** The direction to an element, and another one for the case that the first leads nowhere. */
   private wayTo(selector: string) {
     return this.page.evaluate((wanted) => {
       const marked = document.querySelector('.pad-on');
       const target = document.querySelector(wanted);
-      if (!marked || !target || marked === target) return null;
+      if (!marked || !target) return 'gone';
+      if (marked === target) return 'there';
       const from = marked.getBoundingClientRect();
       const to = target.getBoundingClientRect();
       const middle = ({ left, top, width, height }: DOMRect) => [left + width / 2, top + height / 2] as const;

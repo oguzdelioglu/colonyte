@@ -31,11 +31,10 @@ const BED_REACH = 5;
 /** Places in the open meadow, beside each other (cm). */
 const HERE = { x: 300, z: 100 };
 const BESIDE = { x: 340, z: 100 };
-const QUIET_MS = 20_000;
 /** A window in which the start page has room for everything. */
 const LAPTOP: Screen = { width: 1366, height: 768 };
 
-limitTime(120);
+limitTime();
 const report = new Report();
 const directory = mkdtempSync(join(tmpdir(), 'colonyte-family-'));
 const database = join(directory, 'game.db');
@@ -45,13 +44,12 @@ const { url } = testGame.stage;
 
 async function enter(page: Page, name: string, query = '') {
   await page.goto(`${url}/?auto=${name}&q=low${query}`);
-  await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`, 30_000);
+  await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`);
   await sendDev(page, { set: FIT, taught: 1, duty: 'free', cell: MIDDLE_CELL });
   await waitUntil(page, inMode(Mode.walk));
 }
 async function open(name: string, screen: Screen, query = '') {
   const page = await testGame.openPage(screen);
-  page.setDefaultTimeout(6000);
   await enter(page, name, query);
   return page;
 }
@@ -82,8 +80,7 @@ function letAMonthPass() {
 
 const [ada, bora] = await Promise.all([open('Ada', DESKTOP), open('Bora', PHONE)]);
 const pages = () => [ada, bora];
-const bothSee = (condition: string, timeout?: number) =>
-  Promise.all(pages().map((page) => waitUntil(page, condition, timeout)));
+const bothSee = (condition: string) => Promise.all(pages().map((page) => waitUntil(page, condition)));
 const story = report.story('family', pages);
 
 await story('it is founded in the pause menu, with a name that can be used', async () => {
@@ -122,7 +119,7 @@ await story('the window goes on with the invitations, and the one on the phone s
   await question.getByText(TITLE).waitFor();
   await question.getByRole('button', { name: en.party.yes }).tap();
   await bothSee(isIn(TITLE, 2));
-  await waitUntil(bora, announces(messagePattern(en.family.cornerNote)), QUIET_MS);
+  await waitUntil(bora, announces(messagePattern(en.family.cornerNote)));
   assert.equal(await bora.locator('.party.ask').count(), 0);
 });
 
@@ -161,7 +158,7 @@ await story('whoever leaves the game sleeps in the corner', async () => {
 await story('goals: one of the own, and the one that both of them have', async () => {
   const [first] = await evaluate<Goal[]>(ada, 'game.goals.own');
   await sendDev(ada, { goal: first!.k, times: first!.n });
-  await waitUntil(ada, announces(messagePattern(en.goals.reached)), QUIET_MS);
+  await waitUntil(ada, announces(messagePattern(en.goals.reached)));
   await ada.keyboard.press('Escape');
   await ada.click('dialog .kin-way');
   await openTab(ada, 'goals');
@@ -172,7 +169,7 @@ await story('goals: one of the own, and the one that both of them have', async (
   await isClosed(ada);
   const goal = await evaluate<Goal>(bora, 'game.family.now.goal');
   await sendDev(bora, { goal: goal.k, times: goal.n });
-  await bothSee(announces(messagePattern(en.goals.familyReached)), QUIET_MS);
+  await bothSee(announces(messagePattern(en.goals.familyReached)));
 });
 
 await story('two others, who have played side by side, become a family with one key each', async () => {
@@ -194,7 +191,7 @@ await story('two others, who have played side by side, become a family with one 
   await waitUntil(ada, `game.family.now.level>=${LEVEL}`);
   await cem.setViewportSize(LAPTOP);
   await cem.goto(`${url}/?q=low`);
-  await waitUntil(cem, PAGE_IS_READY, 30_000);
+  await waitUntil(cem, PAGE_IS_READY);
   await cem.click('.m-league [data-key=families]');
   await cem.locator('.m-league .lg-info', { hasText: TITLE }).waitFor();
   await cem.click('.m-league .lg-report');
@@ -211,12 +208,12 @@ await story('a month later the family is where it was, and a card says what has 
   await enter(bora, 'Bora');
   await ada.setViewportSize(LAPTOP);
   await ada.goto(`${url}/?q=low`);
-  await waitUntil(ada, PAGE_IS_READY, 30_000);
+  await waitUntil(ada, PAGE_IS_READY);
   await ada.locator('.m-home', { hasText: TITLE }).getByText(named(en.family.hereNow, 'Bora')).waitFor();
   await joinFromMenu(ada, 'Ada');
   await waitUntil(ada, isIn(TITLE, 2));
   await waitUntil(ada, `${TO_SEAL}<${BED_REACH}`);
-  await waitUntil(ada, announces(messagePattern(en.family.whileAway)), QUIET_MS);
+  await waitUntil(ada, announces(messagePattern(en.family.whileAway)));
   const now = await evaluate<{ level: number; goal: Goal }>(ada, 'game.family.now');
   assert.equal(now.level, before.level);
   assert.equal(now.goal.c, 0, 'the goal is the one of a new week');

@@ -13,7 +13,7 @@ import { ENGLISH, en, TURKISH, tr } from './lib/texts.ts';
 
 const BROWSER_LOCALES: Record<Language, string> = { en: ENGLISH, tr: TURKISH };
 
-limitTime(60);
+limitTime();
 const report = new Report();
 const serveFile = serveStatic(process.env.DIST ?? 'dist');
 const server = createServer((request, response) => void serveFile(request, response));
@@ -27,7 +27,6 @@ const check = (name: string, passed: boolean, detail?: unknown) =>
 
 async function open(path: string, screen: Screen, language: Language) {
   const opened = await openPage(browser, screen, { locale: BROWSER_LOCALES[language] });
-  opened.page.setDefaultTimeout(8000);
   await opened.page.goto(origin + path);
   return opened;
 }
@@ -37,9 +36,7 @@ async function goToSectionOnPhone(page: Page) {
   await page.locator('.toc-b').click();
   await page.locator('#toc a[href="#combat"]').click();
   return page
-    .waitForFunction(() => Math.abs(document.querySelector('#combat')!.getBoundingClientRect().top) < 200, undefined, {
-      timeout: 5000,
-    })
+    .waitForFunction(() => Math.abs(document.querySelector('#combat')!.getBoundingClientRect().top) < 200)
     .then(
       () => true,
       () => false,

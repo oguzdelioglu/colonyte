@@ -21,12 +21,10 @@ const MIDDLE_CELL = 17130;
 /** Skill they get, each unit is worth ten points. It is enough for a place in the week and in the year. */
 const SKILL_OF_ADA = 60;
 const SKILL_OF_BORA = 30;
-/** News of the lineage are told first, one after another. */
-const QUIET_MS = 30_000;
 const OWN_STYLE = 'game.kin.style';
 const STYLE_OF_ADA = `[...game.net.remotes.values()].find(({net})=>net.name==='Ada')?.net.style`;
 
-limitTime(110);
+limitTime();
 const report = new Report();
 const directory = mkdtempSync(join(tmpdir(), 'colonyte-results-'));
 process.on('exit', () => rmSync(directory, { recursive: true, force: true }));
@@ -35,7 +33,7 @@ const { url } = testGame.stage;
 
 async function enter(page: Page, name: string) {
   await page.goto(`${url}/?auto=${name}&q=low`);
-  await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`, 30_000);
+  await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`);
 }
 async function open(name: string, screen: Screen, skill: number) {
   const page = await testGame.openPage(screen);
@@ -56,8 +54,8 @@ await story('the week is over: both hear of their place and of what it brings', 
   await sendDev(ada, { end: 'week' });
   const ofBora = messagePattern(en.results.weekPlace, { place: 2 });
   await Promise.all([
-    waitUntil(ada, `${announces(en.results.weekWon)}&&${announces(prize(1))}`, QUIET_MS),
-    waitUntil(bora, `${announces(ofBora)}&&${announces(prize(2))}`, QUIET_MS),
+    waitUntil(ada, `${announces(en.results.weekWon)}&&${announces(prize(1))}`),
+    waitUntil(bora, `${announces(ofBora)}&&${announces(prize(2))}`),
   ]);
 });
 
@@ -72,9 +70,9 @@ await story('the year is over while one of them is away, who hears of it at the 
   await waitUntil(ada, `!${STYLE_OF_ADA.replace('Ada', 'Bora')}`);
   await sendDev(ada, { end: 'year' });
   const isOver = announces(messagePattern(en.results.yearOver, { n: 1 }));
-  await waitUntil(ada, `${isOver}&&${announces(en.results.yearWon)}`, QUIET_MS);
+  await waitUntil(ada, `${isOver}&&${announces(en.results.yearWon)}`);
   await enter(bora, 'Bora');
-  await waitUntil(bora, `${isOver}&&${announces(messagePattern(en.results.yearPlace, { place: 2 }))}`, QUIET_MS);
+  await waitUntil(bora, `${isOver}&&${announces(messagePattern(en.results.yearPlace, { place: 2 }))}`);
 });
 
 await story('the panel in the game shows the champions, the year and the own trophies', async () => {
@@ -103,7 +101,7 @@ await story('the crown survives a restart of the server, and the start page name
   await Promise.all([ada, bora].map((page) => page.goto('about:blank')));
   await testGame.stage.restart(0);
   await ada.goto(`${url}/?q=low`);
-  await waitUntil(ada, `${PAGE_IS_READY}&&session.isCrowned`, 30_000);
+  await waitUntil(ada, `${PAGE_IS_READY}&&session.isCrowned`);
   const league = ada.locator('.m-league');
   await league.locator('.lg-champion', { hasText: 'Ada' }).waitFor();
   await league.locator('[data-key=champions]').click();

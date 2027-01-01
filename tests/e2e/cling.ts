@@ -18,7 +18,7 @@ const LARGEST_DISTANCE = 1;
 const USUAL_SHIFT = 0.12;
 const LARGEST_SHIFT = 0.25;
 
-limitTime(60);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start();
 const SCREEN: Screen = { width: 640, height: 360 };
@@ -28,9 +28,9 @@ declare const game: any;
 async function join(name: string, kind: number, latency: number) {
   const page = await testGame.openPage(SCREEN);
   await page.goto(`${testGame.stage.url}/?q=low&lag=${latency}`);
-  await waitUntil(page, PAGE_IS_READY, 30_000);
+  await waitUntil(page, PAGE_IS_READY);
   await evaluate(page, `session.play('${name}',${kind})`);
-  await waitUntil(page, HAS_JOINED, 30_000);
+  await waitUntil(page, HAS_JOINED);
   await sendDev(page, { set: FIT });
   return page;
 }

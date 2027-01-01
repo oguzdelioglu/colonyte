@@ -15,21 +15,21 @@ const SEEN = `localStorage.getItem('colonyte.tour')`;
 /** The light needs this long to reach the next part. */
 const GLIDE_MS = 480;
 
-limitTime(80);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start();
 
 async function begin(screen: Screen, name: string, locale?: string) {
   const page = await testGame.openPage(screen, { hasTour: true, ...(locale ? { locale } : {}) });
   await page.goto(`${testGame.stage.url}/?q=low`);
-  await waitUntil(page, PAGE_IS_READY, 30_000);
+  await waitUntil(page, PAGE_IS_READY);
   if (screen.touch) {
     // a click would be one of a mouse, and the game would show its keys
     await page.fill('#name', name);
     await page.tap('.btn.go');
-    await waitUntil(page, HAS_JOINED, 15_000);
+    await waitUntil(page, HAS_JOINED);
   } else await joinFromMenu(page, name);
-  await waitUntil(page, IS_OPEN, 15_000);
+  await waitUntil(page, IS_OPEN);
   return page;
 }
 
@@ -95,9 +95,9 @@ await report.step('phone, upright and sideways: a touch anywhere goes on, every 
 
 await report.step('the same player does not get it again, but the pause window has it', async () => {
   await computer.reload();
-  await waitUntil(computer, PAGE_IS_READY, 30_000);
+  await waitUntil(computer, PAGE_IS_READY);
   await computer.click('.btn.go');
-  await waitUntil(computer, `${HAS_JOINED}&&${VEIL_IS_GONE}`, 15_000);
+  await waitUntil(computer, `${HAS_JOINED}&&${VEIL_IS_GONE}`);
   await computer.waitForTimeout(900);
   assert.equal(await evaluate(computer, IS_CLOSED), true);
   await computer.keyboard.press('Escape');

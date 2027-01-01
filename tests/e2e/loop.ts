@@ -7,7 +7,7 @@ import { Mode } from '../../shared/actions.ts';
 import { Kind } from '../../shared/constants.ts';
 import { Flag } from '../../shared/protocol.ts';
 import { hasTask, hasTaskWithPlace, inMode } from './lib/conditions.ts';
-import { evaluate, holdKey, sendDev, waitUntil } from './lib/page.ts';
+import { comesTrue, evaluate, holdKey, PATIENCE_MS, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, FIT, TestGame } from './lib/test-game.ts';
 
@@ -17,7 +17,7 @@ const UNHURT = { hp: 100, energy: 90 };
 
 declare const game: any;
 
-limitTime(90);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start();
 const step = (name: string, page: Page, action: () => Promise<void>) => report.step(name, action, () => [page]);
@@ -66,22 +66,21 @@ const lookAtPrey = (page: Page) =>
 
 /** Goes to the animal of a hunting task, looks at it and strikes until it counts. Only the way is shortened by teleport. */
 async function hunt(page: Page, task: string, hitsNeeded = 1) {
-  const TIME_LIMIT_MS = 22_000;
   const FAR = 20;
   /** The server drops messages of a page that sends too many, and the next task would be among them. */
   const HEAL_INTERVAL_MS = 400;
   await sendDev(page, { duty: task, set: FIT });
-  await waitUntil(page, `game.guide.duty&&${hasTaskWithPlace(task)}`, 12_000);
+  await waitUntil(page, `game.guide.duty&&${hasTaskWithPlace(task)}`);
   await page.mouse.move(480, 270);
   await page.mouse.down();
   await page.mouse.up();
-  await waitUntil(page, 'game.input.locked', 3000).catch(() => {});
+  await comesTrue(page, 'game.input.locked', 3000);
   await page.mouse.down();
   try {
     const start = Date.now();
     let healedAt = 0;
     let last = '';
-    while (Date.now() - start < TIME_LIMIT_MS) {
+    while (Date.now() - start < PATIENCE_MS) {
       const progress = await lookAtPrey(page);
       if (progress.task !== task || progress.hits >= hitsNeeded) return;
       const [x, y, z] = progress.target as [number, number, number];
@@ -106,11 +105,11 @@ async function workInColony(page: Page) {
     await waitUntil(page, `${hasTask('trash')}&&game.guide.step&&game.guide.step.cell!==undefined`);
     await sendDev(page, { cell: await evaluate<number>(page, 'game.guide.step.cell') });
     await waitUntil(page, 'game.guide.far<3');
-    await holdKey(page, 'KeyE', isCarrying, 14_000);
+    await holdKey(page, 'KeyE', isCarrying);
     const [x, y, z] = await evaluate<[number, number, number]>(page, 'game.world.gate(95)');
     const loadsBefore = await evaluate<number>(page, 'game.guide.duty.n');
     await moveTo(page, x, y + 5, z + 30);
-    await waitUntil(page, `game.guide.duty.k!=='trash'||game.guide.duty.n>${loadsBefore}`, 6000);
+    await waitUntil(page, `game.guide.duty.k!=='trash'||game.guide.duty.n>${loadsBefore}`);
     assert.equal(await evaluate<number>(page, isCarrying), 0);
   });
 
@@ -131,7 +130,7 @@ async function workInColony(page: Page) {
     await waitUntil(page, `${hasTask('race')}&&game.guide.rings().length>0`);
     const first = await evaluate<Ring>(page, 'game.guide.rings()[0]');
     await sendDev(page, { tp: [first.x, first.y, first.z] });
-    await waitUntil(page, `document.querySelector('.duty .n').textContent.startsWith('1/6 · ')`, 5000);
+    await waitUntil(page, `document.querySelector('.duty .n').textContent.startsWith('1/6 · ')`);
   });
 
   await step('colony event: is announced and counted in the bar', page, async () => {
@@ -139,7 +138,6 @@ async function workInColony(page: Page) {
     await waitUntil(
       page,
       `document.querySelector('.fest.f-event')&&!document.querySelector('.evt').hidden&&document.querySelector('.evt .n').textContent.includes('/')`,
-      12_000,
     );
   });
 }
@@ -181,7 +179,7 @@ async function huntSmallAnimals(page: Page) {
     await sendDev(page, { beast: Kind.ant, at: [0, -3, -5] });
     await page.waitForTimeout(500);
     await sendDev(page, { slay: Kind.ant });
-    await waitUntil(page, `window.kills>0&&document.querySelector('.num.kill')`, 5000);
+    await waitUntil(page, `window.kills>0&&document.querySelector('.num.kill')`);
     await page.waitForTimeout(600);
     assert.deepEqual(await evaluate(page, 'window.tooLarge'), []);
   });
@@ -221,7 +219,7 @@ async function fightMantis(page: Page) {
         await page.waitForTimeout(220);
       }
       const isAboutToStrike = 'game.threats.aim&&game.threats.aim.seconds-game.threats.aim.elapsed<0.24';
-      await waitUntil(page, `${isAboutToStrike}&&game.predictor.body.dash<=0`, 9000);
+      await waitUntil(page, `${isAboutToStrike}&&game.predictor.body.dash<=0`);
       await page.keyboard.press('KeyV');
       await page.waitForTimeout(500);
       hasDodged = await wasSeen('dodge');
@@ -262,7 +260,7 @@ async function travelFar(page: Page) {
     });
     await page.waitForTimeout(250);
     await lookAtTaskPlace(page);
-    await holdKey(page, 'KeyE', `game.guide.duty.k!=='dew'||game.guide.duty.n>0.05`, 12_000);
+    await holdKey(page, 'KeyE', `game.guide.duty.k!=='dew'||game.guide.duty.n>0.05`);
   });
 
   await step('expedition: loads up in a distant field and ends at home', page, async () => {
@@ -272,11 +270,11 @@ async function travelFar(page: Page) {
     await waitUntil(page, `${hasTask('trip')}&&game.guide.duty.at`);
     const [x, y, z] = await evaluate<[number, number, number]>(page, 'game.guide.duty.at');
     await sendDev(page, { tp: [x, y + 10, z] });
-    await waitUntil(page, 'game.guide.duty.n>=1&&game.guide.step.flower!==undefined', 6000);
+    await waitUntil(page, 'game.guide.duty.n>=1&&game.guide.step.flower!==undefined');
     for (let i = 0; i < 14 && (await progress()) < LOADED; i++) await drinkFromTaskFlower(page);
     assert.ok((await progress()) >= LOADED, 'load not collected');
     await sendDev(page, { cell: MIDDLE_CELL });
-    await waitUntil(page, `document.querySelector('.fest.f-done')||game.guide.duty.k!=='trip'`, 6000);
+    await waitUntil(page, `document.querySelector('.fest.f-done')||game.guide.duty.k!=='trip'`);
   });
 }
 
@@ -291,8 +289,8 @@ async function drinkFromTaskFlower(page: Page) {
   await lookAtTaskPlace(page);
   await page.keyboard.down('KeyE');
   try {
-    await waitUntil(page, `${inMode(Mode.walk)}&&game.self.hint>1`, 6000);
-    await waitUntil(page, 'game.guide.duty.n>=2||game.self.hint===0', 6000);
+    await waitUntil(page, `${inMode(Mode.walk)}&&game.self.hint>1`);
+    await waitUntil(page, 'game.guide.duty.n>=2||game.self.hint===0');
   } catch {
     // a flower may be empty or hard to reach: the next one is tried
   } finally {

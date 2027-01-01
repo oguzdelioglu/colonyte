@@ -9,8 +9,7 @@ import { addresses } from '../../server/net.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Button, Kind } from '../../shared/constants.ts';
 import { inMode, PAGE_IS_READY, shows, showsToast, VEIL_IS_GONE } from './lib/conditions.ts';
-import * as pageTools from './lib/page.ts';
-import { evaluate, releaseInBrightZone, sendDev } from './lib/page.ts';
+import { evaluate, holdKey, releaseInBrightZone, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, joinFromMenu, TestGame } from './lib/test-game.ts';
 import { en, exactly, messagePattern } from './lib/texts.ts';
@@ -18,21 +17,16 @@ import { en, exactly, messagePattern } from './lib/texts.ts';
 /** Two neighbouring places on the middle comb. */
 const ADAS_CELL = 17130;
 const BORAS_CELL = 17132;
-const POLLING_MS = 60;
 
 declare const game: any;
 
-const waitUntil = (page: Page, condition: string, timeout?: number) =>
-  pageTools.waitUntil(page, condition, timeout, POLLING_MS);
-const holdKey = (page: Page, key: string, condition: string, timeout = 12_000) =>
-  pageTools.holdKey(page, key, condition, timeout, POLLING_MS);
 const dialogButton = (page: Page, text: string) =>
   page
     .locator('dialog button')
     .filter({ hasText: exactly(text) })
     .first();
 
-limitTime(100);
+limitTime();
 mkdirSync('.shots', { recursive: true });
 const isBuilt = !!process.env.DIST;
 const networkAddresses = process.env.NET ? addresses() : [];
@@ -60,7 +54,7 @@ async function openMenu(player: number, query = '') {
 await step('the menu opens, nobody starts without a name', async () => {
   ada = await openMenu(0);
   await ada.waitForSelector('#menu .btn.go');
-  await waitUntil(ada, PAGE_IS_READY, 25_000);
+  await waitUntil(ada, PAGE_IS_READY);
   await ada.click('.btn.go');
   await waitUntil(ada, shows('.m-note', en.menu.nameMissing));
   await ada.fill('#name', 'Ada');
@@ -69,7 +63,7 @@ await step('the menu opens, nobody starts without a name', async () => {
 
 await step('birth: chews through the cap and leaves the cell', async () => {
   await ada.click('.btn.go');
-  await waitUntil(ada, `game.joined&&game.self&&${inMode(Mode.cell)}`, 15_000);
+  await waitUntil(ada, `game.joined&&game.self&&${inMode(Mode.cell)}`);
   await waitUntil(ada, VEIL_IS_GONE);
   await holdKey(ada, 'KeyE', inMode(Mode.walk));
   await waitUntil(ada, 'game.guide.duty.step===1');
@@ -79,8 +73,8 @@ await step('invitation link: the friend is born in a cell next door', async () =
   const invitation = await evaluate<string>(ada, 'session.inv');
   assert.match(invitation, /^\w{4,}$/);
   bora = await openMenu(1, `&with=${invitation}`);
-  await waitUntil(bora, PAGE_IS_READY, 25_000);
-  await joinFromMenu(bora, 'Bora', POLLING_MS);
+  await waitUntil(bora, PAGE_IS_READY);
+  await joinFromMenu(bora, 'Bora');
   await waitUntil(bora, showsToast('Ada'));
   // whoever follows an invitation is in the party at once; then the mark of the party takes the place of this one
   await waitUntil(bora, '(game.guide.marks.get("friend")?.y??-9999)>-999||game.party.mates.some(m=>m.isPlaced)');
@@ -97,7 +91,7 @@ await step('invitation link: the friend is born in a cell next door', async () =
 await step('walking: W moves the bee, Tab opens the colony panel', async () => {
   const [x, y, z] = await evaluate<number[]>(ada, '[game.self.x,game.self.y,game.self.z]');
   const hasMoved = `Math.hypot(game.self.x-(${x}),game.self.y-(${y}),game.self.z-(${z}))>1.5`;
-  await holdKey(ada, 'KeyW', hasMoved, 4000);
+  await holdKey(ada, 'KeyW', hasMoved);
   await ada.keyboard.press('Tab');
   await ada.waitForSelector('.board');
   await ada.keyboard.press('Tab');
@@ -122,7 +116,7 @@ await step('flight and flower: lands and drinks nectar', async () => {
   });
   assert.ok(foundFlower, 'no open flower');
   await ada.waitForTimeout(250);
-  await holdKey(ada, 'KeyE', 'game.self.nectar>0.02', 9000);
+  await holdKey(ada, 'KeyE', 'game.self.nectar>0.02');
 });
 
 await step('feeding: Ada feeds Bora mouth to mouth', async () => {
@@ -130,9 +124,9 @@ await step('feeding: Ada feeds Bora mouth to mouth', async () => {
   await sendDev(bora, { cell: BORAS_CELL, set: { energy: 30, nectar: 0 } });
   await waitUntil(ada, `game.net.remotes.has(${await evaluate<number>(bora, 'game.self.id')})`);
   await evaluate(ada, 'game.input.yaw=Math.PI;game.input.pitch=0');
-  await holdKey(ada, 'KeyW', `game.self.hint===${Hint.give}`, 4000);
-  await releaseInBrightZone(ada, POLLING_MS);
-  await waitUntil(ada, 'game.self.nectar<0.7', 3000);
+  await holdKey(ada, 'KeyW', `game.self.hint===${Hint.give}`);
+  await releaseInBrightZone(ada);
+  await waitUntil(ada, 'game.self.nectar<0.7');
   await waitUntil(bora, `game.self.energy>31&&${showsToast('Ada')}`);
 });
 
@@ -143,7 +137,7 @@ await step('dance: Bora learns the true direction (within 10°)', async () => {
   await ada.waitForTimeout(350);
   await ada.keyboard.press('KeyG', { delay: 90 });
   await waitUntil(ada, inMode(Mode.dance));
-  await waitUntil(bora, 'game.guide.marks.has("dance")', 12_000);
+  await waitUntil(bora, 'game.guide.marks.has("dance")');
   const error = await bora.evaluate((danced) => {
     const HIVE_Z = -700;
     const learned = game.guide.marks.get('dance');
@@ -194,7 +188,7 @@ await step('lost connection: reconnects by itself, the same life goes on', async
   await ada.waitForTimeout(300);
   await evaluate(ada, 'game.net.ws.close()');
   await waitUntil(ada, `session.status==='offline'`);
-  await waitUntil(ada, `session.status==='online'&&game.self&&game.self.age>7.4&&game.predictor.ready`, 9000);
+  await waitUntil(ada, `session.status==='online'&&game.self&&game.self.age>7.4&&game.predictor.ready`);
   assert.ok((await evaluate<number>(ada, 'game.self.nectar')) > 0.3);
 });
 
@@ -238,13 +232,13 @@ await step('pause: Esc, settings, invitation, leaving and continuing in the same
   await waitUntil(ada, `!document.querySelector('#menu').hidden&&${showsWakeUp}`);
   await waitUntil(ada, shows('.m-saved', messagePattern(en.menu.savedBee, { day: 8 })));
   await ada.click('.btn.go');
-  await waitUntil(ada, 'game.joined&&game.self&&game.self.age>7.4', 9000);
+  await waitUntil(ada, 'game.joined&&game.self&&game.self.age>7.4');
 });
 
 await step('death: Life Card, inheritance and being born again', async () => {
   await ada.waitForTimeout(700);
   await sendDev(ada, { kill: 'hornet' });
-  await ada.waitForSelector('.finale .photo', { timeout: 9000 });
+  await ada.waitForSelector('.finale .photo');
   await ada.locator('.trait', { hasText: en.abilities.warm }).first().click();
   await ada.waitForTimeout(900);
   await ada.screenshot({ path: '.shots/e2e-card.png' });

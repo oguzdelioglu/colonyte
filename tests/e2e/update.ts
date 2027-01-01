@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launch } from '../../scripts/browser.ts';
 import { PAGE_IS_READY } from './lib/conditions.ts';
-import { evaluate, waitUntil } from './lib/page.ts';
+import { evaluate, PATIENCE_MS, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { joinFromMenu, leaveCell, openPage } from './lib/test-game.ts';
 
@@ -18,10 +18,12 @@ const RELEASE_PATTERN = /version (r-\d+)/;
 const PLAYED_RELEASE = 'version in play';
 
 const POLLING_MS = 50;
+/** The game is built before it starts, and again for the update. */
+const BUILDING_MS = 2 * PATIENCE_MS;
 /** Farthest the bee may be from its old place after an update, in cm. */
 const MAX_SHIFT = 1.5;
 
-limitTime(75);
+limitTime();
 const report = new Report();
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'colonyte-'));
 const packageDirectory = `.play/test-${process.pid}`;
@@ -48,7 +50,7 @@ process.on('exit', () => {
 });
 
 /** Waits for a condition and returns how long it took, in ms. */
-async function waitFor(condition: () => boolean | Promise<boolean>, timeout: number, failure: string) {
+async function waitFor(condition: () => boolean | Promise<boolean>, failure: string, timeout = PATIENCE_MS) {
   const startedAt = Date.now();
   while (!(await condition())) {
     if (Date.now() - startedAt > timeout) throw new Error(failure);
@@ -63,13 +65,13 @@ function findServerProcess() {
   return Number(children.trim().split('\n')[0]);
 }
 
-await waitFor(() => supervisorOutput.includes(READY_WORD), 30_000, 'the server did not start');
+await waitFor(() => supervisorOutput.includes(READY_WORD), 'the server did not start', BUILDING_MS);
 const browser = await launch(true);
 const { page, errors } = await openPage(browser, { width: 640, height: 360 }, { bypassCSP: true });
 await page.goto(`http://127.0.0.1:${port}/?q=low`);
-await waitUntil(page, PAGE_IS_READY, 25_000, 'raf');
-await joinFromMenu(page, 'Stayer', 'raf');
-await leaveCell(page, 12_000, 'raf');
+await waitUntil(page, PAGE_IS_READY);
+await joinFromMenu(page, 'Stayer');
+await leaveCell(page);
 await page.waitForTimeout(400);
 
 const isOnline = () => evaluate<boolean>(page, `session.status==='online'&&!!game.self&&game.predictor.ready`);
@@ -84,8 +86,8 @@ async function surviveBreak(name: string, cause: () => void) {
   const before = await readBee();
   const oldProcess = findServerProcess();
   cause();
-  await waitFor(async () => !(await isOnline()), 20_000, `${name}: the connection did not break`);
-  const offlineMs = await waitFor(isOnline, 12_000, `${name}: the player did not come back`);
+  await waitFor(async () => !(await isOnline()), `${name}: the connection did not break`, BUILDING_MS);
+  const offlineMs = await waitFor(isOnline, `${name}: the player did not come back`);
   const after = await readBee();
   const shift = Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z);
   assert.notEqual(findServerProcess(), oldProcess);

@@ -17,7 +17,7 @@ const READY = 'window.ready===true';
 /** In the middle of a comb. */
 const MIDDLE_CELL = 17130;
 
-limitTime(110);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start({ ADMIN_PASSWORD: PASSWORD });
 const [admin, player] = await Promise.all([testGame.openPage(WIDE), testGame.openPage(DESKTOP)]);
@@ -41,7 +41,7 @@ await report.step('a wrong password is refused, the right one opens the panel an
 await report.step('a visitor appears at once, and as a player with name and place', async () => {
   await player.goto(testGame.stage.url);
   await online(adminEn.people.menu).waitFor();
-  await waitUntil(player, READY, 30_000);
+  await waitUntil(player, READY);
   await joinFromMenu(player, 'Ada');
   await online('Ada').getByText(adminEn.place.hive, { exact: false }).waitFor();
   assert.equal(await admin.locator('.t-players b').textContent(), '1');
@@ -51,7 +51,7 @@ await report.step('a visitor appears at once, and as a player with name and plac
 await report.step('bots have names with a mark above them', async () => {
   // on the comb somebody is always near, while the foragers in front of the hive come and go
   await sendDev(player, { set: FIT, cell: MIDDLE_CELL });
-  await player.locator('.nm.bo .bt').first().waitFor({ state: 'attached', timeout: 20_000 });
+  await player.locator('.nm.bo .bt').first().waitFor({ state: 'attached' });
   const marks = await evaluate<string[]>(player, `[...document.querySelectorAll('.nm .bt')].map(e=>e.textContent)`);
   assert.ok(marks.every((mark) => mark === 'bot'));
 });
@@ -93,7 +93,7 @@ await report.step('a reported message is deleted, and a reported name is taken a
   const bad = 'nobody wants to read this';
   const other = await testGame.openPage(DESKTOP);
   await other.goto(`${testGame.stage.url}/?auto=Bora&q=low`);
-  await waitUntil(other, `${READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`, 30_000);
+  await waitUntil(other, `${READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`);
   const reports = admin.locator('.c-reports');
   const waiting = (text: string) => reports.locator('.waiting > li', { hasText: text });
   const isWritten = `game.chat.lines.some(({m})=>m===${JSON.stringify(bad)})`;
@@ -131,7 +131,7 @@ await report.step('a reported message is deleted, and a reported name is taken a
 await report.step('the name that was taken away is refused, another one is not', async () => {
   const comeBackAs = async (name: string) => {
     await player.reload();
-    await waitUntil(player, READY, 30_000);
+    await waitUntil(player, READY);
     await joinFromMenu(player, name);
   };
   await comeBackAs('ADA');
@@ -180,7 +180,7 @@ await report.step('a visitor can be banned by the network and comes back when th
 await report.step('the number of bots can be changed', async () => {
   await admin.locator('input[name=bees]').fill('12');
   await admin.locator('.c-bots button').click();
-  await waitUntil(admin, `Number(document.querySelector('.t-bots b').textContent)<30`, 15_000);
+  await waitUntil(admin, `Number(document.querySelector('.t-bots b').textContent)<30`);
   await admin.reload();
   await admin.locator('.live.on').waitFor();
   await waitUntil(admin, `document.querySelector('input[name=bees]').value==='12'`);
@@ -199,16 +199,16 @@ await report.step('the page fits on a phone', async () => {
 await report.step('a restart of the server does not ask for the password again', async () => {
   await admin.evaluate('window.isOldPage=true');
   await testGame.stage.restart(3000);
-  await waitUntil(admin, `!window.isOldPage&&!!document.querySelector('.live.on')`, 15_000);
+  await waitUntil(admin, `!window.isOldPage&&!!document.querySelector('.live.on')`);
   assert.equal(await admin.locator('.login').count(), 0);
 });
 
 await report.step('an account is deleted while its player is in the game', async () => {
   await admin.setViewportSize(WIDE);
   // whoever was taken out can come back: the server has started again
-  await waitUntil(player, READY, 30_000);
+  await waitUntil(player, READY);
   await player.click('.btn.go');
-  await waitUntil(player, HAS_JOINED, 15_000);
+  await waitUntil(player, HAS_JOINED);
   await account('Cleo').click();
   const erase = admin.locator('dialog.detail .s-erase button');
   await erase.click();

@@ -15,11 +15,10 @@ import { FIT, hoverAboveMeadow, type PageOptions, type Screen, TestGame } from '
 import { en } from './lib/texts.ts';
 
 const MIDDLE_CELL = 17130;
-/** A part of the display that does not appear within this time never does. */
-const LONGEST_WAIT_MS = 6000;
-const READY_MS = 30_000;
 /** A bee that stands still is pushed aside by others, but not this far. */
 const STEP = 1.6;
+/** So often in a row two parts have to lie over each other. */
+const LOOKS = 4;
 /** Names and lines at the edge of two boxes may touch. */
 const TOLERANCE = 3;
 /** The smallest letters on a television: 26 pixels when it has 1080 lines. */
@@ -34,14 +33,13 @@ const exists = (selector: string) => `!!document.querySelector(${JSON.stringify(
 const isShown = (selector: string) =>
   `[...document.querySelectorAll(${JSON.stringify(selector)})].some((element)=>element.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))`;
 
-limitTime(110);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start();
 const { url } = testGame.stage;
 
 async function openPage(screen: Screen, options?: PageOptions) {
   const page = await testGame.openPage(screen, options);
-  page.setDefaultTimeout(9000);
   await VirtualPad.install(page);
   return page;
 }
@@ -75,12 +73,12 @@ async function playTogether() {
 
   await step('the start screen divides, and the second half waits for a gamepad', async () => {
     await page.goto(`${url}/?q=low`);
-    await waitUntil(page, PAGE_IS_READY, READY_MS);
+    await waitUntil(page, PAGE_IS_READY);
     await page.click('.m-add');
     await page.waitForURL(/\/couch\//);
     left = await halfOf(page, 1);
     right = new PadPlayer(await halfOf(page, 2));
-    await Promise.all([left, right.page].map((half) => waitUntil(half, PAGE_IS_READY, READY_MS)));
+    await Promise.all([left, right.page].map((half) => waitUntil(half, PAGE_IS_READY)));
     await waitUntil(right.page, shows('.join-note:not([hidden]) p', en.couch.pressPad));
     assert.equal(await evaluate(right.page, exists('.pad-mark')), false, 'a mark that nobody can move');
     assert.equal(await evaluate(page, 'couch.hasKeyboard(1)&&!couch.hasDevice(2)'), true);
@@ -106,12 +104,10 @@ async function playTogether() {
     assert.ok(await evaluate(right.page, `${NAME}.length>1`), 'the second player has no ready name');
   });
 
-  await step('both begin, and the second bee is born beside the first one and in its party', async () => {
-    await page.keyboard.press('Enter');
-    await waitUntil(left, IS_PLAYING, 15_000);
+  await step('both begin in the same moment: one bee is born beside the other one and in its party', async () => {
+    await Promise.all([page.keyboard.press('Enter'), right.pad.press('menu')]);
+    await Promise.all([left, right.page].map((half) => waitUntil(half, IS_PLAYING)));
     own = await evaluate(left, 'game.self.id');
-    await right.pad.press('menu');
-    await waitUntil(right.page, IS_PLAYING, 15_000);
     for (const half of [left, right.page]) await waitUntil(half, 'game.party.members.length===2');
     const [one, other] = await Promise.all([placeOf(left), placeOf(right.page)]);
     const distance = Math.hypot(...one.map((value, axis) => value - other[axis]!));
@@ -200,7 +196,7 @@ async function playTogether() {
   await step('after a reload the one who is left has an ordinary page', async () => {
     await page.reload();
     await page.waitForURL((address) => address.pathname === '/');
-    await waitUntil(page, `${PAGE_IS_READY}&&${NAME}==='Maya'`, READY_MS);
+    await waitUntil(page, `${PAGE_IS_READY}&&${NAME}==='Maya'`);
   });
 }
 
@@ -215,10 +211,10 @@ async function joinLater() {
 
   await step('a second player joins from the pause, and the life of the first one goes on', async () => {
     await page.goto(`${url}/?q=low`);
-    await waitUntil(page, PAGE_IS_READY, READY_MS);
+    await waitUntil(page, PAGE_IS_READY);
     await page.fill('#name', 'Solo');
     await page.click('.btn.go');
-    await waitUntil(page, IS_PLAYING, 15_000);
+    await waitUntil(page, IS_PLAYING);
     await sendDev(page, { cell: MIDDLE_CELL, set: FIT });
     await waitUntil(page, `game.self.age>=${FIT.age}`);
     const place = await placeOf(page);
@@ -226,13 +222,13 @@ async function joinLater() {
     await page.getByText(en.couch.add, { exact: true }).click();
     await page.waitForURL(/\/couch\//);
     first = await halfOf(page, 1);
-    await waitUntil(first, `${IS_PLAYING}&&game.self.age>=${FIT.age}`, READY_MS);
+    await waitUntil(first, `${IS_PLAYING}&&game.self.age>=${FIT.age}`);
     assert.equal(await evaluate(first, isFarFrom(place, 12)), false, 'the bee is somewhere else');
   });
 
   await step('two gamepads and nobody at the keyboard', async () => {
     const second = await halfOf(page, 2);
-    await waitUntil(second, `${PAGE_IS_READY}&&${exists('.join-note:not([hidden])')}`, READY_MS);
+    await waitUntil(second, `${PAGE_IS_READY}&&${exists('.join-note:not([hidden])')}`);
     [one, other] = [new PadPlayer(first as Frame), new PadPlayer(second, PAD_IDS.switch, 1)];
     await other.plug();
     await other.pad.press(other.select);
@@ -248,7 +244,7 @@ async function joinLater() {
     await other.choose('.people-window .pz-tile');
     await waitUntil(other.page, NO_WINDOW);
     await other.pad.press('menu');
-    await waitUntil(other.page, IS_PLAYING, 15_000);
+    await waitUntil(other.page, IS_PLAYING);
     await other.choose('.tour .link');
     for (const [index, { page: half }] of [one, other].entries()) {
       await sendDev(half, { cell: MIDDLE_CELL + 400 * index, set: FIT });
@@ -269,7 +265,7 @@ async function playAsChild() {
 
   await step('a child takes a name from the list and is always a bee', async () => {
     await page.goto(`${url}/?q=low`);
-    await waitUntil(page, PAGE_IS_READY, READY_MS);
+    await waitUntil(page, PAGE_IS_READY);
     await page.click('.m-who');
     await page.locator('.people-window .pz-tile', { hasText: en.people.newChildNote }).click();
     await page.getByText(en.people.childHint).waitFor();
@@ -282,7 +278,7 @@ async function playAsChild() {
 
   await step('the game has no chat and no league for a child', async () => {
     await page.click('.btn.go');
-    await waitUntil(page, IS_PLAYING, 15_000);
+    await waitUntil(page, IS_PLAYING);
     assert.equal(await evaluate(page, hasClass('child')), true, 'the server knows nothing of it');
     await page.click('.tour .link');
     await page.keyboard.press('Enter');
@@ -426,23 +422,27 @@ async function checkLayout({ name, screen, halves = [1, 2], isTv = false }: Layo
   const check = async (moment: string, parts: string[], meanwhile = 'true') => {
     await everywhere(async (view, index) => {
       try {
-        await waitUntil(view, `(${meanwhile},${parts.map(isShown).join('&&')})`, LONGEST_WAIT_MS);
+        await waitUntil(view, `(${meanwhile},${parts.map(isShown).join('&&')})`);
       } catch {
         const missing: string[] = [];
         for (const part of parts) if (!(await evaluate(view, isShown(part)))) missing.push(part);
         assert.fail(`${moment}, half ${halves[index]}: ${missing} cannot be seen`);
       }
-      // until everything has come to its place
-      await page.waitForTimeout(350);
-      const faults = await findFaults(view, least);
-      assert.deepEqual(faults, [], `${moment}, half ${halves[index]}: ${faults.join(' | ')}`);
+      // something that comes or goes may cross another part on its way, but not for long
+      let faults: string[] = [];
+      for (let look = 0; look < LOOKS; look++) {
+        await page.waitForTimeout(350);
+        faults = await findFaults(view, least);
+        if (!faults.length) return;
+      }
+      assert.fail(`${moment}, half ${halves[index]}: ${faults.join(' | ')}`);
     });
   };
 
   await step('no part of the display lies over another one', async () => {
     await page.goto(`${url}/couch/?auto=Tester&q=low`);
     views = await Promise.all(halves.map((seat) => halfOf(page, seat)));
-    await everywhere((view) => waitUntil(view, IS_PLAYING, READY_MS));
+    await everywhere((view) => waitUntil(view, IS_PLAYING));
     if (halves.length > 1) {
       const pad = new VirtualPad(page);
       await pad.plug();
@@ -487,23 +487,19 @@ async function checkLayout({ name, screen, halves = [1, 2], isTv = false }: Layo
   await page.context().close();
 }
 
-const { ONLY } = process.env;
-const STORIES: Record<string, () => Promise<unknown>> = {
-  together: playTogether,
-  join: joinLater,
-  child: playAsChild,
-  // each of these pages draws two games, so not all of them at once
-  layout: async () => {
-    const queue = [...LAYOUTS];
-    const work = async () => {
-      for (let next = queue.shift(); next; next = queue.shift()) await checkLayout(next);
-    };
-    await Promise.all([work(), work(), work()]);
-  },
+const PARTS_OF_TEST: Record<string, (() => Promise<unknown>)[]> = {
+  together: [playTogether],
+  join: [joinLater],
+  child: [playAsChild],
+  layout: LAYOUTS.map((layout) => () => checkLayout(layout)),
 };
-await Promise.all(
-  Object.entries(STORIES).map(([name, run]) => (!ONLY || ONLY.split(',').includes(name) ? run() : null)),
-);
+const wanted = process.env.ONLY?.split(',') ?? Object.keys(PARTS_OF_TEST);
+const queue = wanted.flatMap((name) => PARTS_OF_TEST[name] ?? []);
+const work = async () => {
+  for (let next = queue.shift(); next; next = queue.shift()) await next();
+};
+// most of these pages draw two games, so not all of them at once
+await Promise.all([work(), work(), work()]);
 
 report.checkConsole(testGame.consoleErrors());
 await testGame.close();

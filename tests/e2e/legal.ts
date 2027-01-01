@@ -14,14 +14,13 @@ import { ENGLISH, en, messagePattern, TURKISH } from './lib/texts.ts';
 
 const LOCALES: Record<Language, string> = { en: ENGLISH, tr: TURKISH };
 const PAGES: readonly LegalPage[] = ['privacy', 'terms', 'erase'];
-const READY_MS = 30_000;
 /** What only the owner of the game can fill in. */
 const GAPS = [OWNER.name, OWNER.address, OWNER.email].filter((fact) => !fact).length;
 
 const { erase } = LEGAL_LANGUAGES.en;
 const ERASE_PATH = LANGUAGES.en.legalPaths.erase;
 
-limitTime(80);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start();
 const { url } = testGame.stage;
@@ -51,7 +50,7 @@ async function visit(language: Language, name: LegalPage, screen: Screen) {
 /** Begins to play in this browser, which then has an account. */
 async function play(page: Page, name: string) {
   await page.goto(`${url}/?q=low`);
-  await waitUntil(page, PAGE_IS_READY, READY_MS);
+  await waitUntil(page, PAGE_IS_READY);
   await joinFromMenu(page, name);
 }
 
@@ -90,7 +89,7 @@ await Promise.all([
     await own.getByText(erase.none).waitFor();
     assert.doesNotMatch(await evaluate<string>(own, 'JSON.stringify(localStorage)'), /Clover/);
     await own.goto(`${url}/?q=low`);
-    await waitUntil(own, PAGE_IS_READY, READY_MS);
+    await waitUntil(own, PAGE_IS_READY);
     assert.equal(await evaluate(own, 'session.token'), '', 'the cookie has brought the key back');
     for (const page of ['privacy', 'terms'] as const)
       assert.equal(await own.locator(`.m-foot a[href="${LANGUAGES.en.legalPaths[page]}"]`).count(), 1, page);

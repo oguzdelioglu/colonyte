@@ -17,15 +17,12 @@ const MORNING = 0.34;
 /** From this mood on young queens are raised; with a full one the swarm would leave by itself. */
 const CROWDED = 0.6;
 const MIDDLE_CELL = 17130;
-/** All come out, sit down around the queen, and take a rest. */
-const GATHERING_MS = 30_000;
-const DEPARTURE_MS = 30_000;
 /** The player beside the queen, and far away from her (cm). */
 const BESIDE = [-10, 20, 20];
 const FAR = [0, 60, 600];
 const ESCORT_MS = 400;
 
-limitTime(115);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start({ TIME_OFFSET: String(offsetFor(SPRING, MORNING)) });
 const page = await testGame.openFitPlayer(DESKTOP);
@@ -56,7 +53,7 @@ await story('royal jelly that is brought to one of them helps', async () => {
   await waitUntil(page, `game.guide.duty.k==='royal'&&game.guide.step?.cell!==undefined`);
   await sendDev(page, { cell: await evaluate<number>(page, 'game.guide.step.cell') });
   await waitUntil(page, 'game.guide.far<4');
-  await holdKey(page, 'KeyE', 'game.guide.duty.n>=1', 12_000);
+  await holdKey(page, 'KeyE', 'game.guide.duty.n>=1');
 });
 
 await story('the bees pour out of the entrance and hang around their queen', async () => {
@@ -65,14 +62,14 @@ await story('the bees pour out of the entrance and hang around their queen', asy
   await waitUntil(page, shows('.evt .a', en.tasks.events.exodus.title));
   await waitUntil(page, note(en.play.swarmGathers));
   assert.ok(await evaluate(page, `game.guide.marks.has('event')`));
-  await waitUntil(page, 'game.swarm.seat&&game.scene.swarm.share>.9', GATHERING_MS);
-  await waitUntil(page, 'game.scene.swarm.settled>.5', GATHERING_MS);
+  await waitUntil(page, 'game.swarm.seat&&game.scene.swarm.share>.9');
+  await waitUntil(page, 'game.scene.swarm.settled>.5');
 });
 
 await story('with an escort the queen flies on', async () => {
-  await waitUntil(page, `game.swarm.stage==='flying'`, DEPARTURE_MS);
+  await waitUntil(page, `game.swarm.stage==='flying'`);
   await evaluate(page, `window.escort=setInterval(()=>${flyBeside(BESIDE)},${ESCORT_MS})`);
-  await waitUntil(page, 'window.way>=6', 20_000);
+  await waitUntil(page, 'window.way>=6');
   await waitUntil(page, note(messagePattern(en.play.swarmHealth)));
   assert.equal(await evaluate(page, 'game.scene.swarm.settled'), 0, 'nobody is left on the bark');
 });
@@ -90,7 +87,7 @@ await story('when she dies, her bees fly home', async () => {
   await sendDev(page, { hive: { orphaned: 1 } });
   await waitUntil(page, showsToast(en.play.swarmLost));
   await waitUntil(page, `!document.querySelector('.evt').checkVisibility()`);
-  await waitUntil(page, 'game.scene.swarm.share<.1', 20_000);
+  await waitUntil(page, 'game.scene.swarm.share<.1');
 });
 
 report.checkConsole(testGame.consoleErrors());

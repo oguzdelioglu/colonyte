@@ -10,7 +10,7 @@ import { Hint, Mode } from '../../shared/actions.ts';
 import { Button } from '../../shared/constants.ts';
 import { HAS_JOINED, hasTask, inMode, PAGE_IS_READY, shows, VEIL_IS_GONE } from './lib/conditions.ts';
 import { isMarked, PadPlayer } from './lib/pad-player.ts';
-import { evaluate, sendDev, waitUntil } from './lib/page.ts';
+import { comesTrue, evaluate, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, FIT, PHONE, type Screen, TestGame } from './lib/test-game.ts';
 import { en } from './lib/texts.ts';
@@ -29,7 +29,7 @@ const usesPad = `document.documentElement.classList.contains('pad')`;
 const isPressed = (button: number) => `!!(game.input.buttons&${button})`;
 const textOf = (selector: string) => `document.querySelector(${JSON.stringify(selector)})?.textContent??''`;
 
-limitTime(100);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start();
 
@@ -38,15 +38,14 @@ const stepsOf = (name: string, page: Page) => report.story(name, () => [page]);
 /** A page with a gamepad that is connected, but has not been touched yet. */
 async function openWithPad(screen: Screen, query: string, id: string, options = {}) {
   const page = await testGame.openPage(screen, options);
-  page.setDefaultTimeout(9000);
   await VirtualPad.install(page);
   await page.goto(`${testGame.stage.url}/?q=low${query}`);
-  await waitUntil(page, PAGE_IS_READY, 30_000);
+  await waitUntil(page, PAGE_IS_READY);
   return new PadPlayer(page, id);
 }
 async function openInGame(screen: Screen, name: string, id: string) {
   const player = await openWithPad(screen, `&auto=${name}`, id);
-  await waitUntil(player.page, `${HAS_JOINED}&&${VEIL_IS_GONE}`, 30_000);
+  await waitUntil(player.page, `${HAS_JOINED}&&${VEIL_IS_GONE}`);
   await sendDev(player.page, { cell: MIDDLE_CELL, set: FIT });
   return player;
 }
@@ -107,15 +106,15 @@ async function liveWithPadOnly(ada: PadPlayer) {
     await ada.markTo(volume);
     const value = `Number(document.querySelector('${volume}').value)`;
     const before = await evaluate<number>(page, value);
-    await ada.holdUntil('dpadLeft', `${value}<${before - 0.1}`, 4000);
+    await ada.holdUntil('dpadLeft', `${value}<${before - 0.1}`);
     await pad.press(ada.back);
     await waitUntil(page, `${NO_WINDOW}&&${isMarked(`[aria-label="${en.pause.settings}"]`)}`);
   });
 
   await step('the menu button begins the life, the tour of the screen shows the buttons', async () => {
     await pad.press('menu');
-    await waitUntil(page, HAS_JOINED, 15_000);
-    await waitUntil(page, `!!document.querySelector('.tour .greeting')`, 15_000);
+    await waitUntil(page, HAS_JOINED);
+    await waitUntil(page, `!!document.querySelector('.tour .greeting')`);
     let withPicture = 0;
     for (let round = 0; round < 14 && (await evaluate(page, `!!document.querySelector('.tour')`)); round++) {
       await ada.choose('.tour .go');
@@ -127,7 +126,7 @@ async function liveWithPadOnly(ada: PadPlayer) {
   });
 
   await step('X chews through the cap, the sticks walk and look around, A takes off', async () => {
-    await ada.holdUntil('west', inMode(Mode.walk), 12_000);
+    await ada.holdUntil('west', inMode(Mode.walk));
     await walkWithStick(ada);
     const yaw = await evaluate<number>(page, 'game.input.yaw');
     await pad.push('right', 0.9, 0);
@@ -145,10 +144,9 @@ async function liveWithPadOnly(ada: PadPlayer) {
     for (let attempt = 0; attempt < 5 && !(await evaluate(page, `grades.includes(${FINE})`)); attempt++) {
       // a bot may be faster: then the guide names another cell
       await sendDev(page, { cell: await evaluate<number>(page, 'game.guide.step.cell') });
-      const isThere = waitUntil(page, `game.guide.far<3&&game.self.hint===${Hint.clean}`, 1500);
-      if (!(await isThere.then(Boolean, () => false))) continue;
-      await ada.holdUntil('west', `document.querySelector('.prompt.now')`);
-      await waitUntil(page, 'grades.length>0', 3000).catch(() => {});
+      if (!(await comesTrue(page, `game.guide.far<3&&game.self.hint===${Hint.clean}`, 4000))) continue;
+      await ada.holdUntil('west', `document.querySelector('.prompt.now')||game.self.hint!==${Hint.clean}`);
+      await comesTrue(page, 'grades.length>0', 3000);
     }
     assert.ok(await evaluate(page, `grades.includes(${FINE})`), 'no press in the bright zone');
   });
@@ -186,7 +184,7 @@ async function liveWithPadOnly(ada: PadPlayer) {
     await waitUntil(page, '!hud.isBoardOpen');
     const task = await evaluate<string>(page, 'game.guide.duty.k');
     await pad.hold('dpadRight', LONG_PRESS_MS);
-    await waitUntil(page, `game.guide.duty.k!==${JSON.stringify(task)}`, 6000);
+    await waitUntil(page, `game.guide.duty.k!==${JSON.stringify(task)}`);
   });
 
   await step('the wheel stays open after a short press, the right stick aims, A sends', async () => {
@@ -230,7 +228,7 @@ async function liveWithPadOnly(ada: PadPlayer) {
     await page.waitForSelector('dialog.pause');
     await ada.choose('a.pz-tile');
     const guide = `document.querySelector('.guide-window iframe')?.contentDocument`;
-    await waitUntil(page, `${guide}?.documentElement.classList.contains('in-game')`, 15_000);
+    await waitUntil(page, `${guide}?.documentElement.classList.contains('in-game')`);
     assert.ok(await evaluate(page, `${guide}.querySelectorAll('[data-k] .pg.xbox').length>10`), 'no pictures');
     await pad.press('r1', 'r1');
     await waitUntil(page, `document.querySelector('.guide-window iframe').contentWindow.scrollY>200`);
@@ -249,11 +247,11 @@ async function liveWithPadOnly(ada: PadPlayer) {
     await waitUntil(page, hasOrdered('help'));
     await pad.press('east');
     assert.ok(!(await evaluate(page, hasOrdered('giveup'))), 'a short press gives up');
-    await ada.holdUntil('east', hasOrdered('giveup'), 3000);
+    await ada.holdUntil('east', hasOrdered('giveup'));
   });
 
   await step('the second life begins with one press', async () => {
-    await page.waitForSelector('.finale .photo', { timeout: 9000 });
+    await page.waitForSelector('.finale .photo');
     await waitUntil(page, isMarked('.finale .btn.go'));
     await pad.press(ada.select);
     assert.ok(await evaluate(page, `!!document.querySelector('.finale')`), 'a press of the game begins the next life');

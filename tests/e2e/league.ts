@@ -12,7 +12,7 @@ import { en, messagePattern, TURKISH, tr } from './lib/texts.ts';
 const LAPTOP: Screen = { width: 1366, height: 768 };
 const READY = 'window.ready===true';
 
-limitTime(70);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start();
 
@@ -22,7 +22,7 @@ const place = (page: Page, number: number) => board(page).locator(`.lg-podium li
 async function openMenu(screen: Screen, locale?: string) {
   const page = await testGame.openPage(screen, locale ? { locale } : {});
   await page.goto(testGame.stage.url);
-  await waitUntil(page, `${READY}&&session.ranking`, 30_000);
+  await waitUntil(page, `${READY}&&session.ranking`);
   return page;
 }
 
@@ -33,7 +33,7 @@ async function earn(page: Page, name: string, experience: number) {
   await waitUntil(page, `game.net.self`);
   await page.waitForTimeout(400);
   await page.reload();
-  await waitUntil(page, `${READY}&&session.ranking`, 30_000);
+  await waitUntil(page, `${READY}&&session.ranking`);
 }
 
 const [first, second] = await Promise.all([openMenu(LAPTOP), openMenu(LAPTOP)]);

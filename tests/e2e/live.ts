@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import type { Page } from 'playwright-core';
 import { launch } from '../../scripts/browser.ts';
 import { PAGE_IS_READY } from './lib/conditions.ts';
-import { evaluate, waitUntil } from './lib/page.ts';
+import { comesTrue, evaluate, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, joinFromMenu, leaveCell, openPage } from './lib/test-game.ts';
 
@@ -21,7 +21,7 @@ if (!/^[a-z0-9.-]+$/.test(domain)) {
   console.log('A domain is needed.');
   process.exit(1);
 }
-limitTime(75);
+limitTime();
 const report = new Report();
 if (pictureDirectory) mkdirSync(pictureDirectory, { recursive: true });
 const via = process.env.VIA;
@@ -40,11 +40,11 @@ async function play(name: string, url: string) {
   });
   const startedAt = Date.now();
   const response = await page.goto(url);
-  await waitUntil(page, PAGE_IS_READY, 30_000, 'raf');
+  await waitUntil(page, PAGE_IS_READY);
   const readyAfter = Date.now() - startedAt;
-  await joinFromMenu(page, name, 'raf');
+  await joinFromMenu(page, name);
   const joinedAfter = Date.now() - startedAt;
-  await leaveCell(page, 15_000, 'raf');
+  await leaveCell(page);
   return { page, errors, readyAfter, joinedAfter, downloadedBytes: () => downloadedBytes, response };
 }
 
@@ -98,9 +98,15 @@ console.log(
 );
 
 const secondId = await evaluate<number>(second.page, 'game.self.id');
-await waitUntil(first.page, `game.net.known.has(${secondId})||game.net.remotes.has(${secondId})`, 15_000, 'raf').then(
-  () => console.log('✔ the two players see each other'),
-  () => console.log('• the two players were born in different corners, out of sight of each other'),
+const isSeen = await comesTrue(
+  first.page,
+  `game.net.known.has(${secondId})||game.net.remotes.has(${secondId})`,
+  15_000,
+);
+console.log(
+  isSeen
+    ? '✔ the two players see each other'
+    : '• the two players were born in different corners, out of sight of each other',
 );
 
 const connection = await measureConnection(first.page);

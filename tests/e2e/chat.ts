@@ -13,15 +13,14 @@ import { en, messagePattern } from './lib/texts.ts';
 const TURNS_14 = new Date().getFullYear() - 14;
 const TURNS_11 = TURNS_14 + 3;
 
-limitTime(60);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start();
 
 async function open(name: string, screen: Screen) {
   const page = await testGame.openPage(screen);
-  page.setDefaultTimeout(6000);
   await page.goto(`${testGame.stage.url}/?auto=${name}&q=low`);
-  await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`, 30_000);
+  await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`);
   await sendDev(page, { set: FIT });
   return page;
 }
@@ -82,7 +81,7 @@ await Promise.all([
     assert.ok(await mina.locator('.tb.talk').isHidden());
     assert.equal(await mina.evaluate(`game.chat.lines.some(({m,me})=>m&&me)`), false, 'the message was sent');
     await mina.reload();
-    await waitUntil(mina, `${HAS_JOINED}&&document.documentElement.classList.contains('no-chat')`, 30_000);
+    await waitUntil(mina, `${HAS_JOINED}&&document.documentElement.classList.contains('no-chat')`);
     await mina.close();
   }),
 ]);

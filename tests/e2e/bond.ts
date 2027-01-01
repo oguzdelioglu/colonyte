@@ -12,7 +12,7 @@ import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, FIT, PHONE, type Screen, TestGame } from './lib/test-game.ts';
 import { en, messagePattern } from './lib/texts.ts';
 
-limitTime(90);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start();
 
@@ -25,9 +25,8 @@ const THERE = { x: 900, z: 100 };
 
 async function open(name: string, screen: Screen, query = '') {
   const page = await testGame.openPage(screen);
-  page.setDefaultTimeout(6000);
   await page.goto(`${testGame.stage.url}/?auto=${name}&q=low${query}`);
-  await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`, 30_000);
+  await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`);
   await sendDev(page, { set: FIT, taught: 1, duty: WORK });
   return page;
 }
@@ -36,8 +35,7 @@ async function flyTo(page: Page, { x, z }: { x: number; z: number }) {
   await sendDev(page, { tp: [x, y, z], set: FIT });
   await waitUntil(page, `Math.abs(game.self.x-(${x}))<25&&Math.abs(game.self.z-(${z}))<25`);
 }
-const bothSee = (condition: string, timeout?: number) =>
-  Promise.all([ada, bora].map((page) => waitUntil(page, condition, timeout)));
+const bothSee = (condition: string) => Promise.all([ada, bora].map((page) => waitUntil(page, condition)));
 const named = (message: string, name: string) => messagePattern(message, { name });
 /** How many of the small cells behind a name are full. */
 const PIPS = `document.querySelectorAll('.party .pm .pips .on').length`;
@@ -122,7 +120,7 @@ await story('they fly the relay race in turn, and both have finished the task', 
   }
   await bothSee(hasTask(WORK));
   await waitUntil(ada, announces(named(en.bond.doneWith, 'Bora')));
-  await bothSee(showsToast(messagePattern(en.bond.relayFirst)), 15_000);
+  await bothSee(showsToast(messagePattern(en.bond.relayFirst)));
   await bothSee(`game.party.mates[0].bond.tasks===1&&game.party.mates[0].bond.points>=${BOND_POINTS.task}`);
 });
 
@@ -140,7 +138,7 @@ await story('the phone asks as well, and the other one says no with a key', asyn
 
 await story('companions: both hear of the new step, and a call leads one to the other', async () => {
   await sendDev(ada, { bond: BOND_STEPS[1] });
-  await bothSee(announces(messagePattern(en.bond.step2)), 15_000);
+  await bothSee(announces(messagePattern(en.bond.step2)));
   await bothSee(`${PIPS}===2`);
   await flyTo(bora, THERE);
   await ada.keyboard.press('Digit1');

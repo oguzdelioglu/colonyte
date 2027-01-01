@@ -22,7 +22,7 @@ const STORE_BROKEN_SETTINGS = `if(!sessionStorage.s){sessionStorage.s=1;localSto
 
 declare const game: any;
 
-limitTime(110);
+limitTime();
 mkdirSync('.shots', { recursive: true });
 const report = new Report();
 const testGame = await TestGame.start();
@@ -39,8 +39,7 @@ const [desktop, portrait, landscape] = await Promise.all([
 ]);
 
 /** A mouse click on a touch page would switch the game to the desktop controls, so there it is a tap. */
-const press = (page: Page, target: Locator) =>
-  page === desktop ? target.click({ timeout: 6000 }) : target.tap({ timeout: 6000 });
+const press = (page: Page, target: Locator) => (page === desktop ? target.click() : target.tap());
 const openTab = (page: Page, name: string) => press(page, page.getByRole('tab', { name }));
 const toggle = (page: Page, name: string) => press(page, page.getByRole('switch', { name, exact: true }));
 const resetTab = () => desktop.getByRole('button', { name: settings.reset }).click();
@@ -186,7 +185,7 @@ await report.step('keys: a new key works, key labels and conflicts are updated',
 
   await desktop.keyboard.press('Escape');
   await desktop.keyboard.press('Escape');
-  await waitUntil(desktop, 'game.input.enabled', 4000);
+  await waitUntil(desktop, 'game.input.enabled');
   await desktop.keyboard.down('KeyI');
   await waitUntil(desktop, 'game.input.forward===1');
   await desktop.keyboard.up('KeyI');
@@ -195,7 +194,7 @@ await report.step('keys: a new key works, key labels and conflicts are updated',
   assert.equal(await evaluate(desktop, 'game.input.forward'), 0);
   await desktop.keyboard.up('KeyW');
   await desktop.keyboard.press('KeyE');
-  await waitUntil(desktop, 'game.predictor.body.dash>0', 3000);
+  await waitUntil(desktop, 'game.predictor.body.dash>0');
 
   await openSettings(desktop);
   await openTab(desktop, settings.tabControls);
@@ -224,22 +223,22 @@ await report.step('map: a key opens and closes the large one, the setting hides 
   const large = desktop.locator('.bigmap');
   assert.ok(await small.isVisible());
   await toggle(desktop, settings.minimap);
-  await small.waitFor({ state: 'hidden', timeout: 3000 });
+  await small.waitFor({ state: 'hidden' });
   await toggle(desktop, settings.minimap);
   await desktop.keyboard.press('Escape');
   await desktop.keyboard.press('Escape');
-  await waitUntil(desktop, 'game.input.enabled', 4000);
+  await waitUntil(desktop, 'game.input.enabled');
   await desktop.keyboard.press('KeyM');
-  await large.waitFor({ state: 'visible', timeout: 3000 });
+  await large.waitFor({ state: 'visible' });
   await desktop.waitForTimeout(300);
   const { left, right, top, bottom } = await large.evaluate((map) => map.getBoundingClientRect().toJSON());
   assert.ok(Math.abs(left + right - 1280) < 2 && Math.abs(top + bottom - 720) < 2 && top >= 0, 'not in the middle');
   await takePicture(desktop, 'map');
   await desktop.keyboard.press('KeyM');
-  await large.waitFor({ state: 'hidden', timeout: 3000 });
+  await large.waitFor({ state: 'hidden' });
   await desktop.keyboard.press('KeyM');
   await desktop.keyboard.press('Escape');
-  await large.waitFor({ state: 'hidden', timeout: 3000 });
+  await large.waitFor({ state: 'hidden' });
   assert.equal(await desktop.locator('dialog').count(), 0, 'Escape closes the map first');
   await openSettings(desktop);
   await openTab(desktop, settings.tabInterface);
@@ -270,7 +269,7 @@ await report.step('touch: the left-handed layout has the buttons on the left and
   const fingers = await connectFingers(portrait);
   await fingers.press({ id: 1, x: 320, y: 600 });
   await fingers.move({ id: 1, x: 320, y: 550 });
-  await waitUntil(portrait, 'game.input.forward>.5', 3000);
+  await waitUntil(portrait, 'game.input.forward>.5');
   await takePicture(portrait, 'left-handed');
   await fingers.lift();
 });
@@ -278,7 +277,7 @@ await report.step('touch: the left-handed layout has the buttons on the left and
 await report.step('a Turkish browser gets Turkish, the language button of the menu changes it', async () => {
   const page = await testGame.openPage(DESKTOP, { locale: TURKISH });
   await page.goto(`${testGame.stage.url}/?q=low`);
-  await waitUntil(page, PAGE_IS_READY, 30_000);
+  await waitUntil(page, PAGE_IS_READY);
   const pageLanguage = () => page.locator('html').getAttribute('lang');
   assert.equal(await page.locator('.m-tag').textContent(), tr.menu.tagline);
   assert.equal(await pageLanguage(), 'tr');

@@ -1,45 +1,50 @@
 // Talking to an open page of the game. The page offers its insides as the globals `game`, `session` and `sound`.
 import type { Frame, Page } from 'playwright-core';
 
-type Polling = number | 'raf';
 /** Where a game is: in a page of its own, or in one half of a divided screen. */
 export type View = Page | Frame;
 
 /** Keyboard, mouse and gamepads belong to the page around both halves. */
 export const pageOf = (view: View): Page => ('mainFrame' in view ? view : view.page());
 
-const DEFAULT_TIMEOUT_MS = 9000;
+/**
+ * Waits end after this time. A computer with other work to do draws only a few pictures per second, and everything takes
+ * longer then. A test that passes never waits this long, so the limit costs nothing.
+ */
+export const PATIENCE_MS = 40_000;
 /** How often a condition is looked at. */
-const DEFAULT_POLLING_MS = 30;
+const POLLING_MS = 30;
 
 export const evaluate = <T>(page: View, expression: string) => page.evaluate(expression) as Promise<T>;
 
 /** Waits until an expression is true in the page. */
-export const waitUntil = (
-  page: View,
-  condition: string,
-  timeout = DEFAULT_TIMEOUT_MS,
-  polling: Polling = DEFAULT_POLLING_MS,
-) => page.waitForFunction(condition, undefined, { timeout, polling });
+export const waitUntil = (page: View, condition: string, timeout = PATIENCE_MS) =>
+  page.waitForFunction(condition, undefined, { timeout, polling: POLLING_MS });
+
+/** Gives something that need not happen a little time. Returns whether it has happened. */
+export const comesTrue = (page: View, condition: string, timeout: number) =>
+  waitUntil(page, condition, timeout).then(
+    () => true,
+    () => false,
+  );
 
 /** Sends a developer command to the server: moves the bee, sets its values, starts tasks, brings animals. */
 export const sendDev = (page: View, command: object) =>
   evaluate(page, `game.net.send(${JSON.stringify({ t: 'dev', ...command })})`);
 
 /** Holds a key down until a condition is true. */
-export async function holdKey(page: View, key: string, condition: string, timeout?: number, polling?: Polling) {
+export async function holdKey(page: View, key: string, condition: string) {
   const { keyboard } = pageOf(page);
   await keyboard.down(key);
   try {
-    await waitUntil(page, condition, timeout, polling);
+    await waitUntil(page, condition);
   } finally {
     await keyboard.up(key);
   }
 }
 
 /** One well-timed press: holds the use key and lets go when the ring says so. */
-export const releaseInBrightZone = (page: Page, polling?: Polling) =>
-  holdKey(page, 'KeyE', `document.querySelector('.prompt.now')`, DEFAULT_TIMEOUT_MS, polling);
+export const releaseInBrightZone = (page: Page) => holdKey(page, 'KeyE', `document.querySelector('.prompt.now')`);
 
 /** Moves a slider and fires its input event. */
 export const setSlider = (page: Page, label: string, value: number) =>

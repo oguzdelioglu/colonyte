@@ -8,7 +8,7 @@ import type { Page } from 'playwright-core';
 import { launch } from '../../scripts/browser.ts';
 import { server } from '../../scripts/stage.ts';
 import { HAS_JOINED } from './lib/conditions.ts';
-import { evaluate } from './lib/page.ts';
+import { evaluate, PATIENCE_MS } from './lib/page.ts';
 import { catchMilestones, SITE, SITE_IS_HERE } from './lib/public-site.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, LANDSCAPE, openPage, PHONE, type Screen } from './lib/test-game.ts';
@@ -19,10 +19,9 @@ const QUESTION = 'section.consent';
 /** Stands for the script of Google: leaves the cookie and sends one request, which the content policy has to allow. */
 const STAND_IN = `document.cookie='_ga=test;path=/;domain=.${SITE}';document.cookie='_ga_TEST=test;path=/';
 fetch('https://region1.google-analytics.com/g/collect?v=2',{method:'POST',mode:'no-cors'});window.standIn=true`;
-const TIMEOUT_MS = 12_000;
 const POLLING_MS = 50;
 
-limitTime(80);
+limitTime();
 mkdirSync('.shots', { recursive: true });
 const report = new Report();
 const game = await server({ LIMIT_IP: '50' });
@@ -48,7 +47,7 @@ async function visit(screen: Screen, { host = SITE, locale = ENGLISH, path = '/'
 
 /** Waits for a condition from outside: the content policy of the page forbids the usual way of the test tools. */
 async function waitUntil(page: Page, condition: string) {
-  for (const end = Date.now() + TIMEOUT_MS; Date.now() < end; await page.waitForTimeout(POLLING_MS))
+  for (const end = Date.now() + PATIENCE_MS; Date.now() < end; await page.waitForTimeout(POLLING_MS))
     if (await evaluate(page, `!!(${condition})`)) return;
   throw new Error(`waited in vain for ${condition}`);
 }

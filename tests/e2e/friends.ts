@@ -9,21 +9,20 @@ import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, FIT, PHONE, type Screen, TestGame } from './lib/test-game.ts';
 import { en, messagePattern } from './lib/texts.ts';
 
-limitTime(60);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start();
 
 async function open(name: string, screen: Screen) {
   const page = await testGame.openPage(screen);
-  page.setDefaultTimeout(6000);
   await page.goto(`${testGame.stage.url}/?auto=${name}&q=low`);
-  await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`, 30_000);
+  await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`);
   await sendDev(page, { set: FIT });
   return page;
 }
 const friends = (page: Page, list: string) =>
-  waitUntil(page, `game.friends.list.map(f=>f.name+' '+f.is).sort().join()==='${list}'`, 6000);
-const isAsked = (page: Page) => page.locator('.party.ask').waitFor({ timeout: 5000 });
+  waitUntil(page, `game.friends.list.map(f=>f.name+' '+f.is).sort().join()==='${list}'`);
+const isAsked = (page: Page) => page.locator('.party.ask').waitFor();
 const lineOf = (page: Page, section: string, name: string) => page.locator(`.${section} li`, { hasText: name });
 const isClosed = (page: Page) => waitUntil(page, `!document.querySelector('dialog')`);
 
@@ -77,7 +76,7 @@ await report.step('the window lists blocked players, frees them, and sets who ca
   await friends(bora, '');
   await bora.getByRole('radio', { name: en.party.fromNobody }).tap();
   await bora.reload();
-  await waitUntil(bora, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`, 30_000);
+  await waitUntil(bora, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`);
   await waitUntil(bora, `game.friends.inviters==='none'`);
 });
 

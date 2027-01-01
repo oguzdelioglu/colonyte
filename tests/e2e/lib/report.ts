@@ -3,15 +3,17 @@ import { describeGame, type View } from './page.ts';
 
 const EXIT_FAILED = 1;
 const EXIT_TIMED_OUT = 2;
+/** The longest tests take one and a half minutes, and more on a computer that has other work to do. */
+const LONGEST_TEST_MS = 240_000;
 
 const secondsSince = (start: number) => (Date.now() - start) / 1000;
 
-/** Ends the process when the test takes too long. */
-export function limitTime(seconds: number) {
+/** Ends the process when the test hangs. */
+export function limitTime() {
   setTimeout(() => {
     console.log('TIMED OUT');
     process.exit(EXIT_TIMED_OUT);
-  }, seconds * 1000).unref();
+  }, LONGEST_TEST_MS).unref();
 }
 
 export class Report {

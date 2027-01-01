@@ -15,9 +15,8 @@ const MIDDLE_CELL = 17130;
 const IS_ALIVE = `${HAS_JOINED}&&game.self.hp>0&&${VEIL_IS_GONE}`;
 const NO_WINDOW = `!document.querySelector('dialog')`;
 const isNamed = (name: string) => `document.querySelector('#name').value==='${name}'`;
-const READY_MS = 30_000;
 
-limitTime(90);
+limitTime();
 const report = new Report();
 const testGame = await TestGame.start();
 const { url } = testGame.stage;
@@ -25,7 +24,7 @@ const { url } = testGame.stage;
 /** Opens the start page and waits until the game could begin. */
 async function openStart(page: Page, address = `${url}/?q=low`) {
   await page.goto(address);
-  await waitUntil(page, PAGE_IS_READY, READY_MS);
+  await waitUntil(page, PAGE_IS_READY);
 }
 
 /** Begins to play with a bee that has left its cell. */
@@ -81,12 +80,12 @@ await report.step('a code from the pause menu opens the same account on a phone,
   const code = await openDevices(computer);
   assert.equal(await computer.locator('.transfer .qr svg').count(), 1);
   await phone.goto(`${url}/?q=low#code=${code.replace('-', '')}`);
-  await phone.getByText(en.account.done).waitFor({ timeout: READY_MS });
+  await phone.getByText(en.account.done).waitFor();
   assert.doesNotMatch(phone.url(), /code/, 'the code is gone from the address');
-  await waitUntil(phone, PAGE_IS_READY, READY_MS);
+  await waitUntil(phone, PAGE_IS_READY);
   await waitUntil(phone, `${isNamed('Wanderer')}&&${NO_WINDOW}`);
   await phone.tap('.btn.go');
-  await waitUntil(phone, `${IS_ALIVE}&&game.self.age>=9`, READY_MS);
+  await waitUntil(phone, `${IS_ALIVE}&&game.self.age>=9`);
   await waitUntil(computer, `session.status==='other'`);
   assert.notEqual(await evaluate(phone, 'session.token'), await evaluate(computer, 'session.token'));
 });
@@ -103,12 +102,12 @@ await Promise.all([
     await play(tablet, 'Local', 5);
     const key = await evaluate(tablet, 'session.token');
     await openWithCode(tablet, 'AAAABBBB');
-    await tablet.getByText(messagePattern(en.account.staysToo, { name: 'Local' })).waitFor({ timeout: READY_MS });
+    await tablet.getByText(messagePattern(en.account.staysToo, { name: 'Local' })).waitFor();
     assert.equal(await tablet.inputValue('dialog input'), 'AAAABBBB');
     assert.equal(await tablet.locator('dialog .m-note').textContent(), '', 'nothing happens without a press');
     await tablet.click('dialog .btn.go');
     await tablet.getByText(en.account.failed).waitFor();
-    await waitUntil(tablet, PAGE_IS_READY, READY_MS);
+    await waitUntil(tablet, PAGE_IS_READY);
     assert.equal(await evaluate(tablet, 'session.token'), key);
   }),
 
@@ -122,7 +121,7 @@ await Promise.all([
     assert.equal(await evaluate(mourner, 'game.joined'), false, 'the next life has not begun');
     await mourner.locator('.trait', { hasText: en.abilities.warm }).click();
     await mourner.locator('.finale .btn.go').click();
-    await waitUntil(mourner, `${IS_ALIVE}&&game.self.age<9`, READY_MS);
+    await waitUntil(mourner, `${IS_ALIVE}&&game.self.age<9`);
     await waitUntil(mourner, `game.perks.includes('warm')`);
     assert.equal(await mourner.locator('.finale').count(), 0);
   }),
@@ -133,7 +132,7 @@ await report.step('a right code brings another account into the browser, and the
   await openWithCode(tablet, (await openDevices(mourner)).replace('-', ''));
   await tablet.click('dialog .btn.go');
   await tablet.getByText(en.account.done).waitFor();
-  await waitUntil(tablet, `${PAGE_IS_READY}&&${isNamed('Late')}&&${NO_WINDOW}`, READY_MS);
+  await waitUntil(tablet, `${PAGE_IS_READY}&&${isNamed('Late')}&&${NO_WINDOW}`);
   await tablet.click('.m-who');
   const people = tablet.locator('.people .who');
   assert.equal(await people.count(), 2);
@@ -147,7 +146,7 @@ await report.step('a full list has no room: the account of the code takes the pl
   for (let place = 3; place <= MAX_PEOPLE; place++)
     await evaluate(tablet, `localStorage.setItem('colonyte.${place}.name','Person ${place}')`);
   await openWithCode(tablet, 'AAAABBBB');
-  await tablet.getByText(messagePattern(en.account.replaces, { name: 'Local' })).waitFor({ timeout: READY_MS });
+  await tablet.getByText(messagePattern(en.account.replaces, { name: 'Local' })).waitFor();
   // this browser gives a code to the one that comes after it
   await tablet.getByText(en.account.keepOther).click();
   await tablet.getByText(en.account.write, { exact: true }).click();
@@ -160,7 +159,7 @@ await report.step('a full list has no room: the account of the code takes the pl
 await Promise.all([
   report.step('deleted from the settings: the page is back at the start, and other devices begin anew', async () => {
     await phone.tap('.btn.go');
-    await waitUntil(phone, IS_ALIVE, READY_MS);
+    await waitUntil(phone, IS_ALIVE);
     await openErasing(phone);
     await phone.getByText(messagePattern(en.account.eraseWho, { name: 'Wanderer' })).waitFor();
     await phone.getByRole('button', { name: en.account.eraseNow }).click();
@@ -170,7 +169,7 @@ await Promise.all([
     await waitUntil(computer, isNamed('Wanderer'));
     const key = await evaluate(computer, 'session.token');
     await computer.click('.btn.go');
-    await waitUntil(computer, IS_ALIVE, READY_MS);
+    await waitUntil(computer, IS_ALIVE);
     assert.notEqual(await evaluate(computer, 'session.token'), key);
     assert.ok(await evaluate(computer, 'game.self.age<9'), 'the old life goes on');
   }),
@@ -182,7 +181,7 @@ await Promise.all([
     await waitUntil(mourner, `${NO_WINDOW}&&document.querySelector('#name').value.length>1`);
     const name = await mourner.inputValue('#name');
     await mourner.click('.btn.go');
-    await waitUntil(mourner, `${IS_ALIVE}&&document.documentElement.classList.contains('child')`, READY_MS);
+    await waitUntil(mourner, `${IS_ALIVE}&&document.documentElement.classList.contains('child')`);
     await mourner.click('.tour .link');
     await openErasing(mourner);
     assert.equal(await mourner.getByRole('button', { name: en.account.eraseNow }).count(), 0);

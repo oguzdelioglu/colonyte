@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { launch } from '../../scripts/browser.ts';
 import { offsetFor, stage } from '../../scripts/stage.ts';
 import { PAGE_IS_READY } from './lib/conditions.ts';
-import { evaluate, sendDev, waitUntil } from './lib/page.ts';
+import { comesTrue, evaluate, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { openPage } from './lib/test-game.ts';
 
@@ -27,7 +27,7 @@ function findEffectNames() {
   return [...new Set([...source.slice(start).matchAll(/case '(\w+)'/g)].map((match) => match[1]!))];
 }
 
-limitTime(60);
+limitTime();
 const report = new Report();
 const effectNames = findEffectNames();
 const gameStage = await stage({ TIME_OFFSET: String(offsetFor(1.35, 0.42)) });
@@ -38,9 +38,9 @@ const { page, errors } = await openPage(
   { initScript: `localStorage.setItem('colonyte.vol.dev','0.8')` },
 );
 await page.goto(`${gameStage.url}/?auto=Sound&sound&q=low`);
-await waitUntil(page, `${PAGE_IS_READY}&&game.joined&&game.predictor.ready`, 30_000, 'raf');
+await waitUntil(page, `${PAGE_IS_READY}&&game.joined&&game.predictor.ready`);
 await page.mouse.click(300, 200);
-await waitUntil(page, `sound.ctx&&sound.ctx.state==='running'`, 5000, 'raf').catch(() => {});
+await comesTrue(page, `sound.ctx&&sound.ctx.state==='running'`, 5000);
 report.check('the audio context runs', (await evaluate(page, 'sound.ctx?.state')) === 'running');
 
 // Puts `measureLevel(milliseconds, node)` into the page, which listens to the output of the engine or of one of its nodes.

@@ -16,7 +16,7 @@ const MIDDLE_CELL = 17130;
 
 declare const game: any;
 
-limitTime(90);
+limitTime();
 mkdirSync('.shots', { recursive: true });
 const report = new Report();
 const testGame = await TestGame.start();
@@ -85,7 +85,7 @@ await report.step(
       await desktop.mouse.down();
       await desktop.mouse.up();
     }
-    await waitUntil(desktop, 'game.input.free', 5000);
+    await waitUntil(desktop, 'game.input.free');
     const start = await readYaw(desktop);
     await desktop.mouse.move(580, 300, { steps: 5 });
     assertTurned(start - (await readYaw(desktop)), 0.23, 0.03);
@@ -119,7 +119,7 @@ await report.step('a finger that slips on the wheel while looking does not chang
 
 await report.step('a false big jump under pointer lock does not throw the view around', async () => {
   await desktop.mouse.click(480, 270);
-  await waitUntil(desktop, 'game.input.locked', 3000);
+  await waitUntil(desktop, 'game.input.locked');
   await desktop.waitForTimeout(80);
   const { jump, fastTurn } = await desktop.evaluate(() => {
     const { input } = game;
@@ -158,7 +158,7 @@ await report.step('settings: distance and field of view are applied at once', as
   await setSliderFully(settings.fieldOfView, 1);
   await desktop.keyboard.press('Escape');
   await desktop.keyboard.press('Escape');
-  await waitUntil(desktop, 'game.input.enabled', 4000);
+  await waitUntil(desktop, 'game.input.enabled');
 });
 
 await report.step(

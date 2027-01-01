@@ -28,7 +28,7 @@ const OLDEST_APP = process.env.OLD ?? '185d834';
 
 declare const game: any;
 
-limitTime(110);
+limitTime();
 const report = new Report();
 const directory = temporaryDirectory();
 const tomorrow = copyServer(directory, 'tomorrow', { PROTOCOL: PROTOCOL + 1, MIN_PROTOCOL });
@@ -48,9 +48,8 @@ let visitsToWebsite = 0;
 website.on('load', () => visitsToWebsite++);
 
 async function open(page: Page, url: string, name: string) {
-  page.setDefaultTimeout(9000);
   await page.goto(`${url}/?q=low`);
-  await waitUntil(page, PAGE_IS_READY, 40_000);
+  await waitUntil(page, PAGE_IS_READY);
   await joinFromMenu(page, name);
   await waitUntil(page, VEIL_IS_GONE);
   await sendDev(page, { set: FIT });
@@ -368,7 +367,7 @@ async function goThroughUpdates() {
     await Promise.all([leaveCell(app), leaveCell(website)]);
     const before = await readBee(app);
     await updateServer(tomorrow);
-    await waitUntil(app, isOnline, 20_000);
+    await waitUntil(app, isOnline);
     const after = await readBee(app);
     assert.equal(after.token, before.token);
     assert.ok(after.age >= before.age - 0.02, `age ${before.age} → ${after.age}`);
@@ -382,7 +381,7 @@ async function goThroughUpdates() {
   await story('an app that is too old asks for the new version, and its button opens the store', async () => {
     await updateServer(nextYear);
     const title = app.getByRole('heading', { name: en.app.updateTitle });
-    await title.waitFor({ timeout: 20_000 });
+    await title.waitFor();
     await app.getByRole('button', { name: en.app.update }).click();
     assert.equal((await callsOf(app, 'openStore')).length, 1);
     assert.equal(await pressBack(app), true);
@@ -394,7 +393,7 @@ async function goThroughUpdates() {
   });
   await story('the same when it is started', async () => {
     await app.reload();
-    await app.getByRole('heading', { name: en.app.updateTitle }).waitFor({ timeout: 30_000 });
+    await app.getByRole('heading', { name: en.app.updateTitle }).waitFor();
     assert.equal(visitsToWebsite, 2, 'the website must not load itself again and again');
   });
 }
