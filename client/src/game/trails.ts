@@ -1,5 +1,6 @@
 // The trail of coloured pollen behind those who have chosen one, see `LOOKS` in shared/lineage.ts.
 import { Mode } from '../../../shared/actions.ts';
+import { TWIN_LOOK } from '../../../shared/bond.ts';
 import { LOOKS, styleOf } from '../../../shared/lineage.ts';
 import { colorsOf, toLinear } from '../bee/looks.ts';
 import type { GameClient } from './game.ts';
@@ -22,7 +23,7 @@ const SECOND_SHARE = 0.35;
 const TAIL = 0.75;
 
 const PALETTE = colorsOf('trail').map(({ main, second }) => ({ main: toLinear(main), second: toLinear(second) }));
-/** The trail whose grains twinkle. */
+/** The trail whose grains twinkle. Those of twins do so too. */
 const STARS = LOOKS.trail.findIndex(([name]) => name === 'stars') + 1;
 
 interface Flyer {
@@ -83,7 +84,7 @@ export class Trails {
         z - hz * TAIL * size - vz * ago,
         Math.random() < SECOND_SHARE ? colors.second : colors.main,
         size * grain,
-        trail === STARS,
+        trail === STARS || trail === TWIN_LOOK,
       );
     }
   }

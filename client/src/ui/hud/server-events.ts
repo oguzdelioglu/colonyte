@@ -1,10 +1,12 @@
 // Turns the messages of the server into announcements, short notices and changes of the HUD.
 import { HAUL_FROM } from '../../../../shared/haul.ts';
+import type { JointNews } from '../../../../shared/joint.ts';
 import type { PartyNews } from '../../../../shared/party.ts';
 import { completedBy } from '../../../../shared/synergy.ts';
 import { FLOWERS } from '../../../../shared/world.ts';
 import { KIND_OF } from '../../game/threat.ts';
-import { amount, distance, eventText, flowerName, jobName, t } from '../../i18n/index.ts';
+import { distance, eventText, flowerName, jobName, type MessageKey, raceTime, t } from '../../i18n/index.ts';
+import { bondName, giftIcon, giftText } from '../bond.ts';
 import type { Choice } from '../choice.ts';
 import { rich } from '../dom.ts';
 import { FOE_LOOKS, type FoeMarks } from '../foes.ts';
@@ -69,6 +71,7 @@ export function listenToServer(context: HudContext, parts: HudParts) {
   listenToHelp(listen, context);
   listenToOtherBees(listen, context);
   listenToParty(listen, context);
+  listenToTogether(listen, context);
   listenToDances(listen, context);
   listen('keepsafe', ({ h }) => {
     context.toasts.show(t('account.offerInGame', { n: h }), 'key', { tone: 'good', seconds: 14, key: 'keepsafe' });
@@ -91,14 +94,16 @@ function listenToTasks(listen: Listen, context: HudContext, { choice, taskCard, 
   listen('work', (message) => workPrompt.showGrade(message.q, message.n));
 }
 
-const seconds = (ms: number, decimals: number) => t('actions.seconds', { n: amount(ms / 1000, decimals) });
+/** What a finished race says: the first time, a new best one, or how it compares. A relay belongs to two. */
+const RACE_TEXTS = { first: 'notices.raceFirst', best: 'notices.raceBest', done: 'notices.raceDone' } as const;
+const RELAY_TEXTS = { first: 'bond.relayFirst', best: 'bond.relayBest', done: 'bond.relayDone' } as const;
 
-/** What a finished race says: the first time, a new best one, or how it compares. */
-function raceText(ms: number, best: number): string {
-  const time = seconds(ms, 2);
-  if (!best) return t('notices.raceFirst', { time });
-  if (ms < best) return t('notices.raceBest', { time, difference: seconds(best - ms, 2) });
-  return t('notices.raceDone', { time, best: seconds(best, 2) });
+function raceText({ ms, best, two }: ServerMessages['raced']): string {
+  const texts = two ? RELAY_TEXTS : RACE_TEXTS;
+  const time = raceTime(ms);
+  if (!best) return t(texts.first, { time });
+  if (ms < best) return t(texts.best, { time, difference: raceTime(best - ms) });
+  return t(texts.done, { time, best: raceTime(best) });
 }
 
 function listenToRaces(listen: Listen, { toasts, cue }: HudContext, { taskCard }: HudParts) {
@@ -106,16 +111,17 @@ function listenToRaces(listen: Listen, { toasts, cue }: HudContext, { taskCard }
   listen('ghost', () => taskCard.refresh(false));
   listen('split', ({ d }) => {
     const isAhead = d <= 0;
-    const difference = seconds(Math.abs(d), 1);
+    const difference = raceTime(Math.abs(d), 1);
     toasts.show(t(isAhead ? 'notices.raceAhead' : 'notices.raceBehind', { difference }), 'flag', {
       tone: isAhead ? 'good' : '',
       seconds: 1.8,
       key: 'race',
     });
   });
-  listen('raced', ({ ms, best }) => {
+  listen('raced', (race) => {
+    const { ms, best } = race;
     const isBest = !best || ms < best;
-    toasts.show(raceText(ms, best), 'flag', { tone: isBest ? 'good' : '', seconds: 7, key: 'race' });
+    toasts.show(raceText(race), 'flag', { tone: isBest ? 'good' : '', seconds: 7, key: 'race' });
     if (best && isBest) cue('level');
   });
 }
@@ -151,8 +157,9 @@ function listenToSurge({ game, toasts, cue }: HudContext, { tips }: HudParts) {
     tips.showOnce('tips.surge', 9);
     cue('offer');
   };
-  game.surge.onStart = () => {
-    toasts.show(t('notices.surgeTaken'), 'surge', { tone: 'good', seconds: 4, key: 'surge' });
+  game.surge.onStart = (seconds, from) => {
+    const text = from ? t('bond.sharedJelly', { name: from, n: Math.round(seconds) }) : t('notices.surgeTaken');
+    toasts.show(text, 'surge', { tone: 'good', seconds: from ? 6 : 4, key: 'surge' });
     cue('level');
   };
 }
@@ -418,6 +425,43 @@ function listenToParty(listen: Listen, { toasts, cue }: HudContext) {
   });
   listen('invited', () => cue('offer'));
   listen('friendask', () => cue('offer'));
+}
+
+/** What becomes of a question or of a task for two. That the other one is ready, the question itself shows. */
+const JOINT_NEWS: Partial<Record<JointNews, MessageKey>> = {
+  asked: 'bond.newsAsked',
+  busy: 'bond.newsBusy',
+  declined: 'bond.newsDeclined',
+  silent: 'bond.newsSilent',
+  apart: 'bond.newsApart',
+  left: 'bond.newsLeft',
+  gone: 'bond.newsGone',
+  over: 'bond.newsOver',
+  impossible: 'bond.newsImpossible',
+};
+
+function listenToTogether(listen: Listen, { fest, session, toasts, cue }: HudContext) {
+  listen('joint', () => cue('offer'));
+  listen('jointnews', ({ k, by }) => {
+    const text = JOINT_NEWS[k];
+    if (text) toasts.show(t(text, { name: by }), 'bond', { seconds: 6, key: 'joint' });
+    cue('soft');
+  });
+  listen('bond', ({ by, lv: step }) => {
+    fest.push({
+      kind: 'bond',
+      small: t('bond.you', { name: by }),
+      title: bondName(step),
+      sub: rich(giftText(step, session.kind)),
+      icon: giftIcon(step),
+      seconds: 5.5,
+    });
+    cue('level');
+  });
+  listen('call', ({ by }) => {
+    toasts.show(t('bond.calls', { name: by }), 'come', { tone: 'good', seconds: 7, key: 'call' });
+    cue('offer');
+  });
 }
 
 function listenToDances(listen: Listen, context: HudContext) {

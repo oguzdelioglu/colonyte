@@ -20,6 +20,7 @@ There is nothing to install and no account. Type a name and you are in the hive.
 - **Work for one colony.** Nectar, pollen, brood, comb and temperature are shared by everyone. Winter comes every four hours and the stored honey decides how the colony gets through it.
 - **Talk like bees, or type.** Dance on the comb and the bees behind you learn the direction and distance of your flowers. The chat has a channel for everyone, one for each side, one for your party, and the news of the meadow.
 - **Form a party.** Up to six players of one side see each other everywhere, on the screen, on the compass and on the map. Invite players nearby or send a friend the link.
+- **Do things together.** Two players side by side get tasks for two: one dances and the other finds the flowers, one lures the lizard and the other strikes. The bond between them grows over months and outlives every bee.
 - **Share the screen.** Two people play side by side at one computer or television, with the keyboard and a gamepad or with two gamepads. A whole family can use the same browser, and small children get a profile without a chat.
 - **Keep your friends.** Add the players you like and see when they are in the game. You choose who may invite you, and you can block a player.
 - **Hunt and be hunted.** Mantises wait in the lavender, frogs on the pond, lizards on the poppy slope. Dodge at the right moment and strike back.

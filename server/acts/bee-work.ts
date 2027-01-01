@@ -1,5 +1,6 @@
 // Work with another bee.
 import { Act, Mode } from '../../shared/actions.ts';
+import { BOND_GIFTS } from '../../shared/bond.ts';
 import { WORK } from '../../shared/rules.ts';
 import { unique } from '../duty.ts';
 import type { Entity } from '../entity.ts';
@@ -55,6 +56,9 @@ export function giveFood(step: WorkStep) {
   }
   const amount = Math.min(entity.nectar, seconds * 0.11);
   entity.nectar -= amount;
+  const isForStorage = partner.id === entity.duty?.mate;
+  // in a task for two the other one does not eat it
+  if (isForStorage) fillCrop(partner, amount * entity.cropFactor);
   partner.energy = Math.min(100, partner.energy + amount * 150);
   partner.hp = Math.min(100, partner.hp + seconds * 4);
   game.gain(entity, 'nurse', seconds * 0.8 * factor);
@@ -62,8 +66,13 @@ export function giveFood(step: WorkStep) {
   partner.fedBy(entity, seconds);
   if (entity.bot) entity.workProgress = partner.energy / 100;
   // the duty can go on with a bot that has had enough
-  const isPartOfDuty = !!partner.bot && entity.duty?.k === 'give';
+  const isPartOfDuty = isForStorage || (!!partner.bot && entity.duty?.k === 'give');
   if ((partner.energy > 97 && !isPartOfDuty) || entity.nectar <= 0.02) step.reselect();
+}
+
+/** `amount`: share of a crop of the usual size. What does not fit any more is swallowed. */
+function fillCrop(bee: Entity, amount: number) {
+  bee.nectar = Math.min(1 - bee.water, bee.nectar + amount / bee.cropFactor);
 }
 
 /** Asks for food. A bot passes on some from the stores, a player gets a notice. */
@@ -99,7 +108,9 @@ export function rescueBee(step: WorkStep) {
     step.reselect();
     return;
   }
-  const seconds = entity.has('healer') ? WORK.rescue / 2 : WORK.rescue;
+  const isSkilled = entity.has('healer');
+  const isClose = game.bonds.gives('care', entity, wounded);
+  const seconds = WORK.rescue / (isSkilled ? 2 : 1) / (isClose ? BOND_GIFTS.care.rescue : 1);
   if (!step.advanceUnit(seconds, 'nurse')) return;
   game.revive(wounded, entity);
   step.reselect();

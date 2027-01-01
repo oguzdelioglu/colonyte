@@ -14,7 +14,6 @@ import { newMovingSample } from '../net/samples.ts';
 import { CRUMB } from '../world/critters.ts';
 import { Kick } from '../world/effects.ts';
 import type { GameClient } from './game.ts';
-import { Tone } from './guide-steps.ts';
 import { dartAt, isAttack } from './lunge.ts';
 import {
   FlowerSway,
@@ -29,6 +28,7 @@ import {
   wear,
 } from './pose.ts';
 import { type Carrier, isCarried, Ride } from './ride.ts';
+import { Tone } from './step-parts.ts';
 
 export interface OtherBody {
   readonly id: number;

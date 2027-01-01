@@ -29,6 +29,7 @@ export function watchMilestones(net: Net, session: Session) {
     if (from < 0) return;
     for (const level of COUNTED_LEVELS) if (from < level && level <= lv) countMilestone('lineage_level', { level });
   });
+  net.listen('bond', ({ lv: step }) => countMilestone('bond_step', { step }));
   net.listen('death', ({ card }) =>
     countMilestone('life_end', { side: sideOf(card.kind), cause: card.cause, age_days: Math.floor(card.age) }),
   );

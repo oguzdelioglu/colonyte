@@ -140,6 +140,16 @@
 .fest.f-kin .ft small {
   color: var(--leaf);
 }
+.fest.f-bond .f {
+  fill: #ff9d8a;
+  stroke: #ffe3dc;
+}
+.fest.f-bond .g {
+  stroke: #ff9d8a;
+}
+.fest.f-bond .ft small {
+  color: #ffb9aa;
+}
 .fest.f-duty .fh {
   width: 58px;
   height: 67px;
@@ -189,7 +199,7 @@
 .festive .toasts {
   transform: translate(-50%, 196px);
 }
-/* The explanation of an enemy is longer. */
-html:not(.compact) .festive:has(.f-enemy) .toasts {
+/* The explanation of an enemy or of a stronger bond is longer. */
+html:not(.compact) .festive:has(.f-enemy, .f-bond) .toasts {
   transform: translate(-50%, 258px);
 }

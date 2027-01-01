@@ -3,52 +3,34 @@
 import { Mode } from '../../../shared/actions.ts';
 import { Cell, cellLevel, cellType, neighbors } from '../../../shared/comb.ts';
 import { Kind } from '../../../shared/constants.ts';
-import type { Body } from '../../../shared/move.ts';
-import { EntFlag, Flag, type SelfState } from '../../../shared/protocol.ts';
-import { HIVE, POND, type World } from '../../../shared/world.ts';
+import { EntFlag, Flag } from '../../../shared/protocol.ts';
+import { HIVE, POND } from '../../../shared/world.ts';
 import { type MessageKey, NO_LESSON } from '../i18n/index.ts';
-import type { Duty } from '../net/messages.ts';
-import type { Net, Remote, Sample } from '../net/net.ts';
-import { type Finder, type Food, latestSample, type SkipFlower, type Vec3 } from './guide-finder.ts';
-import { KIND_OF, QUARRY, type ThreatKind } from './threat.ts';
+import type { Remote, Sample } from '../net/net.ts';
+import { latestSample, type Vec3 } from './guide-finder.ts';
+import { JOINT_PLANS } from './joint-steps.ts';
+import {
+  atCombCentre,
+  atSite,
+  beeStep,
+  cellStep,
+  danceStep,
+  flowerStep,
+  goHome,
+  goToNest,
+  goToSite,
+  leaveHive,
+  leaveHome,
+  leaveNest,
+  nearestCell,
+  type Step,
+  type StepContext,
+  store,
+  Tone,
+  visitFlower,
+} from './step-parts.ts';
+import { KIND_OF, QUARRY } from './threat.ts';
 
-/** Colour of the marker. */
-export const Tone = { honey: 0, urgent: 1, water: 2 } as const;
-
-/** The current step of a task. */
-export interface Step {
-  messageKey: MessageKey;
-  /** Where to go. */
-  target: Vec3 | null;
-  /** Radius of the area around it, 0 for a single point. */
-  radius: number;
-  /** Id of the bee or animal. */
-  targetId?: number;
-  /** Cells that glow: type, lowest and highest level, number of the best one. */
-  wantedCells?: [number, number, number, number];
-  flower?: number;
-  cell?: number;
-  tone?: number;
-  /** Animal to look for. */
-  foe?: ThreatKind;
-}
-
-export interface StepContext {
-  duty: Duty;
-  body: Body;
-  self: SelfState;
-  /** In the hive or the nest. */
-  isInside: boolean;
-  world: World;
-  net: Net;
-  finder: Finder;
-  /** Flowers visited during this task. */
-  visited: readonly number[];
-  /** The bee knows a flower patch to dance for. */
-  hasPatch: boolean;
-}
-
-const MAX_LEVEL = 15;
 /** Cells with a larva up to this level can still be fed. */
 const MAX_LARVA_LEVEL = 11;
 /** Nectar from this level on can be turned into honey. */
@@ -65,99 +47,6 @@ export function planStep(context: StepContext): Step | null {
   if (context.self.mode === Mode.cell) return { messageKey: 'steps.emerge', target: null, radius: 0 };
   const plan = Object.hasOwn(PLANS, context.duty.k) ? PLANS[context.duty.k] : undefined;
   return plan ? plan(context) : null;
-}
-
-// ---- building blocks ----
-
-const isHornet = ({ self }: StepContext) => self.kind === Kind.hornet;
-
-const leaveHive = ({ world }: StepContext): Step => ({
-  messageKey: 'steps.leaveHive',
-  target: world.gate(-8),
-  radius: 0,
-});
-const leaveNest = ({ finder }: StepContext): Step => ({
-  messageKey: 'steps.leaveNest',
-  target: finder.nest(),
-  radius: 0,
-});
-const leaveHome = (context: StepContext) => (isHornet(context) ? leaveNest(context) : leaveHive(context));
-const goHome = (context: StepContext): Step => ({
-  messageKey: isHornet(context) ? 'steps.goToHive' : 'steps.goHome',
-  target: context.world.gate(10),
-  radius: 15,
-});
-
-/** To the place that the server has given for the task. */
-const goToSite = ({ duty }: StepContext, messageKey: MessageKey, tone: number = Tone.honey): Step => ({
-  messageKey,
-  target: duty.at ? [duty.at[0], duty.at[1], duty.at[2]] : null,
-  radius: duty.at?.[3] ?? 0,
-  tone,
-});
-
-/** A task outside the hive that takes place at its site. */
-const atSite = (messageKey: MessageKey) => (context: StepContext) =>
-  context.isInside ? leaveHive(context) : goToSite(context, messageKey);
-
-const cellStep = (
-  { finder }: StepContext,
-  messageKey: MessageKey,
-  cell: number,
-  type: number,
-  lowest = 0,
-  highest = MAX_LEVEL,
-): Step => ({
-  messageKey,
-  target: finder.cellPoint(cell),
-  radius: 0,
-  wantedCells: [type, lowest, highest, cell],
-  cell,
-});
-
-/** The nearest cell of a type with at least `lowest` levels. */
-const nearestCell = ({ finder, body }: StepContext, type: number, lowest = 0) =>
-  finder.cell(body, (cell) => (cellType(cell) === type && cellLevel(cell) >= lowest ? 1 : 0));
-
-function flowerStep(
-  context: StepContext,
-  food: Food,
-  messageKey: MessageKey = 'steps.flower',
-  skip?: SkipFlower,
-): Step {
-  const { finder, body, world } = context;
-  finder.currentFlower = finder.flower(body, food, skip);
-  const flower = world.flowers[finder.currentFlower];
-  if (!flower) return { messageKey, target: null, radius: 0, flower: undefined };
-  return {
-    messageKey,
-    target: [flower.x, flower.y + flower.radius * 0.3 + 1.2, flower.z],
-    radius: 20,
-    flower: flower.id,
-  };
-}
-
-const visitFlower = (context: StepContext, food: Food, messageKey?: MessageKey, skip?: SkipFlower) =>
-  context.isInside ? leaveHive(context) : flowerStep(context, food, messageKey, skip);
-
-const beeStep = (messageKey: MessageKey, found: { id: number; point: Vec3 } | null): Step => ({
-  messageKey,
-  target: found?.point ?? null,
-  radius: 0,
-  targetId: found?.id,
-});
-
-/** To a cell with room for nectar or pollen. Nectar may also go on top of honey. */
-function store(context: StepContext, type: number): Step {
-  const { finder, body, net } = context;
-  const cell = finder.cell(body, (candidate) => {
-    const hasRoom = cellLevel(candidate) < MAX_LEVEL;
-    if (cellType(candidate) === type && hasRoom) return 3;
-    if (type === Cell.nectar && cellType(candidate) === Cell.honey && hasRoom) return 2.5;
-    return cellType(candidate) === Cell.clean ? 1 : 0;
-  });
-  const foundType = cell < 0 ? type : cellType(net.comb[cell]!);
-  return cellStep(context, 'steps.store', cell, foundType, 0, foundType === Cell.clean ? MAX_LEVEL : MAX_LEVEL - 1);
 }
 
 /** Without royal jelly the bee has to eat pollen first. */
@@ -246,15 +135,8 @@ function giveNectar(context: StepContext): Step {
   return visitFlower(context, 'nectar');
 }
 
-/** To the middle of the comb on the bee's own side. When it is there already there is nothing to point at. */
-function atCombCentre({ body, world }: StepContext, messageKey: MessageKey, height: number, radius: number): Step {
-  const y = world.hiveY + height;
-  const isThere = Math.hypot(body.y - world.hiveY - height, body.z - HIVE.z) <= radius;
-  return { messageKey, target: isThere ? null : [body.x, y, HIVE.z], radius: 0 };
-}
-
 function dance(context: StepContext): Step {
-  if (context.hasPatch) return context.isInside ? atCombCentre(context, 'steps.dance', 4, 9) : goHome(context);
+  if (context.hasPatch) return context.isInside ? danceStep(context, 'steps.dance', 'steps.dancing') : goHome(context);
   return visitFlower(context, 'nectar', 'steps.findFlower');
 }
 
@@ -407,12 +289,6 @@ function robHoney(context: StepContext): Step {
   return isInside ? leaveNest(context) : goHome(context);
 }
 
-const goToNest = ({ finder }: StepContext): Step => ({
-  messageKey: 'steps.goToNest',
-  target: finder.nest(),
-  radius: 24,
-});
-
 /** By the name of the task. */
 const PLANS: Record<string, (context: StepContext) => Step | null> = {
   clean,
@@ -460,4 +336,5 @@ const PLANS: Record<string, (context: StepContext) => Step | null> = {
   warm: (context) => (context.isInside ? atCombCentre(context, 'steps.warm', 8, 7) : goHome(context)),
   rescue: helpFriend('steps.rescue', 9),
   defend: helpFriend('steps.defend', 0),
+  ...JOINT_PLANS,
 };

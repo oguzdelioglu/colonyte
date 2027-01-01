@@ -3,12 +3,13 @@
 import { Mode } from '../../../shared/actions.ts';
 import type { Body } from '../../../shared/move.ts';
 import { RINGS } from '../../../shared/rings.ts';
+import { toLinear } from '../bee/looks.ts';
 import { clamp, smooth, V3 } from '../engine/math.ts';
 import { BLUE, GOLD, RED } from '../world/effects.ts';
 import type { GameClient } from './game.ts';
-import { type Step, Tone } from './guide-steps.ts';
 import type { Spot } from './landing.ts';
 import { relativeSize } from './pose.ts';
+import { type Step, Tone } from './step-parts.ts';
 import type { Threat, ThreatKind } from './threat.ts';
 
 type Color = readonly [number, number, number];
@@ -98,17 +99,23 @@ export class Signs {
     fx.goalColor = [color[0], color[1], color[2], strength];
   }
 
+  /** The own ring is golden and blinks when it is due. Those of the other one in a relay have the colour of that player. */
   private drawRings() {
-    const { effects, guide, time } = this.game;
+    const { effects, guide, party, time } = this.game;
     const rotation = time * 0.25;
-    guide.rings().forEach((ring, index) => {
-      const [x, y, z, radius, dx, dy, dz] = ring as [number, number, number, number, number, number, number];
-      if (index > 0) {
-        effects.ring(x, y, z, dx, dy, dz, radius * 0.94, LATER_RING_COLOR, 0.32 / index, rotation);
-        return;
+    const mate = guide.duty?.mate === undefined ? undefined : party.mateOf(guide.duty.mate);
+    guide.rings().forEach(({ x, y, z, radius, dx, dy, dz, isOwn }, index) => {
+      const isDue = index === 0;
+      if (isDue && isOwn) {
+        effects.ring(x, y, z, dx, dy, dz, radius * (1 + 0.04 * this.blink), GOLD, 1.15 + 0.5 * this.blink, rotation);
+        effects.halo(x, y, z, radius * 0.55, GOLD, 0.28 * this.blink);
+      } else if (!isOwn && mate) {
+        effects.ring(x, y, z, dx, dy, dz, radius * 0.94, toLinear(mate.color), isDue ? 0.95 : 0.3 / index, rotation);
+      } else {
+        // whoever waits has to be there when the turn comes
+        const isNext = index === 1 && !!mate;
+        effects.ring(x, y, z, dx, dy, dz, radius * 0.94, LATER_RING_COLOR, isNext ? 0.75 : 0.32 / index, rotation);
       }
-      effects.ring(x, y, z, dx, dy, dz, radius * (1 + 0.04 * this.blink), GOLD, 1.15 + 0.5 * this.blink, rotation);
-      effects.halo(x, y, z, radius * 0.55, GOLD, 0.28 * this.blink);
     });
   }
 

@@ -8,6 +8,7 @@ import {
   MateState,
   PARTY_SIZE,
   type PartyCandidate,
+  type PartyMember,
   type PartyNews,
 } from '../../shared/party.ts';
 import type { Client } from '../client.ts';
@@ -281,6 +282,30 @@ export class Parties {
     return this.partyOf.get(account)?.members.map((member) => member.account) ?? [];
   }
 
+  /** Whether two players are in the same party. */
+  areMates(one: Entity, other: Entity): boolean {
+    const party = one !== other && one.owner && this.partyOf.get(one.owner.id);
+    return !!party && !!other.owner && this.partyOf.get(other.owner.id) === party;
+  }
+
+  /** The others in the party of a player who are here. */
+  matesHere(entity: Entity): Entity[] {
+    const party = entity.owner && this.partyOf.get(entity.owner.id);
+    return party ? this.presentOf(party).filter((mate) => mate !== entity) : [];
+  }
+
+  /** Those who are here, for every party with more than one of them. */
+  groups(): Entity[][] {
+    return [...this.parties.values()].map((party) => this.presentOf(party)).filter((here) => here.length > 1);
+  }
+
+  private presentOf({ members }: Party): Entity[] {
+    return members.flatMap(({ account }) => {
+      const entity = this.game.owned.get(account);
+      return entity?.client ? [entity] : [];
+    });
+  }
+
   /** Names of the others in the party of a player. */
   matesOf(account: string): string[] {
     const members = this.partyOf.get(account)?.members ?? [];
@@ -331,9 +356,10 @@ export class Parties {
   private tellMembers({ client, owner }: Entity) {
     if (!client || !owner) return;
     const party = this.partyOf.get(owner.id);
-    const l = (isShared(party) ? party.members : []).map(({ n, account, name }) => {
+    const l = (isShared(party) ? party.members : []).map(({ n, account, name }): PartyMember => {
       const entity = this.game.owned.get(account);
-      return { n, id: entity?.client ? entity.id : 0, name };
+      const member = { n, id: entity?.client ? entity.id : 0, name };
+      return account === owner.id ? member : { ...member, bond: this.game.bonds.infoOf(owner.id, account) };
     });
     const me = party?.members.find(({ account }) => account === owner.id)?.n ?? 0;
     const known = this.told.get(client) ?? '';

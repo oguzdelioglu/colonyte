@@ -13,6 +13,9 @@ const HUNGRY_FACTOR = 0.6;
 const CHECK_TICKS = 30;
 /** They arrive from this far away, in cm. */
 const ARRIVAL_DISTANCE = [270, 380] as const;
+/** The same for one that is after somebody in a field, and how high above the ground it comes. */
+const RAID_DISTANCE = [150, 190] as const;
+const RAID_HEIGHT = 45;
 
 export class Robbers {
   private game: Game;
@@ -59,8 +62,34 @@ export class Robbers {
 
   /** A robber appears in front of the hive, too far away to be noticed. */
   send(): Entity {
+    const { rng, world } = this.game;
+    const robber = this.create();
+    const angle = rng.range(-1.1, 1.1);
+    const distance = rng.range(...ARRIVAL_DISTANCE);
+    const { body } = robber;
+    body.x = HIVE.x + Math.sin(angle) * distance;
+    body.z = HIVE.z + 62 + Math.cos(angle) * distance;
+    body.y = Math.max(world.height(body.x, body.z) + 40, world.hiveY + rng.range(0, 40));
+    return robber;
+  }
+
+  /** A robber that goes for somebody who gathers, wherever that is. */
+  raid(prey: Entity): Entity {
+    const { rng, world } = this.game;
+    const robber = this.create();
+    const angle = rng.range(0, 6.28);
+    const distance = rng.range(...RAID_DISTANCE);
+    const { body, bot } = robber;
+    body.x = prey.body.x + Math.sin(angle) * distance;
+    body.z = prey.body.z + Math.cos(angle) * distance;
+    body.y = world.height(body.x, body.z) + RAID_HEIGHT;
+    bot!.raid(prey);
+    return robber;
+  }
+
+  private create(): Entity {
     const { game } = this;
-    const { rng, world } = game;
+    const { rng } = game;
     const robber = game.spawn(Kind.bee);
     robber.isRival = true;
     robber.hp = robber.maxHp;
@@ -68,12 +97,6 @@ export class Robbers {
     robber.energy = 95;
     robber.wear = 0.25;
     robber.bot = new Brain(game, robber, 'robber');
-    const angle = rng.range(-1.1, 1.1);
-    const distance = rng.range(...ARRIVAL_DISTANCE);
-    const { body } = robber;
-    body.x = HIVE.x + Math.sin(angle) * distance;
-    body.z = HIVE.z + 62 + Math.cos(angle) * distance;
-    body.y = Math.max(world.height(body.x, body.z) + 40, world.hiveY + rng.range(0, 40));
     return robber;
   }
 

@@ -1,6 +1,7 @@
 import { account } from './account.ts';
 import { app } from './app.ts';
 import { away } from './away.ts';
+import { bond } from './bond.ts';
 import { chat } from './chat.ts';
 import { controls, signals } from './controls.ts';
 import { couch, people } from './couch.ts';
@@ -32,6 +33,7 @@ export const en = {
   titles,
   deeds,
   party,
+  bond,
   chat,
   pause,
   couch,

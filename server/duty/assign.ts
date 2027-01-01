@@ -75,6 +75,10 @@ export function send(game: Game, entity: Entity) {
     course: duty.course,
     seen: duty.seen,
     who: duty.who,
+    mate: duty.mate,
+    by: duty.mate === undefined ? undefined : game.byId.get(duty.mate)?.name,
+    part: duty.part,
+    foe: duty.foe,
     ttl: duty.ttl === undefined ? undefined : Math.round(duty.ttl),
     risk: duty.risk,
   });

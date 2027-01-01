@@ -1,6 +1,7 @@
 // The game on the client: brings network, prediction, camera and drawing together in every frame.
 
 import { Hint, Mode } from '../../../shared/actions.ts';
+import { twinStyle } from '../../../shared/bond.ts';
 import { Button, Kind, LIFE_DAYS, MOVE } from '../../../shared/constants.ts';
 import type { Tree } from '../../../shared/lineage.ts';
 import { type Body, wishFrom } from '../../../shared/move.ts';
@@ -41,6 +42,7 @@ import { Signs } from './signs.ts';
 import { Storm } from './storm.ts';
 import { Surge } from './surge.ts';
 import { Threats } from './threat.ts';
+import { Together } from './together.ts';
 import { Trails } from './trails.ts';
 import { WayArrows } from './way-arrows.ts';
 import { turnToEntrance } from './way-out.ts';
@@ -98,6 +100,7 @@ export class GameClient {
   resolutionGovernor = new Governor();
   readonly party: Party;
   readonly friends: Friends;
+  readonly together: Together;
   readonly chat: Chat;
   readonly storm: Storm;
   readonly surge: Surge;
@@ -175,6 +178,7 @@ export class GameClient {
     this.scene = new Scene(world, q, Date.now() / 1000);
     this.party = new Party(net);
     this.friends = new Friends(net);
+    this.together = new Together(net);
     this.chat = new Chat(net);
     this.storm = new Storm(net);
     this.surge = new Surge(this);
@@ -212,12 +216,12 @@ export class GameClient {
       scene.combBytes = net.comb;
       scene.comb.dirty = true;
     };
-    net.listen('me', ({ perks, trait, picks, streak, next, kin, pts, tree, style, days }) => {
+    net.listen('me', ({ perks, trait, picks, streak, next, kin, pts, tree, style, twin, days }) => {
       this.perks = [...(perks ?? []), ...(trait ? [trait] : [])];
       this.picks = picks ?? 0;
       this.streak = streak ?? 0;
       this.nextAbility = next;
-      this.kin = { level: kin, points: pts, tree, style };
+      this.kin = { level: kin, points: pts, tree, style: twin ? twinStyle(style) : style };
       this.lifeDays = days;
     });
     net.listen('wx', (weather) => {
@@ -320,7 +324,7 @@ export class GameClient {
 
   /** Another player waits for an answer. */
   get question(): Question | null {
-    return this.party.invitation ?? this.friends.question;
+    return this.party.invitation ?? this.together.question ?? this.friends.question;
   }
 
   /** Where another bee or animal is drawn. */
@@ -519,6 +523,7 @@ export class GameClient {
     const { scene, guide } = this;
     this.party.update(dt);
     this.friends.update(dt);
+    this.together.update(dt);
     guide.update(dt, player, inside > 0.5, self);
     const stage = guide.step?.target ? `${guide.duty?.k}|${guide.step.messageKey}` : '';
     this.wayArrows.update(dt, stage, settings.arrows, this.visionOn);

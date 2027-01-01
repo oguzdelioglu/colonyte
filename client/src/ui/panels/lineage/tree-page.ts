@@ -13,8 +13,9 @@ import {
   spentPoints,
 } from '../../../../../shared/lineage.ts';
 import { exactPercent, type MessageKey, t } from '../../../i18n/index.ts';
+import type { Words } from '../../../i18n/types.ts';
 import { createElement, type IconName, icon } from '../../dom.ts';
-import { branchLooks, type Words } from '../../lineage/branches.ts';
+import { branchLooks } from '../../lineage/branches.ts';
 import { createFreeBadge } from '../../lineage/way.ts';
 import { isChild } from '../../people.ts';
 import { actionButton, carefulButton, paragraph } from '../sheet.ts';

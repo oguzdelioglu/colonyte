@@ -13,11 +13,13 @@ import { t } from '../i18n/index.ts';
 import type { Duty, MeadowEvent } from '../net/messages.ts';
 import type { Net } from '../net/net.ts';
 import { aboveBack, Finder, latestSample, resinPoint, type Vec3 } from './guide-finder.ts';
-import { planStep, type Step } from './guide-steps.ts';
+import { planStep } from './guide-steps.ts';
+import { goToMate } from './joint-steps.ts';
 import type { Mate, Party } from './party.ts';
+import type { Step, StepContext } from './step-parts.ts';
 
 export type { Duty } from '../net/messages.ts';
-export type { Step } from './guide-steps.ts';
+export type { Step } from './step-parts.ts';
 
 export type MarkKind =
   | 'goal'
@@ -53,6 +55,19 @@ export interface Mark {
   color?: string;
 }
 
+/** A ring to fly through, and the direction of the flight. */
+export interface Ring {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  dx: number;
+  dy: number;
+  dz: number;
+  /** In a relay every second ring belongs to the other one. */
+  isOwn: boolean;
+}
+
 /** How long the marks of messages stay, in seconds. */
 const DANCE_SECONDS = 260;
 const ALARM_SECONDS = 10;
@@ -76,6 +91,8 @@ const HUNGRY_ENERGY = 30;
 const FED_ENERGY = 45;
 const EXHAUSTED_ENERGY = 12;
 const VISIBLE_RINGS = 3;
+/** Whoever has come this near to a friend who calls has arrived. */
+const BESIDE_CALLER = 30;
 
 const horizontalDistance = (body: Body, x: number, z: number) => Math.hypot(x - body.x, z - body.z);
 
@@ -105,6 +122,8 @@ export class Guide {
   private visited: number[] = [];
   /** Task, lesson and count of the last message. */
   private lastProgress = '';
+  /** A friend has called: the body, and until when the way there is shown. */
+  private call: { id: number; until: number } | null = null;
 
   constructor(world: World, net: Net, party: Party) {
     this.world = world;
@@ -128,6 +147,7 @@ export class Guide {
       this.site = null;
       this.finder.currentFlower = -1;
       this.visited = [];
+      this.call = null;
     });
     net.listen('duty', (duty) => {
       const progress = `${duty.k}|${duty.step}|${duty.n}`;
@@ -183,6 +203,10 @@ export class Guide {
       const mark = this.addMark(`sig${id}`, 'signal', x, y + 3, z, '', seconds);
       mark.id = id;
       mark.icon = String(k);
+    });
+    net.listen('call', ({ id, s }) => {
+      this.call = { id, until: this.time + s };
+      this.planIn = 0;
     });
     net.listen('friend', ({ id, by }) => {
       const label = t('status.friend', { name: by });
@@ -252,6 +276,11 @@ export class Guide {
     for (const mate of party.mates) {
       if (!isMarked(mate)) continue;
       const key = mateKey(mate);
+      if (this.step?.mate === mate.id) {
+        // the mark of the goal is there already
+        marks.delete(key);
+        continue;
+      }
       const mark = marks.get(key) ?? this.addMark(key, 'mate', 0, 0, 0, mate.name, FOREVER);
       const seen = latestSample(this.net.remotes.get(mate.id));
       const { x, y, z } = seen ?? mate;
@@ -340,32 +369,53 @@ export class Guide {
   // ---- the step ----
 
   private plan(body: Body, isInside: boolean, self: SelfState): Step | null {
-    const { duty, world, net, finder, visited } = this;
+    const { duty, world, net, finder, visited, party } = this;
     finder.currentBee = this.step?.targetId;
+    if (!duty) return null;
+    const mate = duty.mate === undefined ? undefined : party.mateOf(duty.mate);
     const hasPatch = this.site !== null;
-    const step = duty && planStep({ duty, body, self, isInside, world, net, finder, visited, hasPatch });
+    const context = { duty, body, self, isInside, world, net, finder, visited, hasPatch, mate };
+    const step = this.wayToCaller(context) ?? planStep(context);
     const isExhausted = !(self.flags & Flag.canFly) && self.energy < EXHAUSTED_ENERGY && self.mode === Mode.walk;
     if (step && isExhausted && body.mode !== Mode.fly && !isInside)
       return { messageKey: 'steps.rest', target: null, radius: 0 };
     return step;
   }
 
-  /** The next rings to fly through: [x, y, z, radius, direction]. The first one is due now. */
-  rings(): number[][] {
+  /** A friend has called with the signal "come here": for a while the way leads there, unless there is something urgent. */
+  private wayToCaller(context: StepContext): Step | null {
+    const { call, duty } = this;
+    if (!call) return null;
+    const mate = this.party.mateOf(call.id);
+    const isBusy = duty?.who !== undefined || duty?.mate !== undefined;
+    const isCalling = mate && !isBusy && this.time < call.until && context.self.mode !== Mode.cell;
+    const step = isCalling ? goToMate('steps.goToMate')({ ...context, mate }) : null;
+    const { x, y, z } = context.body;
+    const range =
+      step?.mate && step.target ? Math.hypot(...step.target.map((value, i) => value - [x, y, z][i]!)) : Infinity;
+    if (step && range > BESIDE_CALLER) return step;
+    this.call = null;
+    return null;
+  }
+
+  /** The next rings to fly through. The first one is due now. */
+  rings(): Ring[] {
     const { duty, world } = this;
-    const rings: number[][] = [];
+    const rings: Ring[] = [];
     const count = duty ? RINGS[duty.k] : 0;
     if (!duty?.at || !count) return rings;
     const gate = world.gate(6);
     const current = Math.floor(duty.n + 1e-6);
+    const isWaiting = duty.part === 'wait';
     for (let i = current; i < count && rings.length < VISIBLE_RINGS; i++) {
-      const [x, y, z, radius] = i === current ? duty.at : ringAt(world, duty.k, i, duty.course);
+      const [x, y, z, radius] = ringAt(world, duty.k, i, duty.course);
       const previous = i > 0 ? ringAt(world, duty.k, i - 1, duty.course) : gate;
       const dx = x - previous[0];
       const dy = (y - previous[1]) * 0.4;
       const dz = z - previous[2];
       const length = Math.hypot(dx, dy, dz) || 1;
-      rings.push([x, y, z, radius, dx / length, dy / length, dz / length]);
+      const isOwn = duty.part === undefined || (i - current) % 2 === Number(isWaiting);
+      rings.push({ x, y, z, radius, dx: dx / length, dy: dy / length, dz: dz / length, isOwn });
     }
     return rings;
   }

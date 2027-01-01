@@ -141,8 +141,14 @@ const CROWD_AT_ONCE = 15;
 /** Experience of the player in the pictures. */
 const OWN_EXPERIENCE = 78;
 
-/** The party in the pictures. */
-const MEMBERS = ['Elif', 'Mira', 'Bombus', 'Papatya', 'Kiraz'].map((name, i) => ({ n: i + 1, id: 900 + i, name }));
+/** The party in the pictures, and the points of the bond with each member. */
+const BOND_POINTS = [0, 511, 64, 12, 1180];
+const MEMBERS = ['Elif', 'Mira', 'Bombus', 'Papatya', 'Kiraz'].map((name, i) => ({
+  n: i + 1,
+  id: 900 + i,
+  name,
+  bond: { points: BOND_POINTS[i], minutes: 412, tasks: 16, relay: 31_640, since: 1_766_620_800 },
+}));
 const CANDIDATES = [
   { id: 1, name: 'Lavender', far: 340 },
   { id: 2, name: 'Zephyr', far: 1260, busy: 1 },
@@ -534,9 +540,66 @@ const SCREENS: Record<string, Screen> = {
     close: ({ evaluate }) => evaluate('game.question?.decline()'),
   },
   mates: { part: 'game', open: ({ showParty }) => showParty(), wait: 1500 },
+  // Tasks for two: the question, the answer, the card of the task, and a stronger bond.
+  both: {
+    part: 'game',
+    open: async ({ emit, showParty }) => {
+      await showParty();
+      await emit('joint', { k: 'harvest', id: 901, by: 'Mira', s: 30 });
+    },
+    wait: 900,
+  },
+  agreed: {
+    part: 'game',
+    open: ({ evaluate }) => evaluate('game.question?.accept()'),
+    wait: 500,
+    close: ({ emit }) => emit('jointnews', { k: 'over', by: 'Mira' }),
+  },
+  relay: {
+    part: 'game',
+    open: async ({ dev, emit, evaluate, showParty, until }) => {
+      const { rings } = straightRace();
+      const [x, y, z] = rings[0]!;
+      const duty = { k: 'relay', goal: 6, job: 'forager', step: 99, course: 0, risk: 2, mate: 901, by: 'Mira' };
+      await dev({ clear: 1, set: FIT, tp: [x + 4, y + 2, z - 34] });
+      await until(`Math.abs(game.self.z-(${z - 34}))<20`);
+      await evaluate('game.input.yaw=Math.PI');
+      await showParty();
+      await emit('duty', { ...duty, n: 2, part: 'wait', at: rings[3], ttl: 31 });
+    },
+    wait: 3900,
+    close: ({ dev }) => dev({ duty: 'nectar' }),
+  },
+  bonded: {
+    part: 'game',
+    open: async ({ emit, page, until }) => {
+      // the news of the new task come first
+      await page.waitForTimeout(1500);
+      await until(`!document.querySelector('.fest')`);
+      await emit('bond', { id: 901, by: 'Mira', lv: 2 });
+    },
+    wait: 1300,
+    close: ({ page }) => page.waitForTimeout(4600),
+  },
+  bond: {
+    part: 'game',
+    open: async ({ evaluate, page, press, showParty }) => {
+      await showParty();
+      await evaluate('hud.onParty()');
+      await page.waitForTimeout(400);
+      await press('.pt-in .bond');
+    },
+    wait: 700,
+    close: async ({ page, leave }) => {
+      await leave();
+      await page.waitForTimeout(150);
+      await leave();
+    },
+  },
   party: {
     part: 'game',
-    open: async ({ evaluate, emit }) => {
+    open: async ({ evaluate, emit, showParty }) => {
+      await showParty();
       await evaluate('hud.onParty()');
       await evaluate(`window.answers=setInterval(()=>game.net.emit('people',{l:${JSON.stringify(CANDIDATES)}}),30)`);
       await emit('people', { l: CANDIDATES });
@@ -830,6 +893,7 @@ async function fillLeague(address: string) {
 /** These screens lead to each other, so whoever wants one of them gets all. */
 const CHAINS = [
   ['known', 'beside', 'worn'],
+  ['both', 'agreed'],
   ['tree', 'notebook', 'album', 'oldcard', 'dress'],
   ['padtab', 'padkeys', 'padlearn'],
   ['devices', 'written'],

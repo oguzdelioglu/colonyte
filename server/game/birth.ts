@@ -10,12 +10,12 @@ import type { Game } from '../game.ts';
 import { placeAtEntrance, placeInCell, standOnCell, stepOntoComb } from './placement.ts';
 
 /** Who fed a larva, and how often. */
-export interface NursingBond {
+export interface Nursing {
   nurse: Entity;
   feedings: number;
 }
 
-const MAX_BONDS = 600;
+const MAX_NURSINGS = 600;
 /** Cells that are compared to find a good one. */
 const CELL_SAMPLES = 160;
 /** Score of a cell that is out of the question. */
@@ -31,18 +31,18 @@ const FRIEND_FALLBACK_CELL = 2 * CELLS_PER_SIDE + 2000;
 /** Experience for the nurse whose larva became a player. */
 const NURSE_XP = 6;
 
-/** Whoever feeds a larva forms a bond with the player who is born from it. */
+/** Whoever feeds a larva is thanked by the player who is born from it. */
 export function rememberNurse(game: Game, nurse: Entity, cell: number) {
   if (nurse.bot) return;
-  const { bonds } = game;
-  const previous = bonds.get(cell);
-  bonds.set(cell, { nurse, feedings: (previous?.nurse === nurse ? previous.feedings : 0) + 1 });
-  if (bonds.size > MAX_BONDS) bonds.delete(bonds.keys().next().value!);
+  const { nursings } = game;
+  const previous = nursings.get(cell);
+  nursings.set(cell, { nurse, feedings: (previous?.nurse === nurse ? previous.feedings : 0) + 1 });
+  if (nursings.size > MAX_NURSINGS) nursings.delete(nursings.keys().next().value!);
 }
 
 /** Wakes up in a closed cell. One who comes to play with a friend is born next to this friend. */
 export function beBorn(game: Game, bee: Entity, friend: Entity | null) {
-  const { colony, bonds } = game;
+  const { colony } = game;
   const cell = chooseBirthCell(game, friend);
   colony.set(cell, Cell.brood, 0);
   const care = colony.care[cell]!;
@@ -55,9 +55,7 @@ export function beBorn(game: Game, bee: Entity, friend: Entity | null) {
     bee.xp[job] += care * 0.6;
     bee.inherited[job] = bee.xp[job];
   }
-  const bond = bonds.get(cell);
-  if (bond) thankNurse(game, bee, bond);
-  bonds.delete(cell);
+  thankNurse(game, bee, cell);
   sendNurse(game, bee, cell);
 }
 
@@ -66,12 +64,10 @@ export function beBorn(game: Game, bee: Entity, friend: Entity | null) {
  * after a death. When the weather is against it, the bee stands on the comb.
  */
 export function beBornAgain(game: Game, bee: Entity) {
-  const { colony, bonds } = game;
+  const { colony } = game;
   const cell = chooseBirthCell(game, null);
   colony.set(cell, Cell.dirty, 0);
-  const bond = bonds.get(cell);
-  if (bond) thankNurse(game, bee, bond);
-  bonds.delete(cell);
+  thankNurse(game, bee, cell);
   bee.energy = 90;
   bee.heat = 36;
   bee.jelly = 0.25;
@@ -105,13 +101,18 @@ function closenessTo({ world }: Game, friend: Entity): (cell: number) => number 
  * Prefers larvae that a player has fed, then well cared ones at the lower front of the brood nest: from there the light
  * of the entrance can be seen, and the way into the open is short.
  */
-function comfortOf({ colony, bonds, rng }: Game, cell: number): number {
+function comfortOf({ colony, nursings, rng }: Game, cell: number): number {
   if (!INNER_SIDES.includes(cellSide(cell))) return UNSUITABLE;
   const wayToFront = Math.hypot(cellColumn(cell) - FRONT_CELL.column, cellRow(cell) - FRONT_CELL.row);
-  return (bonds.has(cell) ? 6 : 0) + colony.care[cell]! * 0.2 - wayToFront * 0.2 + rng.next();
+  return (nursings.has(cell) ? 6 : 0) + colony.care[cell]! * 0.2 - wayToFront * 0.2 + rng.next();
 }
 
-function thankNurse(game: Game, bee: Entity, { nurse, feedings }: NursingBond) {
+/** Somebody has fed the larva in this cell: both hear of it. */
+function thankNurse(game: Game, bee: Entity, cell: number) {
+  const nursing = game.nursings.get(cell);
+  game.nursings.delete(cell);
+  if (!nursing) return;
+  const { nurse, feedings } = nursing;
   if (nurse.gone || !nurse.client) return;
   nurse.client.event({ t: 'bornfrom', by: bee.owner?.profile.name ?? '', n: feedings });
   game.gain(nurse, 'nurse', NURSE_XP);

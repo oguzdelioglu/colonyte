@@ -234,6 +234,11 @@
 .phone .ft small {
   display: none;
 }
+/* The title alone does not say whose bond it is. */
+.phone .fest.f-bond .ft small {
+  display: block;
+  font-size: max(var(--least), 12px);
+}
 .phone .ft h2 {
   font-size: 14px;
   font-weight: 650;

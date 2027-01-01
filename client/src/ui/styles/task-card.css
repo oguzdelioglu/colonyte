@@ -65,6 +65,25 @@
   color: var(--pollen);
   font-weight: 500;
 }
+/* A task for two: in the colour of the other one */
+.duty.duo {
+  --h: var(--mate);
+}
+html .duty.duo .les {
+  flex-wrap: wrap;
+  gap: 0 9px;
+  white-space: nowrap;
+}
+.duty .who {
+  color: var(--mate);
+  font-weight: 600;
+}
+.duty.duo .di .f {
+  fill: color-mix(in srgb, var(--mate) 20%, transparent);
+}
+.duty.duo .bar i {
+  background: var(--mate);
+}
 .duty.hot {
   --h: var(--danger);
   background: rgb(70 20 8 / 0.8);
@@ -102,6 +121,10 @@
 }
 .duty.noskip .skip {
   display: none;
+}
+/* A task that is done cannot be given up any more. */
+.duty.ok .skip {
+  visibility: hidden;
 }
 .duty h2 {
   font-size: 16px;

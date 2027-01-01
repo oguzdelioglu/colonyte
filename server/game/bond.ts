@@ -1,0 +1,152 @@
+// Two players of a party who are beside each other: their bond grows, and what it has reached works for both. See
+// shared/bond.ts.
+import { BOND_GIFTS, BOND_POINTS, type BondGift, type BondInfo, bondStep, TOGETHER } from '../../shared/bond.ts';
+import { type Bond, type Pair, pairOf } from '../bonds.ts';
+import type { Entity } from '../entity.ts';
+import type { Game } from '../game.ts';
+
+/** Whoever has done nothing for this long is not playing together with anybody, in seconds. */
+const ACTIVE_SECONDS = 90;
+/** Somebody who is called again and again is only led to the caller after this pause, in seconds. */
+const CALL_PAUSE = 30;
+
+const nowSeconds = () => Math.round(Date.now() / 1000);
+
+export class Bonds {
+  private readonly game: Game;
+  /** The bonds of those who are here. Written to the database together with the players. */
+  private readonly known = new Map<string, { pair: Pair; bond: Bond; isNew: boolean }>();
+  private readonly calledAt = new Map<string, number>();
+
+  constructor(game: Game) {
+    this.game = game;
+  }
+
+  // ---- questions of the rest of the game ----
+
+  /** What a player is told about the bond with another one. */
+  infoOf(one: string, other: string): BondInfo {
+    const { points, seconds, tasks, relay, since } = this.entry(one, other).bond;
+    return { points: Math.floor(points), minutes: Math.floor(seconds / 60), tasks, relay, since };
+  }
+
+  /** Whether the bond of two players is strong enough for a gift. Both have to be in the same party. */
+  gives(gift: BondGift, one: Entity, other: Entity): boolean {
+    if (!this.game.parties.areMates(one, other)) return false;
+    return bondStep(this.entry(one.owner!.id, other.owner!.id).bond.points) >= BOND_GIFTS[gift].step;
+  }
+
+  /** The members of the party of a player who are beside it right now. */
+  besideOf(entity: Entity): Entity[] {
+    return this.game.parties.matesHere(entity).filter((mate) => areTogether(entity, mate));
+  }
+
+  // ---- what strengthens it ----
+
+  /** Once per second: who is beside whom. */
+  step() {
+    const { owned, parties } = this.game;
+    for (const entity of owned.values()) {
+      entity.bondBeside = 0;
+      entity.bondAnywhere = 0;
+    }
+    for (const mates of parties.groups()) {
+      for (const [index, one] of mates.entries()) for (const other of mates.slice(index + 1)) this.review(one, other);
+    }
+  }
+
+  private review(one: Entity, other: Entity) {
+    const reached = bondStep(this.entry(one.owner!.id, other.owner!.id).bond.points);
+    const isBeside = areTogether(one, other);
+    for (const entity of [one, other]) {
+      entity.bondAnywhere = Math.max(entity.bondAnywhere, reached);
+      if (isBeside) entity.bondBeside = Math.max(entity.bondBeside, reached);
+    }
+    if (isBeside && this.isActive(one) && this.isActive(other)) this.strengthen(one, other, 1 / 60, { seconds: 1 });
+  }
+
+  private isActive({ client }: Entity): boolean {
+    return !!client && this.game.time - client.activeAt < ACTIVE_SECONDS;
+  }
+
+  /** The two have finished a task together. */
+  countTask(one: Entity, other: Entity) {
+    this.strengthen(one, other, BOND_POINTS.task, { tasks: 1 });
+  }
+
+  /** The time of a relay race. Returns the best one of the two before it, 0 for their first. */
+  recordRelay(one: Entity, other: Entity, ms: number): number {
+    const entry = this.entry(one.owner!.id, other.owner!.id);
+    const before = entry.bond.relay;
+    if (!before || ms < before) {
+      entry.bond.relay = ms;
+      entry.isNew = true;
+    }
+    return before;
+  }
+
+  /** One has saved the other. */
+  countRescue(rescuer: Entity, wounded: Entity) {
+    if (this.game.parties.areMates(rescuer, wounded)) this.strengthen(rescuer, wounded, BOND_POINTS.rescue);
+  }
+
+  /** Adds points to the bond of two players. Both hear about it when that reaches the next step. */
+  strengthen(one: Entity, other: Entity, points: number, { seconds = 0, tasks = 0 } = {}) {
+    const entry = this.entry(one.owner!.id, other.owner!.id);
+    const { bond } = entry;
+    const before = bondStep(bond.points);
+    bond.points += points;
+    bond.seconds += seconds;
+    bond.tasks += tasks;
+    bond.seen = nowSeconds();
+    bond.since ||= bond.seen;
+    entry.isNew = true;
+    const reached = bondStep(bond.points);
+    if (reached === before) return;
+    one.client?.event({ t: 'bond', id: other.id, by: other.name, lv: reached });
+    other.client?.event({ t: 'bond', id: one.id, by: one.name, lv: reached });
+  }
+
+  // ---- what it gives ----
+
+  /** The signal "come here": whoever has a strong bond with the caller is led to it, however far away. */
+  call(caller: Entity) {
+    const { time, parties } = this.game;
+    for (const mate of parties.matesHere(caller)) {
+      const key = `${caller.owner!.id}>${mate.owner!.id}`;
+      if (!this.gives('call', caller, mate) || time - (this.calledAt.get(key) ?? -CALL_PAUSE) < CALL_PAUSE) continue;
+      this.calledAt.set(key, time);
+      mate.client?.event({ t: 'call', id: caller.id, by: caller.name, s: BOND_GIFTS.call.seconds });
+    }
+  }
+
+  // ---- storage ----
+
+  private entry(one: string, other: string) {
+    const pair = pairOf(one, other);
+    const key = pair.join(' ');
+    let entry = this.known.get(key);
+    if (!entry) {
+      const bond = this.game.store.bonds.get(pair) ?? { points: 0, seconds: 0, tasks: 0, relay: 0, since: 0, seen: 0 };
+      entry = { pair, bond, isNew: false };
+      this.known.set(key, entry);
+    }
+    return entry;
+  }
+
+  /** Writes what has changed, and forgets the bonds of those who have left. */
+  save() {
+    const { store, owned, time } = this.game;
+    for (const [key, entry] of this.known) {
+      if (entry.isNew) store.bonds.put(entry.pair, entry.bond);
+      entry.isNew = false;
+      if (!entry.pair.some((account) => owned.has(account))) this.known.delete(key);
+    }
+    for (const [key, calledAt] of this.calledAt) if (time - calledAt > CALL_PAUSE) this.calledAt.delete(key);
+  }
+}
+
+const isPlaying = (entity: Entity) => !!entity.client && entity.alive;
+
+const areTogether = (one: Entity, other: Entity) =>
+  isPlaying(one) && isPlaying(other) && one.distanceSquaredTo(other.body) < TOGETHER * TOGETHER;

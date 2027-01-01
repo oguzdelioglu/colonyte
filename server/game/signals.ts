@@ -23,8 +23,9 @@ export function emitSignal(game: Game, entity: Entity, signal: number) {
       z: Math.round(body.z),
     });
   }
-  if (entity.isHornet) return;
   const name = SIGNALS[signal];
+  if (name === 'come') game.bonds.call(entity);
+  if (entity.isHornet) return;
   if (name === 'danger') game.combat.alarm(body.x, body.y, body.z, entity);
   if (name === 'food' || name === 'come') attractForagers(game, entity, name === 'food');
 }

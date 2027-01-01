@@ -1,6 +1,7 @@
 // The body of a bee: heat, energy, wetness, worn wings, health and age. They decide whether it can fly and how fast it is.
 
 import { Act, Mode } from '../shared/actions.ts';
+import { BOND_GIFTS } from '../shared/bond.ts';
 import { BEE_DAY_S, Button, HEAT, Kind } from '../shared/constants.ts';
 import { BOON, GIFT } from '../shared/lineage.ts';
 import { clamp } from '../shared/rng.ts';
@@ -280,6 +281,10 @@ function starvationRate(entity: Entity): number {
   return entity.hp > HUNGER_FLOOR ? 0.35 * (1 - BOON.endurance.hunger * entity.boon('endurance')) : 0;
 }
 
+/** Hornets with a strong bond look after each other. */
+const careFactor = ({ isHornet, bondBeside }: Entity) =>
+  isHornet && bondBeside >= BOND_GIFTS.care.step ? BOND_GIFTS.care.recovery : 1;
+
 /** Health gained per second by a bee that is left in peace. */
 function recoveryRate(entity: Entity): number {
   // nobody looks after a robber in a foreign hive
@@ -302,7 +307,7 @@ function updateHealth(game: Game, entity: Entity, overdue: number, dt: number): 
   if (entity.heat < DEADLY_COLD) rate -= 0.35;
   const limit = 100 - overdue * OLD_AGE_LOSS_PER_DAY;
   if (game.time - entity.lastHurt > RECOVERY_DELAY_SECONDS)
-    rate += recoveryRate(entity) * (1 + BOON.endurance.recovery * entity.boon('endurance'));
+    rate += recoveryRate(entity) * careFactor(entity) * (1 + BOON.endurance.recovery * entity.boon('endurance'));
   if (rate > 0 && entity.hp >= limit) rate = 0;
   entity.hp = Math.min(entity.hp + rate * dt, Math.max(limit, 0) + 0.01);
   if (rate < 0) {

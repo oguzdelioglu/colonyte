@@ -20,6 +20,13 @@ export const DUTY_RISK: Record<string, Risk> = {
   bite: 2,
   loot: 3,
   water: 2,
+  // tasks for two, see shared/joint.ts
+  relay: 2,
+  mouth: 2,
+  find: 2,
+  decoy: 3,
+  cluster: 2,
+  harvest: 2,
 };
 /** Energy that resting and drinking water can restore: enough to reach home or a flower, not enough to be full. */
 export const REST = 45;

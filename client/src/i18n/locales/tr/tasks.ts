@@ -230,6 +230,30 @@ export const tasks: Messages['tasks'] = {
       title: 'Nektar bul',
       text: 'Bir çiçeğe kon, {use} basılı tut.',
     },
+    relay: {
+      title: 'Bayrak yarışı',
+      text: '45 saniyede altı halka. Sırayla geçersiniz.',
+    },
+    mouth: {
+      title: 'Ağızdan ağıza',
+      text: 'Biriniz nektar getirir, öteki petekte ağzından alıp depolar.',
+    },
+    find: {
+      title: 'Dansın izinde',
+      text: 'Biriniz dans eder, öteki yolu okur. Sonra orada birlikte toplarsınız.',
+    },
+    decoy: {
+      title: 'Oyala ve vur',
+      text: 'Güçlü bir hayvan birinizin peşindeyken öteki vurur.',
+    },
+    cluster: {
+      title: 'İki kişilik salkım',
+      text: 'Yan yana 20 saniye titreyin, yuvanızı ısıtın.',
+    },
+    harvest: {
+      title: 'Nöbet ve hasat',
+      text: 'Biriniz toplar, öteki nöbet tutar. Bir yağmacı gelecek.',
+    },
   },
   events: {
     flow: {
@@ -285,6 +309,7 @@ export const steps: Messages['steps'] = {
   resin: 'Reçineye kon, {use} basılı tut',
   seal: 'Kovan ağzına kon, reçineyi {use} ile sür',
   dance: 'Peteğin ortasında {dance} ile dansa başla',
+  dancing: 'Dansı sürdür. Arkandaki arılar yolu senden öğreniyor',
   followDance: 'Dans eden arının ardından yürü',
   waitDance: 'Bekle, birazdan bir arı dansa başlar',
   warm: 'Peteğin ortasında {warm} basılı tut',
@@ -306,6 +331,34 @@ export const steps: Messages['steps'] = {
   race: 'Süre dolmadan halkalardan geç, {dash} hız verir',
   honeydew: 'Işıldayan çam gövdesine kon, {use} basılı tut',
   loot: 'Yanıp sönen ballı gözde {use} basılı tut',
+
+  goToMate: 'Git ve {name} ile buluş',
+  meetAtHome: 'Eve dön, {name} ile orada buluş',
+  relayFly: 'Sıra sende: altın halkanın içinden geç',
+  relayWait: 'Şimdi {name} uçuyor. Sıran gelince sonraki altın halkada ol',
+  relayEnd: 'Son halkadan {name} geçiyor',
+  mouthDrink: 'Kursağının yarısını doldur: yanıp sönen çiçekte {use} basılı tut',
+  waitForMate: 'Yuvada bekle, {name} yolda',
+  mouthGive: '{name} ile yüz yüze dur, {use} basılı tut',
+  mouthTake: '{name} ile yüz yüze dur, sana nektar verecek',
+  mouthStay: 'Yanında kal: {name} nektarı boşaltıyor',
+  findDance: 'Peteğin ortasında dans et: {dance}. Seni {name} izleyecek',
+  findDancing: 'Dansı sürdür. {name} ardından yürüyüp yolu öğrenecek',
+  findFollow: '{name} dans ederken hemen ardından yürü',
+  findSeek: 'Dansın anlattığı yere, ışık sütununa uç',
+  findGather: 'Burada ikiniz de toplayın: yanıp sönen çiçekte {use} basılı tut',
+  findRest: 'Senin payın tamam. {name} bitirene dek yanında kal',
+  decoyNear: '{name} ile birlikte ara: {animal}',
+  decoyLure: 'Senin peşinde! Oyala, {animal} saldırırken {dash} ile sıyrıl',
+  decoyStrike: 'Şimdi vur: {animal} {name} ile meşgul, {attack}',
+  clusterNear: 'Petekte {name} ile yan yana dur',
+  clusterWarm: '{name} ile yan yana {warm} basılı tut',
+  harvestGather: '{use} ile topla, nöbeti {name} tutuyor',
+  harvestAlone: 'Nöbetçisiz toplanan sayılmaz. {name} ile yan yana kal',
+  harvestHide: 'Yağmacı geldi! {name} ilgileniyor, sen uzak dur',
+  harvestGuard: 'Nöbet tut: {name} toplarken yanından ayrılma',
+  harvestReturn: 'Nöbetçisiz toplanan sayılmaz. {name} seni bekliyor',
+  harvestDefend: 'Yağmacıyı kov: ona bak, {attack} basılı tut',
 };
 
 export const work: Messages['work'] = {

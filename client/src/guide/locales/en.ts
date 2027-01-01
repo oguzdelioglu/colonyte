@@ -51,6 +51,7 @@ export const en = {
     tasks: 'Every task',
     abilities: 'Levels and abilities',
     lineage: 'Your lineage',
+    together: 'Playing together',
     league: 'Honey League',
     events: 'Colony events',
     creatures: 'Hunters and prey',
@@ -280,6 +281,30 @@ export const en = {
     looks: 'Some levels open a new look for your bee and your hornet. Everybody sees it, and it gives no advantage.',
     opens: 'Opens at level',
   },
+  together: {
+    intro:
+      'Two members of a party who play side by side grow a bond. It belongs to the two of you and not to your bees: it outlives every life, and it never fades, however long you stay away.',
+    alt: 'Two bees beside each other in front of a golden ring',
+    caption:
+      'A relay race: you fly through the golden ring, the other player through those in its own colour. The five small cells below the name show how strong the bond is.',
+    grow: 'Every minute within {metres} metres of each other gives 1 point, a task for two gives {task}, and a rescue {rescue}. A minute in which one of you does nothing does not count.',
+    step: 'Step',
+    points: 'Points',
+    gift: 'What it gives',
+    tasksTitle: 'Tasks for two',
+    tasks:
+      'After {time} side by side the game asks whether you would like to do something together. You can also ask by yourself: press the five cells under “Party and friends”, and the window of the bond opens. When both of you agree, each one gets a part of the same task, while your own task waits. In the end both get the whole reward.',
+    end: 'You have {time} for it. {skip} ends the task for both. It is also over when one of you dies or loses the connection for longer.',
+    who: 'For whom',
+    relay:
+      'The clock starts at the first ring. While one of you flies, the other one is already on the way to the ring after it. The bond remembers your best time.',
+    mouth:
+      'Whoever has half a crop first is the one who gives. Stand face to face on the comb, and the giver holds {use}.',
+    find: 'One of you has to know a good patch already. After {n} rounds of the dance you both fly there and harvest.',
+    decoy: 'A hit only counts while the animal is after the other one. Whoever it is after slips aside with {dash}.',
+    cluster: 'For winter, night and rain. Stand side by side on the comb, and both of you hold {warm}.',
+    harvest: 'Nothing counts while the guard is more than {distance} cm away. {n} stings drive the robber away.',
+  },
   howTo: {
     clean: 'Dark cells are dirty. Press again for each one and release in the bright part.',
     groom: 'Just walk up to the glowing bee. It waits for you.',
@@ -424,6 +449,9 @@ export const en = {
   news: {
     intro: 'The latest changes to the game, the newest first.',
     january: 'January 2027',
+    bond: 'A bond between two players, which grows while they play side by side. Each of its five steps gives them something.',
+    tasksForTwo:
+      'Six tasks for two: a relay race, nectar from mouth to mouth, a dance that leads the other one, decoy and strike, a cluster, and a guarded harvest.',
     lineage:
       'Your lineage: a level made of all your lives that never falls, and a tree that makes every new bee a little stronger.',
     notebook: 'A notebook for the first time of everything, and an album with the cards of your lives.',
@@ -488,7 +516,7 @@ export const en = {
       'A little. A full tree of inheritance makes a bee about a quarter stronger, and it takes many lives to fill it. New players are protected at first, and whoever beats a player more than {n} levels below gets no points for it. The race of the Honey League begins again every Monday, for everybody at zero.',
     friend: 'How do I play with a friend?',
     friendAnswer:
-      'Open “Party and friends” (key Y, or the pause screen). Send the link: whoever opens it is born in the cell next to yours and is in your party at once. Players who are already in the meadow are in the list and can be invited there. Up to six on the same side form a party and see each other everywhere: with name, health and distance on the screen, on the compass and on the map.',
+      'Open “Party and friends” (key Y, or the pause screen). Send the link: whoever opens it is born in the cell next to yours and is in your party at once. Players who are already in the meadow are in the list and can be invited there. Up to six on the same side form a party and see each other everywhere: with name, health and distance on the screen, on the compass and on the map. Whoever plays side by side also gets tasks for two.',
     block: 'How do I add friends, and how do I stop invitations?',
     blockAnswer:
       'In the same window, press the person with the plus beside a name. When the other player says yes, both see each other in the list of friends and get a message when the friend joins. Invitations can come from everyone, only from friends, or from nobody. A blocked player can neither invite you nor ask to be your friend, and does not learn about it.',
@@ -505,7 +533,7 @@ export const en = {
       'Follow the icon on the compass. From afar you see a beam of light, up close a blinking flower or cell. If it does not work out, ask for another task.',
     privacy: 'What do the operators of the game see?',
     privacyAnswer:
-      'Your name, your bee and where it is, your points, your notebook, the cards of your lives, friends and party, what you write in the chat, and for every visit when it began and ended, your internet address, your country, the language, the kind of device, and the page or app that led you here if your browser tells it. The first way you came is kept with your account. Chat messages are never written to a disk: the server keeps the last 200 for at most twelve hours. The visits are deleted after 30 days; a backup can hold them about a week longer. They help to find out who spoils the game for others. The visits of a child profile are stored without the address, and statistics never count them. A cookie holds a second copy of the key to your account, so that your bee is still there when the browser empties its storage; it serves nothing else. An account without points is deleted after {days} days without a visit, one with progress is kept. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address.',
+      'Your name, your bee and where it is, your points, your notebook, the cards of your lives, friends, party and the bonds with other players, what you write in the chat, and for every visit when it began and ended, your internet address, your country, the language, the kind of device, and the page or app that led you here if your browser tells it. The first way you came is kept with your account. Chat messages are never written to a disk: the server keeps the last 200 for at most twelve hours. The visits are deleted after 30 days; a backup can hold them about a week longer. They help to find out who spoils the game for others. The visits of a child profile are stored without the address, and statistics never count them. A cookie holds a second copy of the key to your account, so that your bee is still there when the browser empties its storage; it serves nothing else. An account without points is deleted after {days} days without a visit, one with progress is kept. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address.',
     browsers: 'Which browsers work?',
     browsersAnswer: 'Current versions of Chrome, Safari, Firefox and Edge with WebGL 2.',
   },

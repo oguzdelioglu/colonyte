@@ -6,7 +6,7 @@ import type { Game } from '../game.ts';
 import { send } from './assign.ts';
 import { finish, resume } from './completion.ts';
 import { PLAIN } from './lessons.ts';
-import type { Duty } from './types.ts';
+import { type Duty, isInterruption } from './types.ts';
 
 type UrgentKind = 'defend' | 'rescue';
 
@@ -53,9 +53,7 @@ export function call(game: Game, entity: Entity, kind: UrgentKind, target: Entit
 function canBeCalled(entity: Entity, duty: Duty): boolean {
   const { mode } = entity.body;
   const isStuck = mode === Mode.cell || mode === Mode.held;
-  return (
-    !!entity.client && entity.isBee && entity.isOnFeet && !isStuck && duty.who === undefined && duty.k !== 'emerge'
-  );
+  return !!entity.client && entity.isBee && entity.isOnFeet && !isStuck && !isInterruption(duty) && duty.k !== 'emerge';
 }
 
 /** Once per second: is there somebody to fight or to save nearby? */

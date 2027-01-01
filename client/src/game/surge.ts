@@ -12,9 +12,10 @@ export class Surge {
   charge = 0;
   /** Seconds that the own surge still lasts. */
   left = 0;
-  /** A drop has become ready, or one was taken. */
+  /** A drop has become ready. */
   onReady: () => void = () => {};
-  onStart: () => void = () => {};
+  /** One was taken. `seconds`: how long it works, `from`: who has shared it. */
+  onStart: (seconds: number, from?: string) => void = () => {};
   private readonly game: GameClient;
   /** Seconds that the surge of others still lasts, by their number. */
   private readonly others = new Map<number, number>();
@@ -22,13 +23,13 @@ export class Surge {
 
   constructor(game: GameClient) {
     this.game = game;
-    game.net.listen('surge', ({ n, s }) => {
+    game.net.listen('surge', ({ n, s, by }) => {
       const wasReady = this.isReady;
       const wasActive = this.left > 0;
       this.charge = n;
       this.left = s;
       if (this.isReady && !wasReady) this.onReady();
-      if (s > 0 && !wasActive) this.onStart();
+      if (s > 0 && (!wasActive || by)) this.onStart(s, by);
     });
     game.net.listen('glow', ({ id, s }) => this.others.set(id, s));
     game.net.listen('welcome', () => {

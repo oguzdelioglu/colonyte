@@ -31,6 +31,8 @@ interface Milestones {
   play_time: { side: Side; seconds: number; fps: number; quality: string; device: Device };
   /** The lineage has reached one of the levels that are counted. */
   lineage_level: { level: number };
+  /** The bond with another player has reached this step, 1 to 5. */
+  bond_step: { step: number };
   /** The window of the lineage is opened. from: what stands behind it. */
   lineage_opened: { from: 'game' | 'menu' | 'card' };
   invite_shared: Record<string, never>;

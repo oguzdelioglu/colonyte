@@ -20,6 +20,7 @@ Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
 - **Tek bir koloni için çalışırsın.** Nektar, polen, kuluçka, petek ve ısı herkesin ortak işidir. Kış dört saatte bir gelir, koloninin onu nasıl atlatacağını depodaki bal belirler.
 - **Arı gibi anlaşırsın, istersen yazarsın.** Petekte dans edersin, arkandaki arılar çiçeklerinin yönünü ve uzaklığını öğrenir. Sohbette herkes için, her taraf için ve partin için ayrı kanal, bir de çayırda olup bitenler var.
 - **Parti kurarsın.** Aynı taraftan altı oyuncuya kadar herkes birbirini her yerde görür: ekranda, pusulada ve haritada. Yakındakileri çağırır ya da arkadaşına bağlantı gönderirsin.
+- **Birlikte iş yaparsın.** Yan yana oynayan iki oyuncuya ortak görevler gelir: biri dans eder, öteki çiçekleri bulur; biri kertenkeleyi oyalar, öteki vurur. Aranızdaki bağ aylarca büyür ve arılarınızdan uzun yaşar.
 - **Ekranı paylaşırsın.** İki kişi bir bilgisayarda ya da televizyonda yan yana oynar: klavye ve oyun koluyla ya da iki oyun koluyla. Aynı tarayıcıyı bütün aile kullanabilir, küçük çocuklar için sohbetsiz bir profil vardır.
 - **Arkadaş edinirsin.** Sevdiğin oyuncuları ekler, oyuna girdiklerini görürsün. Seni partiye kimin çağırabileceğini sen seçersin, istemediğin oyuncuyu engellersin.
 - **Avlanır ve avlanırsın.** Lavantada peygamberdevesi, gölette kurbağa, gelincikli yamaçta kertenkele bekler. Doğru anda sıyrıl, sonra karşılık ver.

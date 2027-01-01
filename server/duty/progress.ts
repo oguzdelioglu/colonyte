@@ -34,6 +34,11 @@ const Trip = { outbound: 0, gathering: 1, homebound: 2, done: 3 } as const;
 export function progress(game: Game, entity: Entity, counter: string, value: number) {
   const { duty } = entity;
   if (!duty || entity.bot) return;
+  if (duty.mate !== undefined) {
+    advanceInterrupted(duty, counter, value);
+    game.joints.onDeed(entity, counter, value);
+    return;
+  }
   const isHit = counter.startsWith(HIT_PREFIX);
   const deed = isHit ? counter.slice(HIT_PREFIX.length) : counter;
   const isToughPrey = TOUGH_PREY.has(deed);
@@ -45,12 +50,15 @@ export function progress(game: Game, entity: Entity, counter: string, value: num
   else advanceWork(game, entity, duty, deed, amount);
 }
 
+/** The work that was interrupted goes on in the background. */
+function advanceInterrupted({ back: interrupted }: Duty, deed: string, amount: number) {
+  if (interrupted?.k === deed) interrupted.n = Math.min(interrupted.goal, interrupted.n + amount);
+}
+
 function advanceUrgent(game: Game, entity: Entity, duty: Duty, deed: string, amount: number) {
   const countsHere = duty.k === 'rescue' ? deed === 'rescue' : DEFENSIVE_DEEDS.includes(deed);
   if (!countsHere) {
-    // the interrupted work goes on in the background
-    const interrupted = duty.back;
-    if (interrupted?.k === deed) interrupted.n = Math.min(interrupted.goal, interrupted.n + amount);
+    advanceInterrupted(duty, deed, amount);
     return;
   }
   duty.n = Math.min(duty.goal, duty.n + (deed === 'ball' ? duty.goal : amount));

@@ -54,6 +54,7 @@ export const RINGS: Record<string, number> = {
   orient: ORIENTATION_FLIGHT.length,
   patrol: PATROL_HEIGHTS.length,
   race: RACES[0]!.length,
+  relay: RACES[0]!.length,
 };
 
 function patrolRing(entranceY: number, index: number): Ring {
@@ -66,11 +67,12 @@ function patrolRing(entranceY: number, index: number): Ring {
   ];
 }
 
-/** course: which race it is. Older tasks have none. */
+/** course: which race it is. Older tasks have none. A relay race goes through the same rings. */
 export function ringAt(world: World, flight: string, index: number, course = 0): Ring {
   const entrance = world.gate(0);
-  if (flight !== 'orient' && flight !== 'race') return patrolRing(entrance[1], index);
-  const rings = flight === 'race' ? (RACES[course] ?? RACES[0]!) : ORIENTATION_FLIGHT;
+  const isRace = flight === 'race' || flight === 'relay';
+  if (flight !== 'orient' && !isRace) return patrolRing(entrance[1], index);
+  const rings = isRace ? (RACES[course] ?? RACES[0]!) : ORIENTATION_FLIGHT;
   const [sideways, up, forward, radius] = rings[Math.min(index, rings.length - 1)]!;
   const x = entrance[0] + sideways;
   const z = entrance[2] + forward;

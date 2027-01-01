@@ -3,14 +3,15 @@ import { RINGS } from '../../../../shared/rings.ts';
 import { ZONE_KEYS } from '../../../../shared/world.ts';
 import { clamp } from '../../engine/math.ts';
 import type { Duty, Step } from '../../game/guide.ts';
+import type { Mate } from '../../game/party.ts';
 import {
-  amount,
   distance,
   jobName,
   lessonProgress,
   lowerCase,
   NO_LESSON,
   percent,
+  raceTime,
   type TitledText,
   t,
   taskText,
@@ -49,6 +50,8 @@ export interface DoneMessage {
   pts: number;
   /** Tasks done in this life. */
   total: number;
+  /** Who has done it with the player. */
+  by?: string;
 }
 
 const ANYWHERE = ZONE_KEYS.length - 1;
@@ -67,9 +70,13 @@ const OPEN_FOR_TASK = 6.5;
 const OPEN_FOR_STEP = 4.5;
 const OPEN_FOR_TOUCH = 14;
 /** Their progress is a share, not a count. */
-const TASKS_IN_PERCENT = new Set(['water', 'resin', 'dew', 'trip']);
+const TASKS_IN_PERCENT = new Set(['water', 'resin', 'dew', 'trip', 'mouth', 'find', 'cluster']);
+/** Rings against the clock. */
+const TIMED_RACES = new Set(['race', 'relay']);
 
 const isUrgent = (duty: Duty) => duty.who !== undefined;
+/** A task for two, see shared/joint.ts. */
+const isForTwo = (duty: Duty) => duty.mate !== undefined;
 const canSkip = ({ k, step }: Duty) => k !== 'emerge' && !(step >= FIRST_HORNET_LESSON && step < NO_LESSON);
 const hasNoCount = ({ goal }: Duty) => goal <= 1 || !Number.isFinite(goal);
 
@@ -90,7 +97,9 @@ function createElements(onSkip: () => void, onTouch: () => void) {
       onSkip();
     },
   });
-  skip.innerHTML = `<span class="kb">${keycap('skip')} <span>${t('play.anotherTask')}</span></span><span class="ti">${svg('skip')}</span>`;
+  const skipLabel = createElement('span');
+  skip.innerHTML = `<span class="kb">${keycap('skip')} </span><span class="ti">${svg('skip')}</span>`;
+  skip.firstElementChild!.append(skipLabel);
   const card = createElement(
     'section',
     'duty',
@@ -102,7 +111,7 @@ function createElements(onSkip: () => void, onTouch: () => void) {
     bar,
     skip,
   );
-  return { card, symbol, lesson, title, count, step, stepDistance, bar };
+  return { card, symbol, lesson, title, count, step, stepDistance, bar, skipLabel };
 }
 
 export class TaskCard {
@@ -188,7 +197,7 @@ export class TaskCard {
     ];
     context.fest.push({
       kind: 'done',
-      small: t('play.taskDone'),
+      small: message.by ? t('bond.doneWith', { name: message.by }) : t('play.taskDone'),
       title: taskText(message.k, message.step, message.zone).title,
       sub: rewards
         .filter(Boolean)
@@ -252,15 +261,30 @@ export class TaskCard {
     this.drawHeading(duty);
     this.root.classList.remove('ok');
     this.root.classList.toggle('hot', isUrgent(duty));
+    this.root.classList.toggle('duo', isForTwo(duty));
+    this.root.style.setProperty('--mate', this.mateOf(duty)?.color ?? 'var(--water)');
     this.root.classList.toggle('noskip', !canSkip(duty));
+    setText(this.elements.skipLabel, t(isForTwo(duty) ? 'bond.giveUp' : 'play.anotherTask'));
     if (announce) this.announce(duty, task);
     this.drawCount();
     this.drawStep();
   }
 
-  /** The line above the title: number of the lesson, "urgent", or danger and series of an ordinary task. */
+  /** Who does this task with the player. */
+  private mateOf({ mate }: Duty): Mate | undefined {
+    return mate === undefined ? undefined : this.context.game.party.mateOf(mate);
+  }
+
+  /** The line above the title: who shares the task, number of the lesson, "urgent", or danger and series. */
   private drawHeading(duty: Duty) {
     const { lesson: heading } = this.elements;
+    if (isForTwo(duty)) {
+      const who = rich(t('bond.with', { name: duty.by ?? '' }));
+      const best = duty.k === 'relay' ? this.bestRelayText(duty) : '';
+      setMarkup(heading, `<span class="who">${who}</span>${best}`);
+      setVisible(heading, true);
+      return;
+    }
     const lesson = lessonProgress(duty.step);
     if (lesson || isUrgent(duty)) {
       setMarkup(heading, lesson ? t('play.lesson', lesson) : t('play.urgentTask'));
@@ -278,14 +302,17 @@ export class TaskCard {
 
   private bestTimeText(): string {
     const { best } = this.context.game.ghost;
-    if (!best) return '';
-    const time = t('actions.seconds', { n: amount(best / 1000, 2) });
-    return `<span>${t('play.raceBest', { time })}</span>`;
+    return best ? `<span>${t('play.raceBest', { time: raceTime(best) })}</span>` : '';
+  }
+
+  private bestRelayText(duty: Duty): string {
+    const best = this.mateOf(duty)?.bond?.relay;
+    return best ? `<span>${t('bond.relayTime', { time: raceTime(best) })}</span>` : '';
   }
 
   private announce(duty: Duty, task: TitledText) {
     const { context } = this;
-    const key = `${duty.k}${duty.step}${duty.zone ?? ''}${duty.who ?? ''}`;
+    const key = `${duty.k}${duty.step}${duty.zone ?? ''}${duty.who ?? ''}${duty.mate ?? ''}`;
     if (this.announced === key) return;
     this.announced = key;
     flash(this.root);
@@ -317,6 +344,7 @@ export class TaskCard {
 
   private announcementHeading(duty: Duty): string {
     if (isUrgent(duty)) return t('play.urgentTask');
+    if (isForTwo(duty)) return t('bond.with', { name: duty.by ?? '' });
     const lesson = lessonProgress(duty.step);
     return lesson ? t('play.lesson', lesson) : t('play.newTask');
   }
@@ -332,7 +360,7 @@ export class TaskCard {
   }
 
   private isTimedRace(duty: Duty): boolean {
-    return duty.k === 'race' && duty.ttl !== undefined && this.secondsLeft > 0;
+    return TIMED_RACES.has(duty.k) && duty.ttl !== undefined && this.secondsLeft > 0;
   }
 
   private countText(duty: Duty): string {
@@ -359,6 +387,7 @@ export class TaskCard {
 
   private stepText(step: Step, duty: Duty): string {
     const animal = step.foe ? lowerCase(t(FOE_LOOKS[step.foe].name)) : '';
-    return t(step.messageKey, { place: zoneName(duty.zone ?? ANYWHERE), animal });
+    const name = step.name ?? duty.by ?? '';
+    return t(step.messageKey, { place: zoneName(duty.zone ?? ANYWHERE), animal, name });
   }
 }

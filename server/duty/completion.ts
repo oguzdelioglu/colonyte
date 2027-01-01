@@ -8,7 +8,7 @@ import { countDeed } from '../ranking.ts';
 import { give, nextDuty, send } from './assign.ts';
 import { lessonIndex, lessonsAfter, PLAIN } from './lessons.ts';
 import { offer } from './offers.ts';
-import { type Duty, isComplete } from './types.ts';
+import { type Duty, isComplete, isInterruption } from './types.ts';
 
 /** Duties in a row that raise the reward. */
 export const STREAK = 5;
@@ -41,9 +41,10 @@ export function finish(game: Game, entity: Entity, duty: Duty) {
     zone: duty.zone,
     risk: duty.risk,
     streak: countsForStreak ? entity.streak : 0,
+    by: duty.mate === undefined ? undefined : game.byId.get(duty.mate)?.name,
   });
   if (duty.job) game.gain(entity, duty.job, xp);
-  if (duty.who !== undefined) {
+  if (isInterruption(duty)) {
     resume(game, entity, duty);
     return;
   }
@@ -51,9 +52,9 @@ export function finish(game: Game, entity: Entity, duty: Duty) {
   offer(game, entity);
 }
 
-/** Returns to the work before an urgent duty. It may have been completed in the meantime. */
-export function resume(game: Game, entity: Entity, urgentDuty: Duty) {
-  const interrupted = urgentDuty.back ?? null;
+/** Returns to the work before an urgent duty or a task for two. It may have been completed in the meantime. */
+export function resume(game: Game, entity: Entity, interruption: Duty) {
+  const interrupted = interruption.back ?? null;
   entity.duty = interrupted;
   if (!interrupted) nextDuty(game, entity);
   else if (isComplete(interrupted)) finish(game, entity, interrupted);
@@ -66,6 +67,10 @@ export function skip(game: Game, entity: Entity) {
   if (!duty || duty.k === 'emerge' || !entity.isOnFeet) return false;
   entity.streak = 0;
   entity.offers = [];
+  if (duty.mate !== undefined) {
+    game.joints.leave(entity);
+    return true;
+  }
   if (duty.who !== undefined) {
     duty.ttl = 0;
     resume(game, entity, duty);

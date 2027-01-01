@@ -3,6 +3,7 @@
 
 import type { ChatLine, ChatRefusal } from '../../../shared/chat.ts';
 import type { FriendInfo, Inviters } from '../../../shared/friends.ts';
+import type { JointNews, JointPart, JointTask } from '../../../shared/joint.ts';
 import type { AlbumEntry, LineageView, Side, Tree } from '../../../shared/lineage.ts';
 import type { MatePlace, PartyCandidate, PartyMember, PartyNews } from '../../../shared/party.ts';
 import type { KeyHolder } from '../../../shared/people.ts';
@@ -124,6 +125,11 @@ export interface Duty {
   who?: number;
   ttl?: number;
   risk?: 1 | 2 | 3;
+  /** A task for two: id and name of the other one, what the player has to do right now, and id and kind of the enemy. */
+  mate?: number;
+  by?: string;
+  part?: JointPart;
+  foe?: [id: number, kind: number];
 }
 
 /** One of the tasks to choose from. */
@@ -154,6 +160,8 @@ export interface SelfSummary {
   tree: Tree;
   /** What the player wears, see packStyle() in shared/lineage.ts. */
   style: number;
+  /** 1: the player looks like the friend beside it, see twinStyle() in shared/bond.ts. */
+  twin: number;
   /** Length of this life in days of a bee. */
   days: number;
 }
@@ -313,6 +321,8 @@ export interface ServerMessages {
     zone?: number;
     risk?: 1 | 2 | 3;
     streak: number;
+    /** Who has done it with the player. */
+    by?: string;
   };
   calm: { k: string };
   late: object;
@@ -320,8 +330,9 @@ export interface ServerMessages {
   ghost: { ms: number; path: number[] };
   /** Difference to the best flight at a ring, in ms. */
   split: { d: number };
-  /** A race is finished: its time and the best one before, 0 when there was none. */
-  raced: { ms: number; best: number };
+  /** A race is finished: its time and the best one before, 0 when there was none. two: a relay, whose times belong to the
+   *  two who have flown it. */
+  raced: { ms: number; best: number; two?: 1 };
   /** Different flowers of this flight and the points they are worth, see shared/haul.ts; then paid, and lost. */
   haul: { n: number; pts: number };
   haulpaid: { n: number; pts: number };
@@ -329,10 +340,11 @@ export interface ServerMessages {
   /** Flower `i` nearby carries golden dew for `s` seconds; then the points for taking it. */
   gold: { i: number; s: number };
   goldgot: { pts: number };
-  /** Royal jelly. n: tasks collected, s: seconds that it still works. glow: the same for a bee nearby. */
   /** The storm front has reached the player. */
   caught: object;
-  surge: { n: number; s: number };
+  /** Royal jelly. n: tasks collected, s: seconds that it still works, by: the friend whose drop it was. glow: the same for a
+   *  bee nearby. */
+  surge: { n: number; s: number; by?: string };
   glow: { id: number; s: number };
   offer: { s: number; cur: number; l: TaskOffer[] };
   perk: { l: string[]; n: number };
@@ -399,6 +411,13 @@ export interface ServerMessages {
   invited: FromEntity & { s: number };
   mates: { l: MatePlace[] };
   partynews: { k: PartyNews; by: string };
+  /** The bond with a member has reached step `lv`. */
+  bond: FromEntity & { lv: number };
+  /** A friend has called with the signal "come here": the way there is shown for `s` seconds. */
+  call: FromEntity & { s: number };
+  /** Does the player want to do the task `k` with a member of the party? The answer is possible for `s` seconds. */
+  joint: FromEntity & { k: JointTask; s: number };
+  jointnews: { k: JointNews; by: string };
   /** Friends, open questions and blocked players, and who can invite the player. */
   friends: { who: Inviters; l: FriendInfo[] };
   /** Someone would like to be a friend; the question is shown for `s` seconds. */

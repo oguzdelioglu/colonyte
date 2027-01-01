@@ -5,6 +5,7 @@ import { Cell } from '../../shared/comb.ts';
 import { Button } from '../../shared/constants.ts';
 import { HIVE, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
+import { isPlayerNear } from '../wild/placement.ts';
 import type { Brain } from './brain.ts';
 import { workOnCells } from './cell-work.ts';
 import { countDuelists, startDuel } from './duel.ts';
@@ -23,6 +24,10 @@ const TEMPER_DISTANCE = 24;
 const TEMPER_CHANCE = 0.3;
 /** At this distance from the hive it is gone for good (cm). */
 const GONE_DISTANCE = 460;
+/** A raider looks for its prey for this long (s), attacks from this distance, and leaves unseen beyond this one (cm). */
+const RAID_SECONDS = 15;
+const RAID_ATTACK_DISTANCE = 45;
+const OUT_OF_SIGHT = 170;
 
 export function rob(brain: Brain, dt: number) {
   const { entity: robber } = brain;
@@ -41,6 +46,9 @@ export function rob(brain: Brain, dt: number) {
       break;
     case 'duel':
       fight(brain, dt);
+      break;
+    case 'raid':
+      comeCloser(brain);
       break;
     case 'escape':
       makeOff(brain);
@@ -111,6 +119,25 @@ export function attack(brain: Brain, bee: Entity) {
   if (isNew) bee.client?.event({ t: 'hunt', id: brain.entity.id, rival: 1 });
 }
 
+/** Flies to somebody who gathers, to take away what is in the crop. */
+export function startRaid(brain: Brain, prey: Entity) {
+  brain.isRaider = true;
+  brain.opponent = prey;
+  brain.state = 'raid';
+  brain.timer = RAID_SECONDS;
+}
+
+function comeCloser(brain: Brain) {
+  const { entity: robber, opponent: prey } = brain;
+  if (!prey || prey.gone || !prey.isOnFeet || brain.timer < 0) {
+    brain.state = 'escape';
+    return;
+  }
+  const { x, y, z } = prey.body;
+  if (robber.distanceSquaredTo(prey.body) < RAID_ATTACK_DISTANCE ** 2) attack(brain, prey);
+  else brain.fly(x, y + 6, z, 1, true);
+}
+
 function fight(brain: Brain, dt: number) {
   const { game, entity: robber, opponent } = brain;
   const hasOpponent = !!opponent && !opponent.gone && opponent.isOnFeet && !opponent.isUntouchable;
@@ -118,7 +145,8 @@ function fight(brain: Brain, dt: number) {
   if (isOver || opponent.distanceSquaredTo(robber.body) > 90 * 90) {
     brain.opponent = null;
     brain.peaceUntil = game.time + PEACE_SECONDS;
-    brain.state = robber.inside > 0.5 ? 'enter' : 'start';
+    if (brain.isRaider) brain.state = 'escape';
+    else brain.state = robber.inside > 0.5 ? 'enter' : 'start';
     brain.timer = ENTRY_SECONDS;
     return;
   }
@@ -144,10 +172,13 @@ function makeOff(brain: Brain) {
     brain.rise();
     return;
   }
-  const angle = Math.sin(id * 1.7);
-  const x = HIVE.x + Math.sin(angle) * 900;
-  const z = HIVE.z + Math.cos(angle) * 900;
-  brain.fly(x, game.world.height(body.x, body.z) + 110, z);
+  // out of a field it simply flies on, away from the hive
+  const angle = brain.isRaider ? Math.atan2(body.x - HIVE.x, body.z - HIVE.z) : Math.sin(id * 1.7);
+  const startX = brain.isRaider ? body.x : HIVE.x;
+  const startZ = brain.isRaider ? body.z : HIVE.z;
+  brain.fly(startX + Math.sin(angle) * 900, game.world.height(body.x, body.z) + 110, startZ + Math.cos(angle) * 900);
   if (robber.energy > 20) input.btn = Button.sprint;
-  if (Math.hypot(body.x - HIVE.x, body.z - HIVE.z) > GONE_DISTANCE) game.remove(robber);
+  const isFarFromHive = Math.hypot(body.x - HIVE.x, body.z - HIVE.z) > GONE_DISTANCE;
+  const isSeen = brain.isRaider && isPlayerNear(game, body.x, body.y, body.z, OUT_OF_SIGHT);
+  if (isFarFromHive && !isSeen) game.remove(robber);
 }

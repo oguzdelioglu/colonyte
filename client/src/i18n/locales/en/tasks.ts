@@ -229,6 +229,30 @@ export const tasks = {
       title: 'Find nectar',
       text: 'Land on a flower and hold {use}.',
     },
+    relay: {
+      title: 'Relay race',
+      text: 'Six rings in 45 seconds. You take turns.',
+    },
+    mouth: {
+      title: 'From mouth to mouth',
+      text: 'One of you brings nectar, the other one takes it on the comb and stores it.',
+    },
+    find: {
+      title: 'Found by a dance',
+      text: 'One of you dances, the other one reads the way. Then you harvest there together.',
+    },
+    decoy: {
+      title: 'Decoy and strike',
+      text: 'While a strong animal is after one of you, the other one hits it.',
+    },
+    cluster: {
+      title: 'Cluster for two',
+      text: 'Shiver side by side for 20 seconds and warm your home.',
+    },
+    harvest: {
+      title: 'Watch and harvest',
+      text: 'One of you gathers, the other one keeps watch. A robber will come.',
+    },
   },
   events: {
     flow: {
@@ -285,6 +309,7 @@ export const steps = {
   resin: 'Land on the resin and hold {use}',
   seal: 'Land at the entrance and apply the resin with {use}',
   dance: 'Start dancing with {dance} in the middle of the comb',
+  dancing: 'Keep dancing. The bees behind you are reading the way',
   followDance: 'Walk behind the dancing bee',
   waitDance: 'Wait, a bee will start dancing soon',
   warm: 'Hold {warm} in the middle of the comb',
@@ -306,6 +331,35 @@ export const steps = {
   race: 'Beat the clock through the rings, {dash} gives a burst',
   honeydew: 'Land on the glowing pine trunk and hold {use}',
   loot: 'Hold {use} at the blinking honey cell',
+
+  // with a friend, whose name is {name}
+  goToMate: 'Go to {name}',
+  meetAtHome: 'Go home and meet {name} there',
+  relayFly: 'Your turn: fly through the golden ring',
+  relayWait: '{name} is flying. Be at the next golden ring when your turn comes',
+  relayEnd: '{name} flies through the last ring',
+  mouthDrink: 'Fill half of your crop: land on the blinking flower and hold {use}',
+  waitForMate: 'Wait at home until {name} is here',
+  mouthGive: 'Stand face to face with {name} and hold {use}',
+  mouthTake: 'Stand face to face with {name}, who has nectar for you',
+  mouthStay: 'Stay with {name}, who is storing the nectar',
+  findDance: 'Dance for {name} in the middle of the comb: {dance}',
+  findDancing: 'Keep dancing. {name} walks behind you and reads the way',
+  findFollow: 'Walk close behind {name} and read the dance',
+  findSeek: 'Fly where the dance has sent you, to the beam of light',
+  findGather: 'You both harvest here: land on the blinking flower and hold {use}',
+  findRest: 'Your share is done. Stay with {name}',
+  decoyNear: 'Look for the {animal} together with {name}',
+  decoyLure: 'It is after you! Keep the {animal} busy and slip aside with {dash}',
+  decoyStrike: 'The {animal} is busy with {name}. Hit it now: {attack}',
+  clusterNear: 'Walk to {name} and stand side by side',
+  clusterWarm: 'Side by side with {name}, hold {warm}',
+  harvestGather: 'Gather with {use} while {name} keeps watch',
+  harvestAlone: 'Nothing counts without a guard. Stay near {name}',
+  harvestHide: 'A robber! Leave it to {name} and keep out of its way',
+  harvestGuard: 'Keep watch and stay near {name}',
+  harvestReturn: 'Nothing counts without a guard. Go back to {name}',
+  harvestDefend: 'Drive the robber away: look at it and hold {attack}',
 };
 
 /** What the work key does right now. Keys follow `Hint` in shared/actions.ts. */

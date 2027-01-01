@@ -399,6 +399,71 @@ async function takeLineage({ name, locale, x }: (typeof LINEAGE_WINDOWS)[number]
   saveAsWebp(name, width);
 }
 
+// ---- two players in one party ----
+
+const RELAYS = [
+  { name: 'together-tr', locale: 'tr-TR', mate: 'Deniz' },
+  { name: 'together-en', locale: 'en-US', mate: 'Robin' },
+];
+/** Points of a bond that has reached the fourth of its five steps. */
+const BOND = 560;
+/** Where the player is before the ring, and the other one beside the player, in cm. */
+const BEFORE_RING = { back: 120, up: 3 };
+const BESIDE = { ahead: 11, right: 8, up: 1.2 };
+/** What has happened before the picture would cover the rings. */
+const HIDE_NEWS = '.toast,.tip,.chat,.fest{display:none!important}';
+
+interface RingInPage {
+  x: number;
+  y: number;
+  z: number;
+  /** direction of the flight */
+  dx: number;
+  dz: number;
+}
+
+/** A relay race after its first two rings: the player is about to take the third one, with the other one beside it. */
+async function takeRelay({ name, locale, mate }: (typeof RELAYS)[number]) {
+  const [width, height] = DISPLAY_SIZE;
+  const page = await openPlayer(locale, 'Mira', '&q=high');
+  await page.setViewportSize({ width, height });
+  const first = director(page);
+  const second = director(await openPlayer(locale, mate, `&q=low&with=${await first.evaluate('session.inv')}`));
+  await page.waitForFunction('game.party.mates.length===1', undefined, { timeout: 8000 });
+  const ready = { set: HEALTHY_FORAGER, taught: 1, duty: 'free' };
+  await Promise.all([first, second].map((one) => one.teleport(150, 60, -170)));
+  await second.command(ready);
+  await first.command({ ...ready, bond: BOND });
+  await first.command({ joint: 'relay' });
+  const nextRing = async (passed: number) => {
+    const isNext = `game.guide.duty.k==='relay'&&game.guide.duty.n>=${passed}`;
+    await page.waitForFunction(isNext, undefined, { timeout: 8000 });
+    return (await first.evaluate('game.guide.rings()[0]')) as RingInPage;
+  };
+  for (const [passed, one] of [first, second].entries()) {
+    const { x, y, z } = await nextRing(passed);
+    await one.command({ tp: [x, y, z] });
+  }
+  const { x, y, z, dx, dz } = await nextRing(2);
+  const length = Math.hypot(dx, dz);
+  const [ahead, aside] = [dx / length, dz / length];
+  const place = [x - ahead * BEFORE_RING.back, y + BEFORE_RING.up, z - aside * BEFORE_RING.back] as const;
+  await first.command({ tp: place });
+  await second.command({
+    tp: [
+      place[0] + ahead * BESIDE.ahead - aside * BESIDE.right,
+      place[1] + BESIDE.up,
+      place[2] + aside * BESIDE.ahead + ahead * BESIDE.right,
+    ],
+  });
+  for (const one of [first, second]) await one.evaluate(`game.input.yaw=${Math.atan2(-dx, -dz)}`);
+  await page.addStyleTag({ content: HIDE_NEWS });
+  // until both bees hover at their places
+  await page.waitForTimeout(3500);
+  await page.screenshot({ path: `${RAW}/${name}.png` });
+  saveAsWebp(name, width);
+}
+
 const only = (process.argv[2] ?? '').split(',').filter(Boolean);
 mkdirSync(OUTPUT, { recursive: true });
 mkdirSync(RAW, { recursive: true });
@@ -409,11 +474,17 @@ const [game, browser] = await Promise.all([
 ]);
 const errorLists: string[][] = [];
 
-async function openGame(locale: string): Promise<Page> {
+async function openPlayer(locale: string, name: string, query: string): Promise<Page> {
   const page = await (await browser.newContext({ locale })).newPage();
   errorLists.push(collectErrors(page));
-  await page.goto(`${game.url}/?auto=Mira&manual&q=high`);
+  await page.goto(`${game.url}/?auto=${name}${query}`);
   await page.waitForFunction('window.ready===true&&game.joined&&game.net.self', undefined, { timeout: 40000 });
+  return page;
+}
+
+/** A page whose camera and animals the script can control. */
+async function openGame(locale: string): Promise<Page> {
+  const page = await openPlayer(locale, 'Mira', '&manual&q=high');
   await page.addStyleTag({ content: '.photo body>*:not(#c){visibility:hidden!important}' });
   await page.evaluate(installFilm);
   return page;
@@ -438,6 +509,7 @@ try {
   ]);
   for (const shared of SHARED_SCREENS) if (!only.length || only.includes(shared.name)) await takeSharedScreen(shared);
   await Promise.all(LINEAGE_WINDOWS.filter(({ name }) => !only.length || only.includes(name)).map(takeLineage));
+  await Promise.all(RELAYS.filter(({ name }) => !only.length || only.includes(name)).map(takeRelay));
 } finally {
   await browser.close();
   await game.close();

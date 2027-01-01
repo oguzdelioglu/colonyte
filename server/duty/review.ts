@@ -23,7 +23,8 @@ const FED_FROM = 85;
 
 export function review(game: Game, entity: Entity) {
   const { duty } = entity;
-  if (!duty || entity.bot) return;
+  // a task for two is looked after in joint.ts
+  if (!duty || entity.bot || duty.mate !== undefined) return;
   if (duty.who !== undefined) {
     reviewUrgent(game, entity, duty);
     return;

@@ -1,6 +1,7 @@
 // A single living being on the server: a player, a bot, the queen or a predator.
 
 import { Mode } from '../shared/actions.ts';
+import { BOND_GIFTS, bondExtra, twinStyle } from '../shared/bond.ts';
 import { DASH, DOWN_BOT_S, DOWN_S, DT, JOB_AGE, JOBS, type Job, Kind, LIFE_DAYS, ROBBER } from '../shared/constants.ts';
 import {
   BOON,
@@ -268,6 +269,11 @@ export class Entity {
   /** works faster until this time, next to somebody who carries the others along */
   cheeredUntil = -1;
 
+  // ---- company, see game/bond.ts ----
+  /** step of the strongest bond with somebody of the party who is beside it now, and with one who is anywhere here */
+  bondBeside = 0;
+  bondAnywhere = 0;
+
   // ---- duties ----
   /** duties finished in a row */
   streak = 0;
@@ -434,7 +440,8 @@ export class Entity {
   /** Time for a rescue when it lies wounded, in seconds. */
   get rescueSeconds() {
     if (!this.owner) return DOWN_BOT_S;
-    return DOWN_S + (this.hasGift('endurance', 0) ? GIFT.wounded : 0);
+    const { step, seconds } = BOND_GIFTS.care;
+    return DOWN_S + (this.hasGift('endurance', 0) ? GIFT.wounded : 0) + (this.bondAnywhere >= step ? seconds : 0);
   }
   /** The branch of the inheritance that counts in a fight. */
   private get fightingBranch() {
@@ -453,7 +460,13 @@ export class Entity {
   }
   /** Factor on the experience of every work. */
   get learning() {
-    return (this.has('wise') ? 1.15 : 1) + (this.combines('insight') ? SYNERGY.insight : 0);
+    return (
+      (this.has('wise') ? 1.15 : 1) + (this.combines('insight') ? SYNERGY.insight : 0) + bondExtra(this.bondBeside)
+    );
+  }
+  /** Beside the other one of the strongest bond both look alike. */
+  get isTwin() {
+    return this.bondBeside >= BOND_GIFTS.twins.step;
   }
 
   /** Whether a button was pressed in this step. */
@@ -561,6 +574,7 @@ export class Entity {
       pts: owner ? lineagePoints(owner.profile) : 0,
       tree: this.tree,
       style: this.style,
+      twin: this.isTwin ? 1 : 0,
       days: this.lifeDays,
     };
     const summary = JSON.stringify(message);
@@ -642,7 +656,7 @@ export class Entity {
     );
     net.hp = Math.round(clamp(this.hp / this.maxHp) * 250);
     net.kin = this.kin;
-    net.style = this.style;
+    net.style = this.isTwin ? twinStyle(this.style) : this.style;
     net.flags =
       (this.bot ? EntFlag.bot : 0) |
       (this.alarm > 0 ? EntFlag.alarm : 0) |

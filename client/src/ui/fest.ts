@@ -1,9 +1,10 @@
 // The stage for announcements: task done, new task, urgent task, first meeting with an enemy, new level of mastery or of the
-// lineage, and the next phase of a life. They are shown one after another. A new task shrinks into the task card, so the eye learns where to look.
+// lineage, a stronger bond, and the next phase of a life. They are shown one after another. A new task shrinks into the task
+// card, so the eye learns where to look.
 import { createElement, HEXAGON_PATH, hexSvg, type IconName, svg } from './dom.ts';
 import { calm } from './store.ts';
 
-export type FestKind = 'done' | 'duty' | 'urgent' | 'enemy' | 'level' | 'event' | 'kin' | 'phase';
+export type FestKind = 'done' | 'duty' | 'urgent' | 'enemy' | 'level' | 'event' | 'kin' | 'bond' | 'phase';
 export interface Announcement {
   kind: FestKind;
   /** Small line above the title. */
@@ -29,10 +30,10 @@ const FLIGHT_MS = 460;
 const FADE_MS = 360;
 const CHECK_MARK = '<path class="ck" pathLength="1" d="M15.500 31 23 38.500 37 22.500"/>';
 
+const CELEBRATIONS: ReadonlySet<FestKind> = new Set(['done', 'level', 'kin', 'bond']);
 /** Danger comes first: these are shown while everything else waits. */
 const isPressing = ({ kind }: Announcement) => kind === 'urgent' || kind === 'enemy';
-const isCelebration = ({ kind, icon }: Announcement) =>
-  kind === 'done' || kind === 'level' || kind === 'kin' || (kind === 'event' && icon === 'star');
+const isCelebration = ({ kind, icon }: Announcement) => CELEBRATIONS.has(kind) || (kind === 'event' && icon === 'star');
 
 function confettiPiece(index: number): HTMLElement {
   const angle = (index / CONFETTI_PIECES) * Math.PI * 2 + Math.random() * 0.3;

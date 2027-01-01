@@ -23,7 +23,8 @@ import { Flora } from './flora.ts';
 import { countPlayedTime } from './game/account.ts';
 import { join } from './game/arrival.ts';
 import { reviewAttendance } from './game/attendance.ts';
-import { emerge, type NursingBond, rememberNurse } from './game/birth.ts';
+import { emerge, type Nursing, rememberNurse } from './game/birth.ts';
+import { Bonds } from './game/bond.ts';
 import { die, fall, letGo, revive } from './game/casualties.ts';
 import { Chat } from './game/chat.ts';
 import { leave, save, saveAll } from './game/departure.ts';
@@ -45,6 +46,7 @@ import { describeSelf } from './game/self-state.ts';
 import { isUnderTree, temperatureAtHome } from './game/surroundings.ts';
 import type { Guard } from './guard.ts';
 import { Hazards } from './hazards.ts';
+import { Joints } from './joint.ts';
 import { Moderation } from './moderation.ts';
 import { reviewPerks } from './perks.ts';
 import { type Profile, Store } from './persist.ts';
@@ -119,7 +121,7 @@ export class Game {
   /** the being with which each account plays, also while its player is away */
   owned = new Map<string, Entity>();
   /** who fed the larva in each cell */
-  bonds = new Map<number, NursingBond>();
+  nursings = new Map<number, Nursing>();
   rng: Rng;
   tickMs = new Float32Array(TIMED_TICKS);
   /** Average duration of a tick, in ms. */
@@ -140,6 +142,8 @@ export class Game {
   robbers: Robbers;
   parties: Parties;
   friends: Friends;
+  bonds: Bonds;
+  joints: Joints;
   chat: Chat;
   /** Limits for each address. Null in simulations and unit tests. */
   guard: Guard | null;
@@ -180,6 +184,8 @@ export class Game {
     this.robbers = new Robbers(this, options.hornets ?? true);
     this.parties = new Parties(this);
     this.friends = new Friends(this);
+    this.bonds = new Bonds(this);
+    this.joints = new Joints(this);
     this.chat = new Chat(this);
     this.guard = options.guard ?? null;
     this.entityStep = new EntityStep(this);
@@ -375,7 +381,7 @@ export class Game {
     }
     if (entity.duty) progress(this, entity, counter, amount);
   }
-  bond(nurse: Entity, cell: number) {
+  rememberNurse(nurse: Entity, cell: number) {
     rememberNurse(this, nurse, cell);
   }
   /** A hornet feeds its prey to the larvae of the nest. */
@@ -416,6 +422,7 @@ export class Game {
     this.hazards.step(DT);
     this.robbers.step();
     this.wild.step(DT);
+    this.joints.tick();
     if (tick % EVERY_SECOND === EVENTS_OFFSET) this.events.step();
     if (sky.changed || tick % WEATHER_TICKS === 0) {
       sky.changed = false;
@@ -466,6 +473,8 @@ export class Game {
     this.parties.tidy();
     this.friends.step();
     this.friends.tidy();
+    this.bonds.step();
+    this.joints.step();
     this.chat.step();
     for (const client of this.clients) {
       const { entity } = client;

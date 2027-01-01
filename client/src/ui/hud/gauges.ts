@@ -123,7 +123,7 @@ export class Gauges {
     this.gauges = createGauges();
     this.cells = createElement('div', 'cells', {}, ...Object.values(this.gauges).map((gauge) => gauge.root));
     this.lifeText = createElement('span');
-    this.nextAbility = createElement('span', 'pn', { role: 'img', 'aria-label': t('lineage.nextAbility') });
+    this.nextAbility = createElement('span', 'next-perk', { role: 'img', 'aria-label': t('lineage.nextAbility') });
     this.life = createElement('div', 'life sh', {}, this.lifeText, this.lifeBar, this.perks);
     this.showPerks(this.context.game.perks);
   }

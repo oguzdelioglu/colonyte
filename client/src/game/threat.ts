@@ -93,6 +93,8 @@ export const QUARRY: Record<string, ThreatKind[]> = {
   grub: ['grub'],
   dodge: ['mantis', 'lizard', 'dragonfly'],
   defend: ['hornet'],
+  decoy: ['mantis', 'lizard', 'dragonfly'],
+  harvest: ['robber'],
 };
 
 /** Messages about an attacker, and for how many seconds it counts as being after the player. */

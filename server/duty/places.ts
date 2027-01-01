@@ -70,9 +70,10 @@ function fieldPlace({ world }: Game, zone: number): At {
   return [x, world.height(x, z) + 20, z, r * 0.62];
 }
 
-/** Brings the place of a duty up to date. Work without a fixed place keeps what it has. */
+/** Brings the place of a duty up to date. Work without a fixed place keeps what it has, and so does a task for two. */
 export function aim(game: Game, duty: Duty, entity: Entity) {
   const { world, byId } = game;
+  if (duty.mate !== undefined) return;
   switch (duty.k) {
     case 'race':
     case 'orient':

@@ -11,7 +11,7 @@ interface LookColor {
   second: string;
 }
 
-/** In the order of `LOOKS`. The emblems have no colour of their own. */
+/** In the order of `LOOKS`, then that of the twins (see `TWIN_LOOK`). The emblems have no colour of their own. */
 const COLORS: Record<LookPlace, readonly LookColor[]> = {
   crest: LOOKS.crest.map(() => ({ main: '#ffd76a', second: '#f5b335' })),
   shimmer: [
@@ -20,6 +20,7 @@ const COLORS: Record<LookPlace, readonly LookColor[]> = {
     { main: '#ff86ad', second: '#ffc0d3' },
     { main: '#9be15d', second: '#4fc7a0' },
     { main: '#ff9ce0', second: '#7fe7ff' },
+    { main: '#ffd76a', second: '#ff6f9f' },
   ],
   flower: [
     { main: '#fffaf0', second: '#f5b335' },
@@ -34,6 +35,7 @@ const COLORS: Record<LookPlace, readonly LookColor[]> = {
     { main: '#a97bff', second: '#d9c6ff' },
     { main: '#6fe6b0', second: '#d3ffe9' },
     { main: '#fff1bd', second: '#9fd4ff' },
+    { main: '#ff7a9c', second: '#ffdf8a' },
   ],
 };
 

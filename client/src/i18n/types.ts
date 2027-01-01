@@ -24,3 +24,9 @@ export type MessageKey = KeyOf<Messages>;
 
 /** Values for placeholders. Numbers are written in the format of the language. */
 export type MessageValues = Readonly<Record<string, string | number>>;
+
+/** The language of texts that both the game and its guide show: that of the player, or that of the page. */
+export interface Words {
+  t: (name: MessageKey, values?: MessageValues) => string;
+  percent: (share: number) => string;
+}

@@ -8,9 +8,9 @@ import type { Entity } from '../../server/entity.ts';
 import { Game, type GameOptions } from '../../server/game.ts';
 import { Mode } from '../../shared/actions.ts';
 import { Cell, neighbors } from '../../shared/comb.ts';
-import { AUTUMN_S, Button, DAY_S, DT, SPRING_S, SUMMER_S, WINTER_S, YEAR_S } from '../../shared/constants.ts';
+import { AUTUMN_S, Button, DAY_S, DT, Kind, SPRING_S, SUMMER_S, WINTER_S, YEAR_S } from '../../shared/constants.ts';
 import type { NetInput } from '../../shared/protocol.ts';
-import { CELLS_PER_SIDE, COMB } from '../../shared/world.ts';
+import { CELLS_PER_SIDE, COMB, type Flower, Surface } from '../../shared/world.ts';
 
 const TICKS_PER_SECOND = 30;
 /** A practised player releases the key this far into the bright zone (share of its width). */
@@ -52,6 +52,15 @@ export function createGame(setup: GameSetup = {}) {
   });
   game.sky.force = 'clear';
   return game;
+}
+
+/** Two players of one party. */
+export function joinAsPair(game: Game, kind: number = Kind.bee): [Player, Player] {
+  const ada = new Player(game).join({ name: 'Ada', kind });
+  const bora = new Player(game).join({ name: 'Bora', kind });
+  game.message(ada.client, { t: 'party', do: 'invite', id: bora.entity.id });
+  game.message(bora.client, { t: 'party', do: 'accept' });
+  return [ada, bora];
 }
 
 /** Nobody takes this player for a beginner: one life and ten hours in the game, and all lessons. */
@@ -205,6 +214,23 @@ export function workOn(
 /** Puts an entity in the air, without speed. */
 export const placeInAir = (entity: Entity, x: number, y: number, z: number) =>
   Object.assign(entity.body, { mode: Mode.fly, x, y, z, vx: 0, vy: 0, vz: 0, nx: 0, ny: 1, nz: 0, air: 1 });
+
+/** Stands an entity on a flower. */
+export const standOnFlower = ({ body }: Entity, { id, x, y, z, nx, ny, nz }: Flower) =>
+  Object.assign(body, {
+    mode: Mode.walk,
+    x: x + nx * 0.4,
+    y: y + ny * 0.4,
+    z: z + nz * 0.4,
+    nx,
+    ny,
+    nz,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    tag: Surface.flower,
+    ref: id,
+  });
 
 /** Turns the head of an entity towards another one. */
 export function faceTowards(entity: Entity, other: Entity) {

@@ -80,6 +80,7 @@ const SHAPES: Readonly<Record<string, Shape>> = {
     id: optional(whole(0, MAX_ID)),
     n: optional(whole(0, 99)),
   },
+  joint: { do: oneOf('ask', 'yes', 'no'), id: optional(whole(0, MAX_ID)) },
   friends: {
     do: oneOf('add', 'accept', 'remove', 'block', 'unblock', 'inviters'),
     id: optional(whole(0, MAX_ID)),

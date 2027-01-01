@@ -38,6 +38,7 @@ import { lineageSection } from './lineage.ts';
 import { map, ZONES_ON_MAP } from './map.ts';
 import { abilityList, eventTable, rewardTable, synergyList, taskTables } from './tasks.ts';
 import type { Text } from './text.ts';
+import { togetherSection } from './together.ts';
 
 /** `id` is part of public links: keep it when a title changes. */
 export interface Section {
@@ -248,6 +249,8 @@ function chatRules({ g, t }: Text): string {
 /** The latest changes, each with a link to its place in the guide. */
 function newsList({ g }: Text): string {
   const january = [
+    ['together', g('news.bond')],
+    ['tasks-for-two', g('news.tasksForTwo')],
     ['lineage', g('news.lineage')],
     ['notebook', g('news.notebook')],
     ['looks', g('news.looks')],
@@ -364,6 +367,7 @@ function tasksAndGrowth(text: Text): Chapter {
           paragraphs(g('surge.text', surge)),
       },
       { id: 'lineage', title: g('sections.lineage'), body: lineageSection(text) },
+      { id: 'together', title: g('sections.together'), body: togetherSection(text) },
       { id: 'league', title: g('sections.league'), body: leagueRules(text) },
       { id: 'events', title: g('sections.events'), body: paragraphs(g('events.intro')) + eventTable(text) },
     ],

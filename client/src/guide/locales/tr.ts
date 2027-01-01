@@ -52,6 +52,7 @@ export const tr: GuideMessages = {
     tasks: 'Bütün görevler',
     abilities: 'Düzey ve yetenekler',
     lineage: 'Soy',
+    together: 'Birlikte oynamak',
     league: 'Bal Ligi',
     events: 'Koloni olayları',
     creatures: 'Avcılar ve avlar',
@@ -281,6 +282,29 @@ export const tr: GuideMessages = {
     looks: 'Bazı seviyeler arına ve eşek arına yeni bir görünüm açar. Herkes görür, kimseye üstünlük sağlamaz.',
     opens: 'Açıldığı seviye',
   },
+  together: {
+    intro:
+      'Partide yan yana oynayan iki oyuncu arasında bir bağ büyür. Bağ arılarınıza değil, ikinize aittir: her ömürden sonra kalır, aylarca oynamasanız da azalmaz.',
+    alt: 'Altın bir halkanın önünde yan yana iki arı',
+    caption:
+      'Bayrak yarışı: altın halkadan sen, kendi rengindeki halkalardan öteki oyuncu geçer. Adın altındaki beş küçük hücre bağın gücünü gösterir.',
+    grow: 'Aranızda en çok {metres} metre varken geçen her dakika 1, ortak görev {task}, kurtarma {rescue} puan getirir. Birinizin hiçbir şey yapmadığı dakika sayılmaz.',
+    step: 'Basamak',
+    points: 'Puan',
+    gift: 'Ne kazandırır',
+    tasksTitle: 'Ortak görevler',
+    tasks:
+      'Yan yana geçen {time} sonunda oyun, birlikte bir iş yapmak isteyip istemediğinizi sorar. Sen de isteyebilirsin: “Parti ve arkadaşlar” içinde beş hücreye basınca bağ penceresi açılır. İkiniz de kabul edince aynı görevin birer bölümünü alırsınız, kendi görevleriniz o sırada bekler. Sonunda ödülün tamamı ikinize de verilir.',
+    end: 'Bunun için {time} süreniz var. {skip} görevi ikiniz için de bitirir. Biriniz ölürse ya da bağlantısı uzun süre koparsa görev yine sona erer.',
+    who: 'Kimler için',
+    relay:
+      'Süre ilk halkada başlar. Biriniz uçarken öteki, ondan sonraki halkaya doğru yola çıkmış olur. En iyi süreniz bağınızda saklanır.',
+    mouth: 'Kursağını ilk yarılayan verir. Petekte yüz yüze durursunuz, veren {use} basılı tutar.',
+    find: 'Birinizin iyi bir çiçek yeri bilmesi gerekir. Dansın {n} turundan sonra ikiniz de oraya uçup toplarsınız.',
+    decoy: 'Vuruş ancak hayvan ötekinin peşindeyken sayılır. Hayvanın peşine düştüğü kişi {dash} ile sıyrılır.',
+    cluster: 'Kış, gece ve yağmur için. Petekte yan yana durun, ikiniz de {warm} basılı tutun.',
+    harvest: 'Nöbetçi {distance} cm’den uzaktayken toplananlar sayılmaz. Yağmacıyı {n} iğne kovar.',
+  },
   howTo: {
     clean: 'Koyu tabanlı gözler kirlidir. Her göz için yeniden bas, parlak bölümde bırak.',
     groom: 'Işıldayan arıya yaklaşman yeter, o da seni bekler.',
@@ -424,6 +448,9 @@ export const tr: GuideMessages = {
   news: {
     intro: 'Oyundaki son değişiklikler, en yenisi üstte.',
     january: 'Ocak 2027',
+    bond: 'Yan yana oynayan iki oyuncu arasında büyüyen bir bağ. Beş basamağının her biri ikisine de bir şey kazandırıyor.',
+    tasksForTwo:
+      'İki kişilik altı görev: bayrak yarışı, ağızdan ağıza nektar, ötekine yol gösteren dans, oyala ve vur, salkım ve nöbetli hasat.',
     lineage:
       'Soy: bütün ömürlerinden oluşan, hiç düşmeyen bir seviye ve her yeni arını biraz daha güçlendiren bir ağaç.',
     notebook: 'İlk kez gördüğün ve yaptığın her şey için bir defter, ömürlerinin kartları için bir albüm.',
@@ -488,7 +515,7 @@ export const tr: GuideMessages = {
       'Biraz. Dolu bir miras ağacı arıyı yaklaşık dörtte bir güçlendirir ve dolması pek çok ömür sürer. Yeni oyuncular başta korunur, kendinden {n} seviyeden fazla düşük bir oyuncuyu yenen de puan alamaz. Bal Ligi’ndeki yarış her pazartesi herkes için sıfırdan başlar.',
     friend: 'Arkadaşımla nasıl oynarım?',
     friendAnswer:
-      '“Parti ve arkadaşlar” penceresini aç (Y tuşu ya da mola ekranı). Bağlantıyı gönder: bağlantıyla gelen, komşu hücrende doğar ve hemen partine girer. O sırada çayırda olan oyuncular listede görünür, oradan da çağırabilirsin. Aynı taraftan altı kişiye kadar parti kurulur. Üyeler birbirini her yerde görür: ekranda adı, canı ve uzaklığıyla, ayrıca pusulada ve haritada.',
+      '“Parti ve arkadaşlar” penceresini aç (Y tuşu ya da mola ekranı). Bağlantıyı gönder: bağlantıyla gelen, komşu hücrende doğar ve hemen partine girer. O sırada çayırda olan oyuncular listede görünür, oradan da çağırabilirsin. Aynı taraftan altı kişiye kadar parti kurulur. Üyeler birbirini her yerde görür: ekranda adı, canı ve uzaklığıyla, ayrıca pusulada ve haritada. Yan yana oynayanlara ortak görevler de gelir.',
     block: 'Nasıl arkadaş eklerim, davetleri nasıl durdururum?',
     blockAnswer:
       'Aynı pencerede, ismin yanındaki artılı kişi simgesine bas. Karşı taraf kabul edince ikiniz de birbirinizi arkadaş listesinde görür, arkadaşın oyuna girince haber alırsın. Seni partiye herkes, yalnız arkadaşların ya da hiç kimse çağırabilir; bunu sen seçersin. Engellediğin oyuncu seni çağıramaz, arkadaşlık da isteyemez; engellendiği ona söylenmez.',
@@ -505,7 +532,7 @@ export const tr: GuideMessages = {
       'Pusuladaki simgeyi izle. Uzaktaysa ışık sütunu, yakındaysa yanıp sönen çiçek ya da göz görürsün. Bir türlü olmuyorsa başka görev iste.',
     privacy: 'Oyunu işletenler neleri görür?',
     privacyAnswer:
-      'Adını, arını ve nerede olduğunu, puanını, defterini, ömürlerinin kartlarını, arkadaşlarını ve partini, sohbette yazdıklarını; her girişin için de ne zaman başlayıp bittiğini, internet adresini (IP), ülkeni, dilini, cihazının türünü ve tarayıcın söylüyorsa seni buraya getiren sayfayı ya da uygulamayı. İlk geliş yolun hesabınla birlikte saklanır. Sohbet mesajları diske hiç yazılmaz: sunucu son 200 mesajı en çok on iki saat tutar. Giriş kayıtları 30 gün sonra silinir; yedeklerde yaklaşık bir hafta daha kalabilir. Bu bilgiler oyunu başkaları için bozanları bulmaya yarar. Çocuk profilinin girişleri adres olmadan saklanır ve istatistiklere hiç girmez. Hesap anahtarının ikinci bir kopyası çerezde durur; tarayıcı deposunu boşaltsa da arın böylece yerinde kalır, çerez başka hiçbir işe yaramaz. Puanı olmayan bir hesap {days} gün hiç açılmazsa silinir, ilerlemesi olan hesap kalır. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresten üretilen bir kod da saklanır.',
+      'Adını, arını ve nerede olduğunu, puanını, defterini, ömürlerinin kartlarını, arkadaşlarını, partini ve başka oyuncularla bağlarını, sohbette yazdıklarını; her girişin için de ne zaman başlayıp bittiğini, internet adresini (IP), ülkeni, dilini, cihazının türünü ve tarayıcın söylüyorsa seni buraya getiren sayfayı ya da uygulamayı. İlk geliş yolun hesabınla birlikte saklanır. Sohbet mesajları diske hiç yazılmaz: sunucu son 200 mesajı en çok on iki saat tutar. Giriş kayıtları 30 gün sonra silinir; yedeklerde yaklaşık bir hafta daha kalabilir. Bu bilgiler oyunu başkaları için bozanları bulmaya yarar. Çocuk profilinin girişleri adres olmadan saklanır ve istatistiklere hiç girmez. Hesap anahtarının ikinci bir kopyası çerezde durur; tarayıcı deposunu boşaltsa da arın böylece yerinde kalır, çerez başka hiçbir işe yaramaz. Puanı olmayan bir hesap {days} gün hiç açılmazsa silinir, ilerlemesi olan hesap kalır. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresten üretilen bir kod da saklanır.',
     browsers: 'Hangi tarayıcılar çalışır?',
     browsersAnswer: 'WebGL 2 destekleyen güncel Chrome, Safari, Firefox ve Edge.',
   },

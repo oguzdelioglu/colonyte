@@ -66,7 +66,7 @@ export function feedLarva(step: WorkStep) {
     entity.jelly = Math.max(0, entity.jelly - 0.1);
     game.gain(entity, 'nurse', 1.1 * factor);
     game.count(entity, 'feed', 1);
-    game.bond(entity, target);
+    game.rememberNurse(entity, target);
     serveNextDoor(step, 'feed', (cell) => colony.feed(cell));
   }
   step.reselect();

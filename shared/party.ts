@@ -1,4 +1,5 @@
 // Rules of the party that server and page share.
+import type { BondInfo } from './bond.ts';
 
 /** Players in one party at most. */
 export const PARTY_SIZE = 6;
@@ -36,6 +37,8 @@ export interface PartyMember {
   /** The being in the world, or 0 while the player is not connected. */
   id: number;
   name: string;
+  /** What connects the member with the player; not for the player itself. */
+  bond?: BondInfo;
 }
 
 /** Place and state of a member: number, x, y, z, health in percent, MateState. */

@@ -2,6 +2,7 @@
 // Four pages run at the same time; each one goes through its own steps in order.
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
+import type { Ring } from '../../client/src/game/guide.ts';
 import { Mode } from '../../shared/actions.ts';
 import { Kind } from '../../shared/constants.ts';
 import { Flag } from '../../shared/protocol.ts';
@@ -128,8 +129,8 @@ async function workInColony(page: Page) {
     await moveTo(page, x, y + 8, z);
     await sendDev(page, { duty: 'race' });
     await waitUntil(page, `${hasTask('race')}&&game.guide.rings().length>0`);
-    const firstRing = await evaluate<number[]>(page, 'game.guide.rings()[0]');
-    await sendDev(page, { tp: firstRing.slice(0, 3) });
+    const first = await evaluate<Ring>(page, 'game.guide.rings()[0]');
+    await sendDev(page, { tp: [first.x, first.y, first.z] });
     await waitUntil(page, `document.querySelector('.duty .n').textContent.startsWith('1/6 · ')`, 5000);
   });
 

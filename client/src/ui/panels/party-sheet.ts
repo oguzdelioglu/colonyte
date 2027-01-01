@@ -1,5 +1,6 @@
 // The window of the party and the friends: open questions, members, friends, the players who can be invited, blocked
 // players, who may invite, and the link for a friend.
+import { bondStep } from '../../../../shared/bond.ts';
 import { Kind } from '../../../../shared/constants.ts';
 import { type FriendInfo, INVITERS } from '../../../../shared/friends.ts';
 import { PARTY_SIZE, type PartyCandidate, type PartyMember } from '../../../../shared/party.ts';
@@ -9,11 +10,13 @@ import { actionOf } from '../../game/keys.ts';
 import { colorOf, type Party } from '../../game/party.ts';
 import type { Session } from '../../game/session.ts';
 import { distance, type MessageKey, t } from '../../i18n/index.ts';
+import { createPips } from '../bond.ts';
 import { createElement, type IconName, icon } from '../dom.ts';
 import { focusOn } from '../focus.ts';
 import { createBadge, mateNote } from '../hud/party-panel.ts';
 import { partyNewsText } from '../party-news.ts';
 import { isChild } from '../people.ts';
+import { bondSheet } from './bond-sheet.ts';
 import { inviteSheet } from './invite-sheet.ts';
 import { choiceRow } from './setting-rows.ts';
 import { actionButton, backButton, closeSheet, heading, sheet } from './sheet.ts';
@@ -103,6 +106,14 @@ export function partySheet(session: Session, game: GameClient, onClose: () => vo
       : null;
   const createBlock = (player: PlayerRef, key: string, name: string) =>
     iconButton(`b${key}`, 'block', 'party.blockPlayer', name, () => friends.block(player));
+  /** The way to the window of the bond. It shows how strong the bond is. */
+  const createBond = ({ n, name, bond }: PartyMember) => {
+    const title = t('bond.open', { name });
+    const onclick = () => bondSheet(game, { n, kind: session.kind, onBack: reopen, onLeave: onClose });
+    const attributes = { type: 'button', 'data-key': `o${n}`, title, 'aria-label': title, style: `--k:${colorOf(n)}` };
+    const pips = createPips(bondStep(bond?.points ?? 0));
+    return createElement('button', 'px bond', { ...attributes, onclick }, icon('bond'), pips);
+  };
 
   // ---- lines ----
 
@@ -124,6 +135,7 @@ export function partySheet(session: Session, game: GameClient, onClose: () => vo
       createBadge(name, colorOf(n)),
       name,
       note,
+      isOther ? createBond(member) : null,
       isOther ? createBefriend(id, name) : null,
       isOther && party.isLeader ? iconButton(`x${n}`, 'close', 'party.remove', name, () => party.remove(n)) : null,
     );

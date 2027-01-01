@@ -14,7 +14,7 @@ import { huntAsHornet, startChase } from './hornet.ts';
 import { eatFromComb, workIndoors } from './house.ts';
 import { laneX, Pilot } from './pilot.ts';
 import { ruleAsQueen } from './queen.ts';
-import { attack, rob } from './robber.ts';
+import { attack, rob, startRaid } from './robber.ts';
 
 export type Role =
   | 'forager'
@@ -63,6 +63,8 @@ export class Brain extends Pilot {
   readonly duel = new Duel(this);
   /** Robber: game time until which it picks no fight. */
   peaceUntil = 0;
+  /** Robber: has come for somebody in a field, not for the honey in the hive. */
+  isRaider = false;
   /** Newborn player: the bot goes there and feeds them. */
   newborn: Entity | null = null;
   /** Injured player the bot is on the way to rescue. */
@@ -127,6 +129,11 @@ export class Brain extends Pilot {
   hunt(opponent: Entity, seconds: number) {
     if (this.role === 'robber') attack(this, opponent);
     else startChase(this, opponent, seconds);
+  }
+
+  /** Robber: goes for somebody who gathers far from the hive. */
+  raid(prey: Entity) {
+    startRaid(this, prey);
   }
 
   onHurt(by: Entity | null) {

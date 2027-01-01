@@ -134,6 +134,7 @@ export function revive(game: Game, wounded: Entity, rescuer: Entity) {
     wounded.savedAt = game.time;
     game.gain(rescuer, 'nurse', RESCUE_XP);
     game.count(rescuer, 'rescue', 1);
+    game.bonds.countRescue(rescuer, wounded);
   }
   wounded.client?.event({ t: 'saved', by: rescuer.name });
   rescuer.client?.event({ t: 'rescued', by: wounded.name });

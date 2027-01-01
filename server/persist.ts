@@ -11,6 +11,7 @@ import { MIN_POINTS, type Period, type Standing } from '../shared/ranking.ts';
 import type { Results } from '../shared/records.ts';
 import { Accounts } from './accounts.ts';
 import { ALBUM_SCHEMA, Album } from './album.ts';
+import { BONDS_SCHEMA, BondTable } from './bonds.ts';
 import type { RaceRecord } from './duty/race.ts';
 import type { SavedLife } from './entity.ts';
 import type { StoredFriend } from './game/friends.ts';
@@ -132,16 +133,18 @@ export class Store {
   readonly keys: Keys;
   readonly visits: Visits;
   readonly album: Album;
+  readonly bonds: BondTable;
   private db: DatabaseSync;
   constructor(file: string) {
     if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
-    this.db.exec(SCHEMA + BANS + VISITS_SCHEMA + KEYS_SCHEMA + ALBUM_SCHEMA);
+    this.db.exec(SCHEMA + BANS + VISITS_SCHEMA + KEYS_SCHEMA + ALBUM_SCHEMA + BONDS_SCHEMA);
     this.addColumns();
     this.accounts = new Accounts(this.db);
     this.keys = new Keys(this.db);
     this.visits = new Visits(this.db);
     this.album = new Album(this.db);
+    this.bonds = new BondTable(this.db);
   }
 
   /** Brings a database from the time before the later columns up to date. */
@@ -320,6 +323,7 @@ export class Store {
     this.visits.removeOld();
     this.visits.removeOrphans();
     this.album.removeOrphans();
+    this.bonds.removeOrphans();
   }
   /** Makes a consistent copy while running. The newest `keep` copies stay; other files in the directory are not touched. */
   backup(directory: string, keep = 28): string {

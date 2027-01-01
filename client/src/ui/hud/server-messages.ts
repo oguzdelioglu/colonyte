@@ -1,3 +1,4 @@
+import type { JointNews, JointTask } from '../../../../shared/joint.ts';
 import type { PartyNews } from '../../../../shared/party.ts';
 import type { Duty } from '../../game/guide.ts';
 import type { Colony } from '../../game/session.ts';
@@ -23,8 +24,8 @@ export interface ServerMessages {
   ghost: object;
   /** Difference to the best flight at a ring, in ms. */
   split: { d: number };
-  /** A race is finished. best: the best time before, or 0. */
-  raced: { ms: number; best: number };
+  /** A race is finished. best: the best time before, or 0. two: a relay, which belongs to both. */
+  raced: { ms: number; best: number; two?: Bit };
   /** Bonus of this flight. n: different flowers, pts: points. */
   haul: { n: number; pts: number };
   haulpaid: { n: number; pts: number };
@@ -121,6 +122,13 @@ export interface ServerMessages {
   partynews: { k: PartyNews; by: string };
   friendask: { key: string; by: string; s: number };
   invited: FromBee;
+  /** A task for two that could begin, and what becomes of it. */
+  joint: { k: JointTask; id: number; by: string };
+  jointnews: { k: JointNews; by: string };
+  /** The bond with a member has reached the step `lv`. */
+  bond: { id: number; by: string; lv: number };
+  /** A friend calls with the signal "come here", and the way to it is shown. s: seconds. */
+  call: { id: number; by: string; s: number };
   /** The player has played for `h` hours, and nothing but this browser opens the account. */
   keepsafe: { h: number };
 

@@ -1,17 +1,23 @@
 // The friends of the player, those who would like to be, and blocked players. The server keeps the list.
 import type { FriendInfo, Inviters, Relation } from '../../../shared/friends.ts';
+import type { JointTask } from '../../../shared/joint.ts';
 import type { Net } from '../net/net.ts';
 
-/** Another player waits for an answer. */
+/** Another player waits for an answer: come into my party, be my friend, or do we do this task together? */
 export interface Question {
-  about: 'party' | 'friend';
+  about: 'party' | 'friend' | 'task';
   by: string;
   secondsLeft: number;
   seconds: number;
   accept(): void;
   decline(): void;
-  /** The other one cannot ask again. */
-  block(): void;
+  /** The other one cannot ask again. Members of the own party are not blocked. */
+  block?(): void;
+  /** The task for two and the member who shares it. Both have to agree: whether the player has, and the other one has. */
+  task?: JointTask;
+  mate?: number;
+  isAnswered?: boolean;
+  isOtherReady?: boolean;
 }
 
 /** A player is named by its entry in the list or by its body in the world. */

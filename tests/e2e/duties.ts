@@ -2,6 +2,7 @@
 // Four pages run at the same time; each one goes through its own steps in order.
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
+import type { Ring } from '../../client/src/game/guide.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Button } from '../../shared/constants.ts';
 import { Species as FlowerSpecies } from '../../shared/world.ts';
@@ -191,10 +192,9 @@ async function followTasks(page: Page) {
     const DISTANCE_BEFORE_RING = 9;
     await sendDev(page, { duty: 'orient', set: FIT });
     await waitUntil(page, `${hasTask('orient')}&&game.guide.rings().length>0`);
-    const ring = await evaluate<number[]>(page, 'game.guide.rings()[0]');
-    const [x, y, z, , directionX, , directionZ] = ring as [number, number, number, number, number, number, number];
-    await sendDev(page, { tp: [x - directionX * DISTANCE_BEFORE_RING, y, z - directionZ * DISTANCE_BEFORE_RING] });
-    await evaluate(page, `game.input.yaw=${Math.atan2(-directionX, -directionZ)};game.input.pitch=0`);
+    const { x, y, z, dx, dz } = await evaluate<Ring>(page, 'game.guide.rings()[0]');
+    await sendDev(page, { tp: [x - dx * DISTANCE_BEFORE_RING, y, z - dz * DISTANCE_BEFORE_RING] });
+    await evaluate(page, `game.input.yaw=${Math.atan2(-dx, -dz)};game.input.pitch=0`);
     await page.waitForTimeout(150);
     await holdKey(page, 'KeyW', 'game.guide.duty.n>=1', 6000);
   });

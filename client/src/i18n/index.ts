@@ -134,6 +134,9 @@ export function distance(centimetres: number): string {
   return `${amount(centimetres / 100, centimetres < 950 ? 1 : 0)} m`;
 }
 
+/** A measured time in seconds, from milliseconds: 28.40 s. */
+export const raceTime = (ms: number, decimals = 2) => t('actions.seconds', { n: amount(ms / 1000, decimals) });
+
 export const lowerCase = (text: string) => text.toLocaleLowerCase(languageInfo().locale);
 /** A moment, for example '31 Dec, 14:05'. */
 export const dateAndTime = (date: Date) =>

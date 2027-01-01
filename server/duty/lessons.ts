@@ -2,7 +2,7 @@
 // They are not strict about the order: see progress.ts and assign.ts.
 import type { Job } from '../../shared/constants.ts';
 import type { Entity } from '../entity.ts';
-import type { Duty } from './types.ts';
+import { type Duty, isInterruption } from './types.ts';
 
 interface Lesson {
   k: string;
@@ -82,10 +82,13 @@ export function markLessonsFinished(entity: Entity) {
 
 // ---- stored duties ----
 
-/** Repairs a stored duty. An urgent one is over by now, and a lesson continues at its new place when the order has changed. */
+/**
+ * Repairs a stored duty. An urgent one is over by now, a task for two finds its players by itself, and a lesson continues
+ * at its new place when the order has changed.
+ */
 export function adopt(entity: Entity) {
   const saved = entity.duty;
-  const duty = saved && saved.who !== undefined ? (saved.back ?? null) : saved;
+  const duty = saved && isInterruption(saved) ? (saved.back ?? null) : saved;
   entity.duty = duty && relocateLesson(entity, duty);
 }
 

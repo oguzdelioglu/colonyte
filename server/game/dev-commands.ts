@@ -1,8 +1,10 @@
 // Commands for tests: teleporting and changing the state of the world. They work only with DEV=1.
 import { Mode } from '../../shared/actions.ts';
 import { Kind } from '../../shared/constants.ts';
+import { isJointTask } from '../../shared/joint.ts';
 import type { EventKind } from '../../shared/notebook.ts';
 import { clingTo } from '../combat/ball.ts';
+import { markLessonsFinished } from '../duty/lessons.ts';
 import { force, nextDuty, offer } from '../duty.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
@@ -40,8 +42,14 @@ interface DevCommand {
   zone?: number;
   at?: Offset;
   ref?: number;
+  /** the player knows the lessons of this side */
+  taught?: unknown;
   /** gives the named duty, or the next one */
   duty?: unknown;
+  /** gives a task for two to the player and the nearest member of the party */
+  joint?: unknown;
+  /** adds this many points to the bond of the two */
+  bond?: number;
   /** adds a hornet at a distance from the player, which stands still or hunts the player */
   hornet?: Offset;
   /** the same with a robber bee */
@@ -78,8 +86,13 @@ export function runDevCommand(game: Game, entity: Entity, message: ClientMessage
   if (command.gain) game.gain(entity, 'forager', command.gain);
   if (command.event) game.events.start(command.event);
   if (command.beast) addAnimal(game, entity, command);
+  if (command.taught) markLessonsFinished(entity);
   if (typeof command.duty === 'string') force(game, entity, command.duty);
   else if (command.duty) nextDuty(game, entity);
+  const mate = command.joint || command.bond ? nearestMate(game, entity) : undefined;
+  if (mate && typeof command.joint === 'string' && isJointTask(command.joint))
+    game.joints.start(command.joint, [entity, mate]);
+  if (mate && command.bond) game.bonds.strengthen(entity, mate, Number(command.bond));
   if (command.hornet) addOpponent(game.spawnBot(Kind.hornet), entity, command.hornet, command);
   if (command.clear)
     for (const other of [...game.entities]) if (other.bot && (other.isHornet || other.isRival)) game.remove(other);
@@ -117,6 +130,12 @@ function addOpponent(opponent: Entity, entity: Entity, [x, y, z]: Offset, { stil
   provoke(entity, opponent);
   opponent.bot!.hunt(entity, Number(chase));
 }
+
+const nearestMate = (game: Game, entity: Entity) =>
+  game.parties
+    .matesHere(entity)
+    .sort((a, b) => a.distanceSquaredTo(entity.body) - b.distanceSquaredTo(entity.body))
+    .at(0);
 
 function surroundHornet(game: Game, entity: Entity, count: number) {
   const [hornet] = game.entities

@@ -8,7 +8,7 @@ import { makeDuty, remember, send } from './assign.ts';
 import { DEADLY_TASKS, HORNET_TASKS, JOB_TASKS } from './catalog.ts';
 import { possible } from './conditions.ts';
 import { PLAIN } from './lessons.ts';
-import type { Duty } from './types.ts';
+import { type Duty, isInterruption } from './types.ts';
 
 /** Seconds the choices stay open. */
 export const OFFER_S = 16;
@@ -46,7 +46,7 @@ export function offer(game: Game, entity: Entity) {
 }
 
 function isReplaceable(duty: Duty): boolean {
-  return duty.step === PLAIN && duty.who === undefined && duty.k !== 'nestfood' && duty.k !== 'emerge';
+  return duty.step === PLAIN && !isInterruption(duty) && duty.k !== 'nestfood' && duty.k !== 'emerge';
 }
 
 /** Tries to find one duty for each other level of danger and fills up with any. */
@@ -91,7 +91,7 @@ export function take(game: Game, entity: Entity, index: number) {
   const chosen = entity.offers[index];
   const current = entity.duty;
   const isTooLate = game.time > entity.offerEndsAt + LATE_CHOICE_SECONDS;
-  if (!chosen || !current || isTooLate || !entity.isOnFeet || current.who !== undefined) return false;
+  if (!chosen || !current || isTooLate || !entity.isOnFeet || isInterruption(current)) return false;
   entity.offers = [];
   if (chosen === current) return true;
   if (!possible(game, entity, chosen.k)) return false;

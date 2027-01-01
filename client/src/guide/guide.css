@@ -615,10 +615,21 @@ th:last-child {
 .keys kbd {
   margin: 0 0.12em;
 }
-.looks small {
+.looks small,
+.bond small {
   display: block;
   font-weight: 400;
   color: var(--soft);
+}
+.bond tbody th {
+  padding-right: 18px;
+  white-space: nowrap;
+}
+.bond .ic {
+  display: inline-block;
+  vertical-align: -0.15em;
+  margin-right: 9px;
+  color: var(--honey);
 }
 .looks td {
   line-height: 1.75;

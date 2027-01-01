@@ -1,13 +1,7 @@
 // The branches of the tree of inheritance as the player reads of them: name, symbol, effect and gifts.
 import { BOON, type Branch, GIFT } from '../../../../shared/lineage.ts';
-import type { MessageKey, MessageValues } from '../../i18n/types.ts';
+import type { MessageKey, Words } from '../../i18n/types.ts';
 import type { IconName } from '../dom.ts';
-
-/** The language of the texts: that of the player in the game, and that of the page in the guide. */
-export interface Words {
-  t: (name: MessageKey, values?: MessageValues) => string;
-  percent: (share: number) => string;
-}
 
 interface BranchLook {
   name: MessageKey;
