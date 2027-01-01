@@ -69,7 +69,15 @@ const SHAPES: Readonly<Record<string, Shape>> = {
   chat: { ch: oneOf(...CHANNELS), m: text(400) },
   // accepts the rules of the chat. age: the first age of the group, see shared/chat-rules.ts
   rules: { age: whole(0, 18) },
+  // a message of the chat
   report: { n: whole(1, Number.MAX_SAFE_INTEGER) },
+  // the name of a player: of the one with this key, or of one on a board of the league. token: from the start page
+  badname: {
+    key: optional(text(20)),
+    board: optional(oneOf('week', 'all')),
+    name: optional(text(200)),
+    token: optional(TOKEN),
+  },
   lineage: {
     do: oneOf('open', 'spend', 'spread', 'reset', 'look'),
     token: optional(TOKEN),

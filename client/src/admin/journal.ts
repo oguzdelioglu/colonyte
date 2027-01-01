@@ -22,6 +22,8 @@ const ICONS: Record<JournalEntry['what'], IconName> = {
   unmute: 'check',
   login: 'key',
   erased: 'trash',
+  messageReported: 'flag',
+  nameReported: 'flag',
   familyFounded: 'seal',
   familyReported: 'flag',
   familyRenamed: 'seal',

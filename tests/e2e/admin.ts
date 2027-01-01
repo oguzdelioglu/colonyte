@@ -1,9 +1,11 @@
-// The admin page: sign in, watch players come, rename and dissolve a family, take a player out, ban and lift the ban, change
-// the bots, delete an account. And in the game: the names of the bots carry their mark. Silent, opens no window.
+// The admin page: sign in, watch players come, rename and dissolve a family, settle what another player has reported, take
+// a player out, ban and lift the ban, change the bots, delete an account. And in the game: the names of the bots carry their
+// mark. Silent, opens no window.
 import assert from 'node:assert/strict';
+import type { Locator } from 'playwright-core';
 import { en as adminEn } from '../../client/src/admin/locales/en.ts';
-import { HIVE } from '../../shared/world.ts';
-import { HAS_JOINED } from './lib/conditions.ts';
+import { REPORT_HOURS } from '../../shared/reports.ts';
+import { HAS_JOINED, VEIL_IS_GONE } from './lib/conditions.ts';
 import { evaluate, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, FIT, joinFromMenu, PHONE, TestGame } from './lib/test-game.ts';
@@ -12,8 +14,10 @@ import { en, messagePattern } from './lib/texts.ts';
 const PASSWORD = 'a-long-test-password';
 const WIDE = { width: 1440, height: 900 };
 const READY = 'window.ready===true';
+/** In the middle of a comb. */
+const MIDDLE_CELL = 17130;
 
-limitTime(90);
+limitTime(110);
 const report = new Report();
 const testGame = await TestGame.start({ ADMIN_PASSWORD: PASSWORD });
 const [admin, player] = await Promise.all([testGame.openPage(WIDE), testGame.openPage(DESKTOP)]);
@@ -45,9 +49,8 @@ await report.step('a visitor appears at once, and as a player with name and plac
 });
 
 await report.step('bots have names with a mark above them', async () => {
-  // in front of the hive, where the foragers come and go, with a view of the entrance
-  await sendDev(player, { set: FIT, tp: [0, 60, HIVE.z + 170] });
-  await evaluate(player, 'game.input.yaw=0');
+  // on the comb somebody is always near, while the foragers in front of the hive come and go
+  await sendDev(player, { set: FIT, cell: MIDDLE_CELL });
   await player.locator('.nm.bo .bt').first().waitFor({ state: 'attached', timeout: 20_000 });
   const marks = await evaluate<string[]>(player, `[...document.querySelectorAll('.nm .bt')].map(e=>e.textContent)`);
   assert.ok(marks.every((mark) => mark === 'bot'));
@@ -86,21 +89,72 @@ await report.step('a family appears with its member, gets another name, and is d
   await waitUntil(player, '!game.family.now');
 });
 
+await report.step('a reported message is deleted, and a reported name is taken away', async () => {
+  const bad = 'nobody wants to read this';
+  const other = await testGame.openPage(DESKTOP);
+  await other.goto(`${testGame.stage.url}/?auto=Bora&q=low`);
+  await waitUntil(other, `${READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`, 30_000);
+  const reports = admin.locator('.c-reports');
+  const waiting = (text: string) => reports.locator('.waiting > li', { hasText: text });
+  const isWritten = `game.chat.lines.some(({m})=>m===${JSON.stringify(bad)})`;
+  const settled = reports.locator('.settled > li');
+  const settle = (row: Locator, decision: string) => row.getByRole('button', { name: decision }).click();
+  await reports.getByText(adminEn.reports.empty).waitFor();
+
+  await sendDev(player, { chat: 30 });
+  await evaluate(player, `game.chat.say('all',${JSON.stringify(bad)})`);
+  await waitUntil(other, isWritten);
+  const key = await evaluate<string>(other, `game.chat.lines.find(({m})=>m).key`);
+  await other.keyboard.press('Enter');
+  await other.locator('.ch-log li', { hasText: bad }).locator('.who').click();
+  await other.getByRole('button', { name: en.chat.report }).click();
+  await other
+    .locator('.ch-log')
+    .getByText(messagePattern(en.chat.reported, { n: REPORT_HOURS }))
+    .waitFor();
+  await waiting(bad).getByText(adminEn.chat.all, { exact: true }).waitFor();
+  assert.equal(await admin.locator('.t-reports b').textContent(), '1');
+  await settle(waiting(bad), adminEn.reports.withdraw);
+  await Promise.all([player, other].map((page) => waitUntil(page, `!${isWritten}`)));
+  await settled.getByText(adminEn.reports.wasWithdrawn).waitFor({ state: 'attached' });
+
+  await evaluate(other, `session.reportName({key:${JSON.stringify(key)}})`);
+  await settle(waiting('Ada'), adminEn.reports.takeName);
+  await settle(waiting('Ada'), adminEn.reports.sure);
+  await reports.getByText(adminEn.reports.empty).waitFor();
+  await player.getByText(messagePattern(en.notices.renamed, { name: 'Bee' })).waitFor();
+  assert.deepEqual(await evaluate(player, `[session.name,document.querySelector('#name').value]`), ['Bee', 'Bee']);
+  await admin.locator('.c-accounts .person').getByText('Bee', { exact: true }).waitFor();
+  await other.close();
+});
+
+await report.step('the name that was taken away is refused, another one is not', async () => {
+  const comeBackAs = async (name: string) => {
+    await player.reload();
+    await waitUntil(player, READY, 30_000);
+    await joinFromMenu(player, name);
+  };
+  await comeBackAs('ADA');
+  await player.getByText(messagePattern(en.notices.renamed, { name: 'Bee' })).waitFor();
+  await comeBackAs('Cleo');
+  await account('Cleo').waitFor();
+});
+
 await report.step(
   'kicked: back on the start screen with the reason, and at the start screen for the panel',
   async () => {
-    await online('Ada').getByRole('button', { name: adminEn.people.kick }).click();
+    await online('Cleo').getByRole('button', { name: adminEn.people.kick }).click();
     await player.getByText(en.app.kicked).waitFor();
-    await online('Ada').getByText(adminEn.people.menu).waitFor();
+    await online('Cleo').getByText(adminEn.people.menu).waitFor();
   },
 );
 
 await report.step('the account banned: cannot come in and reads why, until the ban is lifted', async () => {
-  await account('Ada').getByRole('button', { name: adminEn.people.ban }).click();
+  await account('Cleo').getByRole('button', { name: adminEn.people.ban }).click();
   await admin.locator('dialog input[name=network]').uncheck();
   await admin.locator('dialog input[name=reason]').fill('Spoils the game');
   await admin.locator('dialog button[type=submit]').click();
-  await admin.locator('.c-bans li', { hasText: 'Ada' }).waitFor();
+  await admin.locator('.c-bans li', { hasText: 'Cleo' }).waitFor();
   await player.click('.btn.go');
   await player.getByText(messagePattern(en.app.reason, { reason: 'Spoils the game' })).waitFor();
   const lift = admin.locator('.c-bans button');
@@ -135,7 +189,7 @@ await report.step('the number of bots can be changed', async () => {
 await report.step('the page fits on a phone', async () => {
   await admin.setViewportSize(PHONE);
   assert.equal(await evaluate(admin, 'document.documentElement.scrollWidth'), PHONE.width);
-  await account('Ada').click();
+  await account('Cleo').click();
   const frame = `document.querySelector('.frame')`;
   await admin.locator('.s-visits').waitFor();
   assert.ok(await evaluate(admin, `${frame}.scrollWidth<=${frame}.clientWidth`));
@@ -155,7 +209,7 @@ await report.step('an account is deleted while its player is in the game', async
   await waitUntil(player, READY, 30_000);
   await player.click('.btn.go');
   await waitUntil(player, HAS_JOINED, 15_000);
-  await account('Ada').click();
+  await account('Cleo').click();
   const erase = admin.locator('dialog.detail .s-erase button');
   await erase.click();
   await erase.getByText(adminEn.detail.eraseSure).waitFor();
@@ -163,12 +217,15 @@ await report.step('an account is deleted while its player is in the game', async
   await player.getByText(en.account.erased).waitFor();
   assert.equal(await evaluate(player, `document.querySelector('#name').value+session.token`), '');
   await admin.locator('dialog.detail').waitFor({ state: 'hidden' });
-  await account('Ada').waitFor({ state: 'detached' });
+  await account('Cleo').waitFor({ state: 'detached' });
   await admin.locator('.journal').getByText(adminEn.journal.erased).waitFor();
   assert.equal(
-    await admin.locator('.journal').getByText('Ada', { exact: false }).count(),
+    await admin
+      .locator('.journal')
+      .getByText(/Ada|Cleo/)
+      .count(),
     0,
-    'the journal still has the name',
+    'the journal still has a name',
   );
 });
 

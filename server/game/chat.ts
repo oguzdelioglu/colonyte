@@ -1,5 +1,6 @@
 // The chat: messages to everyone, to the own side, to the party and to the family, and the news of the meadow. The last
-// lines stay in memory for players who arrive later; nothing is written to the database. Bots never write.
+// lines stay in memory for players who arrive later. Only what somebody reports is written to the database, until it is
+// settled (game/reports.ts). Bots never write.
 import type { AdminChatLine } from '../../shared/admin.ts';
 import {
   type Channel,
@@ -14,7 +15,9 @@ import type { Client } from '../client.ts';
 import type { Entity } from '../entity.ts';
 import { nobody } from '../families.ts';
 import type { Game } from '../game.ts';
+import { nameKey } from '../names.ts';
 import { cleanMessage, hasLink } from '../words.ts';
+import { forgetAddresses } from './children.ts';
 import { keyOf } from './friends.ts';
 import { leaderOfWeek, rankedBeings } from './league.ts';
 
@@ -64,6 +67,7 @@ export class Chat {
   private messages: StoredLine[] = [];
   private news: StoredLine[] = [];
   private count = 0;
+  private lastMoment = 0;
   /** By account. */
   private readonly paces = new Map<string, Pace>();
   private readonly seenAt = new Map<string, number>();
@@ -141,12 +145,18 @@ export class Chat {
   private lineAbout(entity: Entity | null) {
     return {
       n: ++this.count,
-      at: Date.now(),
+      at: this.moment(),
       name: entity?.name ?? '',
       kind: entity?.kind ?? -1,
       key: entity?.owner ? keyOf(entity) : '',
       id: entity?.id ?? 0,
     };
+  }
+
+  /** Now, but never the same moment twice: a report names a message by its author and by this. */
+  private moment(): number {
+    this.lastMoment = Math.max(Date.now(), this.lastMoment + 1);
+    return this.lastMoment;
   }
 
   // ---- rules ----
@@ -158,7 +168,7 @@ export class Chat {
     const { id, profile } = entity.owner;
     if (gateOf(entity) === 'ask') {
       profile.meta.chat = { age: groupOf(age), at: Date.now() };
-      if (isTooYoung(profile.meta.chat, client.origin.country)) this.game.store.visits.forgetAddresses(id);
+      if (isTooYoung(profile.meta.chat, client.origin.country)) forgetAddresses(this.game, id);
       this.game.save(entity);
     }
     this.tellGate(client, entity);
@@ -225,13 +235,35 @@ export class Chat {
 
   // ---- order ----
 
-  /** Takes lines back: of everyone who has them on the screen, too. */
+  /** Takes lines back, also from the pages that show them. */
   private withdraw(isGone: (stored: StoredLine) => boolean) {
     const l = [...this.messages, ...this.news].filter(isGone).map(({ line }) => line.n);
     if (!l.length) return;
     this.messages = this.messages.filter((stored) => !isGone(stored));
     this.news = this.news.filter((stored) => !isGone(stored));
     for (const client of this.game.clients) client.raw({ t: 'chatgone', l });
+  }
+
+  /** Takes a message back that was written at this moment. */
+  takeBack(account: string, at: number) {
+    this.withdraw(({ line, account: author }) => author === account && line.at === at);
+  }
+
+  /** A name was taken away from a player: the lines that carry it disappear. `key`: see keyOf(). */
+  withdrawName(account: string, key: string, name: string) {
+    const isSame = (one: string) => nameKey(one) === nameKey(name);
+    this.withdraw(({ line, account: author }) => {
+      const isAbout = author === account || (!!key && line.key === key);
+      return (isAbout && isSame(line.name)) || (line.what === 'champion' && isSame(line.note ?? ''));
+    });
+  }
+
+  /** Somebody has looked at a message that was reported, and nothing is wrong with it. */
+  clear(account: string, at: number) {
+    const stored = this.messages.find(({ line, account: author }) => author === account && line.at === at);
+    if (!stored) return;
+    stored.reporters.clear();
+    this.onLine(describe(stored));
   }
 
   /** The account of a player is deleted: with it goes what it has written, and the news about it. */
@@ -249,15 +281,18 @@ export class Chat {
     const { entity } = client;
     const stored = this.messages.find(({ line }) => line.n === number);
     if (!entity?.owner || !stored || !this.canRead(stored, entity) || stored.line.key === keyOf(entity)) return;
+    const { line, account } = stored;
+    const about = { subject: account, name: line.name, text: line.m ?? '', channel: line.ch as Channel, said: line.at };
+    if (!this.game.reports.add(client, entity.owner.id, { kind: 'message', ...about })) return;
     stored.reporters.add(entity.owner.id);
     this.onLine(describe(stored));
     const reporters = new Set(
-      this.messages.filter(({ account }) => account === stored.account).flatMap((one) => [...one.reporters]),
+      this.messages.filter((one) => one.account === account).flatMap((one) => [...one.reporters]),
     );
     if (reporters.size < REPORTS_FOR_SILENCE) return;
     // the same reports must not count again after the silence
-    for (const one of this.messages) if (one.account === stored.account) one.reporters.clear();
-    this.silence(stored.account, SILENCE_MINUTES / 60);
+    for (const one of this.messages) if (one.account === account) one.reporters.clear();
+    this.silence(account, SILENCE_MINUTES / 60);
   }
 
   /** Keeps an account from writing for so many hours; 0 lifts it. */

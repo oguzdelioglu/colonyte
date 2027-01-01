@@ -119,6 +119,7 @@ export const notices = {
   raisedYou: '{name} raised you',
   friendNear: 'Your friend {name} is next to you',
   ballKilled: 'The heat ball killed the hornet!',
+  renamed: 'Your name broke the rules, so you are called {name} now. You can choose another one on the start screen',
   spared: '{name} is protected and cannot be hunted',
   unprotected: 'You are no longer new here: from now on hornets may hunt you. Dash away when one dives at you',
   burst: 'You burst out of the heat ball! That works only once in a life',

@@ -327,6 +327,8 @@ export interface ServerMessages {
   other: object;
   /** The account of this page was deleted, here or somewhere else. */
   erased: object;
+  /** The name of the player broke the rules. This is the new one. */
+  renamed: { name: string };
   /** Nobody else fits into the meadow. */
   full: object;
   /** There is no place for another hornet. */

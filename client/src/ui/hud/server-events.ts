@@ -84,6 +84,10 @@ export function listenToServer(context: HudContext, parts: HudParts) {
     context.toasts.show(t('account.offerInGame', { n: h }), 'key', { tone: 'good', seconds: 14, key: 'keepsafe' });
     context.cue('soft');
   });
+  listen('renamed', ({ name }) => {
+    context.toasts.show(t('notices.renamed', { name }), 'flag', { tone: 'bad', seconds: 14, key: 'renamed' });
+    context.cue('warn');
+  });
 }
 
 function listenToTasks(listen: Listen, context: HudContext, { choice, taskCard, workPrompt }: HudParts) {

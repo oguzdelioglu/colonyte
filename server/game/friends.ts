@@ -276,6 +276,8 @@ export class Friends {
     const entity = this.present.get(key);
     return entity?.client && !entity.gone ? entity : undefined;
   }
+  /** The account behind a key, also of somebody who is away, or ''. */
+  accountOf = (key: string) => this.find(key)?.owner?.id ?? this.game.store.accounts.withKey(key);
 
   private entry = (entity: Entity, key: string) => listOf(entity).find((entry) => entry.key === key);
   private relation = (entity: Entity, key: string) => this.entry(entity, key)?.is;

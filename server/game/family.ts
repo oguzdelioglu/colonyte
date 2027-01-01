@@ -49,7 +49,7 @@ import type { Entity } from '../entity.ts';
 import { type Family, type Member, nobody, type RankedRow } from '../families.ts';
 import type { Game } from '../game.ts';
 import { levelOf, lineageOf } from '../lineage.ts';
-import { cleanName } from '../names.ts';
+import { cleanName, nameKey } from '../names.ts';
 import type { Profile } from '../persist.ts';
 import { currentWeek } from '../ranking.ts';
 import { hasLink } from '../words.ts';
@@ -408,6 +408,7 @@ export class Families {
       weekPoints: 0,
       goal: null,
       reporters: [],
+      taken: [],
     });
     const home = this.keep(family);
     this.add(home, head);
@@ -454,7 +455,7 @@ export class Families {
   private change(client: Client, entity: Entity, home: Home, message: ClientMessage) {
     const { family } = home;
     const name = message.name === undefined ? family.name : cleanFamilyName(message.name);
-    if (!name) {
+    if (!name || family.taken.includes(nameKey(name))) {
       this.tell(client, 'badName');
       return;
     }
@@ -602,6 +603,7 @@ export class Families {
     if (family.members.length) return;
     this.homes.delete(family.id);
     families.delete(family.id);
+    this.game.reports.settleFamilyNames(family.id, 'gone');
   }
 
   /** The account of a player is deleted. Those who are here hear that it has left. */
@@ -944,14 +946,14 @@ export class Families {
 
   /** Somebody finds the name of another family bad. On the start page the ranking shows it as well. */
   private report(client: Client, account: string, id: number) {
-    const { store, journal } = this.game;
+    const { store, reports } = this.game;
     const family = this.get(id);
     if (!family || family.members.some((member) => member.account === account)) return;
-    if (!family.reporters.includes(account)) {
+    const about = { subject: String(id), name: family.name, text: '', channel: '', said: 0 } as const;
+    if (reports.add(client, account, { kind: 'family', ...about }) && !family.reporters.includes(account)) {
       family.reporters.push(account);
       store.families.put(family);
       this.board = null;
-      journal.add('familyReported', client, family.name);
     }
     this.tell(client, 'reported');
   }
@@ -963,20 +965,48 @@ export class Families {
     return this.homes.get(id)?.family ?? this.game.store.families.get(id);
   }
 
-  /** Gives a family another name, or takes back the reports when the name stays. */
+  /** Gives a family another name, and it cannot have the old one again. With the same name only the reports go. */
   rename(id: number, raw: string): boolean {
-    const { store, journal } = this.game;
+    const { store, journal, reports } = this.game;
     const name = cleanFamilyName(raw);
     const family = this.get(id);
     if (!family || !name) return false;
-    if (name !== family.name) {
+    const { name: before, taken } = family;
+    if (name === before) this.acceptName(id, name);
+    else {
       store.families.tell(id, '', { at: nowSeconds(), k: 'renamed', by: '', n: 0, what: name });
       journal.add('familyRenamed', null, name);
+      Object.assign(family, { name, reporters: [], taken: [...taken, nameKey(before)] });
+      this.keepName(family);
     }
-    Object.assign(family, { name, reporters: [] });
-    store.families.put(family);
-    this.board = null;
+    reports.settleFamilyNames(id, name === before ? 'fine' : 'renamed', before);
     return true;
+  }
+
+  /** Nothing is wrong with the name: what was reported of it does not count any more. */
+  acceptName(id: number, name: string) {
+    const family = this.get(id);
+    if (family?.name !== name) return;
+    family.reporters = [];
+    this.keepName(family);
+  }
+
+  /** The family cannot have this name again. As long as it has it, it gets one with its number. */
+  takeName(id: number, name: string) {
+    const family = this.get(id);
+    if (!family) return;
+    if (family.name === name) {
+      const head = this.game.store.accounts.get(family.members[0]!.account);
+      this.rename(id, `${head?.lang === 'tr' ? 'Aile' : 'Family'} ${id}`);
+      return;
+    }
+    family.taken.push(nameKey(name));
+    this.keepName(family);
+  }
+
+  private keepName(family: Family) {
+    this.game.store.families.put(family);
+    this.board = null;
   }
 
   dissolve(id: number): boolean {
@@ -993,6 +1023,7 @@ export class Families {
     this.homes.delete(id);
     store.families.delete(id);
     this.board = null;
+    this.game.reports.settleFamilyNames(id, 'gone');
     return true;
   }
 }

@@ -3,6 +3,7 @@
 import type { Channel, ChatLine, ChatRefusal } from '../../../../shared/chat.ts';
 import { MAX_CHAT_LENGTH } from '../../../../shared/chat.ts';
 import { Kind } from '../../../../shared/constants.ts';
+import { REPORT_HOURS } from '../../../../shared/reports.ts';
 import { type MessageKey, t } from '../../i18n/index.ts';
 import { createElement, icon, keycap, setVisible, usesKeys, usesPhone, usesTouch } from '../dom.ts';
 import { focusOn } from '../focus.ts';
@@ -210,7 +211,7 @@ export class ChatBox {
     actions.append(
       action(t('chat.report'), () => {
         chat.report({ id, key, name, ...line });
-        row.after(createNote(t('chat.reported')));
+        row.after(createNote(t('chat.reported', { n: REPORT_HOURS })));
       }),
       action(t('party.block'), () => {
         friends.block({ key });

@@ -222,7 +222,8 @@ export function createNeighbours(neighbours: Neighbour[]): HTMLElement {
 
 // ---- details ----
 
-export function createDetails(player: RankedPlayer): HTMLElement {
+/** `report`: the button for somebody who finds the name bad. */
+export function createDetails(player: RankedPlayer, report: HTMLElement | null): HTMLElement {
   const deeds = Object.entries(player.deeds)
     .filter(([, count]) => count > 0)
     .map(([deed, count]) =>
@@ -254,6 +255,7 @@ export function createDetails(player: RankedPlayer): HTMLElement {
       `${jobName(player.job, player.kind === HORNET)} · ${t('league.life', { n: player.lives })}`,
     ),
     deeds.length ? createElement('ul', '', {}, ...deeds) : null,
+    player.me ? null : report,
   );
 }
 

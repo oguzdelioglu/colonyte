@@ -86,7 +86,7 @@ class Row {
       this.symbol.replaceChildren(symbolOf(kind));
       this.root.dataset.kind = String(kind);
     }
-    setText(this.name, account.name || text('bans.nobody'));
+    setText(this.name, (isPlaying && person.name) || account.name || text('bans.nobody'));
     setText(this.about, `${kindName(kind)} · ${text('people.lives', { n: lives + 1 })}`);
     this.status.classList.toggle('on', !!person);
     const away = Math.max(0, (now - account.seen) / 1000);

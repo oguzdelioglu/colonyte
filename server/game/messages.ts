@@ -81,6 +81,9 @@ export function handleMessage(game: Game, client: Client, message: ClientMessage
     case 'report':
       game.chat.report(client, Number(message.n));
       break;
+    case 'badname':
+      game.reports.reportName(client, message);
+      break;
     case 'account':
       manageAccount(game, client, message);
       break;

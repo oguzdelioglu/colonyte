@@ -39,6 +39,7 @@ export const party = {
   blockPlayer: 'Block {name}',
   blocked: 'Blocked players',
   unblock: 'Unblock',
+  reportName: 'Report the name {name}',
   inviters: 'Who can invite you to a party',
   fromAll: 'Everyone',
   fromFriends: 'Friends',

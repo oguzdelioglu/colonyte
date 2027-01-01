@@ -1,13 +1,14 @@
-// The admin page behind /admin/: who is connected, what happens, bans, families and bots. The page itself is a static file
-// without secrets; everything it shows comes through a WebSocket that needs a session (admin/auth.ts).
+// The admin page behind /admin/: who is connected, what happens, what was reported, bans, families and bots. The page itself
+// is a static file without secrets; everything it shows comes through a WebSocket that needs a session (admin/auth.ts).
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { WebSocket, WebSocketServer } from 'ws';
-import type { AdminMessage } from '../shared/admin.ts';
+import type { AdminCommand, AdminMessage } from '../shared/admin.ts';
 import { AdminAuth } from './admin/auth.ts';
 import { readCommand, runCommand } from './admin/commands.ts';
 import { listFamilies } from './admin/families.ts';
 import { History } from './admin/history.ts';
+import { listReports } from './admin/reports.ts';
 import { describeNow } from './admin/state.ts';
 import type { Game } from './game.ts';
 import type { Guard } from './guard.ts';
@@ -27,6 +28,10 @@ const MAX_PAGES = 8;
 const MAX_UNSENT_BYTES = 1_000_000;
 const SOCKET_OPEN = 1;
 const SESSION_OVER = 4003;
+/** These only look. */
+const QUESTIONS: ReadonlySet<AdminCommand['t']> = new Set(['accounts', 'account']);
+/** These can take messages of the chat back. */
+const CLEANING: ReadonlySet<AdminCommand['t']> = new Set(['settle', 'takename', 'ban']);
 
 export interface AdminOptions {
   game: Game;
@@ -45,6 +50,7 @@ export class Admin {
   private readonly pages = new Map<WebSocket, number>();
   private samples = 0;
   private familiesHaveChanged = false;
+  private reportsHaveChanged = false;
   private soon: NodeJS.Timeout | null = null;
 
   constructor(options: AdminOptions) {
@@ -60,6 +66,10 @@ export class Admin {
       this.sendStateSoon();
     };
     options.game.chat.onLine = (line) => this.broadcast({ t: 'said', line });
+    options.game.reports.onChange = () => {
+      this.reportsHaveChanged = true;
+      this.sendStateSoon();
+    };
     setInterval(() => this.sendState(), STATE_INTERVAL_MS).unref();
     setInterval(() => this.sample(), SAMPLE_INTERVAL_MS).unref();
   }
@@ -117,8 +127,9 @@ export class Admin {
       if (!command || end < Date.now()) return;
       send(page, runCommand(game, command));
       if (command.t === 'ban' || command.t === 'unban') this.sendBans();
-      if (command.t === 'rename' || command.t === 'dissolve') this.sendFamilies();
-      if (command.t !== 'accounts' && command.t !== 'account') this.sendStateSoon();
+      if (command.t === 'rename' || command.t === 'dissolve' || command.t === 'settle') this.sendFamilies();
+      if (CLEANING.has(command.t)) this.sendChat();
+      if (!QUESTIONS.has(command.t)) this.sendStateSoon();
     });
     send(page, { t: 'state', ...describeNow(game) });
     send(page, { t: 'journal', list: game.journal.list() });
@@ -126,6 +137,7 @@ export class Admin {
     send(page, { t: 'history', list: this.history.list() });
     send(page, { t: 'bans', list: game.moderation.list() });
     send(page, { t: 'families', ...listFamilies(game) });
+    send(page, { t: 'reports', ...listReports(game) });
   }
 
   // ---- news for the pages ----
@@ -138,6 +150,7 @@ export class Admin {
     for (const [page, end] of this.pages) if (end < Date.now()) page.close(SESSION_OVER, 'session over');
     this.broadcast({ t: 'state', ...describeNow(this.options.game) });
     if (this.familiesHaveChanged) this.sendFamilies();
+    if (this.reportsHaveChanged) this.sendReports();
   }
   private sendStateSoon() {
     if (this.soon || !this.pages.size) return;
@@ -148,11 +161,13 @@ export class Admin {
   }
   /** An account was deleted: nothing of it stays on the pages that are open. */
   private forgetPlayer() {
-    const { journal, chat } = this.options.game;
     this.familiesHaveChanged = true;
-    this.broadcast({ t: 'journal', list: journal.list() });
-    this.broadcast({ t: 'chat', list: chat.list() });
+    this.broadcast({ t: 'journal', list: this.options.game.journal.list() });
+    this.sendChat();
     this.sendBans();
+  }
+  private sendChat() {
+    this.broadcast({ t: 'chat', list: this.options.game.chat.list() });
   }
   private sendBans() {
     this.broadcast({ t: 'bans', list: this.options.game.moderation.list() });
@@ -161,6 +176,10 @@ export class Admin {
     this.familiesHaveChanged = false;
     this.broadcast({ t: 'families', ...listFamilies(this.options.game) });
   }
+  private sendReports() {
+    this.reportsHaveChanged = false;
+    this.broadcast({ t: 'reports', ...listReports(this.options.game) });
+  }
   private sample() {
     this.history.sample();
     if (++this.samples % SAMPLES_PER_SAVE === 0) this.history.save();
@@ -168,6 +187,7 @@ export class Admin {
     this.broadcast({ t: 'history', list: this.history.list() });
     this.sendBans();
     this.sendFamilies();
+    this.sendReports();
   }
 
   /** Before the server ends. */

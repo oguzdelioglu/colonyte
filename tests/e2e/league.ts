@@ -1,8 +1,9 @@
 // The honey league on the start screen: empty places, the own place after a game, the details of another player, both
-// periods, and the window on a phone. Silent, opens no window.
+// periods, a report of a name, and the window on a phone. Silent, opens no window.
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import { MIN_POINTS } from '../../shared/ranking.ts';
+import { REPORT_HOURS } from '../../shared/reports.ts';
 import { evaluate, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { joinFromMenu, PHONE, type Screen, TestGame } from './lib/test-game.ts';
@@ -61,6 +62,19 @@ await report.step('a click shows the details of a player, in both periods', asyn
   assert.equal(await place(second, 1).getByRole('button').getAttribute('aria-pressed'), 'true');
   assert.match((await details.textContent())!, /Leader/);
   assert.equal(await evaluate(second, `document.activeElement.dataset.key`), 'all');
+});
+
+await report.step('the name of another player can be reported, the own one cannot', async () => {
+  const flag = board(second).locator('.lg-report');
+  await flag.click();
+  assert.equal(await flag.textContent(), en.league.reportSure);
+  await flag.click();
+  await board(second)
+    .getByText(messagePattern(en.chat.reported, { n: REPORT_HOURS }))
+    .waitFor();
+  await place(second, 2).getByRole('button').click();
+  await board(second).locator('.lg-info', { hasText: 'Chaser' }).waitFor();
+  assert.equal(await flag.count(), 0);
 });
 
 await report.step('the bee stands between the text and the ranking', async () => {

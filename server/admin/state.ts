@@ -4,7 +4,6 @@ import { Kind } from '../../shared/constants.ts';
 import type { Client } from '../client.ts';
 import { roomForMore } from '../game/places.ts';
 import type { Game } from '../game.ts';
-import { plainAddress } from '../guard.ts';
 import { pointsOf, talliesOf } from '../ranking.ts';
 
 const BYTES_PER_MB = 1048576;
@@ -35,7 +34,7 @@ function describePerson(game: Game, client: Client): AdminPerson {
     since: client.connectedAt,
     lang: client.lang,
     ...client.origin,
-    ip: plainAddress(client.ip),
+    ip: client.address,
     networkKey: game.moderation.codeOf(client.ip).slice(0, NETWORK_KEY_LENGTH),
   };
 }

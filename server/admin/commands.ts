@@ -1,5 +1,5 @@
-// What the admin can do: take somebody out of the game, ban, lift a ban, look for accounts, delete one, look after the names
-// of the families and change the bots.
+// What the admin can do: take somebody out of the game, ban, lift a ban, settle what was reported, look for accounts, delete
+// one, look after the names of players and families and change the bots.
 import {
   ACCOUNT_SORTS,
   ACCOUNT_STATUSES,
@@ -10,6 +10,7 @@ import {
   MAX_BAN_HOURS,
   MAX_REASON_LENGTH,
 } from '../../shared/admin.ts';
+import { DECISIONS } from '../../shared/reports.ts';
 import type { Client } from '../client.ts';
 import { release } from '../game/departure.ts';
 import { eraseAccount } from '../game/erase.ts';
@@ -19,6 +20,7 @@ import { describeAccount, listAccounts } from './accounts.ts';
 
 const MAX_SEARCH_LENGTH = 40;
 const ACCOUNT_KEY = /^[0-9a-f]{64}$/;
+const ALL_DECISIONS = Object.values(DECISIONS).flat();
 /** Code of the closing of a connection from a banned network, see main.ts. */
 const TURNED_AWAY = 4001;
 
@@ -55,17 +57,21 @@ export function readCommand(source: string): AdminCommand | null {
     return null;
   }
   if (!isRecord(message)) return null;
-  const { t, id, key, network, hours, reason, query, settings, name } = message;
+  const { t, id, key, network, hours, reason, query, settings, name, decision } = message;
   const hasId = Number.isSafeInteger(id);
   if ((t === 'kick' || t === 'unban' || t === 'dissolve') && hasId) return { t, id: id as number };
   // the name is checked like one that a player chooses
   if (t === 'rename') return hasId && typeof name === 'string' ? { t, id: id as number, name } : null;
+  if (t === 'settle') {
+    const chosen = ALL_DECISIONS.find((one) => one === decision);
+    return hasId && chosen ? { t, id: id as number, decision: chosen } : null;
+  }
   if (t === 'accounts') {
     const wanted = readQuery(query);
     return wanted && { t, query: wanted };
   }
   const isAccount = typeof key === 'string' && ACCOUNT_KEY.test(key);
-  if (t === 'account' || t === 'erase') return isAccount ? { t, key } : null;
+  if (t === 'account' || t === 'erase' || t === 'takename') return isAccount ? { t, key } : null;
   const isTime = typeof hours === 'number' && hours >= 0 && hours <= MAX_BAN_HOURS;
   if (t === 'mute') return isAccount && isTime ? { t, key, hours } : null;
   // the values are checked where they are used
@@ -94,6 +100,10 @@ export function runCommand(game: Game, command: AdminCommand): AdminMessage {
       if (ok) game.journal.add(hours ? 'mute' : 'unmute', null, '', game.store.accounts.nameOf(key));
       return { t: 'done', what: hours ? 'mute' : 'unmute', ok };
     }
+    case 'settle':
+      return { t: 'done', what: 'settle', ok: game.reports.settle(command.id, command.decision) };
+    case 'takename':
+      return { t: 'done', what: 'takename', ok: game.reports.takeName(command.key) };
     case 'rename':
       return { t: 'done', what: 'rename', ok: game.families.rename(command.id, command.name) };
     case 'dissolve':
@@ -137,6 +147,7 @@ function ban(game: Game, { id, key = '', network, hours, reason }: AdminCommand 
   const name = client?.account?.name ?? game.store.accounts.nameOf(player);
   moderation.ban({ player, address, name, reason, hours });
   game.journal.add('ban', client ?? null, reason, name);
+  if (player) game.reports.settleMessagesOf(player, 'banned');
   expelBanned(game);
   return true;
 }

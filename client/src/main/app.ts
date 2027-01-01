@@ -367,6 +367,7 @@ export class App {
       menu.say(refusalText(reason, details), true);
     };
     session.onRest = () => this.greetAfterRest();
+    session.onRenamed = () => menu.forgetName();
     session.onErased = () => {
       closeSheet(true);
       this.returnToMenu();

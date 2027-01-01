@@ -9,7 +9,8 @@ import type { RankTracker } from '../../game/rank-tracker.ts';
 import { t } from '../../i18n/index.ts';
 import { createElement, icon, keycap, rich, setMarkup, setVisible, usesCompact, usesTouch } from '../dom.ts';
 import { createChampionLine, createChampions, createOwnYear } from '../league/champions.ts';
-import { createFamilies, createOwnFamily, NameReports } from '../league/families.ts';
+import { createFamilies, createOwnFamily } from '../league/families.ts';
+import { NameReports } from '../league/name-reports.ts';
 import { createOwnRank } from '../league/own-rank.ts';
 import {
   BOARDS,
@@ -62,7 +63,7 @@ export class Scoreboard {
     this.context = context;
     this.tracker = tracker;
     this.onTap = onTap;
-    this.reports = new NameReports((id) => context.session.reportFamily(id));
+    this.reports = new NameReports(context.session);
     this.root.append(this.head, this.own, this.league, this.colony);
     setVisible(this.root, false);
     onDevice(() => this.update());
@@ -216,7 +217,7 @@ export class Scoreboard {
       createPodium(top, true, selection),
       ...(champion ? [createChampionLine(champion)] : []),
       ...(top.length ? [] : [createEmptyNote()]),
-      ...(player ? [createDetails(player)] : []),
+      ...(player ? [createDetails(player, this.reports.forPlayer(this.board as Period, player.name))] : []),
       ...(top.length > PODIUM ? [createRows(top, selection, limit)] : []),
     ];
   }

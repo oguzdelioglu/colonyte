@@ -1,7 +1,8 @@
-// Friends: a question answered with a key and by touch, the list, an invitation to a friend, blocking, and the choice of
-// who can invite. Silent, opens no window.
+// Friends: a question answered with a key and by touch, the list, an invitation to a friend, blocking, a report of a name,
+// and the choice of who can invite. Silent, opens no window.
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
+import { REPORT_HOURS } from '../../shared/reports.ts';
 import { HAS_JOINED, PAGE_IS_READY, VEIL_IS_GONE } from './lib/conditions.ts';
 import { sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
@@ -69,7 +70,10 @@ await report.step('blocking at the invitation: it is gone and no other one arriv
 await report.step('the window lists blocked players, frees them, and sets who can invite', async () => {
   await bora.evaluate(`hud.onParty()`);
   await bora.locator('.party-window').waitFor();
-  await lineOf(bora, 'pt-blocked', 'Ada').getByRole('button', { name: en.party.unblock }).tap();
+  const blocked = lineOf(bora, 'pt-blocked', 'Ada');
+  await blocked.getByRole('button', { name: messagePattern(en.party.reportName, { name: 'Ada' }) }).tap();
+  await blocked.getByText(messagePattern(en.chat.reported, { n: REPORT_HOURS })).waitFor();
+  await blocked.getByRole('button', { name: en.party.unblock }).tap();
   await friends(bora, '');
   await bora.getByRole('radio', { name: en.party.fromNobody }).tap();
   await bora.reload();

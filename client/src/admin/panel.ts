@@ -24,12 +24,19 @@ import { HistoryChart } from './history-chart.ts';
 import { JournalList } from './journal.ts';
 import { LiveMap } from './live-map.ts';
 import { People } from './people.ts';
+import { ReportList } from './reports.ts';
 import { type AdminKey, text } from './texts.ts';
 
 const NOTE_MS = 3500;
 
 /** Why something did not work. A name for a family goes through the same filter as in the game. */
-const failure = (what: AdminDeed): AdminKey => (what === 'rename' ? 'done.badName' : 'done.failed');
+const FAILURES: Partial<Record<AdminDeed, AdminKey>> = {
+  rename: 'done.badName',
+  settle: 'done.settledBefore',
+  takename: 'done.noName',
+};
+/** These change what stands in the list of all players. */
+const CHANGES_ACCOUNTS: ReadonlySet<AdminDeed> = new Set(['erase', 'settle', 'takename']);
 
 export function createLanguageButton(): HTMLButtonElement {
   const next = LANGUAGE_CODES[(LANGUAGE_CODES.indexOf(language()) + 1) % LANGUAGE_CODES.length]!;
@@ -46,6 +53,12 @@ export class Panel {
   private noteTimer = 0;
 
   private readonly tiles = new Tiles();
+  private readonly reports = new ReportList({
+    onOpen: (key) => this.open(key),
+    onSettle: (id, decision) => this.send({ t: 'settle', id, decision }),
+  });
+  /** How many players there are, and how many reports wait. */
+  private readonly counts = { players: 0, reports: 0 };
   private readonly people = new People({
     onOpen: ({ id, key }) => this.open(key, id),
     onKick: ({ id }) => this.send({ t: 'kick', id }),
@@ -78,6 +91,7 @@ export class Panel {
     onLift: (id) => this.send({ t: 'unban', id }),
     onMute: (key, hours) => this.send({ t: 'mute', key, hours }),
     onErase: (key) => this.send({ t: 'erase', key }),
+    onTakeName: (key) => this.send({ t: 'takename', key }),
   });
   /** What the server has told last. */
   private state: AdminState | null = null;
@@ -96,6 +110,7 @@ export class Panel {
         'div',
         'wide',
         {},
+        this.reports.root,
         this.people.root,
         this.accounts.root,
         this.families.root,
@@ -189,6 +204,12 @@ export class Panel {
       case 'families':
         this.families.update(message.list, message.count);
         break;
+      case 'reports':
+        this.reports.update(message.waiting, message.settled);
+        this.tiles.showReports(message.count);
+        this.counts.reports = message.count;
+        this.showTitle();
+        break;
       case 'accounts':
         this.accounts.receive(message);
         break;
@@ -196,11 +217,10 @@ export class Panel {
         this.detail.receive(message.key, message.detail);
         break;
       case 'done':
-        this.tell(text(message.ok ? `done.${message.what}` : failure(message.what)), message.ok);
-        if (message.what === 'erase' && message.ok) {
-          this.detail.hide();
-          this.accounts.request();
-        } else this.detail.refresh();
+        this.tell(text(message.ok ? `done.${message.what}` : (FAILURES[message.what] ?? 'done.failed')), message.ok);
+        if (message.ok && CHANGES_ACCOUNTS.has(message.what)) this.accounts.request();
+        if (message.ok && message.what === 'erase') this.detail.hide();
+        else this.detail.refresh();
         break;
     }
   }
@@ -209,14 +229,21 @@ export class Panel {
     // the server has started anew: this page may be older than what it sends
     if (this.state && state.server.uptime < this.state.server.uptime) location.reload();
     this.state = state;
-    const players = this.tiles.update(state);
-    document.title = `(${players}) COLONYTE Admin`;
+    this.counts.players = this.tiles.update(state);
+    this.showTitle();
+    this.reports.showTime(state.now);
     this.people.update(state.people, state.now);
     this.accounts.update(state.people, state.now);
     this.detail.update(state.people, state.now);
     this.map.update(state.people, state.dots);
     this.bots.update(state.bots.settings);
     this.server.update(state);
+  }
+
+  /** The tab tells of reports that wait, also while another one is open. */
+  private showTitle() {
+    const { players, reports } = this.counts;
+    document.title = `(${players}) ${reports ? `⚑ ${reports} · ` : ''}COLONYTE Admin`;
   }
 
   private tell(message: string, isGood: boolean) {

@@ -7,7 +7,7 @@ import { SEASONS } from '../ui/seasons.ts';
 import { createCard } from './card.ts';
 import { duration, text } from './texts.ts';
 
-const TILES = ['players', 'visitors', 'bots', 'peak', 'accounts'] as const;
+const TILES = ['players', 'reports', 'visitors', 'bots', 'peak', 'accounts'] as const;
 type Tile = (typeof TILES)[number];
 
 export class Tiles {
@@ -26,6 +26,12 @@ export class Tiles {
         createElement('div', `tile t-${name}`, {}, createElement('span', '', {}, text(`top.${name}`)), value, note),
       );
     }
+  }
+
+  /** How many reports wait. */
+  showReports(count: number) {
+    this.show('reports', count, text(count ? 'top.reportsNote' : 'reports.empty'));
+    this.root.querySelector('.t-reports')!.classList.toggle('waiting', count > 0);
   }
 
   showHistory(samples: HistorySample[]) {

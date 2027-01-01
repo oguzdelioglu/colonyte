@@ -1,13 +1,14 @@
 // The honey league: podium, details of one player, the other places and the player's own goal; the same for the families;
 // and the champions of the past. It stands beside the start screen, and in a window where there is no room for it.
-import type { Ranking } from '../../../shared/ranking.ts';
+import type { Period, Ranking } from '../../../shared/ranking.ts';
 import type { Session } from '../game/session.ts';
 import { t } from '../i18n/index.ts';
 import { createElement, icon } from './dom.ts';
 import { focusOn } from './focus.ts';
 import { createChampionLine, createChampions, createYearGoal } from './league/champions.ts';
-import { createFamilies, createFamilyPlace, NameReports } from './league/families.ts';
+import { createFamilies, createFamilyPlace } from './league/families.ts';
 import { createGoal } from './league/goal.ts';
+import { NameReports } from './league/name-reports.ts';
 import {
   type BoardName,
   createBoardTabs,
@@ -34,7 +35,7 @@ export class League {
 
   constructor(session: Session) {
     this.session = session;
-    this.reports = new NameReports((id) => session.reportFamily(id));
+    this.reports = new NameReports(session);
     this.update();
   }
 
@@ -97,17 +98,16 @@ export class League {
     this.selected = Math.min(this.selected, Math.max(0, shown.top.length - 1));
     const selection = { index: this.selected, choose: (index: number) => this.choose(board, index) };
     if ('families' in shown) {
-      // only an account can report a name, and a guest cannot be in a family
-      const reports = this.session.token ? this.reports : null;
+      // a guest cannot be in a family
       const own = isVisitor() ? [] : [createFamilyPlace(shown.me)];
-      return [...createFamilies(shown, selection, reports), ...own];
+      return [...createFamilies(shown, selection, this.reports), ...own];
     }
     const { top, me } = shown;
     const player = top[this.selected];
     return [
       createPodium(top, true, selection),
       ...(board === 'week' && ranking.champion ? [createChampionLine(ranking.champion)] : []),
-      player ? createDetails(player) : createEmptyNote(),
+      player ? createDetails(player, this.reports.forPlayer(board as Period, player.name)) : createEmptyNote(),
       ...(top.length > PODIUM ? [createRows(top, selection)] : []),
       createGoal(me),
     ];

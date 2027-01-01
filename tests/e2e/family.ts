@@ -198,9 +198,9 @@ await story('two others, who have played side by side, become a family with one 
   await cem.click('.m-league [data-key=families]');
   await cem.locator('.m-league .lg-info', { hasText: TITLE }).waitFor();
   await cem.click('.m-league .lg-report');
-  assert.equal(await cem.locator('.m-league .lg-report').textContent(), en.family.reportSure);
+  assert.equal(await cem.locator('.m-league .lg-report').textContent(), en.league.reportSure);
   await cem.click('.m-league .lg-report');
-  await cem.locator('.m-league .lg-report', { hasText: en.chat.reported }).waitFor();
+  await cem.locator('.m-league .lg-report', { hasText: messagePattern(en.chat.reported) }).waitFor();
   await cem.goto('about:blank');
 });
 

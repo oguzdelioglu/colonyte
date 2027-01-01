@@ -126,8 +126,6 @@ export const family = {
   },
   hereCount: '{n} in the game',
   hiddenName: 'Name hidden',
-  report: 'Report this name',
-  reportSure: 'Press again to report it',
 };
 
 /** Names for a family, for everyone who does not want to think of one. At most 24 characters. */

@@ -24,6 +24,7 @@ export function eraseAccount(game: Game, id: string): boolean {
   game.events.current?.who.delete(id);
   game.journal.erase(id);
   game.store.erase(id, key);
+  game.reports.erase(id);
   game.journal.add('erased', null);
   return true;
 }

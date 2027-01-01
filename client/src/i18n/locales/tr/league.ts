@@ -38,6 +38,8 @@ export const league: Messages['league'] = {
   toTier: '{tier} için {n} sıra kaldı',
   freePlaces: '{from}. sıradan 100. sıraya kadar yerler boş',
   showAll: 'Tüm sıralamayı göster ({n})',
+  report: 'Bu adı şikâyet et',
+  reportSure: 'Şikâyet için bir daha bas',
   scroll: '{scroll} ile diğer sıralar',
 };
 

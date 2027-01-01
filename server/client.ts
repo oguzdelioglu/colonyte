@@ -1,5 +1,6 @@
 // A connected player: decodes messages, limits their rate and sends a snapshot of the surroundings.
 import type { WebSocket } from 'ws';
+import { isTooYoung } from '../shared/chat-rules.ts';
 import { Button } from '../shared/constants.ts';
 import {
   INPUT_BYTES,
@@ -15,6 +16,7 @@ import {
 import { HIVE } from '../shared/world.ts';
 import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
+import { plainAddress } from './guard.ts';
 import { readMessage } from './message-shapes.ts';
 import { type Origin, UNKNOWN_ORIGIN } from './origin.ts';
 
@@ -122,6 +124,13 @@ export class Client {
   private snapshotCount = 0;
   private queuedEvents: unknown[] = [];
   private noticeSentAt = new Map<string, number>();
+
+  /** The address as the admin sees it and the database keeps it: '' for a child and for whoever is too young for the chat. */
+  get address(): string {
+    const { entity, origin, ip } = this;
+    const isSpared = entity?.isChild || isTooYoung(entity?.owner?.profile.meta.chat, origin.country);
+    return isSpared ? '' : plainAddress(ip);
+  }
 
   constructor(ws: WebSocket, game: Game, ip: string, origin = UNKNOWN_ORIGIN) {
     this.ws = ws;

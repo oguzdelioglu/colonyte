@@ -13,7 +13,7 @@ import {
 import type { FamilyGoal } from '../shared/goals.ts';
 
 export const FAMILIES_SCHEMA = `
-CREATE TABLE IF NOT EXISTS families(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT,emblem INTEGER,color INTEGER,corner INTEGER,founded INTEGER,points REAL,week INTEGER,week_points REAL,goal TEXT,reporters TEXT);
+CREATE TABLE IF NOT EXISTS families(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT,emblem INTEGER,color INTEGER,corner INTEGER,founded INTEGER,points REAL,week INTEGER,week_points REAL,goal TEXT,reporters TEXT,taken TEXT);
 CREATE INDEX IF NOT EXISTS fweek ON families(week,week_points);
 CREATE TABLE IF NOT EXISTS family_members(account TEXT PRIMARY KEY,family INTEGER,n INTEGER,kind INTEGER,joined INTEGER,seen INTEGER,points REAL,week_points REAL,share REAL) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS fmember ON family_members(family);
@@ -49,6 +49,8 @@ export interface Family extends Seal {
   goal: FamilyGoal | null;
   /** accounts that have reported the name */
   reporters: string[];
+  /** names that the admin has taken away from it, see nameKey() in names.ts */
+  taken: string[];
   /** The one who has been in it for the longest time is the first, and the head of the family. */
   members: Member[];
 }
@@ -89,11 +91,11 @@ export class FamilyTable {
   }
 
   put(family: Family) {
-    const { id, name, emblem, color, corner, founded, points, week, weekPoints, goal, reporters } = family;
+    const { id, name, emblem, color, corner, founded, points, week, weekPoints, goal, reporters, taken } = family;
     this.db
       .prepare(
-        `UPDATE families SET name=?,emblem=?,color=?,corner=?,founded=?,points=?,week=?,week_points=?,goal=?,reporters=?
-         WHERE id=?`,
+        `UPDATE families SET name=?,emblem=?,color=?,corner=?,founded=?,points=?,week=?,week_points=?,goal=?,reporters=?,
+         taken=? WHERE id=?`,
       )
       .run(
         name,
@@ -106,6 +108,7 @@ export class FamilyTable {
         weekPoints,
         JSON.stringify(goal),
         JSON.stringify(reporters),
+        JSON.stringify(taken),
         id,
       );
     for (const member of family.members) this.putMember(id, member);
@@ -248,6 +251,7 @@ const readFamily = (row: Record<string, unknown>): Omit<Family, 'members'> => ({
   weekPoints: Number(row.week_points),
   goal: JSON.parse(String(row.goal)),
   reporters: JSON.parse(String(row.reporters)),
+  taken: JSON.parse(String(row.taken)),
 });
 const readRow = (row: Record<string, unknown>): RankedRow => ({ ...readFamily(row), size: Number(row.size) });
 

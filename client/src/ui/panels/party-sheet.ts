@@ -4,6 +4,7 @@ import { bondStep } from '../../../../shared/bond.ts';
 import { Kind } from '../../../../shared/constants.ts';
 import { type FriendInfo, INVITERS } from '../../../../shared/friends.ts';
 import { PARTY_SIZE, type PartyCandidate, type PartyMember } from '../../../../shared/party.ts';
+import { REPORT_HOURS } from '../../../../shared/reports.ts';
 import type { PlayerRef } from '../../game/friends.ts';
 import type { GameClient } from '../../game/game.ts';
 import { actionOf } from '../../game/keys.ts';
@@ -49,6 +50,8 @@ export function partySheet(session: Session, game: GameClient, onClose: () => vo
   const { party, friends } = game;
   const askedAt = new Map<number, number>();
   let lastAsked = 0;
+  /** Keys of blocked players whose names were reported. */
+  const reported = new Set<string>();
   /** The friend whose removal waits for the second press, and until when. */
   let leaving = { key: '', until: 0 };
   party.news = null;
@@ -147,13 +150,21 @@ export function partySheet(session: Session, game: GameClient, onClose: () => vo
       busy ? createElement('em', '', {}, t('party.busy')) : createInvite(id),
     );
 
-  const createBlocked = ({ key, name }: FriendInfo) =>
-    createRow(
+  const createBlocked = ({ key, name }: FriendInfo) => {
+    const isReported = reported.has(key);
+    const report = () => {
+      reported.add(key);
+      session.reportName({ key });
+      refresh();
+    };
+    return createRow(
       icon('block'),
       name,
-      '',
+      isReported ? t('chat.reported', { n: REPORT_HOURS }) : '',
+      isReported ? null : iconButton(`g${key}`, 'flag', 'party.reportName', name, report),
       textButton(`u${key}`, 'party.unblock', () => friends.unblock(key)),
     );
+  };
 
   // ---- sections ----
 
@@ -213,7 +224,7 @@ export function partySheet(session: Session, game: GameClient, onClose: () => vo
     updateMembers([party.me, party.members, party.members.map(noteOf), list]);
     updateFriends([list, asked, party.members, isLeaving(leaving.key)]);
     updateOthers([party.members.length, party.candidates, asked, list]);
-    updateBlocked(list);
+    updateBlocked([list, [...reported]]);
     updateNews(party.news);
   };
 

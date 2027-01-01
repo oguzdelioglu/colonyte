@@ -215,7 +215,7 @@ header .brand {
 /* ---- numbers ---- */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
 }
 .tile {
@@ -233,6 +233,12 @@ header .brand {
 }
 .tile.t-players b {
   color: var(--pollen);
+}
+.tile.t-reports.waiting {
+  border-color: var(--danger);
+}
+.tile.t-reports.waiting b {
+  color: var(--danger);
 }
 
 /* ---- people ---- */
@@ -681,6 +687,62 @@ button.link:hover {
   justify-self: start;
 }
 
+/* ---- what was reported ---- */
+.waiting > li,
+.settled > li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  align-items: start;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.waiting > li:first-child {
+  border-top: 0;
+}
+.c-reports .scroll {
+  max-height: 480px;
+}
+.c-reports li > svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--soft);
+}
+.c-reports li > div:not(.c-actions) {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.c-reports .from {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.c-reports .from > span:last-child {
+  overflow: visible;
+}
+.c-reports .said {
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.c-reports .c-actions {
+  grid-column: 2 / -1;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.due,
+.result {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.due.soon {
+  color: var(--honey);
+}
+.due.late {
+  color: var(--danger);
+  font-weight: 600;
+}
+
 /* ---- chart ---- */
 .chart {
   position: relative;
@@ -1001,6 +1063,10 @@ dialog.ban h2 {
     flex: 1;
     min-height: 40px;
   }
+  .settled .result {
+    grid-column: 2 / -1;
+    text-align: left;
+  }
   .families > li {
     grid-template-columns: 46px minmax(0, 1fr);
   }
@@ -1019,9 +1085,6 @@ dialog.ban h2 {
   }
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .tile.t-players {
-    grid-column: 1 / -1;
   }
   .tile b {
     font-size: 25px;

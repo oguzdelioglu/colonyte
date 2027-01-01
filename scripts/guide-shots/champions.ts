@@ -78,7 +78,7 @@ function createPlayers(store: Store) {
 
 function foundFamilies(store: Store, members: readonly string[]): string[] {
   return FAMILIES.map((seal, index) => {
-    const rest = { corner: index, founded: 0, points: 0, week: 0, weekPoints: 0, goal: null, reporters: [] };
+    const rest = { corner: index, founded: 0, points: 0, week: 0, weekPoints: 0, goal: null, reporters: [], taken: [] };
     const family = store.families.found({ ...seal, ...rest });
     const account = members[index]!;
     const member = { account, n: 1, kind: 0, joined: 0, seen: 0, points: 0, weekPoints: 0, share: 0 };

@@ -5,6 +5,7 @@ import type { Job } from './constants.ts';
 import type { Seal } from './family.ts';
 import type { Inviters } from './friends.ts';
 import type { Deed } from './ranking.ts';
+import type { Decision, ReportKind, Verdict } from './reports.ts';
 
 /** How somebody has found the game. See shared/sources.ts. */
 export interface AdminArrival {
@@ -100,9 +101,10 @@ export type JournalKind =
   | 'login'
   /** An account was deleted. Nobody knows whose. */
   | 'erased'
+  /** The note is the name that was reported, or that of the player who has written the message. */
+  | `${ReportKind}Reported`
   /** The note is the name of the family. */
   | 'familyFounded'
-  | 'familyReported'
   | 'familyRenamed'
   | 'familyDissolved';
 export interface JournalEntry {
@@ -291,6 +293,29 @@ export interface AdminChatLine {
   reports: number;
 }
 
+/** Something that players have reported. */
+export interface AdminReport {
+  id: number;
+  kind: ReportKind;
+  /** the account; '' for a family */
+  key: string;
+  /** of the player or the family, at the moment of the report */
+  name: string;
+  /** the name of today */
+  nameNow: string;
+  /** Only for a message. */
+  text: string;
+  channel: Channel | '';
+  /** players who have reported it */
+  reports: number;
+  /** of the first report, ms since 1970 */
+  at: number;
+  /** ms since 1970; 0: nobody has looked at it yet */
+  closed: number;
+  verdict: Verdict | '';
+}
+export const MAX_REPORTS_SHOWN = 100;
+
 /** One sample per minute. */
 export type HistorySample = [at: number, players: number, visitors: number];
 
@@ -312,6 +337,8 @@ export type AdminMessage =
   | { t: 'said'; line: AdminChatLine }
   /** Those with reports first; `count`: how many there are altogether. */
   | { t: 'families'; list: AdminFamily[]; count: number }
+  /** Those that wait, the oldest first, and how many there are altogether; and the latest ones that are settled. */
+  | { t: 'reports'; waiting: AdminReport[]; count: number; settled: AdminReport[] }
   | {
       t: 'accounts';
       query: AccountQuery;
@@ -328,7 +355,8 @@ export type AdminMessage =
   | { t: 'account'; key: string; detail: AdminAccountDetail | null }
   | { t: 'done'; what: AdminDeed; ok: boolean };
 
-export type AdminDeed = 'kick' | 'ban' | 'unban' | 'bots' | 'mute' | 'unmute' | 'rename' | 'dissolve' | 'erase';
+export type AdminDeed =
+  'kick' | 'ban' | 'unban' | 'bots' | 'mute' | 'unmute' | 'settle' | 'takename' | 'rename' | 'dissolve' | 'erase';
 
 export type AdminCommand =
   | { t: 'kick'; id: number }
@@ -337,6 +365,10 @@ export type AdminCommand =
   | { t: 'unban'; id: number }
   /** Keeps an account from writing in the chat for so many hours; 0 lifts it. */
   | { t: 'mute'; key: string; hours: number }
+  /** What becomes of something that was reported. */
+  | { t: 'settle'; id: number; decision: Decision }
+  /** The player is called Bee from now on, and cannot have the present name again. */
+  | { t: 'takename'; key: string }
   /** Gives a family another name. With the same name only the reports are taken back. */
   | { t: 'rename'; id: number; name: string }
   | { t: 'dissolve'; id: number }

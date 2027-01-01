@@ -16,7 +16,7 @@ export const chat: Messages['chat'] = {
   empty: 'Burada henüz kimse yazmadı. Bir selam ver!',
   befriend: 'Arkadaş ekle',
   report: 'Şikâyet et',
-  reported: 'Şikâyetin alındı, teşekkürler.',
+  reported: 'Şikâyetin alındı, teşekkürler. Mümkünse {n} saat içinde bakılır.',
   tooFast: 'Çok hızlı yazdın, biraz bekle.',
   repeated: 'Bunu az önce yazdın.',
   noLinks: 'Bağlantı gönderilemez.',

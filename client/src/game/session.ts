@@ -10,7 +10,7 @@ import {
 } from '../../../shared/lineage.ts';
 import type { KeyHolder } from '../../../shared/people.ts';
 import { PROTOCOL } from '../../../shared/protocol.ts';
-import type { Ranking } from '../../../shared/ranking.ts';
+import type { Period, Ranking } from '../../../shared/ranking.ts';
 import { CROWN_LOOK, crownStyle } from '../../../shared/results.ts';
 import { language } from '../i18n/index.ts';
 import { backUpKeys, forgetKey } from '../net/account-keys.ts';
@@ -85,6 +85,8 @@ export class Session {
   onAccount: (answer: AccountAnswer) => void = () => {};
   /** The account of this page is gone for good. */
   onErased: () => void = () => {};
+  /** The player has another name than before. */
+  onRenamed: () => void = () => {};
   /** The lineage as the server has told it last, and who wants to hear of the next answer. */
   lineage: LineageView | null = null;
   private readonly lineageWatchers = new Set<(lineage: LineageView) => void>();
@@ -199,6 +201,12 @@ export class Session {
       this.onAccount(answer);
     });
     net.listen('erased', () => this.loseAccount());
+    net.listen('renamed', ({ name }) => {
+      this.name = name;
+      save('name', name);
+      keepPerson();
+      this.onRenamed();
+    });
     net.listen('me', ({ style }) => {
       this.style = style;
     });
@@ -376,6 +384,10 @@ export class Session {
   /** Somebody finds the name of a family in the ranking bad. */
   reportFamily(id: number) {
     this.net.send({ t: 'family', do: 'report', id, token: this.token });
+  }
+  /** The same for a player: one of the ranking, or one whose key the lists of this player have. */
+  reportName(who: { board: Period; name: string } | { key: string }) {
+    this.net.send({ t: 'badname', token: this.token, ...who });
   }
 
   /** While the panel with the ranking is open, its numbers follow the game. */

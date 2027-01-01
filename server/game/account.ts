@@ -4,6 +4,7 @@ import type { Client } from '../client.ts';
 import type { Owner } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { readToken, TRANSFER_SECONDS } from '../keys.ts';
+import { forgetAddresses } from './children.ts';
 import { eraseAccount } from './erase.ts';
 import type { ClientMessage } from './messages.ts';
 import { countSecond, playedSeconds } from './played-time.ts';
@@ -53,7 +54,7 @@ function setChild(game: Game, id: string, isChild: boolean): 0 | 1 {
   if (!profile) return 0;
   if (isChild) {
     profile.meta.child = 1;
-    game.store.visits.forgetAddresses(id);
+    forgetAddresses(game, id);
   } else delete profile.meta.child;
   game.store.put(id, profile);
   return isChild ? 1 : 0;

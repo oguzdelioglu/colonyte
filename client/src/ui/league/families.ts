@@ -12,40 +12,9 @@ import { amount, t } from '../../i18n/index.ts';
 import { createElement, icon } from '../dom.ts';
 import { createSeal, createSmallSeal } from '../family/seal.ts';
 import { createGoal, familyGoalNote } from '../goals.ts';
-import { carefulButton } from '../panels/sheet.ts';
 import { createBadge, tierClass } from './badge.ts';
+import type { NameReports } from './name-reports.ts';
 import { createEntry, createPodium, PODIUM, type Selection } from './parts.ts';
-
-const thanks = () => createElement('small', 'lg-report', { role: 'status' }, t('chat.reported'));
-
-/** Names of families that the player finds bad. The button for one of them stays while the ranking is drawn again. */
-export class NameReports {
-  private readonly send: (id: number) => void;
-  private readonly sent = new Set<number>();
-  private current: { id: number; root: HTMLElement } | null = null;
-
-  constructor(send: (id: number) => void) {
-    this.send = send;
-  }
-
-  /** A button that asks before it reports, or thanks for the report. */
-  createFor(id: number): HTMLElement {
-    if (this.sent.has(id)) return thanks();
-    if (this.current?.id !== id) this.current = { id, root: this.createButton(id) };
-    return this.current.root;
-  }
-
-  private createButton(id: number): HTMLElement {
-    const report = () => {
-      this.sent.add(id);
-      this.send(id);
-      root.replaceWith(thanks());
-    };
-    const root = carefulButton('family.report', 'family.reportSure', report, 'link lg-report');
-    root.dataset.key = 'report';
-    return root;
-  }
-}
 
 /** Once enough players have reported a name, nobody sees it any more but the family itself. */
 const withName = (family: RankedFamily) => ({ ...family, name: family.name || t('family.hiddenName') });
@@ -76,7 +45,7 @@ function createRows(rows: RankedFamily[], families: number, selection: Selection
   return list;
 }
 
-function createDetails(family: RankedFamily, isHidden: boolean, reports: NameReports | null): HTMLElement {
+function createDetails(family: RankedFamily, isHidden: boolean, reports: NameReports): HTMLElement {
   const { id, name, level, members, here, me } = family;
   const facts = [t('family.memberCount', { n: members }), here ? t('family.hereCount', { n: here }) : ''];
   return createElement(
@@ -93,7 +62,7 @@ function createDetails(family: RankedFamily, isHidden: boolean, reports: NameRep
       createElement('em', '', {}, t('family.level', { level })),
     ),
     createElement('small', '', {}, facts.filter(Boolean).join(' · ')),
-    me || isHidden || !reports ? null : reports.createFor(id),
+    me || isHidden ? null : reports.forFamily(id),
   );
 }
 
@@ -110,7 +79,7 @@ const createEmptyNote = () =>
 export function createFamilies(
   { top, families }: FamilyBoard,
   selection: Selection | null,
-  reports: NameReports | null,
+  reports: NameReports,
   limit = Number.POSITIVE_INFINITY,
 ): HTMLElement[] {
   const rows = top.map(withName);

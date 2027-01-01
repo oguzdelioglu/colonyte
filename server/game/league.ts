@@ -156,6 +156,10 @@ export function sendRanking(game: Game, client: Client, token: unknown, isWatche
   });
 }
 
+/** The account behind a name on a board, or ''. */
+export const accountOnBoard = (game: Game, period: Period, name: string): string =>
+  readBoard(game, period).rows.find(({ player }) => player.name === name)?.id ?? '';
+
 /** Everyone in the game who is on the board of the week: number of the being and place. */
 export function rankedBeings(game: Game): [id: number, place: number][] {
   const online = onlinePlayers(game);

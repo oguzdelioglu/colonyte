@@ -1,6 +1,7 @@
 // What has happened in a family, as sentences: news for the moment, and the lines of its chronicle.
 import type { ChronicleKind, ChronicleLine, FamilyNews } from '../../../../shared/family.ts';
 import type { GoalKind } from '../../../../shared/goals.ts';
+import { REPORT_HOURS } from '../../../../shared/reports.ts';
 import { type MessageKey, t } from '../../i18n/index.ts';
 import type { IconName } from '../dom.ts';
 import { GOAL_LOOKS, goalText } from '../goals.ts';
@@ -29,7 +30,7 @@ const NEWS: Record<Exclude<FamilyNews, 'agreed'>, MessageKey> = {
 
 /** '' for news that needs no words. */
 export const familyNewsText = (k: FamilyNews, by: string): string =>
-  k === 'agreed' ? '' : t(NEWS[k], { name: by || t('work.aBee'), family: by });
+  k === 'agreed' ? '' : t(NEWS[k], { name: by || t('work.aBee'), family: by, n: REPORT_HOURS });
 
 const LINES: Record<ChronicleKind, { text: MessageKey; icon: IconName }> = {
   founded: { text: 'family.lineFounded', icon: 'seal' },

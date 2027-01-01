@@ -2,6 +2,7 @@
 // the server keeps about somebody who is too young.
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
+import { describeNow } from '../../server/admin/state.ts';
 import {
   AGE_GROUPS,
   type AgeGroup,
@@ -75,6 +76,12 @@ function enter(player: Player, name: string, country: string, options: Record<st
   return player.join({ name, ...options });
 }
 const addressesOf = (player: Player) => player.client.game.store.visits.of(player.account, 9).map(({ ip }) => ip);
+/** The addresses that the admin sees with a player who is connected: among those who are online, and in the journal. */
+const addressesShownFor = (player: Player) => {
+  const { game } = player.client;
+  const shown = [...describeNow(game).people, ...game.journal.list()].filter(({ key }) => key === player.account);
+  return [...new Set(shown.map(({ ip }) => ip))];
+};
 
 test('nothing is sent before the rules are accepted, and only the age group is stored', () => {
   const ada = join('Ada');
@@ -102,6 +109,8 @@ test('for somebody who is too young the chat is closed, and the address of the v
     const ada = enter(new Player(game), 'Ada', 'TR').acceptRules();
     assert.deepEqual(addressesOf(mina), [ADDRESS]);
     mina.acceptRules(12);
+    assert.deepEqual(addressesShownFor(mina), ['']);
+    assert.deepEqual(addressesShownFor(ada), [ADDRESS]);
     assert.deepEqual(mina.lastMessage('chatgate'), { t: 'chatgate', is: 'closed', from: 13, young: 1 });
     assert.deepEqual(addressesOf(mina), ['']);
     say(ada, 'can you read this?');
@@ -140,8 +149,11 @@ test('the country of the connection decides, not the one of the first visit', ()
 test('the profile of a child cannot accept anything, and turning a profile into one forgets the addresses', () => {
   const child = join('Mina', 'TR', { child: 1 }).acceptRules();
   assert.equal(child.client.game.profileOf(child.account)!.meta.chat, undefined);
+  assert.deepEqual(addressesShownFor(child), ['']);
   const ada = join('Ada').acceptRules();
   assert.deepEqual(addressesOf(ada), [ADDRESS]);
+  assert.deepEqual(addressesShownFor(ada), [ADDRESS]);
   ada.client.game.message(ada.client, { t: 'account', do: 'child', token: ada.token, on: 1 });
   assert.deepEqual(addressesOf(ada), ['']);
+  assert.deepEqual(addressesShownFor(ada), ['']);
 });

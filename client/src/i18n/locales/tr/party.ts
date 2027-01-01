@@ -40,6 +40,7 @@ export const party: Messages['party'] = {
   blockPlayer: '{name} oyuncusunu engelle',
   blocked: 'Engellenen oyuncular',
   unblock: 'Engeli kaldır',
+  reportName: '{name} adını şikâyet et',
   inviters: 'Seni partiye kim çağırabilir',
   fromAll: 'Herkes',
   fromFriends: 'Arkadaşlar',

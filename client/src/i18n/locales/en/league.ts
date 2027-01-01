@@ -53,6 +53,8 @@ export const league = {
     other: 'Places {from} to 100 are still free',
   },
   showAll: 'Show all {n} places',
+  report: 'Report this name',
+  reportSure: 'Press again to report it',
   scroll: '{scroll} shows more places',
 };
 

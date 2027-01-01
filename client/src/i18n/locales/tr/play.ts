@@ -98,6 +98,7 @@ export const notices: Messages['notices'] = {
   raisedYou: 'Seni {name} büyüttü',
   friendNear: 'Arkadaşın {name} yanında',
   ballKilled: 'Isı topu eşek arısını öldürdü!',
+  renamed: 'Adın kurallara uymuyordu. Artık adın {name}, başlangıç ekranından yeni bir ad seçebilirsin',
   spared: '{name} koruma altında, avlanamaz',
   unprotected: 'Artık yeni oyuncu sayılmıyorsun: eşek arıları seni de avlayabilir. Biri üzerine dalınca atılıp kaç',
   burst: 'Isı topunu parçaladın! Bu, her ömürde yalnız bir kez olur',

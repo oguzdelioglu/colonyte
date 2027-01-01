@@ -43,6 +43,7 @@ import { Parties } from './game/party.ts';
 import { standOnCell } from './game/placement.ts';
 import { countPlaces, countPlayers } from './game/places.ts';
 import { fillPopulation, spawnBot } from './game/population.ts';
+import { Reports } from './game/reports.ts';
 import { Robbers } from './game/robbers.ts';
 import { describeSelf } from './game/self-state.ts';
 import { isUnderTree, temperatureAtHome } from './game/surroundings.ts';
@@ -154,6 +155,7 @@ export class Game {
   joints: Joints;
   families: Families;
   chat: Chat;
+  reports: Reports;
   weeks: Weeks;
   year: Year;
   /** Limits for each address. Null in simulations and unit tests. */
@@ -200,6 +202,7 @@ export class Game {
     this.joints = new Joints(this);
     this.families = new Families(this);
     this.chat = new Chat(this);
+    this.reports = new Reports(this);
     this.weeks = new Weeks(this);
     this.year = new Year(this);
     this.guard = options.guard ?? null;

@@ -16,7 +16,8 @@ export const chat = {
   empty: 'Nobody has written here yet. Say hello!',
   befriend: 'Add as friend',
   report: 'Report',
-  reported: 'Reported. Thank you.',
+  /** n: hours */
+  reported: 'Reported, thank you. Somebody will look at it, within {n} hours if possible.',
   tooFast: 'That was too fast. Wait a moment.',
   repeated: 'You have just written that.',
   noLinks: 'Links cannot be sent.',

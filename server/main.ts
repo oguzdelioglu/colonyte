@@ -224,6 +224,7 @@ setInterval(pingClients, PING_INTERVAL_MS).unref();
 function tidy() {
   guard.tidy();
   game.moderation.tidy();
+  game.reports.tidy();
   store.visits.removeOld();
   store.keys.removeOldCodes();
   for (const [network, at] of refusalNotedAt) if (Date.now() - at > TIDY_INTERVAL_MS) refusalNotedAt.delete(network);

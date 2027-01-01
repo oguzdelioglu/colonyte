@@ -44,6 +44,7 @@ export interface DetailActions {
   /** hours 0: the player can write in the chat again */
   onMute: (key: string, hours: number) => void;
   onErase: (key: string) => void;
+  onTakeName: (key: string) => void;
 }
 
 /** A part of the window that is only drawn again when its data has changed. */
@@ -74,6 +75,9 @@ export class DetailWindow {
   private readonly kick = createElement('button', '', { type: 'button' }, text('people.kick'));
   private readonly mute = createSureButton(text('chat.muteDay'), text('chat.muteSure'), () =>
     this.actions.onMute(this.key, MUTE_HOURS),
+  );
+  private readonly takeName = createSureButton(text('reports.takeName'), text('reports.sure'), () =>
+    this.actions.onTakeName(this.key),
   );
   private readonly ban = createElement('button', 'danger', { type: 'button' }, text('people.ban'));
   private readonly health = createElement('i', 'meter');
@@ -201,7 +205,7 @@ export class DetailWindow {
           {},
           this.symbol,
           createElement('div', '', {}, this.name, this.status),
-          createElement('div', 'c-actions', {}, this.kick, this.mute, this.ban, close),
+          createElement('div', 'c-actions', {}, this.kick, this.mute, this.takeName, this.ban, close),
         ),
         this.banned.root,
         this.muted.root,
@@ -290,6 +294,7 @@ export class DetailWindow {
     this.status.classList.toggle('on', !!person);
     setVisible(this.kick, !!person && person.state !== 'menu');
     setVisible(this.mute, !!detail && !detail.muted);
+    setVisible(this.takeName, !!detail);
     setVisible(this.ban, !detail?.ban && !!(person || detail));
   }
 

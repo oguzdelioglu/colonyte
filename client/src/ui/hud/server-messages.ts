@@ -149,6 +149,8 @@ export interface ServerMessages {
   call: { id: number; by: string; s: number };
   /** The player has played for `h` hours, and nothing but this browser opens the account. */
   keepsafe: { h: number };
+  /** The name of the player broke the rules. This is the new one. */
+  renamed: { name: string };
 
   /** A new life begins. */
   welcome: object;

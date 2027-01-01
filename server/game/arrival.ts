@@ -1,6 +1,5 @@
 // A player joins: with a new life, with the stored one, or by taking over a bee that is still in the world.
 import { Mode } from '../../shared/actions.ts';
-import { isTooYoung } from '../../shared/chat-rules.ts';
 import { Kind } from '../../shared/constants.ts';
 import { PROTOCOL } from '../../shared/protocol.ts';
 import { clamp } from '../../shared/rng.ts';
@@ -12,12 +11,11 @@ import type { Client } from '../client.ts';
 import { firstDuty, hasFinishedLessons, nextDuty, send } from '../duty.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
-import { plainAddress, type Refusal } from '../guard.ts';
+import type { Refusal } from '../guard.ts';
 import { readToken } from '../keys.ts';
 import { inherit, legacyOf, openCard } from '../legacy.ts';
 import { applyLineage } from '../lineage.ts';
 import { banMessage } from '../moderation.ts';
-import { cleanName } from '../names.ts';
 import { propose } from '../perks.ts';
 import type { Profile } from '../persist.ts';
 import { awayLimit, noteActivity } from './attendance.ts';
@@ -26,6 +24,7 @@ import { beBorn, beBornAgain } from './birth.ts';
 import { sendHome } from './departure.ts';
 import { forgetGoals } from './goals.ts';
 import type { ClientMessage } from './messages.ts';
+import { nameFor } from './naming.ts';
 import { placeInNest, placeOnComb } from './placement.ts';
 import { countPlaces, roomForMore } from './places.ts';
 import { fillPopulation } from './population.ts';
@@ -60,7 +59,8 @@ export function join(game: Game, client: Client, message: ClientMessage) {
     return;
   }
   const { id, token, profile } = visitor.profile ? (visitor as Account) : openAccount(game, client, isChild);
-  profile.name = cleanName(String(message.name ?? ''), profile.name || (client.lang === 'en' ? 'Bee' : 'Arı'));
+  const { name, isRefused } = nameFor(profile, String(message.name ?? ''), client.lang);
+  profile.name = name;
   profile.meta.seen = Math.round(Date.now() / 1000);
   leaveOtherBody(game, id, kind);
   const company = findCompany(game, client, message, kind, isChild);
@@ -84,6 +84,7 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   game.save(entity);
   if (entity.isBee) fillPopulation(game);
   sendWelcome(game, client, entity, token, profile);
+  if (isRefused) client.raw({ t: 'renamed', name });
   if (company && !isBack) introduce(entity, company.host);
   game.friends.welcome(entity);
   game.parties.welcome(entity, company);
@@ -209,16 +210,10 @@ function connect(client: Client, entity: Entity, profile: Profile) {
   entity.dash = 0;
 }
 
-function noteVisit(game: Game, client: Client, { name, kind, isChild, owner }: Entity) {
-  const { id, profile } = owner!;
+function noteVisit(game: Game, client: Client, { name, kind, owner }: Entity) {
+  const { id } = owner!;
   client.account = { id, name };
-  const hasAddress = !isChild && !isTooYoung(profile.meta.chat, client.origin.country);
-  client.visit = game.store.visits.begin(id, {
-    ip: hasAddress ? plainAddress(client.ip) : '',
-    ...client.origin,
-    lang: client.lang,
-    kind,
-  });
+  client.visit = game.store.visits.begin(id, { ip: client.address, ...client.origin, lang: client.lang, kind });
 }
 
 // ---- lives ----

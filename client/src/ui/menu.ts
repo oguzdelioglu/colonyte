@@ -164,7 +164,7 @@ export class Menu {
     return this.freeSpace;
   }
 
-  /** Somebody else plays: their bee has a name of its own. */
+  /** Somebody else plays, or the player is called differently now: what stood in the field does not count any more. */
   forgetName() {
     this.nameInput.value = this.session.name;
     this.nameWasTyped = false;

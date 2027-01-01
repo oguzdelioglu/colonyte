@@ -110,8 +110,6 @@ export const family: Messages['family'] = {
   memberCount: '{n} üye',
   hereCount: '{n} kişi oyunda',
   hiddenName: 'Adı gizli',
-  report: 'Bu adı şikâyet et',
-  reportSure: 'Şikâyet için bir daha bas',
 };
 
 export const familyNames: Messages['familyNames'] = [

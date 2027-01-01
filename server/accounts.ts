@@ -89,12 +89,20 @@ export class Accounts {
     return row ? readRow(row, this.profileOf(id)) : null;
   }
 
+  /** The account of the player whom others know by this key, or ''. See keyOf() in game/friends.ts. */
+  withKey(key: string): string {
+    const row = this.db
+      .prepare(`SELECT id FROM players WHERE instr(data,:text)>0 AND json_extract(data,'$.meta.key')=:key`)
+      .get({ text: JSON.stringify(key), key });
+    return String(row?.id ?? '');
+  }
+
   /** Changes the profile of somebody who is not in the game. Returns whether the account exists. */
   change(id: string, edit: (profile: Profile) => void): boolean {
     if (!this.db.prepare('SELECT 1 FROM players WHERE id=?').get(id)) return false;
     const profile = this.profileOf(id);
     edit(profile);
-    this.db.prepare('UPDATE players SET data=? WHERE id=?').run(JSON.stringify(profile), id);
+    this.db.prepare('UPDATE players SET data=?,name=? WHERE id=?').run(JSON.stringify(profile), profile.name, id);
     return true;
   }
 
