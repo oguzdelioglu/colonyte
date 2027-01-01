@@ -1,10 +1,11 @@
 // The extra bees on the comb walk around the corner of a family: nobody stands on the seal or on the sleepers.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { beforeEach, mock, test } from 'node:test';
 import type { Crew } from '../../client/src/bee/crew.ts';
 import { Ambient } from '../../client/src/game/ambient.ts';
 import { MOVE } from '../../shared/constants.ts';
 import { cornerCell } from '../../shared/family.ts';
+import { Rng } from '../../shared/rng.ts';
 import { CELLS, World } from '../../shared/world.ts';
 
 const FRAME = 1 / 30;
@@ -12,6 +13,12 @@ const WALKERS = 60;
 const RADIUS = 4.5;
 /** As high as the code of a cell with wax gets. */
 const BUILT = 3;
+
+// The walkers choose their ways at random. Here they choose the same ones every time.
+beforeEach(() => {
+  const rng = new Rng(Number(process.env.SEED ?? 1));
+  mock.method(Math, 'random', () => rng.next());
+});
 
 /** The places at which a crew was asked to draw a bee, newest last. */
 function recordingCrew() {

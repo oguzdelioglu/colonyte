@@ -63,7 +63,7 @@ const SAME_SIDE = 1.2;
 /** What the walkers do when they stand still. */
 const PASTIMES = [Act.none, Act.clean, Act.nurse, Act.none, Act.groom, Act.fan, Act.nurse, Act.none];
 
-const random = Math.random;
+const random = () => Math.random();
 const randomPastime = () => PASTIMES[Math.floor(random() * PASTIMES.length)]!;
 /** Direction in which a comb side faces. */
 const facing = (side: number) => (side & 1 ? 1 : -1);
