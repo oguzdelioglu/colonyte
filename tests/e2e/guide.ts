@@ -162,7 +162,7 @@ const measureStartScreen = (page: Page) =>
 
 async function visitStartScreen(screen: Screen, language: Language) {
   const { page } = await open('/', screen, language);
-  await page.locator('.m-guide').waitFor();
+  await page.locator('a.m-guide').waitFor();
   const start = await measureStartScreen(page);
   const hasLinks =
     start.guideLink === LANGUAGES[language].guidePath && start.sourceLink!.startsWith('https://github.com/');

@@ -1,8 +1,12 @@
 // The page around the game: parameters of the address, canvas, and the cover shown while something is loading.
 
 import { type Device, deviceInUse, onDevice } from '../game/device.ts';
-import { language, t } from '../i18n/index.ts';
+import { isHalf, isOnRight, isTv, onSeat, topWindow } from '../game/seat.ts';
+import { language, setLanguage, t } from '../i18n/index.ts';
+import { isLanguage } from '../i18n/languages.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';
+import { isChild, onPerson } from '../ui/people.ts';
+import { load, onSavedElsewhere } from '../ui/storage.ts';
 
 export const parameters = new URLSearchParams(location.search);
 export const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -20,8 +24,11 @@ export function cover(isCovered: boolean, message = '') {
 
 /** Language and title of the page. */
 export function labelPage() {
-  document.documentElement.lang = language();
-  document.title = `COLONYTE: ${t('menu.tagline')}`;
+  const title = `COLONYTE: ${t('menu.tagline')}`;
+  for (const page of new Set([document, topWindow.document])) {
+    page.documentElement.lang = language();
+    page.title = title;
+  }
 }
 
 /** Little width or little height: the screen of a phone, upright or on its side. */
@@ -33,22 +40,36 @@ const madeForFingers = matchMedia('(pointer:coarse)');
 /**
  * The styles know the device in use and the layout by these classes:
  * touch: touch buttons. pad: a gamepad. Without both: keyboard and mouse.
- * compact: the display is laid out in groups. phone: a compact display on a small screen.
+ * compact: the display is laid out in groups. phone: a compact display with little room.
+ * half: one of two games at the same screen, with on-left or on-right. tv: a television. child: a player without league.
  */
 function showDevice(device: Device) {
   const { classList } = document.documentElement;
-  const isCompact = device === 'touch' || (device === 'pad' && madeForFingers.matches);
+  const isCompact = device === 'touch' || (device === 'pad' && madeForFingers.matches) || isHalf() || isTv();
   classList.toggle('touch', device === 'touch');
   classList.toggle('pad', device === 'pad');
   classList.toggle('compact', isCompact);
   classList.toggle('phone', isCompact && phoneSized.matches);
+  classList.toggle('half', isHalf());
+  classList.toggle('on-left', isHalf() && !isOnRight());
+  classList.toggle('on-right', isHalf() && isOnRight());
+  classList.toggle('tv', isTv());
+  classList.toggle('child', isChild());
 }
 
 export function preparePage() {
-  phoneSized.addEventListener('change', () => showDevice(deviceInUse()));
+  const update = () => showDevice(deviceInUse());
+  phoneSized.addEventListener('change', update);
   onDevice(showDevice);
-  showDevice(deviceInUse());
+  onSeat(update);
+  onPerson(update);
+  update();
   labelPage();
+  // another page of the game has changed the language, for example the other half of the screen
+  onSavedElsewhere('lang', () => {
+    const saved = load('lang');
+    if (isLanguage(saved)) setLanguage(saved);
+  });
   document.body.append(veil, meterElement);
   setVisible(meterElement, false);
 }

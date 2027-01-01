@@ -37,6 +37,8 @@
   --st: max(14px, env(safe-area-inset-top));
   --sb: max(16px, env(safe-area-inset-bottom));
   --ease: cubic-bezier(0.22, 0.9, 0.3, 1);
+  /* No letters are smaller than this, see couch.css. */
+  --least: 0px;
 }
 
 /* Reset */
@@ -129,7 +131,7 @@ kbd {
   margin: 0 0.1em;
   text-align: center;
   font:
-    600 0.86em / 1.2 Rubik,
+    600 max(var(--least), 0.86em) / 1.2 Rubik,
     sans-serif;
   color: var(--ink);
   background: var(--cream);

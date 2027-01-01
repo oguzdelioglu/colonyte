@@ -4,7 +4,7 @@ export const menu = {
   intro:
     'Wake in your cell, feed the larvae, fly to the flowers, dance the way home. Anyone in the hive may be a real player.',
   guide: 'Game guide',
-  guideNote: 'Tasks, controls, creatures and places',
+  guideNote: 'Tasks and controls',
   source: 'Source available · GitHub',
   chooseSide: 'Which side are you on?',
   bee: 'Honey bee',

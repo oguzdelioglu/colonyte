@@ -5,6 +5,7 @@
 import { Act, Mode } from '../shared/actions.ts';
 import { placeInJaws, placeOnHornet } from '../shared/carrying.ts';
 import { BALL, Button, Kind, STRIKE } from '../shared/constants.ts';
+import { CHILD } from '../shared/rules.ts';
 import { SURGE } from '../shared/surge.ts';
 import { SYNERGY } from '../shared/synergy.ts';
 import { WILD } from '../shared/wild.ts';
@@ -297,7 +298,11 @@ export class Combat {
     // whoever lies wounded has no health to lose: only the time counts
     if (!victim.alive || victim.hp <= 0 || victim.isUntouchable || (by && isSparedBy(by, victim))) return;
     if (by) provoke(by, victim);
-    const damage = fullDamage * (victim.has('armor') ? 0.85 : 1) * (victim.surgeSeconds > 0 ? SURGE.damage : 1);
+    const damage =
+      fullDamage *
+      (victim.has('armor') ? 0.85 : 1) *
+      (victim.surgeSeconds > 0 ? SURGE.damage : 1) *
+      (victim.isChild ? CHILD.damage : 1);
     const isWildAnimal = victim.kind > Kind.bird;
     if (by && (isWildAnimal || victim.isRival)) victim.hitters.set(by, this.game.time);
     if (by && isWildAnimal) {

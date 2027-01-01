@@ -64,6 +64,9 @@ export const posthog: Counter = {
     send('visit', { page: location.pathname.includes('guide') ? 'guide' : 'game' });
   },
 
+  // nothing is sent by itself
+  pause() {},
+
   stop() {
     save(VISITOR_KEY, '');
   },

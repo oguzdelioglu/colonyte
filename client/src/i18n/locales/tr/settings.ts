@@ -5,6 +5,7 @@ export const settings: Messages['settings'] = {
   tabGraphics: 'Görüntü',
   tabControls: 'Kontrol',
   tabSound: 'Ses',
+  tabPlayers: 'İki kişi',
   tabInterface: 'Arayüz',
   reset: 'Varsayılana dön',
   distance: 'Kamera uzaklığı',

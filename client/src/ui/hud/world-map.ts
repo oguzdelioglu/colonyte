@@ -5,8 +5,9 @@ import type { SelfState } from '../../../../shared/protocol.ts';
 import { AREAS, GROUNDS } from '../../../../shared/wild.ts';
 import { HIVE, NEST } from '../../../../shared/world.ts';
 import type { Mark, MarkKind } from '../../game/guide.ts';
+import { pixelRatio } from '../../game/seat.ts';
 import { distance, t, zoneName } from '../../i18n/index.ts';
-import { createElement, type IconName, keycap, rich, setMarkup, setText, setVisible } from '../dom.ts';
+import { createElement, type IconName, keycap, letterSize, rich, setMarkup, setText, setVisible } from '../dom.ts';
 import { FOE_LOOKS } from '../foes.ts';
 import { settings } from '../store.ts';
 import type { HudContext } from './context.ts';
@@ -172,7 +173,7 @@ export class WorldMap {
 
   private drawZoneNames(view: View) {
     const { painter, size } = view;
-    painter.font = `600 ${size > 460 ? 14 : 10.5}px Rubik,sans-serif`;
+    painter.font = `600 ${letterSize(size > 460 ? 14 : 10.5)}px Rubik,sans-serif`;
     painter.textAlign = 'center';
     painter.textBaseline = 'middle';
     painter.lineJoin = 'round';
@@ -279,14 +280,14 @@ const placeOn = ({ size, scale, x: middleX, z: middleZ }: View, x: number, z: nu
 /** Adapts the canvas to its size on the screen. Null while it is not visible. */
 function prepare(canvas: HTMLCanvasElement, size: number): CanvasRenderingContext2D | null {
   if (!size) return null;
-  const pixelRatio = Math.min(2, devicePixelRatio);
-  const pixels = Math.round(size * pixelRatio);
+  const scale = pixelRatio(2);
+  const pixels = Math.round(size * scale);
   if (canvas.width !== pixels) {
     canvas.width = pixels;
     canvas.height = pixels;
   }
   const painter = canvas.getContext('2d')!;
-  painter.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  painter.setTransform(scale, 0, 0, scale, 0, 0);
   painter.imageSmoothingQuality = 'high';
   return painter;
 }

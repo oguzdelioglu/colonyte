@@ -3,14 +3,18 @@
 import { jobForAge } from '../../../shared/constants.ts';
 import type { MeadowPlaces } from '../../../shared/places.ts';
 import { calendar } from '../../../shared/seasons.ts';
+import { addPlayer, hasRoomBeside } from '../couch/entrance.ts';
 import { onDevice } from '../game/device.ts';
+import { couch, isHalf, onSeat, seat } from '../game/seat.ts';
 import type { Peek, Refusal, RefusalDetails, Session } from '../game/session.ts';
 import { dateAndTime, jobName, language, languageInfo, type MessageKey, setLanguage, t } from '../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
 import { REPO } from '../links.ts';
-import { createElement, icon, logo, setText, setVisible, usesPad } from './dom.ts';
+import { createElement, type IconName, icon, logo, setText, setVisible, usesPad } from './dom.ts';
+import { focusOn } from './focus.ts';
 import { League } from './league.ts';
-import { guideSheet, leagueSheet, recoverSheet, settingsSheet } from './panels.ts';
+import { guideSheet, leagueSheet, peopleSheet, recoverSheet, settingsSheet } from './panels.ts';
+import { isChild, isUnknown, isVisitor, knownPeople, useGuest, useNewPerson } from './people.ts';
 import { readyName } from './ready-names.ts';
 import { SEASONS } from './seasons.ts';
 
@@ -35,6 +39,12 @@ const REFUSALS: Record<Refusal, MessageKey> = {
   excluded: 'app.excluded',
   kicked: 'app.kicked',
 };
+/** Picture, name and a small note: the ways out of the start screen look like this. */
+const wayContent = (symbol: IconName, name: MessageKey, note: MessageKey) => [
+  icon(symbol),
+  createElement('span', '', {}, createElement('b', '', {}, t(name)), createElement('small', '', {}, t(note))),
+];
+
 /** Why the player is not let in. */
 export function refusalText(why: Refusal, { s = 0, until = 0, reason = '' }: RefusalDetails = {}): string {
   const key = why === 'excluded' && !until ? 'app.excludedForGood' : REFUSALS[why];
@@ -77,6 +87,8 @@ export class Menu {
   private title!: HTMLElement;
   private main!: HTMLElement;
   private league!: League;
+  /** Another player joins at this screen. */
+  private addButton!: HTMLElement;
   /** Left and right edge of the free space between text and ranking, as shares of the width. Null: no ranking there. */
   private freeSpace: readonly [number, number] | null = null;
   /** Progress of loading, 0..1. */
@@ -100,13 +112,22 @@ export class Menu {
     document.body.append(this.root);
     this.measureSpace();
     addEventListener('resize', () => this.measureSpace());
+    let wasHalf = isHalf();
+    onSeat(() => {
+      if (wasHalf === isHalf()) return;
+      wasHalf = isHalf();
+      this.build();
+    });
   }
 
-  /** Runs again when the language changes. */
+  /** Runs again when the language or the player changes. */
   build() {
     this.nameInput.placeholder = t('menu.namePlaceholder');
+    this.nameInput.readOnly = isChild();
+    this.suggestName();
     this.title = createElement('h1', '', {});
     this.title.innerHTML = logo();
+    this.addButton = this.createAddButton();
     this.main = this.createMain();
     this.league = new League(this.session.ranking);
     this.league.root.classList.add('m-league');
@@ -115,12 +136,14 @@ export class Menu {
     this.choose(this.side, true);
     this.progress(this.loaded);
     this.refresh();
+    this.measureSpace();
   }
 
   private measureSpace() {
     const left = this.main.getBoundingClientRect().right;
     const board = this.league.root.getBoundingClientRect();
     this.freeSpace = board.width ? [left / innerWidth, board.left / innerWidth] : null;
+    setVisible(this.addButton, isHalf() || hasRoomBeside());
   }
 
   /** Where the insect of the picture has room. */
@@ -128,16 +151,23 @@ export class Menu {
     return this.freeSpace;
   }
 
-  /** Another account has been opened: its bee has a name of its own. */
+  /** Somebody else plays: their bee has a name of its own. */
   forgetName() {
-    this.nameInput.value = '';
+    this.nameInput.value = this.session.name;
     this.nameWasTyped = false;
-    this.suggestName();
+    this.isNameSuggested = false;
   }
 
-  /** With a gamepad nobody likes to write, so there is a name already. */
+  /** Somebody else plays, or the profile has become that of a child. */
+  showPerson() {
+    if (isChild()) this.side = BEE;
+    this.build();
+    this.onSide(this.side);
+  }
+
+  /** With a gamepad nobody likes to write, and the names of children come from the list. */
   private suggestName() {
-    if (!usesPad() || this.nameInput.value) return;
+    if (!(usesPad() || isChild()) || this.nameInput.value) return;
     this.nameInput.value = readyName();
     this.isNameSuggested = true;
   }
@@ -164,6 +194,7 @@ export class Menu {
       'div',
       'm-top',
       {},
+      this.createPersonButton(),
       createElement(
         'button',
         'btn quiet m-chip',
@@ -186,6 +217,23 @@ export class Menu {
     );
   }
 
+  /** Who plays. Somebody who is alone in this browser only sees the symbol. */
+  private createPersonButton(): HTMLElement {
+    const open = () => {
+      this.onTap();
+      peopleSheet(this.session);
+    };
+    const isOneOfMany = isHalf() || isChild() || isVisitor() || isUnknown() || knownPeople().length > 1;
+    const name = isVisitor() ? t('people.guest') : this.session.name || t('people.who');
+    return createElement(
+      'button',
+      `btn quiet m-who${isOneOfMany ? ' named' : ''}`,
+      { type: 'button', 'aria-label': t('people.who'), title: t('people.who'), onclick: open },
+      icon('friend'),
+      isOneOfMany ? createElement('span', '', {}, name) : null,
+    );
+  }
+
   private createMain(): HTMLElement {
     // a gamepad cannot use another page, so the guide opens in a window
     const openGuide = (event: Event) => {
@@ -203,19 +251,31 @@ export class Menu {
       createElement('p', 'm-intro', {}, t('menu.intro')),
       this.createForm(),
       createElement(
-        'a',
-        'm-guide',
-        { href: languageInfo().guidePath, onclick: openGuide },
-        icon('book'),
+        'div',
+        'm-ways',
+        {},
         createElement(
-          'span',
-          '',
-          {},
-          createElement('b', '', {}, t('menu.guide')),
-          createElement('small', '', {}, t('menu.guideNote')),
+          'a',
+          'm-guide',
+          { href: languageInfo().guidePath, onclick: openGuide },
+          ...wayContent('book', 'menu.guide', 'menu.guideNote'),
         ),
+        this.addButton,
       ),
     );
+  }
+
+  /** The way to a second player, or in a half back to one. */
+  private createAddButton(): HTMLElement {
+    const onclick = () => {
+      this.onTap();
+      if (!isHalf()) addPlayer();
+      else if (seat) couch?.close(seat);
+    };
+    const content = isHalf()
+      ? wayContent('exit', 'couch.closeHalf', 'couch.closeHalfNote')
+      : wayContent('gamepad', 'couch.play', 'couch.playNote');
+    return createElement('button', 'm-guide m-add', { type: 'button', onclick }, ...content);
   }
 
   private createForm(): HTMLElement {
@@ -235,15 +295,19 @@ export class Menu {
         this.nameInput,
         this.createDice(),
       ),
-      createElement(
-        'div',
-        'pick',
-        { role: 'radiogroup', 'aria-label': t('menu.chooseSide') },
-        this.createSideButton(BEE, 'menu.bee', 'menu.beeNote'),
-        this.createSideButton(HORNET, 'menu.hornet', 'menu.hornetNote'),
-      ),
+      isChild() ? createElement('p', 'm-child', {}, icon('star'), t('people.childHint')) : this.createSides(),
       this.note,
       createElement('div', 'm-go', {}, this.playButton, this.savedLife),
+    );
+  }
+
+  private createSides(): HTMLElement {
+    return createElement(
+      'div',
+      'pick',
+      { role: 'radiogroup', 'aria-label': t('menu.chooseSide') },
+      this.createSideButton(BEE, 'menu.bee', 'menu.beeNote'),
+      this.createSideButton(HORNET, 'menu.hornet', 'menu.hornetNote'),
     );
   }
 
@@ -363,6 +427,8 @@ export class Menu {
     }
     this.isQueued = false;
     this.nameInput.blur();
+    // whoever begins without saying who they are is new here
+    if (isUnknown() && !useNewPerson(false)) useGuest();
     this.busy = true;
     this.updatePlayButton();
     this.onPlay(name, this.side);
@@ -375,7 +441,7 @@ export class Menu {
     void field.offsetWidth;
     field.classList.add('bad');
     this.say(t('menu.nameMissing'), true);
-    if (!usesPad()) this.nameInput.focus();
+    if (!usesPad()) focusOn(this.nameInput);
   }
 
   private isHornetSideFull(): boolean {

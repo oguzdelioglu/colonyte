@@ -128,7 +128,10 @@ function detectDesktopQuality(renderer: string): Quality {
   return memory <= LITTLE_MEMORY_GB ? { ...LOW } : { ...MID };
 }
 
-/** lower: start one level below, because the last session was too slow even at the lowest resolution. */
+/**
+ * lower: start one level below, because the last session was too slow even at the lowest resolution, or because the
+ * computer has to draw two halves.
+ */
 export function detectQuality(force?: string | null, lower = false): Quality {
   if (!force && lower) return detectQuality().name === 'high' ? { ...MID } : { ...LOW };
   if (force === 'high') return { ...HIGH };

@@ -1,6 +1,7 @@
 // Reads the gamepads. Any number can be connected: the one that was used last steers. Its sticks and buttons are the same
 // for every kind of pad, see pad-maps.ts.
 import { clamp } from '../engine/math.ts';
+import { onSavedElsewhere } from '../ui/storage.ts';
 import { settings } from '../ui/store.ts';
 import { type PadKind, padKind, padName } from './pad-kinds.ts';
 import {
@@ -14,6 +15,7 @@ import {
   STANDARD_MAP,
   savePadMaps,
 } from './pad-maps.ts';
+import { couch, isInOtherHands, seat } from './seat.ts';
 
 /** A trigger counts as pressed from the first value on, and as released below the second one. */
 const PRESS_AT = 0.5;
@@ -63,13 +65,14 @@ export function stickPoint(x: number, y: number, deadZone: number, exponent = 1)
 }
 
 export class Pads {
-  /** Where the pads come from. */
-  source: () => readonly (Gamepad | null)[] = () => navigator.getGamepads?.() ?? [];
+  /** Where the pads come from. One half of a divided screen has only its own. */
+  source: () => readonly (Gamepad | null)[] = () =>
+    couch && seat ? couch.padsOf(seat) : (navigator.getGamepads?.() ?? []);
   onPress: (button: PadButton) => void = () => {};
   onRelease: (button: PadButton) => void = () => {};
   /** While set, it gets every press in the place of `onPress`. */
   capture: ((button: PadButton) => void) | null = null;
-  /** The pad that steers was taken away. */
+  /** The pad that steers was switched off. */
   onLost: () => void = () => {};
   /** Another pad steers now, or its buttons look different. */
   onKind: () => void = () => {};
@@ -84,6 +87,10 @@ export class Pads {
 
   constructor(maps = loadPadMaps()) {
     this.maps = maps;
+    // the other player has shown the buttons of a pad
+    onSavedElsewhere('pads', () => {
+      this.maps = loadPadMaps();
+    });
   }
 
   private get connected(): Gamepad[] {
@@ -124,6 +131,9 @@ export class Pads {
   poll(): boolean {
     const pads = this.connected;
     this.forgetLost(pads);
+    const [first] = pads;
+    // in one half of a divided screen it has been pressed already, to get there
+    if (couch && first && this.activeIndex < 0) this.activate(first);
     let wasUsed = false;
     for (const pad of pads) {
       const memory = this.memoryOf(pad);
@@ -192,7 +202,7 @@ export class Pads {
       if (index !== this.activeIndex) continue;
       this.activeIndex = -1;
       for (const button of held) this.onRelease(button);
-      this.onLost();
+      if (!isInOtherHands(index)) this.onLost();
     }
   }
 

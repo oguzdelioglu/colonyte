@@ -70,6 +70,17 @@ const RINGS = 17;
 const isUnder = (box: Box, x: number, y: number) =>
   x > box[0] - HALF_WIDTH && x < box[2] + HALF_WIDTH && y > box[1] - SPACE_BELOW && y < box[3] + SPACE_ABOVE;
 
+/** What a name above a bee needs around its anchor, which is the middle of its lower edge. */
+const NAME_HALF_WIDTH = 22;
+const NAME_HEIGHT = 14;
+
+/** Whether a name at this place would lie over a part of the interface. */
+export const hidesName = (covered: Box[], x: number, y: number) =>
+  covered.some(
+    ([left, top, right, bottom]) =>
+      x > left - NAME_HALF_WIDTH && x < right + NAME_HALF_WIDTH && y > top && y < bottom + NAME_HEIGHT,
+  );
+
 const isOnScreen = ({ w, h, marginX }: Area, x: number, y: number) =>
   x >= marginX && x <= w - marginX && y > 60 && y < h - 30;
 

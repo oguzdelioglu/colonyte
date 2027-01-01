@@ -3,14 +3,16 @@
 // Environment: DAY (0..1), the time of day
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import type { Page } from 'playwright-core';
+import type { Frame, Page } from 'playwright-core';
 import { Kind } from '../shared/constants.ts';
 import { AREAS } from '../shared/wild.ts';
 import { NEST } from '../shared/world.ts';
 import { collectErrors, launch } from './browser.ts';
 import { BROOD_CELL, creatureView, director, HEALTHY_FORAGER, inPage, installFilm, queenView } from './film.ts';
+import { halfOf, sitDown } from './halves.ts';
 import { offsetFor, stage } from './stage.ts';
 import { exitAfter } from './timeout.ts';
+import { PAD_IDS, VirtualPad } from './virtual-pad.ts';
 
 const OUTPUT = 'client/src/guide/img';
 const RAW = '.shots/guide';
@@ -319,6 +321,50 @@ async function takeShot(page: Page, shot: Shot) {
   saveAsWebp(shot.name, width);
 }
 
+// ---- two players at one screen ----
+
+/** Once per language. */
+const SHARED_SCREENS = [
+  { name: 'couch-tr', locale: 'tr-TR' },
+  { name: 'couch-en', locale: 'en-US' },
+];
+
+/** One player is on the way to the flowers, and the other one works in the brood nest. */
+async function takeSharedScreen({ name, locale }: (typeof SHARED_SCREENS)[number]) {
+  const [width, height] = DISPLAY_SIZE;
+  const page = await (await browser.newContext({ locale, viewport: { width, height } })).newPage();
+  errorLists.push(collectErrors(page));
+  await VirtualPad.install(page);
+  await page.addInitScript(sitDown({ knowsTour: true }));
+  await page.goto(`${game.url}/couch/?q=high`);
+  const halves = await Promise.all([halfOf(page, 1), halfOf(page, 2)]);
+  const isPlaying = `game.joined&&game.self&&!document.querySelector('#veil').classList.contains('on')`;
+  for (const half of halves) {
+    await half.waitForFunction('window.ready===true', undefined, { timeout: 40_000 });
+    await half.evaluate(`document.querySelector('.m-go .btn').click()`);
+    await half.waitForFunction(isPlaying, undefined, { timeout: 15_000 });
+  }
+  const pad = new VirtualPad(page);
+  await pad.plug(PAD_IDS.xbox);
+  await pad.press('north');
+  const send = (half: Frame, options: object) =>
+    half.evaluate(`game.net.send(${JSON.stringify({ t: 'dev', ...options })})`);
+  const [outside, inside] = halves as [Frame, Frame];
+  const ground = (await outside.evaluate('game.world.height(150,-170)')) as number;
+  await send(outside, { set: { ...HEALTHY_FORAGER, pollen: 0.5, nectar: 0.35 }, tp: [150, ground + 32, -170] });
+  await send(inside, { set: { ...HEALTHY_FORAGER, age: 8 }, cell: BROOD_CELL });
+  await page.waitForTimeout(500);
+  await send(outside, { duty: 'nectar' });
+  await send(inside, { duty: 'feed' });
+  await outside.evaluate('game.input.yaw=Math.PI/2');
+  // until the news of the arrival are gone
+  await page.waitForTimeout(4500);
+  for (const half of halves) await half.evaluate('hud.fest.clear()');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${RAW}/${name}.png` });
+  saveAsWebp(name, width);
+}
+
 const only = (process.argv[2] ?? '').split(',').filter(Boolean);
 mkdirSync(OUTPUT, { recursive: true });
 mkdirSync(RAW, { recursive: true });
@@ -356,6 +402,7 @@ try {
     ...shares.map((shots) => takeAll(shots, 'tr-TR')),
     ...(english.length ? [takeAll(english, 'en-US')] : []),
   ]);
+  for (const shared of SHARED_SCREENS) if (!only.length || only.includes(shared.name)) await takeSharedScreen(shared);
 } finally {
   await browser.close();
   await game.close();

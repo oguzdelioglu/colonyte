@@ -36,6 +36,7 @@ import { WorkPrompt } from './hud/work-prompt.ts';
 import { WorldMap } from './hud/world-map.ts';
 import { WorldMarkers } from './hud/world-markers.ts';
 import { ZoneTitle } from './hud/zone-title.ts';
+import { isChild } from './people.ts';
 import { area } from './place.ts';
 import { hasFlag } from './player-state.ts';
 import { onSettings, settings } from './store.ts';
@@ -400,7 +401,9 @@ export class Hud {
     return this.scoreboard.isOpen;
   }
 
+  /** Children have no place in the league. */
   toggleBoard() {
+    if (isChild()) return;
     this.map.toggle(false);
     this.scoreboard.toggle();
   }
@@ -459,7 +462,7 @@ export class Hud {
     const isDead = self.mode === Mode.dead;
     this.worldMarkers.update(self, isHelpless, markerArea);
     this.foeMarks.update(dt, markerArea, isDead || self.hp <= 0);
-    this.nameTags.update(self, isDead);
+    this.nameTags.update(self, isDead, this.covered.boxes);
   }
 
   private updateSlowParts(self: SelfState, isInside: boolean) {

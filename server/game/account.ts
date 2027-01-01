@@ -23,6 +23,7 @@ const OFFER_STEP = 300;
 
 /**
  * transfer: a code for another device that is at hand. backup: a code to write down. signout: only this device stays.
+ * child: turns the account into the profile of a child, or back.
  * All of them tell how many devices are signed in, and whether there is a code that somebody has written down.
  */
 export function manageAccount(game: Game, client: Client, message: ClientMessage) {
@@ -35,8 +36,18 @@ export function manageAccount(game: Game, client: Client, message: ClientMessage
   const answer: Record<string, unknown> = { t: 'account', do: request };
   if (request === 'transfer') Object.assign(answer, { code: keys.transferCode(id), s: TRANSFER_SECONDS });
   else if (request === 'backup') answer.code = keys.backupCode(id);
+  else if (request === 'child') answer.child = setChild(game, id, message.on === 1);
   else signOutOthers(game, client, id, token);
   client.raw({ ...answer, devices: keys.countOf(id), backup: keys.hasBackupCode(id) ? 1 : 0 });
+}
+
+function setChild(game: Game, id: string, isChild: boolean): 0 | 1 {
+  const profile = game.profileOf(id);
+  if (!profile) return 0;
+  if (isChild) profile.meta.child = 1;
+  else delete profile.meta.child;
+  game.store.put(id, profile);
+  return isChild ? 1 : 0;
 }
 
 function signOutOthers(game: Game, client: Client, id: string, token: string) {
@@ -47,13 +58,16 @@ function signOutOthers(game: Game, client: Client, id: string, token: string) {
   playing.ws.close(1000, 'signed out');
 }
 
-/** Exchanges a code for a key of its account. */
-export function redeemCode(game: Game, client: Client, code: string) {
+/** Exchanges a code for a key of its account. keys: those of everybody who plays in the browser. */
+export function redeemCode(game: Game, client: Client, { code, keys }: ClientMessage) {
   if (Date.now() - client.recoverAt < REDEEM_INTERVAL_MS) return;
   client.recoverAt = Date.now();
   // the guard makes guessing pointless
   const isAllowed = !game.guard || game.guard.allowsCode(client.ip);
-  client.raw({ t: 'recovered', token: isAllowed ? game.store.keys.redeem(code) : null });
+  const known = Array.isArray(keys) ? keys.map(readToken) : [];
+  const token = isAllowed ? game.store.keys.redeem(String(code), Date.now(), known) : null;
+  const { name, child } = token ? game.store.holderOf(token) : {};
+  client.raw({ t: 'recovered', token, name, child });
 }
 
 // ---- the offer of a code ----

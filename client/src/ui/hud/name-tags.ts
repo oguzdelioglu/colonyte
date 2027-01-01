@@ -9,6 +9,7 @@ import type { Remote } from '../../net/net.ts';
 import { createElement, setText, setVisible } from '../dom.ts';
 import { icon } from '../icons.ts';
 import { createBadge } from '../league/badge.ts';
+import { type Box, hidesName } from '../place.ts';
 import { settings } from '../store.ts';
 import type { HudContext } from './context.ts';
 
@@ -36,7 +37,8 @@ export class NameTags {
     this.root.append(this.ghostTag);
   }
 
-  update(self: SelfState, hide: boolean) {
+  /** covered: where the interface is. Names do not lie over it. */
+  update(self: SelfState, hide: boolean, covered: Box[]) {
     const { game } = this.context;
     const { w: width, h: height } = game.view;
     const seen = new Set<number>();
@@ -56,7 +58,10 @@ export class NameTags {
         this.colorMate(tag, id);
         const { style } = tag;
         style.transform = `translate(${point[0].toFixed(1)}px,${point[1].toFixed(1)}px)`;
-        style.opacity = clamp((this.isMate(id) ? 1.9 : 1.3) - range / 150).toFixed(2);
+        const strength = hidesName(covered, point[0], point[1])
+          ? 0
+          : clamp((this.isMate(id) ? 1.9 : 1.3) - range / 150);
+        style.opacity = strength.toFixed(2);
       }
     }
     for (const [id, tag] of this.tags) {

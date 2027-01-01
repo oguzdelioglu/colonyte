@@ -295,7 +295,6 @@ export class Entity {
   /** without its player: seconds until it leaves the world, wherever it is */
   orphan = 0;
   cell = -1;
-  friend: Entity | null = null;
   circuits = 0;
   private fedSeconds = 0;
   private fedById = -1;
@@ -377,6 +376,10 @@ export class Entity {
   /** The bee of a new player: hornets and robbers leave it alone, unless it has just attacked one of them. */
   get isProtected() {
     return this.provoked <= 0 && isNewcomer(this);
+  }
+  /** Belongs to the profile of a child, see game/children.ts. */
+  get isChild() {
+    return !!this.owner?.profile.meta.child;
   }
   get maxHp() {
     return this.isRival ? ROBBER_HP : (MAX_HP[this.kind] ?? 100);
@@ -553,7 +556,7 @@ export class Entity {
       (this.holding || this.prey > 0 ? EntFlag.carrying : 0) |
       (this.energy < HUNGRY_ENERGY && this.isBee ? EntFlag.hungry : 0) |
       (this.cargo > 0 ? EntFlag.cargo : 0) |
-      (this.isUntouchable || this.isProtected ? EntFlag.spared : 0) |
+      (this.isUntouchable || this.isProtected || this.isChild ? EntFlag.spared : 0) |
       (this.isRival ? EntFlag.rival : 0);
   }
   /** In flight only the yaw is sent, on a surface its normal and the direction on it. */

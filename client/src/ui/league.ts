@@ -3,6 +3,7 @@
 import type { Period, Ranking } from '../../../shared/ranking.ts';
 import { t } from '../i18n/index.ts';
 import { createElement, icon } from './dom.ts';
+import { focusOn } from './focus.ts';
 import { createGoal } from './league/goal.ts';
 import {
   createDetails,
@@ -48,7 +49,7 @@ export class League {
     const scrolled = this.root.querySelector('.lg-rows')?.scrollTop ?? 0;
     this.root.classList.toggle('still', isStill);
     this.root.replaceChildren(this.createHead(), ...this.createBody());
-    if (focused) this.root.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus({ preventScroll: true });
+    if (focused) focusOn(this.root.querySelector<HTMLElement>(`[data-key="${focused}"]`));
     this.root.querySelector('.lg-rows')?.scrollTo(0, scrolled);
   }
 

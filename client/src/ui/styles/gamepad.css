@@ -70,22 +70,30 @@
   margin-right: 0.35em;
 }
 /* Windows leave room for it. */
-.pad .modal:not(.dock) {
-  padding-bottom: calc(max(9px, env(safe-area-inset-bottom)) + 46px);
+.pad {
+  --help: calc(max(9px, env(safe-area-inset-bottom)) + 46px);
 }
-.pad .sets.dock .sheet {
-  padding-bottom: calc(max(9px, env(safe-area-inset-bottom)) + 46px);
+.pad :is(.modal:not(.dock), .sets.dock .sheet, .finale) {
+  padding-bottom: var(--help);
 }
 .sets.dock > .pad-help {
   left: auto;
   right: calc(var(--dx) / 2);
   translate: 50% 0;
 }
-.pad .finale {
-  padding-bottom: calc(max(9px, env(safe-area-inset-bottom)) + 46px);
-}
 .pad .finale .end {
   padding-bottom: 0;
+}
+/* The traits that go on behind the buttons do not come out again below them. */
+.pad .finale .end::before {
+  bottom: calc(-1 * var(--help));
+}
+/* In the compact display it would lie over the prompt. Only the tour needs both. */
+.pad.compact:has(dialog[open]:not(.tour)) .prompt {
+  visibility: hidden;
+}
+.pad.compact:has(.tour) .prompt {
+  bottom: calc(var(--help) + 8px);
 }
 @media (max-aspect-ratio: 1 / 1) {
   .sets.dock > .pad-help {
@@ -401,7 +409,7 @@ html:not(.touch) .pz-tiles {
 /* Two buttons as a sample of how all of them look */
 .looks {
   display: inline-flex;
-  font-size: 12.5px;
+  font-size: max(var(--least), 12.5px);
 }
 .seg button:has(.looks) {
   flex: 1;
@@ -575,12 +583,10 @@ html:not(.touch) .pz-tiles {
   }
   .pad-help {
     padding-block: 4px;
-    font-size: 12.5px;
+    font-size: max(var(--least), 12.5px);
   }
-  .pad .modal:not(.dock),
-  .pad .finale,
-  .pad .sets.dock .sheet {
-    padding-bottom: calc(max(9px, env(safe-area-inset-bottom)) + 32px);
+  .pad {
+    --help: calc(max(9px, env(safe-area-inset-bottom)) + 32px);
   }
   .pad-picture {
     width: 240px;

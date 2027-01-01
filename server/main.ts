@@ -175,8 +175,7 @@ function handleRequest(request: IncomingMessage, response: ServerResponse) {
 function answerPage(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const isOwnPage = hasOwnOrigin(request);
   // a browser always names the page that sends something
-  if (request.url === KEYS_PATH && request.headers.origin && isOwnPage)
-    return answerKeys(store.keys, request, response);
+  if (request.url === KEYS_PATH && request.headers.origin && isOwnPage) return answerKeys(store, request, response);
   if (request.url === '/api/milestone' && passOnUsage && isOwnPage)
     return passOnUsage(request, response, addressOf(request));
   return serveFile(request, response);

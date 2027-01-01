@@ -32,6 +32,8 @@ const DEED_ICONS: Record<string, IconName> = {
 const FULL = 0.86;
 const LOW = 0.16;
 const CELL_HEIGHT = 60;
+/** Honey below this level does not reach the number, which is light then. */
+const NUMBER_LEVEL = 0.5;
 
 /** Which player is chosen, by the position on the board, and what happens when another one is chosen. */
 export interface Selection {
@@ -48,7 +50,7 @@ let cellCount = 0;
 export function honeyCell(place: number, level: number): HTMLElement {
   const id = `lgc${cellCount++}`;
   const top = CELL_HEIGHT * (1 - level);
-  const cell = createElement('span', `lg-cell${place > 99 ? ' long' : ''}`);
+  const cell = createElement('span', `lg-cell${place > 99 ? ' long' : ''}${level < NUMBER_LEVEL ? ' low' : ''}`);
   cell.innerHTML =
     `<svg viewBox="0 0 52 60" aria-hidden="true"><clipPath id="${id}"><path d="${HEXAGON_PATH}"/></clipPath>` +
     `<path class="b" d="${HEXAGON_PATH}"/><g clip-path="url(#${id})">` +

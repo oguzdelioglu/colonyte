@@ -1,11 +1,15 @@
 // The session: the key of the account, connection, reconnecting and joining. The interface only listens to the callbacks.
+import type { KeyHolder } from '../../../shared/people.ts';
 import { PROTOCOL } from '../../../shared/protocol.ts';
 import type { Ranking } from '../../../shared/ranking.ts';
 import { language } from '../i18n/index.ts';
-import { backUpKey } from '../net/account-keys.ts';
+import { backUpKeys } from '../net/account-keys.ts';
 import type { AccountAnswer, AccountRequest, Colony, Peek, RefusalReport, Welcome } from '../net/messages.ts';
 import type { Net } from '../net/net.ts';
+import { allKeys, isChild, makePlaceFor, noteChild, readPerson } from '../ui/people.ts';
+import { keepPerson } from '../ui/storage.ts';
 import { load, save } from '../ui/store.ts';
+import { beforeLeaving, neighbour, reloadPage } from './seat.ts';
 
 export type { Card, Colony, Peek, Welcome } from '../net/messages.ts';
 
@@ -60,7 +64,7 @@ export class Session {
   /** The player was away for too long: the bee has gone to rest. */
   onRest: () => void = () => {};
   onRecover: (succeeded: boolean) => void = () => {};
-  /** This browser belongs to another account from now on. */
+  /** Another account plays in this page from now on. */
   onSwitch: () => void = () => {};
   onAccount: (answer: AccountAnswer) => void = () => {};
   onColony: (colony: Colony) => void = () => {};
@@ -80,6 +84,8 @@ export class Session {
   private retryPause = 0;
   /** Invitation code of the friend whose link opened the page. */
   private friend: string;
+  /** The next entry comes from the start screen: with a player in the other half, it leads to their side. */
+  private isArrival = true;
   private readonly digest: () => number | string | null;
 
   /** digest: fingerprint of the world in this page, or null as long as it is not built. */
@@ -91,6 +97,7 @@ export class Session {
     this.listenToConnection();
     this.listenToServer();
     this.stayConnected();
+    beforeLeaving(() => this.rememberLife());
   }
 
   private listenToConnection() {
@@ -118,6 +125,7 @@ export class Session {
     net.listen('peek', (peek) => {
       this.peek = peek;
       this.colony = peek.col;
+      if (peek.me) noteChild(peek.me.child === 1);
       this.onPeek(peek);
     });
     net.listen('ranking', (ranking) => {
@@ -157,11 +165,13 @@ export class Session {
       this.hasPlace = false;
       this.onRest();
     });
-    net.listen('recovered', ({ token }) => {
-      if (token) this.openAccount(token);
-      this.onRecover(!!token);
+    net.listen('recovered', ({ token, name = '', child }) =>
+      this.onRecover(!!token && this.openAccount({ key: token, name, child })),
+    );
+    net.listen('account', (answer) => {
+      if (answer.do === 'child') noteChild(answer.child === 1);
+      this.onAccount(answer);
     });
-    net.listen('account', (answer) => this.onAccount(answer));
     net.listen('done', () => setTimeout(() => this.askForRanking(FRESH_RANKING_MS), REWARD_COUNTED_MS));
     net.listen('welcome', (welcome) => this.enter(welcome));
   }
@@ -191,24 +201,46 @@ export class Session {
     this.kind = welcome.kind;
     this.lives = welcome.lives;
     save('token', welcome.token);
-    void backUpKey(welcome.token);
+    noteChild(welcome.child === 1);
+    keepPerson();
+    void backUpKeys(allKeys());
     this.friend = '';
+    this.isArrival = false;
     this.inherited = null;
     this.playing = true;
     this.hasPlace = true;
     this.onWelcome(welcome);
   }
 
-  /** This browser plays with another account: a code has brought it, or its key was found again. */
-  openAccount(token: string) {
-    this.token = token;
-    this.name = '';
-    save('token', token);
-    save('name', '');
-    void backUpKey(token);
+  /** A code has brought another account. Returns false when somebody plays with it in the other half of the screen. */
+  private openAccount(holder: KeyHolder): boolean {
+    if (!makePlaceFor(holder)) return false;
+    void backUpKeys(allKeys());
+    this.findPerson();
+    return true;
+  }
+
+  /** The storage has the keys of the accounts again. */
+  findPerson() {
+    this.readPerson();
+    if (this.net.open) this.ask();
+  }
+
+  /** Somebody else plays from now on, see ui/people.ts. Only on the start screen. */
+  switchPerson() {
+    this.readPerson();
+    // an answer about the one before may still be on its way
+    this.leave();
+  }
+
+  private readPerson() {
+    this.name = load('name');
+    this.token = load('token');
+    this.inv = '';
+    if (this.peek) this.peek = { ...this.peek, me: null };
     this.rankingAskedAt = 0;
     this.onSwitch();
-    if (this.net.open) this.ask();
+    readPerson();
   }
 
   private setStatus(status: Status) {
@@ -241,17 +273,21 @@ export class Session {
 
   /** The server runs a new version: the page reloads once. If that does not help, the message stays. */
   private reloadForNewVersion() {
-    const wasPlaying = this.playing;
+    this.rememberLife();
     this.playing = false;
     this.setStatus('version');
     const lastReload = Number(load('reload') || 0);
     if (Date.now() - lastReload <= RELOAD_INTERVAL_MS) return;
     save('reload', String(Date.now()));
-    if (wasPlaying) save('again', `${Date.now()}:${this.kind}`);
-    setTimeout(() => location.reload(), RELOAD_DELAY_MS);
+    setTimeout(reloadPage, RELOAD_DELAY_MS);
   }
 
-  /** Right after a reload for a new version the game continues without the menu: the kind of the bee, or null. */
+  /** The page is about to be loaded again: whoever plays wants to go on. */
+  private rememberLife() {
+    if (this.playing) save('again', `${Date.now()}:${this.kind}`);
+  }
+
+  /** Right after such a reload the game continues without the menu: the kind of the bee, or null. */
   kindToResume(): number | null {
     const [reloadedAt, kind] = load('again').split(':').map(Number);
     save('again', '');
@@ -293,6 +329,7 @@ export class Session {
 
   /** Into the saved life, or after a life card into the next one. */
   private join() {
+    const beside = this.isArrival ? neighbour()?.invite : undefined;
     this.net.send({
       ...(this.inherited === null ? { t: 'join' } : { t: 'reborn', trait: this.inherited }),
       name: this.name,
@@ -301,6 +338,8 @@ export class Session {
       lang: language(),
       away: Math.round(this.secondsAway()),
       ...(this.friend ? { with: this.friend } : {}),
+      ...(beside ? { beside } : {}),
+      ...(isChild() ? { child: 1 } : {}),
     });
   }
 
@@ -333,6 +372,7 @@ export class Session {
   leave() {
     this.playing = false;
     this.hasPlace = false;
+    this.isArrival = true;
     this.net.drop();
     this.setStatus('connecting');
     this.connect();
@@ -347,12 +387,18 @@ export class Session {
     else this.connectAtOnce();
   }
 
+  /** The keys tell the server which accounts are on the list already. */
   recover(code: string) {
-    this.net.send({ t: 'recover', code });
+    this.net.send({ t: 'recover', code, keys: allKeys() });
   }
 
-  manageAccount(request: AccountRequest) {
-    this.net.send({ t: 'account', do: request, token: this.token });
+  manageAccount(request: AccountRequest, isOn = false) {
+    this.net.send({
+      t: 'account',
+      do: request,
+      token: this.token,
+      ...(request === 'child' ? { on: isOn ? 1 : 0 } : {}),
+    });
   }
 
   signal(k: number) {
@@ -367,7 +413,8 @@ export class Session {
     this.net.send({ t: 'giveup' });
   }
 
+  /** The address of the start page, also when this page is one half of the screen. */
   get invite() {
-    return `${location.origin}${location.pathname}?with=${this.inv}`;
+    return `${location.origin}/?with=${this.inv}`;
   }
 }

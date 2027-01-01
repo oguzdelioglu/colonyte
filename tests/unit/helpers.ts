@@ -228,3 +228,41 @@ export function soilCellsAround(game: Game, entity: Entity) {
   assert.ok(cell >= 0);
   for (const dirty of [cell, ...neighbors(cell, [])]) game.colony.set(dirty, Cell.dirty, 0);
 }
+
+/** The storage of a browser window. */
+export class FakeStorage {
+  private readonly values = new Map<string, string>();
+
+  get length() {
+    return this.values.size;
+  }
+
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string) {
+    this.values.set(key, String(value));
+  }
+
+  removeItem(key: string) {
+    this.values.delete(key);
+  }
+
+  clear() {
+    this.values.clear();
+  }
+
+  copy() {
+    return Object.fromEntries(this.values);
+  }
+}
+
+/** Gives this process the storage of a browser. Modules that read it have to be imported afterwards. */
+export function useFakeStorage() {
+  const local = new FakeStorage();
+  const session = new FakeStorage();
+  Object.defineProperty(globalThis, 'localStorage', { value: local, writable: true, configurable: true });
+  Object.defineProperty(globalThis, 'sessionStorage', { value: session, writable: true, configurable: true });
+  return { local, session };
+}

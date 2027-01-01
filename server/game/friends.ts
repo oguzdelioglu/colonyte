@@ -106,6 +106,10 @@ export class Friends {
       return;
     }
     if (mine === 'friend') return;
+    if (entity.isChild || other.isChild) {
+      this.tell(client, 'closed', other.name);
+      return;
+    }
     const theirs = this.relation(other, keyOf(entity));
     if (mine === 'asks' || theirs === 'asked') {
       this.write(entity, key, 'asks', other.name);
@@ -170,6 +174,7 @@ export class Friends {
 
   /** Whether `host` can invite `guest` to a party. */
   mayInvite(host: Entity, guest: Entity): boolean {
+    if (host.isChild || guest.isChild) return false;
     if (this.isBlocked(guest, host) || this.isBlocked(host, guest)) return false;
     const who = guest.owner?.profile.meta.inviters ?? 'all';
     return who === 'all' || (who === 'friends' && this.relation(guest, keyOf(host)) === 'friend');

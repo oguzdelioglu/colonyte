@@ -7,7 +7,7 @@
   bottom: 1px;
   transform: translateX(-50%);
   pointer-events: none;
-  font-size: 11.5px;
+  font-size: max(var(--least), 11.5px);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

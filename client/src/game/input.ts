@@ -5,6 +5,7 @@ import { settings } from '../ui/store.ts';
 import { deviceInUse } from './device.ts';
 import { ACTION_BUTTONS, type Action, actionOf } from './keys.ts';
 import { MouseFilter } from './mouse-filter.ts';
+import { hasKeyboard } from './seat.ts';
 
 const START_PITCH = -0.12;
 const MIN_PITCH = -1.5;
@@ -140,7 +141,7 @@ export class Input {
 
   private listenToKeyboard() {
     document.addEventListener('keydown', (event) => {
-      if (event.repeat || (event.target as HTMLElement).tagName === 'INPUT') return;
+      if (event.repeat || !hasKeyboard() || (event.target as HTMLElement).tagName === 'INPUT') return;
       if (this.onKey(event.code, true)) {
         event.preventDefault();
         return;
@@ -228,7 +229,7 @@ export class Input {
       this.onLock(this.locked);
     });
     element.addEventListener('mousedown', (event) => {
-      if (!this.enabled || this.touch) return;
+      if (!this.enabled || this.touch || !hasKeyboard()) return;
       if (!this.locked && !this.free) {
         this.isDragging = true;
         void this.lock();
@@ -250,7 +251,7 @@ export class Input {
 
   /** Without a lock (the browser did not allow it) the view turns while a mouse button is held. */
   private moveMouse(event: MouseEvent) {
-    if (!this.enabled || this.touch || !(this.locked || this.isDragging || this.free)) return;
+    if (!this.enabled || this.touch || !hasKeyboard() || !(this.locked || this.isDragging || this.free)) return;
     const x = event.movementX;
     const y = event.movementY;
     if (this.free && !this.locked) {

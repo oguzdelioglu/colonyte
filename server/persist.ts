@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { AdminArrival, Ban } from '../shared/admin.ts';
 import { ACCOUNT_DAYS, Kind } from '../shared/constants.ts';
 import type { Inviters } from '../shared/friends.ts';
+import type { KeyHolder } from '../shared/people.ts';
 import { MIN_POINTS, type Period, type Standing } from '../shared/ranking.ts';
 import type { Results } from '../shared/records.ts';
 import { Accounts } from './accounts.ts';
@@ -28,21 +29,29 @@ const SCHEMA =
  * Columns that came later, for the ranking and the admin page. They repeat what the profile says, so that the database can
  * sort and search by it. `kind` is a guess for players without a visit: a hornet is whoever only has the life of a hornet.
  */
-const LATER_COLUMNS = ['points INTEGER', 'week INTEGER', 'week_points INTEGER', 'name TEXT', 'kind INTEGER'];
+const LATER_COLUMNS = [
+  'points INTEGER',
+  'week INTEGER',
+  'week_points INTEGER',
+  'name TEXT',
+  'kind INTEGER',
+  'child INTEGER',
+];
 const RANKING_INDEXES =
   'CREATE INDEX IF NOT EXISTS ppoints ON players(points);CREATE INDEX IF NOT EXISTS pweek ON players(week,week_points);';
 
 /** `player` is the id in the other table, `network` a code (see moderation.ts); each can be empty. until 0: for good. */
 const BANS =
   'CREATE TABLE IF NOT EXISTS bans(id INTEGER PRIMARY KEY AUTOINCREMENT,player TEXT,network TEXT,name TEXT,reason TEXT,at INTEGER,until INTEGER);';
-const NOT_BANNED = 'id NOT IN (SELECT player FROM bans)';
+/** Children and banned players are in no ranking. */
+const IS_RANKED = 'child IS NOT 1 AND id NOT IN (SELECT player FROM bans)';
 const IN_FORCE = '(until=0 OR until>:now)';
 const BAN_COLUMNS = 'id,name,reason,at,until,player,network';
 
 /** The column to sort by, and which rows belong to the board. */
 const BOARDS: Record<Period, { points: string; condition: string }> = {
-  all: { points: 'points', condition: `points>=:min AND :week=:week AND ${NOT_BANNED}` },
-  week: { points: 'week_points', condition: `week=:week AND week_points>=:min AND ${NOT_BANNED}` },
+  all: { points: 'points', condition: `points>=:min AND :week=:week AND ${IS_RANKED}` },
+  week: { points: 'week_points', condition: `week=:week AND week_points>=:min AND ${IS_RANKED}` },
 };
 
 export interface NewBan extends Pick<Ban, 'name' | 'reason' | 'at' | 'until'> {
@@ -65,6 +74,8 @@ export interface Profile {
 }
 
 interface ProfileMeta extends SharedLegacy {
+  /** the profile of a child (see game/children.ts) */
+  child?: 1;
   /** number of finished lives */
   lives: number;
   /** the greatest age reached, in bee days */
@@ -163,14 +174,19 @@ export class Store {
     const row = this.db.prepare('SELECT data FROM players WHERE id=?').get(id) as { data: string } | undefined;
     return row ? JSON.parse(row.data) : null;
   }
+  /** Whom a key belongs to, for the list of the people who play in a browser. */
+  holderOf(key: string): KeyHolder {
+    const profile = this.get(this.keys.accountOf(key));
+    return { key, name: profile?.name ?? '', child: profile?.meta.child };
+  }
   put(id: string, profile: Profile) {
     const { all, week, no } = talliesOf(profile);
     this.db
       .prepare(
-        `INSERT INTO players(id,updated,data,points,week,week_points,name,kind) VALUES(?,?,?,?,?,?,?,?)
+        `INSERT INTO players(id,updated,data,points,week,week_points,name,kind,child) VALUES(?,?,?,?,?,?,?,?,?)
          ON CONFLICT(id) DO UPDATE SET updated=excluded.updated,data=excluded.data,
          points=excluded.points,week=excluded.week,week_points=excluded.week_points,
-         name=excluded.name,kind=excluded.kind`,
+         name=excluded.name,kind=excluded.kind,child=excluded.child`,
       )
       .run(
         id,
@@ -181,6 +197,7 @@ export class Store {
         pointsOf(week),
         profile.name,
         !profile.bee && profile.hornet ? Kind.hornet : Kind.bee,
+        profile.meta.child ?? 0,
       );
   }
 
@@ -198,11 +215,11 @@ export class Store {
     const row = this.db.prepare(`SELECT COUNT(*) AS n FROM players WHERE ${condition}`).get({ week, min });
     return Number(row!.n);
   }
-  /** Where a player stands, and who is right ahead (for the leader: right behind). Null for an unknown account. */
+  /** Where a player stands, and who is right ahead (for the leader: right behind). Null for an unknown account and for a child. */
   standing(id: string, period: Period, week: number, min: number): Standing | null {
     const { points } = BOARDS[period];
-    const own = this.db.prepare('SELECT points,week,week_points FROM players WHERE id=?').get(id);
-    if (!own) return null;
+    const own = this.db.prepare('SELECT points,week,week_points,child FROM players WHERE id=?').get(id);
+    if (!own || own.child) return null;
     const isCurrent = period === 'all' || own.week === week;
     const mine = isCurrent ? Number(own[points]) : 0;
     const place = this.placeOf(mine, period, week, min);

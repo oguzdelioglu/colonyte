@@ -25,6 +25,7 @@
   font-size: 15px;
   font-weight: 500;
   max-width: 34ch;
+  text-wrap: balance;
 }
 html:not(.touch) .mash p {
   max-width: 74vw;

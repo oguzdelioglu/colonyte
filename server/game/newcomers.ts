@@ -5,6 +5,7 @@ import { NEWCOMER } from '../../shared/rules.ts';
 import type { Client } from '../client.ts';
 import { hasFinishedLessons } from '../duty/lessons.ts';
 import type { Entity } from '../entity.ts';
+import { keepPeace } from './children.ts';
 import { playedSeconds } from './played-time.ts';
 
 /** Whether the player of this bee is still new, over all lives. */
@@ -16,7 +17,7 @@ export function isNewcomer(entity: Entity): boolean {
 
 /** Hornets and robbers cannot harm a protected bee. */
 export const isSparedBy = (attacker: Entity, victim: Entity) =>
-  (attacker.isHornet || attacker.isRival) && victim.isProtected;
+  ((attacker.isHornet || attacker.isRival) && victim.isProtected) || keepPeace(attacker, victim);
 
 /** The bee has picked a fight with a hornet or a robber. */
 export function provoke(bee: Entity, enemy: Entity) {

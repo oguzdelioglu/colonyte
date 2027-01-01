@@ -1,38 +1,21 @@
 // One account on several devices. One window gives codes: a short one for the device at hand, and one to write down. The
 // other window accepts them.
 import type { Session } from '../../game/session.ts';
-import { type MessageKey, t } from '../../i18n/index.ts';
+import { t } from '../../i18n/index.ts';
 import { addressWithCode } from '../../net/account-keys.ts';
 import { createElement, icon, setText, setVisible } from '../dom.ts';
+import { focusOn } from '../focus.ts';
+import { hasRoomForPeople } from '../people.ts';
 import { qrSvg } from '../qr.ts';
 import { copyText } from './clipboard.ts';
 import { loadServerAddresses } from './server-addresses.ts';
-import { actionButton, backButton, closeSheet, divider, heading, paragraph, sheet } from './sheet.ts';
+import { actionButton, backButton, carefulButton, closeSheet, divider, heading, paragraph, sheet } from './sheet.ts';
 
 const NO_CODE = '····-····';
 /** Longest text the field for a code takes: the code with its dash and some spaces. */
 const MAX_INPUT = 16;
 /** The good news stays readable for a moment. */
 const CLOSE_AFTER_MS = 1100;
-
-/** A button that asks before it acts. */
-function createCarefulButton(label: MessageKey, question: MessageKey, action: () => void): HTMLButtonElement {
-  let isSure = false;
-  const button: HTMLButtonElement = createElement(
-    'button',
-    'link',
-    {
-      type: 'button',
-      onclick: () => {
-        if (isSure) action();
-        isSure = !isSure;
-        setText(button, t(isSure ? question : label));
-      },
-    },
-    t(label),
-  );
-  return button;
-}
 
 function createCopyButton(textToCopy: () => string): HTMLButtonElement {
   const label = createElement('span', '', {}, t('account.copy'));
@@ -58,9 +41,7 @@ export function deviceSheet(session: Session, onClose: () => void) {
     const onWrite = () => session.manageAccount('backup');
     const write = createElement('button', 'btn', { type: 'button', onclick: onWrite }, icon('key'), writeLabel);
     const devices = createElement('p');
-    const signOut = createCarefulButton('account.signOut', 'account.signOutSure', () =>
-      session.manageAccount('signout'),
-    );
+    const signOut = carefulButton('account.signOut', 'account.signOutSure', () => session.manageAccount('signout'));
     refresh = () => {
       setText(code, known.code || NO_CODE);
       picture.innerHTML = known.code ? qrSvg(addressWithCode(origin, known.code)) : '';
@@ -135,10 +116,12 @@ export function recoverSheet(session: Session, code = '') {
     event.preventDefault();
     submit();
   };
-  /** Somebody else plays in this browser: the account of the code takes that place. */
-  const createWarning = () => {
+  /** Somebody plays in this browser already. Only when its list is full, the account of the code takes their place. */
+  const createNote = () => {
     const name = session.peek?.me?.name;
     if (!name) return [];
+    if (hasRoomForPeople())
+      return [createElement('p', 'replaces', {}, icon('friend'), t('account.staysToo', { name }))];
     return [
       createElement('p', 'replaces', {}, icon('alarm'), t('account.replaces', { name })),
       actionButton('key', 'account.keepOther', () => deviceSheet(session, () => recoverSheet(session, input.value))),
@@ -150,7 +133,7 @@ export function recoverSheet(session: Session, code = '') {
       return [
         heading('account.enter'),
         paragraph('account.enterNote'),
-        ...createWarning(),
+        ...createNote(),
         createElement(
           'form',
           'm-form',
@@ -173,5 +156,5 @@ export function recoverSheet(session: Session, code = '') {
   };
   // nobody plays in this browser yet: there is nothing to ask
   if (code && !session.token) submit();
-  else input.focus();
+  else focusOn(input);
 }

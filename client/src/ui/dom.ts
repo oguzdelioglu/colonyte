@@ -3,6 +3,7 @@ export {
   type Attributes,
   createElement,
   flash,
+  letterSize,
   setMarkup,
   setText,
   setVisible,

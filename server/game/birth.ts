@@ -40,10 +40,9 @@ export function rememberNurse(game: Game, nurse: Entity, cell: number) {
   if (bonds.size > MAX_BONDS) bonds.delete(bonds.keys().next().value!);
 }
 
-/** Wakes up in a closed cell. One who comes through the link of a friend is born next to the friend. */
-export function beBorn(game: Game, bee: Entity, friendCode: string) {
+/** Wakes up in a closed cell. One who comes to play with a friend is born next to this friend. */
+export function beBorn(game: Game, bee: Entity, friend: Entity | null) {
   const { colony, bonds } = game;
-  const friend = friendCode ? findFriend(game, bee, friendCode) : undefined;
   const cell = chooseBirthCell(game, friend);
   colony.set(cell, Cell.brood, 0);
   const care = colony.care[cell]!;
@@ -56,7 +55,6 @@ export function beBorn(game: Game, bee: Entity, friendCode: string) {
   const bond = bonds.get(cell);
   if (bond) thankNurse(game, bee, bond);
   bonds.delete(cell);
-  if (friend) introduceFriends(bee, friend);
   sendNurse(game, bee, cell);
 }
 
@@ -66,7 +64,7 @@ export function beBorn(game: Game, bee: Entity, friendCode: string) {
  */
 export function beBornAgain(game: Game, bee: Entity) {
   const { colony, bonds } = game;
-  const cell = chooseBirthCell(game, undefined);
+  const cell = chooseBirthCell(game, null);
   colony.set(cell, Cell.dirty, 0);
   const bond = bonds.get(cell);
   if (bond) thankNurse(game, bee, bond);
@@ -80,10 +78,7 @@ export function beBornAgain(game: Game, bee: Entity) {
   else standOnCell(bee, game.world.cell(cell));
 }
 
-const findFriend = (game: Game, bee: Entity, code: string) =>
-  game.entities.find((entity) => entity.owner?.profile.meta.inv === code && entity !== bee && entity.isBee);
-
-function chooseBirthCell(game: Game, friend: Entity | undefined): number {
+function chooseBirthCell(game: Game, friend: Entity | null): number {
   const { colony } = game;
   const score = friend ? closenessTo(game, friend) : (cell: number) => comfortOf(game, cell);
   const brood = colony.pick(Cell.brood, CELL_SAMPLES, score);
@@ -119,14 +114,6 @@ function thankNurse(game: Game, bee: Entity, { nurse, feedings }: NursingBond) {
   game.gain(nurse, 'nurse', NURSE_XP);
   // the new player has no connection yet: join() sets it after the birth
   queueMicrotask(() => bee.client?.event({ t: 'raised', by: nurse.name }));
-}
-
-function introduceFriends(bee: Entity, friend: Entity) {
-  bee.friend = friend;
-  queueMicrotask(() => {
-    bee.client?.event({ t: 'friend', id: friend.id, by: friend.name });
-    friend.client?.event({ t: 'friend', id: bee.id, by: bee.name });
-  });
 }
 
 /** Brings a nurse close to the cell, who will give the new bee its first food. */

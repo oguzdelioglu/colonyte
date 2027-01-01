@@ -13,6 +13,7 @@ import {
 import type { Client } from '../client.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
+import type { Company } from './beside.ts';
 import { keyOf } from './friends.ts';
 
 interface Member {
@@ -101,6 +102,7 @@ export class Parties {
     const found: PartyCandidate[] = [];
     for (const { entity: other } of this.game.clients) {
       if (!other?.owner || other === entity || other.kind !== entity.kind) continue;
+      if (other.isChild || entity.isChild) continue;
       const party = this.partyOf.get(other.owner.id);
       if ((party && party === own) || this.game.friends.isBlocked(entity, other)) continue;
       const far = Math.round(Math.sqrt(other.distanceSquaredTo(entity.body)));
@@ -189,20 +191,16 @@ export class Parties {
 
   // ---- arrival of a player ----
 
-  /** `code`: the invitation code of the link through which the player came. Both sides have agreed with it. */
-  welcome(entity: Entity, code: string) {
+  /** `company`: with whom the player has come to play. Both sides have agreed to it. */
+  welcome(entity: Entity, company: Company | null) {
     const { owner } = entity;
     if (!owner) return;
     const known = this.partyOf.get(owner.id);
     if (known && known.kind !== entity.kind) this.quit(known, owner.id);
     else if (!known) this.restore(entity);
-    if (!code || this.partyOf.has(owner.id)) return;
-    for (const { entity: host } of this.game.clients) {
-      if (host?.owner?.profile.meta.inv !== code || host === entity || host.kind !== entity.kind) continue;
-      if (this.game.friends.isBlocked(host, entity)) return;
-      this.bringTogether(host, entity);
-      return;
-    }
+    if (!company || this.game.friends.isBlocked(company.host, entity)) return;
+    // whoever only follows a link stays in the party from before
+    if (company.isAtScreen || !this.partyOf.has(owner.id)) this.bringTogether(company.host, entity);
   }
 
   /** The server was restarted: the members remember their party. */

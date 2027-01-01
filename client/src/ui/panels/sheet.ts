@@ -1,10 +1,12 @@
 // The window that all panels use. The <dialog> element manages the focus and the Esc key.
 import { onDevice } from '../../game/device.ts';
+import { hasKeyboard } from '../../game/seat.ts';
 import { type MessageKey, onLanguageChange, t } from '../../i18n/index.ts';
-import { createElement, type IconName, icon, usesKeys } from '../dom.ts';
+import { createElement, type IconName, icon, setText, usesKeys } from '../dom.ts';
+import { focusOn, openDialog } from '../focus.ts';
 import { stopWaiting } from './waiting.ts';
 
-interface OpenSheet {
+export interface OpenSheet {
   readonly dialog: HTMLDialogElement;
   readonly box: HTMLElement;
   readonly build: () => HTMLElement[];
@@ -36,7 +38,8 @@ export function sheet(
   closeSheet(true);
   // Only a keyboard needs the focus on a button. On a touch screen it would look pressed, a gamepad has its own mark.
   const hasKeys = usesKeys();
-  const dialog = createElement('dialog', `modal ${className}`.trim(), { autofocus: !hasKeys, tabindex: -1 });
+  const attributes = { autofocus: !hasKeys && hasKeyboard(), tabindex: -1 };
+  const dialog = createElement('dialog', `modal ${className}`.trim(), attributes);
   const box = createElement('div', 'sheet');
   box.append(...build());
   dialog.append(box);
@@ -50,15 +53,18 @@ export function sheet(
   });
   const opened: OpenSheet = { dialog, box, build, done, followsDevice };
   current = opened;
-  dialog.showModal();
-  const first = hasKeys ? box.querySelector<HTMLElement>(FIRST_FOCUS) : dialog;
-  first?.focus({ preventScroll: true });
+  openDialog(dialog);
+  focusOn(hasKeys ? box.querySelector<HTMLElement>(FIRST_FOCUS) : dialog);
   return opened;
 }
 
-/** Builds the content of a window anew if it is still open. */
+/** Builds the content of a window anew if it is still open. The focus stays on the button with the same key. */
 export function rebuildSheet(opened: OpenSheet) {
-  if (current === opened) opened.box.replaceChildren(...opened.build());
+  if (current !== opened) return;
+  const { box } = opened;
+  const key = box.contains(document.activeElement) && (document.activeElement as HTMLElement).dataset.key;
+  box.replaceChildren(...opened.build());
+  if (key) focusOn(box.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`));
 }
 
 /** silent: another window follows, so nobody is told that this one closed. */
@@ -91,6 +97,23 @@ export const divider = () => createElement('div', 'hr');
 export const actionButton = (symbol: IconName, label: MessageKey, action: () => void, className = 'btn') =>
   // The event is not passed on: closeSheet would take it for `silent`.
   createElement('button', className, { type: 'button', onclick: () => action() }, icon(symbol), t(label));
+
+/** A button that asks before it acts. */
+export function carefulButton(
+  label: MessageKey,
+  question: MessageKey,
+  action: () => void,
+  className = 'link',
+): HTMLButtonElement {
+  let isSure = false;
+  const press = () => {
+    if (isSure) action();
+    isSure = !isSure;
+    setText(button, t(isSure ? question : label));
+  };
+  const button = createElement('button', className, { type: 'button', onclick: press }, t(label));
+  return button;
+}
 
 export const backButton = () =>
   createElement('button', 'btn', { type: 'button', onclick: () => closeSheet() }, t('pause.back'));

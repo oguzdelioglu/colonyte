@@ -96,7 +96,7 @@ export const notices = {
   raisedYou: '{name} raised you',
   friendNear: 'Your friend {name} is next to you',
   ballKilled: 'The heat ball killed the hornet!',
-  spared: '{name} is new here and cannot be hunted yet',
+  spared: '{name} is protected and cannot be hunted',
   unprotected: 'You are no longer new here: from now on hornets may hunt you. Dash away when one dives at you',
   defeated: '{animal} defeated',
   defeatedTogether: '{animal} brought down together',

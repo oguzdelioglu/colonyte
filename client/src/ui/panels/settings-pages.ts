@@ -4,20 +4,25 @@ import { amount, language, type MessageKey, percent, setLanguage, t } from '../.
 import { LANGUAGE_CODES, LANGUAGES } from '../../i18n/languages.ts';
 import { answerConsent, isAllowed, isCounted } from '../../usage/analytics.ts';
 import { type IconName, usesPad, usesTouch } from '../dom.ts';
+import { isChild } from '../people.ts';
 import { change, type GROUPS, settings } from '../store.ts';
 import { keyBinder } from './key-binder.ts';
 import { createPadRows } from './pad-settings.ts';
+import { createPlayerRows, hasPlayerRows } from './player-rows.ts';
 import { choiceRow, type NumberSetting, sliderRow, subheading, switchRow, toggleRow } from './setting-rows.ts';
 import { paragraph } from './sheet.ts';
 
-export type Tab = keyof typeof GROUPS;
-export const TABS: { name: Tab; icon: IconName; label: MessageKey }[] = [
+export type Tab = keyof typeof GROUPS | 'players';
+const TABS: { name: Tab; icon: IconName; label: MessageKey }[] = [
   { name: 'camera', icon: 'camera', label: 'settings.tabCamera' },
   { name: 'view', icon: 'screen', label: 'settings.tabGraphics' },
   { name: 'control', icon: 'keys', label: 'settings.tabControls' },
   { name: 'sound', icon: 'note', label: 'settings.tabSound' },
   { name: 'hud', icon: 'layers', label: 'settings.tabInterface' },
+  { name: 'players', icon: 'friend', label: 'settings.tabPlayers' },
 ];
+/** A phone has no room for a second player. */
+export const listTabs = () => (hasPlayerRows() ? TABS : TABS.filter(({ name }) => name !== 'players'));
 
 const asFactor = (value: number) => `${amount(value, 2)}×`;
 
@@ -133,7 +138,7 @@ export function createSettingsPage(tab: Tab, { onChange, reopen }: PageActions):
         (arrows) => change({ arrows }),
       ),
       toggleRow('settings.playerNames', 'names'),
-      toggleRow('settings.chat', 'chat', 'settings.chatNote'),
+      ...(isChild() ? [] : [toggleRow('settings.chat', 'chat', 'settings.chatNote')]),
       toggleRow('settings.damageNumbers', 'nums'),
       toggleRow('settings.compass', 'compass'),
       toggleRow('settings.minimap', 'minimap', 'settings.minimapNote'),
@@ -143,6 +148,7 @@ export function createSettingsPage(tab: Tab, { onChange, reopen }: PageActions):
       toggleRow('settings.reducedMotion', 'calm', 'settings.reducedMotionNote'),
       ...(isCounted() ? privacyRows() : []),
     ],
+    players: createPlayerRows,
   };
   const privacyRows = () => [
     subheading('settings.privacyHeading'),

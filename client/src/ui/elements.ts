@@ -1,5 +1,8 @@
 // Small helpers for creating and updating elements. The setters write only on a change, so they can run every frame.
 
+/** Nobody can read smaller letters from the sofa (px). */
+const LEAST_ON_TV = 13;
+
 /** Attributes of a new element. A function is a listener, for example `onclick`. */
 export type Attributes = Record<string, string | number | boolean | ((event: Event) => void) | undefined>;
 
@@ -66,3 +69,6 @@ export const usesCompact = () => pageHas('compact');
 
 /** Whether the screen is as small as that of a phone, so that the display has to be brief. */
 export const usesPhone = () => pageHas('phone');
+
+/** The size of letters in a drawing, which are larger on a television. For all others see --least in the styles. */
+export const letterSize = (pixels: number) => (pageHas('tv') ? Math.max(pixels, LEAST_ON_TV) : pixels);

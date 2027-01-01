@@ -56,9 +56,10 @@ export const findTarget = (game: Game, attacker: Entity, reach: number, isSuitab
     (other) => !other.isUntouchable && isSuitable(other) && !isSparedBy(attacker, other),
   );
 
-/** A hornet player who attacks the bee of a new player gets to know why nothing happens. */
+/** A hornet player who attacks the bee of a new player or of a child gets to know why nothing happens. */
 export function tellIfSpared(game: Game, hornet: Entity, reach: number) {
-  const bee = hornet.client && findInFront(game, hornet, reach, (other) => other.isProtected && other.isOnFeet);
+  const isSpared = (other: Entity) => other.isOnFeet && isSparedBy(hornet, other);
+  const bee = hornet.client && findInFront(game, hornet, reach, isSpared);
   if (bee) hornet.client!.notify('spared', bee);
 }
 

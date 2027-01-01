@@ -39,6 +39,7 @@ export const en = {
   sections: {
     start: 'Your first three minutes',
     screen: 'Reading the screen',
+    couch: 'Two players, one screen',
     survive: 'Staying alive',
     life: 'Life and jobs',
     cells: 'Comb cells',
@@ -82,7 +83,7 @@ export const en = {
     inPause: 'Pause menu',
     note: 'You can rebind the keyboard under Settings → Controls. The mouse wheel, or a two-finger pinch on the right half of the screen, zooms the camera.',
     pause:
-      '{pause} opens the pause menu: energy, health and heat, party, settings, controls, this guide and your other devices. The meadow lives on meanwhile, so land somewhere safe first. When the chat, the map or the league is open, Esc closes only that.',
+      '{pause} opens the pause menu: energy, health and heat, party, settings, controls, this guide, your other devices and the place for a second player. The meadow lives on meanwhile, so land somewhere safe first. When the chat, the map or the league is open, Esc closes only that.',
     pad: 'Connect a gamepad and press any of its buttons. From then on all texts show its buttons, and the first key or click brings the keyboard back. In menus {continue} chooses, {close} goes back, and the shoulder buttons change the tab. To write, you get a keyboard on the screen. The cards for tasks and abilities are on the left, upper and right arm of the cross.',
     padSettings:
       'Settings → Controls has a part for the gamepad: let two buttons change places, set how fast you look around and the dead zone of the sticks, swap the sticks, or choose how the buttons are drawn. If a gamepad does something else than the game shows, “Set up the buttons” asks for each button once. When the gamepad loses its connection, the game pauses.',
@@ -104,6 +105,23 @@ export const en = {
     prompt: 'What you can do',
     promptNote: 'What you can do with the thing nearby, and which key does it.',
     alt: 'The game screen',
+  },
+  couch: {
+    intro:
+      'Two people can play at the same screen: choose “Two players” on the start screen, or “Add a second player” in the pause menu. The screen divides into a left and a right half. Each half is a whole game with a bee, tasks and menus of its own, so one of you can read the map while the other one fights. The second player begins beside the first one and is in the party at once.',
+    alt: 'A screen in two halves: on the left a bee above the meadow, on the right a bee on the comb',
+    caption: 'Each half shows the keys or buttons of the player in front of it.',
+    devicesTitle: 'Who plays with what',
+    devices:
+      'One of you takes keyboard and mouse and the other one a gamepad, or you both take a gamepad. Press a button of a free gamepad, and it belongs to the half that still waits for a player. Under Settings → Two players the devices change hands and the halves change sides. When a gamepad loses its connection, only its own half pauses. When one of you leaves, the other half fills the screen and the game goes on.',
+    peopleTitle: 'Several people in one browser',
+    people:
+      'Up to {n} people can share a browser. Everyone has a life, a name and settings of their own. The name at the top of the start screen opens the list of those who play here. A guest is forgotten when the window is closed.',
+    childTitle: 'The profile of a child',
+    child:
+      'Made for small children who play beside you: no chat and no ranking, strangers cannot send invitations, the name comes from a list, and a child is always a bee. Enemies do half the damage, and hornets that are players cannot hunt it. Only a grown-up can turn the profile off: the game asks for a multiplication.',
+    tvTitle: 'On a television',
+    tv: 'Connect the computer with an HDMI cable and turn on the game mode of the television, or you see every move too late. Then switch on “Television” under Settings → Two players: everything gets larger and keeps away from the edges. The browser inside a television and wireless screen mirroring are too slow for two pictures.',
   },
   survive: {
     intro: 'A bee worries about three things: fuel, heat and wings.',
@@ -382,6 +400,9 @@ export const en = {
   news: {
     intro: 'The latest changes to the game, the newest first.',
     january: 'January 2027',
+    couch: 'Two players at one screen, side by side: one with the keyboard, one with a gamepad, or both with gamepads.',
+    people: 'Several people in one browser, each with a life of their own, and a profile without a chat for children.',
+    tv: 'A setting for the television: everything is large enough to read from the sofa.',
     gamepad: 'Play with a gamepad: all actions, all menus and the chat. Every text shows the buttons of your pad.',
     protection: 'New players are protected: for {hours} hours hornets and robber bees leave them alone.',
     devices: 'Your bee on several devices, and a code that brings it back when you have lost them all.',
@@ -411,6 +432,7 @@ export const en = {
     camera: 'Distance, field of view, height, shoulder offset, follow smoothness, look speeds, shake and banking.',
     graphics: 'Quality, resolution, shadows, grass, fur, depth of field, frame limit and meter.',
     controls: 'Key binding, gamepad, landing and attack assist, sprint lock, button size, left-handed layout.',
+    players: 'The second player, who plays with what, which half is on which side, and the television.',
     sound: 'Separate levels for effects, wing buzz, nature and interface.',
     interface:
       'Display size, arrows to the goal, names, chat, damage numbers, compass, tips, colour-blind colours, reduced motion.',
@@ -425,6 +447,12 @@ export const en = {
     gamepad: 'Can I play with a gamepad?',
     gamepadAnswer:
       'Yes, from the name on the start screen to the end of a life and into the next one. The gamepads of the usual consoles are recognised, others can be set up in a minute. Connect it by cable or Bluetooth, then press a button: browsers hide a gamepad until you do. It works on computers, tablets and phones.',
+    couch: 'Can two of us play on one computer?',
+    couchAnswer:
+      'Yes. Choose “Two players” on the start screen: the screen divides, and each of you has a whole game. You need at least one gamepad, because keyboard and mouse belong to one of you. Two games need more power than one. If the picture is not smooth, lower the quality under Settings → Graphics.',
+    child: 'Can my child play?',
+    childAnswer:
+      'The chat is for players from the age of 13. For a younger child who plays beside you there is a profile without a chat: press the name at the top of the start screen and choose “Child”. Enemies then do half the damage, strangers cannot send invitations, and hornets that are players cannot hunt the bee.',
     friend: 'How do I play with a friend?',
     friendAnswer:
       'Open “Party and friends” (key Y, or the pause screen). Send the link: whoever opens it is born in the cell next to yours and is in your party at once. Players who are already in the meadow are in the list and can be invited there. Up to six on the same side form a party and see each other everywhere: with name, health and distance on the screen, on the compass and on the map.',
@@ -444,7 +472,7 @@ export const en = {
       'Follow the icon on the compass. From afar you see a beam of light, up close a blinking flower or cell. If it does not work out, ask for another task.',
     privacy: 'What do the operators of the game see?',
     privacyAnswer:
-      'Your name, your bee and where it is, your points, friends and party, what you write in the chat, and for every visit when it began and ended, your internet address, your country, the language, the kind of device, and the page or app that led you here if your browser tells it. The first way you came is kept with your account. Chat messages are never written to a disk: the server keeps the last 200 for at most twelve hours. The visits are deleted after 30 days; a backup can hold them about a week longer. They help to find out who spoils the game for others. A cookie holds a second copy of the key to your account, so that your bee is still there when the browser empties its storage; it serves nothing else. An account without points is deleted after {days} days without a visit, one with progress is kept. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address.',
+      'Your name, your bee and where it is, your points, friends and party, what you write in the chat, and for every visit when it began and ended, your internet address, your country, the language, the kind of device, and the page or app that led you here if your browser tells it. The first way you came is kept with your account. Chat messages are never written to a disk: the server keeps the last 200 for at most twelve hours. The visits are deleted after 30 days; a backup can hold them about a week longer. They help to find out who spoils the game for others. The visits of a child profile are stored without the address, and statistics never count them. A cookie holds a second copy of the key to your account, so that your bee is still there when the browser empties its storage; it serves nothing else. An account without points is deleted after {days} days without a visit, one with progress is kept. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address.',
     browsers: 'Which browsers work?',
     browsersAnswer: 'Current versions of Chrome, Safari, Firefox and Edge with WebGL 2.',
   },

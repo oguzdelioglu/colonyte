@@ -8,6 +8,7 @@ import { WILD, type WildKey } from '../../../shared/wild.ts';
 import type { Web } from '../../../shared/world.ts';
 import type { ServerMessages } from '../net/messages.ts';
 import type { MovingSample, Remote } from '../net/net.ts';
+import { isChild } from '../ui/people.ts';
 import type { GameClient } from './game.ts';
 
 export type ThreatKind = 'hornet' | 'spider' | 'frog' | 'bird' | 'web' | 'bee' | 'robber' | 'queen' | WildKey;
@@ -109,6 +110,8 @@ interface Senses {
   isKeen: boolean;
   /** New players are protected. */
   isSpared: boolean;
+  /** Hornet players leave a child alone, and the other way round. */
+  isChild: boolean;
   quarry: ThreatKind[];
 }
 
@@ -122,7 +125,14 @@ export class Threats {
   private readonly game: GameClient;
   /** Until when somebody is after the player, by id. */
   private readonly hotUntil = new Map<number, number>();
-  private readonly senses: Senses = { isBee: true, isInside: false, isKeen: false, isSpared: false, quarry: [] };
+  private readonly senses: Senses = {
+    isBee: true,
+    isInside: false,
+    isKeen: false,
+    isSpared: false,
+    isChild: false,
+    quarry: [],
+  };
   private time = 0;
 
   constructor(game: GameClient) {
@@ -174,6 +184,7 @@ export class Threats {
     senses.isInside = game.world.inHive(x, y, z) > 0.5;
     senses.isKeen = game.vision > 0.5 || game.has('scout');
     senses.isSpared = (self.flags & Flag.spared) !== 0;
+    senses.isChild = isChild();
     senses.quarry = QUARRY[game.guide.duty?.k ?? ''] ?? [];
     for (const [id, remote] of game.net.remotes) this.addAnimal(id, remote);
     if (!senses.isInside) this.addWebs();
@@ -192,7 +203,7 @@ export class Threats {
   private addAnimal(id: number, { net }: Remote) {
     const { senses } = this;
     const kind = threatKind(net.kind, senses.isBee, !!(net.flags & EntFlag.rival));
-    if (!kind) return;
+    if (!kind || (senses.isChild && kind === 'hornet' && !(net.flags & EntFlag.bot))) return;
     if (kind === 'grub' && senses.isBee && !senses.quarry.includes('grub')) return;
     const place = this.game.seen(id);
     if (!place || isOutOfPlay(net.kind, place.mode)) return;

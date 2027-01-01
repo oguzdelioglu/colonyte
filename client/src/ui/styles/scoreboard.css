@@ -264,7 +264,7 @@
   color: var(--cream);
 }
 .facts h3 small {
-  font-size: 12.5px;
+  font-size: max(var(--least), 12.5px);
   font-weight: 400;
   color: var(--soft);
 }
@@ -285,7 +285,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: max(var(--least), 12px);
 }
 .facts li b {
   font-size: 15px;

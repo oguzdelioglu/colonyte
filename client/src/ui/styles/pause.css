@@ -219,16 +219,25 @@
     color: var(--cream);
     background: rgb(255 244 217 / 0.16);
   }
-  .pz-leave:hover {
+  .pz-wide:hover {
     background: rgb(255 244 217 / 0.08);
   }
 }
 .pz-tile:active,
-.pz-leave:active {
+.pz-wide:active {
   transform: scale(0.98);
 }
+.pz-tile:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
 
-.pz-leave {
+/* A second player, and the way out */
+.pz-ways {
+  display: grid;
+  gap: 8px;
+}
+.pz-wide {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -239,24 +248,24 @@
   text-align: left;
   transition: background 0.16s;
 }
-.pz-leave .iw {
+.pz-wide .iw {
   grid-row: span 2;
   color: var(--soft);
 }
-.pz-leave .ic {
+.pz-wide .ic {
   width: 20px;
   height: 20px;
 }
-.pz-leave span:not(.iw) {
+.pz-wide span:not(.iw) {
   font-weight: 550;
 }
-.pz-leave small {
-  font-size: 12.5px;
+.pz-wide small {
+  font-size: max(var(--least), 12.5px);
   line-height: 1.3;
   color: var(--soft);
 }
 .pause .pz-note {
-  font-size: 12px;
+  font-size: max(var(--least), 12px);
   text-align: center;
   color: rgb(255 244 217 / 0.6);
 }

@@ -4,6 +4,7 @@ export const settings = {
   tabGraphics: 'Graphics',
   tabControls: 'Controls',
   tabSound: 'Sound',
+  tabPlayers: 'Two players',
   tabInterface: 'Interface',
   reset: 'Reset to default',
   distance: 'Camera distance',

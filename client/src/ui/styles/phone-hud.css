@@ -68,11 +68,11 @@
   line-height: 1.3;
 }
 .phone .duty .n {
-  font-size: 12.5px;
+  font-size: max(var(--least), 12.5px);
 }
 .phone .duty .les {
   gap: 7px;
-  font-size: 11px;
+  font-size: max(var(--least), 11px);
 }
 .phone .duty .bar {
   position: absolute;
@@ -95,13 +95,13 @@
   display: inline;
 }
 .phone .duty p {
-  font-size: 12.5px;
+  font-size: max(var(--least), 12.5px);
   line-height: 1.42;
 }
 .phone .duty .far {
   margin-left: 6px;
   padding: 0 6px;
-  font-size: 11.5px;
+  font-size: max(var(--least), 11.5px);
 }
 .phone .duty.on {
   animation: arrive 1.5s ease-out;
@@ -133,16 +133,12 @@
   align-items: center;
   gap: 8px;
 }
-.phone .cells {
-  flex-wrap: nowrap;
-  gap: 2px;
-}
 .phone .gz {
+  flex: none;
   width: 36px;
-  height: 41.6px;
 }
 .phone .gz .i {
-  font-size: 10.5px;
+  font-size: max(var(--least), 10.5px);
 }
 .phone .gz .i .ic {
   width: 14px;
@@ -153,7 +149,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0 8px;
   overflow: hidden;
-  font-size: 11px;
+  font-size: max(var(--least), 11px);
   line-height: 1.38;
 }
 .phone .life > :first-child {
@@ -172,12 +168,16 @@
 .phone .minimap {
   width: 74px;
 }
+.phone .minimap .mh {
+  right: -6px;
+  bottom: -3px;
+}
 
 /* An event of the colony: symbol, progress and time */
 .phone .evt {
   gap: 2px 7px;
   padding: 3px 10px 6px 8px;
-  font-size: 12px;
+  font-size: max(var(--least), 12px);
   overflow: hidden;
 }
 .phone .evt .a {
@@ -240,7 +240,7 @@
   line-height: 1.28;
 }
 .phone .ft p {
-  font-size: 12px;
+  font-size: max(var(--least), 12px);
   line-height: 1.42;
   text-wrap: pretty;
 }
@@ -262,7 +262,7 @@
   gap: 7px;
   min-height: 28px;
   padding: 4px 16px 5px 13px;
-  font-size: 12.5px;
+  font-size: max(var(--least), 12.5px);
   line-height: 1.34;
 }
 .phone .toast .ic {
@@ -276,7 +276,7 @@
 .phone .tip {
   max-width: min(330px, 100%);
   padding: 4px 13px 5px;
-  font-size: 12.5px;
+  font-size: max(var(--least), 12.5px);
   line-height: 1.5;
   border-radius: 9px;
 }
@@ -287,7 +287,7 @@
   font-size: 17px;
 }
 .phone .ground p {
-  font-size: 12px;
+  font-size: max(var(--least), 12px);
 }
 .phone .ground .ic {
   width: 15px;
@@ -329,14 +329,14 @@
   inset: -8px -6px;
 }
 .phone .choice.folded h3 {
-  font-size: 12.5px;
+  font-size: max(var(--least), 12.5px);
   font-weight: 600;
 }
 .phone .choice.folded small {
   min-width: 16px;
   padding: 0 5px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: max(var(--least), 11px);
   font-weight: 700;
   line-height: 16px;
   text-align: center;
@@ -346,7 +346,7 @@
 .phone .choice.folded .ch .iw {
   margin: 0;
   padding: 0;
-  font-size: 11px;
+  font-size: max(var(--least), 11px);
   color: var(--cream);
 }
 .phone .choice.folded .bar {
@@ -412,7 +412,7 @@
 }
 .phone .cc span {
   grid-column: 1 / -1;
-  font-size: 12.5px;
+  font-size: max(var(--least), 12.5px);
 }
 .phone .cc .ce {
   grid-column: 1 / -1;
@@ -421,7 +421,7 @@
   display: none;
 }
 
-/* What the round button does, and the marks in the world */
+/* What the button does, and the marks in the world */
 .phone .prompt {
   gap: 7px;
   padding: 3px 13px 3px 4px;
@@ -460,7 +460,7 @@
   zoom: 0.82;
 }
 .phone .nm {
-  font-size: 11.5px;
+  font-size: max(var(--least), 11.5px);
 }
 .phone .mash .meter {
   width: 260px;
@@ -489,6 +489,10 @@
     min-height: 62px;
     padding: 9px 14px;
   }
+  /* with the button that takes the card */
+  .phone:not(.touch) .cc {
+    grid-template-columns: 30px minmax(0, 1fr) auto auto;
+  }
   .phone .cc .di {
     width: 30px;
     height: 34.6px;
@@ -499,14 +503,14 @@
   .phone .cc .ce {
     grid-column: auto;
   }
-  .phone .prompt {
+  .phone.touch .prompt {
     right: var(--sr);
     bottom: calc(var(--sb) + 8px + 196px * var(--pf));
     left: auto;
     max-width: calc(100vw - 32px);
     transform: none;
   }
-  .phone.lefty .prompt {
+  .phone.touch.lefty .prompt {
     right: auto;
     left: var(--sl);
   }

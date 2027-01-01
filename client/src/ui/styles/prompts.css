@@ -64,7 +64,7 @@
   line-height: 1.15;
 }
 .prompt .how {
-  font-size: 0.72em;
+  font-size: max(var(--least), 0.72em);
   font-weight: 500;
   color: var(--honey);
 }

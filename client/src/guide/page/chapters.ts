@@ -19,6 +19,7 @@ import {
 } from '../../../../shared/constants.ts';
 import { GOLD } from '../../../../shared/gold.ts';
 import { HAUL_FROM, HAUL_FULL } from '../../../../shared/haul.ts';
+import { MAX_PEOPLE } from '../../../../shared/people.ts';
 import { HORNET_PLACES, MAX_PLAYERS } from '../../../../shared/places.ts';
 import { lastPlaceOf, MIN_POINTS, POINTS_PER_XP, TIERS, TITLE_POINTS, type Tier } from '../../../../shared/ranking.ts';
 import { NEWCOMER, REST } from '../../../../shared/rules.ts';
@@ -115,6 +116,7 @@ function gettingStarted(text: Text): Chapter {
           paragraphs(g('controls.pad'), g('controls.padSettings')),
       },
       { id: 'screen', title: g('sections.screen'), body: screenTour(text) },
+      { id: 'couch', title: g('sections.couch'), body: sharedScreen(text) },
       {
         id: 'survive',
         title: g('sections.survive'),
@@ -124,6 +126,19 @@ function gettingStarted(text: Text): Chapter {
     ],
   };
 }
+
+/** Two people at one screen, several people in one browser, the profile of a child, and the television. */
+const sharedScreen = ({ g, language }: Text): string =>
+  paragraphs(g('couch.intro')) +
+  figure(image(`couch-${language}`, g('couch.alt'), 1600, 900), g('couch.caption')) +
+  heading('devices', g('couch.devicesTitle')) +
+  paragraphs(g('couch.devices')) +
+  heading('people', g('couch.peopleTitle')) +
+  paragraphs(g('couch.people', { n: MAX_PEOPLE })) +
+  heading('child', g('couch.childTitle')) +
+  paragraphs(g('couch.child')) +
+  heading('television', g('couch.tvTitle')) +
+  paragraphs(g('couch.tv'));
 
 function cellTable({ g, t, minutes }: Text): string {
   return table(
@@ -231,6 +246,9 @@ function chatRules({ g, t }: Text): string {
 /** The latest changes, each with a link to its place in the guide. */
 function newsList({ g }: Text): string {
   const january = [
+    ['couch', g('news.couch')],
+    ['people', g('news.people')],
+    ['television', g('news.tv')],
     ['gamepad', g('news.gamepad')],
     ['protection', g('news.protection', { hours: PROTECTED_HOURS })],
     ['faq', g('news.devices')],
@@ -458,6 +476,8 @@ function questions({ g }: Text): string {
     [g('questions.account'), g('questions.accountAnswer')],
     [g('questions.connection'), g('questions.connectionAnswer')],
     [g('questions.gamepad'), g('questions.gamepadAnswer')],
+    [g('questions.couch'), g('questions.couchAnswer')],
+    [g('questions.child'), g('questions.childAnswer')],
     [g('questions.friend'), g('questions.friendAnswer')],
     [g('questions.block'), g('questions.blockAnswer')],
     [g('questions.players'), g('questions.playersAnswer', { n: MAX_PLAYERS, bees: MIN_BEES })],
@@ -491,6 +511,7 @@ function more(text: Text): Chapter {
     [t('settings.tabCamera'), g('settings.camera')],
     [t('settings.tabGraphics'), g('settings.graphics')],
     [t('settings.tabControls'), g('settings.controls')],
+    [t('settings.tabPlayers'), g('settings.players')],
     [t('settings.tabSound'), g('settings.sound')],
     [t('settings.tabInterface'), g('settings.interface')],
   ];

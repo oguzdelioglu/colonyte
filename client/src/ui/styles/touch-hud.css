@@ -1,7 +1,7 @@
 /*
- * The compact display, for touch screens and for everybody who has less than a whole screen. Its parts are laid out in
- * groups, so that nothing lies over anything else: the own bee on the left, buttons and the small map on the right, news
- * in the middle. Phones have less room: see phone-hud.css. What only concerns fingers stands under .touch.
+ * The compact display, for touch screens, for televisions and for everybody who has only half of a screen. Its parts are
+ * laid out in groups, so that nothing lies over anything else: the own bee on the left, buttons and the small map on the
+ * right, news in the middle. Phones have less room: see phone-hud.css. What only concerns fingers stands under .touch.
  */
 
 .compact .hud-top {
@@ -114,11 +114,10 @@
   height: 20px;
 }
 
-/* The body: one row of cells, and the age below them */
+/* The body: one row of cells, which shrink a little when there are many, and the age below them */
 .compact .cells {
   display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
+  gap: 2px;
   width: auto;
   height: auto;
 }
@@ -126,12 +125,12 @@
   position: relative;
   left: auto !important;
   top: auto !important;
-  flex: none;
-  width: 48px;
-  height: 55.4px;
+  flex: 0 1 48px;
+  height: auto;
+  aspect-ratio: 48 / 55.4;
 }
 .compact .gz .i {
-  font-size: 11.5px;
+  font-size: max(var(--least), 11.5px);
 }
 .compact .gz .i .ic {
   width: 16px;
@@ -145,7 +144,7 @@
 .compact .life {
   gap: 9px;
   overflow: hidden;
-  font-size: 12.5px;
+  font-size: max(var(--least), 12.5px);
   white-space: nowrap;
 }
 .compact .life .pk {
@@ -270,13 +269,17 @@
 /* What the round button does right now */
 .compact .prompt {
   bottom: calc(var(--sb) + 4px);
-  left: 46%;
   gap: 9px;
-  max-width: 40vw;
+  max-width: 76vw;
   padding: 4px 16px 4px 5px;
   font-size: 15px;
   background: var(--ink-b);
   border-radius: 28px;
+}
+/* between the buttons for both thumbs */
+.touch .prompt {
+  left: 46%;
+  max-width: 40vw;
 }
 .compact .prompt .ring {
   width: 34px;

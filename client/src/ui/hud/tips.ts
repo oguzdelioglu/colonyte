@@ -33,7 +33,7 @@ export class Tips {
   readonly root = createElement('div', 'tip sh');
   private readonly context: HudContext;
   /** Names of tips and enemies that the player has seen already. */
-  private readonly seen = new Set(load(SAVED_AS).split(',').filter(Boolean));
+  private seen = new Set<string>();
   private readonly shownAt = new Map<string, number>();
   /** The tour of the screen explains enough at once. */
   isOnTour = false;
@@ -44,7 +44,9 @@ export class Tips {
     this.context = context;
   }
 
+  /** A new life begins, maybe that of another player. */
   reset() {
+    this.seen = new Set(load(SAVED_AS).split(',').filter(Boolean));
     this.nextAt = this.context.time + NEW_GAME_PAUSE_SECONDS;
   }
 

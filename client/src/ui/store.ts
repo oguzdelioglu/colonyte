@@ -1,7 +1,7 @@
 // Settings of the player: their type, defaults and limits, and the saved choice.
 import { PAD_KINDS, type PadKind } from '../game/pad-kinds.ts';
 import { cleanPadKeys, type PadKeys } from '../game/pad-maps.ts';
-import { load, save } from './storage.ts';
+import { FIRST_PERSON, load, onSavedElsewhere, personInUse, save } from './storage.ts';
 
 export { load, save } from './storage.ts';
 
@@ -218,6 +218,9 @@ export const GROUPS = {
   hud: ['hud', 'names', 'chat', 'nums', 'marks', 'arrows', 'compass', 'minimap', 'tips', 'cb', 'calm'],
 } as const satisfies Record<string, readonly (keyof Settings)[]>;
 
+/** Picture and sound belong to the device, so they are the same for everybody. All other settings go with the person. */
+const OF_DEVICE: ReadonlySet<string> = new Set([...GROUPS.view, ...GROUPS.sound]);
+
 type Range = readonly [min: number, max: number];
 
 /** Distance of the camera: from right behind the bee to a comfortable overview. */
@@ -300,30 +303,52 @@ export function clean(input: unknown): Partial<Settings> {
 /** Version of the camera's base distance. A new one gives an old choice of distance another meaning, so that is dropped once. */
 const CAMERA_VERSION = '2';
 
-function loadSettings(): Partial<Settings> {
+/** The record of the device also holds what the first person has chosen. The others have a record of their own. */
+const DEVICE_RECORD = 'settings';
+const OWN_RECORD = 'own';
+
+function readRecord(key: string): Partial<Settings> {
   try {
-    const stored = clean(JSON.parse(load('settings') || '{}'));
-    if (load('cam') !== CAMERA_VERSION) {
-      delete stored.dist;
-      save('cam', CAMERA_VERSION);
-    }
-    return stored;
+    return clean(JSON.parse(load(key) || '{}'));
   } catch {
     return {};
   }
 }
 
-/** The current settings. Change them with `change`. */
-export const settings: Settings = { ...DEFAULT_SETTINGS, ...loadSettings() };
+const settingsOfDevice = (all: Partial<Settings>): Partial<Settings> =>
+  Object.fromEntries(Object.entries(all).filter(([key]) => OF_DEVICE.has(key)));
+const settingsOfPerson = (all: Partial<Settings>): Partial<Settings> =>
+  Object.fromEntries(Object.entries(all).filter(([key]) => !OF_DEVICE.has(key)));
 
 const DEV_SERVER_PORT = '5173';
 /** During development the sound starts muted. Turning it on is remembered separately. */
 const IS_DEVELOPMENT =
   !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV ||
   (typeof location !== 'undefined' && location.port === DEV_SERVER_PORT);
-if (IS_DEVELOPMENT) settings.vol = Number(load('vol.dev') || 0);
+
+function loadForDevice(record = readRecord(DEVICE_RECORD)): Partial<Settings> {
+  const stored = settingsOfDevice(record);
+  return IS_DEVELOPMENT ? { ...stored, vol: Number(load('vol.dev') || 0) } : stored;
+}
+
+function loadForPerson(): Partial<Settings> {
+  if (personInUse() !== FIRST_PERSON) return settingsOfPerson(readRecord(OWN_RECORD));
+  const stored = settingsOfPerson(readRecord(DEVICE_RECORD));
+  if (load('cam') !== CAMERA_VERSION) {
+    delete stored.dist;
+    save('cam', CAMERA_VERSION);
+  }
+  return stored;
+}
+
+/** The current settings. Change them with `change`. */
+export const settings: Settings = { ...DEFAULT_SETTINGS, ...loadForDevice(), ...loadForPerson() };
 
 const listeners: (() => void)[] = [];
+
+function tellListeners() {
+  for (const listener of listeners) listener();
+}
 
 /** Calls the listener now and after every change. */
 export const onSettings = (listener: () => void) => {
@@ -334,9 +359,30 @@ export const onSettings = (listener: () => void) => {
 export function change(changes: Partial<Settings>) {
   Object.assign(settings, changes);
   if (IS_DEVELOPMENT && changes.vol !== undefined) save('vol.dev', String(changes.vol));
-  save('settings', JSON.stringify(settings));
-  for (const listener of listeners) listener();
+  saveSettings(changes);
+  tellListeners();
 }
+
+function saveSettings(changes: Partial<Settings>) {
+  if (personInUse() === FIRST_PERSON) {
+    save(DEVICE_RECORD, JSON.stringify(settings));
+    return;
+  }
+  save(OWN_RECORD, JSON.stringify(settingsOfPerson(settings)));
+  const shared = settingsOfDevice(changes);
+  if (Object.keys(shared).length) save(DEVICE_RECORD, JSON.stringify({ ...readRecord(DEVICE_RECORD), ...shared }));
+}
+
+/** Somebody else plays from now on. */
+export function loadSettingsOfPerson() {
+  Object.assign(settings, settingsOfPerson({ ...DEFAULT_SETTINGS, keys: {}, padKeys: {} }), loadForPerson());
+  tellListeners();
+}
+
+onSavedElsewhere(DEVICE_RECORD, () => {
+  Object.assign(settings, loadForDevice());
+  tellListeners();
+});
 
 function defaultOf(key: keyof Settings): Settings[keyof Settings] {
   // A new object, so that the defaults are never changed.

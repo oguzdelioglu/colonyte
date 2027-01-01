@@ -1,10 +1,10 @@
-// Takes pictures of all screens on phones, tablets and computers, to look at their layout: start screen, windows, hive,
-// meadow, fights and the ends of a life.
+// Takes pictures of all screens on phones, tablets, computers and televisions, and with two players side by side, to look
+// at their layout: start screen, windows, hive, meadow, fights and the ends of a life.
 // node scripts/phone-shots.ts [devices] [screens]     for example: iphone,sideways fly,panel     (nothing or '-': all)
 // Environment: LOCALE (language of the browser), LIMIT (seconds), OUT (folder)
 // The pictures are in .shots/phone/<device>-<screen>.png. Silent, opens no window.
 import { mkdirSync } from 'node:fs';
-import type { Page } from 'playwright-core';
+import type { Frame, Page } from 'playwright-core';
 import { WebSocket } from 'ws';
 import { GHOST_RATE, PathRecorder } from '../shared/ghost.ts';
 import { RINGS, ringAt } from '../shared/rings.ts';
@@ -12,6 +12,7 @@ import { STORM_SECONDS } from '../shared/storm.ts';
 import { SURGE } from '../shared/surge.ts';
 import { HIVE, World } from '../shared/world.ts';
 import { collectErrors, launch } from './browser.ts';
+import { halfOf, sitDown } from './halves.ts';
 import { offsetFor, stage } from './stage.ts';
 import { exitAfter } from './timeout.ts';
 import { PAD_IDS, VirtualPad } from './virtual-pad.ts';
@@ -26,6 +27,9 @@ interface Device {
   hasMouse?: boolean;
   /** The player uses a gamepad. */
   pad?: keyof typeof PAD_IDS;
+  /** Two players share the screen. Everything happens in the half of this player, the other one stays in the cell. */
+  half?: 1 | 2;
+  isTv?: boolean;
 }
 /** Sizes in CSS pixels. Browsers with visible bars leave less height than the screen has. */
 const DEVICES: Record<string, Device> = {
@@ -44,6 +48,15 @@ const DEVICES: Record<string, Device> = {
   shapes: { width: 1280, height: 720, density: 1, hasMouse: true, pad: 'playstation' },
   /** A phone in a holder, with a gamepad. */
   holder: { width: 844, height: 390, density: 2, insets: [0, 47, 21, 47], pad: 'xbox' },
+  /** Two players at a large screen, at two laptops and at a television, and a television for one. */
+  couch: { width: 1920, height: 1080, density: 1, hasMouse: true, pad: 'xbox', half: 2 },
+  couchleft: { width: 1920, height: 1080, density: 1, hasMouse: true, half: 1 },
+  shared: { width: 1366, height: 768, density: 1, hasMouse: true, pad: 'xbox', half: 2 },
+  /** The same laptop with the bars of its browser. */
+  bars: { width: 1366, height: 641, density: 1, hasMouse: true, pad: 'xbox', half: 2 },
+  tight: { width: 1280, height: 720, density: 1, hasMouse: true, pad: 'playstation', half: 2 },
+  tvhalf: { width: 1920, height: 1080, density: 1, hasMouse: true, pad: 'xbox', half: 2, isTv: true },
+  tv: { width: 1920, height: 1080, density: 1, hasMouse: true, pad: 'xbox', isTv: true },
 };
 
 /** A grown bee in good health. */
@@ -152,7 +165,7 @@ type Actions = ReturnType<typeof actionsOf>;
 interface Screen {
   /** Part of the tour: the pages of a part run through its screens in order. */
   part: 'menu' | 'game';
-  /** Brings the screen up. */
+  /** Brings the screen up. False: this device does not have it. */
   open: (page: Actions) => Promise<unknown>;
   /** Milliseconds until the picture. */
   wait?: number;
@@ -164,12 +177,12 @@ interface Screen {
   needsPad?: true;
 }
 
-/** What the screens need from a page. */
-function actionsOf(page: Page, { hasMouse = false, pad: hasPad }: Pick<Device, 'hasMouse' | 'pad'> = {}) {
+/** What the screens need from a page. view: where the game is, which is the page itself or a half of it. */
+function actionsOf(page: Page, view: Page | Frame, { hasMouse = false, pad: hasPad }: Partial<Device> = {}) {
   const pad = new VirtualPad(page);
-  const evaluate = (expression: string) => page.evaluate(expression);
+  const evaluate = (expression: string) => view.evaluate(expression);
   const until = (condition: string, timeout = 9000) =>
-    page.waitForFunction(condition, undefined, { timeout, polling: 30 });
+    view.waitForFunction(condition, undefined, { timeout, polling: 30 });
   const dev = (command: object) => evaluate(`game.net.send(${JSON.stringify({ t: 'dev', ...command })})`);
   /** Flies above a point of the meadow. */
   const fly = async (x: number, z: number, height = 30, more: object = {}) => {
@@ -190,7 +203,7 @@ function actionsOf(page: Page, { hasMouse = false, pad: hasPad }: Pick<Device, '
     await emit('mates', { l: places });
   };
   const press = async (selector: string) => {
-    const target = page.locator(selector).first();
+    const target = view.locator(selector).first();
     // a real click or touch would change the device
     if (hasPad) await target.evaluate((element) => (element as HTMLElement).click());
     else await (hasMouse ? target.click({ timeout: 4000 }) : target.tap({ timeout: 4000 }));
@@ -213,6 +226,17 @@ function actionsOf(page: Page, { hasMouse = false, pad: hasPad }: Pick<Device, '
   const actions = { evaluate, until, dev, fly, press, pause, leave, closeWindow, choose, openCards, emit, showParty };
   return { page, pad, hasMouse, hasPad: !!hasPad, ...actions };
 }
+
+/** A touch screen has the most stops. */
+const TOUR_STOPS = Array.from({ length: 9 }, (_, index) => `tour${index + 1}`);
+const NEXT_STOP: Screen = {
+  part: 'game',
+  open: async ({ evaluate, press }) => {
+    const isOpen = await evaluate(`!!document.querySelector('.tour .go')`);
+    return isOpen ? press('.tour .go') : false;
+  },
+  wait: 650,
+};
 
 const SCREENS: Record<string, Screen> = {
   start: { part: 'menu', open: async () => {}, wait: 900 },
@@ -599,19 +623,13 @@ const SCREENS: Record<string, Screen> = {
     },
     wait: 700,
   },
-  tour1: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
-  tour2: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
-  tour3: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
-  tour4: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
-  tour5: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
-  tour6: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
-  tour7: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
-  tour8: { part: 'game', open: ({ press }) => press('.tour .go'), wait: 650 },
-  tour9: {
+  ...Object.fromEntries(TOUR_STOPS.map((name) => [name, NEXT_STOP])),
+  tourend: {
     part: 'game',
-    open: ({ press }) => press('.tour .go'),
-    wait: 650,
-    close: ({ evaluate }) => evaluate(`document.querySelector('.tour .go')?.click()`),
+    open: async ({ evaluate }) => {
+      await evaluate(`document.querySelector('.tour .go')?.click()`);
+      return false;
+    },
   },
   // The server of the stage never asks, so the page gets the messages from here.
   away: {
@@ -707,9 +725,22 @@ async function fillLeague(address: string) {
     await Promise.all(LEAGUE_FULL.slice(first, first + CROWD_AT_ONCE).map(play));
 }
 
+/** These screens lead to each other, so whoever wants one of them gets all. */
+const CHAINS = [
+  ['padtab', 'padkeys', 'padlearn'],
+  ['devices', 'written'],
+  ['tour', ...TOUR_STOPS, 'tourend'],
+];
+
 const [devicesWanted = '-', screensWanted = '-'] = process.argv.slice(2);
-const chosen = <T>(all: Record<string, T>, wanted: string) =>
-  Object.entries(all).filter(([name]) => wanted === '-' || wanted.split(',').includes(name));
+function chosen<T>(all: Record<string, T>, wanted: string): [string, T][] {
+  const names = wanted.split(',');
+  const isWanted = (name: string) => {
+    const chain = CHAINS.find((one) => one.includes(name)) ?? [name];
+    return chain.some((one) => names.includes(one));
+  };
+  return Object.entries(all).filter(([name]) => wanted === '-' || isWanted(name));
+}
 const devices = chosen(DEVICES, devicesWanted);
 const screens = chosen(SCREENS, screensWanted);
 
@@ -738,9 +769,12 @@ async function tour(name: string, device: Device, part: Screen['part']) {
     const session = await context.newCDPSession(page);
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right, bottom, left } });
   }
-  const actions = actionsOf(page, device);
   await VirtualPad.install(page);
-  await page.goto(`${game.url}/?${part === 'game' ? 'auto=Elif&' : ''}q=low`);
+  const isCouch = device.half !== undefined || !!device.isTv;
+  if (isCouch) await page.addInitScript(sitDown({ halves: device.half ? [1, 2] : [1], isTv: device.isTv }));
+  await page.goto(`${game.url}/${isCouch ? 'couch/' : ''}?${part === 'game' ? 'auto=Elif&' : ''}q=low`);
+  const view = isCouch ? await halfOf(page, device.half ?? 1) : page;
+  const actions = actionsOf(page, view, device);
   await actions.until(
     part === 'game'
       ? 'window.ready===true&&game.joined&&game.self'
@@ -758,7 +792,7 @@ async function tour(name: string, device: Device, part: Screen['part']) {
   }
   for (const [screenName, screen] of own) {
     try {
-      await screen.open(actions);
+      if ((await screen.open(actions)) === false) continue;
       await page.waitForTimeout(screen.wait ?? 600);
       await page.screenshot({ path: `${OUT_DIR}/${name}-${screenName}.png` });
       await screen.close?.(actions);

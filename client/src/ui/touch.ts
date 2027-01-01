@@ -6,6 +6,7 @@ import { Flag, type SelfState } from '../../../shared/protocol.ts';
 import type { Input } from '../game/input.ts';
 import { amount, type MessageKey, t } from '../i18n/index.ts';
 import { CELL, createElement, type IconName, setText, setVisible, svg } from './dom.ts';
+import { isChild, mayChat, onPerson } from './people.ts';
 import { hasFlag } from './player-state.ts';
 import { onSettings, settings } from './store.ts';
 
@@ -99,13 +100,15 @@ export class TouchPad {
     this.createTapButton('sm', 'pause', 0, 'controls.pause', () => this.onPause());
     document.body.append(this.root);
     setVisible(this.root, false);
+    const page = document.documentElement;
     onSettings(() => {
-      const page = document.documentElement;
       page.style.setProperty('--pk', String(settings.pad));
       page.style.setProperty('--pa', String(settings.padA));
       page.classList.toggle('lefty', settings.lefty);
-      page.classList.toggle('no-chat', !settings.chat);
     });
+    const noteChat = () => page.classList.toggle('no-chat', !mayChat());
+    onSettings(noteChat);
+    onPerson(noteChat);
     input.onStick = (x, y, originX, originY, isHeld) => this.moveStick(x, y, originX, originY, isHeld);
   }
 
@@ -268,8 +271,8 @@ export class TouchPad {
     const canWarm = warm || self.heat < CHILLY || self.mode === Mode.cling;
 
     for (const name of ALWAYS_USEFUL) this.setVisible(name, canAct);
-    this.setVisible('league', true);
-    this.setVisible('chat', settings.chat);
+    this.setVisible('league', !isChild());
+    this.setVisible('chat', mayChat());
     this.setVisible('down', canAct && isFlying);
     this.setVisible('attack', canAct && (foe || isHornet));
     this.setVisible('guard', canAct && (foe || hurt || isHornet || hasFlag(self, Flag.holding)));

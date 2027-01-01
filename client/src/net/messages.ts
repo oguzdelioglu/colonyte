@@ -4,6 +4,7 @@
 import type { ChatLine, ChatRefusal } from '../../../shared/chat.ts';
 import type { FriendInfo, Inviters } from '../../../shared/friends.ts';
 import type { MatePlace, PartyCandidate, PartyMember, PartyNews } from '../../../shared/party.ts';
+import type { KeyHolder } from '../../../shared/people.ts';
 import type { MeadowPlaces } from '../../../shared/places.ts';
 import type { Ranking } from '../../../shared/ranking.ts';
 import type { RecordLine } from '../../../shared/records.ts';
@@ -38,6 +39,8 @@ export interface Peek {
     bee: { age: number; hp: number } | null;
     hornet: { age: number; hp: number } | null;
     lives: number;
+    /** The profile of a child. */
+    child?: 1;
   } | null;
   places: MeadowPlaces;
   players: number;
@@ -90,6 +93,8 @@ export interface Welcome {
   kind: number;
   yaw: number;
   lives: number;
+  /** The profile of a child. */
+  child?: 1;
 }
 
 /** The current task of the player. */
@@ -198,8 +203,11 @@ export interface RefusalReport {
   reason?: string;
 }
 
-/** transfer: a code for a device that is at hand. backup: a code to write down. signout: only this device stays. */
-export type AccountRequest = 'transfer' | 'backup' | 'signout';
+/**
+ * transfer: a code for a device that is at hand. backup: a code to write down. signout: only this device stays.
+ * child: makes the account that of a child, or ends that.
+ */
+export type AccountRequest = 'transfer' | 'backup' | 'signout' | 'child';
 export interface AccountAnswer {
   do: AccountRequest;
   code?: string;
@@ -209,6 +217,8 @@ export interface AccountAnswer {
   devices: number;
   /** Whether there is a code that the player has written down. */
   backup: 0 | 1;
+  /** After a request of this name: whether it is the account of a child now. */
+  child?: 0 | 1;
 }
 
 /** Content of every message, by its name. */
@@ -234,8 +244,8 @@ export interface ServerMessages {
   /** The player was away for too long: the bee rests, and its place is free. */
   rest: object;
   account: AccountAnswer;
-  /** The key for the account of a code. Null: the code opens nothing. */
-  recovered: { token: string | null };
+  /** The key for the account of a code, and whose it is. Null: the code opens nothing. */
+  recovered: { token: string | null } & Partial<Omit<KeyHolder, 'key'>>;
   /** Instead of `welcome`: a life has ended while the player was away. The next one begins when the player has chosen. */
   missed: { card: Card };
   /** offer: the player should hear now that a code keeps the account. */

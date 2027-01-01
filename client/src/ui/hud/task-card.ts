@@ -17,7 +17,19 @@ import {
   zoneName,
 } from '../../i18n/index.ts';
 import type { Choice } from '../choice.ts';
-import { CELL, createElement, flash, keycap, rich, setMarkup, setText, setVisible, svg, usesPhone } from '../dom.ts';
+import {
+  CELL,
+  createElement,
+  flash,
+  keycap,
+  rich,
+  setMarkup,
+  setText,
+  setVisible,
+  svg,
+  usesPhone,
+  usesTouch,
+} from '../dom.ts';
 import { FOE_LOOKS } from '../foes.ts';
 import { pips } from '../risk.ts';
 import type { HudContext } from './context.ts';
@@ -189,8 +201,14 @@ export class TaskCard {
 
   // ---- drawing ----
 
-  private get isOpen(): boolean {
+  /** There is something new to read on it, or it shows a lesson. */
+  private get isFresh(): boolean {
     return this.context.time < this.openUntil || (!!this.duty && lessonProgress(this.duty.step) !== null);
+  }
+
+  /** Without touch nobody could open it, so it always is. */
+  private get isOpen(): boolean {
+    return !usesTouch() || this.isFresh;
   }
 
   private open(seconds: number) {
@@ -207,9 +225,8 @@ export class TaskCard {
 
   /** Runs in every frame. */
   updateTime(dt: number) {
-    const { isOpen } = this;
-    this.root.classList.toggle('open', isOpen);
-    if (!isOpen) this.root.classList.remove('new');
+    this.root.classList.toggle('open', this.isOpen);
+    if (!this.isFresh) this.root.classList.remove('new');
     this.secondsLeft = Math.max(0, this.secondsLeft - dt);
     if (this.doneUntil && this.context.time > this.doneUntil) {
       this.doneUntil = 0;

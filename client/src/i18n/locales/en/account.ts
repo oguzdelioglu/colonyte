@@ -23,6 +23,7 @@ export const account = {
   submit: 'Bring my bee',
   failed: 'This code is wrong, used or too old.',
   done: 'Your bee is here.',
+  staysToo: '{name} stays in this browser as well. You can switch between the two under “Who is playing?”.',
   replaces: '{name} lives in this browser. The account of the code takes that place.',
   keepOther: 'Get a code for this one first',
   offer: 'Keep your progress',

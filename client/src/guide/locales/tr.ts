@@ -40,6 +40,7 @@ export const tr: GuideMessages = {
   sections: {
     start: 'İlk üç dakika',
     screen: 'Ekranda ne var',
+    couch: 'Tek ekranda iki kişi',
     survive: 'Hayatta kalmak',
     life: 'Ömür ve meslekler',
     cells: 'Petek gözleri',
@@ -83,7 +84,7 @@ export const tr: GuideMessages = {
     inPause: 'Mola menüsü',
     note: 'Klavye tuşlarını Ayarlar → Kontrol bölümünden değiştirebilirsin. Fare tekerleği ya da ekranın sağında iki parmak kamerayı yakınlaştırır.',
     pause:
-      '{pause} mola menüsünü açar: enerjin, canın ve ısın, parti, ayarlar, kontroller, bu rehber ve başka cihazların orada. Çayırda hayat bu sırada sürer, önce güvenli bir yere kon. Sohbet, harita ya da Bal Ligi açıkken Esc yalnız onu kapatır.',
+      '{pause} mola menüsünü açar: enerjin, canın ve ısın, parti, ayarlar, kontroller, bu rehber, başka cihazların ve ikinci oyuncunun yeri orada. Çayırda hayat bu sırada sürer, önce güvenli bir yere kon. Sohbet, harita ya da Bal Ligi açıkken Esc yalnız onu kapatır.',
     pad: 'Bir oyun kolu bağla ve herhangi bir tuşuna bas. Ondan sonra bütün yazılar kolun tuşlarını gösterir, klavyeye ya da fareye dokununca klavye tuşları geri gelir. Menülerde {continue} seçer, {close} geri döner, üst kenardaki tuşlar sekme değiştirir. Yazı yazmak için ekranda bir klavye açılır. Görev ve yetenek kartlarını yön tuşunun solu, üstü ve sağıyla seçersin.',
     padSettings:
       'Ayarlar → Kontrol içinde kolun kendi bölümü var: iki tuşun yerini değiştir, bakış hızını ve çubukların ölü bölgesini ayarla, çubukları değiş tokuş et, tuş resimlerini seç. Kolun ekranda yazandan farklı iş yapıyorsa “Tuşları tanıt” her tuşu bir kez sorar. Kolun bağlantısı koparsa oyun molaya geçer.',
@@ -104,6 +105,23 @@ export const tr: GuideMessages = {
     prompt: 'Yapabileceğin iş',
     promptNote: 'Yakınındaki şeyle ne yapacağın ve hangi tuşa basacağın.',
     alt: 'Oyun ekranı',
+  },
+  couch: {
+    intro:
+      'İki kişi aynı ekranda oynayabilir: başlangıç ekranında “İki kişi oyna”yı ya da mola menüsünde “İkinci oyuncuyu ekle”yi seç. Ekran sol ve sağ yarıya ayrılır. Her yarı başlı başına bir oyundur, kendi arısı, görevleri ve menüleri vardır. Yani biriniz haritaya bakarken öteki dövüşebilir. İkinci oyuncu birincinin yanında başlar ve hemen partisine girer.',
+    alt: 'İkiye ayrılmış ekran: solda çayırın üstünde uçan bir arı, sağda peteğin üstünde bir arı',
+    caption: 'Her yarı, önündeki oyuncunun tuşlarını gösterir.',
+    devicesTitle: 'Kim neyle oynuyor',
+    devices:
+      'Biriniz klavye ve fareyi, öteki oyun kolunu alır ya da ikiniz de oyun koluyla oynarsınız. Boştaki bir kolun tuşuna basınca kol, oyuncu bekleyen yarıya geçer. Ayarlar → İki kişi bölümünde cihazlar el, yarılar yer değiştirir. Bir kolun bağlantısı koparsa yalnız onun yarısı molaya geçer. Biriniz çıkınca öteki yarı bütün ekrana yayılır ve oyun sürer.',
+    peopleTitle: 'Bir tarayıcıda birkaç kişi',
+    people:
+      'Bir tarayıcıyı en çok {n} kişi paylaşabilir. Herkesin kendi hayatı, adı ve ayarları olur. Başlangıç ekranının üstündeki ad, burada oynayanların listesini açar. Misafir, pencere kapanınca unutulur.',
+    childTitle: 'Çocuk profili',
+    child:
+      'Yanında oynayan küçük çocuklar için: sohbet ve sıralama yok, yabancılar çağıramaz, ad listeden seçilir ve çocuk hep arı olur. Düşmanlar yarı hasar verir, oyuncuların yönettiği eşek arıları onu avlayamaz. Profili yalnız bir büyük kapatabilir: oyun bir çarpma sorusu sorar.',
+    tvTitle: 'Televizyonda',
+    tv: 'Bilgisayarı HDMI kablosuyla bağla ve televizyonun oyun modunu aç, yoksa her hareketi geç görürsün. Sonra Ayarlar → İki kişi bölümünde “Televizyon”u aç: her şey büyür ve kenarlardan uzaklaşır. Televizyonun kendi tarayıcısı ve kablosuz yansıtma iki görüntü için fazla yavaştır.',
   },
   survive: {
     intro: 'Bir arının üç derdi vardır: yakıtı, ısısı ve kanatları.',
@@ -381,6 +399,9 @@ export const tr: GuideMessages = {
   news: {
     intro: 'Oyundaki son değişiklikler, en yenisi üstte.',
     january: 'Ocak 2027',
+    couch: 'Aynı ekranda, yan yana iki kişi: biri klavyeyle öteki oyun koluyla ya da ikisi de oyun koluyla.',
+    people: 'Bir tarayıcıda herkesin kendi hayatıyla oynadığı birkaç kişi ve çocuklar için sohbetsiz bir profil.',
+    tv: 'Televizyon ayarı: her şey koltuktan okunacak kadar büyük.',
     gamepad:
       'Oyun koluyla oyna: her hareket, her menü ve sohbet kolla yapılıyor. Yazılar da kolunun tuşlarını gösteriyor.',
     protection: 'Yeni oyuncular korunuyor: ilk {hours} saatte eşek arıları ve yağmacı arılar onlara dokunmuyor.',
@@ -410,6 +431,7 @@ export const tr: GuideMessages = {
     camera: 'Uzaklık, görüş açısı, yükseklik, omuz kayması, takip yumuşaklığı, bakış hızları, sarsıntı ve yana yatma.',
     graphics: 'Kalite, çözünürlük, gölge, çimen, tüy, alan derinliği, kare hızı sınırı ve ölçer.',
     controls: 'Tuş atama, oyun kolu, konma ve saldırı yardımı, hızlanma kilidi, düğme boyu, solak düzen.',
+    players: 'İkinci oyuncu, kimin neyle oynadığı, yarıların yeri ve televizyon.',
     sound: 'Efekt, vızıltı, doğa ve arayüz sesleri ayrı ayrı.',
     interface:
       'Gösterge boyu, hedefe götüren oklar, adlar, sohbet, hasar sayıları, pusula, ipuçları, renk körlüğü renkleri, az hareket.',
@@ -424,6 +446,12 @@ export const tr: GuideMessages = {
     gamepad: 'Oyun koluyla oynanır mı?',
     gamepadAnswer:
       'Evet, başlangıç ekranındaki isimden ömrün sonuna ve bir sonraki ömre kadar. Bilinen konsolların kolları tanınır, başkaları bir dakikada tanıtılır. Kolu kabloyla ya da Bluetooth ile bağla, sonra bir tuşuna bas: tarayıcılar kolu ancak o zaman gösterir. Bilgisayarda, tablette ve telefonda çalışır.',
+    couch: 'Bir bilgisayarda iki kişi oynayabilir miyiz?',
+    couchAnswer:
+      'Evet. Başlangıç ekranında “İki kişi oyna”yı seç: ekran ikiye ayrılır ve her birinizin ayrı bir oyunu olur. En az bir oyun kolu gerekir, çünkü klavye ve fare yalnız birinizindir. İki oyun bir oyundan daha çok güç ister. Görüntü takılıyorsa Ayarlar → Görüntü bölümünde kaliteyi düşür.',
+    child: 'Çocuğum oynayabilir mi?',
+    childAnswer:
+      'Sohbet 13 yaşından büyükler içindir. Yanında oynayan daha küçük bir çocuk için sohbetsiz bir profil var: başlangıç ekranının üstündeki ada bas ve “Çocuk”u seç. O zaman düşmanlar yarı hasar verir, yabancılar onu çağıramaz, oyuncuların yönettiği eşek arıları da arısını avlayamaz.',
     friend: 'Arkadaşımla nasıl oynarım?',
     friendAnswer:
       '“Parti ve arkadaşlar” penceresini aç (Y tuşu ya da mola ekranı). Bağlantıyı gönder: bağlantıyla gelen, komşu hücrende doğar ve hemen partine girer. O sırada çayırda olan oyuncular listede görünür, oradan da çağırabilirsin. Aynı taraftan altı kişiye kadar parti kurulur. Üyeler birbirini her yerde görür: ekranda adı, canı ve uzaklığıyla, ayrıca pusulada ve haritada.',
@@ -443,7 +471,7 @@ export const tr: GuideMessages = {
       'Pusuladaki simgeyi izle. Uzaktaysa ışık sütunu, yakındaysa yanıp sönen çiçek ya da göz görürsün. Bir türlü olmuyorsa başka görev iste.',
     privacy: 'Oyunu işletenler neleri görür?',
     privacyAnswer:
-      'Adını, arını ve nerede olduğunu, puanını, arkadaşlarını ve partini, sohbette yazdıklarını; her girişin için de ne zaman başlayıp bittiğini, internet adresini (IP), ülkeni, dilini, cihazının türünü ve tarayıcın söylüyorsa seni buraya getiren sayfayı ya da uygulamayı. İlk geliş yolun hesabınla birlikte saklanır. Sohbet mesajları diske hiç yazılmaz: sunucu son 200 mesajı en çok on iki saat tutar. Giriş kayıtları 30 gün sonra silinir; yedeklerde yaklaşık bir hafta daha kalabilir. Bu bilgiler oyunu başkaları için bozanları bulmaya yarar. Hesap anahtarının ikinci bir kopyası çerezde durur; tarayıcı deposunu boşaltsa da arın böylece yerinde kalır, çerez başka hiçbir işe yaramaz. Puanı olmayan bir hesap {days} gün hiç açılmazsa silinir, ilerlemesi olan hesap kalır. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresten üretilen bir kod da saklanır.',
+      'Adını, arını ve nerede olduğunu, puanını, arkadaşlarını ve partini, sohbette yazdıklarını; her girişin için de ne zaman başlayıp bittiğini, internet adresini (IP), ülkeni, dilini, cihazının türünü ve tarayıcın söylüyorsa seni buraya getiren sayfayı ya da uygulamayı. İlk geliş yolun hesabınla birlikte saklanır. Sohbet mesajları diske hiç yazılmaz: sunucu son 200 mesajı en çok on iki saat tutar. Giriş kayıtları 30 gün sonra silinir; yedeklerde yaklaşık bir hafta daha kalabilir. Bu bilgiler oyunu başkaları için bozanları bulmaya yarar. Çocuk profilinin girişleri adres olmadan saklanır ve istatistiklere hiç girmez. Hesap anahtarının ikinci bir kopyası çerezde durur; tarayıcı deposunu boşaltsa da arın böylece yerinde kalır, çerez başka hiçbir işe yaramaz. Puanı olmayan bir hesap {days} gün hiç açılmazsa silinir, ilerlemesi olan hesap kalır. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresten üretilen bir kod da saklanır.',
     browsers: 'Hangi tarayıcılar çalışır?',
     browsersAnswer: 'WebGL 2 destekleyen güncel Chrome, Safari, Firefox ve Edge.',
   },

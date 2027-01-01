@@ -29,6 +29,8 @@ const FROG_PAUSE = [9, 24] as const;
 const HIVE_LEVEL_FOR_HORNET = 0.4;
 
 export class Ambience {
+  /** The other half of the screen sounds: no birds and frogs here. */
+  isQuiet = false;
   private readonly context: AudioContext;
   private readonly voices: Voices;
   private readonly output: AudioNode;
@@ -111,6 +113,7 @@ export class Ambience {
     this.glide(this.hive.gain.gain, 0);
     this.glide(this.rain.gain.gain, 0);
     this.glide(this.crickets.gain, 0);
+    if (this.isQuiet) return;
     this.nextBirdIn -= dt;
     if (this.nextBirdIn >= 0) return;
     this.nextBirdIn = randomBetween(...BIRD_PAUSE);
@@ -129,7 +132,8 @@ export class Ambience {
     const { season } = calendar;
     const warmth = clamp((season - 0.6) * 3) * clamp((2.4 - season) * 3);
     this.glide(this.crickets.gain, atmosphere.night * warmth * outside * 0.03 * (1 - weather.rain), 0.8);
-    if (outside > 0.4 && weather.rain < 0.3) this.callAnimals(dt, player, game.input.yaw, atmosphere.night, season);
+    if (outside > 0.4 && weather.rain < 0.3 && !this.isQuiet)
+      this.callAnimals(dt, player, game.input.yaw, atmosphere.night, season);
   }
 
   private mixHive(player: Body, game: GameClient, inside: number, outside: number) {

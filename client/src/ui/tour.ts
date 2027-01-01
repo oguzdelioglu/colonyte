@@ -3,6 +3,8 @@
 import { onDevice } from '../game/device.ts';
 import { type MessageKey, t } from '../i18n/index.ts';
 import { createElement, rich, setMarkup, setText, setVisible, usesKeys, usesPad, usesTouch } from './dom.ts';
+import { focusOn, openDialog } from './focus.ts';
+import { isChild, mayChat } from './people.ts';
 import { settings } from './store.ts';
 
 interface Box {
@@ -20,6 +22,8 @@ interface Stop {
   parts?: string;
   /** An area of the screen instead of a part, with a finger that shows the movement. */
   finger?: 'move' | 'look';
+  /** Whether this player can use it. */
+  isFor?: () => boolean;
 }
 
 const HORNET = 1;
@@ -34,8 +38,8 @@ const TOUCH_STOPS: Stop[] = [
   { title: 'tour.flyTitle', text: 'tour.flyTouch', parts: '.tb[data-name=up], .tb[data-name=sprint]' },
   { title: 'tour.sensesTitle', text: 'tour.sensesTouch', parts: '.tb.thumb' },
   { title: 'tour.mapTitle', text: 'tour.mapTouch', parts: '.minimap' },
-  { title: 'tour.leagueTitle', text: 'tour.leagueTouch', parts: '.tb.sm:not(.talk)' },
-  { title: 'tour.chatTitle', text: 'tour.chatTouch', parts: '.tb.talk' },
+  { title: 'tour.leagueTitle', text: 'tour.leagueTouch', parts: '.tb.sm:not(.talk)', isFor: () => !isChild() },
+  { title: 'tour.chatTitle', text: 'tour.chatTouch', parts: '.tb.talk', isFor: mayChat },
 ];
 const COMPUTER_STOPS: Stop[] = [
   { title: 'tour.taskTitle', text: 'tour.task', parts: '.duty' },
@@ -43,8 +47,8 @@ const COMPUTER_STOPS: Stop[] = [
   { title: 'tour.moveTitle', text: 'tour.move' },
   { title: 'tour.workTitle', text: 'tour.work', parts: '.prompt' },
   { title: 'tour.mapTitle', text: 'tour.map', parts: '.minimap' },
-  { title: 'tour.leagueTitle', text: 'tour.league', parts: '.colony' },
-  { title: 'tour.chatTitle', text: 'tour.chat', padText: 'tour.chatPad' },
+  { title: 'tour.leagueTitle', text: 'tour.league', parts: '.colony', isFor: () => !isChild() },
+  { title: 'tour.chatTitle', text: 'tour.chat', padText: 'tour.chatPad', isFor: mayChat },
   { title: 'tour.sensesTitle', text: 'tour.senses' },
 ];
 
@@ -63,6 +67,8 @@ export class Tour {
   private dialog: HTMLDialogElement | null = null;
   private readonly light = createElement('div', 'tour-light', {}, createElement('i'));
   private bubble!: HTMLElement;
+  /** Number of this stop, and how many there are. */
+  private readonly count = createElement('span', 'at');
   private stops: Stop[] = [];
   /** GREETING, or the number of the stop. */
   private index = GREETING;
@@ -110,7 +116,7 @@ export class Tour {
     });
     this.dialog = dialog;
     document.body.append(dialog);
-    dialog.showModal();
+    openDialog(dialog);
     this.build();
     this.follow();
   }
@@ -155,8 +161,8 @@ export class Tour {
     this.build();
   }
 
-  private canShow({ parts }: Stop) {
-    return !parts || this.boxesOf(parts).length > 0;
+  private canShow({ parts, isFor }: Stop) {
+    return (isFor?.() ?? true) && (!parts || this.boxesOf(parts).length > 0);
   }
 
   private boxesOf(parts: string): Box[] {
@@ -175,7 +181,7 @@ export class Tour {
     this.bubble.classList.toggle('greeting', !stop);
     this.bubble.replaceChildren(...(stop ? this.page(stop) : this.greeting()));
     this.light.dataset.finger = stop?.finger ?? '';
-    if (usesKeys()) this.bubble.querySelector<HTMLElement>('.go')?.focus({ preventScroll: true });
+    if (usesKeys()) focusOn(this.bubble.querySelector<HTMLElement>('.go'));
     this.place();
     // starts the animation of the bubble again
     this.bubble.getAnimations().forEach((animation) => {
@@ -196,28 +202,33 @@ export class Tour {
   private page({ title, text, padText }: Stop) {
     const words = createElement('p');
     setMarkup(words, rich(t((usesPad() && padText) || text)));
-    const seen = this.stops.filter((stop) => this.canShow(stop));
-    const position = seen.indexOf(this.stops[this.index]!) + 1;
-    const count = createElement('span', 'at');
-    setText(count, `${position}/${seen.length}`);
-    const isLast = position === seen.length;
+    const isLast = this.countStops();
     const skip = this.button('tour.skip', 'link', 0);
     setVisible(skip, !isLast);
     const back = this.button('tour.back', 'btn quiet', -1);
     back.dataset.back = '';
     setVisible(back, this.index > this.first);
     return [
-      createElement('h2', '', {}, t(title), count),
+      createElement('h2', '', {}, t(title), this.count),
       words,
       createElement('footer', '', {}, skip, back, this.button(isLast ? 'tour.play' : 'tour.next', 'btn go', 1)),
     ];
   }
 
+  /** Returns whether this is the last stop. */
+  private countStops(): boolean {
+    const seen = this.stops.filter((stop) => this.canShow(stop));
+    const position = seen.indexOf(this.stops[this.index]!) + 1;
+    setText(this.count, `${position}/${seen.length}`);
+    return position === seen.length;
+  }
+
   // ---- place ----
 
-  /** The display can move at any time: the screen is turned, or a card opens. */
+  /** The display can move at any time: the screen is turned, or a card opens. Inside the hive the map comes for the tour. */
   private follow() {
     this.place();
+    if (this.index > GREETING) this.countStops();
     this.frame = requestAnimationFrame(() => this.follow());
   }
 

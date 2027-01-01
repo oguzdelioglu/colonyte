@@ -1,33 +1,39 @@
 // Talking to an open page of the game. The page offers its insides as the globals `game`, `session` and `sound`.
-import type { Page } from 'playwright-core';
+import type { Frame, Page } from 'playwright-core';
 
 type Polling = number | 'raf';
+/** Where a game is: in a page of its own, or in one half of a divided screen. */
+export type View = Page | Frame;
+
+/** Keyboard, mouse and gamepads belong to the page around both halves. */
+export const pageOf = (view: View): Page => ('mainFrame' in view ? view : view.page());
 
 const DEFAULT_TIMEOUT_MS = 9000;
 /** How often a condition is looked at. */
 const DEFAULT_POLLING_MS = 30;
 
-export const evaluate = <T>(page: Page, expression: string) => page.evaluate(expression) as Promise<T>;
+export const evaluate = <T>(page: View, expression: string) => page.evaluate(expression) as Promise<T>;
 
 /** Waits until an expression is true in the page. */
 export const waitUntil = (
-  page: Page,
+  page: View,
   condition: string,
   timeout = DEFAULT_TIMEOUT_MS,
   polling: Polling = DEFAULT_POLLING_MS,
 ) => page.waitForFunction(condition, undefined, { timeout, polling });
 
 /** Sends a developer command to the server: moves the bee, sets its values, starts tasks, brings animals. */
-export const sendDev = (page: Page, command: object) =>
+export const sendDev = (page: View, command: object) =>
   evaluate(page, `game.net.send(${JSON.stringify({ t: 'dev', ...command })})`);
 
 /** Holds a key down until a condition is true. */
-export async function holdKey(page: Page, key: string, condition: string, timeout?: number, polling?: Polling) {
-  await page.keyboard.down(key);
+export async function holdKey(page: View, key: string, condition: string, timeout?: number, polling?: Polling) {
+  const { keyboard } = pageOf(page);
+  await keyboard.down(key);
   try {
     await waitUntil(page, condition, timeout, polling);
   } finally {
-    await page.keyboard.up(key);
+    await keyboard.up(key);
   }
 }
 
@@ -46,8 +52,9 @@ declare const game: any;
 declare const session: any;
 
 /** What a failed step prints: task, place, load, enemies and messages on the screen. */
-export const describeGame = (page: Page) =>
-  page
+export const describeGame = (view: View) =>
+  // a half has the same method
+  (view as Page)
     .evaluate(() => {
       const status = (window as any).session?.status;
       if (!(window as any).game?.self) return JSON.stringify({ status });

@@ -29,6 +29,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(root, 'index.html'),
+        couch: resolve(root, 'couch/index.html'),
         studio: resolve(root, 'studio.html'),
         rehber: resolve(root, 'rehber/index.html'),
         guide: resolve(root, 'guide/index.html'),

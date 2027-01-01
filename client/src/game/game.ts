@@ -34,6 +34,7 @@ import { Party } from './party.ts';
 import { isAnimal, relativeSize } from './pose.ts';
 import { Predictor } from './predict.ts';
 import { isCarried, Ride } from './ride.ts';
+import { pixelRatio } from './seat.ts';
 import { Signs } from './signs.ts';
 import { Storm } from './storm.ts';
 import { Surge } from './surge.ts';
@@ -469,9 +470,9 @@ export class GameClient {
     const { canvas, view } = this;
     view.w = canvas.clientWidth || innerWidth;
     view.h = canvas.clientHeight || innerHeight;
-    const pixelRatio = Math.min(devicePixelRatio, this.quality.dpr) * this.resolutionGovernor.scale * this.res;
-    const width = Math.round(view.w * pixelRatio);
-    const height = Math.round(view.h * pixelRatio);
+    const scale = pixelRatio(this.quality.dpr) * this.resolutionGovernor.scale * this.res;
+    const width = Math.round(view.w * scale);
+    const height = Math.round(view.h * scale);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;

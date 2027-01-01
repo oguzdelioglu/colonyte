@@ -3,31 +3,24 @@
 import { jobForAge, Kind, LIFE_DAYS } from '../../../../shared/constants.ts';
 import { Flag, type SelfState } from '../../../../shared/protocol.ts';
 import { BOARD_SIZE } from '../../../../shared/ranking.ts';
+import { addPlayer, hasRoomBeside } from '../../couch/entrance.ts';
 import type { GameClient } from '../../game/game.ts';
 import { pads } from '../../game/pads.ts';
+import { isHalf, topWindow } from '../../game/seat.ts';
 import type { Session } from '../../game/session.ts';
 import { jobName, languageInfo, type MessageKey, t } from '../../i18n/index.ts';
-import {
-  createElement,
-  HEXAGON_PATH,
-  hexSvg,
-  type IconName,
-  icon,
-  keycap,
-  setText,
-  setVisible,
-  usesPad,
-} from '../dom.ts';
+import { createElement, type IconName, icon, keycap, setText, setVisible, usesPad } from '../dom.ts';
 import { tierClass } from '../league/badge.ts';
 import { honeyCell } from '../league/parts.ts';
+import { isChild, mayChat } from '../people.ts';
 import { hasFlag } from '../player-state.ts';
-import { settings } from '../store.ts';
 import { controlsSheet } from './controls-sheet.ts';
 import { deviceSheet } from './device-sheets.ts';
 import { guideSheet } from './guide-sheet.ts';
 import { partySheet } from './party-sheet.ts';
-import { settingsSheet } from './settings-sheet.ts';
+import { selectSettingsTab, settingsSheet } from './settings-sheet.ts';
 import { closeSheet, sheet } from './sheet.ts';
+import { createHexagon, tile, tileContent, wideTile } from './tiles.ts';
 
 const REFRESH_MS = 250;
 /** Below these shares of energy and health the value stands out. */
@@ -36,19 +29,19 @@ const LOW = 0.3;
 const HEAT_SCALE = [14, 46] as const;
 const HEAT_COMFORT = [30, 42] as const;
 
-const CELL = hexSvg(`<path d="${HEXAGON_PATH}"/>`);
-
 /** In full screen Escape belongs to the game, where the browser allows it: it closes the chat instead of the picture. */
 interface KeyboardLock {
   lock?: (keys: string[]) => Promise<void>;
 }
 
+/** With two halves the page around them fills the screen. */
 async function switchFullScreen() {
+  const { document: page, navigator: browser } = topWindow;
   try {
-    if (document.fullscreenElement) await document.exitFullscreen();
+    if (page.fullscreenElement) await page.exitFullscreen();
     else {
-      await document.documentElement.requestFullscreen();
-      await (navigator as { keyboard?: KeyboardLock }).keyboard?.lock?.(['Escape']);
+      await page.documentElement.requestFullscreen();
+      await (browser as { keyboard?: KeyboardLock }).keyboard?.lock?.(['Escape']);
     }
   } catch {
     // The browser refused, and the game goes on as it is.
@@ -66,27 +59,6 @@ export interface PauseActions {
   /** The pause began because the gamepad in use was switched off. */
   isPadLost: boolean;
 }
-
-/** A symbol in a comb cell. */
-function createHexagon(symbol: IconName) {
-  const cell = createElement('span', 'pz-hex');
-  cell.innerHTML = CELL;
-  cell.append(icon(symbol));
-  return cell;
-}
-
-const tileContent = (symbol: IconName, label: MessageKey) => [
-  createHexagon(symbol),
-  createElement('span', '', {}, t(label)),
-];
-
-const tile = (symbol: IconName, label: MessageKey, onclick: () => void, className = '') =>
-  createElement(
-    'button',
-    `pz-tile ${className}`.trim(),
-    { type: 'button', 'data-tile': symbol, onclick: () => onclick() },
-    ...tileContent(symbol, label),
-  );
 
 /** Says why the game pauses, until the gamepad is back. */
 const createLostNote = () =>
@@ -140,8 +112,9 @@ function createHead(session: Session, self: SelfState | null) {
 
 /** Stands in the corner, but comes last for the keyboard. */
 function createFullScreenButton() {
-  if (!document.fullscreenEnabled) return [];
-  const label = t(document.fullscreenElement ? 'pause.window' : 'pause.fullScreen');
+  const { fullscreenEnabled, fullscreenElement } = topWindow.document;
+  if (!fullscreenEnabled) return [];
+  const label = t(fullscreenElement ? 'pause.window' : 'pause.fullScreen');
   const attributes = { type: 'button', title: label, 'aria-label': label, onclick: () => void switchFullScreen() };
   return [createElement('button', 'pz-full', attributes, icon('screen'))];
 }
@@ -200,8 +173,8 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
       { 'aria-label': t('pause.title') },
       tile('friend', 'party.open', () => partySheet(session, game, reopen)),
       // a touch screen has a button for each of these two
-      settings.chat ? tile('chat', 'chat.title', closeAnd(actions.openChat), 'off-touch') : null,
-      tile('queen', 'league.title', closeAnd(actions.openLeague), 'off-touch'),
+      mayChat() ? tile('chat', 'chat.title', closeAnd(actions.openChat), { className: 'off-touch' }) : null,
+      isChild() ? null : tile('queen', 'league.title', closeAnd(actions.openLeague), { className: 'off-touch' }),
       tile('gear', 'pause.settings', () => settingsSheet(reopen, true)),
       tile('keys', 'pause.controls', () => controlsSheet(reopen)),
       createElement('a', 'pz-tile', guideLink, ...tileContent('book', 'menu.guide')),
@@ -210,16 +183,22 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
     );
   };
 
+  /** The way to a second player, or to the settings of both. */
+  const createPlayers = () => {
+    if (isHalf()) {
+      const open = () => {
+        selectSettingsTab('players');
+        settingsSheet(reopen, true);
+      };
+      return [wideTile('gamepad', 'couch.arrange', 'couch.arrangeNote', open)];
+    }
+    return hasRoomBeside() ? [wideTile('gamepad', 'couch.add', 'couch.addNote', addPlayer)] : [];
+  };
+
   const createLeave = (self: SelfState | null) => {
     const isInside = !!self && hasFlag(self, Flag.inside);
-    return createElement(
-      'button',
-      'pz-leave',
-      { type: 'button', onclick: closeAnd(actions.quit) },
-      icon('moon'),
-      createElement('span', '', {}, t('pause.leave')),
-      createElement('small', '', {}, t(isInside ? 'pause.leaveInside' : 'pause.leaveOutside')),
-    );
+    const note = isInside ? 'pause.leaveInside' : 'pause.leaveOutside';
+    return wideTile('moon', 'pause.leave', note, closeAnd(actions.quit), 'pz-leave');
   };
 
   const build = () => {
@@ -233,7 +212,7 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
     return [
       createElement('div', 'pz-main', {}, createHead(session, self), vitals.root, lostNote, createResume()),
       createTiles(),
-      createLeave(self),
+      createElement('div', 'pz-ways', {}, ...createPlayers(), createLeave(self)),
       createElement('p', 'pz-note', {}, t('pause.goesOn')),
       ...createFullScreenButton(),
     ];

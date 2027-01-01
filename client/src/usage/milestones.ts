@@ -3,6 +3,7 @@ import { Mode } from '../../../shared/actions.ts';
 import { Flag } from '../../../shared/protocol.ts';
 import { deviceInUse, onDevice } from '../game/device.ts';
 import { pads } from '../game/pads.ts';
+import { couch, isTv, KEYBOARD, neighbour, onSeat } from '../game/seat.ts';
 import type { Session } from '../game/session.ts';
 import type { Net } from '../net/net.ts';
 import { load, save } from '../ui/storage.ts';
@@ -27,6 +28,7 @@ export function watchMilestones(net: Net, session: Session) {
   watchNextLives(net);
   if (!isCounted()) return;
   watchGamepad();
+  watchSecondPlayer();
   watchErrors();
   if (!load('flown')) watchFirstFlight(net, session);
 }
@@ -58,6 +60,17 @@ function watchGamepad() {
   };
   look();
   onDevice(look);
+}
+
+/** Counts once in a visit that two people play at one screen. */
+function watchSecondPlayer() {
+  let isKnown = false;
+  onSeat(() => {
+    if (isKnown || !neighbour()) return;
+    isKnown = true;
+    const hasKeys = couch?.devices.some(({ index, seat }) => index === KEYBOARD && seat > 0);
+    countMilestone('two_players', { devices: hasKeys ? 'keys_and_gamepad' : 'two_gamepads', tv: isTv() });
+  });
 }
 
 function watchFirstFlight(net: Net, session: Session) {

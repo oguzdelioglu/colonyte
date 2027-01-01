@@ -2,6 +2,7 @@
 
 import { clamp } from '../engine/math.ts';
 import type { GameClient } from '../game/game.ts';
+import { isHalf, isOnRight, leadsSound, onSeat } from '../game/seat.ts';
 import { onSettings, settings } from '../ui/store.ts';
 import { Ambience } from './ambience.ts';
 import { BodySounds } from './body-sounds.ts';
@@ -23,6 +24,10 @@ const SIGNAL_MELODIES = [
 ];
 const DEFAULT_SIGNAL_MELODY = [523];
 
+/** With two players, each one is heard more from their own side, and both together are not louder than one. */
+const HALF_PAN = 0.35;
+const HALF_VOLUME = 0.75;
+
 export class Sound {
   ctx: AudioContext | null = null;
   /** The menu is open: quiet music instead of the sounds of the game. */
@@ -34,6 +39,8 @@ export class Sound {
   // ---- exist as soon as `ctx` exists ----
   /** Main volume. */
   private out!: GainNode;
+  /** From which side of the screen everything comes. */
+  private panner!: StereoPannerNode;
   private wingBus!: GainNode;
   private natureBus!: GainNode;
   /** Share of the echo. */
@@ -57,6 +64,7 @@ export class Sound {
       } else void this.ctx?.suspend();
       this.applyVolume();
     });
+    onSeat(() => this.applyVolume());
     document.addEventListener('visibilitychange', () => {
       if (!this.ctx) return;
       if (document.hidden || settings.vol <= 0) void this.ctx.suspend();
@@ -69,9 +77,11 @@ export class Sound {
     const { ctx } = this;
     if (!ctx) return;
     const glide = (node: GainNode, volume: number) => node.gain.setTargetAtTime(volume, ctx.currentTime, 0.05);
-    glide(this.out, this.muted ? 0 : settings.vol ** 1.7 * 1.25);
+    glide(this.out, this.muted ? 0 : settings.vol ** 1.7 * 1.25 * (isHalf() ? HALF_VOLUME : 1));
     glide(this.wingBus, busLevel('vWing'));
-    glide(this.natureBus, busLevel('vAmb'));
+    glide(this.natureBus, leadsSound() ? busLevel('vAmb') : 0);
+    const side = isOnRight() ? HALF_PAN : -HALF_PAN;
+    this.panner.pan.setTargetAtTime(isHalf() ? side : 0, ctx.currentTime, 0.05);
   }
 
   /**
@@ -110,7 +120,8 @@ export class Sound {
       release: 0.2,
     });
     this.out = new GainNode(context, { gain: 0 });
-    this.out.connect(compressor).connect(context.destination);
+    this.panner = new StereoPannerNode(context);
+    this.out.connect(compressor).connect(this.panner).connect(context.destination);
     this.wingBus = new GainNode(context, { gain: busLevel('vWing') });
     this.natureBus = new GainNode(context, { gain: busLevel('vAmb') });
     this.wingBus.connect(this.out);
@@ -139,8 +150,10 @@ export class Sound {
     if (ctx?.state !== 'running') return;
     this.time += dt;
     const self = this.menu ? null : game?.self;
+    const isLeading = leadsSound();
+    this.ambience.isQuiet = !isLeading;
     if (!self || !game) {
-      this.music.update(dt);
+      if (isLeading) this.music.update(dt);
       this.wings.updateMenu();
       this.ambience.updateMenu(dt);
       return;

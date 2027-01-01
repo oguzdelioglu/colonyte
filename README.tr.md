@@ -19,6 +19,7 @@ Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
 - **Tek bir koloni için çalışırsın.** Nektar, polen, kuluçka, petek ve ısı herkesin ortak işidir. Kış dört saatte bir gelir, koloninin onu nasıl atlatacağını depodaki bal belirler.
 - **Arı gibi anlaşırsın, istersen yazarsın.** Petekte dans edersin, arkandaki arılar çiçeklerinin yönünü ve uzaklığını öğrenir. Sohbette herkes için, her taraf için ve partin için ayrı kanal, bir de çayırda olup bitenler var.
 - **Parti kurarsın.** Aynı taraftan altı oyuncuya kadar herkes birbirini her yerde görür: ekranda, pusulada ve haritada. Yakındakileri çağırır ya da arkadaşına bağlantı gönderirsin.
+- **Ekranı paylaşırsın.** İki kişi bir bilgisayarda ya da televizyonda yan yana oynar: klavye ve oyun koluyla ya da iki oyun koluyla. Aynı tarayıcıyı bütün aile kullanabilir, küçük çocuklar için sohbetsiz bir profil vardır.
 - **Arkadaş edinirsin.** Sevdiğin oyuncuları ekler, oyuna girdiklerini görürsün. Seni partiye kimin çağırabileceğini sen seçersin, istemediğin oyuncuyu engellersin.
 - **Avlanır ve avlanırsın.** Lavantada peygamberdevesi, gölette kurbağa, gelincikli yamaçta kertenkele bekler. Doğru anda sıyrıl, sonra karşılık ver.
 - **Eşek arısını birlikte yenersiniz.** Tek arı yetmez. Sekiz arı ona sarılıp titrerse topun içi 44 °C'yi aşar ve eşek arısı ölür.
@@ -36,6 +37,9 @@ Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
     <td><img src="client/src/guide/img/frog.webp" alt="Nilüferde kurbağa"></td>
     <td><img src="client/src/guide/img/zone1.webp" alt="Lavanta tarlası"></td>
     <td><img src="client/src/guide/img/spider.webp" alt="Örümcek ağı"></td>
+  </tr>
+  <tr>
+    <td colspan="3"><img src="client/src/guide/img/couch-tr.webp" alt="Tek ekranda iki kişi: biri yoncaların üstünde, öteki petekte"></td>
   </tr>
 </table>
 
@@ -69,6 +73,7 @@ Oyun kendi WebGL 2 motorunu kullanır ve **tek çalışma zamanı bağımlılı�
 | Dünya | 40 × 40 metrelik çayır, 1 birim = 1 cm. İstemci ve sunucu aynı koddan kurar, bağlanırken özetler karşılaştırılır. |
 | Sunucu | Saniyede 30 adımlı, son sözü söyleyen Node.js simülasyonu. İstemci yalnız girdi yollar. Durum saniyede 15 kez, yalnız yakındakileri içeren ikili iletilerle gider. |
 | Kendi arın | Sunucunun hareket koduyla yerelde öngörülür ve uzlaştırılır; yavaş bağlantıda bile hemen tepki verir. |
+| İki oyuncu | `/couch/` sayfası oyunu aynı kökenli iki çerçevede iki kez gösterir. Oyun kollarını yalnız o okur ve her kolu kendi yarısına verir. Böylece tek kişide çalışan her şey iki kişide de çalışır. |
 | Koruma | Her ileti kesin biçimine göre denetlenir. Bağlantı, oyuncu ve yeni ömür sayısı her ağ için sınırlıdır; bozuk ya da aşırı ileti gönderen ağ bir süre engellenir. |
 | Botlar | Oyuncularla aynı girdi arayüzünü kullanır. Kovanı doldurur, insanlar geldikçe çekilir. İsimli olanlar “bot” işareti taşır ve sıralamaya girmez. |
 | Yönetim paneli | `/admin/` kimin bağlı olduğunu ve nerede olduğunu canlı, tüm oyuncuları da filtreler, hayatlar ve girişlerle gösterir. Girişler internet adresini içerir ve 30 gün sonra silinir; oyundan çıkarma, yasak ve bot sayısı oradan yönetilir. Yalnız sunucuda `ADMIN_PASSWORD` varsa açılır. |

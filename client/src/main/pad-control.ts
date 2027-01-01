@@ -7,6 +7,7 @@ import { ACTION_BUTTONS } from '../game/keys.ts';
 import { PAD_HOLD_MS, type PadAction, type PadWork, workOf } from '../game/pad-keys.ts';
 import { PAUSE_BUTTON, type PadButton } from '../game/pad-maps.ts';
 import { pads } from '../game/pads.ts';
+import { hasDevice } from '../game/seat.ts';
 import { refreshTexts } from '../i18n/index.ts';
 import { backButton, selectButton } from '../ui/key-caps.ts';
 import { PadFocus } from '../ui/pad-focus.ts';
@@ -30,6 +31,8 @@ export class PadControl {
   private held = 0;
   /** The bee runs until the stick is back in its centre. */
   private isRunning = false;
+  /** The player held the gamepad in the last frame. */
+  private wasInUse = false;
 
   constructor(sound: Sound) {
     this.sound = sound;
@@ -38,7 +41,7 @@ export class PadControl {
     pads.onRelease = (button) => this.release(button);
     pads.onKind = refreshTexts;
     pads.onLost = () => {
-      if (deviceInUse() === 'pad') this.app?.pause({ isPadLost: true });
+      if (this.wasInUse) this.app?.pause({ isPadLost: true });
     };
   }
 
@@ -54,7 +57,9 @@ export class PadControl {
       this.app?.noticePad();
     }
     const isInUse = deviceInUse() === 'pad';
-    this.focus.update(dt, isInUse);
+    this.wasInUse = isInUse;
+    // a half that waits for its player has the texts of a gamepad, but nobody could move a mark
+    this.focus.update(dt, isInUse && hasDevice());
     if (isInUse && this.app?.isSteering()) this.steer(this.app, dt);
     else this.letGo();
   }

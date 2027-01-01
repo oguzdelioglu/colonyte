@@ -1,5 +1,6 @@
 // The shape of every text message that a page can send. Whatever does not fit has not been sent by our page.
 import { CHANNELS } from '../shared/chat.ts';
+import { MAX_PEOPLE } from '../shared/people.ts';
 
 type Check = (value: unknown) => boolean;
 type Shape = Readonly<Record<string, Check>>;
@@ -21,6 +22,10 @@ const oneOf =
   (value) =>
     typeof value === 'string' && values.includes(value);
 const isNumber: Check = (value) => typeof value === 'number' && Number.isFinite(value);
+const listOf =
+  (check: Check, maxLength: number): Check =>
+  (value) =>
+    Array.isArray(value) && value.length <= maxLength && value.every(check);
 
 const TOKEN = text(100);
 const MAX_ID = 0xffff;
@@ -31,7 +36,11 @@ const JOIN: Shape = {
   token: optional(TOKEN),
   lang: optional(text(16)),
   away: optional(isNumber),
+  // the code of somebody to play with: from the address of the page, or from the other half of the screen
   with: optional(text(100)),
+  beside: optional(text(100)),
+  // for a new account: 1 for the profile of a child
+  child: optional(whole(0, 1)),
 };
 
 const SHAPES: Readonly<Record<string, Shape>> = {
@@ -46,11 +55,12 @@ const SHAPES: Readonly<Record<string, Shape>> = {
   skip: {},
   help: {},
   surge: {},
-  account: { do: oneOf('transfer', 'backup', 'signout'), token: TOKEN },
+  account: { do: oneOf('transfer', 'backup', 'signout', 'child'), token: TOKEN, on: optional(whole(0, 1)) },
   sig: { k: whole(0, 15) },
   take: { i: whole(0, 15) },
   pick: { k: text(40) },
-  recover: { code: text(60) },
+  // keys: of everybody who plays in the browser
+  recover: { code: text(60), keys: optional(listOf(TOKEN, MAX_PEOPLE)) },
   // a message is cut later; an emoji can count as several characters
   chat: { ch: oneOf(...CHANNELS), m: text(400) },
   report: { n: whole(1, Number.MAX_SAFE_INTEGER) },

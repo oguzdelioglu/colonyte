@@ -3,6 +3,8 @@
 // never counted. Names of players never leave the game.
 import type { Device } from '../game/device.ts';
 import type { PadKind } from '../game/pad-kinds.ts';
+import { seat } from '../game/seat.ts';
+import { isChild, onPerson } from '../ui/people.ts';
 import { load, save } from '../ui/storage.ts';
 import { SITE } from './address.ts';
 import { google } from './google.ts';
@@ -20,6 +22,8 @@ interface Milestones {
   first_flight: { side: Side };
   /** The first press on a gamepad in this visit. pad: how its buttons are labelled. */
   gamepad_used: { pad: PadKind };
+  /** For the first time in this visit two people play at one screen. */
+  two_players: { devices: 'keys_and_gamepad' | 'two_gamepads'; tv: boolean };
   duty_done: { duty: string };
   life_end: { side: Side; cause: string; age_days: number };
   world_event_end: { world_event: string; won: number };
@@ -33,6 +37,8 @@ interface Milestones {
 /** A service that counts. */
 export interface Counter {
   start(): void;
+  /** Counts nothing for a while. */
+  pause(isPaused: boolean): void;
   /** Ends the counting at once and removes everything that was stored in the browser. */
   stop(): void;
   count(name: string, values: object): void;
@@ -42,8 +48,8 @@ type Consent = 'yes' | 'no' | '';
 
 const COUNTERS: Counter[] = [google, posthog];
 
-/** Whether this address is counted at all. */
-export const isCounted = () => location.hostname === SITE || location.hostname === `www.${SITE}`;
+/** Whether this page is counted at all. Of two halves at one screen only the first one is: it is one visit. */
+export const isCounted = () => seat !== 2 && (location.hostname === SITE || location.hostname === `www.${SITE}`);
 
 /** The answer of the player; '' as long as there is none. */
 export const consent = () => load('usage') as Consent;
@@ -53,12 +59,17 @@ export const isAllowed = () => consent() !== 'no';
 
 let isCounting = false;
 
-/** Starts counting unless the player has said no. */
+/** Starts counting unless the player has said no. A child is never counted. */
 export function startAnalytics() {
-  if (isCounting || !isCounted() || !isAllowed()) return;
+  if (isCounting || !isCounted() || !isAllowed() || isChild()) return;
   isCounting = true;
   for (const counter of COUNTERS) counter.start();
 }
+
+onPerson(() => {
+  if (isCounting) for (const counter of COUNTERS) counter.pause(isChild());
+  else startAnalytics();
+});
 
 /** Remembers the answer. A no stops the counting at once. */
 export function answerConsent(isYes: boolean) {
@@ -72,5 +83,5 @@ export function answerConsent(isYes: boolean) {
 }
 
 export function countMilestone<Name extends keyof Milestones>(name: Name, values: Milestones[Name]) {
-  if (isCounting) for (const counter of COUNTERS) counter.count(name, values);
+  if (isCounting && !isChild()) for (const counter of COUNTERS) counter.count(name, values);
 }

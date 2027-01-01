@@ -1,6 +1,5 @@
 // Steps, checks and the end of a browser test, printed the same way by all of them.
-import type { Page } from 'playwright-core';
-import { describeGame } from './page.ts';
+import { describeGame, type View } from './page.ts';
 
 const EXIT_FAILED = 1;
 const EXIT_TIMED_OUT = 2;
@@ -25,7 +24,7 @@ export class Report {
   }
 
   /** Runs one step. A failure is printed, with the state of the game in the given pages, and the test goes on. */
-  async step(name: string, action: () => Promise<void>, pages: () => (Page | undefined)[] = () => []) {
+  async step(name: string, action: () => Promise<void>, pages: () => (View | undefined)[] = () => []) {
     const stepStartedAt = Date.now();
     try {
       await action();
@@ -36,6 +35,20 @@ export class Report {
       console.log(`✖ ${name}: ${message.split('\n').slice(0, 4).join(' | ')}`);
       for (const page of pages()) if (page) console.log('   state', await describeGame(page));
     }
+  }
+
+  /** Steps that build on each other: after a failure the later ones do not run. */
+  story(name: string, pages: () => (View | undefined)[] = () => []) {
+    let hasFailed = false;
+    return async (what: string, action: () => Promise<void>) => {
+      if (hasFailed) return;
+      hasFailed = true;
+      const run = async () => {
+        await action();
+        hasFailed = false;
+      };
+      await this.step(`${name}: ${what}`, run, pages);
+    };
   }
 
   /** Prints the outcome of a single check. */

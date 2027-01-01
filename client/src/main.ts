@@ -4,24 +4,28 @@ import './ui/ui.css';
 import { World } from '../../shared/world.ts';
 import { Sound } from './audio/engine.ts';
 import { Crew } from './bee/crew.ts';
+import { goToCouchOnTv } from './couch/entrance.ts';
 import { checkPrograms, initGL, programs, stats } from './engine/gl.ts';
 import { detectQuality, tune } from './engine/quality.ts';
 import { watchDevices } from './game/device.ts';
 import { GameClient } from './game/game.ts';
+import { couch, isHalf, seat } from './game/seat.ts';
 import { Session } from './game/session.ts';
 import { onLanguageChange, t } from './i18n/index.ts';
 import { App, drawMenu } from './main/app.ts';
+import { HalfGuide } from './main/half-guide.ts';
 import { PadControl } from './main/pad-control.ts';
 import { canvas, cover, labelPage, nextFrame, parameters, preparePage } from './main/page.ts';
 import { applySettings, zoomCamera } from './main/player-settings.ts';
-import { restoreKey, takeCodeFromAddress } from './net/account-keys.ts';
+import { restoreKeys, takeCodeFromAddress } from './net/account-keys.ts';
 import { Net } from './net/net.ts';
 import { Backdrop, meadowOnly } from './ui/backdrop.ts';
 import { EndScreen } from './ui/card.ts';
 import { Hud } from './ui/hud.ts';
 import { Menu } from './ui/menu.ts';
 import { recoverSheet } from './ui/panels.ts';
-import { load, onSettings, settings } from './ui/store.ts';
+import { allKeys, onPerson, restorePeople } from './ui/people.ts';
+import { load, loadSettingsOfPerson, onSettings, settings } from './ui/store.ts';
 import { TouchPad } from './ui/touch.ts';
 import { Wheel } from './ui/wheel.ts';
 import { countMilestone } from './usage/analytics.ts';
@@ -67,12 +71,14 @@ async function warmUpPrograms(menu: Menu) {
   }
 }
 
-/** Finds the account again when the browser has emptied its storage. */
-async function findAccount(session: Session) {
-  if (session.token) return;
-  const key = await restoreKey();
+/** Finds the accounts of everybody who plays here when the browser has emptied its storage. */
+async function findAccounts(session: Session) {
+  if (seat === 2 || allKeys().length) return;
+  const people = await restoreKeys();
   // the player may have been faster
-  if (key && !session.token) session.openAccount(key);
+  if (!people.length || session.token) return;
+  restorePeople(people);
+  session.findPerson();
 }
 
 /** Somebody has come with a code from another device. The window needs the server. */
@@ -105,7 +111,8 @@ async function boot() {
     cover(true, t('app.noWebgl'));
     return;
   }
-  const baseQuality = detectQuality(parameters.get('q') ?? (settings.quality || null), load('strain') === '1');
+  const isSlow = load('strain') === '1' || isHalf();
+  const baseQuality = detectQuality(parameters.get('q') ?? (settings.quality || null), isSlow);
   const quality = tune(baseQuality, settings);
   const net = new Net(Number(parameters.get('lag') ?? 0));
   const sound = new Sound();
@@ -119,16 +126,24 @@ async function boot() {
     if (net.self) sound.cue('sig', signal);
   });
   session.onSwitch = () => menu.forgetName();
+  onPerson(() => {
+    loadSettingsOfPerson();
+    menu.showPerson();
+  });
   if (isAutomatic) menu.close();
-  else meadowOnly();
-  askForConsent(document.body);
+  else {
+    meadowOnly();
+    if (couch) new HalfGuide(menu, session);
+  }
+  if (seat !== 2) askForConsent(document.body);
   watchMilestones(net, session);
   session.connect();
-  const accountFound = isAutomatic ? Promise.resolve() : findAccount(session);
+  const accountFound = isAutomatic ? Promise.resolve() : findAccounts(session);
   if (code) void accountFound.then(() => acceptCode(net, session, code));
 
   // ---- models and world, in parts while the menu is open ----
   await nextFrame();
+  if (couch && seat) await couch.turnOf(seat);
   const crew = await Crew.load(quality, (done, total) => menu.progress((done / total) * MODELS_LOADED));
   const backdrop = new Backdrop(crew, quality);
   backdrop.room = () => menu.room();
@@ -164,6 +179,7 @@ async function boot() {
   backdrop.draw(0.016);
   await accountFound;
   menu.setReady();
+  if (couch && seat) couch.tellReady(seat);
   countMilestone('game_ready', {
     load_seconds: Math.round((performance.now() - startedAt) / 100) / 10,
     quality: baseQuality.name,
@@ -189,7 +205,8 @@ async function boot() {
   });
 }
 
-boot().catch((error) => {
-  console.error(error);
-  cover(true, String((error as Error).message ?? error).slice(0, 300));
-});
+if (!goToCouchOnTv())
+  boot().catch((error) => {
+    console.error(error);
+    cover(true, String((error as Error).message ?? error).slice(0, 300));
+  });

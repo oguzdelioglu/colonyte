@@ -8,4 +8,5 @@ import { startSearch } from './search.ts';
 noteArrival();
 startContents();
 startSearch();
-startAnalytics();
+// a window of the game belongs to a visit that is counted there, or to a child, who is not counted
+if (window.parent === window) startAnalytics();

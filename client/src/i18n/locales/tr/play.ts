@@ -81,7 +81,7 @@ export const notices: Messages['notices'] = {
   raisedYou: 'Seni {name} büyüttü',
   friendNear: 'Arkadaşın {name} yanında',
   ballKilled: 'Isı topu eşek arısını öldürdü!',
-  spared: '{name} yeni bir oyuncu, henüz avlanamaz',
+  spared: '{name} koruma altında, avlanamaz',
   unprotected: 'Artık yeni oyuncu sayılmıyorsun: eşek arıları seni de avlayabilir. Biri üzerine dalınca atılıp kaç',
   defeated: '{animal} yenildi',
   defeatedTogether: '{animal} birlikte yenildi',

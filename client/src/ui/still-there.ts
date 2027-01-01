@@ -1,7 +1,9 @@
 // The question to a player who has not moved for a while. It lies above everything else, also above other windows, and
 // whatever the player does is an answer (see main/attendance.ts).
+import { hasKeyboard } from '../game/seat.ts';
 import { t } from '../i18n/index.ts';
 import { createElement, HEXAGON_PATH, hexSvg, setText } from './dom.ts';
+import { openDialog } from './focus.ts';
 
 const HORNET = 1;
 /** Length of the animation that closes it. Until then it catches the rest of the press. */
@@ -33,7 +35,7 @@ export class StillThere {
       'dialog',
       'modal still-there',
       // every key is an answer, so no button needs the focus
-      { 'aria-labelledby': 'still-title', autofocus: true },
+      { 'aria-labelledby': 'still-title', autofocus: hasKeyboard() },
       createElement(
         'div',
         'still-box',
@@ -51,7 +53,7 @@ export class StillThere {
     dialog.addEventListener('cancel', (event) => event.preventDefault());
     this.dialog = dialog;
     document.body.append(dialog);
-    dialog.showModal();
+    openDialog(dialog);
     this.startCounting(seconds, dialog, countdown, number);
   }
 

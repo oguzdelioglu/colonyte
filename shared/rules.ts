@@ -31,6 +31,10 @@ export const SIP = 60;
  *  damage at the very beginning, and all of it when the protection is over. */
 export const NEWCOMER = { protectedFor: 2 * 3600, longest: 4 * 3600, provoked: 120, damage: 0.45 } as const;
 
+// ---- children ----
+/** The profile of a child takes this share of the damage. What else is different: see server/game/children.ts. */
+export const CHILD = { damage: 0.5 } as const;
+
 // ---- timed work ----
 /** Seconds one unit of timed work takes at skill 1. A unit needs its own key press. */
 export const WORK = {

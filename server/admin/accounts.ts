@@ -52,7 +52,9 @@ export function describeAccount(game: Game, key: string): AdminAccountDetail | n
   const { visits, seconds } = store.visits.sumOf(key);
   const placeOf = (period: Period, tally: Tally) => {
     const points = pointsOf(tally);
-    return points < MIN_POINTS || row.isBanned ? 0 : store.placeOf(points, period, currentWeek(), MIN_POINTS);
+    return points < MIN_POINTS || row.isBanned || meta.child
+      ? 0
+      : store.placeOf(points, period, currentWeek(), MIN_POINTS);
   };
   return {
     account: summarize({ ...row, profile }, new Set(connections.length ? [key] : [])),

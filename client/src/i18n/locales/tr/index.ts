@@ -4,6 +4,7 @@ import { app } from './app.ts';
 import { away } from './away.ts';
 import { chat } from './chat.ts';
 import { controls, signals } from './controls.ts';
+import { couch, people } from './couch.ts';
 import { creatures } from './creatures.ts';
 import { deeds, league, tiers, titles } from './league.ts';
 import { abilities, causes, jobs, lifeCard, records, synergies } from './life.ts';
@@ -33,6 +34,8 @@ export const tr: Messages = {
   party,
   chat,
   pause,
+  couch,
+  people,
   settings,
   controls,
   signals,

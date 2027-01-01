@@ -19,6 +19,7 @@ import { cleanName } from '../names.ts';
 import { propose } from '../perks.ts';
 import type { Profile } from '../persist.ts';
 import { awayLimit, noteActivity } from './attendance.ts';
+import { type Company, findCompany, introduce, placeBeside } from './beside.ts';
 import { beBorn, beBornAgain } from './birth.ts';
 import { sendHome } from './departure.ts';
 import type { ClientMessage } from './messages.ts';
@@ -44,26 +45,27 @@ export function join(game: Game, client: Client, message: ClientMessage) {
     client.raw({ t: 'rest' });
     return;
   }
-  const kind = message.kind === 1 ? Kind.hornet : Kind.bee;
   client.lang = message.lang === 'tr' ? 'tr' : 'en';
   const visitor = recognize(game, readToken(message.token));
+  const isChild = visitor.profile ? !!visitor.profile.meta.child : message.child === 1;
+  const kind = message.kind === 1 && !isChild ? Kind.hornet : Kind.bee;
   const refusal = refuse(game, client, visitor, kind);
   if (refusal) {
     client.raw(refusal);
     return;
   }
-  const { id, token, profile } = visitor.profile ? (visitor as Account) : openAccount(game, client);
+  const { id, token, profile } = visitor.profile ? (visitor as Account) : openAccount(game, client, isChild);
   profile.name = cleanName(String(message.name ?? ''), profile.name || (client.lang === 'en' ? 'Bee' : 'Arı'));
   profile.meta.seen = Math.round(Date.now() / 1000);
   leaveOtherBody(game, id, kind);
-  const friendCode = typeof message.with === 'string' ? message.with : '';
+  const company = findCompany(game, client, message, kind, isChild);
   let entity = bodyOf(game, id, kind);
   const isBack = !!entity;
   if (entity) takeOver(entity);
   else {
     entity = game.spawn(kind);
     entity.owner = { id, profile };
-    enterWorld(game, entity, profile, friendCode);
+    enterWorld(game, entity, profile, company);
   }
   game.owned.set(id, entity);
   connect(client, entity, profile);
@@ -75,8 +77,9 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   game.save(entity);
   if (entity.isBee) fillPopulation(game);
   sendWelcome(game, client, entity, token, profile);
+  if (company && !isBack) introduce(entity, company.host);
   game.friends.welcome(entity);
-  game.parties.welcome(entity, friendCode);
+  game.parties.welcome(entity, company);
   game.chat.welcome(client, entity, isBack);
 }
 
@@ -96,8 +99,9 @@ function recognize(game: Game, token: string): Visitor {
   return { id, token, profile: id ? game.profileOf(id) : null };
 }
 
-function openAccount({ store }: Game, { origin }: Client): Account {
+function openAccount({ store }: Game, { origin }: Client, isChild: boolean): Account {
   const profile = newProfile(store.invite());
+  if (isChild) profile.meta.child = 1;
   const { source, referrer, campaign, invited } = origin;
   profile.meta.from = { source, referrer, campaign, invited, at: Date.now() };
   return { ...store.keys.create(), profile };
@@ -195,10 +199,10 @@ function connect(client: Client, entity: Entity, profile: Profile) {
   entity.dash = 0;
 }
 
-function noteVisit(game: Game, client: Client, { name, kind }: Entity, id: string) {
+function noteVisit(game: Game, client: Client, { name, kind, isChild }: Entity, id: string) {
   client.account = { id, name };
   client.visit = game.store.visits.begin(id, {
-    ip: plainAddress(client.ip),
+    ip: isChild ? '' : plainAddress(client.ip),
     ...client.origin,
     lang: client.lang,
     kind,
@@ -207,24 +211,27 @@ function noteVisit(game: Game, client: Client, { name, kind }: Entity, id: strin
 
 // ---- lives ----
 
-function enterWorld(game: Game, entity: Entity, profile: Profile, friendCode: string) {
+function enterWorld(game: Game, entity: Entity, profile: Profile, company: Company | null) {
   const saved = entity.isBee ? profile.bee : profile.hornet;
   const { at } = profile.meta;
   profile.meta.at = null;
   if (saved) {
     entity.load(saved);
-    returnToPlace(game, entity, at);
+    const isBackSoon = returnToPlace(game, entity, at);
+    if (company?.isAtScreen && !isBackSoon) placeBeside(game, entity, company.host);
     if (entity.isHornet && !entity.stat.exit) firstDuty(game, entity);
     else if (!entity.duty) nextDuty(game, entity);
     return;
   }
-  beginLife(game, entity, profile, friendCode);
+  beginLife(game, entity, profile, company);
 }
 
-function returnToPlace(game: Game, entity: Entity, at: Profile['meta']['at']) {
+/** Returns whether the player was away only for a moment: then the life goes on where it was, otherwise at home. */
+function returnToPlace(game: Game, entity: Entity, at: Profile['meta']['at']): boolean {
   if (entity.hp <= 0) entity.hp = MIN_RETURN_HEALTH;
   const { body } = entity;
-  if (at && at.kind === entity.kind && Date.now() - at.t < RETURN_WINDOW_MS) {
+  const isBackSoon = !!at && at.kind === entity.kind && Date.now() - at.t < RETURN_WINDOW_MS;
+  if (isBackSoon) {
     Object.assign(body, at.body);
     if (body.mode === Mode.dance) body.mode = Mode.walk;
     else if (body.mode !== Mode.walk) Object.assign(body, { mode: Mode.fly, nx: 0, ny: 1, nz: 0, air: 1 });
@@ -234,20 +241,20 @@ function returnToPlace(game: Game, entity: Entity, at: Profile['meta']['at']) {
     entity.energy = Math.max(entity.energy, HOME_ENERGY);
     entity.heat = Math.max(entity.heat, HOME_HEAT);
   }
+  return isBackSoon;
 }
 
-function beginLife(game: Game, entity: Entity, profile: Profile, friendCode: string) {
+function beginLife(game: Game, entity: Entity, profile: Profile, company: Company | null) {
   inherit(entity, profile);
   entity.born = Date.now();
   if (entity.isHornet) {
     entity.age = 0.2;
     placeInNest(game, entity);
-  } else if (hasFinishedLessons(entity) && !friendCode) {
-    beBornAgain(game, entity);
-    nextDuty(game, entity);
-    return;
-  } else beBorn(game, entity, friendCode);
-  firstDuty(game, entity);
+  } else if (!hasFinishedLessons(entity)) beBorn(game, entity, company?.host ?? null);
+  else beBornAgain(game, entity);
+  if (company) placeBeside(game, entity, company.host);
+  if (entity.isBee && hasFinishedLessons(entity)) nextDuty(game, entity);
+  else firstDuty(game, entity);
 }
 
 // ---- first messages ----
@@ -268,6 +275,7 @@ function sendWelcome(game: Game, client: Client, entity: Entity, token: string, 
     kind: entity.kind,
     yaw: viewYaw(entity),
     lives: meta.lives,
+    child: meta.child,
   });
   client.raw(game.sky.message());
   client.raw(game.hazards.state());

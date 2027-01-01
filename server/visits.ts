@@ -21,6 +21,7 @@ const PAGES_SHOWN = 3;
 
 /** Where a player came from, and as what. */
 export interface VisitOrigin {
+  /** '' for a child: nobody has to know */
   ip: string;
   country: string;
   device: string;
@@ -106,7 +107,7 @@ export class Visits {
     return this.db
       .prepare(
         `SELECT player,MAX(id) AS last FROM visits
-         WHERE ip IN (SELECT ip FROM visits WHERE player=:player) AND player<>:player
+         WHERE ip<>'' AND ip IN (SELECT ip FROM visits WHERE player=:player) AND player<>:player
          GROUP BY player ORDER BY last DESC LIMIT :limit`,
       )
       .all({ player, limit })

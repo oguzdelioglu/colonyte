@@ -19,6 +19,7 @@ There is nothing to install and no account. Type a name and you are in the hive.
 - **Work for one colony.** Nectar, pollen, brood, comb and temperature are shared by everyone. Winter comes every four hours and the stored honey decides how the colony gets through it.
 - **Talk like bees, or type.** Dance on the comb and the bees behind you learn the direction and distance of your flowers. The chat has a channel for everyone, one for each side, one for your party, and the news of the meadow.
 - **Form a party.** Up to six players of one side see each other everywhere, on the screen, on the compass and on the map. Invite players nearby or send a friend the link.
+- **Share the screen.** Two people play side by side at one computer or television, with the keyboard and a gamepad or with two gamepads. A whole family can use the same browser, and small children get a profile without a chat.
 - **Keep your friends.** Add the players you like and see when they are in the game. You choose who may invite you, and you can block a player.
 - **Hunt and be hunted.** Mantises wait in the lavender, frogs on the pond, lizards on the poppy slope. Dodge at the right moment and strike back.
 - **Beat the hornet together.** One bee cannot. Eight bees that cling to it and shiver can: the ball passes 44 °C and the hornet dies.
@@ -36,6 +37,9 @@ There is nothing to install and no account. Type a name and you are in the hive.
     <td><img src="client/src/guide/img/frog.webp" alt="Frog on a lily pad"></td>
     <td><img src="client/src/guide/img/zone1.webp" alt="Lavender field"></td>
     <td><img src="client/src/guide/img/spider.webp" alt="Orb web"></td>
+  </tr>
+  <tr>
+    <td colspan="3"><img src="client/src/guide/img/couch-en.webp" alt="Two players at one screen: one above the clover, the other one on the comb"></td>
   </tr>
 </table>
 
@@ -69,6 +73,7 @@ The game uses its own WebGL 2 engine and has **one runtime dependency**, [`ws`](
 | World | A 40 × 40 m meadow at 1 unit = 1 cm, built from the same code on client and server and compared by checksum when you join. |
 | Server | Authoritative Node.js simulation at 30 Hz. Clients send only input. Snapshots go out 15 times a second as binary messages, limited to what is near you. |
 | Your own bee | Predicted locally with the server's movement code and reconciled, so it reacts at once even on a slow connection. |
+| Two players | The page `/couch/` shows the whole game twice, in two frames of the same origin. It alone reads the gamepads and hands each one to its half, so whatever works for one player works for two. |
 | Guard | Every message is checked against its exact shape. Connections, players and new lives are limited for each network, and nonsense or floods lead to a ban for a while. |
 | Bots | Use the same input interface as players. They fill the hive and leave as people join. Those with a name carry the mark “bot” and are never ranked. |
 | Admin page | `/admin/` shows live who is connected and where, and every player with filters, lives and visits, with kicks, bans and the number of bots. Visits hold the internet address and are deleted after 30 days. It exists only when the server has an `ADMIN_PASSWORD`. |
@@ -83,6 +88,7 @@ client/src/
   world/   terrain, grass, flowers, hive, water, animals, weather
   game/    camera, input, prediction, task guidance
   ui/      menu, HUD, settings
+  couch/   the page around two players at one screen
   i18n/    all texts: English is the source, Turkish the second language
   guide/   the game guide, filled from the game's own data at build time
   admin/   the admin page

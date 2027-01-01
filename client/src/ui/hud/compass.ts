@@ -3,9 +3,10 @@ import type { SelfState } from '../../../../shared/protocol.ts';
 import { bearing } from '../../../../shared/seasons.ts';
 import { clamp, wrapPi } from '../../engine/math.ts';
 import type { Mark, MarkKind } from '../../game/guide.ts';
+import { pixelRatio } from '../../game/seat.ts';
 import type { Threat } from '../../game/threat.ts';
 import { compassDirections } from '../../i18n/index.ts';
-import { createElement, ICON_PATHS, type IconName } from '../dom.ts';
+import { createElement, ICON_PATHS, type IconName, letterSize } from '../dom.ts';
 import { FOE_LOOKS } from '../foes.ts';
 import type { HudContext } from './context.ts';
 import { DUTY_ICON, isPlaced, markColor, markIcon } from './symbols.ts';
@@ -82,7 +83,7 @@ export class Compass {
     this.width = canvas.clientWidth;
     this.height = canvas.clientHeight;
     if (!this.width) return false;
-    const scale = Math.min(2, devicePixelRatio);
+    const scale = pixelRatio(2);
     const pixelWidth = Math.round(this.width * scale);
     if (canvas.width !== pixelWidth) {
       canvas.width = pixelWidth;
@@ -119,7 +120,7 @@ export class Compass {
       painter.globalAlpha = this.fadeAt(x) * (hasName ? 0.92 : 0.4);
       painter.fillStyle = '#fff4d9';
       if (hasName) {
-        painter.font = `600 ${tick % TICKS_PER_MAIN_DIRECTION ? 11 : 13}px Rubik,sans-serif`;
+        painter.font = `600 ${letterSize(tick % TICKS_PER_MAIN_DIRECTION ? 11 : 13)}px Rubik,sans-serif`;
         painter.fillText(directions[tick / TICKS_PER_DIRECTION]!, x, 11);
       } else {
         painter.fillRect(x - 0.75, 8, 1.5, 5);

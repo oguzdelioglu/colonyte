@@ -114,8 +114,11 @@ export class Keys {
     return !!this.db.prepare('SELECT 1 FROM codes WHERE player=? AND until=0').get(id);
   }
 
-  /** Exchanges a code for one more key of its account. Null when the code is wrong or over. */
-  redeem(typedCode: string, now = Date.now()): string | null {
+  /**
+   * Exchanges a code for one more key of its account, or for the one of the known keys that opens it already. Null when
+   * the code is wrong or over.
+   */
+  redeem(typedCode: string, now = Date.now(), known: readonly string[] = []): string | null {
     const code = typedCode.toUpperCase().replace(/[^0-9A-Z]/g, '');
     if (code.length !== TRANSFER_LENGTH && code.length !== BACKUP_LENGTH) return null;
     const found = this.db
@@ -123,8 +126,11 @@ export class Keys {
       .get(hashOf(code), now);
     if (!found) return null;
     if (found.until) this.db.prepare('DELETE FROM codes WHERE hash=?').run(hashOf(code));
+    const id = String(found.player);
+    const own = known.find((token) => this.accountOf(token) === id);
+    if (own) return own;
     const token = createKey();
-    this.add(String(found.player), token, now);
+    this.add(id, token, now);
     return token;
   }
 

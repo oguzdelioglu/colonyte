@@ -76,7 +76,7 @@ export class Chat {
 
   say(client: Client, channel: Channel, raw: string) {
     const { entity } = client;
-    if (!entity?.owner) return;
+    if (!entity?.owner || entity.isChild) return;
     const { id, profile } = entity.owner;
     const minutes = Math.ceil(((profile.meta.muted ?? 0) - Date.now()) / MINUTE_MS);
     if (minutes > 0) {
@@ -134,7 +134,9 @@ export class Chat {
 
   // ---- news ----
 
+  /** `entity`: whom the news is about. The name of a child is not spread. */
   tell(what: NewsKind, note = '', entity: Entity | null = null) {
+    if (entity?.isChild) return;
     const line: ChatLine = { ...this.lineAbout(entity), ch: 'news', what, note };
     const stored: StoredLine = { line, account: '', party: null, reporters: new Set() };
     this.news.push(stored);
@@ -149,7 +151,7 @@ export class Chat {
   // ---- who reads what ----
 
   private canRead({ line, party }: StoredLine, reader: Entity): boolean {
-    if (!reader.owner) return false;
+    if (!reader.owner || reader.isChild) return false;
     if (party) return party.has(reader.owner.id);
     if (line.ch === 'side' && line.kind !== reader.kind) return false;
     return !line.key || !this.game.friends.hasBlocked(reader, line.key);

@@ -3,6 +3,7 @@ import { calendar, sunDir } from '../../../../shared/seasons.ts';
 import type { Colony } from '../../game/session.ts';
 import { kilograms, t } from '../../i18n/index.ts';
 import { createElement, type IconName, icon, keycap, setMarkup } from '../dom.ts';
+import { isChild } from '../people.ts';
 import { SEASONS } from '../seasons.ts';
 import type { HudContext } from './context.ts';
 
@@ -49,7 +50,7 @@ export class ColonyInfo {
         `${t(SEASONS[season]!)} · ${time}`,
         createElement('small', '', {}, stores),
         hornets,
-        this.createRankLine(),
+        isChild() ? null : this.createRankLine(),
       ),
       icon(weather),
     );

@@ -1,6 +1,7 @@
 // Tells the server that somebody is there, and shows its question to a player who seems to be away. The rules are on the
 // server, see server/game/attendance.ts.
 import { ActivityWatch } from '../game/activity.ts';
+import { topWindow } from '../game/seat.ts';
 import type { Session } from '../game/session.ts';
 import { t } from '../i18n/index.ts';
 import { StillThere } from '../ui/still-there.ts';
@@ -33,7 +34,7 @@ export class Attendance {
   /** Shows a text as the title of the page until the player is back. */
   showInTab(text: string) {
     this.hasOwnTitle = true;
-    document.title = text;
+    topWindow.document.title = text;
   }
 
   /** The player has used the gamepad. Returns whether that was the answer to the question. */

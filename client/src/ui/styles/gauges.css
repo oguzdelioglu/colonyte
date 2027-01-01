@@ -48,7 +48,7 @@
   place-items: center;
   align-content: center;
   gap: 1px;
-  font-size: 12px;
+  font-size: max(var(--least), 12px);
   font-weight: 600;
   line-height: 1.1;
 }

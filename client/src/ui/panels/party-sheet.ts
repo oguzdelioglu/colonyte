@@ -10,8 +10,10 @@ import { colorOf, type Party } from '../../game/party.ts';
 import type { Session } from '../../game/session.ts';
 import { distance, type MessageKey, t } from '../../i18n/index.ts';
 import { createElement, type IconName, icon } from '../dom.ts';
+import { focusOn } from '../focus.ts';
 import { createBadge, mateNote } from '../hud/party-panel.ts';
 import { partyNewsText } from '../party-news.ts';
+import { isChild } from '../people.ts';
 import { inviteSheet } from './invite-sheet.ts';
 import { choiceRow } from './setting-rows.ts';
 import { actionButton, backButton, closeSheet, heading, sheet } from './sheet.ts';
@@ -35,7 +37,7 @@ function createSection(element: HTMLElement, build: () => (Node | string)[]) {
     const focused = element.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
     const key = focused?.dataset.key;
     element.replaceChildren(...build());
-    if (key) element.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus({ preventScroll: true });
+    if (key) focusOn(element.querySelector<HTMLElement>(`[data-key="${key}"]`));
   };
 }
 
@@ -234,14 +236,10 @@ export function partySheet(session: Session, game: GameClient, onClose: () => vo
       INVITERS.map((who) => [who, t(INVITER_LABELS[who])]),
       (who) => friends.letInvite(who),
     );
+  /** Strangers and children do not find each other here. */
+  const createLists = () => (isChild() ? [members] : [members, known, others, blocked, createInviters(), createLink()]);
   const opened = sheet(
-    () => [
-      heading('party.open'),
-      asking,
-      news,
-      createElement('div', 'pt-lists', {}, members, known, others, blocked, createInviters(), createLink()),
-      backButton(),
-    ],
+    () => [heading('party.open'), asking, news, createElement('div', 'pt-lists', {}, ...createLists()), backButton()],
     onClose,
     { className: 'party-window' },
   );

@@ -18,6 +18,7 @@ import {
 } from '../engine/gl.ts';
 import { V3 } from '../engine/math.ts';
 import type { Quality } from '../engine/quality.ts';
+import { pixelRatio } from '../game/seat.ts';
 
 const HORNET = 1;
 /** Hairs of the finest coat. With fewer hairs each one becomes wider, up to a limit. */
@@ -55,7 +56,7 @@ const easeOut = (progress: number) => 1 - (1 - progress) ** 3;
 
 /** Shows the blurred meadow of the scene while the models are prepared. */
 export function meadowOnly() {
-  const scale = Math.min(devicePixelRatio, 1.5);
+  const scale = pixelRatio(1.5);
   canvas.width = Math.max(2, Math.round(innerWidth * scale));
   canvas.height = Math.max(2, Math.round(innerHeight * scale));
   const meadow = target(canvas.width, canvas.height);
@@ -178,7 +179,7 @@ export class Backdrop {
   }
 
   private pictureSize() {
-    const scale = Math.min(devicePixelRatio, 2) * this.resolution;
+    const scale = pixelRatio(2) * this.resolution;
     const width = innerWidth * scale;
     const height = innerHeight * scale;
     const limit = Math.min(1, MAX_SIDE[this.quality.name] / Math.min(width, height));

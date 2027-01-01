@@ -177,6 +177,16 @@ input[type='range'].mid::-webkit-slider-runnable-track {
   padding: 6px 20px;
   font-size: 14px;
 }
+/* Six tabs beside each other need letters and edges that are a little smaller. */
+.tabs:has(> :nth-child(6)) {
+  gap: 2px;
+  padding-inline: 12px;
+}
+.tabs:has(> :nth-child(6)) .tab {
+  min-width: 0;
+  padding-inline: 5px;
+  font-size: max(var(--least), 12.5px);
+}
 /* While the game goes on behind it, the window docks at the edge and the game fits into the rest: a change is visible at once. */
 :root {
   --dx: min(440px, 46vw);
@@ -235,7 +245,7 @@ input[type='range'].mid::-webkit-slider-runnable-track {
   .tab {
     min-width: 0;
     padding-inline: 4px;
-    font-size: 12px;
+    font-size: max(var(--least), 12px);
   }
   .tabs {
     padding-inline: 12px;
@@ -262,7 +272,7 @@ input[type='range'].mid::-webkit-slider-runnable-track {
   .tab {
     min-height: 42px;
     min-width: 62px;
-    font-size: 12px;
+    font-size: max(var(--least), 12px);
     padding: 4px 6px;
   }
   .tab .ic {

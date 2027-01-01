@@ -74,7 +74,7 @@ export function handleMessage(game: Game, client: Client, message: ClientMessage
       manageAccount(game, client, message);
       break;
     case 'recover':
-      redeemCode(game, client, String(message.code ?? ''));
+      redeemCode(game, client, message);
       break;
     case 'peek':
       sendOverview(game, client, message.token);
@@ -99,7 +99,7 @@ function beginNextLife(game: Game, client: Client, message: ClientMessage) {
   const id = game.store.keys.accountOf(token);
   const profile = game.profileOf(id);
   if (!profile) return;
-  const next = message.kind === 1 ? Kind.hornet : Kind.bee;
+  const next = message.kind === 1 && !profile.meta.child ? Kind.hornet : Kind.bee;
   const other = next === Kind.bee ? Kind.hornet : Kind.bee;
   const died = [entity?.kind ?? next, next, other].find((kind) => openCard(profile, kind));
   if (died !== undefined) choose(profile, died, next, String(message.trait ?? ''));
@@ -110,7 +110,9 @@ function beginNextLife(game: Game, client: Client, message: ClientMessage) {
   }
   game.store.put(id, profile);
   const lang = entity ? client.lang : message.lang;
-  game.join(client, { token, name: profile.name, kind: next, lang });
+  // only somebody who arrives can start beside another player, not somebody who has just died
+  const company = entity ? {} : { with: message.with, beside: message.beside };
+  game.join(client, { token, name: profile.name, kind: next, lang, ...company });
 }
 
 function sendSignal(game: Game, client: Client, entity: Entity, signal: number) {
@@ -140,6 +142,7 @@ function sendOverview(game: Game, client: Client, token: unknown) {
       bee: summarizeLife(profile.bee),
       hornet: summarizeLife(profile.hornet),
       lives: profile.meta.lives,
+      child: profile.meta.child,
     },
     places: countPlaces(game),
     players: countPlayers(game),

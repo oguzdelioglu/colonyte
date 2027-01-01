@@ -79,6 +79,7 @@ If you changed something that players see or feel, also run the matching browser
 | `npm run e2e:away` | players who are away: the question, the rest and the return |
 | `npm run e2e:account` | one bee on several devices, and the code that brings it back |
 | `npm run e2e:pads` | a life with nothing but a gamepad, every window and every button |
+| `npm run e2e:couch` | two players at one screen, the people of a browser, and the layout of halves and televisions |
 | `npm run e2e:tour` | tour of the screen for new players |
 | `npm run e2e:guide` | game guide and menu links (run `npm run build` first) |
 | `npm run e2e:settings` | every settings tab, live effect and key rebinding |

@@ -41,6 +41,8 @@ export const google: Counter = {
     document.head.append(script);
   },
 
+  pause: setDisabled,
+
   stop() {
     setDisabled(true);
     for (const cookie of document.cookie.split(';')) {

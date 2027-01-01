@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import type { PadButton } from '../../../client/src/game/pad-maps.ts';
 import { PAD_IDS, VirtualPad } from '../../../scripts/virtual-pad.ts';
-import { waitUntil } from './page.ts';
+import { pageOf, type View, waitUntil } from './page.ts';
 
 /** What the caps in the texts show, by the device in use. */
 export const CAP_PICTURES = { keys: 'kbd', touch: '.tk', pad: '.pg' } as const;
@@ -17,14 +17,16 @@ const GUARD_MS = 300;
 export const isMarked = (selector: string) =>
   `!!document.querySelector('.pad-on')?.matches(${JSON.stringify(selector)})`;
 
-export class PadPlayer {
-  readonly page: Page;
+export class PadPlayer<V extends View = Page> {
+  /** The page of the player, or their half of it. */
+  readonly page: V;
   readonly pad: VirtualPad;
   private readonly id: string;
 
-  constructor(page: Page, id: string = PAD_IDS.xbox) {
+  /** index: the number of the pad, when there are several. */
+  constructor(page: V, id: string = PAD_IDS.xbox, index = 0) {
     this.page = page;
-    this.pad = new VirtualPad(page);
+    this.pad = new VirtualPad(pageOf(page), index);
     this.id = id;
   }
 

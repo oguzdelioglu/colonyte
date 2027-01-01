@@ -5,7 +5,9 @@ import { MAX_CHAT_LENGTH } from '../../../../shared/chat.ts';
 import { Kind } from '../../../../shared/constants.ts';
 import { type MessageKey, t } from '../../i18n/index.ts';
 import { createElement, icon, keycap, setVisible, usesKeys, usesPhone, usesTouch } from '../dom.ts';
-import { onSettings, settings } from '../store.ts';
+import { focusOn } from '../focus.ts';
+import { mayChat, onPerson } from '../people.ts';
+import { onSettings } from '../store.ts';
 import { createLine, createNote } from './chat-lines.ts';
 import type { HudContext } from './context.ts';
 
@@ -61,7 +63,9 @@ export class ChatBox {
     const { chat } = context.game;
     chat.onLines = (lines, isOld) => this.receive(lines, isOld);
     chat.onRefused = (why, minutes, text) => this.explain(why, minutes, text);
-    onSettings(() => setVisible(this.root, settings.chat));
+    const showOrHide = () => setVisible(this.root, mayChat());
+    onSettings(showOrHide);
+    onPerson(showOrHide);
     // before the button that opens the chat hears of the same touch
     const closeOutside = ({ target }: PointerEvent) => {
       if (this.isOpen && !this.root.contains(target as Node)) this.close();
@@ -130,7 +134,7 @@ export class ChatBox {
             onclick: () => {
               this.context.cue('tap');
               this.showTab(one);
-              if (usesKeys()) this.input.focus({ preventScroll: true });
+              if (usesKeys()) focusOn(this.input);
             },
           },
           this.tabName(one),
@@ -243,7 +247,7 @@ export class ChatBox {
   // ---- writing ----
 
   open() {
-    if (this.isOpen || !settings.chat) return;
+    if (this.isOpen || !mayChat()) return;
     setVisible(this.panel, true);
     this.root.classList.add('open');
     document.documentElement.classList.add('chat-on');
@@ -251,7 +255,7 @@ export class ChatBox {
     this.fitScreen();
     this.showTab(this.tab);
     // without a real keyboard the one on the screen only comes when the player chooses the line
-    if (usesKeys()) this.input.focus({ preventScroll: true });
+    if (usesKeys()) focusOn(this.input);
   }
 
   close() {

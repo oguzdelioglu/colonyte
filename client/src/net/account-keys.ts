@@ -1,5 +1,8 @@
-// The key that opens the account of a player. It lies in the storage of the browser, and once more in a cookie that only the
-// server can read, because some browsers empty their storage. A code in the address brings in somebody from another device.
+// The keys that open the accounts of everyone who plays in this browser. They lie in its storage, and once more in a cookie
+// that only the server can read, because some browsers empty their storage. A code in the address brings in somebody from
+// another device.
+import type { KeyHolder } from '../../../shared/people.ts';
+
 const PATH = '/api/keys';
 /** The start page does not wait for longer. */
 const PATIENCE_MS = 3000;
@@ -8,36 +11,46 @@ const CODE = new RegExp(`^${CODE_MARK}([\\w-]+)$`);
 
 let backedUp = '';
 
-async function exchange(keys: string[]): Promise<string[]> {
+/** gone: keys of people who do not play in this browser any more. */
+async function exchange(keys: string[], gone: string[] = []): Promise<KeyHolder[]> {
   const response = await fetch(PATH, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ keys }),
+    body: JSON.stringify({ keys, gone }),
     signal: AbortSignal.timeout(PATIENCE_MS),
   });
   if (!response.ok) throw new Error(String(response.status));
-  return ((await response.json()) as { keys: string[] }).keys;
+  return ((await response.json()) as { people: KeyHolder[] }).people;
 }
 
-/** Renews the cookie, once for every page and key. */
-export async function backUpKey(key: string) {
-  if (key === backedUp) return;
-  backedUp = key;
+/** Renews the cookie, once for every page and list of keys. */
+export async function backUpKeys(keys: string[]) {
+  const list = keys.join();
+  if (!list || list === backedUp) return;
+  backedUp = list;
   try {
-    await exchange([key]);
+    await exchange(keys);
   } catch {
-    // The storage still has it, and the next visit tries again.
+    // The storage still has them, and the next visit tries again.
   }
 }
 
-/** The key of whoever was the last to play here, when the storage has none. '' when nobody was. */
-export async function restoreKey(): Promise<string> {
+/** Takes the key of somebody out of the cookie who was taken off the list. */
+export async function forgetKey(key: string, others: string[]) {
+  backedUp = others.join();
   try {
-    const [key = ''] = await exchange([]);
-    backedUp = key;
-    return key;
+    await exchange(others, [key]);
   } catch {
-    return '';
+    // The cookie keeps a key that this page does not show any more.
+  }
+}
+
+/** Everybody who has played here, when the storage knows nobody. */
+export async function restoreKeys(): Promise<KeyHolder[]> {
+  try {
+    return await exchange([]);
+  } catch {
+    return [];
   }
 }
 

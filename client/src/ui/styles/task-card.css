@@ -60,7 +60,7 @@
 }
 .duty .les {
   display: block;
-  font-size: 12px;
+  font-size: max(var(--least), 12px);
   line-height: 1.25;
   color: var(--pollen);
   font-weight: 500;
@@ -84,7 +84,7 @@
   background: rgb(245 179 53 / 0.2);
   color: var(--pollen);
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: max(var(--least), 12.5px);
 }
 .duty .far:empty {
   display: none;
@@ -93,7 +93,7 @@
   grid-column: 1 / -1;
   justify-self: start;
   pointer-events: auto;
-  font-size: 12.5px;
+  font-size: max(var(--least), 12.5px);
   color: var(--soft);
   min-height: 22px;
 }

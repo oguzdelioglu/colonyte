@@ -6,6 +6,7 @@ import type { Sound } from '../audio/engine.ts';
 import { deviceInUse, onDevice } from '../game/device.ts';
 import type { GameClient } from '../game/game.ts';
 import { buzz } from '../game/haptics.ts';
+import { couch, isHalf, isLeavingOnPurpose, seat } from '../game/seat.ts';
 import type { Session, Welcome } from '../game/session.ts';
 import { lessonProgress, t } from '../i18n/index.ts';
 import type { Net } from '../net/net.ts';
@@ -15,6 +16,7 @@ import { createElement, setText, setVisible } from '../ui/dom.ts';
 import type { Hud } from '../ui/hud.ts';
 import { type Menu, refusalText } from '../ui/menu.ts';
 import { closeSheet, partySheet, pauseSheet, restSheet, sheetOpen } from '../ui/panels.ts';
+import { mayChat } from '../ui/people.ts';
 import { load, save, settings } from '../ui/store.ts';
 import type { TouchPad } from '../ui/touch.ts';
 import { Tour } from '../ui/tour.ts';
@@ -27,6 +29,7 @@ import { type Commands, createCommands } from './commands.ts';
 import { FrameMeter } from './frame-meter.ts';
 import { createKeyHandler } from './keyboard.ts';
 import { cover, meterElement } from './page.ts';
+import { WakeLock } from './wake-lock.ts';
 
 /** card: a life has ended while the player was away, and its card is open without a game behind it. */
 type State = 'menu' | 'joining' | 'play' | 'dead' | 'card';
@@ -76,6 +79,7 @@ export class App {
   private readonly meter: FrameMeter;
   private readonly playClock: PlayClock;
   private readonly attendance: Attendance;
+  private readonly wakeLock = new WakeLock();
   /** Asks for a click when the mouse is not captured. */
   private readonly lockTip = createElement('div', 'tip sh', { style: 'bottom:auto;top:58%' });
   private state: State = 'menu';
@@ -132,6 +136,14 @@ export class App {
     hud.show(true);
     pad.show(game.input.touch);
     game.input.enabled = true;
+    this.tellNeighbour();
+  }
+
+  /** The player in the other half of the screen can come to this one, and knows the name. */
+  private tellNeighbour() {
+    const { session } = this.parts;
+    const isInGame = this.state === 'play' || this.state === 'dead';
+    if (couch && seat) couch.tellPlayer(seat, isInGame ? { name: session.name, invite: session.inv } : null);
   }
 
   private returnToMenu() {
@@ -157,6 +169,8 @@ export class App {
     sound.menu = true;
     game.visionOn = false;
     cover(false);
+    this.wakeLock.update(false);
+    this.tellNeighbour();
   }
 
   /** The mouse steers the view again. */
@@ -210,7 +224,7 @@ export class App {
   /** The mouse is free while the player writes, so that names and tabs can be pressed. */
   openChat() {
     const { hud, sound, wheel, pad } = this.parts;
-    if (!this.isSteering() || !settings.chat) return;
+    if (!this.isSteering() || !mayChat()) return;
     wheel.hide();
     hud.closePanels();
     hud.chat.open();
@@ -475,6 +489,7 @@ export class App {
     if (import.meta.env?.DEV) return;
     addEventListener('beforeunload', (event) => {
       const { self } = this.parts.net;
+      if (isLeavingOnPurpose()) return;
       if (this.isPlaying() && self && !(self.flags & Flag.inside) && self.hp > 0) event.preventDefault();
     });
   }
@@ -491,6 +506,7 @@ export class App {
     game.frame(dt);
     this.meter.add(frameMs);
     if (this.isPlaying()) this.playClock.add(frameMs);
+    this.wakeLock.update(deviceInUse() === 'pad');
     if (frameMs) this.adaptQuality(frameMs);
     hud.update(dt);
     sound.update(dt, game);
@@ -500,14 +516,18 @@ export class App {
     if (net.self && game.input.touch && this.isPlaying()) this.updateTouchPad(net.self);
   }
 
-  /** Lowers the resolution when the device is too slow. When that is not enough, the next start uses a lower quality. */
+  /**
+   * Lowers the resolution when the device is too slow. When that is not enough, the next start uses a lower quality. Two
+   * games at once say nothing about that.
+   */
   private adaptQuality(frameMs: number) {
     const { resolutionGovernor } = this.parts.game;
     if (
       settings.auto &&
       resolutionGovernor.tick(frameMs) === false &&
       resolutionGovernor.strain === MAX_STRAIN &&
-      !settings.quality
+      !settings.quality &&
+      !isHalf()
     )
       save('strain', '1');
   }

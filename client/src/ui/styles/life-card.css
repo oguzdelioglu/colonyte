@@ -228,7 +228,7 @@
     grid-template-columns: 1fr 1fr;
   }
   .trait span {
-    font-size: 12.5px;
+    font-size: max(var(--least), 12.5px);
     line-height: 1.3;
   }
 }

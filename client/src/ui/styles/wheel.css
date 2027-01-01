@@ -34,7 +34,7 @@
   color: var(--honey);
 }
 .wheel button small {
-  font-size: 12px;
+  font-size: max(var(--least), 12px);
   font-weight: 500;
   color: var(--soft);
 }

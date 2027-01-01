@@ -21,6 +21,7 @@ export const account: Messages['account'] = {
   submit: 'Arımı getir',
   failed: 'Bu kod yanlış, kullanılmış ya da süresi dolmuş.',
   done: 'Arın burada.',
+  staysToo: '{name} bu tarayıcıda kalmaya devam eder. “Kim oynuyor?” penceresinden ikisi arasında geçersin.',
   replaces: 'Bu tarayıcıda {name} yaşıyor. Koddaki hesap onun yerine geçer.',
   keepOther: 'Önce bunun için kod al',
   offer: 'İlerlemeni güvene al',

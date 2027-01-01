@@ -159,7 +159,7 @@
   left: 0;
   right: 0;
   bottom: 9px;
-  font-size: 12px;
+  font-size: max(var(--least), 12px);
   font-weight: 700;
   line-height: 1;
   text-align: center;
@@ -251,7 +251,7 @@
 }
 .phone .tb.sm .pl {
   bottom: 7px;
-  font-size: 11px;
+  font-size: max(var(--least), 11px);
 }
 /* Upright phones: wheel and bee vision above the thumb of the stick */
 @media (max-aspect-ratio: 1 / 1) {

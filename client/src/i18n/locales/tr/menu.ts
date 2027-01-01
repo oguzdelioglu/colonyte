@@ -4,7 +4,7 @@ export const menu: Messages['menu'] = {
   tagline: 'Bir arının ömrünü yaşa',
   intro: 'Hücrende uyan, larvaları besle, çiçeklere uç, dansla yol göster. Kovanda herkes gerçek bir oyuncu olabilir.',
   guide: 'Oyun rehberi',
-  guideNote: 'Görevler, tuşlar, canlılar ve yerler',
+  guideNote: 'Görevler ve tuşlar',
   source: 'Kaynak kodu açık · GitHub',
   chooseSide: 'Hangi tarafta doğacaksın?',
   bee: 'Bal arısı',

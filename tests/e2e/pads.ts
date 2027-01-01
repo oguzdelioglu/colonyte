@@ -33,22 +33,7 @@ limitTime(100);
 const report = new Report();
 const testGame = await TestGame.start();
 
-/** The steps of one player. After a failure the later ones have nothing to build on. */
-function stepsOf(name: string, page: Page) {
-  let hasFailed = false;
-  return async (what: string, action: () => Promise<void>) => {
-    if (hasFailed) return;
-    hasFailed = true;
-    await report.step(
-      `${name}: ${what}`,
-      async () => {
-        await action();
-        hasFailed = false;
-      },
-      () => [page],
-    );
-  };
-}
+const stepsOf = (name: string, page: Page) => report.story(name, () => [page]);
 
 /** A page with a gamepad that is connected, but has not been touched yet. */
 async function openWithPad(screen: Screen, query: string, id: string, options = {}) {
@@ -120,10 +105,9 @@ async function liveWithPadOnly(ada: PadPlayer) {
     while (!(await evaluate(page, `document.querySelector('[role=tab][data-k=sound]').ariaSelected==='true'`)))
       await pad.press('r1');
     await ada.markTo(volume);
-    const before = await evaluate<string>(page, `document.querySelector('${volume}').value`);
-    await pad.hold('dpadLeft', LONG_PRESS_MS);
-    const after = await evaluate<string>(page, `document.querySelector('${volume}').value`);
-    assert.ok(Number(after) < Number(before) - 0.1, `${before} → ${after}`);
+    const value = `Number(document.querySelector('${volume}').value)`;
+    const before = await evaluate<number>(page, value);
+    await ada.holdUntil('dpadLeft', `${value}<${before - 0.1}`, 4000);
     await pad.press(ada.back);
     await waitUntil(page, `${NO_WINDOW}&&${isMarked(`[aria-label="${en.pause.settings}"]`)}`);
   });

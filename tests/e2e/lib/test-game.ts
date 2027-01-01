@@ -4,7 +4,7 @@ import { collectErrors, launch } from '../../../scripts/browser.ts';
 import { offsetFor, stage } from '../../../scripts/stage.ts';
 import { Mode } from '../../../shared/actions.ts';
 import { HAS_JOINED, inMode, PAGE_IS_READY, VEIL_IS_GONE } from './conditions.ts';
-import { evaluate, holdKey, sendDev, waitUntil } from './page.ts';
+import { evaluate, holdKey, sendDev, type View, waitUntil } from './page.ts';
 import { ENGLISH } from './texts.ts';
 
 /** Season (0..4, 1 is the start of summer) and time of day (0..1) of the tests. */
@@ -59,7 +59,7 @@ export async function openPage(browser: Browser, screen: Screen, options: PageOp
 }
 
 /** Types a name in the menu and starts to play. */
-export async function joinFromMenu(page: Page, name: string, polling?: number | 'raf') {
+export async function joinFromMenu(page: View, name: string, polling?: number | 'raf') {
   await page.fill('#name', name);
   await page.click('.btn.go');
   await waitUntil(page, HAS_JOINED, 15_000, polling);
@@ -69,10 +69,11 @@ export async function joinFromMenu(page: Page, name: string, polling?: number | 
 export const leaveCell = (page: Page, timeout?: number, polling?: number | 'raf') =>
   holdKey(page, 'KeyE', inMode(Mode.walk), timeout, polling);
 
+/** A place where nothing is in the way. */
+const OPEN_MEADOW = { x: 300, z: 100 };
+
 /** Lifts the bee above the meadow, away from everything. */
-export async function hoverAboveMeadow(page: Page) {
-  const x = 300;
-  const z = 100;
+export async function hoverAboveMeadow(page: View, { x, z } = OPEN_MEADOW) {
   const y = await evaluate<number>(page, `game.world.height(${x},${z})+45`);
   await sendDev(page, { set: { heat: 37, energy: 95, hp: 100 }, tp: [x, y, z] });
   await waitUntil(page, `${inMode(Mode.fly)}&&Math.abs(game.self.x-${x})<20`);

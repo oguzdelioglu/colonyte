@@ -10,6 +10,7 @@ import { hashOf, KEYS_SCHEMA, Keys, TRANSFER_SECONDS } from '../../server/keys.t
 import { Store } from '../../server/persist.ts';
 import { currentWeek } from '../../server/ranking.ts';
 import { Mode } from '../../shared/actions.ts';
+import type { KeyHolder } from '../../shared/people.ts';
 import { advance, createGame, Player } from './helpers.ts';
 
 const DAY_MS = 86400000;
@@ -39,6 +40,7 @@ test('two devices, one account: the bee goes to the page that was opened last, a
   const phone = new Player(game);
   const token = openWithCode(phone, game, ` ${code.toLowerCase()} `);
   assert.ok(token && token !== computer.token);
+  assert.equal(phone.lastMessage('recovered').name, 'Wanderer', 'the list of the browser can show the name at once');
   phone.join({ token, name: '' });
   assert.equal(phone.account, computer.account);
   assert.deepEqual([phone.entity.name, phone.entity.age >= 9], ['Wanderer', true]);
@@ -71,6 +73,12 @@ test('a code for a device works once and for ten minutes, the one to write down 
   assert.equal(keys.accountOf(keys.redeem(newer)!), id);
   assert.equal(keys.countOf(id), 5);
   for (const wrong of ['', 'x', 'AAAA-AAAA', newer.slice(1), `${newer}2`]) assert.equal(keys.redeem(wrong), null);
+
+  const stranger = keys.create();
+  const known = [stranger.token, token];
+  assert.equal(keys.redeem(keys.transferCode(id), Date.now(), known), token, 'a browser with a key gets no second one');
+  assert.equal(keys.accountOf(keys.redeem(keys.transferCode(id), Date.now(), [stranger.token])!), id);
+  assert.deepEqual([keys.countOf(id), keys.countOf(stranger.id)], [6, 1]);
 
   keys.dropOthers(id, token);
   assert.deepEqual([keys.countOf(id), keys.accountOf(token), keys.accountOf(other!)], [1, id, '']);
@@ -193,10 +201,16 @@ test('only accounts without any progress are deleted, and their keys with them',
 });
 
 test('the cookie gives a browser its keys back, and forgets those that open nothing any more', async () => {
-  const { keys } = new Store(':memory:');
-  const [ada, bora] = [keys.create(), keys.create()];
+  const store = new Store(':memory:');
+  const { keys } = store;
+  const [ada, bora] = ['Ada', 'Bora'].map((name) => {
+    const account = keys.create();
+    const meta = { lives: 0, best: 0, seen: 0, inv: store.invite(), child: name === 'Bora' ? (1 as const) : undefined };
+    store.put(account.id, { name, bee: null, hornet: null, meta });
+    return account;
+  }) as [ReturnType<Keys['create']>, ReturnType<Keys['create']>];
   const second = keys.redeem(keys.transferCode(ada.id))!;
-  const server = createServer((request, response) => void answerKeys(keys, request, response));
+  const server = createServer((request, response) => void answerKeys(store, request, response));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   const post = async (body: unknown, cookie = '', headers: Record<string, string> = {}) => {
@@ -206,12 +220,8 @@ test('the cookie gives a browser its keys back, and forgets those that open noth
       headers: { cookie, ...headers },
     });
     const set = response.headers.get('set-cookie') ?? '';
-    return {
-      status: response.status,
-      set,
-      cookie: set.split(';')[0]!,
-      keys: response.ok && (await response.json()).keys,
-    };
+    const people: KeyHolder[] = response.ok ? (await response.json()).people : [];
+    return { status: response.status, set, cookie: set.split(';')[0]!, people, keys: people.map(({ key }) => key) };
   };
   try {
     const first = await post({ keys: [ada.token] }, '', { 'x-forwarded-proto': 'https' });
@@ -221,7 +231,15 @@ test('the cookie gives a browser its keys back, and forgets those that open noth
     const both = await post({ keys: [bora.token] }, `a=b; ${first.cookie}`);
     assert.deepEqual(both.keys, [bora.token, ada.token], 'another person in the same browser');
     assert.ok(!both.set.includes('Secure'), 'also without HTTPS in the local network');
-    assert.deepEqual((await post({}, both.cookie)).keys, [bora.token, ada.token], 'an empty storage');
+    assert.deepEqual(
+      (await post({}, both.cookie)).people,
+      [
+        { key: bora.token, name: 'Bora', child: 1 },
+        { key: ada.token, name: 'Ada' },
+      ],
+      'an empty storage',
+    );
+    assert.deepEqual((await post({ gone: [bora.token] }, both.cookie)).keys, [ada.token], 'taken off the list');
     assert.deepEqual(
       (await post({ keys: [second] }, both.cookie)).keys,
       [second, bora.token],

@@ -1,0 +1,341 @@
+/*
+ * Two players at one screen: the note over a half without a player, the window "Who is playing?", and who plays with what.
+ * Each half is a page of its own, so all sizes of the window are those of the half.
+ */
+
+/* Over the start screen, whose bee can still be seen behind it, and below the windows */
+html:has(.join-note:not([hidden])) #menu {
+  visibility: hidden;
+}
+.join-note {
+  position: fixed;
+  inset: 0;
+  z-index: 31;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: var(--st) max(24px, var(--sr)) var(--sb) max(24px, var(--sl));
+  text-align: center;
+  background: radial-gradient(90% 60% at 50% 46%, rgb(38 24 6 / 0.72), rgb(12 9 3 / 0.9));
+  animation: fade 0.3s;
+}
+.jn-devices {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 6px;
+}
+.jn-devices .pz-hex {
+  width: 74px;
+  height: 86px;
+  animation: beat 1.6s ease-in-out infinite;
+}
+.jn-devices .pz-hex .ic {
+  width: 38px;
+  height: 38px;
+}
+.join-note h2 {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.join-note p {
+  max-width: 30ch;
+  font-size: 18px;
+  text-wrap: balance;
+}
+.join-note .note {
+  max-width: 38ch;
+  font-size: 14px;
+  color: var(--soft);
+}
+.join-note .btn {
+  margin-top: 14px;
+}
+
+/* Who plays */
+.people-window .sheet {
+  width: min(480px, 100%);
+}
+.people {
+  display: grid;
+  gap: 7px;
+}
+.people li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.people .who {
+  flex: 1;
+  min-width: 0;
+  min-height: 54px;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 13px;
+  padding: 6px 14px;
+  font-size: 16px;
+  font-weight: 550;
+  text-align: left;
+  border: 1.5px solid transparent;
+  border-radius: 11px;
+  background: rgb(255 244 217 / 0.06);
+  transition: background 0.16s;
+}
+.people .who span:not(.pb, .iw) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.people .who:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.people .here .who {
+  border-color: var(--honey);
+  background: rgb(120 72 8 / 0.34);
+}
+.people .here .who > .iw {
+  color: var(--honey);
+}
+.people small {
+  display: block;
+  font-size: max(var(--least), 12.5px);
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--soft);
+}
+.people .px {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 46px;
+  color: var(--soft);
+}
+.people .btn {
+  flex: none;
+  min-height: 46px;
+  padding: 6px 20px;
+  font-size: 14px;
+}
+html .people-window .pz-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pz-tile small {
+  display: block;
+  margin-top: 2px;
+  font-size: max(var(--least), 12px);
+  font-weight: 400;
+  color: var(--soft);
+}
+.ask-adult .err {
+  color: #ff9d80;
+}
+@media (hover: hover) {
+  .people .who:not(:disabled):hover {
+    background: rgb(245 179 53 / 0.16);
+  }
+  .people .px:hover {
+    color: var(--danger);
+  }
+}
+@media (max-width: 380px) {
+  .people-window .sheet {
+    padding-inline: 16px;
+  }
+}
+
+/* The start screen: who plays, and the way to a second player beside the guide */
+.m-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 190px;
+}
+.m-who span:not(.iw) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-ways {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 9px;
+}
+.m-add {
+  width: 100%;
+  text-align: left;
+}
+.m-child {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 14px;
+  font-size: 14px;
+  border: 1.5px solid rgb(255 244 217 / 0.18);
+  border-radius: 9px;
+  background: rgb(12 9 3 / 0.5);
+}
+.m-child .ic {
+  width: 19px;
+  height: 19px;
+  color: var(--honey);
+}
+.child :is(.m-league, .m-chip) {
+  display: none !important;
+}
+.child .m-top .m-who {
+  margin-right: auto;
+}
+.field input:read-only {
+  cursor: default;
+}
+
+/* Settings: who plays with what */
+.sbody .set.device {
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 4px 12px;
+}
+.device > .iw .ic {
+  width: 22px;
+  height: 22px;
+  color: var(--honey);
+}
+.device > span:not(.iw) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.device .seg button {
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.two-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 8px 0 4px;
+}
+.two-buttons .btn {
+  flex: 1 1 180px;
+}
+.sbody > .btn {
+  margin: 6px 0;
+}
+
+/* Half of a laptop: there is no room between the task and the map, so the news stand below the map. */
+@media (max-width: 820px) {
+  .half:not(.phone) .hud-top {
+    grid-template:
+      'own side' auto
+      'own extra' auto
+      'own news' 1fr / 300px minmax(0, 1fr);
+  }
+  /* They can reach down to the chat, which is therefore no wider than the task above it. */
+  .half:not(.phone) .chat:not(.open) {
+    width: 300px;
+  }
+}
+/* A half that is wider than high has the settings at its right edge, where they need more than half of it. */
+@media (max-width: 960px) and (min-aspect-ratio: 1 / 1) {
+  .half {
+    --dx: min(440px, 66vw);
+  }
+  .half .m-main {
+    width: min(476px, 100%);
+  }
+}
+/* There the card of a life stands beside the list, which needs a column of its own. */
+@media (max-width: 960px) and (min-height: 501px) and (min-aspect-ratio: 1 / 1) {
+  .half .finale {
+    align-items: safe center;
+    gap: 20px;
+  }
+  .half .finale .shot {
+    position: sticky;
+    top: 0;
+  }
+  .half .finale .photo {
+    --h: min(100dvh - 110px, (100vw - 340px - var(--sl) - var(--sr)) / 0.8);
+  }
+  .half .finale .side2 {
+    flex: none;
+    width: 320px;
+  }
+  .half .traits {
+    grid-template-columns: 1fr;
+  }
+}
+/* Low halves: the start screen is brief, as on phones. */
+@media (max-width: 639px) and (max-height: 600px), (max-height: 700px) and (min-aspect-ratio: 1 / 1) {
+  .half .m-main .logo {
+    width: 210px;
+  }
+  .half :is(.m-tag, .field > label, .m-guide small) {
+    display: none;
+  }
+}
+
+/*
+ * A television is looked at from the sofa, and it may cut off the edges of the picture. The page around the halves shows
+ * everything larger, see couch.ts, so that a screen is 540 pixels high here. Of these, one in twenty stays free at every
+ * edge, and letters have at least 13, which are 26 on a television with 1080 lines.
+ */
+.tv,
+.tv :is(#hud, #touch) {
+  --least: 13px;
+  --st: 5vh;
+  --sb: 5vh;
+  --sl: 5vw;
+  --sr: 5vw;
+}
+/* Nothing is cut off in the middle, where the other half begins. */
+.tv.on-left,
+.tv.on-left #hud {
+  --sl: 10vw;
+  --sr: 12px;
+}
+.tv.on-right,
+.tv.on-right #hud {
+  --sl: 12px;
+  --sr: 10vw;
+}
+.tv :is(.mk, .th) > div {
+  zoom: 1;
+}
+/* The letters of the pictures take half of their height. */
+.tv .cap > .pg {
+  min-height: 26px;
+}
+.tv #menu {
+  padding-right: var(--sr);
+  padding-left: var(--sl);
+}
+.tv .m-foot {
+  right: var(--sr);
+  left: var(--sl);
+}
+.tv .pad-help {
+  bottom: calc(var(--sb) - 6px);
+}
+@media (max-aspect-ratio: 1 / 1) {
+  .tv #menu {
+    padding-bottom: calc(var(--sb) + 122px);
+  }
+}
+/* The content of the settings has a margin of its own. */
+.tv .sets.dock .sheet {
+  padding-right: calc(var(--sr) - 14px);
+}
+@media (max-aspect-ratio: 1 / 1) {
+  .tv .sets.dock .sheet {
+    padding-right: max(0px, var(--sr) - 14px);
+    padding-left: max(0px, var(--sl) - 14px);
+  }
+}
+.tv.pad {
+  --help: calc(5vh + 40px);
+}

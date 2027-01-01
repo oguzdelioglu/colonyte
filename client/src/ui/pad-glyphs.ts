@@ -78,15 +78,15 @@ const ARMS: Record<string, string> = {
   dpadRight: 'M20.100 9.900v4.200h-5L12.700 12l2.400-2.100z',
 };
 
-/** The knob is light. Pushed up, it stands at the edge and an arrow shows the way. */
+/** The knob is light, and larger with the two letters of a stick that is pressed. Pushed up, an arrow shows the way. */
 function stick(name: string, isPushed = false): string {
-  const y = isPushed ? 14 : 12;
+  const y = isPushed ? 13.8 : 12;
+  const radius = name.length > 1 ? 9.2 : 7.8;
   const arrow = isPushed ? '<path class="pg-on" d="M12 1.200 15 5H9z"/>' : '';
-  const size = name.length > 1 ? 7.8 : 9.5;
   return svg(
     SQUARE,
-    `<circle class="pg-b" cx="12" cy="12" r="10.600"/><circle class="pg-k" cx="12" cy="${y}" r="6.800"/>` +
-      `<text class="dark" x="12" y="${y + size * 0.36}" font-size="${size}">${name}</text>${arrow}`,
+    `<circle class="pg-b" cx="12" cy="12" r="10.600"/><circle class="pg-k" cx="12" cy="${y}" r="${radius}"/>` +
+      `<text class="dark" x="12" y="${y + 4.3}" font-size="12">${name}</text>${arrow}`,
   );
 }
 
