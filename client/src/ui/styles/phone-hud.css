@@ -464,8 +464,22 @@
 .phone .grade.g2 {
   font-size: 16px;
 }
+.phone .grade:is(.load-empty, .load-full, .load-stored) {
+  font-size: 18px;
+}
+.phone .prompt.done .ring .ic {
+  width: 16px;
+  height: 16px;
+}
+.phone .sips i {
+  left: -4.5px;
+  top: -4.5px;
+  width: 9px;
+  height: 9px;
+}
 .phone :is(.mk, .th) > div {
-  zoom: 0.82;
+  --pin-zoom: 0.82;
+  zoom: var(--pin-zoom);
 }
 .phone .nm {
   font-size: max(var(--least), 11.5px);

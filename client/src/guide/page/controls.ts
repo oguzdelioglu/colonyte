@@ -79,8 +79,8 @@ export function screenTour({ g, t, language }: Text): string {
     { x: 88.4, y: 19, name: t('settings.minimap'), description: g('screen.mapNote') },
     { x: 13, y: 91, name: g('screen.gauges'), description: g('screen.gaugesNote') },
     { x: 19.8, y: 91, name: g('screen.dash'), description: g('screen.dashNote') },
-    { x: 58, y: 82, name: g('screen.marker'), description: g('screen.markerNote') },
-    { x: 58.8, y: 95, name: g('screen.prompt'), description: g('screen.promptNote') },
+    { x: 55.2, y: 75.2, name: g('screen.marker'), description: g('screen.markerNote') },
+    { x: 57.4, y: 94.5, name: g('screen.prompt'), description: g('screen.promptNote') },
   ];
   const numbers = labels.map(({ x, y }, index) => `<b style="left:${x}%;top:${y}%">${index + 1}</b>`).join('');
   const legend = labels.map(({ name, description }) => `<li><b>${name}</b> ${description}</li>`).join('');

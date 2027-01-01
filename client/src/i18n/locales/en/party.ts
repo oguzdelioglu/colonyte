@@ -20,6 +20,7 @@ export const party = {
   decline: 'No',
   inHive: 'in the hive',
   hurt: 'hurt!',
+  cold: 'too cold to fly',
   dead: 'between two lives',
   absent: 'not connected',
   yes: 'Yes',

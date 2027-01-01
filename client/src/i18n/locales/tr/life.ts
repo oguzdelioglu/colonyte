@@ -20,7 +20,7 @@ export const abilities: Messages['abilities'] = {
   crop: 'Geniş kursak',
   cropNote: '%20 fazla nektar',
   warm: 'Kışlık kürk',
-  warmNote: 'Soğuğa ve yağmura dayanıklı',
+  warmNote: 'Soğuğa ve yağmura dayanıklı, arkadaşlarını iki kat hızlı ısıtır',
   wise: 'Çabuk öğrenen',
   wiseNote: 'Ustalık %15 hızlı artar',
 };

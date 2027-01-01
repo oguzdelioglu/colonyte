@@ -41,8 +41,8 @@ export interface PartyMember {
   bond?: BondInfo;
 }
 
-/** Place and state of a member: number, x, y, z, health in percent, MateState. */
-export type MatePlace = [n: number, x: number, y: number, z: number, hp: number, state: number];
+/** Place and state of a member: number, x, y, z, health in percent, MateState, 1 if it is too cold to take off. */
+export type MatePlace = [n: number, x: number, y: number, z: number, hp: number, state: number, cold?: 1];
 
 /** Someone who can be invited. */
 export interface PartyCandidate {

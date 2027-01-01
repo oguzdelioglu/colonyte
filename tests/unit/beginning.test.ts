@@ -4,7 +4,7 @@ import test from 'node:test';
 import { Mode } from '../../shared/actions.ts';
 import { Button, Kind, MOVE } from '../../shared/constants.ts';
 import { HATCH, type HatchPose, hatchDepth, hatchPose, openingAt } from '../../shared/hatching.ts';
-import { advance, createGame, MIDDLE_CELL, Player } from './helpers.ts';
+import { advance, createGame, MIDDLE_CELL, makeExperienced, Player } from './helpers.ts';
 
 const STAND = MOVE[Kind.bee]!.stand;
 const FRAMES_PER_SECOND = 60;
@@ -59,12 +59,20 @@ test('the first lesson outside the cell is the first flight, by day, at night an
     }
 });
 
+/** So much colder it is in a night of hard frost (°C), and so long it takes to come (s). */
+const FROST = { drop: 9, comes: 120 };
+
 /** Lets a bee hover in the open for this long, or until it can no longer fly. */
-function hoverInWinter(day: number, wet: number) {
+function hoverInWinter(day: number, wet: number, frost = 0) {
   const game = createGame({ bees: 1, season: 3.5, day });
+  game.sky.frost = frost;
+  if (frost) advance(game, FROST.comes);
   const player = new Player(game).join();
   const { entity: bee } = player;
   game.emerge(bee);
+  // somebody who still learns does not get cold
+  makeExperienced(bee);
+  bee.duty = null;
   Object.assign(bee.body, { x: 300, y: 60, z: 900, mode: Mode.fly, vx: 0, vy: 0, vz: 0 });
   Object.assign(bee, { energy: 100, heat: 36, wet });
   const seconds = advance(game, 120, [player], () => {
@@ -76,11 +84,14 @@ function hoverInWinter(day: number, wet: number) {
   return { seconds, temperature: bee.heat, air: game.sky.temp };
 }
 
-test('a dry bee stays in the air in the middle of winter, a soaked one gets too cold', () => {
+test('a dry bee stays in the air in the middle of winter, a soaked one gets too cold in a night of frost', () => {
   const dry = hoverInWinter(0.5, 0);
   assert.ok(dry.seconds > 119, `dry: ${dry.seconds.toFixed(0)} s in ${dry.air.toFixed(0)}°C, ${dry.temperature}`);
   const night = hoverInWinter(0.03, 0);
   assert.ok(night.seconds > 119, `night: ${night.seconds.toFixed(0)} s in ${night.air.toFixed(0)}°C`);
   const wet = hoverInWinter(0.03, 0.75);
-  assert.ok(wet.seconds > 20 && wet.seconds < 110, `wet: ${wet.seconds.toFixed(0)} s in ${wet.air.toFixed(0)}°C`);
+  assert.ok(wet.seconds > 119, `wet: ${wet.seconds.toFixed(0)} s in ${wet.air.toFixed(0)}°C`);
+  const inFrost = hoverInWinter(0.9, 0.75, FROST.drop);
+  const place = `in ${inFrost.air.toFixed(0)}°C, ${inFrost.temperature.toFixed(0)}°C`;
+  assert.ok(inFrost.seconds > 20 && inFrost.seconds < 110, `wet in frost: ${inFrost.seconds.toFixed(0)} s ${place}`);
 });

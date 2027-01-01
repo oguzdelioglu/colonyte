@@ -104,6 +104,9 @@ export const notices = {
   collapsed: 'The colony collapsed. You begin again as a swarm',
   fedYou: '{name} fed you',
   groomedYou: '{name} groomed you',
+  warmsYou: '{name} is warming you',
+  warmedYou: '{name} warmed you up. You can fly again',
+  youWarmed: '{name} is warm again and can fly',
   asksFood: '{name} asks you for food',
   danceNeedsPatch: 'Find a good patch before you dance',
   danceNeedsRoom: 'Move toward the middle of the comb to dance',
@@ -162,7 +165,8 @@ export const tips = {
   wheel: 'Talk to other players with {wheel}, the pheromone wheel',
   timing:
     'Hold {use} and release it when the ring enters the bright part. The job finishes at once and earns more skill',
-  cold: 'You are cold. Hold {warm} to shiver',
+  cold: 'You are cold. Press {up} once: you warm up, then you take off',
+  coldFriend: 'A friend beside you is too cold to fly. Go close and hold {use}: together you warm up faster',
   tired: 'Low energy. Drink nectar, eat honey, or land and hold {use}: your bee sips dew and rests',
   tiredHornet:
     'Low energy. Drink larval secretion in the nest, or sap on a tree. If those are far, land and hold {use} to rest',

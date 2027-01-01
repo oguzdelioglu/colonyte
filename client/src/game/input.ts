@@ -11,7 +11,8 @@ const START_PITCH = -0.12;
 const MIN_PITCH = -1.5;
 const MAX_PITCH = 1.45;
 
-/** A short press lasts at least this long, so that a dash between two ticks is not lost. */
+/** However short a press was, it counts for this long, so that it is not lost between two ticks. A dash needs a little more. */
+const PRESS_PULSE_SECONDS = 0.05;
 const DASH_PULSE_SECONDS = 0.09;
 const DOUBLE_TAP_SECONDS = 0.27;
 const LONG_AGO = -9;
@@ -106,7 +107,8 @@ export class Input {
   private readonly heldKeys = new Set<string>();
   /** Sprint is locked on (setting "run lock"). */
   private isRunning = false;
-  private dashPulse = 0;
+  /** Buttons that have just been pressed, and for how many seconds they still count as held. */
+  private readonly pulses = new Map<number, number>();
   private lastTap: { action: Action | null; at: number } = { action: null, at: LONG_AGO };
 
   private stick = releasedStick();
@@ -199,8 +201,10 @@ export class Input {
 
   private press(code: string, action: Action | undefined) {
     this.heldKeys.add(code);
+    const button = action && ACTION_BUTTONS[action];
     if (action === 'dash') this.dash();
-    if (action === 'sprint' && settings.runLock) this.isRunning = !this.isRunning;
+    else if (action === 'sprint' && settings.runLock) this.isRunning = !this.isRunning;
+    else if (button) this.pulse(button);
     if (settings.tap2 && (action === 'fwd' || action === 'back' || action === 'left' || action === 'right'))
       this.tapDirection(action);
   }
@@ -215,7 +219,20 @@ export class Input {
   }
 
   dash() {
-    this.dashPulse = DASH_PULSE_SECONDS;
+    this.pulse(Button.dash, DASH_PULSE_SECONDS);
+  }
+
+  private pulse(button: number, seconds = PRESS_PULSE_SECONDS) {
+    this.pulses.set(button, seconds);
+  }
+
+  /** Every press counts in at least one frame, also when the pictures come slowly. */
+  private addPulses(dt: number) {
+    for (const [button, seconds] of this.pulses) {
+      this.buttons |= button;
+      if (seconds > dt) this.pulses.set(button, seconds - dt);
+      else this.pulses.delete(button);
+    }
   }
 
   // ---- mouse ----
@@ -360,6 +377,16 @@ export class Input {
     document.addEventListener('visibilitychange', letGo);
   }
 
+  /** A finger comes down on a button of the screen. */
+  holdButton(button: number) {
+    this.touchButtons |= button;
+    this.pulse(button);
+  }
+
+  letGoOfButton(button: number) {
+    this.touchButtons &= ~button;
+  }
+
   private releaseFingers() {
     this.lookFinger = noFinger();
     this.pinchFinger = noFinger();
@@ -464,7 +491,7 @@ export class Input {
   release() {
     this.heldKeys.clear();
     this.isRunning = false;
-    this.dashPulse = 0;
+    this.pulses.clear();
     this.capture = null;
     this.isDragging = false;
     this.lean = 0;
@@ -491,12 +518,12 @@ export class Input {
       this.forward = 0;
       this.right = 0;
       this.buttons = 0;
+      this.pulses.clear();
       return;
     }
     this.readKeys();
     if (this.isRunning && settings.runLock) this.buttons |= Button.sprint;
-    this.dashPulse -= dt;
-    if (this.dashPulse > 0) this.buttons |= Button.dash;
+    this.addPulses(dt);
     this.readTouchStick(dt);
     if (this.free && !this.locked && !this.capture && (this.edgeX || this.edgeY) && deviceInUse() === 'keys')
       this.turn(this.edgeX * dt * EDGE_TURN.yaw, this.edgeY * dt * EDGE_TURN.pitch);

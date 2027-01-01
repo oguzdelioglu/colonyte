@@ -90,6 +90,11 @@
 .gz.ready {
   animation: beat 1.4s ease-in-out infinite;
 }
+/* No more room */
+.gz.brim .r {
+  stroke: #fff1c4;
+  stroke-width: 3;
+}
 .gz.cold .r {
   stroke: var(--cold);
   stroke-width: 2.6;

@@ -285,9 +285,12 @@ function wantsToLand(
   inside: number,
   speedAway: number,
 ): boolean {
-  if (body.air <= 0.3 || input.btn & Button.up) return false;
+  if (body.air <= 0.3) return false;
+  // who cannot fly lands in any case, also while still trying to climb
+  if (!env.canFly) return true;
+  if (input.btn & Button.up) return false;
   if (input.btn & Button.sprint && speedAway < -MAX_LANDING_SPEED) return false;
-  if (!env.canFly || wish.strength < 0.1) return true;
+  if (wish.strength < 0.1) return true;
   if (input.btn & (Button.use | Button.down | Button.attack)) return true;
   if (isInTunnel) return false;
   const towardSurface = -(wish.x * surface.nx + wish.y * surface.ny + wish.z * surface.nz);

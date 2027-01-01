@@ -24,7 +24,7 @@ There is nothing to install and nothing to sign up for. Type a name and you are 
 - **Form a party.** Up to six players of one side see each other everywhere, on the screen, on the compass and on the map. Invite players nearby or send a friend the link.
 - **Do things together.** Two players side by side get tasks for two: one dances and the other finds the flowers, one lures the lizard and the other strikes. The bond between them grows over months and outlives every bee.
 - **Found a family.** Up to twelve players stay together for good: with a name, a seal, and a corner in the comb where everybody who is not playing sleeps. Each week brings a goal for the whole family, and the families have a league of their own.
-- **Share the screen.** Two people play side by side at one computer or television, with the keyboard and a gamepad or with two gamepads. A whole family can use the same browser, and small children get a profile without a chat.
+- **Share the screen.** Two people play side by side at one computer or television, with the keyboard and a gamepad or with two gamepads. With a shared pair of earphones, each of them hears only their own bee. A whole family can use the same browser, and small children get a profile without a chat.
 - **Keep your friends.** Add the players you like and see when they are in the game. You choose who may invite you, and you can block a player.
 - **Hunt and be hunted.** Mantises wait in the lavender, frogs on the pond, lizards on the poppy slope. Dodge at the right moment and strike back.
 - **Beat the hornet together.** One bee cannot. Eight bees that cling to it and shiver can: the ball passes 44 °C and the hornet dies.

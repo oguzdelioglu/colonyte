@@ -3,6 +3,7 @@
 import { Mode } from '../shared/actions.ts';
 import { BOND_GIFTS, bondExtra, twinStyle } from '../shared/bond.ts';
 import { DASH, DOWN_BOT_S, DOWN_S, DT, JOB_AGE, JOBS, type Job, Kind, LIFE_DAYS, ROBBER } from '../shared/constants.ts';
+import type { Grounding } from '../shared/grounding.ts';
 import {
   BOON,
   BRANCH_POINTS,
@@ -180,6 +181,8 @@ export class Entity {
   age = 0;
   speed = 1;
   canFly = true;
+  /** why it cannot */
+  grounding: Grounding | null = null;
   /** 0 outside … 1 inside the hive or the nest */
   inside = 0;
   sheltered = false;
@@ -274,6 +277,13 @@ export class Entity {
   /** works faster until this time, next to somebody who carries the others along */
   cheeredUntil = -1;
 
+  // ---- warmth of a friend ----
+  /** somebody presses against it and shivers: until this time, and as fast as its own shivering or faster */
+  warmedUntil = -1;
+  warmedBy = 1;
+  /** loses its warmth more slowly until this time */
+  cosyUntil = -1;
+
   // ---- company, see game/bond.ts ----
   /** step of the strongest bond with somebody of the party who is beside it now, and with one who is anywhere here */
   bondBeside = 0;
@@ -310,9 +320,13 @@ export class Entity {
   currentPress: [number, number, number] | null = null;
   work = 0;
   flow = 0;
+  /** continuous work: how much there was to do when it began, 0 before that */
+  workFrom = 0;
 
   // ---- work, duty and identity ----
   lastFlower = -1;
+  /** the flowers that it has just emptied: they have to refill before it is worth drinking or collecting there again */
+  drained = { nectar: -1, pollen: -1 };
   /** different flowers visited since the last delivery, see acts/haul.ts */
   haul: number[] = [];
   /** a flower nearby with golden dew, and the flowers visited since the last one, see acts/golden-dew.ts */

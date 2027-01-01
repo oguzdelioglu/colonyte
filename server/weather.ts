@@ -95,6 +95,8 @@ export class Sky {
   changed = true;
   /** 0 day, 1 night. */
   night = 0;
+  /** What of the sun reaches the meadow: 1 at noon under a clear sky. */
+  sunshine = 0;
   /** Time at which the current regime ends (s, epoch). */
   private until = 0;
   private rng: Rng;
@@ -116,6 +118,7 @@ export class Sky {
     this.updateSnow(dt, season);
     const sunHeight = Math.sin((day - 0.25) * Math.PI * 2);
     this.night = 1 - smoothStep(-0.2, 0.06, sunHeight);
+    this.sunshine = Math.max(0, sunHeight) * (1 - this.cloud);
     this.windX = roundToQuarter(this.wind * (6 * Math.sin(now / 37) + 3 * Math.sin(now / 11)));
     this.windZ = roundToQuarter(this.wind * (4 * Math.cos(now / 43) + 2 * Math.sin(now / 7)));
   }

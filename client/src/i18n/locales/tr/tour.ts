@@ -30,8 +30,9 @@ export const tour: Messages['tour'] = {
     '{vision} çayırı arının gözünden gösterir. {wheel} basılıyken diğer oyuncuları çağırır ya da uyarırsın. Ayarlar ve bu tur {pause} ile açılır.',
   sensesTouch: '{vision} çayırı arının gözünden gösterir. {wheel} ile diğer oyuncuları çağırır ya da uyarırsın.',
   mapTitle: 'Harita',
-  map: 'Dışarıdayken kovanın, görevinin ve düşmanların yerini burada görürsün. {map} büyük haritayı açar.',
-  mapTouch: 'Dışarıdayken kovanın, görevinin ve düşmanların yerini burada görürsün. Büyütmek için dokun.',
+  map: 'Kovandayken üç peteği yukarıdan görürsün, görevinin olduğu yüz parlar. Dışarıda çayırı, kovanı, görevini ve düşmanları görürsün. {map} büyük haritayı açar.',
+  mapTouch:
+    'Kovandayken üç peteği yukarıdan görürsün, görevinin olduğu yüz parlar. Dışarıda çayırı görürsün. Büyütmek için dokun.',
   leagueTitle: 'Lig ve koloni',
   league: 'Koloninin durumu ve oyuncular arasındaki sıran. {tab} Bal Ligi’ni açar.',
   leagueTouch: 'Taç, Bal Ligi’ni ve oyuncular arasındaki sıranı açar. Yanındaki düğmede mola, ayarlar ve bu tur var.',

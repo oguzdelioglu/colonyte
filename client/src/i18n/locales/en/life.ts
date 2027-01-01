@@ -19,7 +19,7 @@ export const abilities = {
   crop: 'Large crop',
   cropNote: '20% more nectar',
   warm: 'Winter coat',
-  warmNote: 'Resists cold and rain',
+  warmNote: 'Resists cold and rain, warms friends twice as fast',
   wise: 'Fast learner',
   wiseNote: 'Skills grow 15% faster',
 };

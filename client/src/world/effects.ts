@@ -85,6 +85,11 @@ export class Effects {
     this.particles.burst(kind, x, y, z, dx, dy, dz, force, scale);
   }
 
+  /** What a bee has got or given lights up around it in its colour. */
+  puff(x: number, y: number, z: number, color: RGB, scale: number) {
+    this.particles.puff(x, y, z, color, scale);
+  }
+
   /** Blood that drips from a badly wounded bee. */
   bleed(x: number, y: number, z: number, vx: number, vy: number, vz: number, scale = 1) {
     this.particles.bleed(x, y, z, vx, vy, vz, scale);
@@ -175,27 +180,39 @@ export class Effects {
     this.mark(Shape.halo, x, y, z, radius, 0, 1, 0, color, opacity * 0.6, 0);
   }
 
-  /** Arrows that flow from `from` to `to`. spacing: distance between them. lift: lowest height at a place. */
+  /**
+   * Arrows that flow along a way with any number of turns. spacing: distance between them. lift: lowest height at a
+   * place. mostArrows: how far ahead they can be seen.
+   */
   trail(
-    from: V3,
-    to: V3,
+    way: readonly V3[],
     spacing: number,
     color: RGB,
     opacity: number,
     lift: (x: number, y: number, z: number) => number,
+    mostArrows = MAX_TRAIL_ARROWS,
   ) {
-    const direction = to.clone().sub(from);
-    const distance = direction.length();
+    const legs = way.slice(1).map((to, i) => {
+      const from = way[i]!;
+      const direction = to.clone().sub(from);
+      const length = direction.length();
+      return { from, direction: direction.scale(1 / (length || 1)), length };
+    });
+    const distance = legs.reduce((sum, { length }) => sum + length, 0);
     if (distance < spacing * 2.2) return;
-    direction.scale(1 / distance);
-    const arrowCount = Math.min(MAX_TRAIL_ARROWS, Math.floor(distance / spacing - 0.6));
+    const arrowCount = Math.min(mostArrows, Math.floor(distance / spacing - 0.6));
     const flow = (this.time * 0.9) % 1;
+    let leg = 0;
+    /** Length of the legs that are behind the arrow. */
+    let passed = 0;
     for (let i = 0; i < arrowCount; i++) {
       const along = (i + 1.1 + flow) * spacing;
       if (along > distance - spacing * 0.6) break;
-      const x = from.x + direction.x * along;
-      const z = from.z + direction.z * along;
-      const y = lift(x, from.y + direction.y * along, z);
+      while (leg < legs.length - 1 && along - passed > legs[leg]!.length) passed += legs[leg++]!.length;
+      const { from, direction } = legs[leg]!;
+      const x = from.x + direction.x * (along - passed);
+      const z = from.z + direction.z * (along - passed);
+      const y = lift(x, from.y + direction.y * (along - passed), z);
       const fade = smooth(0, 1.4, i + flow) * smooth(arrowCount, arrowCount - 3, i + flow);
       const size = spacing * 0.2;
       this.mark(Shape.arrow, x, y, z, size, direction.x, direction.y, direction.z, color, opacity * fade, size);

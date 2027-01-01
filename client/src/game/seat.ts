@@ -16,6 +16,13 @@ export interface SeatDevice {
   seat: Seat | 0;
 }
 
+/**
+ * Who is heard in which ear: apart: everyone in the ear of their own side, swapped: the other way round,
+ * together: both players in both ears.
+ */
+export const EARS = ['apart', 'swapped', 'together'] as const;
+export type Ears = (typeof EARS)[number];
+
 /** Somebody who is in the game. invite: the code that leads to them. */
 export interface SeatPlayer {
   name: string;
@@ -62,6 +69,9 @@ export interface Couch {
   turnToEnter(seat: Seat): Promise<void>;
   /** The player is in the game, or null: not any more, or not after all. */
   tellPlayer(seat: Seat, player: SeatPlayer | null): void;
+
+  // ---- sound ----
+  ears: Ears;
 
   // ---- the screen ----
   /** A television: everything is larger, with a margin that it may cut off. */
@@ -124,11 +134,29 @@ export const hasDevice = () => !couch || !seat || couch.hasDevice(seat);
 /** The player on the other side, as soon as they are in the game. */
 export const neighbour = () => (couch?.isShared && seat ? couch.playerOf(other(seat)) : null);
 
-/** Nature and music are the same for both players, so they sound in one half only: in the first one with a player. */
-export function leadsSound(): boolean {
+/** The only ear that hears the player of a half: -1 the left one, 1 the right one. 0: both ears hear both players. */
+export function earOf(one: Seat): -1 | 0 | 1 {
+  if (!couch?.isShared || couch.ears === 'together') return 0;
+  return couch.isOnRight(one) === (couch.ears === 'apart') ? 1 : -1;
+}
+
+/** Of two halves that are heard together only one plays nature and music: the first one with a player. */
+function leadsSound(): boolean {
   if (!couch?.isShared) return true;
   const isSecondAlone = !couch.playerOf(1) && !!couch.playerOf(2);
   return isSecondAlone === (seat === 2);
+}
+
+/** How this half is heard. leads: nature and music sound in it. */
+export function hearing(isInMenu: boolean) {
+  const ear = seat ? earOf(seat) : 0;
+  const ownSide = isOnRight() ? 1 : -1;
+  const leads = leadsSound();
+  if (!ear) return { ear, side: isHalf() ? ownSide : 0, leads } as const;
+  // as long as nobody plays, one music is for both
+  const isWaitingTogether = isInMenu && !neighbour();
+  if (isWaitingTogether) return { ear: leads ? 0 : ear, side: 0, leads } as const;
+  return { ear, side: 0, leads: true } as const;
 }
 
 /** Calls the listener when devices, size or the other player have changed. */

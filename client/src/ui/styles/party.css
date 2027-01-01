@@ -139,6 +139,9 @@
 .pm.off {
   opacity: 0.6;
 }
+.pm.chill small {
+  color: #b9dcff;
+}
 .pm.hurt small {
   color: #ffb39c;
 }

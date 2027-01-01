@@ -62,6 +62,8 @@ const channel = (hex: string, index: number) => {
 };
 /** A colour of the screen in linear space, as the shaders need it. */
 export const toLinear = (hex: string): Rgb => [channel(hex, 0), channel(hex, 1), channel(hex, 2)];
+/** A linear colour for the style sheet. */
+export const toCss = (color: Rgb) => `color(srgb-linear ${color.join(' ')})`;
 
 /** The shape of a flower with a radius of about 1. */
 export interface FlowerShape {

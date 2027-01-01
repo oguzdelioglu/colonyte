@@ -93,7 +93,7 @@ export const settings = {
   wayArrowsAlways: 'Always',
   compass: 'Compass',
   minimap: 'Small map',
-  minimapNote: 'Shows your surroundings. The map key opens the whole meadow',
+  minimapNote: 'Shows the combs in the hive and your surroundings outside. The map key opens the whole meadow',
   tips: 'Tips',
   accessibilityHeading: 'Accessibility',
   colourBlind: 'Colour-blind colours',

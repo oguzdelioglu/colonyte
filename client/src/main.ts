@@ -40,7 +40,7 @@ import { Wheel } from './ui/wheel.ts';
 import { countMilestone } from './usage/analytics.ts';
 import { describeArrival, noteArrival } from './usage/arrival.ts';
 import { askForConsent } from './usage/consent-bar.ts';
-import { watchMilestones } from './usage/milestones.ts';
+import { watchFlightCheck, watchMilestones } from './usage/milestones.ts';
 
 /** Longest time step of a frame in seconds: after a pause the game does not jump. */
 const MAX_FRAME_SECONDS = 0.1;
@@ -204,6 +204,7 @@ async function boot() {
   await nextFrame();
   const game = new GameClient(canvas, quality, crew, world, net);
   game.family.nameWith = (mate, isWithChild) => nameOfTwo(session.name, mate, isWithChild);
+  watchFlightCheck(game.flight);
   lineage.game = game;
   const end = new EndScreen(backdrop, session);
   end.onLineage = (side) => lineage.open({ behind: 'card', side });

@@ -162,8 +162,8 @@ await story('goals: one of the own, and the one that both of them have', async (
   await ada.keyboard.press('Escape');
   await ada.click('dialog .kin-way');
   await openTab(ada, 'goals');
-  assert.equal(await ada.locator('.kin-goals').first().locator('.goal').count(), 3);
-  assert.equal(await ada.locator('.kin-goals').first().locator('.goal.on').count(), 1);
+  assert.equal(await ada.locator('.kin-goals').first().locator('.week-goal').count(), 3);
+  assert.equal(await ada.locator('.kin-goals').first().locator('.week-goal.on').count(), 1);
   await ada.keyboard.press('Escape');
   await ada.keyboard.press('Escape');
   await isClosed(ada);

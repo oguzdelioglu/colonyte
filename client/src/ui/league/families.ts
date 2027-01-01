@@ -119,7 +119,7 @@ export function createOwnFamily(now: FamilyNow | null, me: FamilyBoard['me']): H
   const { title, text } = describePlace(now ? (me ?? { place: 0, points: 0 }) : null);
   return createElement(
     'section',
-    `own ${tierClass(me?.place || BOARD_SIZE + 1)}`,
+    `own-rank ${tierClass(me?.place || BOARD_SIZE + 1)}`,
     { 'aria-label': title },
     now ? createSeal(now, now.level) : icon('seal'),
     createElement(

@@ -23,6 +23,7 @@ function flagsOf(game: Game, entity: Entity): number {
     (entity.canDashTwice ? Flag.twice : 0) |
     (isDanceReady ? Flag.danceReady : 0) |
     (hasAlarm ? Flag.alarm : 0) |
+    (entity.stun > 0 ? Flag.stunned : 0) |
     (entity.prey > 0 ? Flag.prey : 0) |
     (entity.holding ? Flag.holding : 0) |
     (entity.holder ? Flag.held : 0) |

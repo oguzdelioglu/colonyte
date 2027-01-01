@@ -46,6 +46,7 @@ export const HINT_ACT: Record<number, number> = {
   [Hint.snow]: Act.clean,
   [Hint.thaw]: Act.shiver,
   [Hint.draw]: Act.drink,
+  [Hint.warm]: Act.shiver,
 };
 
 /** The work of the current duty is preferred, so that the player sees it when a place offers several things to do. */
@@ -72,6 +73,16 @@ export const MIN_POLLEN = 0.03;
 /** Less resin than this is not worth a way home, and leaves room for pollen. */
 export const RESIN_TRACE = 0.01;
 
+/** A flower with less than this is empty, and one that a bee has just emptied needs so much to be worth it again. */
+export const EMPTY_FLOWER = 0.03;
+export const REFILLED_FLOWER = 0.25;
+/** A crop or a basket with more than this is full. */
+export const FULL_LOAD = 0.999;
+/** A bee or a hornet with this much energy has eaten enough. */
+export const FED_ENERGY = 97;
+
+/** The bee gives away what it carries. It goes on in the next cell when one is full. */
+export const isUnloading = (hint: number) => hint === Hint.storeNectar || hint === Hint.storePollen;
 export const isFlowerWork = (hint: number) => hint === Hint.nectar || hint === Hint.pollen;
 
 /** Offers a kind of work on a target: a cell, a flower, a place or another bee. */

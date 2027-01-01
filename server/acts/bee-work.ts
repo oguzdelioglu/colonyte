@@ -1,7 +1,7 @@
 // Work with another bee.
 import { Act, Mode } from '../../shared/actions.ts';
 import { BOND_GIFTS } from '../../shared/bond.ts';
-import { WORK } from '../../shared/rules.ts';
+import { WARMTH, WORK } from '../../shared/rules.ts';
 import { unique } from '../duty.ts';
 import type { Entity } from '../entity.ts';
 import type { WorkStep } from './work-step.ts';
@@ -12,6 +12,10 @@ const REACH_SQUARED = 36;
 const ENERGY_PER_PORTION = 11;
 /** In a frosty night one more bee that heats is worth so many seconds of shivering. */
 const WARM_BEE = 6;
+/** The warmth of a friend lasts a little longer than one step, in seconds. */
+const TOUCH = 0.2;
+/** With the winter coat a bee warms its friends so many times as fast. */
+const COAT = 2;
 
 const isInReach = (entity: Entity, other: Entity) => other.distanceSquaredTo(entity.body) <= REACH_SQUARED;
 
@@ -54,6 +58,28 @@ export function thawBee(step: WorkStep) {
   game.gain(entity, 'nurse', 2.2 * factor);
   game.count(entity, 'thaw', 1);
   game.events.contribute(entity, 'warm', 0, WARM_BEE);
+  step.reselect();
+}
+
+/** Two friends press against each other and shiver until the cold one is warm. Then both keep the warmth for a while. */
+export function warmFriend(step: WorkStep) {
+  const { game, entity } = step;
+  const friend = findPartner(step);
+  if (friend?.body.mode !== Mode.walk) {
+    step.reselect();
+    return;
+  }
+  friend.warmedUntil = game.time + TOUCH;
+  friend.warmedBy = entity.has('warm') ? COAT : 1;
+  friend.client?.notify('warms', entity);
+  step.showRest(Math.max(0, WARMTH.until - friend.heat), 0);
+  if (friend.heat < WARMTH.until) return;
+  for (const one of [entity, friend]) one.cosyUntil = game.time + WARMTH.cosy;
+  entity.client?.event({ t: 'warmed', id: friend.id, by: friend.name, gave: 1 });
+  friend.client?.event({ t: 'warmed', id: entity.id, by: entity.name });
+  game.bonds.countWarming(entity, friend);
+  // it is over, and must not be offered as work that goes on
+  entity.busy = 0;
   step.reselect();
 }
 

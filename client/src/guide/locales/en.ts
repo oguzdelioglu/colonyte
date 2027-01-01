@@ -42,6 +42,7 @@ export const en = {
     couch: 'Two players, one screen',
     survive: 'Staying alive',
     life: 'Life and jobs',
+    way: 'Finding your way in the hive',
     cells: 'Comb cells',
     queen: 'Queen, brood and honey',
     year: 'The year of the colony',
@@ -68,7 +69,7 @@ export const en = {
   start: {
     intro:
       'There is no sign-up. Type a name, be born, and wake up inside a comb cell. The game teaches the first jobs in order. If you do one on your own, it moves on.',
-    work: 'Work is done with {use}, and every job needs a new press. Hold the key and let go when the ring enters the bright part: the job finishes at once and earns more skill and a little energy. Keep holding and it finishes slowly for less; let go early and it is lost. You get to the flower or cell yourself; for the last step {use} lands your bee.',
+    work: 'Work is done with {use}, and every job needs a new press. Hold the key and let go when the ring enters the bright part: the job finishes at once and earns more skill and a little energy. Keep holding and it finishes slowly for less; let go early and it is lost. Where the ring has no bright part, as on a flower, hold on until it is full. You get to the flower or cell yourself; for the last step {use} lands your bee.',
     protectionTitle: 'Protection for new players',
     protection:
       'In your first {hours} hours of play hornets and robber bees leave you alone, whoever controls them. With open lessons it lasts a little longer. If you sting one of them, it can strike back for {minutes}. The animals of the meadow hunt you from the start, but with {share} of their strength at first; it grows to the full strength within {hours} hours.',
@@ -98,14 +99,16 @@ export const en = {
     compassNote: 'Where your task and the hive are. Arrows also show the way now and then, and always with {vision}.',
     colony: 'Colony',
     colonyNote: 'Season, time, population, honey, hornets around and your place in the Honey League.',
-    mapNote: 'Your surroundings, seen from above. {map} opens the map of the whole meadow with all zones.',
+    mapNote:
+      'Your surroundings, seen from above, and in the hive the three combs. {map} opens the map of the whole meadow with all zones.',
     gauges: 'Body gauges',
     gaugesNote:
       'Energy, health, heat; crop and pollen baskets above. The drop counts the tasks up to the next royal jelly. Behind your abilities a cell fills up on the way to the next one.',
     dash: 'Dash',
     dashNote: 'When the cell is full you can dash again.',
     marker: 'Target marker',
-    markerNote: 'Marks the spot. The flower or cell itself blinks too.',
+    markerNote:
+      'Marks the spot. The flower or cell itself blinks too. A hollow mark stands where the way leads around a comb.',
     prompt: 'What you can do',
     promptNote: 'What you can do with the thing nearby, and which key does it.',
     alt: 'The game screen',
@@ -118,6 +121,8 @@ export const en = {
     devicesTitle: 'Who plays with what',
     devices:
       'One of you takes keyboard and mouse and the other one a gamepad, or you both take a gamepad. Press a button of a free gamepad, and it belongs to the half that still waits for a player. Under Settings → Two players the devices change hands and the halves change sides. When a gamepad loses its connection, only its own half pauses. When one of you leaves, the other half fills the screen and the game goes on.',
+    earsTitle: 'An ear for each',
+    ears: 'Share a pair of earphones: the left ear hears only the left half, and the right ear only the right half. With two loudspeakers it is the same. Under Settings → Two players you can try each ear, let the ears change places, or let both of them hear everything.',
     peopleTitle: 'Several people in one browser',
     people:
       'Up to {n} people can share a browser. Everyone has a life, a name and settings of their own. The name at the top of the start screen opens the list of those who play here. A guest is forgotten when the window is closed.',
@@ -137,13 +142,14 @@ export const en = {
     cold: 'Cold',
     coldWhy: 'Below {takeoff} °C you cannot take off; below {sustain} °C you cannot stay in the air.',
     coldDo:
-      'Hold {warm} to shiver. Flying keeps a dry bee warm even in winter, but uses more energy. Rain and rest outside cool you down.',
+      'Press {up}: you shiver until you are warm, then you take off. {warm} warms you without a flight. Work on flowers, the sun and flying keep a dry bee warm. Night, winter and rain cool you down.',
     hot: 'Overheating',
     hotWhy: 'Sprinting for long on a hot day.',
     hotDo: 'Land and rest, or collect water. Water in your crop cools you.',
     wet: 'Wet wings',
     wetWhy: 'Rain and the pond. A soaked bee cannot fly.',
-    wetDo: 'Shelter under a tree or in the hive.',
+    wetDo:
+      'Press {up}: you shake the water off. In the rain you soon get wet again, so shelter under a tree or in the hive.',
     healthWhy: 'Attacks, poison, cold and extreme heat.',
     healthDo: 'You heal quickly in the hive. Being groomed or fed by another bee helps too.',
     wings: 'Wing wear',
@@ -151,11 +157,30 @@ export const en = {
     wingsDo: 'Sprint only when you need to. Old bees fly slower.',
     hungerNote:
       'Hunger alone cannot kill a player. It never takes you below 15 health, so you can always land and recover.',
+    takeoffTitle: 'When your bee does not take off',
+    takeoff:
+      'Press {up} once. Your bee takes off, or the game says at once what keeps it on the ground. A cold, wet or dazed bee needs no second press: it takes off by itself as soon as it can. In the air the same words warn you before you have to land.',
+    message: 'What you read',
+    outcome: 'What happens then',
+    coldThen: 'Your bee shivers until it is warm enough. That takes a few seconds.',
+    wetThen: 'It shakes the water off, which takes a few seconds as well.',
+    stunnedThen: 'It comes to itself after a heavy blow.',
+    tiredThen: 'Its energy is used up. Hold {use}: it drinks from the flower it sits on, or it rests.',
+    clungThen: 'Only as a hornet: the bees on your body hold you down. Shake them off with {dash}.',
   },
   hive: {
     days: 'days {from}–{to}',
     life: 'One bee day is {day} and a whole life is {n} bee days: {total} of active play. When you leave, your bee sleeps in its cell and does not age.',
     age: 'Age never locks a job, it sets how well you do it. Work that fits your age goes at full speed, anything else at about three quarters. You may fly from your first minute on.',
+  },
+  way: {
+    intro:
+      'Three combs hang side by side in the hive, and the bees work on both sides of each. What is on the other side of your comb is only as far away as the wax is thick, but you have to go around an edge to get there.',
+    alt: 'A bee on the comb. At the edge of the comb stands a hollow mark with the words “On the other side”',
+    caption:
+      'The goal is on the other side of this comb. The mark at the edge shows where to go around, and the small map shows that side in gold.',
+    mark: 'You can go straight to a golden mark, because there is no wax in between. A hollow mark with a dashed rim stands at the edge around which the way leads. “{behind}” is written on it when the goal is at the back of your own comb. For a goal on another comb you read “{left}”, “{middle}” or “{right}”, named as you see them when you come in.',
+    map: 'In the hive the small map shows the three combs from above, with the entrance at the bottom. The side with your goal shines in gold, and you see yourself, your friends and the queen. The task card tells you the same place in words.',
   },
   cells: {
     alt: 'Brood cells: eggs, curled larvae and capped cells',
@@ -297,6 +322,14 @@ export const en = {
     gold: 'Now and then golden dew glitters on a flower near you, and only you see it. You find one after at most {n} different flowers and have {seconds} seconds to get there. It gives {xp} skill, {energy} energy and {hp} health.',
     haul: 'From {from} different flowers on, a flight earns a bonus, and it grows faster with every new one, up to {full} flowers. It is paid when your load is stored in the hive. If you are knocked down on the way, you lose the bonus and half of the load. The lessons at the beginning are free of this.',
   },
+  gathering: {
+    title: 'Gathering and unloading',
+    flower:
+      'Land on a flower and hold {use}. The ring around the key fills, and what you take flies into its gauge sip by sip. When the ring is full and shows a check mark, the flower has nothing more for you: “{empty}”. The next flower that is worth the way shines for a moment.',
+    full: 'When you have no more room you read “{nectar}” or “{pollen}”, and the mark of the hive shows the way home.',
+    store:
+      'On the comb one press unloads both, nectar and pollen, also into free cells a little further away. Water, resin and honeydew, a meal and a rest end in the same way.',
+  },
   seasons: {
     length:
       'A day lasts {day} and a year {n} hours, the same for everyone. Winter starts every four hours, at 02:00, 06:00, 10:00, 14:00, 18:00 and 22:00 UTC.',
@@ -350,10 +383,13 @@ export const en = {
     alt: 'Two bees beside each other in front of a golden ring',
     caption:
       'A relay race: you fly through the golden ring, the other player through those in its own colour. The five small cells below the name show how strong the bond is.',
-    grow: 'Every minute within {metres} metres of each other gives 1 point, a task for two gives {task}, and a rescue {rescue}. A minute in which one of you does nothing does not count.',
+    grow: 'Every minute within {metres} metres of each other gives 1 point, a task for two gives {task}, a rescue {rescue}, and warming the other one {warmth}. A minute in which one of you does nothing does not count.',
     step: 'Step',
     points: 'Points',
     gift: 'What it gives',
+    warmingTitle: 'Warming a friend',
+    warming:
+      'When somebody in your party is “{cold}”, the list of the party says so. Stand beside your friend and hold {use}: you both shiver, and a few seconds later your friend can fly again. For {seconds} seconds after that, both of you cool down much more slowly, and so do friends who sit close together. Hornets can do this as well.',
     tasksTitle: 'Tasks for two',
     tasks:
       'After {time} side by side the game asks whether you would like to do something together. You can also ask by yourself: press the five cells under “Party and friends”, and the window of the bond opens. When both of you agree, each one gets a part of the same task, while your own task waits. In the end both get the whole reward.',
@@ -588,6 +624,13 @@ export const en = {
   news: {
     intro: 'The latest changes to the game, the newest first.',
     january: 'January 2027',
+    takeoff:
+      'One press of the fly key is enough: your bee takes off as soon as it can, and the game says what keeps it on the ground. Cold now delays a flight only by a few seconds.',
+    way: 'In the hive the mark, the task card and the small map show on which side of which comb your goal is.',
+    gathering:
+      'Gathering shows how far you are, and tells you when a flower is empty, when your load is full, and when all of it is stored.',
+    warming: 'Friends in a party can warm each other.',
+    ears: 'Two players at one screen each hear their own half of the game: an ear for each.',
     privacy: 'A privacy policy and terms of use, in plain words.',
     erase: 'Delete your account with everything that belongs to it: in the settings, or on a page of its own.',
     rules:
@@ -646,7 +689,7 @@ export const en = {
     camera: 'Distance, field of view, height, shoulder offset, follow smoothness, look speeds, shake and banking.',
     graphics: 'Quality, resolution, shadows, grass, fur, depth of field, frame limit and meter.',
     controls: 'Key binding, gamepad, landing and attack assist, sprint lock, button size, left-handed layout.',
-    players: 'The second player, who plays with what, which half is on which side, and the television.',
+    players: 'The second player, who plays with what, which half is on which side, who hears what, and the television.',
     sound: 'Separate levels for effects, wing buzz, nature and interface.',
     interface:
       'Display size, arrows to the goal, names, chat, damage numbers, compass, tips, colour-blind colours, reduced motion.',
@@ -655,6 +698,9 @@ export const en = {
     account: 'Is it paid? Do I need an account?',
     accountAnswer:
       'No. There is no sign-up and no password: your bee belongs to the browser you play in. To play on another device as well, open the pause menu, choose “Other devices”, and scan the picture there or type the code. Your bee is always on the device you opened last. The same window gives you a code to write down. It brings your account back even when you have lost all your devices.',
+    takeoff: 'Why does my bee not take off?',
+    takeoffAnswer:
+      'Press {up} once and read what the game says. Usually the wings are cold or wet, and your bee takes off by itself after a few seconds. Without energy it has to drink or rest first.',
     connection: 'What happens when my connection drops?',
     connectionAnswer:
       'Outside, your bee flies home by itself, and nothing can hurt it on the way. If you are back within a minute, you go on where it is; later it sleeps at home. If it was wounded or caught before, that goes on, and helpers come as usual. Should it die while you are away, you see its card at your next visit and still choose what passes on.',
@@ -686,7 +732,7 @@ export const en = {
     slowAnswer: 'Lower the quality under Settings → Graphics. Grass and fur make the biggest difference.',
     lost: 'I cannot find my task.',
     lostAnswer:
-      'Follow the icon on the compass. From afar you see a beam of light, up close a blinking flower or cell. If it does not work out, ask for another task.',
+      'Follow the icon on the compass. From afar you see a beam of light, up close a blinking flower or cell. In the hive the mark also says on which side of which comb it is. If it does not work out, ask for another task.',
     privacy: 'What do the operators of the game see?',
     privacyAnswer:
       'Your name, your bee and all it has reached, friends, party and family, what you write in the chat, and for every visit when it was, your internet address, your country and the kind of device. There is no e-mail address, no password and no advertising. The privacy policy says what each of these is good for and when it is deleted.',

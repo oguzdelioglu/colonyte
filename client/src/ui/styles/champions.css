@@ -156,7 +156,7 @@
 .own-race .pts {
   color: rgb(255 244 217 / 0.84);
 }
-.own :is(ol, ul) {
+.own-rank :is(ol, ul) {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -171,7 +171,7 @@
 .lg-trophies :is(b, small) {
   flex: 1 0 100%;
 }
-.own .lg-trophies {
+.own-rank .lg-trophies {
   margin-top: 11px;
   padding-top: 10px;
   border-top: 1px solid rgb(255 244 217 / 0.16);
@@ -197,7 +197,7 @@
   font-size: inherit;
   color: var(--soft);
 }
-.own .lg-trophies small {
+.own-rank .lg-trophies small {
   color: rgb(255 244 217 / 0.84);
 }
 .lg-goal > small {

@@ -15,6 +15,10 @@ export function isNewcomer(entity: Entity): boolean {
   return seconds < NEWCOMER.protectedFor || (seconds < NEWCOMER.longest && !hasFinishedLessons(entity));
 }
 
+/** In the first hours, as long as there are lessons left: cold and rain do not keep such a player on the ground. */
+export const isLearning = (entity: Entity): boolean =>
+  !!entity.owner && !hasFinishedLessons(entity) && playedSeconds(entity.owner.profile) < NEWCOMER.longest;
+
 /** Hornets and robbers cannot harm a protected bee. */
 export const isSparedBy = (attacker: Entity, victim: Entity) =>
   ((attacker.isHornet || attacker.isRival) && victim.isProtected) || keepPeace(attacker, victim);

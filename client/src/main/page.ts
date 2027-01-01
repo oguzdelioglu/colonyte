@@ -37,6 +37,9 @@ const phoneSized = matchMedia('(max-width: 639px), (max-height: 500px)');
 /** A screen that is made for fingers stays compact while the player uses a gamepad. */
 const madeForFingers = matchMedia('(pointer:coarse)');
 
+/** In such a narrow window of a computer the gauges at the bottom would reach below the prompt. */
+const narrow = matchMedia('(max-width: 759px)');
+
 /**
  * The styles know the device in use and the layout by these classes:
  * touch: touch buttons. pad: a gamepad. Without both: keyboard and mouse.
@@ -45,7 +48,8 @@ const madeForFingers = matchMedia('(pointer:coarse)');
  */
 function showDevice(device: Device) {
   const { classList } = document.documentElement;
-  const isCompact = device === 'touch' || (device === 'pad' && madeForFingers.matches) || isHalf() || isTv();
+  const isCompact =
+    device === 'touch' || (device === 'pad' && madeForFingers.matches) || narrow.matches || isHalf() || isTv();
   classList.toggle('touch', device === 'touch');
   classList.toggle('pad', device === 'pad');
   classList.toggle('compact', isCompact);
@@ -59,7 +63,7 @@ function showDevice(device: Device) {
 
 export function preparePage() {
   const update = () => showDevice(deviceInUse());
-  phoneSized.addEventListener('change', update);
+  for (const shape of [phoneSized, narrow]) shape.addEventListener('change', update);
   onDevice(showDevice);
   onSeat(update);
   onPerson(update);

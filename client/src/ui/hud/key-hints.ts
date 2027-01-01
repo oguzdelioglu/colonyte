@@ -1,6 +1,6 @@
 // The small list of keys that are useful at the moment. Players with touch controls see the buttons instead.
 import { Hint, Mode } from '../../../../shared/actions.ts';
-import { Kind } from '../../../../shared/constants.ts';
+import { HEAT, Kind } from '../../../../shared/constants.ts';
 import { Flag, type SelfState } from '../../../../shared/protocol.ts';
 import { NO_LESSON, t } from '../../i18n/index.ts';
 import { createElement, keycap, usesTouch } from '../dom.ts';
@@ -9,8 +9,6 @@ import type { HudContext } from './context.ts';
 
 const ENEMY_DISTANCE = 26;
 const WOUNDED_DISTANCE = 4.5;
-/** Body temperature in °C below which warming up is useful. */
-const CHILLY = 33;
 /** The lessons that teach a bee and a hornet to take off. */
 const TAKE_OFF_LESSON = 1;
 const HORNET_TAKE_OFF_LESSON = 20;
@@ -53,10 +51,11 @@ export class KeyHints {
     return this.isFirstFlight && canAct(self) && canTakeOff(self);
   }
 
-  /** `hasPrompt`: the work key has something to do. */
-  update(self: SelfState, isInside: boolean, hasPrompt: boolean) {
+  /** `hasPrompt`: the work key has something to do. `isWayOn`: the prompt shows the key to take off already. */
+  update(self: SelfState, isInside: boolean, hasPrompt: boolean, isWayOn: boolean) {
     if (usesTouch()) return;
-    const hints = canAct(self) ? this.collect(self, isInside, hasPrompt) : [];
+    const all = canAct(self) ? this.collect(self, isInside, hasPrompt) : [];
+    const hints = isWayOn ? all.filter(([key]) => key !== 'up') : all;
     const description = hints.map((hint) => hint.join()).join('|') + isInside;
     if (description === this.shown) return;
     this.shown = description;
@@ -88,7 +87,7 @@ export class KeyHints {
     else if (hasFlag(self, Flag.danceReady)) hints.push(['dance', t('actions.dance')]);
     if (isBee) this.addForBee(hints, self);
     else this.addForHornet(hints, self);
-    const shouldWarmUp = self.heat < CHILLY || this.context.game.guide.duty?.k === 'warm';
+    const shouldWarmUp = self.heat < HEAT.takeoff || this.context.game.guide.duty?.k === 'warm';
     if (shouldWarmUp && self.mode === Mode.walk) hints.push(['warm', t('actions.warm')]);
     // In the lesson the large prompt already shows this key.
     const isTakeOffUseful = !this.isFirstFlight && (!hasPrompt || self.hint === Hint.rest || !isBee || !isInside);

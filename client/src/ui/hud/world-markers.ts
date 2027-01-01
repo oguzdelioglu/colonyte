@@ -2,10 +2,11 @@
 import { Mode } from '../../../../shared/actions.ts';
 import { Kind } from '../../../../shared/constants.ts';
 import type { SelfState } from '../../../../shared/protocol.ts';
-import type { Mark, MarkKind } from '../../game/guide.ts';
-import { distance, eventText, t } from '../../i18n/index.ts';
+import type { CombWay } from '../../game/comb-way.ts';
+import type { Detour, Mark, MarkKind } from '../../game/guide.ts';
+import { combPlaceName, distance, eventText, t } from '../../i18n/index.ts';
 import { CELL, createElement, type IconName, icon, setText, setVisible } from '../dom.ts';
-import { type Area, place, pointsUp, type ScreenSpot } from '../place.ts';
+import { type Area, place, pointsDown, pointsUp, type ScreenSpot } from '../place.ts';
 import { settings } from '../store.ts';
 import type { HudContext } from './context.ts';
 import { DUTY_ICON, isPlaced, markIcon, SIGNAL_LOOKS } from './symbols.ts';
@@ -46,7 +47,17 @@ function createPin(symbolName: IconName): MarkerPin {
 /** The goal gets its place first; the others make way. */
 const goalFirst = (a: Mark, b: Mark) => Number(b.kind === 'goal') - Number(a.kind === 'goal');
 
-function labelOf(mark: Mark, isHornet: boolean): string {
+const nameOf = (place: Detour['place'] | undefined) => (place ? combPlaceName(place.comb, place.isFarSide) : '');
+
+/** Everybody knows the goal: it only says where it is. The others also say what they are. */
+function labelOfDetour({ kind, label }: Mark, { place }: Detour, isLeaving: boolean): string {
+  if (kind !== 'goal') return [label, nameOf(place)].filter(Boolean).join(' · ');
+  return nameOf(place) || (isLeaving ? t('status.exit') : '');
+}
+
+function labelOf(mark: Mark, isHornet: boolean, way: CombWay | null): string {
+  // in the hive: on another comb, which may be behind the player
+  if (mark.kind === 'goal') return nameOf(way?.place);
   if (mark.kind === 'signal') return t(SIGNAL_LOOKS[Number(mark.icon)]?.name ?? 'signals.come');
   if (mark.kind === 'event') return eventText(mark.icon ?? '', undefined, isHornet).title;
   return mark.label;
@@ -59,6 +70,13 @@ function isKeptAtEdge({ kind, icon: symbol, id }: Mark): boolean {
   // an event that is about somebody moves around with that one
   if (kind === 'event') return id !== undefined;
   return KEPT_AT_EDGE.has(kind);
+}
+
+/** The classes of a detour. Its arrow points to the edge around which the way leads. */
+function turnOf({ edge, place }: Detour, spot: ScreenSpot, area: Area): string {
+  if (!place) return ' around';
+  if (edge === 'bottom') return ' around turn-down';
+  return spot.x < area.w / 2 ? ' around turn-left' : ' around';
 }
 
 export class WorldMarkers {
@@ -81,13 +99,14 @@ export class WorldMarkers {
     if (!hide && settings.marks) {
       for (const mark of [...game.guide.marks.values()].sort(goalFirst)) {
         if (!mark.world || !isPlaced(mark)) continue;
-        const range = Math.hypot(mark.x - self.x, mark.y - self.y, mark.z - self.z);
+        const { detour } = mark;
+        const range = detour?.length ?? Math.hypot(mark.x - self.x, mark.y - self.y, mark.z - self.z);
         if (this.isNeedless(mark, self, range)) continue;
-        const atEdge = isKeptAtEdge(mark) ? 'withRoom' : 'never';
-        const spot = place(game, area, mark.x, mark.y, mark.z, atEdge);
+        const { x, y, z } = detour ?? mark;
+        const spot = place(game, area, x, y, z, isKeptAtEdge(mark) || this.isDue(mark) ? 'withRoom' : 'never');
         if (!spot) continue;
         seen.add(mark.key);
-        this.updatePin(mark, spot, range);
+        this.updatePin(mark, spot, range, detour ? turnOf(detour, spot, area) : '');
       }
     }
     for (const [key, pin] of this.pins) {
@@ -109,30 +128,60 @@ export class WorldMarkers {
     return !!step?.foe && threats.list.some((threat) => threat.id === step.targetId);
   }
 
-  private updatePin(mark: Mark, spot: ScreenSpot, range: number) {
+  /** turn: class of a mark that stands where the way around a comb turns. */
+  private updatePin(mark: Mark, spot: ScreenSpot, range: number, turn: string) {
     const pin = this.pinOf(mark);
     const isGoal = mark.kind === 'goal';
     const isUrgent = isGoal && this.context.game.guide.step?.tone === URGENT_TONE;
-    const isHurt = mark.kind === 'mate' && mark.icon === 'sos';
-    const className = `mk ${mark.kind}${isHurt ? ' hurt' : ''}${range > FAR_DISTANCE && !isGoal ? ' far' : ''}${isUrgent ? ' hot' : ''}${pointsUp(spot.arrowAngle) ? ' up' : ''}`;
+    const className = `mk ${mark.kind}${this.urgencyOf(mark)}${range > FAR_DISTANCE && !isGoal ? ' far' : ''}${isUrgent ? ' hot' : ''}${pointsUp(spot.arrowAngle) ? ' up' : ''}${pointsDown(spot.arrowAngle) ? ' points-down' : ''}${turn}`;
     if (pin.className !== className) {
       pin.className = className;
       pin.root.className = className;
     }
     if (mark.color) pin.root.style.setProperty('--k', mark.color);
     pin.root.style.transform = `translate(${spot.x.toFixed(1)}px,${spot.y.toFixed(1)}px)`;
-    // at the edge the goal is an arrow like those on the way, and comes and goes with them
-    const isWayArrow = isGoal && !isUrgent && spot.arrowAngle !== null;
-    pin.root.style.opacity = isWayArrow ? this.context.game.wayArrows.strength.toFixed(2) : '';
+    pin.root.style.setProperty('--x', `${Math.round(spot.x)}px`);
+    pin.root.style.opacity = spot.arrowAngle !== null && !isUrgent ? this.strengthAtEdge(mark) : '';
     setVisible(pin.arrow, spot.arrowAngle !== null);
     if (spot.arrowAngle !== null) pin.arrow.style.transform = `rotate(${spot.arrowAngle}rad)`;
-    setText(pin.label, labelOf(mark, this.context.session.kind === Kind.hornet));
+    const label = mark.detour
+      ? labelOfDetour(mark, mark.detour, this.isLeaving)
+      : labelOf(mark, this.context.session.kind === Kind.hornet, this.context.game.guide.way);
+    setText(pin.label, label);
     setText(pin.distance, range > MIN_SHOWN_DISTANCE ? distance(range) : '');
+  }
+
+  /** At the edge the goal is an arrow like those on the way, and comes and goes with them. */
+  private strengthAtEdge(mark: Mark): string {
+    const { wayArrows, guide } = this.context.game;
+    if (mark.kind === 'goal') return wayArrows.strength.toFixed(2);
+    return this.isDue(mark) ? guide.wayOn.strength.toFixed(2) : '';
+  }
+
+  /** The hive, when the bee can carry no more. */
+  private isDue({ kind }: Mark): boolean {
+    return kind === 'hive' && this.context.game.guide.wayOn.full !== null;
+  }
+
+  /** A wounded friend, a friend who freezes, and the hive for a bee with a full load. */
+  private urgencyOf(mark: Mark): string {
+    const { kind, icon: symbol } = mark;
+    if (this.isDue(mark)) return ' due';
+    if (kind !== 'mate') return '';
+    if (symbol === 'sos') return ' hurt';
+    return symbol === 'cold' ? ' chill' : '';
+  }
+
+  /** The goal is the way out of the hive, or of the nest. */
+  private get isLeaving(): boolean {
+    const step = this.context.game.guide.step?.messageKey;
+    return step === 'steps.leaveHive' || step === 'steps.leaveNest';
   }
 
   private pinOf(mark: Mark): MarkerPin {
     const dutyIcon = DUTY_ICON[this.context.game.guide.duty?.k ?? ''] ?? 'come';
-    const symbolName = markIcon(mark, dutyIcon);
+    const goalIcon = this.isLeaving ? 'exit' : dutyIcon;
+    const symbolName = mark.detour?.place ? 'around' : markIcon(mark, goalIcon);
     let pin = this.pins.get(mark.key);
     if (!pin) {
       pin = createPin(symbolName);

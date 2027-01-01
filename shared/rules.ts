@@ -42,6 +42,13 @@ export const NEWCOMER = { protectedFor: 2 * 3600, longest: 4 * 3600, provoked: 1
 /** The profile of a child takes this share of the damage. What else is different: see server/game/children.ts. */
 export const CHILD = { damage: 0.5 } as const;
 
+// ---- warming a friend ----
+/**
+ * A friend warms whoever is too cold to take off, up to `until` °C. After that both keep the warmth for `cosy` seconds:
+ * they cool down `slower` times as slowly, and so do two who sit within `huddle` cm of each other.
+ */
+export const WARMTH = { until: 33, cosy: 60, slower: 2.5, huddle: 8 } as const;
+
 // ---- timed work ----
 /** Seconds one unit of timed work takes at skill 1. A unit needs its own key press. */
 export const WORK = {

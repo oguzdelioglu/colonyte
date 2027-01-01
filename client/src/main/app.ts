@@ -593,7 +593,7 @@ export class App {
       this.isWoundedBeeNear(self),
       hud.canLand,
       game.visionOn,
-      hud.shouldTakeOff,
+      hud.shouldTakeOff || game.flight.isWaiting,
       game.guide.duty?.k === 'warm',
       game.threats.aim !== null,
       dashOf(self, game.predictor.body.dash).wait,

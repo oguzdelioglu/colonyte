@@ -61,6 +61,7 @@ export class NameTags {
         this.showLineage(tag, remote);
         this.showSeal(tag, id);
         this.showShield(tag, self.kind === Kind.hornet && !!(remote.net.flags & EntFlag.spared));
+        this.showCold(tag, !!game.party.mateOf(id)?.isCold);
         this.colorMate(tag, id);
         const { style } = tag;
         style.transform = `translate(${point[0].toFixed(1)}px,${point[1].toFixed(1)}px)`;
@@ -137,6 +138,14 @@ export class NameTags {
     tag.classList.toggle('sp', isSpared);
     tag.querySelector('.sd')?.closest('.iw')?.remove();
     if (isSpared) tag.firstElementChild!.append(icon('guard', 'ic sd'));
+  }
+
+  /** A friend who is too cold to take off can be warmed. */
+  private showCold(tag: HTMLElement, isCold: boolean) {
+    if (tag.classList.contains('chill') === isCold) return;
+    tag.classList.toggle('chill', isCold);
+    tag.querySelector('.flake')?.closest('.iw')?.remove();
+    if (isCold) tag.firstElementChild!.prepend(icon('snow', 'ic flake'));
   }
 
   private tagOf(id: number, { net }: Remote): HTMLElement {

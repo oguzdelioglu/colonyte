@@ -3,6 +3,7 @@
 import { BOND_POINTS, BOND_STEPS, TOGETHER } from '../../../../shared/bond.ts';
 import { Kind } from '../../../../shared/constants.ts';
 import { FIND, HARVEST, HORNET_JOINT_TASKS, JOINT, JOINT_TASKS, type JointTask } from '../../../../shared/joint.ts';
+import { WARMTH } from '../../../../shared/rules.ts';
 import type { MessageValues } from '../../i18n/types.ts';
 import { bondName, giftIcon, giftText } from '../../ui/bond.ts';
 import type { GuideKey } from '../types.ts';
@@ -45,12 +46,14 @@ function taskTable({ g, t, game, rich }: Text): string {
 }
 
 export function togetherSection(text: Text): string {
-  const { g, language, minutes } = text;
+  const { g, t, language, minutes } = text;
   return (
     paragraphs(g('together.intro')) +
     figure(image(`together-${language}`, g('together.alt'), 1600, 900), g('together.caption')) +
     paragraphs(g('together.grow', { metres: TOGETHER / CM_PER_METRE, ...BOND_POINTS })) +
     stepTable(text) +
+    heading('warming', g('together.warmingTitle')) +
+    paragraphs(g('together.warming', { cold: t('party.cold'), seconds: WARMTH.cosy })) +
     heading('tasks-for-two', g('together.tasksTitle')) +
     paragraphs(
       g('together.tasks', { time: minutes(JOINT.beside) }),

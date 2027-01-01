@@ -12,6 +12,9 @@ const SHARED_SCREENS = [
   { name: 'couch-en', locale: 'en-US' },
 ];
 
+/** What is told about the arrival would cover the picture. */
+const HIDE_ARRIVAL = '.toast,.chat .cl{display:none!important}';
+
 /** One player is on the way to the flowers, and the other one works in the brood nest. */
 async function takeSharedScreen(studio: Studio, { name, locale }: (typeof SHARED_SCREENS)[number]) {
   const [width, height] = DISPLAY_SIZE;
@@ -39,9 +42,12 @@ async function takeSharedScreen(studio: Studio, { name, locale }: (typeof SHARED
   await send(outside, { duty: 'nectar' });
   await send(inside, { duty: 'feed' });
   await outside.evaluate('game.input.yaw=Math.PI/2');
-  // until the news of the arrival are gone
-  await page.waitForTimeout(4500);
-  for (const half of halves) await half.evaluate('hud.fest.clear()');
+  // until the name of the place is gone. The tips stay: they show the keys of each player
+  await page.waitForTimeout(6000);
+  for (const half of halves) {
+    await half.addStyleTag({ content: HIDE_ARRIVAL });
+    await half.evaluate('hud.fest.clear()');
+  }
   await page.waitForTimeout(300);
   await studio.save(page, name);
 }

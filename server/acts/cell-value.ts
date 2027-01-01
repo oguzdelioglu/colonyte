@@ -64,6 +64,16 @@ function considerCare({ colony }: Game, entity: Entity, cell: number, type: numb
   if (type === Cell.worn && !entity.bot) consider(Hint.repair, 52);
 }
 
+/** Whether the bee can unload its nectar or its pollen in this cell. */
+export function hasRoomFor({ colony }: Game, { nectar, pollen }: Entity, cell: number, hint: number): boolean {
+  const type = colony.type(cell);
+  const isClean = type === Cell.clean;
+  if (!isClean && colony.level(cell) >= FULL_LEVEL) return false;
+  return hint === Hint.storePollen
+    ? pollen > MIN_POLLEN && (isClean || type === Cell.pollen)
+    : nectar > MIN_NECTAR && (isClean || type === Cell.nectar || type === Cell.honey);
+}
+
 /** Nectar, pollen and water that the bee carries. */
 function considerStoring({ colony }: Game, entity: Entity, cell: number, type: number, level: number) {
   const zone = colony.zone[cell]!;

@@ -12,11 +12,13 @@ import { Surface, type World } from '../../../shared/world.ts';
 import { t } from '../i18n/index.ts';
 import type { Duty, MeadowEvent } from '../net/messages.ts';
 import type { Net } from '../net/net.ts';
+import { type CombEdge, type CombPlace, type CombWay, findCombWay } from './comb-way.ts';
 import { aboveBack, Finder, latestSample, resinPoint, type Vec3 } from './guide-finder.ts';
 import { planStep } from './guide-steps.ts';
 import { goToMate } from './joint-steps.ts';
 import type { Mate, Party } from './party.ts';
-import type { Step, StepContext } from './step-parts.ts';
+import { type Step, type StepContext, Tone } from './step-parts.ts';
+import { WayOn } from './way-on.ts';
 
 export type { Duty } from '../net/messages.ts';
 export type { Step } from './step-parts.ts';
@@ -54,6 +56,20 @@ export interface Mark {
   icon?: string;
   /** A colour of its own, instead of that of its kind. */
   color?: string;
+  /** In the hive, while there is wax between the player and its place. */
+  detour?: Detour | undefined;
+}
+
+/** Instead of behind the comb the mark stands where the way around it turns, and says where its place is. */
+export interface Detour {
+  x: number;
+  y: number;
+  z: number;
+  edge: CombEdge;
+  /** Null: it is not on a comb. */
+  place: CombPlace | null;
+  /** Length of the whole way. */
+  length: number;
 }
 
 /** A ring to fly through, and the direction of the flight. */
@@ -82,6 +98,13 @@ const DANGER_SIGNAL = 2;
 /** A mark at this height is not shown: its bee is out of sight. */
 const HIDDEN_Y = -9999;
 
+/** Marks that lead somewhere. In the hive they show the way around the combs. */
+const LEADING_MARKS = new Set<MarkKind>(['goal', 'food', 'sos', 'corner']);
+/** Where the way turns so near to the player, the next turn is shown (cm). */
+const AT_TURN = 2;
+/** A mark that has moved further than this since the last frame stands for something else (cm). */
+const SAME_PLACE = 3;
+
 const HIVE_ZONE = 8;
 /** The dance leads to a patch, not to a point: near it the mark is no longer needed. */
 const PATCH_RADIUS = 70;
@@ -100,8 +123,20 @@ const AT_CORNER = 5;
 
 const horizontalDistance = (body: Body, x: number, z: number) => Math.hypot(x - body.x, z - body.z);
 
+/** The next turn of a way, or nothing when its end is in sight. */
+function detourOf({ corners, edge, place, length }: CombWay, body: Body): Detour | undefined {
+  const turn = corners.find(([x, y, z]) => Math.hypot(x - body.x, y - body.y, z - body.z) > AT_TURN) ?? corners.at(-1);
+  if (!turn || !edge) return undefined;
+  const [x, y, z] = turn;
+  return { x, y, z, edge, place, length };
+}
+
 const mateKey = ({ n }: Mate) => `mate${n}`;
 const isMarked = ({ id, isPlaced, state }: Mate) => id > 0 && isPlaced && state !== MateState.dead;
+function iconOf({ state, isCold }: Mate): string {
+  if (state === MateState.down) return 'sos';
+  return isCold ? 'cold' : 'friend';
+}
 
 export class Guide {
   marks = new Map<string, Mark>();
@@ -111,14 +146,18 @@ export class Guide {
   site: { x: number; z: number; sp: number } | null = null;
   /** Flower with golden dew, or -1. */
   gold = -1;
-  /** Distance to the place of the step. */
+  /** Length of the way to the place of the step. */
   far = 0;
+  /** In the hive: the way there, around the combs. */
+  way: CombWay | null = null;
   /** Seconds without progress in the task. */
   idle = 0;
   private readonly world: World;
   private readonly net: Net;
   private readonly party: Party;
   readonly finder: Finder;
+  /** What comes after the work that has just ended. */
+  readonly wayOn: WayOn;
   private time = 0;
   private planIn = 0;
   private isHungry = false;
@@ -126,6 +165,8 @@ export class Guide {
   private visited: number[] = [];
   /** Task, lesson and count of the last message. */
   private lastProgress = '';
+  /** In the hive: where the ways led a moment ago, and around which edges. By mark. */
+  private readonly lastWays = new Map<string, { edge: CombEdge; to: Vec3 }>();
   /** A friend has called: the body, and until when the way there is shown. */
   private call: { id: number; until: number } | null = null;
 
@@ -134,6 +175,7 @@ export class Guide {
     this.net = net;
     this.party = party;
     this.finder = new Finder(world, net);
+    this.wayOn = new WayOn(net, this.finder);
     this.listenToTasks();
     this.listenToMeadow();
     this.listenToBees();
@@ -232,7 +274,8 @@ export class Guide {
 
   // ---- every frame ----
 
-  update(dt: number, body: Body, inside: boolean, self: SelfState) {
+  /** yaw: where the player looks. */
+  update(dt: number, body: Body, inside: boolean, self: SelfState, yaw: number) {
     this.time += dt;
     this.finder.hasRoomForNectar = self.nectar + self.water < 0.97;
     this.finder.hasRoomForPollen = self.pollen < 0.97 && self.resin <= 0;
@@ -242,11 +285,23 @@ export class Guide {
     this.markMates();
     this.rememberFlower(body, self);
     this.followTarget();
-    const target = this.step?.target;
-    this.far = target ? Math.hypot(target[0] - body.x, target[1] - body.y, target[2] - body.z) : 0;
-
     this.planIn -= dt;
-    if (this.planIn > 0) return;
+    if (this.planIn <= 0) this.planAgain(body, inside, self);
+    this.wayOn.update(dt, body, self, !inside && !this.leadsElsewhere, yaw);
+    this.leadAroundCombs(body);
+    const target = this.step?.target;
+    this.far =
+      this.way?.length ?? (target ? Math.hypot(target[0] - body.x, target[1] - body.y, target[2] - body.z) : 0);
+  }
+
+  /** The task itself leads to a flower, home, through rings, or to something that cannot wait. */
+  private get leadsElsewhere(): boolean {
+    const { step, duty } = this;
+    if (step?.flower !== undefined || step?.messageKey === 'steps.goHome') return true;
+    return step?.tone === Tone.urgent || (duty?.k ?? '') in RINGS;
+  }
+
+  private planAgain(body: Body, inside: boolean, self: SelfState) {
     this.planIn = PLAN_INTERVAL_SECONDS;
     const isHornet = self.kind === Kind.hornet;
     if (isHornet) this.markHornetHomes(body, inside);
@@ -262,6 +317,27 @@ export class Guide {
     this.mergeWithGoal('food', 6);
     const needsExit = inside && !isHornet && !this.marks.has('goal') && body.mode === Mode.fly;
     this.setMark('exit', needsExit ? this.world.gate(-8) : null, t('status.exit'));
+  }
+
+  /** In the hive most targets are behind wax: then their marks show where the way turns. */
+  private leadAroundCombs(body: Body) {
+    const isInHive = this.world.inHive(body.x, body.y, body.z) > 0.5;
+    this.way = null;
+    if (!isInHive) this.lastWays.clear();
+    for (const [key, mark] of this.marks) {
+      if (!LEADING_MARKS.has(mark.kind)) continue;
+      const way = isInHive ? this.wayTo(key, mark, body) : null;
+      mark.detour = way ? detourOf(way, body) : undefined;
+      if (key === 'goal') this.way = way;
+    }
+  }
+
+  private wayTo(key: string, { x, y, z }: Mark, body: Body): CombWay {
+    const last = this.lastWays.get(key);
+    const isSamePlace = last && Math.hypot(x - last.to[0], y - last.to[1], z - last.to[2]) < SAME_PLACE;
+    const way = findCombWay(body, [x, y, z], this.world.hiveY, isSamePlace ? last.edge : null);
+    if (way.edge) this.lastWays.set(key, { edge: way.edge, to: [x, y, z] });
+    return way;
   }
 
   /** Marks expire, and follow their bees. */
@@ -297,7 +373,7 @@ export class Guide {
       const seen = latestSample(this.net.remotes.get(mate.id));
       const { x, y, z } = seen ?? mate;
       Object.assign(mark, { x, y: y + 1.6, z, label: mate.name, color: mate.color });
-      mark.icon = mate.state === MateState.down ? 'sos' : 'friend';
+      mark.icon = iconOf(mate);
       // one mark for each bee
       marks.delete(`sos${mate.id}`);
       if (marks.get('friend')?.id === mate.id) marks.delete('friend');

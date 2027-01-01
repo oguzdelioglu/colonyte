@@ -165,7 +165,7 @@ export function createOwnYear({ now, trophies }: Past, name: string): HTMLElemen
   const place = standing?.place ?? 0;
   return createElement(
     'section',
-    `own ${tierClass(place || BOARD_SIZE + 1)}`,
+    `own-rank ${tierClass(place || BOARD_SIZE + 1)}`,
     { 'aria-label': goal.title },
     honeyCell(place, honeyLevel(goal.share)),
     createElement(

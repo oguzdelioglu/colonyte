@@ -2,6 +2,7 @@
 // at once when the player says no. It works on the public site only, so local servers, tests and copies of the game are
 // never counted. Names of players never leave the game.
 import type { GoalKind } from '../../../shared/goals.ts';
+import type { Grounding } from '../../../shared/grounding.ts';
 import type { Device } from '../game/device.ts';
 import type { PadKind } from '../game/pad-kinds.ts';
 import { seat } from '../game/seat.ts';
@@ -23,6 +24,8 @@ interface Milestones {
   /** The player has begun another life after the life card. lives: how many have ended. */
   next_life: { side: Side; lives: number; seconds: number };
   first_flight: { side: Side };
+  /** The player has pressed the fly key and could not take off at once. seconds: until it could, or gave up. */
+  flight_refused: { reason: Grounding; seconds: number; took_off: boolean };
   /** The first press on a gamepad in this visit. pad: how its buttons are labelled. */
   gamepad_used: { pad: PadKind };
   /** For the first time in this visit two people play at one screen. */

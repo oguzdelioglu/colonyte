@@ -1,7 +1,7 @@
 // The body of the player: animation input, wounds, and effects of landing, healing and bleeding.
 
-import { Act, Mode } from '../../../shared/actions.ts';
-import { Kind, MOVE } from '../../../shared/constants.ts';
+import { Act, type Load, Mode } from '../../../shared/actions.ts';
+import { Button, Kind, MOVE } from '../../../shared/constants.ts';
 import type { Body } from '../../../shared/move.ts';
 import { Flag, type SelfState } from '../../../shared/protocol.ts';
 import { Surface } from '../../../shared/world.ts';
@@ -9,6 +9,7 @@ import type { AnimInput } from '../bee/animator.ts';
 import type { Actor } from '../bee/crew.ts';
 import { clamp, damp, type V3, wrapPi } from '../engine/math.ts';
 import type { GameClient } from './game.ts';
+import { flowOf, stockOf, worldColorOf } from './loads.ts';
 import { dartAt, isAttack } from './lunge.ts';
 import { FlowerSway, modelOf, pollenColorOf, relativeSize, setPose, setTimeToLanding, wear } from './pose.ts';
 
@@ -25,6 +26,13 @@ const UNKNOWN_MODE = -1;
 /** An attack that the server has not confirmed after this long is taken back. */
 const CONFIRMATION_SECONDS = 0.25;
 const DART_RANGE = 5;
+/** Drops fly off wings that are wetter than this, so often (s). */
+const DRIPPING = 0.12;
+const SHAKE_SECONDS = 0.09;
+/** Grains of what the bee gathers float around its head, so often (s), this far in front of its middle and this large. */
+const GRAIN_SECONDS = 0.14;
+const HEAD = 0.55;
+const GRAIN_SIZE = 0.5;
 /** Seconds between two attacks, as on the server. */
 const pauseAfter = (kind: number) => (kind === Kind.hornet ? 0.75 : 1.05);
 
@@ -45,9 +53,24 @@ export class OwnBody {
   private readonly last = { hp: 100, mode: UNKNOWN_MODE, swim: 0, nx: 0, ny: 1, nz: 0 };
   private healed = 0;
   private nextDropIn = 0;
+  private nextShakeIn = 0;
+  private nextGrainIn = 0;
 
   constructor(game: GameClient) {
     this.game = game;
+    game.net.listen('load', ({ k: load, e: end, more }) => {
+      if (!(end === 'empty' && more)) this.showEnd(load);
+    });
+  }
+
+  /** A work with a load has ended. */
+  private showEnd(load: Load) {
+    const { net, predictor, effects } = this.game;
+    if (!net.self || !predictor.ready) return;
+    const { x, y, z, nx, ny, nz, kind } = predictor.view;
+    const size = relativeSize(kind);
+    const color = worldColorOf(stockOf(load), net.self.pollenSp);
+    effects.puff(x + nx * 0.4 * size, y + ny * 0.4 * size, z + nz * 0.4 * size, color, size);
   }
 
   reset() {
@@ -111,6 +134,8 @@ export class OwnBody {
     this.showWounds(input, body.mode, self.hp, dt);
     this.showChanges(body, self.hp, inside);
     this.bleed(body, self.hp, dt);
+    if (this.act === Act.shiver && body.mode === Mode.walk && self.wet > DRIPPING) this.shakeWater(body, self.wet, dt);
+    this.showGathering(body, self, dt);
     this.remember(body, self.hp);
     crew.add(actor, impacts.animationTime(dt), game.time, body.mode === Mode.cling ? null : game.ground);
   }
@@ -197,6 +222,36 @@ export class OwnBody {
     if (this.nextDropIn >= 0) return;
     this.nextDropIn = 0.35 + hp * 0.03;
     this.game.effects.bleed(body.x, body.y, body.z, body.vx, body.vy, body.vz, relativeSize(body.kind));
+  }
+
+  /** A shivering bee throws the water off its wings. */
+  private shakeWater(body: Body, wet: number, dt: number) {
+    this.nextShakeIn -= dt;
+    if (this.nextShakeIn > 0) return;
+    this.nextShakeIn = SHAKE_SECONDS;
+    const { x, y, z, nx, ny, nz } = body;
+    this.game.effects.burst('shake', x, y, z, nx, ny, nz, 0.5 + wet, relativeSize(body.kind));
+  }
+
+  /** What the bee gathers or gives away floats around its head in its colour. */
+  private showGathering({ x, y, z, hx, hy, hz, kind }: Body, { hint, workProgress, pollenSp }: SelfState, dt: number) {
+    const { input, effects } = this.game;
+    const flow = input.buttons & Button.use && workProgress > 0 ? flowOf(hint) : undefined;
+    if (!flow) return;
+    this.nextGrainIn -= dt;
+    if (this.nextGrainIn > 0) return;
+    this.nextGrainIn = GRAIN_SECONDS;
+    const size = relativeSize(kind);
+    const stock = flow.stocks[Math.floor(Math.random() * flow.stocks.length)]!;
+    const reach = HEAD * size;
+    effects.grain(
+      x + hx * reach,
+      y + hy * reach,
+      z + hz * reach,
+      worldColorOf(stock, pollenSp),
+      GRAIN_SIZE * size,
+      false,
+    );
   }
 
   private remember(body: Body, hp: number) {

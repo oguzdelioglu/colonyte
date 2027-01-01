@@ -21,6 +21,7 @@ export const party: Messages['party'] = {
   decline: 'Hayır',
   inHive: 'kovanda',
   hurt: 'yaralı!',
+  cold: 'üşümüş',
   dead: 'yeni ömrünü bekliyor',
   absent: 'bağlı değil',
   yes: 'Evet',

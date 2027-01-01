@@ -2,9 +2,10 @@
 import { Cell, neighbors } from '../../shared/comb.ts';
 import { WORK } from '../../shared/rules.ts';
 import { send } from '../duty.ts';
+import type { Entity } from '../entity.ts';
 import { rememberHeirNurse } from '../game/birth.ts';
 import { payHaul } from './haul.ts';
-import { BASKET_LV, CROP_LV, MIN_NECTAR, MIN_POLLEN, RESIN_TRACE } from './hints.ts';
+import { BASKET_LV, CROP_LV, FED_ENERGY, isUnloading, MIN_NECTAR, MIN_POLLEN, RESIN_TRACE } from './hints.ts';
 import type { WorkStep } from './work-step.ts';
 
 const FULL_LEVEL = 15;
@@ -18,6 +19,8 @@ const LEVELS_HELD = 4;
 /** Jelly and energy that one portion of food gives. */
 const JELLY_PER_PORTION = 0.18;
 const ENERGY_PER_PORTION = 11;
+/** With this much royal jelly (0..1) a bee stops eating pollen. */
+const ENOUGH_JELLY = 0.98;
 /** Levels of honey that a bee takes out of a cell for others. */
 const DRAWN_LEVELS = 9;
 /** How much a full load of resin narrows the entrance of the hive (0..1). */
@@ -116,9 +119,25 @@ function unloadedLevels({ entity, dt }: WorkStep): number {
   return levels;
 }
 
+/** What the bee still carries, in levels of a cell. */
+const carriedLevels = ({ nectar, cropFactor, pollen, basketFactor }: Entity) =>
+  nectar * CROP_LV * cropFactor + pollen * BASKET_LV * basketFactor;
+
+/** One ring for both loads. before: what the bee has carried at the beginning of the step. */
+function goOnUnloading(step: WorkStep, load: 'nectar' | 'pollen', before: number, isCellDone: boolean) {
+  const { entity, game, target } = step;
+  const left = carriedLevels(entity);
+  step.showRest(left, before - left);
+  const isStored = !entity[load];
+  if (isStored) payHaul(game, entity);
+  if (isCellDone || isStored || game.colony.level(target) >= FULL_LEVEL) step.reselect();
+  if (isStored) step.endLoad(load, 'stored', isUnloading(entity.hint));
+}
+
 export function storeNectar(step: WorkStep) {
   const { game, entity, target } = step;
   const { colony } = game;
+  const before = carriedLevels(entity);
   const levels = unloadedLevels(step);
   if (levels >= 1) {
     const fullCrop = CROP_LV * entity.cropFactor;
@@ -133,15 +152,14 @@ export function storeNectar(step: WorkStep) {
       game.gain(entity, 'forager', (stored - returned) * 0.1);
       game.count(entity, 'nectar', stored - returned);
     }
-    if (!entity.nectar) payHaul(game, entity);
-    if (!stored || colony.level(target) >= FULL_LEVEL || !entity.nectar) step.reselect();
+    goOnUnloading(step, 'nectar', before, !stored);
   }
-  entity.workProgress = colony.level(target) / FULL_LEVEL;
 }
 
 export function storePollen(step: WorkStep) {
   const { game, entity, target } = step;
   const { colony } = game;
+  const before = carriedLevels(entity);
   const levels = unloadedLevels(step);
   if (levels >= 1) {
     const fullLoad = BASKET_LV * entity.basketFactor;
@@ -151,10 +169,8 @@ export function storePollen(step: WorkStep) {
     if (entity.pollen < MIN_POLLEN) entity.pollen = 0;
     game.gain(entity, 'forager', stored * 0.12);
     game.count(entity, 'pollen', stored);
-    if (!entity.pollen) payHaul(game, entity);
-    if (!stored || colony.level(target) >= FULL_LEVEL || !entity.pollen) step.reselect();
+    goOnUnloading(step, 'pollen', before, !stored);
   }
-  entity.workProgress = colony.level(target) / FULL_LEVEL;
 }
 
 /** Fills the crop from a cell, to pass the honey on to others. */
@@ -175,7 +191,9 @@ export function eatHoney(step: WorkStep) {
       entity.energy = Math.min(100, entity.energy + ENERGY_PER_PORTION);
       game.count(entity, 'eat', 1);
     }
-    if (entity.energy >= 97 || colony.level(target) <= 0) step.reselect();
+    const isFed = entity.energy >= FED_ENERGY;
+    if (isFed || colony.level(target) <= 0) step.reselect();
+    if (isFed) step.endLoad('energy', 'full');
   }
   entity.workProgress = entity.energy / 100;
 }
@@ -186,7 +204,9 @@ export function eatPollen(step: WorkStep) {
   const { colony } = step.game;
   if (step.completesPortion(dt * 1.6)) {
     if (colony.draw(target, 1)) entity.jelly = Math.min(1, entity.jelly + JELLY_PER_PORTION);
-    if (entity.jelly >= 0.98 || colony.level(target) <= 0) step.reselect();
+    const isFull = entity.jelly >= ENOUGH_JELLY;
+    if (isFull || colony.level(target) <= 0) step.reselect();
+    if (isFull) step.endLoad('jelly', 'full');
   }
   entity.workProgress = entity.jelly;
 }
@@ -272,10 +292,11 @@ export function coolHive(step: WorkStep) {
   colony.cooling = Math.min(4, colony.cooling + amount * 1.6);
   game.gain(entity, 'forager', amount * 6);
   game.count(entity, 'water', amount);
-  entity.workProgress = 1 - entity.water;
+  step.showRest(entity.water, amount);
   if (entity.water <= 0.01) {
     entity.water = 0;
     step.reselect();
+    step.endLoad('water', 'stored');
   }
 }
 
@@ -289,9 +310,10 @@ export function applyPropolis(step: WorkStep) {
   colony.gate += useful * GATE_PER_RESIN;
   game.gain(entity, 'guard', useful * 9);
   game.count(entity, 'resin', amount);
-  entity.workProgress = colony.gate;
+  step.showRest(entity.resin, amount);
   if (entity.resin <= RESIN_TRACE) {
     entity.resin = 0;
     step.reselect();
+    step.endLoad('resin', 'stored');
   }
 }

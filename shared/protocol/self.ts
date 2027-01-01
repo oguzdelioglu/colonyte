@@ -84,6 +84,7 @@ export const Flag = {
   /** A second dash is possible while the first one recharges. */
   twice: 16,
   alarm: 32,
+  stunned: 64,
   danceReady: 256,
   prey: 512,
   holding: 1024,

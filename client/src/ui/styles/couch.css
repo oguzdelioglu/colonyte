@@ -303,7 +303,8 @@ html:has(.join-note:not([hidden])) #menu {
   --sr: 10vw;
 }
 .tv :is(.mk, .th) > div {
-  zoom: 1;
+  --pin-zoom: 1;
+  zoom: var(--pin-zoom);
 }
 /* The letters of the pictures take half of their height. */
 .tv .cap > .pg {

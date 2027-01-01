@@ -18,12 +18,16 @@ type Point = [number, number, number];
 const LATER_RING_COLOR: Color = [1, 0.8, 0.5];
 const FREE_LANDING_COLOR: Color = [1, 0.93, 0.76];
 const GOLDEN: Color = [1, 0.86, 0.36];
+const NEXT_FLOWER_COLOR: Color = [1, 0.78, 0.3];
 /** Seconds between two sparkles of the golden dew, and how far they are visible. */
 const SPARKLE_SECONDS = 0.45;
 const SPARKLE_RANGE = 160;
 /** The beam of light and flowers of the task are visible from / up to this distance. */
 const BEAM_RANGE = 22;
 const FLOWER_RANGE = 120;
+
+/** So many arrows lead around a comb: the turn has to be seen from the middle of its side. */
+const ARROWS_AROUND_COMB = 20;
 
 const HALO_RADIUS: Partial<Record<ThreatKind, number>> = { web: 4, frog: 9, bird: 12, lizard: 7, mantis: 7, mouse: 7 };
 const AIM_RADIUS: Partial<Record<ThreatKind, number>> = {
@@ -61,6 +65,7 @@ export class Signs {
     const isCaught = self.mode === Mode.held || self.mode === Mode.cling;
     const { step } = guide;
     if (guide.gold >= 0 && isOutside) this.drawGold(guide.gold, player);
+    if (guide.wayOn.flower >= 0 && isOutside) this.drawNextFlower(guide.wayOn.flower, player);
     if (step?.target && !isCaught) this.drawStep(step, step.target, player, isOutside);
     if (assist.spot && player.mode === Mode.fly && !isCaught) this.drawLandingAim(assist.spot, step, player);
     for (const threat of threats.list) this.drawThreatHalo(threat);
@@ -83,7 +88,7 @@ export class Signs {
       const nearness = 0.2 + 0.8 * smooth(20, 60, far); // from near, the animal itself has to be seen
       effects.halo(x, y, z, radius, color, (0.5 + 0.5 * this.blink) * smooth(140, 60, far) * nearness);
     }
-    if (step.flower !== undefined && far < FLOWER_RANGE) this.drawFlowerAim(step.flower);
+    if (step.flower !== undefined && far < FLOWER_RANGE) this.drawFlowerAim(step.flower, far, GOLD);
 
     const from = new V3(player.x + player.nx * 0.5, player.y + player.ny * 0.5, player.z + player.nz * 0.5);
     const to = new V3(x, y, z);
@@ -91,9 +96,12 @@ export class Signs {
     if (!opacity) return;
     if (isOutside) {
       const aboveGround = (px: number, py: number, pz: number) => Math.max(py, world.height(px, pz) + 2.4);
-      effects.trail(from, to, clamp(far * 0.05, 3.2, 7), color, 0.85 * opacity, aboveGround);
+      effects.trail([from, to], clamp(far * 0.05, 3.2, 7), color, 0.85 * opacity, aboveGround);
     } else {
-      effects.trail(from, to, player.mode === Mode.fly ? 2.4 : 1.15, color, 0.8 * opacity, (_x, py) => py);
+      const turns = (guide.way?.corners ?? []).map(([cx, cy, cz]) => new V3(cx, cy, cz));
+      const spacing = player.mode === Mode.fly ? 2.4 : 1.15;
+      const mostArrows = turns.length ? ARROWS_AROUND_COMB : undefined;
+      effects.trail([from, ...turns, to], spacing, color, 0.8 * opacity, (_x, py) => py, mostArrows);
     }
   }
 
@@ -151,13 +159,25 @@ export class Signs {
     effects.burst('done', x + nx, y + ny, z + nz, nx, ny, nz, 0.35, 0.8);
   }
 
-  private drawFlowerAim(id: number) {
-    const { effects, guide, world } = this.game;
+  private drawFlowerAim(id: number, far: number, color: Color, strength = 1) {
+    const { effects, world } = this.game;
     const flower = world.flowers[id];
     if (!flower) return;
     const { x, y, z, nx, ny, nz } = flower;
-    const opacity = (0.55 + 0.6 * this.blink) * smooth(FLOWER_RANGE, 80, guide.far);
-    effects.aim(x, y, z, nx, ny, nz, Math.max(1.6, flower.radius * 1.15), GOLD, opacity);
+    const opacity = (0.55 + 0.6 * this.blink) * smooth(FLOWER_RANGE, 80, far) * strength;
+    effects.aim(x, y, z, nx, ny, nz, Math.max(1.6, flower.radius * 1.15), color, opacity);
+  }
+
+  /** The flower after the one that has run dry lights up for a moment, when the task does not lead to one. */
+  private drawNextFlower(id: number, player: Body) {
+    const { effects, guide, world } = this.game;
+    const { x, y, z, nx, ny, nz, radius } = world.flowers[id]!;
+    const far = Math.hypot(x - player.x, y - player.y, z - player.z);
+    const { strength } = guide.wayOn;
+    const beam = smooth(BEAM_RANGE, BEAM_RANGE * 2, far) * (0.5 + 0.3 * this.blink) * strength;
+    effects.beam(x, y, z, 30 + far * 0.3, clamp(far * 0.025, 1.2, 12), NEXT_FLOWER_COLOR, beam);
+    effects.halo(x + nx, y + ny, z + nz, Math.max(1.6, radius), NEXT_FLOWER_COLOR, (0.4 + 0.3 * this.blink) * strength);
+    this.drawFlowerAim(id, far, NEXT_FLOWER_COLOR, strength);
   }
 
   // ---- landing and enemies ----

@@ -97,6 +97,10 @@ If you changed something that players see or feel, also run the matching browser
 | `npm run e2e:settings` | every settings tab, live effect and key rebinding |
 | `npm run e2e:solid` | collisions match the visible surfaces |
 | `npm run e2e:audio` | sound (measured, not audible) |
+| `npm run e2e:ears` | two players at one screen: each hears the own bee in one ear (measured, not audible) |
+| `npm run e2e:flight` | why a bee cannot take off, and that one press is enough in every case |
+| `npm run e2e:comb` | the way to a task on another side of the combs, in words, marks and on the small map |
+| `npm run e2e:gathering` | how gathering and unloading show that they are finished, and how a cold friend is warmed |
 | `npm run golden` | the original bee still looks the same |
 | `npm run load` | server load with 200 simulated players |
 

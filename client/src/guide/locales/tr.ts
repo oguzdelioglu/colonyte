@@ -43,6 +43,7 @@ export const tr: GuideMessages = {
     couch: 'Tek ekranda iki kişi',
     survive: 'Hayatta kalmak',
     life: 'Ömür ve meslekler',
+    way: 'Kovanda yön bulmak',
     cells: 'Petek gözleri',
     queen: 'Kraliçe, kuluçka ve bal',
     year: 'Koloninin yılı',
@@ -69,7 +70,7 @@ export const tr: GuideMessages = {
   start: {
     intro:
       'Üyelik yok. Ad yazıp doğarsın ve bir petek gözünün içinde uyanırsın. Oyun ilk işleri sırayla öğretir. Birini kendiliğinden yaparsan ders sonrakine geçer.',
-    work: 'İşler {use} ile yapılır ve her iş yeni bir basış ister. Tuşu basılı tut, halka parlak bölüme girince bırak: iş hemen biter, daha çok ustalık ve biraz enerji kazanırsın. Bırakmazsan iş yavaş biter ve az kazandırır, erken bırakırsan boşa gider. Çiçeğe ya da göze kendin gidersin; son adımda {use} arını kondurur.',
+    work: 'İşler {use} ile yapılır ve her iş yeni bir basış ister. Tuşu basılı tut, halka parlak bölüme girince bırak: iş hemen biter, daha çok ustalık ve biraz enerji kazanırsın. Bırakmazsan iş yavaş biter ve az kazandırır, erken bırakırsan boşa gider. Çiçekte olduğu gibi halkada parlak bölüm yoksa dolana kadar bırakma. Çiçeğe ya da göze kendin gidersin; son adımda {use} arını kondurur.',
     protectionTitle: 'Yeni oyuncu koruması',
     protection:
       'Oyunda geçirdiğin ilk {hours} saatte eşek arıları ve yağmacı arılar sana dokunmaz, onları kim yönetirse yönetsin. Derslerin bitmediyse koruma biraz daha sürer. Birini sokarsan {minutes} boyunca sana karşılık verebilir. Çayırın hayvanları seni baştan avlar, ama önce {share} güçle vururlar; {hours} saat içinde tam güçlerine çıkarlar.',
@@ -99,14 +100,15 @@ export const tr: GuideMessages = {
     compassNote: 'Görevin ve kovanın yönü. Yolu gösteren oklar da ara sıra belirir, {vision} açıkken hep görünür.',
     colony: 'Koloni',
     colonyNote: 'Mevsim, saat, nüfus, bal, çevredeki eşek arıları ve Bal Ligi’ndeki yerin.',
-    mapNote: 'Çevrenin kuş bakışı görünümü. {map} bütün bölgeleriyle çayırın haritasını açar.',
+    mapNote: 'Çevrenin, kovanda da üç peteğin kuş bakışı görünümü. {map} bütün bölgeleriyle çayırın haritasını açar.',
     gauges: 'Beden göstergeleri',
     gaugesNote:
       'Enerji, can, ısı; üstte kursak ve polen sepeti. Damla, sıradaki arı sütüne kaç görev kaldığını sayar. Yeteneklerinin arkasındaki hücre, yenisine giderken dolar.',
     dash: 'Atılma',
     dashNote: 'Hücre dolunca yeniden atılabilirsin.',
     marker: 'Hedef işareti',
-    markerNote: 'Yapılacak yeri gösterir. Çiçek ya da hücre de yanıp söner.',
+    markerNote:
+      'Yapılacak yeri gösterir. Çiçek ya da hücre de yanıp söner. İçi boş işaret, yolun peteği dolaştığı yerde durur.',
     prompt: 'Yapabileceğin iş',
     promptNote: 'Yakınındaki şeyle ne yapacağın ve hangi tuşa basacağın.',
     alt: 'Oyun ekranı',
@@ -119,6 +121,8 @@ export const tr: GuideMessages = {
     devicesTitle: 'Kim neyle oynuyor',
     devices:
       'Biriniz klavye ve fareyi, öteki oyun kolunu alır ya da ikiniz de oyun koluyla oynarsınız. Boştaki bir kolun tuşuna basınca kol, oyuncu bekleyen yarıya geçer. Ayarlar → İki kişi bölümünde cihazlar el, yarılar yer değiştirir. Bir kolun bağlantısı koparsa yalnız onun yarısı molaya geçer. Biriniz çıkınca öteki yarı bütün ekrana yayılır ve oyun sürer.',
+    earsTitle: 'Herkese bir kulak',
+    ears: 'Bir çift kulaklığı paylaşın: sol kulak yalnız sol yarıyı, sağ kulak yalnız sağ yarıyı duyar. İki hoparlörde de böyledir. Ayarlar → İki kişi bölümünde kulakları tek tek dinleyebilir, yerlerini değiştirebilir ya da ikisinde de her şeyi duyabilirsiniz.',
     peopleTitle: 'Bir tarayıcıda birkaç kişi',
     people:
       'Bir tarayıcıyı en çok {n} kişi paylaşabilir. Herkesin kendi hayatı, adı ve ayarları olur. Başlangıç ekranının üstündeki ad, burada oynayanların listesini açar. Misafir, pencere kapanınca unutulur.',
@@ -138,13 +142,14 @@ export const tr: GuideMessages = {
     cold: 'Üşüme',
     coldWhy: 'Göğüs {takeoff} °C altındaysa kalkamazsın, {sustain} °C altında havada kalamazsın.',
     coldDo:
-      '{warm} basılı tutup titre. Kuru bir arı kışın bile uçarken üşümez, ama daha çok enerji harcar. Yağmur ve dışarıda beklemek üşütür.',
+      'Bir kez {up} yeter: ısınana kadar titrer, sonra kalkarsın. {warm} uçmadan ısıtır. Çiçekte çalışmak, güneş ve uçmak kuru bir arıyı sıcak tutar. Gece, kış ve yağmur üşütür.',
     hot: 'Aşırı ısınma',
     hotWhy: 'Sıcak günde uzun süre hızlı uçmak.',
     hotDo: 'Konup dinlen ya da su al. Kursağındaki su seni soğutur.',
     wet: 'Islanma',
     wetWhy: 'Yağmur ve göl. Çok ıslanan arı uçamaz.',
-    wetDo: 'Ağaç altına ya da kovana sığın.',
+    wetDo:
+      'Bir kez {up} yeter: kanatlarındaki suyu silkelersin. Yağmurda çabuk ıslanırsın, ağaç altına ya da kovana sığın.',
     healthWhy: 'Saldırı, zehir, soğuk ve aşırı ısı.',
     healthDo: 'Kovanda hızla iyileşirsin. Başka bir arının seni temizlemesi ya da beslemesi de can verir.',
     wings: 'Kanat yıpranması',
@@ -152,11 +157,30 @@ export const tr: GuideMessages = {
     wingsDo: 'Gerekmedikçe hızlanma. Yaşlı arı daha yavaş uçar.',
     hungerNote:
       'Açlık tek başına oyuncuyu öldürmez. Canın 15’in altına açlıktan inmez, konup dinlenerek her zaman toparlanabilirsin.',
+    takeoffTitle: 'Arın kalkmıyorsa',
+    takeoff:
+      'Bir kez {up} yeter. Arın ya kalkar ya da oyun onu yerde tutan şeyi hemen yazar. Üşüyen, ıslanan ya da sersemleyen arı hazır olunca kendiliğinden kalkar, yeniden basman gerekmez. Havadayken aynı sözler seni inmek zorunda kalmadan önce uyarır.',
+    message: 'Ekranda yazan',
+    outcome: 'Sonra ne olur',
+    coldThen: 'Arın yeterince ısınana kadar titrer. Birkaç saniye sürer.',
+    wetThen: 'Kanatlarındaki suyu silkeler, bu da birkaç saniye sürer.',
+    stunnedThen: 'Sert bir darbeden sonra kendine gelir.',
+    tiredThen: 'Enerjisi bitmiştir. {use} basılı tut: üstünde durduğu çiçekten içer ya da dinlenir.',
+    clungThen: 'Yalnız eşek arısında: gövdene tutunan arılar seni yerde tutar. {dash} ile silkelen.',
   },
   hive: {
     days: '{from}–{to}. gün',
     life: 'Bir arı günü {day}, bütün ömür {n} arı günü, yani {total} etkin oyundur. Çıkınca arın hücresinde uyur ve yaşlanmaz.',
     age: 'Yaş işleri kilitlemez, verimi belirler. Yaşına uygun işi tam hızda, diğerlerini dörtte üç hızda yaparsın. İlk dakikandan itibaren uçabilirsin.',
+  },
+  way: {
+    intro:
+      'Kovanda yan yana üç petek asılıdır ve arılar her birinin iki yüzünde de çalışır. Peteğinin arka yüzü yalnız bir mum kalınlığı uzaktadır, ama oraya varmak için kenardan dolaşman gerekir.',
+    alt: 'Petekte bir arı. Peteğin kenarında, üstünde “Arka yüzde” yazan içi boş bir işaret duruyor',
+    caption:
+      'Hedef bu peteğin arka yüzünde. Kenardaki işaret nereden dolaşacağını, küçük harita da o yüzü altın rengiyle gösteriyor.',
+    mark: 'Altın işarete dümdüz gidebilirsin, arada petek yoktur. İçi boş ve kenarı kesik işaret, yolun dolaştığı kenarda durur. Hedef kendi peteğinin arkasındaysa üstünde “{behind}” yazar. Başka bir petekteyse “{left}”, “{middle}” ya da “{right}” yazar; adlar, kovana girerken gördüğün sıraya göredir.',
+    map: 'Küçük harita kovanda üç peteği yukarıdan gösterir, giriş alttadır. Hedefin bulunduğu yüz altın rengi parlar; kendini, arkadaşlarını ve kraliçeyi de görürsün. Görev kartı aynı yeri yazıyla söyler.',
   },
   cells: {
     alt: 'Kuluçka gözleri: yumurtalar, kıvrık larvalar ve kapalı gözler',
@@ -295,6 +319,14 @@ export const tr: GuideMessages = {
     gold: 'Ara sıra yakınındaki bir çiçekte altın çiy parlar, onu yalnız sen görürsün. En geç {n} farklı çiçekte bir çıkar ve ona ulaşmak için {seconds} saniyen olur. {xp} ustalık, {energy} enerji ve {hp} can verir.',
     haul: 'Bir uçuşta {from} farklı çiçekten sonra prim başlar ve {full} çiçeğe kadar her yeni çiçekte daha hızlı büyür. Yükünü kovana bırakınca ödenir. Yolda yere düşersen primi ve yükünün yarısını kaybedersin. Baştaki derslerde bu kural geçmez.',
   },
+  gathering: {
+    title: 'Toplamak ve boşaltmak',
+    flower:
+      'Bir çiçeğe kon ve {use} basılı tut. Tuşun çevresindeki halka dolar, aldığın her yudum göstergesine uçar. Halka dolup onay işareti çıkınca çiçekte sana göre bir şey kalmamıştır: “{empty}”. Gitmeye değer sıradaki çiçek kısa süre parlar.',
+    full: 'Yerin kalmayınca “{nectar}” ya da “{pollen}” yazar ve kovanın işareti dönüş yolunu gösterir.',
+    store:
+      'Petekte tek basış nektarı da poleni de boşaltır, biraz ötedeki boş gözlere de. Su, reçine, çam balı, yemek ve dinlenmek de aynı şekilde biter.',
+  },
   seasons: {
     length:
       'Bir gün {day}, bir yıl {n} saat sürer ve herkes için aynıdır. Kış Türkiye saatiyle 01, 05, 09, 13, 17 ve 21’de başlar.',
@@ -347,10 +379,13 @@ export const tr: GuideMessages = {
     alt: 'Altın bir halkanın önünde yan yana iki arı',
     caption:
       'Bayrak yarışı: altın halkadan sen, kendi rengindeki halkalardan öteki oyuncu geçer. Adın altındaki beş küçük hücre bağın gücünü gösterir.',
-    grow: 'Aranızda en çok {metres} metre varken geçen her dakika 1, ortak görev {task}, kurtarma {rescue} puan getirir. Birinizin hiçbir şey yapmadığı dakika sayılmaz.',
+    grow: 'Aranızda en çok {metres} metre varken geçen her dakika 1, ortak görev {task}, kurtarma {rescue}, ötekini ısıtmak {warmth} puan getirir. Birinizin hiçbir şey yapmadığı dakika sayılmaz.',
     step: 'Basamak',
     points: 'Puan',
     gift: 'Ne kazandırır',
+    warmingTitle: 'Arkadaşını ısıtmak',
+    warming:
+      'Partinden biri uçamayacak kadar üşüyünce parti listesinde “{cold}” yazar. Yanına konup {use} basılı tut: ikiniz de titrersiniz, birkaç saniye sonra arkadaşın yeniden uçabilir. Ondan sonraki {seconds} saniye boyunca ikiniz de çok daha yavaş soğursunuz; birbirine sokulan arkadaşlar da öyle. Eşek arıları da bunu yapabilir.',
     tasksTitle: 'Ortak görevler',
     tasks:
       'Yan yana geçen {time} sonunda oyun, birlikte bir iş yapmak isteyip istemediğinizi sorar. Sen de isteyebilirsin: “Parti ve arkadaşlar” içinde beş hücreye basınca bağ penceresi açılır. İkiniz de kabul edince aynı görevin birer bölümünü alırsınız, kendi görevleriniz o sırada bekler. Sonunda ödülün tamamı ikinize de verilir.',
@@ -583,6 +618,13 @@ export const tr: GuideMessages = {
   news: {
     intro: 'Oyundaki son değişiklikler, en yenisi üstte.',
     january: 'Ocak 2027',
+    takeoff:
+      'Uçma tuşuna bir kez basmak yetiyor: arın hazır olunca kendiliğinden kalkıyor, onu yerde tutan şeyi de oyun yazıyor. Soğuk artık uçuşu yalnız birkaç saniye geciktiriyor.',
+    way: 'Kovanda işaret, görev kartı ve küçük harita, hedefin hangi peteğin hangi yüzünde olduğunu gösteriyor.',
+    gathering:
+      'Toplarken ne kadar kaldığını görüyorsun. Çiçek boşalınca, yükün dolunca ve hepsi peteğe girince oyun söylüyor.',
+    warming: 'Partideki arkadaşlar birbirini ısıtabiliyor.',
+    ears: 'Aynı ekranda oynayan iki kişi kendi yarısını duyuyor: herkese bir kulak.',
     privacy: 'Sade bir dille yazılmış gizlilik politikası ve kullanım şartları.',
     erase: 'Hesabını ona bağlı her şeyle birlikte silebilirsin: ayarlardan ya da kendi sayfasından.',
     rules:
@@ -640,7 +682,7 @@ export const tr: GuideMessages = {
     camera: 'Uzaklık, görüş açısı, yükseklik, omuz kayması, takip yumuşaklığı, bakış hızları, sarsıntı ve yana yatma.',
     graphics: 'Kalite, çözünürlük, gölge, çimen, tüy, alan derinliği, kare hızı sınırı ve ölçer.',
     controls: 'Tuş atama, oyun kolu, konma ve saldırı yardımı, hızlanma kilidi, düğme boyu, solak düzen.',
-    players: 'İkinci oyuncu, kimin neyle oynadığı, yarıların yeri ve televizyon.',
+    players: 'İkinci oyuncu, kimin neyle oynadığı, yarıların yeri, kimin neyi duyduğu ve televizyon.',
     sound: 'Efekt, vızıltı, doğa ve arayüz sesleri ayrı ayrı.',
     interface:
       'Gösterge boyu, hedefe götüren oklar, adlar, sohbet, hasar sayıları, pusula, ipuçları, renk körlüğü renkleri, az hareket.',
@@ -649,6 +691,9 @@ export const tr: GuideMessages = {
     account: 'Ücretli mi, üyelik gerekir mi?',
     accountAnswer:
       'Hayır. Üyelik de parola da yok: arın, oynadığın tarayıcıya bağlıdır. Başka cihazda da oynamak için mola menüsünden “Başka cihaz”ı seç, oradaki resmi okut ya da kodu yaz. Arın hep en son açtığın cihazdadır. Aynı pencere sana bir yere yazacağın bir kod da verir. Bütün cihazlarını kaybetsen bile hesabını o kodla geri alırsın.',
+    takeoff: 'Arım neden kalkmıyor?',
+    takeoffAnswer:
+      'Bir kez {up} bas ve ekranda yazanı oku. Çoğunlukla kanatların soğuk ya da ıslaktır ve arın birkaç saniye sonra kendiliğinden kalkar. Enerjisi bittiyse önce bir şey içmesi ya da dinlenmesi gerekir.',
     connection: 'Bağlantım koparsa ne olur?',
     connectionAnswer:
       'Dışarıdaysan arın kendi başına eve uçar ve yolda ona hiçbir şey zarar veremez. Bir dakika içinde dönersen olduğu yerden sürdürürsün, daha geç dönersen evde uyuyordur. Kopmadan önce yaralandıysa ya da yakalandıysa o durum sürer, yardımcılar yine gelir. Sen yokken ölürse kartını bir sonraki girişinde görür, yavrusuna ne kalacağını yine sen seçersin.',
@@ -680,7 +725,7 @@ export const tr: GuideMessages = {
     slowAnswer: 'Ayarlar → Görüntü bölümünde kaliteyi düşür. Çimen ve tüy ayarı en çok kazandırandır.',
     lost: 'Görevin yerini bulamıyorum.',
     lostAnswer:
-      'Pusuladaki simgeyi izle. Uzaktaysa ışık sütunu, yakındaysa yanıp sönen çiçek ya da göz görürsün. Bir türlü olmuyorsa başka görev iste.',
+      'Pusuladaki simgeyi izle. Uzaktaysa ışık sütunu, yakındaysa yanıp sönen çiçek ya da göz görürsün. Kovanda işaret, hangi peteğin hangi yüzünde olduğunu da yazar. Bir türlü olmuyorsa başka görev iste.',
     privacy: 'Oyunu işletenler neleri görür?',
     privacyAnswer:
       'Adını, arını ve başardığı her şeyi, arkadaşlarını, partini ve aileni, sohbette yazdıklarını; her girişin için de zamanını, internet adresini (IP), ülkeni ve cihazının türünü. E-posta adresi, parola ve reklam yok. Her birinin neye yaradığı ve ne zaman silindiği gizlilik politikasında yazıyor.',

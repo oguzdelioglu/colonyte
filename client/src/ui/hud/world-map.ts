@@ -1,5 +1,6 @@
 // The map: a small one in the corner that shows the surroundings, and a large one with the whole meadow. Both show the
-// player, the goal of the task, the nests, the marks of other bees, and whoever is after the player.
+// player, the goal of the task, the nests, the marks of other bees, and whoever is after the player. In the hive the small
+// one shows the combs, see comb-map.ts.
 import { WORLD_HALF } from '../../../../shared/constants.ts';
 import type { SelfState } from '../../../../shared/protocol.ts';
 import { AREAS, GROUNDS } from '../../../../shared/wild.ts';
@@ -10,6 +11,7 @@ import { distance, t, zoneName } from '../../i18n/index.ts';
 import { createElement, type IconName, keycap, letterSize, rich, setMarkup, setText, setVisible } from '../dom.ts';
 import { FOE_LOOKS } from '../foes.ts';
 import { settings } from '../store.ts';
+import { drawCombMap } from './comb-map.ts';
 import type { HudContext } from './context.ts';
 import { drawPin, drawPlayer, MAP_SCALE, MAP_SIZE, mapPicture, toMap } from './map-picture.ts';
 import { DUTY_ICON, isPlaced, markColor, markIcon } from './symbols.ts';
@@ -53,7 +55,7 @@ export class WorldMap {
   small!: HTMLElement;
   large!: HTMLElement;
   isOpen = false;
-  /** The tour of the screen shows the small map also inside the hive. */
+  /** The tour of the screen shows the small map also in the nest. */
   isOnTour = false;
   private readonly context: HudContext;
   private smallCanvas!: HTMLCanvasElement;
@@ -108,12 +110,21 @@ export class WorldMap {
     this.context.root.classList.toggle('map-open', open);
   }
 
-  /** The small map would only show the hive while the player is in it. */
+  /** The nest of the hornets has no map: it is a single room. */
   update(self: SelfState, isInside: boolean) {
-    const showSmall = settings.minimap && (!isInside || this.isOnTour) && !this.isOpen;
+    const isInHive = isInside && this.context.game.world.inHive(self.x, self.y, self.z) > 0;
+    const hasMap = !isInside || isInHive || this.isOnTour;
+    const showSmall = settings.minimap && hasMap && !this.isOpen;
     setVisible(this.small, showSmall);
-    if (showSmall) this.drawSmall(self);
+    if (showSmall && isInHive) this.drawHive();
+    else if (showSmall) this.drawSmall(self);
     if (this.isOpen) this.drawLarge(self);
+  }
+
+  private drawHive() {
+    const size = this.smallCanvas.clientWidth;
+    const painter = prepare(this.smallCanvas, size);
+    if (painter) drawCombMap(painter, size, this.context);
   }
 
   private drawSmall(self: SelfState) {

@@ -150,7 +150,20 @@ export const LIFE_DAYS = 42;
 export const CROP = 8;
 export const BASKET = 5;
 /** Lowest temperature of the thorax (°C) for taking off and for staying in the air. */
-export const HEAT = { takeoff: 30, sustain: 25.5 } as const;
+export const HEAT = { takeoff: 28, sustain: 24 } as const;
+/**
+ * Wetness of the wings, 0..1. As wet as `grounds` they do not carry a bee, and for a start in the rain they have to be
+ * drier. The pond makes them only so wet that whoever gets out can fly. Then what they lose per second: out of the rain,
+ * in the hive, and in addition while the bee shakes them.
+ */
+export const WET = {
+  grounds: 0.8,
+  takeoffInRain: 0.6,
+  inWater: 0.7,
+  dries: 0.024,
+  driesInside: 0.06,
+  shaken: 0.08,
+} as const;
 /**
  * Heat ball around a hornet. It settles at base + per × bees: 7 bees stay at 43.85 °C, 8 bees pass the lethal 44 °C.
  * tau: time constant (s); ground: bees that force the hornet to the ground; max: bees that find a place.

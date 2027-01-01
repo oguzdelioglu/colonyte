@@ -1,6 +1,6 @@
 // The pause menu: who the player is, how the bee is doing right now, and the ways to everything else. The game goes on
 // meanwhile, the bee waits where it is.
-import { jobForAge, Kind } from '../../../../shared/constants.ts';
+import { HEAT, jobForAge, Kind } from '../../../../shared/constants.ts';
 import { freePoints, sideOf } from '../../../../shared/lineage.ts';
 import { Flag, type SelfState } from '../../../../shared/protocol.ts';
 import { BOARD_SIZE } from '../../../../shared/ranking.ts';
@@ -30,7 +30,7 @@ const REFRESH_MS = 250;
 const LOW = 0.3;
 /** Body temperature in °C that is shown as empty and as full, and the range in which a bee feels well. */
 const HEAT_SCALE = [14, 46] as const;
-const HEAT_COMFORT = [30, 42] as const;
+const HEAT_COMFORT = [HEAT.takeoff, 42] as const;
 
 /** In full screen Escape belongs to the game, where the browser allows it: it closes the chat instead of the picture. */
 interface KeyboardLock {

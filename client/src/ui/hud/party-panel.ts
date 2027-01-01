@@ -36,6 +36,7 @@ export function mateNote(mate: Mate, range: number, kind: number): string {
   if (!mate.id) return t('party.absent');
   if (mate.state === MateState.dead) return t('party.dead');
   if (mate.state === MateState.down) return t('party.hurt');
+  if (mate.isCold) return t('party.cold');
   if (mate.state === MateState.inside && kind === Kind.bee) return t('party.inHive');
   return mate.isPlaced ? distance(range) : '';
 }
@@ -133,6 +134,7 @@ export class PartyPanel {
     row.root.style.setProperty('--v', isHere ? (mate.hp / 100).toFixed(2) : '0');
     row.root.classList.toggle('off', !isHere);
     row.root.classList.toggle('hurt', isHere && mate.state === MateState.down);
+    row.root.classList.toggle('chill', isHere && mate.isCold);
     // the bond works while the two are beside each other
     row.root.classList.toggle('near', isHere && mate.isPlaced && range < TOGETHER);
     setText(row.note, mateNote(mate, range, self.kind));

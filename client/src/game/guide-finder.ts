@@ -109,6 +109,17 @@ export class Finder {
       .map(({ id }) => id);
   }
 
+  /** Where a flower stands. */
+  place(id: number): { x: number; z: number } {
+    return this.world.flowers[id]!;
+  }
+
+  /** What a flower has left, in levels from 0 to 15. */
+  levelsOf(id: number): { nectar: number; pollen: number } {
+    const { species } = this.world.flowers[id]!;
+    return { nectar: this.flowerLevel(id, species, 'nectar'), pollen: this.flowerLevel(id, species, 'pollen') };
+  }
+
   private flowerLevel(id: number, species: number, food: Food): number {
     const { flowers } = this.net;
     const packed = flowers ? flowers[id]! : 255;

@@ -23,6 +23,7 @@ import { ChaseCam } from './camera.ts';
 import { Chat } from './chat.ts';
 import { contactShadows } from './contact-shadows.ts';
 import { Family } from './family.ts';
+import { FlightCheck } from './flight-check.ts';
 import { Friends, type Question } from './friends.ts';
 import { FullFlowers } from './full-flowers.ts';
 import { Ghost } from './ghost.ts';
@@ -47,6 +48,7 @@ import { Swarm } from './swarm.ts';
 import { Threats } from './threat.ts';
 import { Together } from './together.ts';
 import { Trails } from './trails.ts';
+import { Warmth } from './warmth.ts';
 import { WayArrows } from './way-arrows.ts';
 import { turnToEntrance } from './way-out.ts';
 import { Wrestle } from './wrestle.ts';
@@ -88,7 +90,7 @@ const AMBIENT_WALKERS: Record<string, number> = { high: 60, mid: 40 };
 const FEW_AMBIENT_WALKERS = 18;
 const AMBIENT_RANGE = 60;
 /** Body temperatures between which ice covers more and more of the picture (°C), and how much a night of frost shows. */
-const CHILLED = [27, 13] as const;
+const CHILLED = [24, 11] as const;
 const FROST_NIGHT = 0.3;
 /** Below this speed the view does not turn into the direction of flight. */
 const MIN_FOLLOW_SPEED = 14;
@@ -116,6 +118,8 @@ export class GameClient {
   readonly chat: Chat;
   readonly storm: Storm;
   readonly surge: Surge;
+  /** Whether the player can fly, and the press of the fly key that waits until then. */
+  readonly flight = new FlightCheck();
   guide: Guide;
   threats: Threats;
   assist: Assist;
@@ -133,6 +137,7 @@ export class GameClient {
   readonly wayArrows = new WayArrows();
   private readonly glades = new Glades();
   private readonly trails = new Trails(this);
+  private readonly warmth: Warmth;
   private readonly fullFlowers = new FullFlowers(this);
   private readonly ambient: Ambient;
   /** The members of the family who are not here. */
@@ -214,6 +219,7 @@ export class GameClient {
     const walkers = AMBIENT_WALKERS[q.name] ?? FEW_AMBIENT_WALKERS;
     this.ambient = new Ambient(crew, world, walkers, Math.round(walkers / 4));
     this.swarm = new Swarm(this);
+    this.warmth = new Warmth(this);
     this.listenToState();
     this.listenToHazards();
     this.listenToFights();
@@ -423,6 +429,7 @@ export class GameClient {
     this.effects.tick(dt, scene.wind, (x, z) => world.height(x, z));
     others.update(dt);
     this.trails.update(dt);
+    if (isShown) this.warmth.update(dt, player);
     if (isRiding) {
       this.ride.settle(player, self, others.carrier);
       this.own.add(self, player, this.motion, inside, dt);
@@ -495,11 +502,14 @@ export class GameClient {
     if (!this.joined) return;
     const { predictor, input, assist, net } = this;
     if (predictor.ready) assist.update(dt, predictor.body);
+    this.flight.update(dt, predictor.ready ? net.self : null, predictor.body, input.buttons, this.scene.weather.rain);
+    if (!input.enabled) this.flight.cancel();
     const readInput = () => {
       const { body } = predictor;
       const up = (input.buttons & Button.up ? 1 : 0) - (input.buttons & Button.down ? 1 : 0);
       wishFrom(body, input.forward, input.right, up, input.yaw, input.pitch, wish);
-      const btn = assist.steer(wish, input.buttons, body, dt);
+      const held = this.flight.isWaiting ? input.buttons | Button.up : input.buttons;
+      const btn = assist.steer(wish, held, body, dt);
       if (net.self) this.own.watchAttack((btn & Button.attack) !== 0, net.self, body);
       return { wx: wish[0]!, wy: wish[1]!, wz: wish[2]!, yaw: input.yaw, pitch: input.pitch, btn };
     };
@@ -549,11 +559,14 @@ export class GameClient {
     this.friends.update(dt);
     this.together.update(dt);
     this.family.update(dt);
-    guide.update(dt, player, inside > 0.5, self);
-    const stage = guide.step?.target ? `${guide.duty?.k}|${guide.step.messageKey}` : '';
+    guide.update(dt, player, inside > 0.5, self, this.input.yaw);
+    // in the hive the last stretch, with the target in sight, is a stage of its own
+    const isBehindWax = !!guide.way?.corners.length;
+    const { step, duty, wayOn } = guide;
+    const stage = step?.target ? `${duty?.k}|${step.messageKey}|${isBehindWax}|${wayOn.count}` : '';
     this.wayArrows.update(dt, stage, settings.arrows, this.visionOn);
     this.threats.update(dt);
-    scene.comb.wantedCell = (inside > 0.5 && guide.step?.wantedCells) || [-1, 0, 0, -1];
+    scene.comb.wantedCell = (inside > 0.5 && step?.wantedCells) || [-1, 0, 0, -1];
     scene.comb.selectedCell = CELL_HINTS.has(self.hint) ? self.hintTarget : -1;
     const isInWeb = (self.flags & Flag.web) !== 0 && player.mode === Mode.held;
     if (isInWeb) scene.critters.pull = [player.x, player.y, player.z, 1];

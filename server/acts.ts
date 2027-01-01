@@ -6,7 +6,7 @@ import { Button } from '../shared/constants.ts';
 import { HATCH } from '../shared/hatching.ts';
 import { BRIGHT_ZONE, REST } from '../shared/rules.ts';
 import { Surface } from '../shared/world.ts';
-import { askForFood, feedQueen, giveFood, groomBee, rescueBee, thawBee } from './acts/bee-work.ts';
+import { askForFood, feedQueen, giveFood, groomBee, rescueBee, thawBee, warmFriend } from './acts/bee-work.ts';
 import { evaluateCell } from './acts/cell-value.ts';
 import { isAtWater, offerWork } from './acts/choice.ts';
 import { isCellInReach } from './acts/comb-choice.ts';
@@ -29,7 +29,7 @@ import {
   uncapCell,
 } from './acts/comb-work.ts';
 import { drinkWater, gatherDew, gatherNectar, gatherPollen, gatherResin } from './acts/gathering.ts';
-import { HINT_ACT, isFlowerWork, setHint } from './acts/hints.ts';
+import { HINT_ACT, isFlowerWork, isUnloading, setHint } from './acts/hints.ts';
 import { drinkSap, drinkSecretion, feedNest, lootHoney } from './acts/hornet-work.ts';
 import { emerge, rest } from './acts/self-care.ts';
 import { Grade, reportGrade, WorkStep } from './acts/work-step.ts';
@@ -73,6 +73,7 @@ const WORK_BY_HINT: Record<number, (step: WorkStep) => void> = {
   [Hint.snow]: shovelSnow,
   [Hint.thaw]: thawBee,
   [Hint.draw]: drawHoney,
+  [Hint.warm]: warmFriend,
 };
 
 /** An exhausted player is offered only food until the energy has recovered. */
@@ -100,13 +101,14 @@ export class Acts {
     else if (entity.energy >= RECOVERED_ENERGY) entity.weak = false;
     if (canGoOn(this.game, entity)) return;
     offerWork(this.game, entity);
-    // rest that has begun goes on almost to the limit
-    const restBelow = previousHint === Hint.rest ? REST - 0.5 : REST - 5;
+    // rest that has begun goes on until `rest` ends it
+    const restBelow = previousHint === Hint.rest ? REST : REST - 5;
     const canRest = !entity.hint && !entity.bot && entity.body.mode === Mode.walk;
     if (canRest && entity.energy < restBelow) setHint(entity, Hint.rest, 0);
     if (entity.hint !== previousHint || entity.hintTarget !== previousTarget) {
       entity.work = 0;
       entity.zoneStart = 0;
+      if (!isSameWork(entity, previousHint, previousTarget)) entity.workFrom = 0;
     }
   }
 
@@ -147,12 +149,18 @@ export class Acts {
   }
 }
 
+/** One ring for a flower with nectar and pollen, and one for unloading both, in however many cells. */
+const isSameWork = ({ hint, hintTarget }: Entity, previousHint: number, previousTarget: number) =>
+  isFlowerWork(hint)
+    ? isFlowerWork(previousHint) && hintTarget === previousTarget
+    : isUnloading(hint) && isUnloading(previousHint);
+
 /** Whether a player can go on with the work of the current press. Another bee that walks by does not interrupt it then. */
 function canGoOn(game: Game, entity: Entity): boolean {
   const { currentPress, hint, hintTarget, body } = entity;
   if (!currentPress || entity.bot || entity.mustRelease || body.mode !== Mode.walk) return false;
   if (currentPress[0] !== hint || currentPress[1] !== hintTarget) return false;
-  if (hint === Hint.rest) return entity.energy < REST - 0.5;
+  if (hint === Hint.rest) return entity.energy < REST;
   return body.tag === Surface.comb && isCellInReach(game, entity, hintTarget) && isWorkOfCell(game, entity, hint);
 }
 
@@ -166,6 +174,12 @@ function isInBrightZone(entity: Entity): boolean {
     entity.work >= entity.zoneStart - BRIGHT_ZONE.grace &&
     entity.work <= entity.zoneStart + entity.zoneWidth + BRIGHT_ZONE.grace
   );
+}
+
+/** Whether the work is still that of the press. With one press a bee empties a flower, and unloads all that it carries. */
+function isSamePress({ hint, hintTarget }: Entity, pressedHint: number, pressedTarget: number): boolean {
+  if (isFlowerWork(pressedHint)) return isFlowerWork(hint) && hintTarget === pressedTarget;
+  return hint === pressedHint || (isUnloading(pressedHint) && isUnloading(hint));
 }
 
 /**
@@ -184,10 +198,7 @@ function followPress(entity: Entity, dt: number) {
     entity.currentPress = [Hint.rest, entity.hintTarget, 0];
     return;
   }
-  const hasChanged = isFlowerWork(hint)
-    ? entity.hintTarget !== target || !isFlowerWork(entity.hint)
-    : hint !== entity.hint;
-  if (!hasChanged) currentPress[2] += dt;
+  if (isSamePress(entity, hint, target)) currentPress[2] += dt;
   else if (seconds < RETARGET_SECONDS) entity.currentPress = [entity.hint, entity.hintTarget, 0];
   else entity.mustRelease = true;
 }
@@ -209,6 +220,8 @@ function pauseWork(entity: Entity, canWork: boolean, isHeld: boolean) {
     entity.workProgress = entity.work;
     return;
   }
-  entity.workProgress = mode === Mode.held ? Math.min(1, entity.struggle) : 0;
   entity.work = 0;
+  // continuous work that has begun: the ring goes on showing how much of it is done
+  if (canWork && entity.workFrom > 0) return;
+  entity.workProgress = mode === Mode.held ? Math.min(1, entity.struggle) : 0;
 }

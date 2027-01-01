@@ -1,9 +1,11 @@
-// The page of the settings for two players at one screen: who plays with what, who sits where, and the television.
+// The page of the settings for two players at one screen: who plays with what, who sits where and hears what, and the
+// television.
+import { type Ear, testEar } from '../../audio/ears.ts';
 import { addPlayer, canShareScreen, hasRoomBeside, isForTv, setForTv } from '../../couch/entrance.ts';
-import { couch, isHalf, KEYBOARD, type Seat, type SeatDevice, seat } from '../../game/seat.ts';
+import { couch, earOf, isHalf, KEYBOARD, type Seat, type SeatDevice, seat } from '../../game/seat.ts';
 import { t } from '../../i18n/index.ts';
 import { createElement, icon } from '../dom.ts';
-import { subheading, switchRow } from './setting-rows.ts';
+import { choiceRow, subheading, switchRow } from './setting-rows.ts';
 import { actionButton, carefulButton, divider, paragraph } from './sheet.ts';
 
 export const hasPlayerRows = () => !!couch || canShareScreen();
@@ -44,6 +46,42 @@ function createDeviceRow({ index, name, seat: owner }: SeatDevice) {
   );
 }
 
+/** Plays a short melody in one ear. It carries the name of whoever is heard there. */
+function createEarButton(ear: Ear, label: 'couch.leftEar' | 'couch.rightEar') {
+  const heard = halves().find((one) => earOf(one) === ear)!;
+  const name = couch?.playerOf(heard)?.name ?? t('couch.player', { n: heard });
+  const press = () => testEar(ear);
+  return createElement('button', 'btn', { type: 'button', onclick: press }, icon('note'), t(label, { name }));
+}
+
+/** Everyone has an ear of their own, or both hear everything. */
+function createSoundRows(): HTMLElement[] {
+  if (!couch) return [];
+  const isApart = couch.ears !== 'together';
+  const choose = (ears: 'apart' | 'together') => {
+    if (couch) couch.ears = ears;
+  };
+  const choice = choiceRow<'apart' | 'together'>(
+    'couch.sound',
+    isApart ? 'apart' : 'together',
+    [
+      ['apart', t('couch.earsApart')],
+      ['together', t('couch.earsTogether')],
+    ],
+    choose,
+  );
+  if (!isApart) return [choice, paragraph('couch.earsTogetherNote')];
+  const swapEars = () => {
+    if (couch) couch.ears = couch.ears === 'apart' ? 'swapped' : 'apart';
+  };
+  return [
+    choice,
+    paragraph('couch.earsNote'),
+    createElement('div', 'two-buttons', {}, createEarButton(-1, 'couch.leftEar'), createEarButton(1, 'couch.rightEar')),
+    actionButton('reset', 'couch.swapEars', swapEars),
+  ];
+}
+
 function createSharedRows(): HTMLElement[] {
   const closeOther = () => couch?.close(seat === 1 ? 2 : 1);
   return [
@@ -56,6 +94,7 @@ function createSharedRows(): HTMLElement[] {
       actionButton('reset', 'couch.swap', () => couch?.swap()),
       carefulButton('couch.closeOther', 'couch.closeOtherSure', closeOther, 'btn'),
     ),
+    ...createSoundRows(),
   ];
 }
 

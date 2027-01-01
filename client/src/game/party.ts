@@ -21,6 +21,8 @@ export interface Mate extends PartyMember {
   hp: number;
   /** See MateState. */
   state: number;
+  /** Too cold to take off. */
+  isCold: boolean;
 }
 export const colorOf = (n: number): string => COLORS[(n - 1) % COLORS.length]!;
 
@@ -43,12 +45,13 @@ export class Party {
     net.listen('welcome', () => this.reset());
     net.listen('party', ({ me, l }) => this.setMembers(me, l));
     net.listen('mates', ({ l }) => {
-      for (const [n, x, y, z, hp, state] of l) {
+      for (const [n, x, y, z, hp, state, cold] of l) {
         const mate = this.mates.find((other) => other.n === n);
         if (!mate) continue;
         mate.target = [x, y, z];
         mate.hp = hp;
         mate.state = state;
+        mate.isCold = cold === 1;
         if (mate.isPlaced) continue;
         mate.isPlaced = true;
         Object.assign(mate, { x, y, z });
@@ -118,7 +121,7 @@ export class Party {
         const known = this.mates.find(({ n, id }) => n === member.n && id === member.id);
         if (known) return Object.assign(known, member);
         const place = { isPlaced: false, x: 0, y: 0, z: 0, target: [0, 0, 0] as Mate['target'] };
-        return { ...member, ...place, color: colorOf(member.n), hp: 100, state: MateState.fine };
+        return { ...member, ...place, color: colorOf(member.n), hp: 100, state: MateState.fine, isCold: false };
       });
     if (me) this.invitation = null;
   }

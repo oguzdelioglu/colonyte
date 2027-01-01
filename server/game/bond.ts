@@ -1,6 +1,8 @@
 // Two players of a party who are beside each other: their bond grows, and what it has reached works for both. See
 // shared/bond.ts.
+import { Mode } from '../../shared/actions.ts';
 import { BOND_GIFTS, BOND_POINTS, type BondGift, type BondInfo, bondStep, TOGETHER } from '../../shared/bond.ts';
+import { WARMTH } from '../../shared/rules.ts';
 import { type Bond, type Pair, pairOf } from '../bonds.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
@@ -9,6 +11,10 @@ import type { Game } from '../game.ts';
 const ACTIVE_SECONDS = 90;
 /** Somebody who is called again and again is only led to the caller after this pause, in seconds. */
 const CALL_PAUSE = 30;
+/** Warming each other counts once in this time, in seconds. */
+const WARMING_PAUSE = 120;
+/** Whoever sits beside a friend stays warm until the next look, in seconds. */
+const HUDDLE_SECONDS = 1.5;
 
 const NO_BOND: Bond = { points: 0, seconds: 0, tasks: 0, relay: 0, since: 0, seen: 0, asked: 0 };
 
@@ -19,6 +25,7 @@ export class Bonds {
   /** The bonds of those who are here. Written to the database together with the players. */
   private readonly known = new Map<string, { pair: Pair; bond: Bond; isNew: boolean }>();
   private readonly calledAt = new Map<string, number>();
+  private readonly warmedAt = new Map<string, number>();
 
   constructor(game: Game) {
     this.game = game;
@@ -74,6 +81,7 @@ export class Bonds {
     for (const entity of [one, other]) {
       entity.bondAnywhere = Math.max(entity.bondAnywhere, reached);
       if (isBeside) entity.bondBeside = Math.max(entity.bondBeside, reached);
+      if (areHuddled(one, other)) entity.cosyUntil = Math.max(entity.cosyUntil, this.game.time + HUDDLE_SECONDS);
     }
     if (isBeside && this.isActive(one) && this.isActive(other)) this.strengthen(one, other, 1 / 60, { seconds: 1 });
   }
@@ -101,6 +109,15 @@ export class Bonds {
   /** One has saved the other. */
   countRescue(rescuer: Entity, wounded: Entity) {
     if (this.game.parties.areMates(rescuer, wounded)) this.strengthen(rescuer, wounded, BOND_POINTS.rescue);
+  }
+
+  /** One has warmed the other. */
+  countWarming(one: Entity, other: Entity) {
+    const { time } = this.game;
+    const key = pairOf(one.owner!.id, other.owner!.id).join(' ');
+    if (time - (this.warmedAt.get(key) ?? -WARMING_PAUSE) < WARMING_PAUSE) return;
+    this.warmedAt.set(key, time);
+    this.strengthen(one, other, BOND_POINTS.warmth);
   }
 
   /** Adds points to the bond of two players. Both hear about it when that reaches the next step. */
@@ -161,10 +178,17 @@ export class Bonds {
       if (!entry.pair.some((account) => owned.has(account))) this.known.delete(key);
     }
     for (const [key, calledAt] of this.calledAt) if (time - calledAt > CALL_PAUSE) this.calledAt.delete(key);
+    for (const [key, warmedAt] of this.warmedAt) if (time - warmedAt > WARMING_PAUSE) this.warmedAt.delete(key);
   }
 }
 
 const isPlaying = (entity: Entity) => !!entity.client && entity.alive;
+
+/** Both sit, side by side. */
+const areHuddled = (one: Entity, other: Entity) =>
+  one.body.mode === Mode.walk &&
+  other.body.mode === Mode.walk &&
+  one.distanceSquaredTo(other.body) < WARMTH.huddle * WARMTH.huddle;
 
 const areTogether = (one: Entity, other: Entity) =>
   isPlaying(one) && isPlaying(other) && one.distanceSquaredTo(other.body) < TOGETHER * TOGETHER;

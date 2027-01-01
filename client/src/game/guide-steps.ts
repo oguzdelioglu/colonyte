@@ -7,7 +7,7 @@ import { EntFlag, Flag } from '../../../shared/protocol.ts';
 import { HIVE, POND } from '../../../shared/world.ts';
 import { type MessageKey, NO_LESSON } from '../i18n/index.ts';
 import type { Remote, Sample } from '../net/net.ts';
-import { latestSample, type Vec3 } from './guide-finder.ts';
+import { latestSample, type SkipFlower, type Vec3 } from './guide-finder.ts';
 import { JOINT_PLANS } from './joint-steps.ts';
 import {
   atCombCentre,
@@ -32,6 +32,8 @@ import {
 } from './step-parts.ts';
 import { KIND_OF, QUARRY } from './threat.ts';
 
+/** In the hive a load above this is stored before the next flight (share of a full one). */
+const WORTH_UNLOADING = 0.3;
 /** Cells with a larva up to this level can still be fed. */
 const MAX_LARVA_LEVEL = 11;
 /** Nectar from this level on can be turned into honey. */
@@ -215,6 +217,19 @@ function guardEntrance(context: StepContext): Step {
 
 // ---- in the meadow ----
 
+/** At the flowers of these tasks a bee that can carry nothing more gets nothing more either: it has to unload first. */
+function unloadFirst(context: StepContext): Step | null {
+  const { self, isInside, finder } = context;
+  if (self.kind === Kind.hornet) return null;
+  if (!isInside) return finder.hasRoomForNectar || finder.hasRoomForPollen ? null : goHome(context);
+  if (self.nectar > WORTH_UNLOADING) return store(context, Cell.nectar);
+  return self.pollen > WORTH_UNLOADING ? store(context, Cell.pollen) : null;
+}
+
+/** From flower to flower. What the bee has visited already, or what else does not count, is left out. */
+const visitFlowers = (messageKey: MessageKey, skip: (context: StepContext) => SkipFlower) => (context: StepContext) =>
+  unloadFirst(context) ?? visitFlower(context, 'any', messageKey, skip(context));
+
 function collectNectar(context: StepContext): Step {
   const { self, duty, isInside } = context;
   const enough = duty.step < NO_LESSON ? 0.22 : 0.9;
@@ -270,6 +285,8 @@ function collectResin(context: StepContext): Step {
 
 function workInZone(context: StepContext): Step {
   const { isInside, world, body, duty, visited } = context;
+  const unloading = unloadFirst(context);
+  if (unloading) return unloading;
   if (isInside) return leaveHive(context);
   if (world.zone(body.x, body.z) !== duty.zone) return goToSite(context, 'steps.visit');
   return flowerStep(
@@ -284,6 +301,8 @@ function workInZone(context: StepContext): Step {
 function makeTrip(context: StepContext): Step | null {
   const { isInside, world, body, duty } = context;
   if (duty.n >= 2) return isInside ? null : goHome(context);
+  const unloading = unloadFirst(context);
+  if (unloading) return unloading;
   if (isInside) return leaveHive(context);
   if (world.zone(body.x, body.z) !== duty.zone || duty.n < 1) return goToSite(context, 'steps.visit');
   return flowerStep(context, 'any', 'steps.flower', (id) => world.flowers[id]!.zone !== duty.zone);
@@ -356,9 +375,18 @@ const PLANS: Record<string, (context: StepContext) => Step | null> = {
   sip: (context) => visitFlower(context, 'nectar'),
   nectar: collectNectar,
   pollen: collectPollen,
-  flowers: (context) => visitFlower(context, 'any', 'steps.flower', (id) => context.visited.includes(id)),
-  taste: (context) =>
-    visitFlower(context, 'any', 'steps.tasteNew', (_id, species) => !!context.duty.seen?.includes(species)),
+  flowers: visitFlowers(
+    'steps.flower',
+    ({ visited }) =>
+      (id) =>
+        visited.includes(id),
+  ),
+  taste: visitFlowers(
+    'steps.tasteNew',
+    ({ duty }) =>
+      (_id, species) =>
+        !!duty.seen?.includes(species),
+  ),
   water: collectWater,
   resin: collectResin,
   guard: guardEntrance,

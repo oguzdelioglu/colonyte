@@ -6,6 +6,7 @@ import { clamp } from '../../engine/math.ts';
 import type { Duty, Step } from '../../game/guide.ts';
 import type { Mate } from '../../game/party.ts';
 import {
+  combPlaceName,
   distance,
   jobName,
   lessonProgress,
@@ -171,8 +172,9 @@ export class TaskCard {
   receive(duty: Duty) {
     this.secondsLeft = duty.ttl ?? 0;
     if (this.choice.open === 'offer' && isUrgent(duty)) this.choice.drop();
-    if (duty.k in RINGS && this.lastProgress.task === duty.k && duty.n > this.lastProgress.n) {
-      this.context.cue('ring');
+    const isSameTask = this.lastProgress.task === duty.k;
+    if (isSameTask && Math.floor(duty.n) > Math.floor(this.lastProgress.n)) {
+      if (duty.k in RINGS) this.context.cue('ring');
       flash(this.elements.count);
     }
     this.lastProgress = { task: duty.k, n: duty.n };
@@ -378,13 +380,20 @@ export class TaskCard {
   private drawStep() {
     const { duty } = this;
     if (!duty || this.doneUntil) return;
-    const { step, far } = this.context.game.guide;
+    const { step } = this.context.game.guide;
     const instruction = step ? this.stepText(step, duty) : this.description;
     if (instruction !== this.shownStep) this.open(OPEN_FOR_STEP);
     this.shownStep = instruction;
     setMarkup(this.elements.step, rich(instruction));
-    setText(this.elements.stepDistance, step?.target && far > MIN_SHOWN_DISTANCE ? distance(far) : '');
+    setText(this.elements.stepDistance, step?.target ? this.whereText() : '');
     this.root.classList.toggle('rest', step?.messageKey === 'steps.rest');
+  }
+
+  /** In the hive also on which side of which comb. */
+  private whereText(): string {
+    const { way, far } = this.context.game.guide;
+    const place = way?.place ? combPlaceName(way.place.comb, way.place.isFarSide) : '';
+    return [place, far > MIN_SHOWN_DISTANCE ? distance(far) : ''].filter(Boolean).join(' · ');
   }
 
   private stepText(step: Step, duty: Duty): string {

@@ -1,6 +1,6 @@
 // Work with another bee: rescuing, feeding, grooming, asking for food and looking after the queen.
 import { Hint, Mode } from '../../shared/actions.ts';
-import { Kind } from '../../shared/constants.ts';
+import { HEAT, Kind } from '../../shared/constants.ts';
 import { Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
@@ -98,6 +98,30 @@ export function offerRescue(game: Game, entity: Entity): boolean {
   }
   if (!nearest) return false;
   setHint(entity, Hint.rescue, nearest.id);
+  return true;
+}
+
+/**
+ * A friend from the party who is too cold to take off. That is over in a few seconds and comes before all other work on
+ * foot, but it does not interrupt what has begun. True when there is such a friend.
+ */
+export function offerWarmth(game: Game, entity: Entity, previous: Choice): boolean {
+  const isWorking = entity.busy > 0;
+  if (entity.bot || entity.weak || (isWorking && previous.hint !== Hint.warm)) return false;
+  let nearest: Entity | null = null;
+  let nearestDistance = PARTNER_REACH * PARTNER_REACH;
+  for (const mate of game.parties.matesHere(entity)) {
+    if (mate.body.mode !== Mode.walk) continue;
+    // what has begun goes on until `warmFriend` ends it
+    const hasBegun = isWorking && previous.target === (mate.id & 65535);
+    if (!hasBegun && mate.heat >= HEAT.takeoff) continue;
+    const distance = mate.distanceSquaredTo(entity.body);
+    if (distance > nearestDistance) continue;
+    nearestDistance = distance;
+    nearest = mate;
+  }
+  if (!nearest) return false;
+  setHint(entity, Hint.warm, nearest.id);
   return true;
 }
 

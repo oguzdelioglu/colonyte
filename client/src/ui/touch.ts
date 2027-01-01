@@ -1,7 +1,7 @@
 // The touch buttons, laid out like a comb at the lower right. Buttons without a use at the moment are hidden, so that a
 // small screen does not get crowded. Pause and league are at the top, wheel and bee vision near the thumbs.
 import { Hint, Mode } from '../../../shared/actions.ts';
-import { Button, Kind } from '../../../shared/constants.ts';
+import { Button, HEAT, Kind } from '../../../shared/constants.ts';
 import { Flag, type SelfState } from '../../../shared/protocol.ts';
 import type { Input } from '../game/input.ts';
 import { amount, type MessageKey, t } from '../i18n/index.ts';
@@ -50,9 +50,6 @@ const KNOB_TRAVEL = 34;
 const MAX_TAP_TRAVEL = 10;
 
 const MAX_UNREAD_SHOWN = 99;
-
-/** Below this body temperature the button for warming up appears. */
-const CHILLY = 33.5;
 
 export class TouchPad {
   root = createElement('div', '', { id: 'touch' });
@@ -147,12 +144,12 @@ export class TouchPad {
         return;
       }
       if (name === 'dash') input.dash();
-      else input.touchButtons |= bit;
+      else input.holdButton(bit);
       button.classList.add('on');
     };
     const release = () => {
       if (name === 'sprint') return;
-      input.touchButtons &= ~bit;
+      input.letGoOfButton(bit);
       button.classList.remove('on');
     };
     button.addEventListener('pointerdown', (event) => {
@@ -270,7 +267,7 @@ export class TouchPad {
     const isFlying = self.mode === Mode.fly;
     const isHornet = self.kind === Kind.hornet;
     const canDance = canAct && !isHornet && (self.mode === Mode.dance || hasFlag(self, Flag.danceReady));
-    const canWarm = warm || self.heat < CHILLY || self.mode === Mode.cling;
+    const canWarm = warm || self.heat < HEAT.takeoff || self.mode === Mode.cling;
 
     for (const name of ALWAYS_USEFUL) this.setVisible(name, canAct);
     this.setVisible('league', !isChild());

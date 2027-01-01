@@ -1,3 +1,4 @@
+import type { Load, LoadEnd } from '../../shared/actions.ts';
 import type { Job } from '../../shared/constants.ts';
 import { GIFT } from '../../shared/lineage.ts';
 import { clamp } from '../../shared/rng.ts';
@@ -87,6 +88,18 @@ export class WorkStep {
     if (entity.work < 1) return 0;
     entity.work = 0;
     return 1;
+  }
+
+  /** Continuous work: the ring fills while `left` runs out. `done`: how much less it has become in this step. */
+  showRest(left: number, done: number) {
+    const { entity } = this;
+    entity.workFrom = Math.max(entity.workFrom, left + done);
+    entity.workProgress = entity.workFrom > 0 ? clamp(1 - left / entity.workFrom) : 1;
+  }
+
+  /** A load is complete or given away. `hasMore`: the same place has something else, and the work goes on with it. */
+  endLoad(load: Load, end: LoadEnd, hasMore = false) {
+    this.entity.client?.event({ t: 'load', k: load, e: end, ...(hasMore ? { more: 1 } : {}) });
   }
 
   /** Continuous work done in portions: true whenever the next portion is complete. */

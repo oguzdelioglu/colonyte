@@ -32,6 +32,14 @@ export const flowers: Messages['flowers'] = {
   ivy: 'Sarmaşık',
 };
 
+export const combs: Messages['combs'] = {
+  behind: 'Arka yüzde',
+  left: 'Soldaki petek',
+  middle: 'Ortadaki petek',
+  right: 'Sağdaki petek',
+  farSide: '{comb}, arka yüz',
+};
+
 export const compass: Messages['compass'] = {
   directions: ['K', 'KD', 'D', 'GD', 'G', 'GB', 'B', 'KB'],
 };

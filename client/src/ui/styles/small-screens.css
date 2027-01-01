@@ -13,7 +13,7 @@
     top: calc(var(--st) + 84px);
   }
   .duty {
-    width: calc(100vw - 205px);
+    width: min(100vw - 222px, 560px);
   }
   .compass {
     top: calc(var(--st) + 207px);

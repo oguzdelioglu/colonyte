@@ -21,10 +21,12 @@ import { EvadeWarning } from './hud/evade-warning.ts';
 import { EventStrip } from './hud/event-strip.ts';
 import { FamilyCorner } from './hud/family-corner.ts';
 import { FamilyHerald } from './hud/family-news.ts';
+import { FlightNote } from './hud/flight-note.ts';
 import { Gauges } from './hud/gauges.ts';
 import { HaulChip } from './hud/haul-chip.ts';
 import { KeyHints } from './hud/key-hints.ts';
 import { LineageNews } from './hud/lineage-news.ts';
+import { LoadFlights } from './hud/load-flights.ts';
 import { NameTags } from './hud/name-tags.ts';
 import { PartyPanel } from './hud/party-panel.ts';
 import { ResultNews } from './hud/result-news.ts';
@@ -95,7 +97,7 @@ export class Hud {
   onParty: () => void = () => {};
   /** Whether a landing place is near. */
   canLand = false;
-  /** The lesson is to take off: the button for it should stand out. */
+  /** The lesson or the prompt says to take off: the button for it should stand out. */
   shouldTakeOff = false;
 
   /** During the tour of the screen nothing new appears, and the small map is visible everywhere. */
@@ -128,6 +130,8 @@ export class Hud {
   private readonly scoreboard: Scoreboard;
   private readonly tips: Tips;
   private readonly workPrompt: WorkPrompt;
+  private readonly loadFlights: LoadFlights;
+  private readonly flightNote: FlightNote;
   private readonly keyHints: KeyHints;
   private readonly statusScreens: StatusScreens;
   private readonly sprayWarning: SprayWarning;
@@ -174,6 +178,8 @@ export class Hud {
     this.chat = new ChatBox(context, () => [...this.groups.children].flatMap(({ children }) => [...children]));
     this.tips = new Tips(context);
     this.workPrompt = new WorkPrompt(context, this.tips);
+    this.loadFlights = new LoadFlights(context, this.gauges);
+    this.flightNote = new FlightNote(context);
     this.keyHints = new KeyHints(context);
     this.statusScreens = new StatusScreens(context, () => this.help());
     this.sprayWarning = new SprayWarning(context);
@@ -272,6 +278,7 @@ export class Hud {
       this.colonyInfo,
       this.map,
       this.workPrompt,
+      this.flightNote,
       this.damage,
       this.statusScreens,
     ];
@@ -290,8 +297,10 @@ export class Hud {
       this.damage.hitMark,
       this.colonyInfo.corner,
       this.groups,
+      this.loadFlights.root,
       this.workPrompt.root,
       this.workPrompt.grade,
+      this.flightNote.root,
       this.keyHints.root,
       this.chat.root,
       this.map.large,
@@ -300,7 +309,7 @@ export class Hud {
       this.connection,
     );
     this.statusScreens.hide();
-    for (const element of [this.workPrompt.root, this.evadeWarning.root, this.zoneTitle.root])
+    for (const element of [this.workPrompt.root, this.flightNote.root, this.evadeWarning.root, this.zoneTitle.root])
       setVisible(element, false);
     this.eventStrip.rebuild();
     this.haulChip.rebuild();
@@ -454,10 +463,14 @@ export class Hud {
     const isHelpless = self.mode === Mode.dead || self.hp <= 0 || self.mode === Mode.held;
     this.tips.updateTime(dt, isHelpless);
 
-    this.shouldTakeOff = this.keyHints.shouldTakeOff(self);
-    const hasPrompt = this.workPrompt.update(self, dt, this.keyHints.isFlightLesson, this.shouldTakeOff);
+    const isFirstFlight = this.keyHints.shouldTakeOff(self);
+    const hasPrompt = this.workPrompt.update(self, dt, this.keyHints.isFlightLesson, isFirstFlight);
+    const { isWayOn } = this.workPrompt;
+    this.shouldTakeOff = isFirstFlight || isWayOn;
     this.canLand = this.workPrompt.canLand;
-    this.keyHints.update(self, isInside, hasPrompt);
+    this.loadFlights.update(self, dt);
+    this.flightNote.update(self);
+    this.keyHints.update(self, isInside, hasPrompt, isWayOn);
     this.statusScreens.update(self);
     this.updateMarkers(self, dt, isHelpless);
     this.partyPanel.update(self);
@@ -522,6 +535,7 @@ export class Hud {
       [this.haulChip.root],
       [this.partyPanel.root],
       [this.chat.root],
+      [this.flightNote.root],
       ...this.statusScreens.roots.map((root) => [root]),
       [...this.fest.root.children],
       [...this.toasts.root.children],

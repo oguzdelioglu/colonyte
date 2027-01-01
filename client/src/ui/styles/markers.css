@@ -45,8 +45,20 @@
   height: 15px;
   color: var(--k, var(--honey));
 }
+/* The words stay in the picture when the pin is near its edge. --x: place of the pin */
 .mk .l {
   font-weight: 500;
+  translate: clamp(
+    50% +
+    6px -
+    var(--x, 50vw) /
+    var(--pin-zoom, 1),
+    0px,
+    (100vw - var(--x, 50vw)) /
+    var(--pin-zoom, 1) -
+    6px -
+    50%
+  );
 }
 .mk.goal .d .f {
   fill: var(--honey);
@@ -73,15 +85,41 @@
 .mk.goal {
   font-size: 14px;
 }
-.mk.goal .l {
-  display: none;
-}
 .mk.goal .ar::after {
   left: 28px;
   top: -9px;
   border-width: 9px 0 9px 13px;
 }
-.mk.goal.hot .d .f {
+/* The place itself is behind wax: this one is hollow, and stands where the way around the comb turns. */
+.mk.around .d .f {
+  fill: rgb(28 19 6 / 0.62);
+  stroke: var(--k, var(--honey));
+  stroke-dasharray: 9.5 5;
+  stroke-dashoffset: 4.7;
+}
+.mk.around .d .ic {
+  color: #fff1c4;
+}
+.mk.around.turn-left .d .ic {
+  transform: scaleX(-1);
+}
+.mk.around.turn-down .d .ic {
+  transform: rotate(90deg);
+}
+.mk.around .d::before {
+  display: none;
+}
+/* On which comb it is */
+.mk:is(.goal, .around) .l {
+  display: block;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--ink-a);
+}
+.mk:is(.goal, .around) .l:empty {
+  display: none;
+}
+.mk.goal.hot:not(.around) .d .f {
   fill: var(--danger);
   stroke: #ffd9c9;
 }
@@ -116,12 +154,25 @@
 .mk.mate.hurt .d {
   animation: beat 0.8s infinite;
 }
+.mk.mate.chill {
+  --k: var(--cold) !important;
+}
+/* The bee can carry no more: home. */
+.mk.hive.due .d {
+  animation: beat 1s infinite;
+}
 .mk.far {
   opacity: 0.8;
 }
-/* An arrow that points up needs the place of the name. */
+/* An arrow that points up needs the place of the name, and one that points down that of the distance. */
 :is(.mk, .th).up .l {
   order: 1;
+}
+.mk.points-down .d {
+  margin-bottom: 14px;
+}
+.mk.goal.points-down .d {
+  margin-bottom: 18px;
 }
 .mk .ar {
   position: absolute;
@@ -186,6 +237,14 @@
 /* A new player, who cannot be hunted yet: the shield behind the name */
 .nm.sp {
   color: var(--soft);
+}
+/* A friend who is too cold to take off: the flake before the name */
+.nm .flake {
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+  vertical-align: -2px;
+  color: var(--cold);
 }
 .nm .sd {
   width: 11px;

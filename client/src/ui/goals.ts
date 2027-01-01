@@ -37,7 +37,7 @@ export function createGoal({ k, n, c }: { k: GoalKind; n: number; c: number }, n
   const isReached = c >= n;
   return createElement(
     'div',
-    `goal${isReached ? ' on' : ''}`,
+    `week-goal${isReached ? ' on' : ''}`,
     { style: `--v:${Math.min(1, c / n).toFixed(3)}` },
     icon(isReached ? 'check' : goalLook(k).icon),
     createElement('b', '', {}, goalText(k, n)),

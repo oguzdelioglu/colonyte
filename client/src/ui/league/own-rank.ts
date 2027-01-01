@@ -47,7 +47,7 @@ export function createOwnRank({ name, me, total, gains, duty }: OwnRank): HTMLEl
   const way = describeWay(goal.gap, duty);
   return createElement(
     'section',
-    `own ${tierClass(me?.place ?? BOARD_SIZE + 1)}`,
+    `own-rank ${tierClass(me?.place ?? BOARD_SIZE + 1)}`,
     { 'aria-label': goal.title },
     honeyCell(me?.place ?? 0, honeyLevel(goal.share)),
     createElement(

@@ -1,6 +1,6 @@
 // Tips for the situation the player is in. Some appear only once per player, others may come back after a while.
 import { Mode } from '../../../../shared/actions.ts';
-import { Kind } from '../../../../shared/constants.ts';
+import { HEAT, Kind } from '../../../../shared/constants.ts';
 import { Flag, type SelfState } from '../../../../shared/protocol.ts';
 import { type MessageKey, NO_LESSON, t } from '../../i18n/index.ts';
 import { createElement, rich, setMarkup, usesPhone, usesTouch } from '../dom.ts';
@@ -23,11 +23,12 @@ const WINTER = 3;
 const NIGHT = 0.62;
 const LOW_ENERGY = 28;
 /** Body temperature in °C. */
-const COLD = 31;
 const HOT = 41.5;
 /** Without progress for so many seconds the player learns how to skip a task. */
 const STUCK_SECONDS = 95;
 const OLD_AGE_DAYS = 38;
+/** A friend this near can be warmed (cm). */
+const FRIEND_RANGE = 60;
 /** Snow in the entrance that is worth a word, 0..1. */
 const MUCH_SNOW = 0.5;
 
@@ -76,8 +77,10 @@ export class Tips {
 
   /** Shows a tip if there is room for one now. A phone has room for one piece of news at a time. */
   private open(key: MessageKey, seconds: number): boolean {
-    const { time, fest, toasts } = this.context;
+    const { time, fest, toasts, game } = this.context;
     if (!settings.tips || this.isOnTour || this.secondsLeft > 0 || time < this.nextAt) return false;
+    // the same things are told there, and with what happens next
+    if (game.flight.notice) return false;
     if (usesPhone() && (fest.busy || !toasts.isEmpty)) return false;
     if (time - (this.shownAt.get(key) ?? -999) < REPEAT_SECONDS) return false;
     this.shownAt.set(key, time);
@@ -113,14 +116,21 @@ export class Tips {
   private updateForBody(self: SelfState, isInside: boolean) {
     const isBee = self.kind === Kind.bee;
     const isWalking = self.mode === Mode.walk;
-    if (self.heat < COLD && isWalking) {
+    if (self.heat < HEAT.takeoff && isWalking) {
       const isWinter = this.context.game.scene.calendar.season >= WINTER;
       this.show(isBee && isWinter && isInside ? 'tips.winter' : 'tips.cold');
     }
+    if (isWalking && this.isFriendCold(self)) this.showOnce('tips.coldFriend', 8);
     if (self.heat > HOT && !self.clingers && self.mode !== Mode.cling) this.show('tips.hot');
     if (self.energy < LOW_ENERGY) this.show(isBee ? 'tips.tired' : 'tips.tiredHornet');
     if (this.lesson >= LANDING_LESSON && isWalking) this.showOnce(usesTouch() ? 'controls.touchMove' : 'tips.move');
     if (self.mode === Mode.fly) this.showOnce('tips.air', 8);
+  }
+
+  private isFriendCold({ x, y, z }: SelfState): boolean {
+    return this.context.game.party.mates.some(
+      (mate) => mate.isCold && mate.isPlaced && Math.hypot(mate.x - x, mate.y - y, mate.z - z) < FRIEND_RANGE,
+    );
   }
 
   private updateForHornet(self: SelfState, isInside: boolean) {

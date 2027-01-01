@@ -59,6 +59,14 @@ function lookup<Table extends object>(table: Table, name: string | undefined): T
 
 // ---- names ----
 
+/** The combs in the hive, as seen by a bee that comes in. */
+const COMBS = {
+  behind: 'combs.behind',
+  left: 'combs.left',
+  middle: 'combs.middle',
+  right: 'combs.right',
+} as const;
+
 /** A hornet has names of its own for some jobs. */
 export const jobName = (job: string, isHornet = false) =>
   format(
@@ -72,6 +80,9 @@ export const titleName = (title: number) => format(messages().titles.list[title]
 /** Name of a tier of the ranking. */
 export const tierName = (tier: Tier) => format(messages().tiers[tier]);
 export const zoneName = (zone: number) => format(lookup(messages().places, ZONE_KEYS[zone]) ?? '');
+/** Where a target in the hive is: on the other side of this comb, or on which one of the others. */
+export const combPlaceName = (comb: keyof typeof COMBS, isFarSide: boolean) =>
+  isFarSide ? t('combs.farSide', { comb: t(COMBS[comb]) }) : t(COMBS[comb]);
 export const flowerName = (key: string | undefined) => format(lookup(messages().flowers, key) ?? '');
 export const causeOfDeath = (cause: string) => format(lookup(messages().causes, cause) ?? messages().causes.unknown);
 export const compassDirections = () => messages().compass.directions.map((direction) => format(direction));
@@ -79,11 +90,13 @@ export const compassDirections = () => messages().compass.directions.map((direct
 export const readyNames = () => messages().readyNames.map((name) => format(name));
 export const readyFamilyNames = () => messages().familyNames.map((name) => format(name));
 
-/** What the work key does right now. `name` is the bee it would act on. */
+/** What the work key does right now. `name` is the bee it would act on, and most bees have none. */
 export function workLabel(hint: number, name = ''): string {
-  const work = HINT_NAMES[hint];
-  const label = work === undefined ? messages().app.unknown : (lookup(messages().work, work) ?? '');
-  return format(label, { name: name || t('work.someone') });
+  const { app, work } = messages();
+  const key = HINT_NAMES[hint];
+  if (key === undefined) return format(app.unknown);
+  const unnamed = name ? undefined : lookup(work, `${key}Unnamed`);
+  return format(unnamed ?? lookup(work, key) ?? '', { name });
 }
 
 // ---- tasks and events ----

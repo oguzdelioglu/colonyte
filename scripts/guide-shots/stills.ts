@@ -2,6 +2,7 @@
 import type { Page } from 'playwright-core';
 import { Kind } from '../../shared/constants.ts';
 import { AREAS } from '../../shared/wild.ts';
+import { CELLS_PER_SIDE, COMB } from '../../shared/world.ts';
 import { BROOD_CELL, creatureView, director, HEALTHY_FORAGER, inPage, queenView } from '../film.ts';
 import { DISPLAY_SIZE, type Picture, type Size, type Studio } from './studio.ts';
 
@@ -19,6 +20,12 @@ interface Shot {
   atFirstWeb?: boolean;
   /** Goes to the place that this task points to. */
   task?: string;
+  /** The running task leads to this cell. */
+  goal?: number;
+  /** Where the player looks, as an angle around the vertical axis. */
+  yaw?: number;
+  /** Where the guide puts its number for the mark of the goal, in per cent of the picture. */
+  markAt?: readonly [x: number, y: number];
   /** Development commands before the picture. */
   commands?: object[];
   /** Camera for every frame, made by `inPage`. */
@@ -79,6 +86,10 @@ const constant = (_game: any, _seconds: number, value: unknown) => value;
 
 // ---- shots ----
 
+const WEST = Math.PI / 2;
+/** Along the comb to the entrance. */
+const TO_THE_EDGE = -2.55;
+
 const CREATURE_SIZE = [720, 480] as const;
 const PLACE_SIZE = [800, 500] as const;
 const COMB_SIZE = [960, 600] as const;
@@ -107,8 +118,27 @@ const displayShot = (name: string): Shot => ({
   name,
   size: DISPLAY_SIZE,
   position: [150, 32, -170],
+  yaw: WEST,
+  markAt: [52, 75],
   withDisplay: true,
   commands: [{ duty: 'nectar', set: { nectar: 0.35, pollen: 0.4 } }],
+});
+
+/** Both sides of the middle comb, seen from the entrance. */
+const cellOn = (side: 'left' | 'right', row: number, column: number) =>
+  (side === 'left' ? 2 : 3) * CELLS_PER_SIDE + row * COMB.cols + column;
+
+/** The display in the hive with a goal on the other side of the comb, once per language. */
+const combShot = (name: string): Shot => ({
+  name,
+  size: DISPLAY_SIZE,
+  cell: cellOn('left', 47, 44),
+  goal: cellOn('right', 44, 40),
+  yaw: TO_THE_EDGE,
+  withDisplay: true,
+  commands: [{ duty: 'feed', set: { age: 8 } }],
+  // until the name of the task has left the middle of the picture
+  waitMs: 2500,
 });
 
 const MOTH_CELL = BROOD_CELL + 124;
@@ -122,8 +152,6 @@ const SHOTS: Shot[] = [
     view: inPage(queenView, Kind.queen, { distance: 4.4, side: 0.9, riseRate: 0, sideRate: 0 }),
     waitMs: 1600,
   },
-  displayShot('hud-tr'),
-  displayShot('hud-en'),
   zoneShot(0, 70, 26, 2, 0.4),
   zoneShot(1, 80, 48, 26, 2.4),
   zoneShot(2, 90, 58, 24, -0.6),
@@ -241,6 +269,8 @@ const SHOTS: Shot[] = [
   },
 ];
 
+const DISPLAY_SHOTS = [displayShot('hud-tr'), displayShot('hud-en'), combShot('combs-tr'), combShot('combs-en')];
+
 // ---- taking the pictures ----
 
 type Director = ReturnType<typeof director>;
@@ -269,6 +299,42 @@ async function goToPosition({ evaluate, command, teleport }: Director, shot: Sho
   await teleport(x, height || DEFAULT_HEIGHT, z);
 }
 
+/**
+ * Where the player hovers before the flower of the task, in cm. The numbers of the guide stand at fixed places of the
+ * picture, so the flower has to be at the same one every time.
+ */
+const BEFORE_FLOWER = { east: 17, up: 9 };
+
+async function goBeforeFlower(page: Page, { evaluate, command }: Director) {
+  await page.waitForFunction('game.guide.step?.flower>=0', undefined, { timeout: 5000 });
+  const [x, y, z] = (await evaluate('game.guide.step.target')) as [number, number, number];
+  await command({ tp: [x + BEFORE_FLOWER.east, y + BEFORE_FLOWER.up, z] });
+}
+
+/** What has happened before the picture would cover it. */
+const HIDE_NEWS = '.toast,.tip,.chat .cl{display:none!important}';
+/** Two players who take the same picture one after the other do not meet. */
+const AWAY = [-400, 90, 500] as const;
+
+/** The mark may be this far from the place where the guide expects it, in per cent of the picture. */
+const MARK_TOLERANCE = 2.5;
+
+async function checkMark(page: Page, name: string, [x, y]: readonly [number, number]) {
+  const [left, top] = await page.locator('.mk.goal .d').evaluate((mark) => {
+    const box = mark.getBoundingClientRect();
+    return [((box.x + box.width / 2) / innerWidth) * 100, ((box.y + box.height / 2) / innerHeight) * 100] as const;
+  });
+  if (Math.hypot(left - x, top - y) > MARK_TOLERANCE)
+    console.log(`${name}: the mark is at ${left.toFixed(1)}, ${top.toFixed(1)}, take the picture again`);
+}
+
+/** Leads the task to a cell, with the arrows that otherwise show the way now and then. */
+const leadTo = (cell: number) =>
+  `void(()=>{const{guide,wayArrows}=game;
+    guide.plan=()=>({messageKey:'steps.larva',target:guide.finder.cellPoint(${cell}),radius:0,cell:${cell}});
+    wayArrows.update=()=>{};wayArrows.strength=1})()`;
+const STOP_LEADING = 'void(delete game.guide.plan,delete game.wayArrows.update)';
+
 async function takeShot(studio: Studio, page: Page, shot: Shot) {
   const actions = director(page);
   const { evaluate, command } = actions;
@@ -277,22 +343,35 @@ async function takeShot(studio: Studio, page: Page, shot: Shot) {
   await evaluate(`document.documentElement.classList.toggle('photo',${!shot.withDisplay});film.view=film.extra=null`);
   await command({ set: { ...HEALTHY_FORAGER, pollen: 0.5 }, duty: 'free' });
   await goToPosition(actions, shot);
-  // the numbers of the guide stand at fixed places of the picture, so the view is always to the west
-  if (shot.withDisplay) await evaluate('game.input.yaw=Math.PI/2');
   if (shot.task) await goToTask(page, actions, shot.task);
   await page.waitForTimeout(700);
   for (const options of shot.commands ?? []) await command(options);
+  if (shot.goal !== undefined) await evaluate(leadTo(shot.goal));
+  else if (shot.withDisplay) await goBeforeFlower(page, actions);
+  await page.waitForTimeout(300);
+  // the game turns the view itself when the bee leaves the comb
+  if (shot.yaw !== undefined) await evaluate(`game.input.yaw=${shot.yaw}`);
   await evaluate(`film.extra=${shot.extra ?? 'null'};film.view=${shot.view ?? 'null'}`);
   await page.waitForTimeout(shot.waitMs ?? DEFAULT_WAIT_MS);
-  if (shot.withDisplay) await evaluate('hud.fest.clear()');
+  if (shot.withDisplay) {
+    await page.addStyleTag({ content: HIDE_NEWS });
+    await evaluate('hud.fest.clear()');
+  }
   await evaluate('film.running=false');
+  if (shot.markAt) await checkMark(page, shot.name, shot.markAt);
   await studio.save(page, shot.name);
   await evaluate('film.running=true');
+  if (shot.goal !== undefined) await evaluate(STOP_LEADING);
+  if (shot.withDisplay) await actions.teleport(...AWAY);
 }
 
 const localeOf = ({ name }: Shot) => (name.endsWith('-en') ? 'en-US' : 'tr-TR');
 
-export const STILLS: Picture[] = SHOTS.map((shot) => ({
+const toPicture = (shot: Shot): Picture => ({
   name: shot.name,
   take: (studio) => studio.withGame(localeOf(shot), (page) => takeShot(studio, page, shot)),
-}));
+});
+
+export const STILLS = SHOTS.map(toPicture);
+/** One after the other: otherwise the players of both languages are at the same place. */
+export const DISPLAYS = DISPLAY_SHOTS.map(toPicture);

@@ -65,6 +65,7 @@ export const actions = {
   land: 'Land',
   landOn: 'Land: {flower}',
   takeOff: 'Take off',
+  leaveWater: 'Climb out of the water',
   flyOut: 'Fly to the light',
   dance: 'Dance',
   carry: 'Carry',

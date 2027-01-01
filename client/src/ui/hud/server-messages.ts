@@ -1,3 +1,4 @@
+import type { Load, LoadEnd } from '../../../../shared/actions.ts';
 import type { AwayNews, FamilyNews } from '../../../../shared/family.ts';
 import type { GoalKind } from '../../../../shared/goals.ts';
 import type { JointNews, JointTask } from '../../../../shared/joint.ts';
@@ -40,6 +41,8 @@ export interface ServerMessages {
   calm: object;
   /** A timed press. q: grade, n: good ones in a row. */
   work: { q: number; n: number };
+  /** Continuous work is finished. k: what it has filled, e: why, more: the flower has something else. */
+  load: { k: Load; e: LoadEnd; more?: Bit };
 
   // ---- mastery ----
   /** Abilities to choose from. l: their names, n: how many may be chosen. */
@@ -119,6 +122,9 @@ export interface ServerMessages {
   // ---- other bees ----
   groomed: FromBee;
   fed: FromBee;
+  /** A friend warms the player, or has warmed the player up. gave: the player has warmed the friend. */
+  warms: FromBee & { id: number };
+  warmed: FromBee & { id: number; gave?: Bit };
   ask: FromBee & { id: number };
   /** Another bee dances. sp: flower, k: round of the dance. */
   dance: FromBee & { x: number; z: number; sp: number; k: number };

@@ -92,7 +92,14 @@ export const Hint = {
   thaw: 35,
   /** Filling the crop from a cell, to pass the honey on. */
   draw: 36,
+  /** Warming a friend who is too cold to fly. */
+  warm: 37,
 } as const;
 export type Hint = (typeof Hint)[keyof typeof Hint];
 /** Name of each hint, by its number. */
 export const HINT_NAMES = Object.keys(Hint) as (keyof typeof Hint)[];
+
+/** What continuous work fills: the crop and the baskets, or the bee itself when it eats and rests. */
+export type Load = 'nectar' | 'pollen' | 'water' | 'resin' | 'jelly' | 'energy' | 'rest';
+/** Why that is finished: the flower has no more, the bee has no more room, or the colony has got all of it. */
+export type LoadEnd = 'empty' | 'full' | 'stored';

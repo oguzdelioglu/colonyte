@@ -5,7 +5,7 @@ import { LOOKS, packStyle, styleOf } from './lineage.ts';
 /** Points with which each step begins. A minute side by side gives one point. */
 export const BOND_STEPS = [10, 45, 150, 420, 1000] as const;
 /** Points for what the two do for each other besides. */
-export const BOND_POINTS = { task: 6, rescue: 3 } as const;
+export const BOND_POINTS = { task: 6, rescue: 3, warmth: 1 } as const;
 /** So near each other two players are together, in cm. */
 export const TOGETHER = 200;
 

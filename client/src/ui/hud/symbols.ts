@@ -141,11 +141,14 @@ export const DUTY_ICON: Record<string, IconName> = {
 const NO_PLACE_BELOW = -9000;
 export const isPlaced = (mark: Mark) => mark.y >= NO_PLACE_BELOW;
 
+/** What is wrong with a member of the party. */
+const MATE_ICON: Record<string, IconName> = { sos: 'sos', cold: 'snow' };
+
 /** Symbol of a marker. The goal gets the symbol of its task. */
 export function markIcon(mark: Mark, dutyIcon: IconName): IconName {
   if (mark.kind === 'goal') return dutyIcon;
   if (mark.kind === 'signal') return SIGNAL_LOOKS[Number(mark.icon)]?.icon ?? 'come';
-  if (mark.kind === 'mate') return mark.icon === 'sos' ? 'sos' : 'friend';
+  if (mark.kind === 'mate') return MATE_ICON[mark.icon ?? ''] ?? 'friend';
   if (mark.kind === 'event') return eventIcon(mark.icon ?? '');
   return MARK_ICON[mark.kind];
 }

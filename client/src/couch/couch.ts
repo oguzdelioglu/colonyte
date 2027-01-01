@@ -1,7 +1,16 @@
 // The page around two games. It shows each of them in a frame, reads the gamepads and hands them to the half they belong
 // to, and holds what both halves have to know of each other, see game/seat.ts.
 import { padName } from '../game/pad-kinds.ts';
-import { type Couch, type Half, KEYBOARD, type Seat, type SeatDevice, type SeatPlayer } from '../game/seat.ts';
+import {
+  type Couch,
+  EARS,
+  type Ears,
+  type Half,
+  KEYBOARD,
+  type Seat,
+  type SeatDevice,
+  type SeatPlayer,
+} from '../game/seat.ts';
 import { load, prepareHalf, save } from '../ui/storage.ts';
 import { Doorway, otherOf } from './doorway.ts';
 import { type CouchRecord, saveRecord } from './record.ts';
@@ -42,6 +51,7 @@ export class CouchPage implements Couch {
   private readonly doorway = new Doorway();
   private isSwapped: boolean;
   private isForTv = load('tv') === '1';
+  private heard: Ears = EARS.find((ears) => ears === load('ears')) ?? 'apart';
   /** The second half waits here until the first one has been loaded. */
   private waiting: (() => void)[] = [];
   private gamepads: readonly (Gamepad | null)[] = [];
@@ -159,6 +169,18 @@ export class CouchPage implements Couch {
   reload() {
     for (const { half } of this.frames.values()) half?.onLeave();
     location.reload();
+  }
+
+  // ---- sound ----
+
+  get ears() {
+    return this.heard;
+  }
+
+  set ears(ears) {
+    this.heard = ears;
+    save('ears', ears);
+    this.tellHalves();
   }
 
   // ---- size ----

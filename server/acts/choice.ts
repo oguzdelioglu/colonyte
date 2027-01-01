@@ -5,15 +5,22 @@ import { nearDew } from '../../shared/wild.ts';
 import { FLOWERS, HIVE, POND, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
-import { offerCombWork, offerHoneyToRob } from './comb-choice.ts';
-import { isSwimming, offerPartnerWork, offerRescue, offerSocialWork } from './company.ts';
-import { type Choice, RESIN_TRACE, setHint } from './hints.ts';
+import { offerCombWork, offerHoneyToRob, offerRoom } from './comb-choice.ts';
+import { isSwimming, offerPartnerWork, offerRescue, offerSocialWork, offerWarmth } from './company.ts';
+import {
+  type Choice,
+  EMPTY_FLOWER,
+  FED_ENERGY,
+  FULL_LOAD,
+  isUnloading,
+  REFILLED_FLOWER,
+  RESIN_TRACE,
+  setHint,
+} from './hints.ts';
 
-/** A flower with less than this is empty. */
-const MIN_FLOWER_CONTENT = 0.03;
-/** The crop is full above this share. */
-const FULL_CROP = 0.98;
-/** A hornet with more energy does not eat. */
+/** A bee with more in its crop does not begin to drink. One that has begun goes on until it is full. */
+const ALMOST_FULL = 0.98;
+/** A hornet with more energy does not begin to eat. */
 const HORNET_FULL_ENERGY = 96;
 /** Squared reach of a drop of resin, in cm. */
 const RESIN_REACH_SQUARED = 36;
@@ -29,8 +36,8 @@ export function offerWork(game: Game, entity: Entity) {
   const previous: Choice = { hint: entity.hint, target: entity.hintTarget };
   setHint(entity, Hint.none, 0);
   if (entity.isBee && (mode === Mode.walk || isSwimming(entity)) && offerRescue(game, entity)) return;
-  if (mode !== Mode.walk) return;
-  if (entity.isHornet) offerHornetWork(game, entity);
+  if (mode !== Mode.walk || offerWarmth(game, entity, previous)) return;
+  if (entity.isHornet) offerHornetWork(game, entity, previous);
   else if (entity.isBee) offerBeeWork(game, entity, previous);
   else if (entity.isRival && entity.body.tag === Surface.comb) offerHoneyToRob(game, entity);
 }
@@ -40,9 +47,11 @@ export function offerWork(game: Game, entity: Entity) {
 function offerBeeWork(game: Game, bee: Entity, previous: Choice) {
   const { tag } = bee.body;
   if (tag === Surface.flower) {
-    offerFlower(game, bee);
+    offerFlower(game, bee, previous);
     if (bee.hint) return;
   }
+  const hasBegunToUnload = !bee.bot && bee.busy > 0 && isUnloading(previous.hint);
+  if (hasBegunToUnload && tag === Surface.comb && offerRoom(game, bee, previous.hint)) return;
   if (offerPartnerWork(game, bee, previous) || offerSocialWork(game, bee)) return;
   if (tag === Surface.comb) {
     offerCombWork(game, bee);
@@ -56,22 +65,44 @@ function offerBeeWork(game: Game, bee: Entity, previous: Choice) {
     setHint(bee, Hint.snow, 0);
     return;
   }
-  const isThirsty = bee.water + bee.nectar < FULL_CROP || (!bee.bot && bee.energy < REST);
+  const isThirsty = hasRoomFor(Hint.water, bee, previous) || (!bee.bot && bee.energy < REST);
   if (isThirsty && isAtWater(game, bee)) {
     setHint(bee, Hint.water, 0);
     return;
   }
-  if (tag === Surface.wood) offerTree(game, bee);
+  if (tag === Surface.wood) offerTree(game, bee, previous);
 }
 
-function offerFlower({ world, flora }: Game, bee: Entity) {
+/** Whether the crop has room for what this work would put into it. */
+function hasRoomFor(hint: number, bee: Entity, previous: Choice): boolean {
+  const hasBegun = bee.busy > 0 && previous.hint === hint;
+  return bee.nectar + bee.water < (hasBegun ? FULL_LOAD : ALMOST_FULL);
+}
+
+/**
+ * Whether the flower below has something to get. A player who has begun with it is told how that ends, also when others have
+ * emptied it meanwhile. After the player itself has emptied it, a few drops are not enough to begin again.
+ */
+function hasFood({ flora }: Game, { body, drained }: Entity, food: 'nectar' | 'pollen', hasBegun: boolean): boolean {
+  const content = flora[food][body.ref]!;
+  if (drained[food] === body.ref) return content > REFILLED_FLOWER;
+  return hasBegun || content > EMPTY_FLOWER;
+}
+
+/** Whether a player is in the middle of this work, and at the same flower. */
+const isInMiddleOf = (hint: number, { bot, busy, body }: Entity, previous: Choice) =>
+  !bot && busy > 0 && previous.hint === hint && previous.target === body.ref;
+
+function offerFlower(game: Game, bee: Entity, previous: Choice) {
   const flower = bee.body.ref;
-  const species = FLOWERS[world.flowers[flower]!.species]!;
-  const hasNectar = species.nectar && flora.nectar[flower]! > MIN_FLOWER_CONTENT;
-  const hasPollen = species.pollen && flora.pollen[flower]! > MIN_FLOWER_CONTENT;
-  if (hasNectar && bee.nectar + bee.water < 1) setHint(bee, Hint.nectar, flower);
+  const species = FLOWERS[game.world.flowers[flower]!.species]!;
+  const hasBegun = (food: 'nectar' | 'pollen') => isInMiddleOf(Hint[food], bee, previous);
+  const has = (food: 'nectar' | 'pollen') => species[food] > 0 && hasFood(game, bee, food, hasBegun(food));
+  const canDrink = has('nectar') && bee.nectar + bee.water < FULL_LOAD;
   // resin sticks to the baskets, so there is no room for pollen
-  else if (hasPollen && bee.pollen < 1 && bee.resin <= RESIN_TRACE) setHint(bee, Hint.pollen, flower);
+  const canCollect = has('pollen') && bee.pollen < FULL_LOAD && bee.resin <= RESIN_TRACE;
+  if (canDrink && !(canCollect && hasBegun('pollen'))) setHint(bee, Hint.nectar, flower);
+  else if (canCollect) setHint(bee, Hint.pollen, flower);
 }
 
 /** At the entrance of the hive, where resin becomes propolis and where the snow lies. */
@@ -90,19 +121,19 @@ export function isAtWater({ world }: Game, { body }: Entity): boolean {
 }
 
 /** Honeydew for the crop, otherwise resin for the baskets. */
-function offerTree(game: Game, bee: Entity) {
+function offerTree(game: Game, bee: Entity, previous: Choice) {
   const { world, sky } = game;
   const { x, y, z } = bee.body;
   const { season } = sky.calendar;
   const isDewSeason = season < 2.9 && season > 0.15;
-  if (isDewSeason && bee.nectar + bee.water < FULL_CROP && bee.duty?.k !== 'resin') {
+  if (isDewSeason && hasRoomFor(Hint.dew, bee, previous) && bee.duty?.k !== 'resin') {
     const dew = nearDew(world, x, y, z);
     if (dew >= 0) {
       setHint(bee, Hint.dew, dew);
       return;
     }
   }
-  if (bee.resin >= 1 || bee.pollen >= 0.05) return;
+  if (bee.resin >= FULL_LOAD || bee.pollen >= 0.05) return;
   const resin = findResin(game, bee);
   if (resin >= 0) setHint(bee, Hint.resin, resin);
 }
@@ -115,19 +146,22 @@ const findResin = ({ world }: Game, { body }: Entity) =>
 
 // ---- hornets ----
 
-function offerHornetWork(game: Game, hornet: Entity) {
+function offerHornetWork(game: Game, hornet: Entity, previous: Choice) {
   const { tag, ref } = hornet.body;
   if (tag === Surface.comb) {
     offerHoneyToRob(game, hornet);
     return;
   }
-  const isHungry = hornet.energy < HORNET_FULL_ENERGY;
+  const isEating = hornet.busy > 0 && (previous.hint === Hint.drinkSap || previous.hint === Hint.secretion);
+  const isHungry = hornet.energy < (isEating ? FED_ENERGY : HORNET_FULL_ENERGY);
   if (tag === Surface.paper || tag === Surface.nest) {
     if (hornet.prey > 0) setHint(hornet, Hint.feedNest, 0);
     else if (isHungry && game.nest.sugar > 2) setHint(hornet, Hint.secretion, 0);
     return;
   }
   if (!isHungry) return;
-  if (tag === Surface.flower && game.flora.nectar[ref]! > MIN_FLOWER_CONTENT) setHint(hornet, Hint.drinkSap, ref);
-  else if (tag === Surface.wood && findResin(game, hornet) >= 0) setHint(hornet, Hint.drinkSap, TREE_SAP);
+  if (tag === Surface.flower) {
+    const hasBegun = isInMiddleOf(Hint.drinkSap, hornet, previous);
+    if (hasFood(game, hornet, 'nectar', hasBegun)) setHint(hornet, Hint.drinkSap, ref);
+  } else if (tag === Surface.wood && findResin(game, hornet) >= 0) setHint(hornet, Hint.drinkSap, TREE_SAP);
 }

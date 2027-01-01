@@ -7,10 +7,12 @@ import { controls, signals } from './controls.ts';
 import { couch, people } from './couch.ts';
 import { creatures } from './creatures.ts';
 import { family, familyNames } from './family.ts';
+import { flight } from './flight.ts';
 import { goals } from './goals.ts';
 import { deeds, league, tiers, titles } from './league.ts';
 import { abilities, causes, hornetJobs, jobs, lifeCard, records, synergies } from './life.ts';
 import { album, branches, lineage, looks, moments, notebook, phases } from './lineage.ts';
+import { load } from './load.ts';
 import { menu } from './menu.ts';
 import { readyNames } from './names.ts';
 import { pad, padPlaces } from './pad.ts';
@@ -22,7 +24,7 @@ import { settings } from './settings.ts';
 import { actions, markers, status } from './status.ts';
 import { steps, tasks, work } from './tasks.ts';
 import { tour } from './tour.ts';
-import { compass, flowers, places, seasons } from './world.ts';
+import { combs, compass, flowers, places, seasons } from './world.ts';
 
 /** English: the source language. Every other language must have exactly these keys. */
 export const en = {
@@ -53,6 +55,8 @@ export const en = {
   status,
   actions,
   markers,
+  flight,
+  load,
   play,
   notices,
   tips,
@@ -78,5 +82,6 @@ export const en = {
   seasons,
   places,
   flowers,
+  combs,
   compass,
 };

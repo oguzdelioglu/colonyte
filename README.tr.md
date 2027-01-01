@@ -24,7 +24,7 @@ Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
 - **Parti kurarsın.** Aynı taraftan altı oyuncuya kadar herkes birbirini her yerde görür: ekranda, pusulada ve haritada. Yakındakileri çağırır ya da arkadaşına bağlantı gönderirsin.
 - **Birlikte iş yaparsın.** Yan yana oynayan iki oyuncuya ortak görevler gelir: biri dans eder, öteki çiçekleri bulur; biri kertenkeleyi oyalar, öteki vurur. Aranızdaki bağ aylarca büyür ve arılarınızdan uzun yaşar.
 - **Aile kurarsın.** En çok on iki oyuncu kalıcı olarak bir arada kalır: bir ad, bir mühür ve petekte, oynamayan herkesin uyuduğu bir köşe. Her hafta bütün aileye bir hedef gelir, ailelerin ayrı bir ligi vardır.
-- **Ekranı paylaşırsın.** İki kişi bir bilgisayarda ya da televizyonda yan yana oynar: klavye ve oyun koluyla ya da iki oyun koluyla. Aynı tarayıcıyı bütün aile kullanabilir, küçük çocuklar için sohbetsiz bir profil vardır.
+- **Ekranı paylaşırsın.** İki kişi bir bilgisayarda ya da televizyonda yan yana oynar: klavye ve oyun koluyla ya da iki oyun koluyla. Bir çift kulaklığı paylaşınca herkes yalnız kendi arısını duyar. Aynı tarayıcıyı bütün aile kullanabilir, küçük çocuklar için sohbetsiz bir profil vardır.
 - **Arkadaş edinirsin.** Sevdiğin oyuncuları ekler, oyuna girdiklerini görürsün. Seni partiye kimin çağırabileceğini sen seçersin, istemediğin oyuncuyu engellersin.
 - **Avlanır ve avlanırsın.** Lavantada peygamberdevesi, gölette kurbağa, gelincikli yamaçta kertenkele bekler. Doğru anda sıyrıl, sonra karşılık ver.
 - **Eşek arısını birlikte yenersiniz.** Tek arı yetmez. Sekiz arı ona sarılıp titrerse topun içi 44 °C'yi aşar ve eşek arısı ölür.

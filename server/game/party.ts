@@ -2,6 +2,7 @@
 // the accounts of its members, so it outlives lost connections, new lives and, for a while, a restart of the server.
 import { randomBytes } from 'node:crypto';
 import { Mode } from '../../shared/actions.ts';
+import { HEAT } from '../../shared/constants.ts';
 import {
   INVITATION_SECONDS,
   type MatePlace,
@@ -411,5 +412,7 @@ function placeOf(n: number, entity: Entity): MatePlace {
   if (!entity.alive || entity.body.mode === Mode.dead) state = MateState.dead;
   else if (entity.hp <= 0) state = MateState.down;
   else if (entity.inside > 0.5) state = MateState.inside;
-  return [n, Math.round(x), Math.round(y), Math.round(z), Math.round(Math.max(0, entity.hp)), state];
+  const place: MatePlace = [n, Math.round(x), Math.round(y), Math.round(z), Math.round(Math.max(0, entity.hp)), state];
+  if (state !== MateState.dead && state !== MateState.down && entity.heat < HEAT.takeoff) place.push(1);
+  return place;
 }

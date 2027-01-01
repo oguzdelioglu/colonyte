@@ -29,8 +29,9 @@ export const tour = {
     '{vision} shows the meadow as a bee sees it. Hold {wheel} to call other players or to warn them. {pause} opens the settings and this tour.',
   sensesTouch: '{vision} shows the meadow as a bee sees it. {wheel} calls other players or warns them.',
   mapTitle: 'Map',
-  map: 'Outside, you see here where the hive, your task and your enemies are. {map} opens the large map.',
-  mapTouch: 'Outside, you see here where the hive, your task and your enemies are. Touch it for the large map.',
+  map: 'In the hive you see the three combs from above, and the side with your task shines. Outside you see the meadow with the hive, your task and your enemies. {map} opens the large map.',
+  mapTouch:
+    'In the hive you see the three combs from above, and the side with your task shines. Outside you see the meadow. Touch it for the large map.',
   leagueTitle: 'League and colony',
   league: 'How the colony is doing, and your place among all players. {tab} opens the Honey League.',
   leagueTouch:

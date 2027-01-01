@@ -1,6 +1,7 @@
 // The JSON messages of the server. Frequent data (snapshots, flowers, cells) is binary, see shared/protocol.ts.
 // Every message also carries its name in the field `t`.
 
+import type { Load, LoadEnd } from '../../../shared/actions.ts';
 import type { ChatLine, ChatRefusal } from '../../../shared/chat.ts';
 import type { AgeGroup, ChatGate } from '../../../shared/chat-rules.ts';
 import type {
@@ -416,6 +417,8 @@ export interface ServerMessages {
   };
   calm: { k: string };
   late: object;
+  /** Continuous work is finished. k: what it has filled, e: why, more: the flower has something else. */
+  load: { k: Load; e: LoadEnd; more?: 1 };
   /** The best flight of the course of this race: its time, 0 when there is none, and its way, see shared/ghost.ts. */
   ghost: { ms: number; path: number[] };
   /** Difference to the best flight at a ring, in ms. */
@@ -483,6 +486,9 @@ export interface ServerMessages {
   rescued: FromBee;
   fed: FromBee;
   groomed: FromBee;
+  /** A friend warms the player, or has warmed the player up. gave: the player has warmed the friend. */
+  warms: FromEntity;
+  warmed: FromEntity & { gave?: 1 };
   ask: FromEntity;
   nodance: FromEntity;
   danceroom: FromEntity;

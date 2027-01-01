@@ -2,11 +2,12 @@
 
 import { clamp } from '../engine/math.ts';
 import type { GameClient } from '../game/game.ts';
-import { isHalf, isOnRight, leadsSound, onSeat } from '../game/seat.ts';
+import { hearing, isHalf, onSeat } from '../game/seat.ts';
 import { onSettings, settings } from '../ui/store.ts';
 import { Ambience } from './ambience.ts';
 import { BodySounds } from './body-sounds.ts';
 import { createWingWave } from './buzz.ts';
+import { type Ear, EarOutput, onEarTest } from './ears.ts';
 import { FightSounds } from './fight-sounds.ts';
 import { MenuMusic } from './nature.ts';
 import { createPinkNoise, createRoomEcho, createWhiteNoise } from './noise.ts';
@@ -24,9 +25,7 @@ const SIGNAL_MELODIES = [
 ];
 const DEFAULT_SIGNAL_MELODY = [523];
 
-/** With two players, each one is heard more from their own side, and both together are not louder than one. */
-const HALF_PAN = 0.35;
-const HALF_VOLUME = 0.75;
+const EAR_TEST_VOLUME = 0.3;
 
 export class Sound {
   ctx: AudioContext | null = null;
@@ -39,8 +38,10 @@ export class Sound {
   // ---- exist as soon as `ctx` exists ----
   /** Main volume. */
   private out!: GainNode;
-  /** From which side of the screen everything comes. */
-  private panner!: StereoPannerNode;
+  /** With two players everyone has an ear of their own. */
+  private ears!: EarOutput;
+  /** How this half was heard a moment ago. */
+  private heard = '';
   private wingBus!: GainNode;
   private natureBus!: GainNode;
   /** Share of the echo. */
@@ -65,6 +66,7 @@ export class Sound {
       this.applyVolume();
     });
     onSeat(() => this.applyVolume());
+    onEarTest((ear) => this.testEar(ear));
     document.addEventListener('visibilitychange', () => {
       if (!this.ctx) return;
       if (document.hidden || settings.vol <= 0) void this.ctx.suspend();
@@ -77,11 +79,22 @@ export class Sound {
     const { ctx } = this;
     if (!ctx) return;
     const glide = (node: GainNode, volume: number) => node.gain.setTargetAtTime(volume, ctx.currentTime, 0.05);
-    glide(this.out, this.muted ? 0 : settings.vol ** 1.7 * 1.25 * (isHalf() ? HALF_VOLUME : 1));
+    glide(this.out, this.muted ? 0 : this.mainVolume);
     glide(this.wingBus, busLevel('vWing'));
-    glide(this.natureBus, leadsSound() ? busLevel('vAmb') : 0);
-    const side = isOnRight() ? HALF_PAN : -HALF_PAN;
-    this.panner.pan.setTargetAtTime(isHalf() ? side : 0, ctx.currentTime, 0.05);
+    const { ear, side, leads } = hearing(this.menu);
+    glide(this.natureBus, leads ? busLevel('vAmb') : 0);
+    this.heard = `${ear}${side}${leads}`;
+    this.ears.route({ ear, side }, isHalf());
+  }
+
+  private get mainVolume() {
+    return settings.vol ** 1.7 * 1.25;
+  }
+
+  /** The settings let one ear sound. */
+  private testEar(ear: Ear) {
+    if (!this.ctx) this.allow();
+    if (this.ctx) this.ears.test(ear, this.mainVolume * EAR_TEST_VOLUME);
   }
 
   /**
@@ -120,8 +133,8 @@ export class Sound {
       release: 0.2,
     });
     this.out = new GainNode(context, { gain: 0 });
-    this.panner = new StereoPannerNode(context);
-    this.out.connect(compressor).connect(this.panner).connect(context.destination);
+    this.ears = new EarOutput(context);
+    this.out.connect(compressor).connect(this.ears.input);
     this.wingBus = new GainNode(context, { gain: busLevel('vWing') });
     this.natureBus = new GainNode(context, { gain: busLevel('vAmb') });
     this.wingBus.connect(this.out);
@@ -150,10 +163,11 @@ export class Sound {
     if (ctx?.state !== 'running') return;
     this.time += dt;
     const self = this.menu ? null : game?.self;
-    const isLeading = leadsSound();
-    this.ambience.isQuiet = !isLeading;
+    const { ear, side, leads } = hearing(this.menu);
+    if (this.heard !== `${ear}${side}${leads}`) this.applyVolume();
+    this.ambience.isQuiet = !leads;
     if (!self || !game) {
-      if (isLeading) this.music.update(dt);
+      if (leads) this.music.update(dt);
       this.wings.updateMenu();
       this.ambience.updateMenu(dt);
       return;
@@ -207,6 +221,17 @@ export class Sound {
       case 'fine':
         voices.melody([784, 1175], 0.05, 0.1);
         break;
+      // a flower is empty or a meal is over; the bee can carry no more; the colony has got it
+      case 'gathered':
+        voices.melody([698, 880], 0.07, 0.08);
+        break;
+      case 'full':
+        voices.melody([523, 698, 880, 1047], 0.055, 0.1);
+        break;
+      case 'stored':
+        voices.tone(220, 165, 0.12, 0.1, { type: 'triangle' });
+        voices.melody([698, 523], 0.08, 0.07);
+        break;
       case 'offer':
         voices.melody([440, 587], 0.09, 0.06);
         break;
@@ -236,6 +261,10 @@ export class Sound {
         break;
       case 'dash':
         voices.hiss(0.2, 600, 0.7, 0.2, { to: 2600 });
+        break;
+      case 'grounded':
+        voices.tone(262, 247, 0.12, 0.07, { type: 'triangle' });
+        voices.tone(208, 196, 0.16, 0.07, { type: 'triangle', at: 0.11 });
         break;
       case 'whoosh':
         voices.hiss(0.6, 260, 0.7, 0.3, { to: 1300 });

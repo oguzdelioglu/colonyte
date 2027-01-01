@@ -33,6 +33,17 @@ export const flowers = {
   ivy: 'Ivy',
 };
 
+/** The three combs in the hive, as seen by whoever comes in. */
+export const combs = {
+  /** The side of the comb that the player walks on is not the one with the target. */
+  behind: 'On the other side',
+  left: 'Left comb',
+  middle: 'Middle comb',
+  right: 'Right comb',
+  /** {comb} is one of the three above. */
+  farSide: '{comb}, far side',
+};
+
 /** Compass directions, clockwise from north. */
 export const compass = {
   directions: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],

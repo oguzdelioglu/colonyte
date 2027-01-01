@@ -1,15 +1,18 @@
 // The body of a bee: heat, energy, wetness, worn wings, health and age. They decide whether it can fly and how fast it is.
 
-import { Act, Mode } from '../shared/actions.ts';
+import { Act, Hint, Mode } from '../shared/actions.ts';
 import { BOND_GIFTS } from '../shared/bond.ts';
-import { BEE_DAY_S, Button, HEAT, Kind } from '../shared/constants.ts';
+import { BEE_DAY_S, Button, HEAT, Kind, WET } from '../shared/constants.ts';
+import { DRIZZLE, type FlightCondition, groundingOf, isShakenOff } from '../shared/grounding.ts';
 import { BOON, GIFT } from '../shared/lineage.ts';
 import { clamp } from '../shared/rng.ts';
+import { WARMTH } from '../shared/rules.ts';
 import { SURGE } from '../shared/surge.ts';
 import { SYNERGY } from '../shared/synergy.ts';
 import { HIVE } from '../shared/world.ts';
 import { USUAL_CARE } from './colony.ts';
 import type { Entity } from './entity.ts';
+import { isLearning } from './game/newcomers.ts';
 import type { Game } from './game.ts';
 
 /** Hunger does not take the health of a player below this value. */
@@ -42,7 +45,19 @@ const MAX_COLD_EFFORT = 14;
 /** Body temperatures at which a bee is comfortable, °C. An inherited endurance draws the balance towards them. */
 const COMFORT = [34, 39] as const;
 /** A bee on foot in the cold gets this share of that. */
-const COLD_EFFORT_ON_FOOT = 0.45;
+const COLD_EFFORT_ON_FOOT = 0.6;
+/** Two things keep a cold bee outside ready to fly, °C: its muscles while it works, and the sun at noon. */
+const WORK_HEAT = 15;
+const SUN_HEAT = 5;
+/** Who still learns to fly never gets colder than this (°C), and never wetter (0..1). */
+const LEARNER_HEAT = HEAT.takeoff + 2;
+const LEARNER_WET = 0.5;
+/** Time constants of the temperature of the body, in seconds: shivering is the fast way to get warm. */
+const INERTIA = { shivering: 3.5, coolingInFlight: 45, cooling: 70, warmingInFlight: 30, warming: 46 } as const;
+/** Two bees that press against each other lose less heat, °C. */
+const EMBRACE = 5;
+/** What a downpour adds to the wetness per second, 0..1. */
+const SOAKING = { inFlight: 0.05, onFoot: 0.028, inWater: 0.5 } as const;
 /** What each °C of the harder work adds to the energy that a flight uses. */
 const COLD_ENERGY_USE = 0.03;
 /** Seconds of flight that wear the wings out completely. */
@@ -53,8 +68,6 @@ const CROP_MEAL_BELOW = 30;
 const VENOM_SLOWDOWN = 0.35;
 /** Speeds are rounded to this fraction so that client and server calculate with the same value. */
 const SPEED_STEPS = 160;
-/** With this many bees clinging to it, nobody can fly. */
-const CLINGERS_THAT_GROUND = 5;
 
 /** What the bee is doing in this step. One object serves every bee, which saves an allocation per tick. */
 const activity = {
@@ -62,12 +75,29 @@ const activity = {
   isSprinting: false,
   isDancing: false,
   isShivering: false,
+  /** so many bodies shiver for it, each as fast as its own: with a friend it is more than one */
+  heaters: 0,
+  /** a friend warms it, or it warms a friend */
+  isEmbraced: false,
+  isCosy: false,
+  /** on foot, outside */
+  isWorking: false,
   isInside: false,
   speed: 0,
   /** extra heat from harder work of the muscles in cold air, °C */
   coldEffort: 0,
   /** weight of everything it carries */
   load: 0,
+};
+/** What decides whether it can fly. Reused like `activity`. */
+const condition: FlightCondition = {
+  energy: 0,
+  heat: 0,
+  wet: 0,
+  clingers: 0,
+  isStunned: false,
+  isRaining: false,
+  isFlying: false,
 };
 
 /** Advances the body by one step. */
@@ -83,7 +113,7 @@ export function live(game: Game, entity: Entity, dt: number) {
     bleedOut(game, entity, dt);
     return;
   }
-  readActivity(entity);
+  readActivity(game, entity);
   if ((game.tick + entity.id) % SHELTER_CHECK_TICKS === 0) {
     entity.sheltered = entity.inside > 0.35 || game.sheltered(body.x, body.y, body.z);
   }
@@ -135,7 +165,7 @@ function bleedOut(game: Game, entity: Entity, dt: number) {
   if (entity.downSeconds <= 0) game.die(entity, entity.lastBy);
 }
 
-function readActivity(entity: Entity) {
+function readActivity(game: Game, entity: Entity) {
   const { mode, vx, vy, vz } = entity.body;
   const speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
   activity.speed = speed;
@@ -143,6 +173,12 @@ function readActivity(entity: Entity) {
   activity.isSprinting = activity.isFlying && entity.held(Button.sprint) && speed > 30;
   activity.isDancing = mode === Mode.dance;
   activity.isInside = entity.inside > 0.5;
+  activity.isWorking = mode === Mode.walk && entity.busy > 0 && !activity.isInside;
+  activity.isShivering = isShivering(entity);
+  const isWarmed = game.time < entity.warmedUntil && mode === Mode.walk;
+  activity.heaters = Number(activity.isShivering) + (isWarmed ? entity.warmedBy : 0);
+  activity.isEmbraced = isWarmed || isWarmingFriend(entity);
+  activity.isCosy = game.time < entity.cosyUntil;
 }
 
 /** Days lived beyond the natural life span. */
@@ -152,30 +188,43 @@ const daysOverdue = (entity: Entity) => Math.max(0, entity.age - entity.lifeDays
 
 function updateWetness(game: Game, entity: Entity, dt: number) {
   const { wetness } = game.sky;
-  const isInRain = wetness > 0.05 && !entity.sheltered;
-  // from the wings of a good family the rain runs off
-  const wettest = entity.hasGift('wing', 0) ? GIFT.rain : 1;
-  if (isInRain && entity.wet < wettest) {
-    entity.wet = Math.min(wettest, entity.wet + dt * wetness * (activity.isFlying ? 0.05 : 0.028));
-  } else if (!isInRain || entity.wet > wettest) {
-    entity.wet = clamp(entity.wet - dt * (activity.isInside ? 0.06 : 0.024));
+  const { isFlying, isInside, heaters } = activity;
+  const shaken = heaters ? WET.shaken : 0;
+  if (entity.body.swim > 0) {
+    entity.wet = Math.min(WET.inWater, entity.wet + dt * SOAKING.inWater);
+    return;
   }
-  if (entity.body.swim > 0) entity.wet = Math.min(1, entity.wet + dt * 0.5);
+  const isInRain = wetness > DRIZZLE && !entity.sheltered;
+  // from the wings of a good family the rain runs off
+  const wettest = Math.min(entity.hasGift('wing', 0) ? GIFT.rain : 1, isLearning(entity) ? LEARNER_WET : 1);
+  if (isInRain && entity.wet <= wettest) {
+    const soaked = wetness * (isFlying ? SOAKING.inFlight : SOAKING.onFoot);
+    entity.wet = Math.min(wettest, clamp(entity.wet + dt * (soaked - shaken)));
+  } else {
+    entity.wet = clamp(entity.wet - dt * ((isInside ? WET.driesInside : WET.dries) + shaken));
+  }
 }
 
 // ---- heat ----
 
-/** Shivering warms the body: with its own key, or with the take-off key while too cold to fly. */
+/**
+ * Shivering warms the body and shakes the wings dry: with its own key, or with the take-off key for as long as cold or wet
+ * wings keep the insect from flying.
+ */
 function isShivering(entity: Entity): boolean {
-  const { mode } = entity.body;
+  const { mode, swim } = entity.body;
   if (mode === Mode.cling) return true;
-  if (mode !== Mode.walk || entity.energy <= 1) return false;
-  return entity.held(Button.warm) || (entity.heat < HEAT.takeoff && entity.held(Button.up));
+  if ((mode !== Mode.walk && swim <= 0) || entity.energy <= 0) return false;
+  return (
+    isWarmingFriend(entity) || entity.held(Button.warm) || (entity.held(Button.up) && isShakenOff(entity.grounding))
+  );
 }
 
+const isWarmingFriend = (entity: Entity) => entity.busy > 0 && entity.hint === Hint.warm;
+
 function showShivering(entity: Entity) {
-  if (entity.body.mode !== Mode.walk) return;
-  if (activity.isShivering) {
+  if (entity.body.mode !== Mode.walk || entity.busy === Act.shiver) return;
+  if (activity.heaters) {
     if (entity.act === Act.none || entity.act === Act.shiver) entity.setAct(Act.shiver);
   } else if (entity.act === Act.shiver) entity.setAct(Act.none);
 }
@@ -185,45 +234,53 @@ const coldEffortIn = (air: number): number => Math.min(MAX_COLD_EFFORT, Math.max
 
 /** How far the muscles warm the body above the air, °C. */
 function muscleHeat(): number {
-  const { isFlying, isSprinting, isShivering, isInside, speed, coldEffort } = activity;
+  const { isFlying, isSprinting, heaters, isEmbraced, isWorking, isInside, speed, coldEffort } = activity;
+  if (heaters) return 27 + coldEffort + (isEmbraced ? EMBRACE : 0);
   if (isFlying) {
     if (isInside) return 7 + coldEffort;
     return (isSprinting ? 24 : 19) + coldEffort;
   }
-  if (isShivering) return 27 + coldEffort;
+  if (isWorking) return 3 + coldEffort;
   if (speed > 1) return isInside ? 3 : 6 + coldEffort * COLD_EFFORT_ON_FOOT;
   return isInside ? 1.5 : 3 + coldEffort * COLD_EFFORT_ON_FOOT;
 }
 
 /** How slowly the body follows the balance, as a time constant in seconds. The hair keeps the heat in for a while. */
 function heatInertia(isCooling: boolean): number {
-  if (activity.isShivering) return 13;
-  if (isCooling) return activity.isFlying ? 45 : 70;
-  return activity.isFlying ? 30 : 46;
+  if (activity.heaters) return INERTIA.shivering / activity.heaters;
+  if (isCooling)
+    return (activity.isFlying ? INERTIA.coolingInFlight : INERTIA.cooling) * (activity.isCosy ? WARMTH.slower : 1);
+  return activity.isFlying ? INERTIA.warmingInFlight : INERTIA.warming;
 }
 
 function updateHeat(game: Game, entity: Entity, dt: number) {
-  activity.isShivering = isShivering(entity);
   showShivering(entity);
   const hasWarmPerk = entity.has('warm');
   const air = activity.isInside ? game.homeTemp(entity) : game.sky.temp;
   activity.coldEffort = coldEffortIn(air);
   let gain = muscleHeat();
   gain += (hasWarmPerk ? 4 : 0) - (hasWarmPerk ? 6.5 : 9) * entity.wet;
-  let balance = air + gain;
+  let balance = keepReady(air + gain, entity.sheltered ? 0 : game.sky.sunshine);
   if (balance > COOLING_FROM) {
     // evaporating water cools best, and uses the water up
     const hasWater = entity.water > 0.02;
     balance = COOLING_FROM + (balance - COOLING_FROM) * (hasWater ? 0.08 : 0.2);
-    if (activity.isShivering) balance = Math.min(balance, 41);
+    if (activity.heaters) balance = Math.min(balance, 41);
     if (hasWater && balance > 41) entity.water = Math.max(0, entity.water - dt * 0.012);
   }
   balance = towardsComfort(balance, entity.boon('endurance'));
   // the heat ball sets the temperature of the bees that form it
   if (entity.body.mode !== Mode.cling)
     entity.heat += (balance - entity.heat) * (1 - Math.exp(-dt / heatInertia(balance < entity.heat)));
+  if (isLearning(entity)) entity.heat = Math.max(entity.heat, LEARNER_HEAT);
   const isInCluster = entity.isBee && activity.isInside && game.sky.temp < CLUSTER_WARMING_BELOW;
   if (activity.isShivering && isInCluster) warmCluster(game, entity, dt);
+}
+
+/** What work and sun add to a balance that is too cold. They never make a bee hot. */
+function keepReady(balance: number, sunshine: number): number {
+  const warmth = (activity.isWorking ? WORK_HEAT : 0) + SUN_HEAT * sunshine;
+  return Math.max(balance, Math.min(COMFORT[0], balance + warmth));
 }
 
 /** With a full branch of endurance the body ends up a quarter less too cold or too hot. */
@@ -250,8 +307,8 @@ function warmCluster(game: Game, entity: Entity, dt: number) {
 /** Energy used per second. */
 function energyUse(): number {
   const { isFlying, isSprinting, isShivering, isDancing, isInside, speed, load, coldEffort } = activity;
-  if (isFlying) return (isSprinting ? 0.9 : 0.28) * (1 + 0.22 * load) * (1 + COLD_ENERGY_USE * coldEffort);
   if (isShivering) return 0.55;
+  if (isFlying) return (isSprinting ? 0.9 : 0.28) * (1 + 0.22 * load) * (1 + COLD_ENERGY_USE * coldEffort);
   if (speed > 1 || isDancing) return 0.07;
   return isInside ? 0.018 : 0.035;
 }
@@ -354,12 +411,15 @@ function entranceFactor(game: Game, entity: Entity): number {
 }
 
 function updateFlight(game: Game, entity: Entity) {
-  entity.canFly =
-    entity.energy > 0 &&
-    entity.wet < 0.8 &&
-    entity.heat > (activity.isFlying ? HEAT.sustain : HEAT.takeoff) &&
-    entity.clingers.size < CLINGERS_THAT_GROUND &&
-    entity.stun <= 0;
+  condition.energy = entity.energy;
+  condition.heat = entity.heat;
+  condition.wet = entity.wet;
+  condition.clingers = entity.clingers.size;
+  condition.isStunned = entity.stun > 0;
+  condition.isRaining = game.sky.wetness > DRIZZLE && !activity.isInside;
+  condition.isFlying = activity.isFlying;
+  entity.grounding = groundingOf(condition);
+  entity.canFly = entity.grounding === null;
   const speed =
     (entity.has('swift') ? 1.06 : 1) *
     (1 + BOON.wing.speed * entity.boon('wing')) *

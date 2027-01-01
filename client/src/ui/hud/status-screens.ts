@@ -156,9 +156,9 @@ export class StatusScreens {
 
   private tap(button: number) {
     const { input } = this.context.game;
-    input.touchButtons |= button;
+    input.holdButton(button);
     setTimeout(() => {
-      input.touchButtons &= ~button;
+      input.letGoOfButton(button);
     }, TAP_MS);
   }
 

@@ -43,7 +43,8 @@ export interface Particle {
   length: number;
 }
 
-export type Burst = 'hit' | 'bite' | 'venom' | 'heal' | 'dust' | 'done' | 'level' | 'splash' | 'fall' | 'spark';
+export type Burst =
+  'hit' | 'bite' | 'venom' | 'heal' | 'dust' | 'done' | 'level' | 'splash' | 'shake' | 'fall' | 'spark';
 
 /** Place, direction (a unit vector), force (1 is normal) and body scale of a burst. */
 interface Impact {
@@ -142,6 +143,9 @@ export class Particles {
         break;
       case 'splash':
         this.splash(impact);
+        break;
+      case 'shake':
+        this.shakeOff(impact);
         break;
       case 'spark':
         this.sparkle(impact);
@@ -281,6 +285,35 @@ export class Particles {
     for (let i = 0; i < this.count(isLevelUp ? 34 : 24, force); i++) this.confetti(i, x, y + 0.3 * scale, z, scale);
   }
 
+  /** A work has ended: a ring and a handful of lights in the colour of what the bee has got. */
+  puff(x: number, y: number, z: number, color: RGB, scale: number) {
+    this.spawn(Shape.wave, x, y, z, {
+      size: 0.3 * scale,
+      growth: 5 * scale,
+      color,
+      strength: 0.75,
+      cover: 0,
+      life: 0.5,
+      spin: 0,
+    });
+    for (let i = 0; i < this.count(14, 1); i++) {
+      const angle = random(0, 6.28);
+      const speed = random(1.5, 4) * scale;
+      this.spawn(Shape.glow, x, y, z, {
+        vx: Math.cos(angle) * speed,
+        vy: random(1.5, 5) * scale,
+        vz: Math.sin(angle) * speed,
+        size: random(0.08, 0.19) * scale,
+        color,
+        strength: 1,
+        cover: 0.4,
+        life: random(0.5, 1.1),
+        gravity: 3,
+        drag: 2,
+      });
+    }
+  }
+
   /** Every third piece is a light, the others are tumbling hexagons of wax. */
   private confetti(index: number, x: number, y: number, z: number, scale: number) {
     const isHexagon = index % 3 !== 0;
@@ -300,6 +333,22 @@ export class Particles {
       gravity: isHexagon ? 15 : 5,
       drag: 1.8,
     });
+  }
+
+  /** Drops of water that fly off wet wings to all sides. */
+  private shakeOff(impact: Impact) {
+    const { x, y, z, force, scale } = impact;
+    for (let i = 0; i < this.count(5, force); i++)
+      this.spawn(Shape.drop, x, y + 0.25 * scale, z, {
+        ...cone(impact, random(2, 6) * scale, 9 * scale),
+        size: random(0.025, 0.055) * scale,
+        color: [0.72, 0.86, 0.95],
+        strength: 0.9,
+        cover: 0.5,
+        life: random(0.3, 0.6),
+        gravity: 30,
+        drag: 1.2,
+      });
   }
 
   private splash({ x, y, z, force, scale }: Impact) {

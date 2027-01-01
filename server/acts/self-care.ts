@@ -22,11 +22,13 @@ export function emerge({ game, entity, dt }: WorkStep) {
 export function rest(step: WorkStep) {
   const { game, entity, dt } = step;
   entity.work = Math.min(1, entity.work + dt / REST_WARMUP_SECONDS);
-  entity.energy = Math.min(REST, entity.energy + dt * (0.9 + 0.9 * entity.work));
+  const gained = dt * (0.9 + 0.9 * entity.work);
+  entity.energy = Math.min(REST, entity.energy + gained);
   if (entity.hp < REST_HEALTH && game.time - entity.lastHurt > PEACE_SECONDS) entity.hp += dt * 0.7;
-  entity.workProgress = entity.energy / REST;
+  step.showRest(REST - entity.energy, gained);
   if (entity.energy >= REST) {
     game.count(entity, 'rest', 1);
     step.reselect();
+    step.endLoad('rest', 'full');
   }
 }

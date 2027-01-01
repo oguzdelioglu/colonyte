@@ -1,13 +1,15 @@
 // The body of the player: comb cells that fill like honey, and below them the age or, for a hornet, the nest.
-import { jobForAge, Kind } from '../../../../shared/constants.ts';
+import { HEAT, jobForAge, Kind } from '../../../../shared/constants.ts';
 import { Flag, type SelfState } from '../../../../shared/protocol.ts';
 import { SURGE } from '../../../../shared/surge.ts';
 import { clamp } from '../../engine/math.ts';
+import { LOAD_COLORS, type Stock } from '../../game/loads.ts';
 import { jobName, type MessageKey, t } from '../../i18n/index.ts';
 import { createElement, flash, HEXAGON_PATH, hexSvg, type IconName, keycap, setText, setVisible, svg } from '../dom.ts';
 import { perkRow } from '../perks.ts';
 import { dashOf, hasFlag } from '../player-state.ts';
 import type { HudContext } from './context.ts';
+import { LOAD_LOOKS } from './load-looks.ts';
 
 /** Smaller changes of the level are not drawn. */
 const VISIBLE_CHANGE = 0.004;
@@ -65,15 +67,17 @@ const LOWER_ROW = { x: 0, y: 50 };
 function createGauges() {
   const gauge = (symbol: IconName, color: string, column: number, row: typeof UPPER_ROW, name: MessageKey) =>
     new Gauge(symbol, color, column * COLUMN_WIDTH + row.x, row.y, t(name), row === UPPER_ROW);
+  const ofLoad = (stock: Stock, column: number, row: typeof UPPER_ROW, name: MessageKey) =>
+    gauge(LOAD_LOOKS[stock].symbol, LOAD_COLORS[stock], column, row, name);
   return {
-    energy: gauge('bolt', '#f5b335', 0, LOWER_ROW, 'status.energy'),
+    energy: ofLoad('energy', 0, LOWER_ROW, 'status.energy'),
     health: gauge('heart', '#e8654a', 1, LOWER_ROW, 'status.health'),
     heat: gauge('therm', '#f08a3c', 2, LOWER_ROW, 'status.heat'),
-    nectar: gauge('flower', '#e9a02a', 0, UPPER_ROW, 'status.nectar'),
-    pollen: gauge('pollen', '#ffd76a', 1, UPPER_ROW, 'status.pollen'),
-    water: gauge('water', '#5fb9dc', 2, UPPER_ROW, 'status.water'),
-    resin: gauge('resin', '#a3502a', 3, UPPER_ROW, 'status.resin'),
-    jelly: gauge('queen', '#e8dcb8', 3, LOWER_ROW, 'status.royalJelly'),
+    nectar: ofLoad('nectar', 0, UPPER_ROW, 'status.nectar'),
+    pollen: ofLoad('pollen', 1, UPPER_ROW, 'status.pollen'),
+    water: ofLoad('water', 2, UPPER_ROW, 'status.water'),
+    resin: ofLoad('resin', 3, UPPER_ROW, 'status.resin'),
+    jelly: ofLoad('jelly', 3, LOWER_ROW, 'status.royalJelly'),
     dash: gauge('dash', '#ffe9b0', 4, LOWER_ROW, 'actions.dash'),
     surge: gauge('surge', '#ffc93d', 5, LOWER_ROW, 'controls.surge'),
   };
@@ -81,15 +85,18 @@ function createGauges() {
 
 const LOW_ENERGY = 22;
 const LOW_HEALTH = 35;
-/** Body temperature in °C: below the first the bee is cold, above the second too hot. */
-const COLD = 30;
+/** Body temperature above which a bee is too hot, °C. Below HEAT.takeoff it is cold. */
 const HOT = 42;
 /** The gauge of the temperature begins at 14 °C and is full at 46 °C. */
 const GAUGE_MIN_HEAT = 14;
 const GAUGE_HEAT_RANGE = 32;
-/** Smaller loads are not shown. */
+/** Smaller loads are not shown, and with more than this there is no more room. */
 const MIN_LOAD = 0.015;
 const MIN_JELLY = 0.03;
+const FULL_LOAD = 0.97;
+/** A cell swells a little when something arrives in it. */
+const PULSE = { scale: [1, 1.14, 1] };
+const PULSE_MS = 220;
 
 const HEAT_LOOKS = {
   cold: { state: 'cold', color: '#79b8ff' },
@@ -98,7 +105,7 @@ const HEAT_LOOKS = {
 };
 
 function heatLook(heat: number) {
-  if (heat < COLD) return HEAT_LOOKS.cold;
+  if (heat < HEAT.takeoff) return HEAT_LOOKS.cold;
   return heat > HOT ? HEAT_LOOKS.hot : HEAT_LOOKS.normal;
 }
 
@@ -136,6 +143,14 @@ export class Gauges {
     flash(this.gauges.health.root);
   }
 
+  cellOf(stock: Stock): HTMLElement {
+    return this.gauges[stock].root;
+  }
+
+  pulse(stock: Stock) {
+    this.cellOf(stock).animate(PULSE, PULSE_MS);
+  }
+
   update(self: SelfState, isInside: boolean) {
     const { energy, health, heat, nectar, pollen, water, resin, jelly } = this.gauges;
     const isBee = self.kind !== Kind.hornet;
@@ -144,18 +159,21 @@ export class Gauges {
     const { state, color } = heatLook(self.heat);
     heat.set((self.heat - GAUGE_MIN_HEAT) / GAUGE_HEAT_RANGE, `${Math.round(self.heat)}°`, state);
     heat.root.style.setProperty('--k', color);
-    this.setLoad(nectar, self.nectar, self.nectar > MIN_LOAD);
-    this.setLoad(pollen, self.pollen, self.pollen > MIN_LOAD);
-    this.setLoad(water, self.water, self.water > MIN_LOAD);
-    this.setLoad(resin, self.resin, self.resin > MIN_LOAD);
-    this.setLoad(jelly, self.jelly, isBee && isInside && self.jelly > MIN_JELLY);
+    // nectar and water share the crop
+    const isCropFull = self.nectar + self.water > FULL_LOAD;
+    this.setLoad(nectar, self.nectar, self.nectar > MIN_LOAD, isCropFull);
+    this.setLoad(pollen, self.pollen, self.pollen > MIN_LOAD, self.pollen > FULL_LOAD);
+    this.setLoad(water, self.water, self.water > MIN_LOAD, isCropFull);
+    this.setLoad(resin, self.resin, self.resin > MIN_LOAD, self.resin > FULL_LOAD);
+    this.setLoad(jelly, self.jelly, isBee && isInside && self.jelly > MIN_JELLY, false);
     this.updateDash(self);
     this.updateSurge();
     this.updateLife(self, isBee);
   }
 
-  private setLoad(gauge: Gauge, load: number, isVisible: boolean) {
-    gauge.set(load, '', isVisible ? '' : 'gone');
+  private setLoad(gauge: Gauge, load: number, isVisible: boolean, isFull: boolean) {
+    const state = isFull ? 'brim' : '';
+    gauge.set(load, '', isVisible ? state : 'gone');
   }
 
   private updateDash(self: SelfState) {

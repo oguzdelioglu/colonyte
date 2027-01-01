@@ -89,8 +89,8 @@ await report.step('phone, upright and sideways: a touch anywhere goes on, every 
   assert.equal(upright[0], tr.tour.taskTitle);
   assert.equal(across.length, 10, across.join());
   assert.equal(await evaluate(phone, `document.querySelector('#touch').hidden`), false);
-  // the small map belongs to the meadow again
-  await waitUntil(phone, `document.querySelector('.minimap').hidden`);
+  // the map stays: in the hive it shows the combs
+  assert.equal(await evaluate(phone, `document.querySelector('.minimap').hidden`), false);
 });
 
 await report.step('the same player does not get it again, but the pause window has it', async () => {

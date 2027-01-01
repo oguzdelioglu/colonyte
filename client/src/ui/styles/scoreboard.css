@@ -37,7 +37,7 @@
   grid-area: colony;
 }
 /* The panel says more than the corner does, and nothing else should talk while it is read. */
-.panel-on #hud :is(.colony, .fests, .toasts, .tip, .ground, .evt, .prompt) {
+.panel-on #hud :is(.colony, .fests, .toasts, .tip, .ground, .evt, .prompt, .flight) {
   visibility: hidden;
 }
 
@@ -94,7 +94,7 @@
 }
 
 /* The own place, and what is next */
-.own {
+.own-rank {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -104,37 +104,37 @@
   border: 1.5px solid color-mix(in srgb, var(--tr) 60%, transparent);
   border-radius: 12px;
 }
-.own.tr-throne {
+.own-rank.tr-throne {
   background: linear-gradient(120deg, rgb(196 124 12 / 0.62), rgb(108 66 8 / 0.42));
 }
-.own .lg-cell {
+.own-rank .lg-cell {
   --c: var(--tr);
 }
-.own.tr-none .lg-cell {
+.own-rank.tr-none .lg-cell {
   --c: var(--honey);
 }
 .own-goal .nx {
   color: var(--tr);
 }
-.own .lg-cell svg {
+.own-rank .lg-cell svg {
   width: 54px;
   height: 62px;
 }
 /* The own family: its seal stands where the cell of the player is. */
-.own > .seal {
+.own-rank > .seal {
   width: 62px;
   height: 62px;
   margin: -3px;
 }
-.own > .iw .ic {
+.own-rank > .iw .ic {
   width: 40px;
   height: 40px;
   color: var(--honey);
 }
-.own-goal .goal {
+.own-goal .week-goal {
   margin-top: 9px;
 }
-.own-goal .goal small {
+.own-goal .week-goal small {
   color: rgb(255 244 217 / 0.84);
 }
 .own-who b,
@@ -165,7 +165,7 @@
   line-height: 1.15;
   color: var(--pollen);
 }
-.own .up {
+.own-rank .up {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -174,7 +174,7 @@
   color: #cfe88a;
   white-space: nowrap;
 }
-.own .up .ic {
+.own-rank .up .ic {
   width: 13px;
   height: 13px;
 }

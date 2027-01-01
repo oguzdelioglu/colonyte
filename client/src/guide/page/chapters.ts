@@ -68,6 +68,8 @@ const LEVEL_SKILL = [1, 2, 3, 4, 5].map((level) => 12 * level * level);
 const UNITS_PER_METRE = 100;
 const SECONDS_PER_HOUR = 3600;
 const PROTECTED_HOURS = NEWCOMER.protectedFor / SECONDS_PER_HOUR;
+/** An example of how many bees hold a hornet down. */
+const CLINGING_BEES = 5;
 
 function gettingStarted(text: Text): Chapter {
   const { g, t, game, number, percent, minutes, rich } = text;
@@ -118,12 +120,32 @@ function gettingStarted(text: Text): Chapter {
       {
         id: 'survive',
         title: g('sections.survive'),
-        body: paragraphs(g('survive.intro')) + table(symptomColumns, symptoms, 'sym') + note(g('survive.hungerNote')),
+        body:
+          paragraphs(g('survive.intro')) +
+          table(symptomColumns, symptoms, 'sym') +
+          note(g('survive.hungerNote')) +
+          heading('takeoff', g('survive.takeoffTitle')) +
+          paragraphs(g('survive.takeoff')) +
+          takeoffTable(text),
       },
       { id: 'news', title: g('sections.news'), body: newsList(text) },
     ],
   };
 }
+
+/** What the game says when a bee stays on the ground. */
+const takeoffTable = ({ g, t }: Text): string =>
+  table(
+    [g('survive.message'), g('survive.outcome')],
+    [
+      [t('flight.cold'), g('survive.coldThen')],
+      [t('flight.wet'), g('survive.wetThen')],
+      [t('flight.stunned'), g('survive.stunnedThen')],
+      [t('flight.tired'), g('survive.tiredThen')],
+      [t('flight.clung', { n: CLINGING_BEES }), g('survive.clungThen')],
+    ],
+    'sym',
+  );
 
 /** Two people at one screen, several people in one browser, the profile of a child, and the television. */
 const sharedScreen = ({ g, language }: Text): string =>
@@ -131,6 +153,8 @@ const sharedScreen = ({ g, language }: Text): string =>
   figure(image(`couch-${language}`, g('couch.alt'), 1600, 900), g('couch.caption')) +
   heading('devices', g('couch.devicesTitle')) +
   paragraphs(g('couch.devices')) +
+  heading('ears', g('couch.earsTitle')) +
+  paragraphs(g('couch.ears')) +
   heading('people', g('couch.peopleTitle')) +
   paragraphs(g('couch.people', { n: MAX_PEOPLE })) +
   heading('child', g('couch.childTitle')) +
@@ -153,6 +177,21 @@ function cellTable({ g, t, minutes }: Text): string {
       [t('status.honey'), g('cells.honeyLooks'), g('cells.honeyUse')],
       [g('cells.worn'), g('cells.wornLooks'), g('cells.wornUse')],
     ],
+  );
+}
+
+/** On which side of which comb a goal is. */
+function hiveWay({ g, t, language }: Text): string {
+  const names = {
+    behind: t('combs.behind'),
+    left: t('combs.left'),
+    middle: t('combs.middle'),
+    right: t('combs.right'),
+  };
+  return (
+    paragraphs(g('way.intro')) +
+    figure(image(`combs-${language}`, g('way.alt'), 1600, 900), g('way.caption')) +
+    paragraphs(g('way.mark', names), g('way.map'))
   );
 }
 
@@ -192,6 +231,7 @@ function theHive(text: Text): Chapter {
           lifeBar(text) +
           paragraphs(g('hive.age')),
       },
+      { id: 'hive-way', title: g('sections.way'), body: hiveWay(text) },
       {
         id: 'cells',
         title: g('sections.cells'),
@@ -252,6 +292,11 @@ function chatRules({ g, t }: Text): string {
 /** The latest changes, each with a link to its place in the guide. */
 function newsList({ g }: Text): string {
   const january = [
+    ['takeoff', g('news.takeoff')],
+    ['hive-way', g('news.way')],
+    ['gathering', g('news.gathering')],
+    ['warming', g('news.warming')],
+    ['ears', g('news.ears')],
     ['privacy', g('news.privacy')],
     ['delete-account', g('news.erase')],
     ['chat', g('news.rules')],
@@ -317,7 +362,8 @@ function zoneArticles({ g, zone, risk }: Text): string {
 }
 
 function theMeadow(text: Text): Chapter {
-  const { g, minutes } = text;
+  const { g, t, minutes } = text;
+  const fullLoads = { nectar: t('load.fullNectar'), pollen: t('load.fullPollen') };
   return {
     title: g('chapters.meadow'),
     sections: [
@@ -334,7 +380,14 @@ function theMeadow(text: Text): Chapter {
             g('flowers.intro'),
             g('flowers.haul', { from: HAUL_FROM, full: HAUL_FULL }),
             g('flowers.gold', { n: GOLD.latest, seconds: GOLD.seconds, xp: GOLD.xp, energy: GOLD.energy, hp: GOLD.hp }),
-          ) + bloomCalendar(text),
+          ) +
+          bloomCalendar(text) +
+          heading('gathering', g('gathering.title')) +
+          paragraphs(
+            g('gathering.flower', { empty: t('load.empty') }),
+            g('gathering.full', fullLoads),
+            g('gathering.store'),
+          ),
       },
       {
         id: 'seasons',
@@ -457,6 +510,7 @@ function questions({ g, t, language }: Text): string {
     links.map(([href, label]) => ` <a class="link" href="${href}">${label}</a>`).join('');
   const answers = [
     [g('questions.account'), g('questions.accountAnswer')],
+    [g('questions.takeoff'), g('questions.takeoffAnswer')],
     [g('questions.connection'), g('questions.connectionAnswer')],
     [g('questions.gamepad'), g('questions.gamepadAnswer')],
     [g('questions.couch'), g('questions.couchAnswer')],

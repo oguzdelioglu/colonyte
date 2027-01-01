@@ -103,6 +103,7 @@ function listenToTasks(listen: Listen, context: HudContext, { choice, taskCard, 
   });
   listen('calm', () => toasts.show(t('play.calm'), 'check', { tone: 'good', key: 'calm' }));
   listen('work', (message) => workPrompt.showGrade(message.q, message.n));
+  listen('load', (message) => workPrompt.showEnd(message));
 }
 
 /** What a finished race says: the first time, a new best one, or how it compares. A relay belongs to two. */
@@ -435,6 +436,15 @@ function listenToOtherBees(listen: Listen, { game, toasts, cue }: HudContext) {
   listen('fed', (message) => {
     toasts.show(t('notices.fedYou', { name: nameOf(message) }), 'drop', { tone: 'good', key: 'fed' });
     cue('soft');
+  });
+  listen('warms', (message) => {
+    toasts.show(t('notices.warmsYou', { name: nameOf(message) }), 'warm', { tone: 'good', key: 'warm' });
+    cue('soft');
+  });
+  listen('warmed', (message) => {
+    const text = t(message.gave ? 'notices.youWarmed' : 'notices.warmedYou', { name: nameOf(message) });
+    toasts.show(text, 'warm', { tone: 'good', seconds: 5, key: 'warm' });
+    cue('full');
   });
   listen('ask', (message) => {
     toasts.show(t('notices.asksFood', { name: nameOf(message) }), 'drop', { seconds: 6, key: `ask${message.id}` });

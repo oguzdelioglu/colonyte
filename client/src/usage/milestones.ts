@@ -2,6 +2,7 @@
 import { Mode } from '../../../shared/actions.ts';
 import { Flag } from '../../../shared/protocol.ts';
 import { deviceInUse, onDevice } from '../game/device.ts';
+import type { FlightCheck } from '../game/flight-check.ts';
 import { pads } from '../game/pads.ts';
 import { couch, isTv, KEYBOARD, neighbour, onSeat } from '../game/seat.ts';
 import type { Session } from '../game/session.ts';
@@ -14,6 +15,8 @@ const FLIGHT_CHECK_MS = 2000;
 /** The levels of a lineage, and of a family, that show how far players come. */
 const COUNTED_LEVELS = [1, 5, 10, 20, 30, 50, 100];
 const countedLevels = (from: number, to: number) => COUNTED_LEVELS.filter((level) => from < level && level <= to);
+/** The first times in a visit show what keeps players on the ground. */
+const MAX_REFUSED_FLIGHTS = 6;
 /** One fault can repeat in every frame. */
 const MAX_ERRORS = 3;
 const MAX_ERROR_LENGTH = 200;
@@ -42,6 +45,15 @@ export function watchMilestones(net: Net, session: Session) {
   watchSecondPlayer();
   watchErrors();
   if (!load('flown')) watchFirstFlight(net, session);
+}
+
+/** What keeps players on the ground, for how long, and whether they fly in the end. */
+export function watchFlightCheck(flight: FlightCheck) {
+  let count = 0;
+  flight.onEnd = (reason, seconds, hasTakenOff) => {
+    if (count++ < MAX_REFUSED_FLIGHTS)
+      countMilestone('flight_refused', { reason, seconds: Math.round(seconds), took_off: hasTakenOff });
+  };
 }
 
 /** How families come about: by hand, or because the game has asked two players who are together again and again. */

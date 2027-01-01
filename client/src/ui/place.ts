@@ -118,6 +118,9 @@ export function findFreePoint(area: Area, x: number, y: number, atEdge: AtEdge):
 /** Whether an arrow crosses what stands above the symbol. */
 export const pointsUp = (arrowAngle: number | null) => arrowAngle !== null && Math.sin(arrowAngle) < -0.5;
 
+/** Whether an arrow crosses what stands below the symbol. */
+export const pointsDown = (arrowAngle: number | null) => arrowAngle !== null && Math.sin(arrowAngle) > 0.5;
+
 /** Reused in every call: direction from the middle of the screen to a point outside the picture. Its y points down. */
 const direction = { x: 0, y: 0 };
 

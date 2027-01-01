@@ -1,4 +1,4 @@
-/* The work prompt with its progress ring, the grade of a finished work, and the key hints. */
+/* The work prompt with its progress ring, the words for the end of a work, what flies into the gauges, and the key hints. */
 
 .prompt {
   position: absolute;
@@ -218,6 +218,30 @@ html:not(.touch, .pad) .prompt.learn .ring b:has(kbd.long) {
 .prompt.spent .ring {
   opacity: 0.45;
 }
+
+/* The work has ended: the full ring with a check mark, for a moment */
+.prompt.done .ring .a {
+  fill: #3f5212;
+}
+.prompt.done .ring .p {
+  stroke: var(--leaf);
+}
+.prompt.done .ring {
+  animation: full-ring 0.34s var(--ease);
+}
+.prompt.done .ring .ic {
+  width: 24px;
+  height: 24px;
+  color: var(--leaf);
+}
+.prompt.done .how {
+  color: var(--leaf);
+}
+@keyframes full-ring {
+  40% {
+    scale: 1.22;
+  }
+}
 .grade {
   position: absolute;
   left: 50%;
@@ -241,6 +265,49 @@ html:not(.touch, .pad) .prompt.learn .ring b:has(kbd.long) {
 }
 .grade.g0 {
   color: var(--pollen);
+}
+/* How gathering ends stays longer, because it changes what comes next. It stands right above the bee. */
+.grade:is(.load-empty, .load-full, .load-stored) {
+  top: 45%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 23px;
+}
+.grade:is(.load-empty, .load-full, .load-stored).go {
+  animation-duration: 1.8s;
+}
+.grade .ic {
+  width: 1.15em;
+  height: 1.15em;
+}
+.load-empty {
+  color: var(--cream);
+}
+.load-full {
+  color: var(--pollen);
+}
+.load-stored {
+  color: var(--leaf);
+}
+
+/* One sip on its way between the bee and the gauge */
+.sips {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.sips i {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--k);
+  box-shadow:
+    0 0 0 1.5px rgb(28 19 6 / 0.5),
+    0 0 10px 1px var(--k);
 }
 @keyframes grade {
   0% {

@@ -94,7 +94,7 @@ export const settings: Messages['settings'] = {
   wayArrowsAlways: 'Sürekli',
   compass: 'Pusula',
   minimap: 'Küçük harita',
-  minimapNote: 'Çevreni gösterir. Harita tuşu bütün çayırı açar',
+  minimapNote: 'Kovanda petekleri, dışarıda çevreni gösterir. Harita tuşu bütün çayırı açar',
   tips: 'İpuçları',
   accessibilityHeading: 'Erişilebilirlik',
   colourBlind: 'Renk körlüğü renkleri',

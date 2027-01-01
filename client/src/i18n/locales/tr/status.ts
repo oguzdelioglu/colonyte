@@ -52,6 +52,7 @@ export const actions: Messages['actions'] = {
   land: 'Kon',
   landOn: 'Kon: {flower}',
   takeOff: 'Havalan',
+  leaveWater: 'Sudan çık',
   flyOut: 'Işığa doğru uç',
   dance: 'Dans et',
   carry: 'Taşı',
