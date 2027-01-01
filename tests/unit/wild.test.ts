@@ -12,7 +12,7 @@ import { Button, DASH, Kind, ROBBER } from '../../shared/constants.ts';
 import { ringAt } from '../../shared/rings.ts';
 import { AREAS, blooms, dewSpots, GROUNDS, WILD } from '../../shared/wild.ts';
 import { World, ZONE_KEYS } from '../../shared/world.ts';
-import { advance, createGame, type GameSetup, Player, placeInAir, workOn } from './helpers.ts';
+import { advance, createGame, type GameSetup, makeExperienced, Player, placeInAir, workOn } from './helpers.ts';
 
 const FOREST_ZONE = 7;
 const HIVE_ZONE = 8;
@@ -24,7 +24,7 @@ function startAdult(setup: GameSetup = {}, kind: number = Kind.bee) {
   advance(game, 0.2, [player]);
   const entity = player.entity;
   if (kind === Kind.bee) game.emerge(entity);
-  entity.owner!.profile.meta.taught = 3;
+  makeExperienced(entity);
   Object.assign(entity, { age: 22, energy: 90, hp: 100, heat: 37 });
   return { game, player, entity };
 }

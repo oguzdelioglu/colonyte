@@ -54,6 +54,11 @@ export function createGame(setup: GameSetup = {}) {
   return game;
 }
 
+/** Nobody takes this player for a beginner: one life and ten hours in the game, and all lessons. */
+export function makeExperienced({ owner }: Entity) {
+  Object.assign(owner!.profile.meta, { lives: 1, time: 10 * 3600, taught: 3 });
+}
+
 /** A player whose socket is a list of received messages and whose keys are set by the test. */
 export class Player {
   /** Messages from the server, oldest first. */

@@ -6,6 +6,7 @@ import { Button, GRAPPLE } from '../../shared/constants.ts';
 import type { Body } from '../../shared/move.ts';
 import { Hit } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
+import { provoke } from '../game/newcomers.ts';
 import type { Game } from '../game.ts';
 
 export interface Grapple {
@@ -94,6 +95,7 @@ export function startGrapple(game: Game, first: Entity, second: Entity): Grapple
     roll: 0,
     isOnGround: false,
   };
+  provoke(first, second);
   for (const bee of [first, second]) {
     bee.grapple = grapple;
     bee.strikeIn = 0;

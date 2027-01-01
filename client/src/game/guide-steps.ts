@@ -359,13 +359,14 @@ function makeTrip(context: StepContext): Step | null {
 
 // ---- hunting and fighting ----
 
-/** The hornet looks for bees outside the hive. */
+/** The hornet looks for bees outside the hive that it can hunt. */
 const huntBees = (messageKey: MessageKey) => (context: StepContext) => {
   const { finder, body, world, isInside } = context;
   const bee = finder.entity(
     body,
     ({ net }, _id, place) =>
       net.kind === Kind.bee &&
+      !(net.flags & EntFlag.spared) &&
       place.mode !== Mode.cell &&
       place.mode !== Mode.held &&
       world.inHive(place.x, place.y, place.z) < 0.5 &&

@@ -6,6 +6,7 @@ import { Act, Mode } from '../../shared/actions.ts';
 import { nearestSeat, placeOnHornet } from '../../shared/carrying.ts';
 import { BALL, Button } from '../../shared/constants.ts';
 import type { Entity } from '../entity.ts';
+import { provoke } from '../game/newcomers.ts';
 import type { Game } from '../game.ts';
 
 /** Speed with which a bee springs off the hornet, away from it and upwards (cm/s). */
@@ -44,6 +45,7 @@ export function clingTo(game: Game, bee: Entity, hornet: Entity) {
   const { body } = bee;
   const seat = nearestSeat(body, hornet.body, (index) => isSeatTaken(hornet, index));
   if (seat < 0) return;
+  provoke(bee, hornet);
   bee.seat = seat;
   bee.cling = hornet;
   hornet.clingers.add(bee);

@@ -78,11 +78,9 @@ export const Flag = {
   canFly: 1,
   inside: 2,
   sheltered: 4,
-  cold: 8,
-  tired: 16,
+  /** A new player: hornets and robbers leave the bee alone. */
+  spared: 8,
   alarm: 32,
-  oldAge: 64,
-  guard: 128,
   danceReady: 256,
   prey: 512,
   holding: 1024,

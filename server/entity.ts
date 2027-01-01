@@ -22,6 +22,7 @@ import type { Client } from './client.ts';
 import type { Grapple } from './combat/grapple.ts';
 import type { RaceRun } from './duty/race.ts';
 import { adopt, type Duty } from './duty.ts';
+import { isNewcomer } from './game/newcomers.ts';
 import type { Profile } from './persist.ts';
 
 /** The last productive source of food, which a dance describes. */
@@ -98,7 +99,7 @@ export const MAX_HP: Record<number, number> = {
   ...Object.fromEntries(Object.entries(WILD).map(([kind, spec]) => [kind, spec.hp])),
 };
 
-/** A new player is left alone by bot hornets up to this age, in bee days. */
+/** Up to this age of the first life nobody asks a player for help in a fight, in bee days. */
 const ROOKIE_DAYS = 3;
 const ROBBER_HP = 60;
 const MAX_JOB_LEVEL = 5;
@@ -221,6 +222,8 @@ export class Entity {
   warned = false;
   /** the last time a bot hunter went after it */
   hunted = -1e9;
+  /** a new player who has attacked a hornet or a robber: seconds until the protection returns */
+  provoked = 0;
   heldSeconds = 0;
   clingSeconds = 0;
   /** its place on the hornet it clings to */
@@ -367,9 +370,13 @@ export class Entity {
   get isUntouchable() {
     return !!this.owner && !!this.bot && !this.isInTrouble;
   }
-  /** A player in the first days of the first life. Bot hornets leave such a bee alone until it uses its sting. */
+  /** A player in the first days of the first life who has never used the sting: nobody counts on such a bee in a fight. */
   get rookie() {
     return !!this.owner && this.owner.profile.meta.lives === 0 && this.age < ROOKIE_DAYS && !this.stat.sting;
+  }
+  /** The bee of a new player: hornets and robbers leave it alone, unless it has just attacked one of them. */
+  get isProtected() {
+    return this.provoked <= 0 && isNewcomer(this);
   }
   get maxHp() {
     return this.isRival ? ROBBER_HP : (MAX_HP[this.kind] ?? 100);
@@ -546,6 +553,7 @@ export class Entity {
       (this.holding || this.prey > 0 ? EntFlag.carrying : 0) |
       (this.energy < HUNGRY_ENERGY && this.isBee ? EntFlag.hungry : 0) |
       (this.cargo > 0 ? EntFlag.cargo : 0) |
+      (this.isUntouchable || this.isProtected ? EntFlag.spared : 0) |
       (this.isRival ? EntFlag.rival : 0);
   }
   /** In flight only the yaw is sent, on a surface its normal and the direction on it. */

@@ -11,7 +11,7 @@ import { Hint, Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
 import { Button, DAY_S, Kind } from '../../shared/constants.ts';
 import { HIVE } from '../../shared/world.ts';
-import { advance, createGame, faceTowards, MIDDLE_CELL, Player } from './helpers.ts';
+import { advance, createGame, faceTowards, MIDDLE_CELL, makeExperienced, Player } from './helpers.ts';
 
 /** Step of a task that is not a lesson. */
 const NO_LESSON = 99;
@@ -152,14 +152,14 @@ test('a hungry hornet that never left the nest gets the flying lesson and energy
   assert.ok(hornet.energy >= 30);
 });
 
-for (const isRookie of [true, false])
-  test(`a bot hornet ${isRookie ? 'leaves a new player alone' : 'hunts an experienced player'}`, () => {
+for (const isNew of [true, false])
+  test(`a bot hornet ${isNew ? 'leaves a new player alone' : 'hunts an experienced player'}`, () => {
     const game = createGame({ bees: 0 });
     const player = new Player(game).join();
     const bee = player.entity;
     for (const other of [...game.entities]) if (other.bot && other.isBee) game.remove(other);
     game.emerge(bee);
-    if (!isRookie) bee.owner!.profile.meta.lives = 1;
+    if (!isNew) makeExperienced(bee);
     const hornet = game.spawnBot(Kind.hornet);
     Object.assign(hornet.body, {
       x: HIVE.x + 30,
@@ -179,8 +179,8 @@ for (const isRookie of [true, false])
       wasHunted ||= player.messages('hunt').length > 0;
       return wasHunted;
     });
-    assert.equal(wasHunted, !isRookie);
-    if (isRookie) assert.equal(player.messages('hurt').length, 0);
+    assert.equal(wasHunted, !isNew);
+    if (isNew) assert.equal(player.messages('hurt').length, 0);
   });
 
 test('a hurt player who calls for help is reached by a bot bee nearby', () => {

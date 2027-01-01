@@ -5,7 +5,7 @@ import { type Body, takeoff } from '../../shared/move.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { dodged, evading } from '../wild.ts';
-import { findTarget } from './targeting.ts';
+import { findTarget, tellIfSpared } from './targeting.ts';
 
 const CATCH_REACH = 2.9;
 const LIFT_REACH = 2.6;
@@ -35,7 +35,10 @@ const isLiftable = (other: Entity) => other.isBee && other.hp <= 0 && other.body
 /** The hornet seizes a bee in front of it; a healthy one often gets away with a wound. */
 export function catchBee(game: Game, hornet: Entity) {
   const bee = findTarget(game, hornet, CATCH_REACH, isCatchable);
-  if (!bee) return;
+  if (!bee) {
+    tellIfSpared(game, hornet, CATCH_REACH);
+    return;
+  }
   if (evading(bee)) {
     dodged(game, bee, hornet);
     return;

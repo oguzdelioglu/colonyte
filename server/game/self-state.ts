@@ -20,6 +20,7 @@ function flagsOf(game: Game, entity: Entity): number {
     (entity.canFly ? Flag.canFly : 0) |
     (entity.inside > 0.5 ? Flag.inside : 0) |
     (entity.sheltered ? Flag.sheltered : 0) |
+    (entity.isProtected ? Flag.spared : 0) |
     (isDanceReady ? Flag.danceReady : 0) |
     (hasAlarm ? Flag.alarm : 0) |
     (entity.prey > 0 ? Flag.prey : 0) |

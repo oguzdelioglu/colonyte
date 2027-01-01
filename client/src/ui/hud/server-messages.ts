@@ -61,6 +61,10 @@ export interface ServerMessages {
   frog: object;
   /** The enemy `id` is after the player. rival: it is a robber bee and not a hornet. */
   hunt: { id: number; rival?: Bit };
+  /** The attack of a hornet had no effect: the other one is a new player. */
+  spared: FromBee & { id: number };
+  /** The player is no longer new: hornets may hunt the bee from now on. */
+  unprotected: object;
   /** w: 2 when the bird attacks, otherwise it only watches. */
   bird: { w: number };
   /** on: 2 when the player is caught. */

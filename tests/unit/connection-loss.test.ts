@@ -9,7 +9,7 @@ import { Store } from '../../server/persist.ts';
 import { Mode } from '../../shared/actions.ts';
 import { Button, DOWN_S, Kind } from '../../shared/constants.ts';
 import { GARDEN, HIVE, NEST } from '../../shared/world.ts';
-import { advance, createGame, faceTowards, MIDDLE_CELL, Player, placeInAir } from './helpers.ts';
+import { advance, createGame, faceTowards, MIDDLE_CELL, makeExperienced, Player, placeInAir } from './helpers.ts';
 
 /** A player whose bee flies in the meadow, far from the hive. */
 function playerInMeadow(game: Game, x = 300, z = 200) {
@@ -78,6 +78,7 @@ test('webs, frogs, birds and pesticide do nothing to a bee on its way home', () 
 test('what had begun before the connection was lost goes on: a grip, a wound, and the way home after it', () => {
   const game = createGame({ bees: 0 });
   const { player, bee } = playerInMeadow(game);
+  makeExperienced(bee);
   const hornet = game.spawnBot(Kind.hornet);
   hornet.bot!.role = 'idle';
   placeInAir(hornet, bee.body.x, bee.body.y, bee.body.z);

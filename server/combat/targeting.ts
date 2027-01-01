@@ -2,6 +2,7 @@
 import { Mode } from '../../shared/actions.ts';
 import { Kind, MOVE } from '../../shared/constants.ts';
 import type { Entity } from '../entity.ts';
+import { isSparedBy } from '../game/newcomers.ts';
 import type { Game } from '../game.ts';
 
 /** Extra reach for the attacks of players: makes up for fingers and network delay (cm). */
@@ -46,8 +47,23 @@ export function findOpponent(game: Game, attacker: Entity): Entity | null {
   return attacker.clingers.size ? attacker : findTarget(game, attacker, 3, isHornetTarget);
 }
 
-/** The nearest suitable target in front. For players the others are rewound to the moment the client was showing. */
-export function findTarget(
+/** The nearest suitable target in front that the attacker can harm. */
+export const findTarget = (game: Game, attacker: Entity, reach: number, isSuitable: (other: Entity) => boolean) =>
+  findInFront(
+    game,
+    attacker,
+    reach,
+    (other) => !other.isUntouchable && isSuitable(other) && !isSparedBy(attacker, other),
+  );
+
+/** A hornet player who attacks the bee of a new player gets to know why nothing happens. */
+export function tellIfSpared(game: Game, hornet: Entity, reach: number) {
+  const bee = hornet.client && findInFront(game, hornet, reach, (other) => other.isProtected && other.isOnFeet);
+  if (bee) hornet.client!.notify('spared', bee);
+}
+
+/** The nearest one in front. For players the others are rewound to the moment the client was showing. */
+function findInFront(
   game: Game,
   attacker: Entity,
   reach: number,
@@ -60,7 +76,7 @@ export function findTarget(
   let nearest: Entity | null = null;
   let nearestDistance = 1e9;
   for (const other of game.entities) {
-    if (other === attacker || other.isUntouchable || !isSuitable(other)) continue;
+    if (other === attacker || !isSuitable(other)) continue;
     // the animals of the wild are larger: their body counts too
     const size = other.kind > Kind.bird ? MOVE[other.kind]!.stand * 1.3 : 0;
     const past = rewind ? other.positionAt(game.tick - rewind, game.tick) : null;

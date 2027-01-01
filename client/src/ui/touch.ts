@@ -272,10 +272,7 @@ export class TouchPad {
     this.setVisible('chat', settings.chat);
     this.setVisible('down', canAct && isFlying);
     this.setVisible('attack', canAct && (foe || isHornet));
-    this.setVisible(
-      'guard',
-      canAct && (foe || hurt || isHornet || hasFlag(self, Flag.holding) || hasFlag(self, Flag.guard)),
-    );
+    this.setVisible('guard', canAct && (foe || hurt || isHornet || hasFlag(self, Flag.holding)));
     this.setVisible('dash', (canAct || isWrestling) && (hasFlag(self, Flag.dash) || cool > 0));
     this.setVisible('dance', canDance);
     this.setVisible('warm', canAct && !canDance && !isFlying && canWarm);

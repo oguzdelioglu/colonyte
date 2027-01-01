@@ -1,7 +1,10 @@
 // When a kind of enemy comes near for the first time, the game explains what it is and what to do.
+import { Flag } from '../../../../shared/protocol.ts';
 import type { ThreatKind } from '../../game/threat.ts';
 import { type MessageKey, t } from '../../i18n/index.ts';
 import { type IconName, rich } from '../dom.ts';
+import type { Announcement } from '../fest.ts';
+import { hasFlag } from '../player-state.ts';
 import type { HudContext } from './context.ts';
 import type { Tips } from './tips.ts';
 
@@ -30,19 +33,34 @@ const VISIBLE_SECONDS = 6.5;
 /** Introduces at most one enemy that the player has not met yet. */
 export function introduceEnemies({ game, fest }: HudContext, tips: Tips) {
   if (fest.busy) return;
+  const isSpared = !!game.self && hasFlag(game.self, Flag.spared);
   for (const threat of game.threats.list) {
     const introduction = INTRODUCTIONS[threat.kind];
-    if (!introduction || tips.hasSeen(introduction.name)) continue;
-    if (threat.distance > introduction.distance && !threat.isHunting) continue;
-    tips.remember(introduction.name);
-    fest.push({
-      kind: 'enemy',
-      small: t('signals.danger'),
-      title: t(introduction.name),
-      sub: rich(t(introduction.note)),
-      icon: introduction.icon,
-      seconds: VISIBLE_SECONDS,
-    });
+    if (!introduction || (threat.distance > introduction.distance && !threat.isHunting)) continue;
+    // Hornets leave new players alone. The real warning follows when the protection is over, so it is remembered apart.
+    const isCalm = isSpared && threat.kind === 'hornet';
+    const lesson = isCalm ? 'tips.spared' : introduction.name;
+    if (tips.hasSeen(lesson)) continue;
+    tips.remember(lesson);
+    fest.push(isCalm ? calmMeeting(introduction) : warning(introduction));
     return;
   }
 }
+
+const warning = ({ name, note, icon }: Introduction): Announcement => ({
+  kind: 'enemy',
+  small: t('signals.danger'),
+  title: t(name),
+  sub: rich(t(note)),
+  icon,
+  seconds: VISIBLE_SECONDS,
+});
+
+const calmMeeting = ({ name }: Introduction): Announcement => ({
+  kind: 'event',
+  small: t('play.protected'),
+  title: t(name),
+  sub: rich(t('tips.spared')),
+  icon: 'guard',
+  seconds: VISIBLE_SECONDS,
+});

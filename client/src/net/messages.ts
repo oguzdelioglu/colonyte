@@ -319,6 +319,8 @@ export interface ServerMessages {
   frog: { id: number };
   /** 1: the player flies too high, 2: the bird attacks. */
   bird: { w: number; id?: number };
+  spared: FromEntity;
+  unprotected: object;
   /** An animal of kind `k` strikes in `s` seconds. */
   aim: { id: number; k: number; s: number };
   unaim: { id: number };

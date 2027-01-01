@@ -8,6 +8,7 @@ import type { EventKind } from '../events.ts';
 import type { Game } from '../game.ts';
 import { earn } from '../perks.ts';
 import type { ClientMessage } from './messages.ts';
+import { provoke } from './newcomers.ts';
 
 type Offset = [number, number, number];
 
@@ -111,7 +112,10 @@ function addOpponent(opponent: Entity, entity: Entity, [x, y, z]: Offset, { stil
     air: 1,
   });
   if (still) opponent.bot!.role = 'idle';
-  if (chase) opponent.bot!.hunt(entity, Number(chase));
+  if (!chase) return;
+  // otherwise it would leave a new player alone
+  provoke(entity, opponent);
+  opponent.bot!.hunt(entity, Number(chase));
 }
 
 function surroundHornet(game: Game, entity: Entity, count: number) {

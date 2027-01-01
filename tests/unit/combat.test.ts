@@ -6,7 +6,7 @@ import type { Entity } from '../../server/entity.ts';
 import type { Game } from '../../server/game.ts';
 import { Mode } from '../../shared/actions.ts';
 import { Button, GRAPPLE, Kind, ROBBER, STRIKE } from '../../shared/constants.ts';
-import { advance, createGame, faceTowards, Player, placeInAir } from './helpers.ts';
+import { advance, createGame, faceTowards, makeExperienced, Player, placeInAir } from './helpers.ts';
 
 /** A grown-up bee of a player in the open air. All bots stand still. */
 function createFighter() {
@@ -14,7 +14,7 @@ function createFighter() {
   const player = new Player(game).join();
   const { entity } = player;
   Object.assign(entity, { age: 18, energy: 90, heat: 36 });
-  entity.owner!.profile.meta.lives = 1;
+  makeExperienced(entity);
   for (const other of game.entities) if (other.bot) other.bot = new Brain(game, other, 'idle');
   placeInAir(entity, 40, game.world.height(40, -300) + 70, -300);
   return { game, player, entity };
@@ -179,10 +179,9 @@ test('robbers: the guards of a full colony stop most of them, and no bee has to 
 });
 
 test('robbers: a player is attacked by one at a time and lives through it, a new player is left alone', () => {
-  for (const lives of [1, 0]) {
+  for (const isNew of [false, true]) {
     const { game, player, entity } = createFighter();
-    entity.age = lives ? 18 : 1;
-    entity.owner!.profile.meta.lives = lives;
+    if (isNew) entity.owner!.profile.meta.time = 0;
     const [x, y, z] = game.world.gate(30);
     const robbers = Array.from({ length: 3 }, () => game.robbers.send());
     let most = 0;
@@ -192,7 +191,7 @@ test('robbers: a player is attacked by one at a time and lives through it, a new
       most = Math.max(most, robbers.filter(({ bot }) => bot?.state === 'duel' && bot.opponent === entity).length);
       return false;
     });
-    if (!lives) {
+    if (isNew) {
       assert.equal(player.messages('hurt').length, 0);
       continue;
     }

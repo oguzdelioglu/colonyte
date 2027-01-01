@@ -7,6 +7,7 @@ import { clamp } from '../../engine/math.ts';
 import { t } from '../../i18n/index.ts';
 import type { Remote } from '../../net/net.ts';
 import { createElement, setText, setVisible } from '../dom.ts';
+import { icon } from '../icons.ts';
 import { createBadge } from '../league/badge.ts';
 import { settings } from '../store.ts';
 import type { HudContext } from './context.ts';
@@ -51,6 +52,7 @@ export class NameTags {
         seen.add(id);
         const tag = this.tagOf(id, remote);
         this.showPlace(tag, id);
+        this.showShield(tag, self.kind === Kind.hornet && !!(remote.net.flags & EntFlag.spared));
         this.colorMate(tag, id);
         const { style } = tag;
         style.transform = `translate(${point[0].toFixed(1)}px,${point[1].toFixed(1)}px)`;
@@ -93,6 +95,14 @@ export class NameTags {
     tag.dataset.place = String(place);
     tag.querySelector('.bdg')?.remove();
     if (place) tag.firstElementChild!.prepend(createBadge(place));
+  }
+
+  /** Hornets see who cannot be hunted yet. */
+  private showShield(tag: HTMLElement, isSpared: boolean) {
+    if (tag.classList.contains('sp') === isSpared) return;
+    tag.classList.toggle('sp', isSpared);
+    tag.querySelector('.sd')?.closest('.iw')?.remove();
+    if (isSpared) tag.firstElementChild!.append(icon('guard', 'ic sd'));
   }
 
   private tagOf(id: number, { net }: Remote): HTMLElement {

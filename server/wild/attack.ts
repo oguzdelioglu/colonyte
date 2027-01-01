@@ -3,6 +3,7 @@ import { Act, Mode } from '../../shared/actions.ts';
 import { DASH, Kind } from '../../shared/constants.ts';
 import { SYNERGY } from '../../shared/synergy.ts';
 import type { Entity } from '../entity.ts';
+import { damageShareOf } from '../game/newcomers.ts';
 import type { Game } from '../game.ts';
 import type { Beast } from './beast.ts';
 
@@ -10,9 +11,8 @@ import type { Beast } from './beast.ts';
 const RIPOSTE_SECONDS = 2.4;
 /** Bots count as further away than players (factor on the squared distance). */
 const BOT_DISTANCE_FACTOR = 2.2;
-/** Share of the damage that bots and new players take. */
+/** Share of the damage that bots take. */
 const BOT_DAMAGE = 0.6;
-const ROOKIE_DAMAGE = 0.45;
 
 /** The first moments of a dash: no attack hits. */
 export const evading = (entity: Entity) =>
@@ -102,14 +102,10 @@ export function strike(game: Game, beast: Beast, radius: number): boolean {
     dodged(game, victim, beast.animal);
     return false;
   }
-  game.combat.hurt(victim, spec.dmg * damageShare(victim) * (0.9 + 0.2 * game.rng.next()), beast.animal, spec.key);
+  const share = victim.bot ? BOT_DAMAGE : damageShareOf(victim);
+  game.combat.hurt(victim, spec.dmg * share * (0.9 + 0.2 * game.rng.next()), beast.animal, spec.key);
   if (victim.isOnFeet) knockBack(beast, victim);
   return true;
-}
-
-function damageShare(victim: Entity): number {
-  if (victim.bot) return BOT_DAMAGE;
-  return victim.rookie ? ROOKIE_DAMAGE : 1;
 }
 
 /** A heavy blow throws a walking bee into the air. */

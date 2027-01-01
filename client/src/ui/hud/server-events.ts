@@ -229,6 +229,13 @@ function listenToFight(listen: Listen, context: HudContext, parts: HudParts) {
   listen('pinned', () => {
     context.toasts.show(t('play.pinned'), 'sting', { tone: 'good', key: 'pinned' });
   });
+  listen('spared', (message) => {
+    context.toasts.show(t('notices.spared', { name: nameOf(message) }), 'guard', { key: 'spared' });
+  });
+  listen('unprotected', () => {
+    context.toasts.show(t('notices.unprotected'), 'guard', { seconds: 12, key: 'spared' });
+    context.cue('soft');
+  });
   listen('grapple', () => context.cue('clasp'));
   listen('shaken', () => context.cue('dodge'));
   listen('grabbed', () => context.cue('grabbed'));

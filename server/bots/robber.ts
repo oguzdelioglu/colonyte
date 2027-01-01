@@ -93,7 +93,7 @@ function findOffender(brain: Brain): Entity | null {
   let nearest: Entity | null = null;
   let nearestSquared = TEMPER_DISTANCE * TEMPER_DISTANCE;
   for (const bee of game.entities) {
-    if (!bee.isBee || !bee.isOnFeet || bee.rookie || bee.isUntouchable) continue;
+    if (!bee.isBee || !bee.isOnFeet || bee.isProtected || bee.isUntouchable) continue;
     if (bee.holder || bee.grapple || bee.inside > 0.6) continue;
     const squared = bee.distanceSquaredTo(robber.body);
     if (squared < nearestSquared && countDuelists(game, bee) === 0) {

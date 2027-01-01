@@ -11,9 +11,10 @@ import { WILD } from '../shared/wild.ts';
 import { clingTo, letGo, shakeOff, stayInBall, sufferInBall } from './combat/ball.ts';
 import { canGrapple, type Grapple, startGrapple, stepGrapple, wrestle } from './combat/grapple.ts';
 import { carryPrey, carryWounded, catchBee, dropCarried, liftWounded, struggle } from './combat/grip.ts';
-import { findOpponent, findTarget, isHornetTarget, isStingableBy } from './combat/targeting.ts';
+import { findOpponent, findTarget, isHornetTarget, isStingableBy, tellIfSpared } from './combat/targeting.ts';
 import { type Blow, placeOfBlow } from './combat/weak-spot.ts';
 import type { Entity } from './entity.ts';
+import { isSparedBy, provoke } from './game/newcomers.ts';
 import type { Game } from './game.ts';
 import { dodged, evading } from './wild.ts';
 
@@ -101,6 +102,7 @@ export class Combat {
     entity.attackCooldown = Math.max(0, entity.attackCooldown - dt);
     entity.stun = Math.max(0, entity.stun - dt);
     entity.alarm = Math.max(0, entity.alarm - dt);
+    entity.provoked = Math.max(0, entity.provoked - dt);
     entity.venom = Math.max(0, entity.venom - dt * VENOM_LOSS * (entity.combines('bulwark') ? SYNERGY.bulwark : 1));
     if (mode === Mode.grapple) {
       wrestle(this.game, entity);
@@ -194,7 +196,9 @@ export class Combat {
   private bite(hornet: Entity) {
     hornet.setAct(Act.bite, 0.34);
     hornet.attackCooldown = hornet.clingers.size >= BALL.ground ? BITE_COOLDOWN_IN_BALL : BITE_COOLDOWN;
-    this.launch(hornet, findTarget(this.game, hornet, BITE_REACH, isHornetTarget), STRIKE.bite);
+    const target = findTarget(this.game, hornet, BITE_REACH, isHornetTarget);
+    if (!target) tellIfSpared(this.game, hornet, BITE_REACH);
+    this.launch(hornet, target, STRIKE.bite);
   }
 
   private launch(attacker: Entity, target: Entity | null, seconds: number) {
@@ -291,7 +295,8 @@ export class Combat {
   /** Every kind of damage goes through here. `cause` names it in the messages to the players. */
   hurt(victim: Entity, fullDamage: number, by: Entity | null, cause: string, notes: BlowNotes = {}) {
     // whoever lies wounded has no health to lose: only the time counts
-    if (!victim.alive || victim.hp <= 0 || victim.isUntouchable) return;
+    if (!victim.alive || victim.hp <= 0 || victim.isUntouchable || (by && isSparedBy(by, victim))) return;
+    if (by) provoke(by, victim);
     const damage = fullDamage * (victim.has('armor') ? 0.85 : 1) * (victim.surgeSeconds > 0 ? SURGE.damage : 1);
     const isWildAnimal = victim.kind > Kind.bird;
     if (by && (isWildAnimal || victim.isRival)) victim.hitters.set(by, this.game.time);

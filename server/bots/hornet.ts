@@ -183,7 +183,7 @@ function chooseLair(brain: Brain) {
   brain.lairUntil = time + rng.range(14, 24);
   if (brain.target === AT_HIVE) return;
   const bee = rng.pick(entities);
-  if (bee?.isBee && bee.inside < 0.1 && bee.isOnFeet && !bee.rookie && !bee.isUntouchable) {
+  if (bee?.isBee && bee.inside < 0.1 && bee.isOnFeet && !bee.isProtected && !bee.isUntouchable) {
     const { x, y, z } = bee.body;
     brain.lair = [x, Math.max(y, world.height(x, z)) + 28, z];
   } else brain.target = AT_HIVE;
@@ -217,7 +217,7 @@ function findPrey(brain: Brain): Entity | null {
 function isFairGame(brain: Brain, bee: Entity): boolean {
   if (!bee.owner) return true;
   const pause = Math.max(MIN_HUNT_PAUSE_SECONDS, HUNT_PAUSE_SECONDS - HUNT_PAUSE_PER_DAY * bee.age);
-  return !bee.rookie && brain.game.time - bee.hunted > pause;
+  return !bee.isProtected && brain.game.time - bee.hunted > pause;
 }
 
 /** Goes after this bee; a player is told about it. */

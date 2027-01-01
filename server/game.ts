@@ -33,6 +33,7 @@ import { Friends } from './game/friends.ts';
 import { rankedBeings } from './game/league.ts';
 import { makeLifeCard } from './game/life-card.ts';
 import { handleMessage } from './game/messages.ts';
+import { reviewProtection } from './game/newcomers.ts';
 import { Parties } from './game/party.ts';
 import { standOnCell } from './game/placement.ts';
 import { countPlaces, countPlayers } from './game/places.ts';
@@ -466,7 +467,10 @@ export class Game {
     for (const client of this.clients) {
       const { entity } = client;
       if (!entity) continue;
-      if (entity.owner && entity.alive) countPlayedTime(this, client, entity.owner);
+      if (entity.owner && entity.alive) {
+        countPlayedTime(this, client, entity.owner);
+        reviewProtection(client, entity);
+      }
       entity.sendSummary();
       showGlow(this, entity);
       review(this, entity);

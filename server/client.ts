@@ -95,6 +95,9 @@ export class Client {
   /** when the points were last stored for the ranking, ms */
   pointsSavedAt = 0;
 
+  /** whether the bee of this player was protected a second ago, see game/newcomers.ts */
+  isNewcomer = false;
+
   // ---- see game/attendance.ts ----
   /** when the player last did something, in seconds of game time */
   activeAt = 0;

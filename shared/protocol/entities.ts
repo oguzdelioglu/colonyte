@@ -38,7 +38,8 @@ export const EntFlag = {
   alarm: 2,
   friend: 4,
   carrying: 8,
-  king: 16,
+  /** hornets cannot harm it now: a new player, or a bee on its way home without its player */
+  spared: 16,
   hungry: 32,
   cargo: 64,
   /** a robber bee from another colony */

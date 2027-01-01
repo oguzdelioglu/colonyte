@@ -3,7 +3,7 @@
 
 import { Mode } from '../../../shared/actions.ts';
 import { Kind, ROBBER } from '../../../shared/constants.ts';
-import { EntFlag } from '../../../shared/protocol.ts';
+import { EntFlag, Flag } from '../../../shared/protocol.ts';
 import { WILD, type WildKey } from '../../../shared/wild.ts';
 import type { Web } from '../../../shared/world.ts';
 import type { ServerMessages } from '../net/messages.ts';
@@ -76,6 +76,8 @@ export const KIND_OF: Record<number, ThreatKind> = {
   [ROBBER]: 'robber',
 };
 const MEEK_KINDS = new Set<ThreatKind>(['moth', 'grub']);
+/** They leave new players alone. */
+const SPARING_KINDS = new Set<ThreatKind>(['hornet', 'robber']);
 /** What can get into the hive. */
 const INTRUDERS = new Set<ThreatKind>(['hornet', 'bee', 'robber', 'moth', 'ant']);
 
@@ -105,6 +107,8 @@ interface Senses {
   isBee: boolean;
   isInside: boolean;
   isKeen: boolean;
+  /** New players are protected. */
+  isSpared: boolean;
   quarry: ThreatKind[];
 }
 
@@ -118,7 +122,7 @@ export class Threats {
   private readonly game: GameClient;
   /** Until when somebody is after the player, by id. */
   private readonly hotUntil = new Map<number, number>();
-  private readonly senses: Senses = { isBee: true, isInside: false, isKeen: false, quarry: [] };
+  private readonly senses: Senses = { isBee: true, isInside: false, isKeen: false, isSpared: false, quarry: [] };
   private time = 0;
 
   constructor(game: GameClient) {
@@ -169,6 +173,7 @@ export class Threats {
     senses.isBee = self.kind !== Kind.hornet;
     senses.isInside = game.world.inHive(x, y, z) > 0.5;
     senses.isKeen = game.vision > 0.5 || game.has('scout');
+    senses.isSpared = (self.flags & Flag.spared) !== 0;
     senses.quarry = QUARRY[game.guide.duty?.k ?? ''] ?? [];
     for (const [id, remote] of game.net.remotes) this.addAnimal(id, remote);
     if (!senses.isInside) this.addWebs();
@@ -219,9 +224,9 @@ export class Threats {
     });
   }
 
-  /** A hornet cannot hunt its friends, bees that are held already, or bees in the hive. */
+  /** A hornet cannot hunt its friends, new players, bees that are held already, or bees in the hive. */
   private isSafeBee(flags: number, place: MovingSample) {
-    if (flags & EntFlag.friend || place.mode === Mode.held) return true;
+    if (flags & (EntFlag.friend | EntFlag.spared) || place.mode === Mode.held) return true;
     return this.game.world.inHive(place.x, place.y, place.z) > 0.5;
   }
 
@@ -264,6 +269,7 @@ export class Threats {
     let highest = 0;
     for (const threat of this.list) {
       if (threat.kind === 'bee' || threat.kind === 'web' || threat.isHarmless) continue;
+      if (this.senses.isSpared && SPARING_KINDS.has(threat.kind) && !threat.isHunting) continue;
       const nearness = 1 - threat.distance / alarmDistance(threat);
       const danger = Math.max(0, nearness) * (threat.isHunting ? 1 : 0.55);
       if (danger > highest) {
