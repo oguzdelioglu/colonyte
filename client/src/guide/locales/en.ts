@@ -64,6 +64,9 @@ export const en = {
     intro:
       'There is no sign-up. Type a name, be born, and wake up inside a comb cell. The game teaches the first jobs in order. If you do one on your own, it moves on.',
     work: 'Work is done with {use}, and every job needs a new press. Hold the key and let go when the ring enters the bright part: the job finishes at once and earns more skill and a little energy. Keep holding and it finishes slowly for less; let go early and it is lost. You get to the flower or cell yourself; for the last step {use} lands your bee.',
+    protectionTitle: 'Protection for new players',
+    protection:
+      'In your first {hours} hours of play hornets and robber bees leave you alone, whoever controls them. With open lessons it lasts a little longer. If you sting one of them, it can strike back for {minutes}. The animals of the meadow hunt you from the start, but with {share} of their strength at first; it grows to the full strength within {hours} hours.',
   },
   controls: {
     leftStick: 'Left stick',
@@ -164,7 +167,8 @@ export const en = {
     warmth: 'Brood needs 34–35 °C. Spread water on the comb in summer, shiver in winter.',
     raised: 'A player born from a larva you fed starts stronger and learns your name.',
     swarm: 'A crowded colony swarms in spring: part of it leaves and a new generation begins.',
-    winter: 'Without enough honey the colony shrinks in winter. {colony} tells you if there is enough.',
+    winter:
+      'Without enough honey the colony shrinks in winter. A bigger colony needs bigger stores, and the goal grows with it. {colony} tells you if there is enough.',
     panel:
       '{colony} shows how the colony is doing: population, honey, pollen, brood, temperature and entrance seal, beside the Honey League.',
   },
@@ -176,6 +180,7 @@ export const en = {
     begin: 'Start in the middle of the comb with {dance}.',
     read: 'The angle of the waggle run shows the direction relative to the sun; its length shows the distance.',
     follow: 'Players walking behind you get the spot marked on their compass.',
+    earn: 'For one place the first three rounds earn skill, and so does every bee that learns the way from you. After another flight to the flowers it is worth telling again.',
     wheel: '{wheel} opens the wheel. Everyone nearby sees your signal in their own language.',
   },
   map: {
@@ -276,7 +281,7 @@ export const en = {
   },
   events: {
     intro:
-      'Every few minutes the whole colony gets a shared goal that scales with the number of players. If you helped and it succeeds, you earn +30 energy, +25 health and +14 skill.',
+      'Every few minutes the whole colony gets a shared goal that scales with the number of players. If you helped and it succeeds, you earn +30 energy, +25 health and +14 skill. Your help counts even if your bee dies before the end.',
     event: 'Event',
     what: 'What happens',
     time: 'Time',
@@ -323,17 +328,20 @@ export const en = {
   },
   death: {
     down: 'At zero health you stay down for {n} seconds. Another bee can revive you in 4 seconds by holding {use}, or carry you home with {guard}. Until then you lie where you fell and cannot move.',
-    call: 'While down, call for help with {use}. Players nearby get your place as a task, and up to two bots set out if any are near. They reach you on the ground, on a flower and in the water.',
+    call: 'While down, call for help with {use}. Players nearby get your place as a task, and up to two bots set out if any are near. They reach you on the ground, on a flower, in the water and on every side of the comb.',
     first:
       'Someone wounded comes before all other work: beside them {use} always means help, even on a flower full of nectar.',
+    reward: 'Saving someone earns 14 skill, for the same bee once in five minutes.',
     end: 'If nobody comes, that life ends and you get a Life Card you can save as an image. Beside it you see which of your records you broke, or how much was missing.',
     reborn:
-      'You are born again from a new egg. A quarter of your skill and one ability of your choice carry over. Whoever knows the game starts at the entrance, ready to fly; in bad weather, on the comb.',
-    disconnect: 'If you disconnect outside, your bee flies home by itself for 60 seconds.',
+      'You are born again from a new egg. A quarter of your skill and one ability of your choice carry over. In every job the best that you ever passed on counts, so a short life takes nothing away. Your bee and your hornet pass on separately. Whoever knows the game starts at the entrance, ready to fly; in bad weather, on the comb.',
+    disconnect: 'If your connection drops outside, your bee flies home by itself, and nothing can hurt it on the way.',
   },
   hornet: {
     intro:
       'You can choose the hornet at the start. For every {players} players in the meadow one more place for a hornet opens, and bots see to it that there are {n} bees for each of them. Your bee and your hornet are separate characters and both are saved.',
+    shield:
+      'A shield beside the name of a bee means that its player is new. You cannot hunt it yet, unless it has stung a hornet.',
     nestAlt: 'The hornet nest in a fallen log',
     nestCaption: 'The nest is inside the fallen log at the forest edge.',
     hunt: 'Hunt',
@@ -368,6 +376,17 @@ export const en = {
   },
   news: {
     intro: 'The latest changes to the game, the newest first.',
+    january: 'January 2027',
+    protection: 'New players are protected: for {hours} hours hornets and robber bees leave them alone.',
+    devices: 'Your bee on several devices, and a code that brings it back when you have lost them all.',
+    connection:
+      'A lost connection costs no life: your bee flies home unharmed. If a life ends while you are away, its card waits for you.',
+    inheritance:
+      'Bee and hornet pass on their skills separately, and a short life no longer reduces what a long one has left.',
+    stores: 'The stores grow with the colony. Many good nurses no longer mean hunger in winter.',
+    fair: 'A dance earns skill for its first three rounds and for every bee that learns the way, a rescue once in five minutes for the same bee.',
+    helpers: 'Helpers find the wounded on every side of the comb.',
+    december: 'December 2026',
     help: 'Helpers no longer circle around the wounded. They save you on flowers and in the water too, and whoever is down lies still.',
     pause: 'A new pause menu, and Esc closes only what is open.',
     surge: 'Royal jelly: a drop after some tasks makes you fast and tough for a short time.',

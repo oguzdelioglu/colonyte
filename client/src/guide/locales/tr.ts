@@ -65,6 +65,9 @@ export const tr: GuideMessages = {
     intro:
       'Üyelik yok. Ad yazıp doğarsın ve bir petek gözünün içinde uyanırsın. Oyun ilk işleri sırayla öğretir. Birini kendiliğinden yaparsan ders sonrakine geçer.',
     work: 'İşler {use} ile yapılır ve her iş yeni bir basış ister. Tuşu basılı tut, halka parlak bölüme girince bırak: iş hemen biter, daha çok ustalık ve biraz enerji kazanırsın. Bırakmazsan iş yavaş biter ve az kazandırır, erken bırakırsan boşa gider. Çiçeğe ya da göze kendin gidersin; son adımda {use} arını kondurur.',
+    protectionTitle: 'Yeni oyuncu koruması',
+    protection:
+      'Oyunda geçirdiğin ilk {hours} saatte eşek arıları ve yağmacı arılar sana dokunmaz, onları kim yönetirse yönetsin. Derslerin bitmediyse koruma biraz daha sürer. Birini sokarsan {minutes} boyunca sana karşılık verebilir. Çayırın hayvanları seni baştan avlar, ama önce {share} güçle vururlar; {hours} saat içinde tam güçlerine çıkarlar.',
   },
   controls: {
     leftStick: 'Sol çubuk',
@@ -164,7 +167,8 @@ export const tr: GuideMessages = {
     warmth: 'Kuluçka 34–35 °C ister. Yazın peteğe su yay, kışın titreyerek ısıt.',
     raised: 'Beslediğin larvadan doğan oyuncu daha güçlü başlar ve seni tanır.',
     swarm: 'Koloni ilkbaharda çok kalabalıklaşırsa oğul verir: bir kısmı ayrılır, yeni bir kuşak başlar.',
-    winter: 'Kış başında yeterli bal yoksa koloni küçülür. Yeterli olup olmadığını {colony} gösterir.',
+    winter:
+      'Kış başında yeterli bal yoksa koloni küçülür. Kalabalık koloniye daha çok bal gerekir, hedef de onunla büyür. Yeterli olup olmadığını {colony} gösterir.',
     panel:
       '{colony} koloninin durumunu Bal Ligi ile yan yana gösterir: nüfus, bal, polen, kuluçka, sıcaklık ve giriş sıvası.',
   },
@@ -176,6 +180,7 @@ export const tr: GuideMessages = {
     begin: 'Peteğin ortasında {dance} ile başla.',
     read: 'Sallanarak yürünen çizginin yönü güneşe göre besinin yönünü, süresi uzaklığını anlatır.',
     follow: 'Arkanda yürüyen oyuncunun haritasında o yer işaretlenir.',
+    earn: 'Bir yer için ilk üç tur ve yolu senden öğrenen her arı ustalık kazandırır. Çiçeklere yeniden gidip dönünce dansın yine kazandırır.',
     wheel: '{wheel} çarkı açar. Seçtiğin işaret yakındaki herkese kendi dilinde görünür.',
   },
   map: {
@@ -277,7 +282,7 @@ export const tr: GuideMessages = {
   },
   events: {
     intro:
-      'Birkaç dakikada bir bütün koloninin ortak işi başlar. Hedef oyuncu sayısına göre büyür. Başarıya katkın varsa ödülü alırsın: +30 enerji, +25 can, +14 ustalık.',
+      'Birkaç dakikada bir bütün koloninin ortak işi başlar. Hedef oyuncu sayısına göre büyür. Başarıya katkın varsa ödülü alırsın: +30 enerji, +25 can, +14 ustalık. Arın olay bitmeden ölse bile katkın sayılır.',
     event: 'Olay',
     what: 'Ne olur',
     time: 'Süre',
@@ -324,17 +329,19 @@ export const tr: GuideMessages = {
   },
   death: {
     down: 'Canın bitince {n} saniye yaralı kalırsın. Başka bir arı yanında {use} basılı tutup seni 4 saniyede kaldırır ya da {guard} ile taşıyıp kovana götürür. O zamana dek düştüğün yerde yatarsın, kımıldayamazsın.',
-    call: 'Yaralıyken {use} ile yardım çağırırsın. Yakındaki oyunculara yerin görev olarak gider, yakında bot varsa en çok ikisi yola çıkar. Seni yerde, çiçeğin üstünde ve suda bulurlar.',
+    call: 'Yaralıyken {use} ile yardım çağırırsın. Yakındaki oyunculara yerin görev olarak gider, yakında bot varsa en çok ikisi yola çıkar. Seni yerde, çiçeğin üstünde, suda ve peteğin her yüzünde bulurlar.',
     first:
       'Yaralı biri bütün işlerden önce gelir: yanındayken {use} hep yardım demektir, nektar dolu bir çiçeğin üstünde bile.',
+    reward: 'Birini kurtarmak 14 ustalık kazandırır, aynı arıyı kurtarmak beş dakikada bir.',
     end: 'Kurtulmazsan ömrün biter ve Yaşam Kartın çıkar. Kartı görsel olarak kaydedebilirsin. Yanında hangi rekorunu kırdığın ya da rekoruna ne kaldığı yazar.',
     reborn:
-      'Yeni yumurtadan doğarsın. Ustalığının dörtte biri ve seçtiğin bir yetenek yavruna geçer. Oyunu bilen arı girişte, uçmaya hazır başlar; hava kötüyse petekte.',
-    disconnect: 'Bağlantın dışarıda koparsa arın 60 saniye boyunca kendisi eve döner.',
+      'Yeni yumurtadan doğarsın. Ustalığının dörtte biri ve seçtiğin bir yetenek yavruna geçer. Her meslekte bugüne dek bıraktığın en iyi değer sayılır, kısa bir ömür mirasını azaltmaz. Arın ve eşek arın ayrı miras bırakır. Oyunu bilen arı girişte, uçmaya hazır başlar; hava kötüyse petekte.',
+    disconnect: 'Bağlantın dışarıda koparsa arın kendi başına eve uçar, yolda ona hiçbir şey zarar veremez.',
   },
   hornet: {
     intro:
       'Girişte eşek arısını seçebilirsin. Çayırdaki her {players} oyuncu için eşek arılarına bir yer daha açılır; botlar her birine {n} arı düşmesini sağlar. Arın ve eşek arın ayrı karakterlerdir, ikisi de saklanır.',
+    shield: 'Adının yanında kalkan olan arı yeni bir oyuncudur. Bir eşek arısını sokmadıkça onu avlayamazsın.',
     nestAlt: 'Devrik kütükteki eşek arısı yuvası',
     nestCaption: 'Yuva orman kenarındaki devrik kütüğün içinde.',
     hunt: 'Avlan',
@@ -368,6 +375,16 @@ export const tr: GuideMessages = {
   },
   news: {
     intro: 'Oyundaki son değişiklikler, en yenisi üstte.',
+    january: 'Ocak 2027',
+    protection: 'Yeni oyuncular korunuyor: ilk {hours} saatte eşek arıları ve yağmacı arılar onlara dokunmuyor.',
+    devices: 'Arın birden çok cihazda. Hepsini kaybedersen arını geri getiren bir kod da var.',
+    connection:
+      'Kopan bağlantı artık can almıyor: arın eve zarar görmeden uçuyor. Sen yokken biten ömrün kartı da seni bekliyor.',
+    inheritance: 'Arın ve eşek arın ayrı miras bırakıyor. Kısa bir ömür, uzun bir ömürden kalanı artık azaltmıyor.',
+    stores: 'Depo hedefi koloniyle büyüyor. Çok sayıda iyi bakıcı artık kışın açlık demek değil.',
+    fair: 'Dans ilk üç turda ve yolu öğrenen her arıda ustalık kazandırıyor, aynı arıyı kurtarmak beş dakikada bir.',
+    helpers: 'Yardımcılar yaralıyı peteğin her yüzünde buluyor.',
+    december: 'Aralık 2026',
     help: 'Yardımcı arılar artık yaralının etrafında dönmüyor. Çiçeğin üstünde ve suda da kurtarıyorlar, yaralı arı da olduğu yerde yatıyor.',
     pause: 'Yeni mola menüsü. Esc artık yalnız açık olanı kapatıyor.',
     surge: 'Arı sütü: birkaç görevde bir gelen damla seni kısa süre hızlı ve dayanıklı yapar.',

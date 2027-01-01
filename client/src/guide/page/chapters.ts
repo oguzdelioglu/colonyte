@@ -21,7 +21,7 @@ import { GOLD } from '../../../../shared/gold.ts';
 import { HAUL_FROM, HAUL_FULL } from '../../../../shared/haul.ts';
 import { HORNET_PLACES, MAX_PLAYERS } from '../../../../shared/places.ts';
 import { lastPlaceOf, MIN_POINTS, POINTS_PER_XP, TIERS, TITLE_POINTS, type Tier } from '../../../../shared/ranking.ts';
-import { REST } from '../../../../shared/rules.ts';
+import { NEWCOMER, REST } from '../../../../shared/rules.ts';
 import { SURGE } from '../../../../shared/surge.ts';
 import { GROUNDS } from '../../../../shared/wild.ts';
 import { ZONE_KEYS } from '../../../../shared/world.ts';
@@ -59,6 +59,7 @@ const COUNTER_SECONDS = 2.4;
 const LEVEL_SKILL = [1, 2, 3, 4, 5].map((level) => 12 * level * level);
 const UNITS_PER_METRE = 100;
 const SECONDS_PER_HOUR = 3600;
+const PROTECTED_HOURS = NEWCOMER.protectedFor / SECONDS_PER_HOUR;
 /** The colours of the badges, see ui/styles/league.css. */
 const TIER_COLORS: Record<Tier, string> = {
   throne: '#ffc93f',
@@ -70,7 +71,7 @@ const TIER_COLORS: Record<Tier, string> = {
 };
 
 function gettingStarted(text: Text): Chapter {
-  const { g, t, game, number, rich } = text;
+  const { g, t, game, number, percent, minutes, rich } = text;
   const lessons = game.tasks.lessons.map((lesson) => ({ title: rich(lesson.title), text: rich(lesson.text) }));
   const symptoms = [
     [`${t('status.energy')} ↓`, g('survive.energyWhy'), g('survive.energyDo', { limit: REST, seconds: REST_SECONDS })],
@@ -91,7 +92,18 @@ function gettingStarted(text: Text): Chapter {
       {
         id: 'start',
         title: g('sections.start'),
-        body: paragraphs(g('start.intro')) + steps(lessons) + note(g('start.work')),
+        body:
+          paragraphs(g('start.intro')) +
+          steps(lessons) +
+          note(g('start.work')) +
+          heading('protection', g('start.protectionTitle')) +
+          paragraphs(
+            g('start.protection', {
+              hours: PROTECTED_HOURS,
+              minutes: minutes(NEWCOMER.provoked),
+              share: percent(NEWCOMER.damage),
+            }),
+          ),
       },
       {
         id: 'controls',
@@ -132,7 +144,7 @@ function danceDiagram({ g }: Text): string {
     '<path class="arr" d="M120 24l10 18h-20z"/>',
     `<text x="120" y="190">${g('dance.up')}</text>`,
   ].join('');
-  const rules = list(g('dance.find'), g('dance.begin'), g('dance.read'), g('dance.follow'));
+  const rules = list(g('dance.find'), g('dance.begin'), g('dance.read'), g('dance.follow'), g('dance.earn'));
   return `<div class="split"><svg class="wag" viewBox="0 0 240 200" role="img" aria-label="${g('dance.diagram')}">${diagram}</svg><div>${rules}</div></div>`;
 }
 
@@ -214,7 +226,16 @@ function chatRules({ g, t }: Text): string {
 
 /** The latest changes, each with a link to its place in the guide. */
 function newsList({ g }: Text): string {
-  const news = [
+  const january = [
+    ['protection', g('news.protection', { hours: PROTECTED_HOURS })],
+    ['faq', g('news.devices')],
+    ['faq', g('news.connection')],
+    ['death', g('news.inheritance')],
+    ['queen', g('news.stores')],
+    ['dance', g('news.fair')],
+    ['death', g('news.helpers')],
+  ];
+  const december = [
     ['death', g('news.help')],
     ['controls', g('news.pause')],
     ['surge', g('news.surge')],
@@ -226,7 +247,14 @@ function newsList({ g }: Text): string {
     ['death', g('news.death')],
     ['faq', g('news.away', { minutes: (AWAY.limit - AWAY.answer) / 60 })],
   ];
-  return paragraphs(g('news.intro')) + list(...news.map(([id, text]) => `<a href="#${id}">${text}</a>`));
+  const links = (news: string[][]) => list(...news.map(([id, text]) => `<a href="#${id}">${text}</a>`));
+  return (
+    paragraphs(g('news.intro')) +
+    heading('news-2027-01', g('news.january')) +
+    links(january) +
+    heading('news-2026-12', g('news.december')) +
+    links(december)
+  );
 }
 
 function zoneArticles({ g, zone, risk }: Text): string {
@@ -381,6 +409,7 @@ function dangers(text: Text): Chapter {
           g('death.down', { n: DOWN_S }),
           g('death.call'),
           g('death.first'),
+          g('death.reward'),
           g('death.end'),
           g('death.reborn'),
           g('death.disconnect'),
@@ -408,6 +437,7 @@ function theHornet({ g }: Text): Chapter {
           figure(image('nest', g('hornet.nestAlt'), 800, 500), g('hornet.nestCaption')) +
           steps(hunt) +
           list(
+            g('hornet.shield'),
             g('hornet.clinging', { degrees: BALL.lethal }),
             g('hornet.spider'),
             g('hornet.resin'),

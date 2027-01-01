@@ -25,6 +25,12 @@ export const DUTY_RISK: Record<string, Risk> = {
 export const REST = 45;
 export const SIP = 60;
 
+// ---- new players ----
+/** Hornets and robbers leave a player alone for the first `protectedFor` seconds in the game, with open lessons for up to
+ *  `longest`. Attacking one of them suspends that for `provoked` seconds. Animals of the meadow do `damage` of their
+ *  damage at the very beginning, and all of it when the protection is over. */
+export const NEWCOMER = { protectedFor: 2 * 3600, longest: 4 * 3600, provoked: 120, damage: 0.45 } as const;
+
 // ---- timed work ----
 /** Seconds one unit of timed work takes at skill 1. A unit needs its own key press. */
 export const WORK = {
