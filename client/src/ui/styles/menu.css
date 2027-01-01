@@ -48,7 +48,7 @@
   display: grid;
   gap: 6px;
 }
-.field > span {
+.field > label {
   font-size: 13px;
   color: var(--soft);
 }
@@ -356,7 +356,7 @@
     gap: 8px;
     margin-top: 0;
   }
-  .field > span {
+  .field > label {
     display: none;
   }
   .field input {

@@ -15,7 +15,7 @@ export const tour = {
   bodyTitle: 'Your body',
   body: 'Energy, health and body heat. Eat when the energy gets low, and warm up when you are cold. Your age is beside them.',
   moveTitle: 'Move',
-  move: '{wasd} moves you and the mouse turns the view. {up} takes off and climbs, {down} sinks, {sprint} makes you faster.',
+  move: '{wasd} moves you and {look} turns the view. {up} takes off and climbs, {down} sinks, {sprint} makes you faster.',
   moveTouch: 'Slide your thumb anywhere on this side to walk and to fly.',
   lookTitle: 'Look around',
   lookTouch: 'Drag on this side to turn the view. Two fingers zoom in and out.',
@@ -26,7 +26,7 @@ export const tour = {
   flyTouch: '{up} takes off and climbs, {sprint} makes you faster. More buttons appear when you can use them.',
   sensesTitle: 'Senses and signals',
   senses:
-    '{vision} shows the meadow as a bee sees it. Hold {wheel} to call other players or to warn them. Esc opens the settings and this tour.',
+    '{vision} shows the meadow as a bee sees it. Hold {wheel} to call other players or to warn them. {pause} opens the settings and this tour.',
   sensesTouch: '{vision} shows the meadow as a bee sees it. {wheel} calls other players or warns them.',
   mapTitle: 'Map',
   map: 'Outside, you see here where the hive, your task and your enemies are. {map} opens the large map.',
@@ -38,4 +38,6 @@ export const tour = {
   chatTitle: 'Chat',
   chat: '{chat} opens the chat. Write to everyone, only to your own side or only to your party, or read what has happened.',
   chatTouch: 'Write to everyone, only to your own side or only to your party, or read what has happened.',
+  chatPad:
+    '{pause} opens the pause menu, and there is the chat. Write to everyone, only to your own side or only to your party.',
 };

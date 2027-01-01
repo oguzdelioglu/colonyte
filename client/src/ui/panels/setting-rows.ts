@@ -81,22 +81,32 @@ export function switchRow(name: MessageKey, { isOn, set, note }: Switch): HTMLEl
 export const toggleRow = (name: MessageKey, setting: BooleanSetting, note?: MessageKey) =>
   switchRow(name, { isOn: () => settings[setting], set: (on) => change({ [setting]: on }), note });
 
+/** A value with its name, and a picture that stands in the place of the name. */
+type Option<Value> = readonly [value: Value, label: string, picture?: Node];
+
 /** A row of buttons of which one is selected. */
 export function choiceRow<Value extends string | number>(
   name: MessageKey,
   selected: Value,
-  options: [value: Value, label: string][],
+  options: readonly Option<Value>[],
   onSelect: (value: Value) => void,
 ): HTMLElement {
-  const buttons = options.map(([value, label]) => {
+  const buttons = options.map(([value, label, picture]) => {
     const select = () => {
       buttons.forEach((button, index) => {
         button.setAttribute('aria-checked', String(options[index]![0] === value));
       });
       onSelect(value);
     };
-    const attributes = { type: 'button', role: 'radio', 'aria-checked': String(value === selected), onclick: select };
-    return createElement('button', '', attributes, label);
+    const attributes = {
+      type: 'button',
+      role: 'radio',
+      'aria-checked': String(value === selected),
+      'aria-label': picture && label,
+      title: picture && label,
+      onclick: select,
+    };
+    return createElement('button', '', attributes, picture ?? label);
   });
   return createElement(
     'div',

@@ -129,7 +129,7 @@ export const notices = {
 
 /** Hints for new players. */
 export const tips = {
-  move: 'Walk with {wasd}, look with the mouse',
+  move: 'Walk with {wasd}, look with {look}',
   air: '{up} climbs, {down} descends, {sprint} speeds you up',
   wheel: 'Talk to other players with {wheel}, the pheromone wheel',
   timing:

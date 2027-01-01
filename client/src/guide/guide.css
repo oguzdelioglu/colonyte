@@ -2,6 +2,7 @@
  * The styles of the player guide.
  * It uses the colors and the honeycomb angle of the game, adjusted for long reading.
  */
+@import '../ui/styles/pad-glyphs.css';
 
 /* Fonts */
 @font-face {
@@ -183,6 +184,9 @@ kbd {
 }
 .tk.on {
   display: inline-grid;
+}
+.nb {
+  white-space: nowrap;
 }
 @media (pointer: coarse) {
   .k:has(.tk) kbd {
@@ -1386,6 +1390,21 @@ footer {
   .pin {
     scale: 1;
   }
+}
+
+/* In a window of the game, for players with a gamepad: see ui/panels/guide-sheet.ts */
+.in-game {
+  scroll-padding-top: 20px;
+}
+.in-game :is(.top, .hero, footer) {
+  display: none;
+}
+.in-game #toc {
+  top: 0;
+  max-height: 100vh;
+}
+.in-game main {
+  padding-top: 0;
 }
 
 /* Reduced motion */

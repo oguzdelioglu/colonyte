@@ -189,7 +189,7 @@ html.touch:has(.mash:not([hidden])) .tb[data-name='dash'] {
 #hud:has(> .mash:not([hidden])) :is(.tip, .ground) {
   visibility: hidden;
 }
-html:not(.touch) #hud:has(> .mash:not([hidden])) .toasts {
+html:not(.compact) #hud:has(> .mash:not([hidden])) .toasts {
   transform: translateX(-50%) !important;
   opacity: 1 !important;
 }

@@ -24,6 +24,7 @@ Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
 - **Eşek arısını birlikte yenersiniz.** Tek arı yetmez. Sekiz arı ona sarılıp titrerse topun içi 44 °C'yi aşar ve eşek arısı ölür.
 - **Ya da eşek arısı sen olursun.** Oyuncu geldikçe eşek arılarına yeni yer açılır; botlar her birine yedi arı düşmesini sağlar.
 - **Bal Ligi'nde yarış.** Her görev puan kazandırır. Oynarken yerini ve sırada kimi geçebileceğini görürsün. İlk yüz oyuncu adının yanında rozet taşır. Haftalık sıralama her pazartesi sıfırlanır ve yalnız gerçek oyuncular yer alır.
+- **İstediğin gibi oynarsın.** Klavye ve fare, dokunmatik ekran ya da oyun kolu. Yazılar elindeki cihazın tuşlarını gösterir, arın bütün cihazlarında seninledir.
 
 <table>
   <tr>
@@ -71,7 +72,7 @@ Oyun kendi WebGL 2 motorunu kullanır ve **tek çalışma zamanı bağımlılı�
 | Koruma | Her ileti kesin biçimine göre denetlenir. Bağlantı, oyuncu ve yeni ömür sayısı her ağ için sınırlıdır; bozuk ya da aşırı ileti gönderen ağ bir süre engellenir. |
 | Botlar | Oyuncularla aynı girdi arayüzünü kullanır. Kovanı doldurur, insanlar geldikçe çekilir. İsimli olanlar “bot” işareti taşır ve sıralamaya girmez. |
 | Yönetim paneli | `/admin/` kimin bağlı olduğunu ve nerede olduğunu canlı, tüm oyuncuları da filtreler, hayatlar ve girişlerle gösterir. Girişler internet adresini içerir ve 30 gün sonra silinir; oyundan çıkarma, yasak ve bot sayısı oradan yönetilir. Yalnız sunucuda `ADMIN_PASSWORD` varsa açılır. |
-| Kayıt | `node:sqlite` ile SQLite. Arının anahtarı senin tarayıcında durur. |
+| Kayıt | `node:sqlite` ile SQLite. Arının anahtarı her cihazında ayrıdır; hepsi kaybolursa bir kod arını geri getirir. |
 
 Apple M3 Max üzerinde, oyuna sığan en yüksek sayı olan 200 sahte oyuncuyla bir sunucu adımı ortalama 4,6 ms sürdü, adımların %99'u 8,9 ms'nin altında kaldı. İstemci başına saniyede yaklaşık 8,5 KB gitti.
 

@@ -1,5 +1,6 @@
 import type { Action } from '../../game/keys.ts';
-import type { MessageKey } from '../../i18n/index.ts';
+import type { PadAction, PadWork } from '../../game/pad-keys.ts';
+import { type MessageKey, t } from '../../i18n/index.ts';
 
 /** Names of the actions that have a key. */
 export const ACTION_NAMES: Record<Action, MessageKey> = {
@@ -27,3 +28,15 @@ export const ACTION_NAMES: Record<Action, MessageKey> = {
   give: 'controls.giveUp',
   pause: 'controls.pause',
 };
+
+const PAD_ACTION_NAMES: Record<PadAction, MessageKey> = {
+  ...ACTION_NAMES,
+  run: 'controls.run',
+  distance: 'controls.distance',
+};
+
+/** What a button of the gamepad does, also when it is held. */
+export function padWorkText({ press, hold }: PadWork): string {
+  const name = t(PAD_ACTION_NAMES[press]);
+  return hold ? `${name} · ${t('pad.hold', { action: t(PAD_ACTION_NAMES[hold]) })}` : name;
+}

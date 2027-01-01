@@ -7,6 +7,8 @@ import { creatures } from './creatures.ts';
 import { deeds, league, tiers, titles } from './league.ts';
 import { abilities, causes, jobs, lifeCard, records, synergies } from './life.ts';
 import { menu } from './menu.ts';
+import { readyNames } from './names.ts';
+import { pad, padPlaces } from './pad.ts';
 import { party } from './party.ts';
 import { pause } from './pause.ts';
 import { notices, play, tips } from './play.ts';
@@ -22,6 +24,7 @@ export const en = {
   app,
   away,
   menu,
+  readyNames,
   league,
   tiers,
   titles,
@@ -32,6 +35,8 @@ export const en = {
   settings,
   controls,
   signals,
+  pad,
+  padPlaces,
   status,
   actions,
   markers,

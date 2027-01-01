@@ -16,7 +16,7 @@
   .choice {
     top: calc(var(--st) + 94px);
   }
-  html:not(.touch) .choosing .minimap {
+  html:not(.compact) .choosing .minimap {
     visibility: hidden;
   }
 }

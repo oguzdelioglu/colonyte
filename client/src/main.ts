@@ -6,11 +6,13 @@ import { Sound } from './audio/engine.ts';
 import { Crew } from './bee/crew.ts';
 import { checkPrograms, initGL, programs, stats } from './engine/gl.ts';
 import { detectQuality, tune } from './engine/quality.ts';
+import { watchDevices } from './game/device.ts';
 import { GameClient } from './game/game.ts';
 import { Session } from './game/session.ts';
 import { onLanguageChange, t } from './i18n/index.ts';
 import { App, drawMenu } from './main/app.ts';
-import { canvas, cover, labelPage, nextFrame, parameters, preparePage, setTouchLayout } from './main/page.ts';
+import { PadControl } from './main/pad-control.ts';
+import { canvas, cover, labelPage, nextFrame, parameters, preparePage } from './main/page.ts';
 import { applySettings, zoomCamera } from './main/player-settings.ts';
 import { restoreKey, takeCodeFromAddress } from './net/account-keys.ts';
 import { Net } from './net/net.ts';
@@ -96,9 +98,9 @@ async function boot() {
   const isAutomatic = automaticName !== null;
   const isManual = parameters.has('manual');
   const code = takeCodeFromAddress();
+  watchDevices();
   preparePage();
   if (isAutomatic) cover(true, t('app.loading'));
-  setTouchLayout(matchMedia('(pointer:coarse)').matches);
   if (!initGL(canvas)) {
     cover(true, t('app.noWebgl'));
     return;
@@ -107,6 +109,7 @@ async function boot() {
   const quality = tune(baseQuality, settings);
   const net = new Net(Number(parameters.get('lag') ?? 0));
   const sound = new Sound();
+  const padControl = new PadControl(sound);
   let world: World | null = null;
   let runningApp: App | null = null;
   const session = new Session(net, serverUrl(), () => world?.digest ?? null);
@@ -133,6 +136,7 @@ async function boot() {
   menu.onSide = (side) => backdrop.pick(side);
   runFrames((dt, frameMs) => {
     if (isManual) return;
+    padControl.update(dt);
     if (runningApp) runningApp.frame(dt, frameMs);
     else drawMenu(backdrop, sound, dt);
   });
@@ -149,6 +153,7 @@ async function boot() {
   const pad = new TouchPad(game.input);
   const app = new App({ net, session, sound, game, hud, pad, menu, wheel, end, backdrop }, { isAutomatic, isManual });
   runningApp = app;
+  padControl.attach(app);
   onSettings(() => applySettings(game, baseQuality, quality));
   game.input.onZoom = zoomCamera;
   onLanguageChange(() => {

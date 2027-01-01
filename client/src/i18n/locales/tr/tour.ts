@@ -16,7 +16,7 @@ export const tour: Messages['tour'] = {
   bodyTitle: 'Bedenin',
   body: 'Enerjin, canın ve vücut ısın. Enerjin azalınca beslen, üşüyünce ısın. Yaşın da hemen yanında yazar.',
   moveTitle: 'Hareket',
-  move: '{wasd} ile yürür ve uçarsın, fareyle etrafa bakarsın. {up} havalandırır ve yükseltir, {down} alçaltır, {sprint} hızlandırır.',
+  move: '{wasd} ile yürür ve uçarsın, {look} ile etrafa bakarsın. {up} havalandırır ve yükseltir, {down} alçaltır, {sprint} hızlandırır.',
   moveTouch: 'Yürümek ve uçmak için başparmağını bu tarafta herhangi bir yerde kaydır.',
   lookTitle: 'Etrafına bak',
   lookTouch: 'Bakış yönünü çevirmek için bu tarafta kaydır. İki parmakla yakınlaşır, uzaklaşırsın.',
@@ -27,7 +27,7 @@ export const tour: Messages['tour'] = {
   flyTouch: '{up} havalandırır ve yükseltir, {sprint} hızlandırır. Diğer düğmeler işe yarayacakları anda belirir.',
   sensesTitle: 'Duyular ve işaretler',
   senses:
-    '{vision} çayırı arının gözünden gösterir. {wheel} basılıyken diğer oyuncuları çağırır ya da uyarırsın. Ayarlar ve bu tur Esc ile açılır.',
+    '{vision} çayırı arının gözünden gösterir. {wheel} basılıyken diğer oyuncuları çağırır ya da uyarırsın. Ayarlar ve bu tur {pause} ile açılır.',
   sensesTouch: '{vision} çayırı arının gözünden gösterir. {wheel} ile diğer oyuncuları çağırır ya da uyarırsın.',
   mapTitle: 'Harita',
   map: 'Dışarıdayken kovanın, görevinin ve düşmanların yerini burada görürsün. {map} büyük haritayı açar.',
@@ -38,4 +38,5 @@ export const tour: Messages['tour'] = {
   chatTitle: 'Sohbet',
   chat: '{chat} sohbeti açar. Herkese, yalnız kendi tarafına ya da yalnız partine yaz; olan biteni de oradan oku.',
   chatTouch: 'Herkese, yalnız kendi tarafına ya da yalnız partine yaz; olan biteni de buradan oku.',
+  chatPad: 'Sohbet, {pause} ile açılan mola menüsünde. Herkese, yalnız kendi tarafına ya da yalnız partine yaz.',
 };

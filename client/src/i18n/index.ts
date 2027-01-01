@@ -34,10 +34,15 @@ export function setLanguage(next: Language) {
   current = next;
   save(SAVED_AS, next);
   document.documentElement.lang = next;
+  refreshTexts();
+}
+
+/** Everything that shows texts builds them again: in another language, or with the buttons of another gamepad. */
+export function refreshTexts() {
   for (const listener of listeners) listener();
 }
 
-/** Calls the listener after every change of language. */
+/** Calls the listener after every change of language, and when the texts have to be built again for another reason. */
 export const onLanguageChange = (listener: () => void) => {
   listeners.push(listener);
 };
@@ -64,6 +69,8 @@ export const zoneName = (zone: number) => format(lookup(messages().places, ZONE_
 export const flowerName = (key: string | undefined) => format(lookup(messages().flowers, key) ?? '');
 export const causeOfDeath = (cause: string) => format(lookup(messages().causes, cause) ?? messages().causes.age);
 export const compassDirections = () => messages().compass.directions.map((direction) => format(direction));
+/** Names that a player may take for a bee. */
+export const readyNames = () => messages().readyNames.map((name) => format(name));
 
 /** What the work key does right now. `name` is the bee it would act on. */
 export function workLabel(hint: number, name = ''): string {

@@ -1,9 +1,10 @@
 /*
- * The display on touch screens. Its parts are laid out in groups, so that nothing lies over anything else: the own bee
- * on the left, buttons and the small map on the right, news in the middle. Phones have less room: see phone-hud.css.
+ * The compact display, for touch screens and for everybody who has less than a whole screen. Its parts are laid out in
+ * groups, so that nothing lies over anything else: the own bee on the left, buttons and the small map on the right, news
+ * in the middle. Phones have less room: see phone-hud.css. What only concerns fingers stands under .touch.
  */
 
-.touch .hud-top {
+.compact .hud-top {
   position: absolute;
   inset: var(--st) var(--sr) auto var(--sl);
   display: grid;
@@ -13,82 +14,84 @@
   gap: 7px 10px;
   align-items: start;
 }
-.touch .hud-own {
+.compact .hud-own {
   grid-area: own;
   display: grid;
   gap: 8px;
 }
-.touch .hud-body {
+.compact .hud-body {
   display: grid;
   gap: 5px;
   min-width: 0;
 }
-/* The two buttons above the small map belong to the touch controls. */
-.touch .hud-side {
+.compact .hud-side {
   grid-area: side;
   display: grid;
   justify-items: end;
+}
+/* The buttons above the small map belong to the touch controls. */
+.touch .hud-side {
   padding-top: 56px;
 }
-.touch :is(.hud-extra, .hud-news) {
+.compact :is(.hud-extra, .hud-news) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-content: start;
   gap: 7px;
 }
-.touch .hud-extra {
+.compact .hud-extra {
   grid-area: extra;
 }
-.touch .hud-news {
+.compact .hud-news {
   grid-area: news;
 }
-.touch :is(.hud-own, .hud-body, .hud-extra, .hud-side, .hud-news) > * {
+.compact :is(.hud-own, .hud-body, .hud-extra, .hud-side, .hud-news) > * {
   position: relative;
   inset: auto;
   transform: none;
 }
-.touch :is(.colony, .chips, .life i) {
+.compact :is(.colony, .chips, .life i) {
   display: none;
 }
 
 /* The task */
-.touch .duty {
+.compact .duty {
   width: 100%;
   grid-template-columns: 30px minmax(0, 1fr) auto;
   gap: 5px 9px;
   padding: 8px 12px 9px 10px;
   background: rgb(23 16 7 / 0.74);
 }
-.touch .duty.hot {
+.compact .duty.hot {
   background: rgb(70 20 8 / 0.86);
 }
-.touch .duty .di {
+.compact .duty .di {
   width: 30px;
   height: 34px;
 }
-.touch .duty .di .ic {
+.compact .duty .di .ic {
   width: 16px;
   height: 16px;
 }
-.touch .duty h2 {
+.compact .duty h2 {
   font-size: 15px;
 }
-.touch .duty p {
+.compact .duty p {
   grid-row: 2;
   font-size: 13.5px;
   line-height: 1.42;
 }
 /* Keeps the end of the last line free for the button that skips the task. */
-.touch .duty:not(.noskip) p::after {
+.compact .duty:not(.noskip) p::after {
   content: '';
   display: inline-block;
   width: 30px;
 }
-.touch .duty .bar {
+.compact .duty .bar {
   height: 4px;
 }
-.touch .duty .skip {
+.compact .duty .skip {
   grid-row: 2;
   place-self: end;
   width: 44px;
@@ -97,28 +100,29 @@
   display: grid;
   place-items: center;
 }
-.touch .duty.noskip .skip,
-.touch .duty .skip .kb {
+.compact .duty.noskip .skip,
+.touch .duty .skip .kb,
+.compact .duty .skip .kb span {
   display: none;
 }
 .touch .duty .skip .ti {
   display: grid;
   place-items: center;
 }
-.touch .duty .skip .ic {
+.compact .duty .skip .ic {
   width: 20px;
   height: 20px;
 }
 
 /* The body: one row of cells, and the age below them */
-.touch .cells {
+.compact .cells {
   display: flex;
   flex-wrap: wrap;
   gap: 3px;
   width: auto;
   height: auto;
 }
-.touch .gz {
+.compact .gz {
   position: relative;
   left: auto !important;
   top: auto !important;
@@ -126,30 +130,31 @@
   width: 48px;
   height: 55.4px;
 }
-.touch .gz .i {
+.compact .gz .i {
   font-size: 11.5px;
 }
-.touch .gz .i .ic {
+.compact .gz .i .ic {
   width: 16px;
   height: 16px;
 }
-/* Empty loads need no place, and the buttons for the dash and the royal jelly show themselves when they are ready. */
-.touch .gz:is(.gone, [data-symbol='dash'], [data-symbol='surge']) {
+/* Empty loads need no place, and the touch buttons of the dash and the royal jelly show themselves when they are ready. */
+.compact .gz.gone,
+.touch .gz:is([data-symbol='dash'], [data-symbol='surge']) {
   display: none;
 }
-.touch .life {
+.compact .life {
   gap: 9px;
   overflow: hidden;
   font-size: 12.5px;
   white-space: nowrap;
 }
-.touch .life .pk {
+.compact .life .pk {
   order: 1;
 }
 .life .clock {
   display: none;
 }
-.touch .life .clock {
+.compact .life .clock {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -161,42 +166,42 @@
 }
 
 /* The small map */
-.touch .minimap {
+.compact .minimap {
   width: 128px;
 }
 
 /* News, one below the other */
-.touch .evt {
+.compact .evt {
   max-width: 100%;
   font-size: 13px;
 }
-.touch .choice {
+.compact .choice {
   width: min(430px, 100%);
 }
-.touch .fests {
+.compact .fests {
   width: 100%;
 }
-.touch .fest {
+.compact .fest {
   position: relative;
   width: 100%;
   margin: 0;
 }
-.touch .festive .choice {
+.compact .festive .choice {
   display: none;
 }
-.touch .toasts {
+.compact .toasts {
   width: 100%;
 }
-.touch .toast:nth-last-child(n + 3),
-.touch .festive .toast:nth-last-child(n + 2),
-.touch :is(.choosing, .festive) .tip,
-.touch .tip:empty {
+.compact .toast:nth-last-child(n + 3),
+.compact .festive .toast:nth-last-child(n + 2),
+.compact :is(.choosing, .festive) .tip,
+.compact .tip:empty {
   display: none;
 }
-.touch .festive .toasts {
+.compact .festive .toasts {
   transform: none;
 }
-.touch .tip {
+.compact .tip {
   max-width: min(460px, 100%);
   padding: 7px 15px;
   font-size: 14px;
@@ -204,18 +209,21 @@
   border-radius: 10px;
 }
 /* The small map already shows the directions. */
-.touch:not(.no-minimap) .compass {
+.compact:not(.no-minimap) .compass {
   display: none;
 }
 
 /* Cards to choose from */
-.touch .cc {
+.compact .cc {
   min-height: 46px;
   padding: 5px 12px 6px 9px;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-columns: 28px minmax(0, 1fr) auto auto;
   animation: arm 0.7s;
 }
-.touch .cc .di {
+.touch .cc {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+}
+.compact .cc .di {
   width: 28px;
   height: 32px;
 }
@@ -228,13 +236,13 @@
     pointer-events: auto;
   }
 }
-.touch .choice .ch {
+.compact .choice .ch {
   pointer-events: auto;
   align-items: center;
   width: 100%;
   min-height: 26px;
 }
-.touch .choice .ch .iw {
+.compact .choice .ch .iw {
   display: inline-flex;
   color: var(--soft);
   margin-left: auto;
@@ -242,17 +250,17 @@
   transition: rotate 0.2s;
   rotate: 180deg;
 }
-.touch .choice.folded {
+.compact .choice.folded {
   width: auto;
 }
-.touch .choice.folded .ch {
+.compact .choice.folded .ch {
   min-height: 44px;
   padding: 0 8px 0 18px;
   gap: 12px;
   background: var(--ink-b);
   border-radius: 22px;
 }
-.touch .choice.folded .ch .iw {
+.compact .choice.folded .ch .iw {
   rotate: 0deg;
 }
 .choice.folded .cl {
@@ -260,7 +268,7 @@
 }
 
 /* What the round button does right now */
-.touch .prompt {
+.compact .prompt {
   bottom: calc(var(--sb) + 4px);
   left: 46%;
   gap: 9px;
@@ -270,11 +278,11 @@
   background: var(--ink-b);
   border-radius: 28px;
 }
-.touch .prompt .ring {
+.compact .prompt .ring {
   width: 34px;
   height: 34px;
 }
-.touch .prompt .ring b {
+.compact .prompt .ring b {
   font-size: 13px;
 }
 .touch .prompt .tk {
@@ -289,48 +297,48 @@
   width: 18px;
   height: 18px;
 }
-.touch .prompt .say {
+.compact .prompt .say {
   display: block;
 }
-.touch .prompt .how:not(:empty)::after {
+.compact .prompt .how:not(:empty)::after {
   content: ' · ';
 }
-.touch .prompt.learn {
+.compact .prompt.learn {
   gap: 9px;
   font-size: 17px;
 }
-.touch .prompt.learn:not(.work) .ring {
+.compact .prompt.learn:not(.work) .ring {
   width: 38px;
   height: 38px;
 }
-.touch .prompt.work .ring {
+.compact .prompt.work .ring {
   width: 54px;
   height: 54px;
 }
 
 /* The heat ball stands above the news. */
-.touch .hud-top:has(.ball:not([hidden])) :is(.choice, .fests, .tip) {
+.compact .hud-top:has(.ball:not([hidden])) :is(.choice, .fests, .tip) {
   display: none;
 }
 /* A wounded bee needs only the way out and the messages about it. */
-.touch .down {
+.compact .down {
   width: min(420px, 92vw);
 }
 .touch:has(#hud.isdown, .mash:not([hidden])) .ghost {
   display: none;
 }
-.touch .isdown .hud-top > :is(.hud-own, .hud-extra, .hud-side),
-.touch .isdown .hud-news > :not(.toasts) {
+.compact .isdown .hud-top > :is(.hud-own, .hud-extra, .hud-side),
+.compact .isdown .hud-news > :not(.toasts) {
   display: none;
 }
-.touch #hud.isdown .toasts {
+.compact #hud.isdown .toasts {
   position: fixed;
   left: 0;
   bottom: calc(var(--sb) + 21%);
 }
 
 /* The wheel is transparent. */
-.touch:has(.wheel) :is(.hud-extra, .hud-news) {
+.compact:has(.wheel) :is(.hud-extra, .hud-news) {
   visibility: hidden;
 }
 
@@ -338,17 +346,17 @@
 .touch:has(#hud.map-open) #touch :is(.tb, .ghost) {
   display: none;
 }
-.touch .map-open :is(.hud-top, .prompt) {
+.compact .map-open :is(.hud-top, .prompt) {
   visibility: hidden;
 }
 
 /* Upright tablets: the panel of the league takes the place of the task and the map. */
 @media (min-width: 640px) and (max-aspect-ratio: 1 / 1) {
-  .touch .board {
+  .compact .board {
     top: var(--st);
     max-height: calc(100dvh - var(--st) - var(--sb));
   }
-  .touch.panel-on .hud-top {
+  .compact.panel-on .hud-top {
     visibility: hidden;
   }
 }

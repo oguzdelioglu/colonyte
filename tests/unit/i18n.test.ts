@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { ACTIONS } from '../../client/src/game/keys.ts';
 import { GUIDE_LANGUAGES } from '../../client/src/guide/languages.ts';
 import { formatMessage, formatPercent } from '../../client/src/i18n/format.ts';
 import { DEFAULT_LANGUAGE, LANGUAGE_CODES, LANGUAGES, matchLanguage } from '../../client/src/i18n/languages.ts';
 import type { Message, PluralForms } from '../../client/src/i18n/types.ts';
+import { keycap } from '../../client/src/ui/key-caps.ts';
 import { JOBS, TRAITS } from '../../shared/constants.ts';
 import { DEEDS, TITLE_POINTS } from '../../shared/ranking.ts';
 import { FLOWERS, ZONE_KEYS } from '../../shared/world.ts';
@@ -64,8 +64,9 @@ function sourceFiles(folder: string): string[] {
 const code = sourceFiles(SOURCE_FOLDER).map((path) => ({ path, text: readFileSync(path, 'utf8') }));
 
 test('every text is used', () => {
-  /** Looked up by a name that comes from the rules or the server. */
-  const byName = /^(tasks|work|jobs|causes|places|flowers|compass|abilities|titles|tiers|deeds|zones|howTo)\./;
+  /** Looked up by a name that comes from the rules, the server or the gamepad. */
+  const byName =
+    /^(tasks|work|jobs|causes|places|flowers|compass|abilities|titles|tiers|deeds|zones|howTo|padPlaces|readyNames)\./;
   const all = code.map((file) => file.text).join('\n');
   const unused = Object.values(sets).flatMap((languages) =>
     [...languages[DEFAULT_LANGUAGE]!.keys()].filter((key) => {
@@ -82,8 +83,9 @@ test('texts for players are only in the locales', () => {
     const withoutComments = text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
     const literals = withoutComments.match(/'[^'\n]*'|"[^"\n]*"|`[^`]*`/g) ?? [];
     const found = literals.filter((literal) => turkishLetters.test(literal));
-    // The language list names Turkish in Turkish.
-    const allowed = path.endsWith('i18n/languages.ts') ? ["'Türkçe'"] : [];
+    // The language list has the name and the letters of every language.
+    const facts = Object.values(LANGUAGES).flatMap(({ name, letters }) => [name, ...letters]);
+    const allowed = path.endsWith('i18n/languages.ts') ? facts.map((fact) => `'${fact}'`) : [];
     assert.deepEqual(
       found.filter((literal) => !allowed.includes(literal)),
       [],
@@ -105,13 +107,12 @@ test('names from the rules have a text in every language', () => {
 });
 
 test('the key names in texts exist', () => {
-  const keyNames = new Set<string>(ACTIONS);
-  const values = new Set(['n', 'name', 'place', 'animal', 'wasd']);
+  const values = new Set(['n', 'name', 'place', 'animal']);
   const { tasks, steps, tips } = LANGUAGES[DEFAULT_LANGUAGE].messages;
   for (const [key, message] of flatten({ tasks, steps, tips })) {
     for (const placeholder of placeholdersOf(formsOf(message)[0]!).split(' ').filter(Boolean)) {
       const name = placeholder.slice(1, -1);
-      assert.ok(keyNames.has(name) || values.has(name), `${key}: ${placeholder}`);
+      assert.ok(keycap(name) || values.has(name), `${key}: ${placeholder}`);
     }
   }
 });

@@ -57,7 +57,7 @@ function createMashScreen(label: string, onTap: () => void, mark = false) {
 
 function createHelpButton(onHelp: () => void) {
   const button = createElement('button', 'btn hot', { type: 'button', tabindex: -1, onclick: onHelp });
-  setMarkup(button, `${usesTouch() ? svg('sos') : keycap('use')} ${t('actions.callHelp')}`);
+  setMarkup(button, `<span class="on-touch">${svg('sos')}</span>${keycap('help')} ${t('actions.callHelp')}`);
   return button;
 }
 
@@ -75,7 +75,7 @@ function createGiveUpButton(onGiveUp: () => void) {
   });
   setMarkup(
     button,
-    `${usesTouch() ? '' : keycap('give')} ${t('actions.giveUp')} <small style="opacity:.7">(${t('actions.hold')})</small>`,
+    `${keycap('give')} ${t('actions.giveUp')} <small style="opacity:.7">(${t('actions.hold')})</small>`,
   );
   return button;
 }

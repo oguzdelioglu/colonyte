@@ -24,6 +24,7 @@ There is nothing to install and no account. Type a name and you are in the hive.
 - **Beat the hornet together.** One bee cannot. Eight bees that cling to it and shiver can: the ball passes 44 °C and the hornet dies.
 - **Or be the hornet.** Every few players open one more place for a hornet, and bots keep seven bees for each of them.
 - **Race in the Honey League.** Every task earns points. While you play, the league shows your place and whom you can pass next. The first hundred carry a badge beside their name. The weekly ranking starts from zero each Monday, and only real players are in it.
+- **Play the way you like.** Keyboard and mouse, touch screen or gamepad. Every text shows the keys of the device in your hands, and your bee is on all your devices.
 
 <table>
   <tr>
@@ -71,7 +72,7 @@ The game uses its own WebGL 2 engine and has **one runtime dependency**, [`ws`](
 | Guard | Every message is checked against its exact shape. Connections, players and new lives are limited for each network, and nonsense or floods lead to a ban for a while. |
 | Bots | Use the same input interface as players. They fill the hive and leave as people join. Those with a name carry the mark “bot” and are never ranked. |
 | Admin page | `/admin/` shows live who is connected and where, and every player with filters, lives and visits, with kicks, bans and the number of bots. Visits hold the internet address and are deleted after 30 days. It exists only when the server has an `ADMIN_PASSWORD`. |
-| Saves | SQLite through `node:sqlite`. The key to your bee stays in your browser. |
+| Saves | SQLite through `node:sqlite`. Each of your devices keeps its own key to your bee; a code brings it back when all of them are lost. |
 
 With 200 simulated players, the most that fit into the game, a server step took 4.6 ms on average and 8.9 ms at the 99th percentile on an Apple M3 Max. Each client received about 8.5 KB per second.
 

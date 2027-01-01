@@ -2,7 +2,7 @@
 import { Button } from '../../../shared/constants.ts';
 import { clamp, wrapPi } from '../engine/math.ts';
 import { settings } from '../ui/store.ts';
-import { GamepadReader } from './gamepad.ts';
+import { deviceInUse } from './device.ts';
 import { ACTION_BUTTONS, type Action, actionOf } from './keys.ts';
 import { MouseFilter } from './mouse-filter.ts';
 
@@ -73,9 +73,10 @@ export class Input {
   yaw = 0;
   pitch = START_PITCH;
   buttons = 0;
-  touch = matchMedia('(pointer:coarse)').matches;
   /** Buttons that are held on the touch screen. */
   touchButtons = 0;
+  /** Both sticks of the gamepad and its held buttons, see main/pad-control.ts. */
+  readonly pad = { forward: 0, right: 0, lookX: 0, lookY: 0, buttons: 0 };
   enabled = false;
   /** Seconds since the last input of any kind. */
   idle = 0;
@@ -94,7 +95,6 @@ export class Input {
   onKey: (code: string, down: boolean) => boolean = () => false;
   onStick: (x: number, y: number, ox: number, oy: number, on: boolean) => void = () => {};
   onLock: (locked: boolean) => void = () => {};
-  onTouch: (touch: boolean) => void = () => {};
   /** Factor for the distance of the camera; 0 goes to the next preset distance (gamepad). */
   onZoom: (factor: number) => void = () => {};
   /** The mouse wheel, before it zooms. Returns whether something else has used it. */
@@ -103,7 +103,6 @@ export class Input {
   private readonly element: HTMLElement;
   /** Keys and mouse buttons that are held. */
   private readonly heldKeys = new Set<string>();
-  private readonly gamepad = new GamepadReader();
   /** Sprint is locked on (setting "run lock"). */
   private isRunning = false;
   private dashPulse = 0;
@@ -127,17 +126,9 @@ export class Input {
   private edgeX = 0;
   private edgeY = 0;
   private wheel = { sum: 0, at: LONG_AGO };
-  private wasZoomPressed = false;
 
   constructor(element: HTMLElement) {
     this.element = element;
-    window.addEventListener(
-      'pointerdown',
-      (event: PointerEvent) => {
-        if (event.pointerType) this.setTouch(event.pointerType !== 'mouse');
-      },
-      true,
-    );
     this.listenToKeyboard();
     this.listenToEscape();
     this.listenToMouse();
@@ -281,9 +272,14 @@ export class Input {
     return document.pointerLockElement === this.element;
   }
 
+  /** Whether the player uses the touch screen. */
+  get touch() {
+    return deviceInUse() === 'touch';
+  }
+
   /** Tries a second time after a while, so that the player does not have to click again after Escape. */
   async lock(again = true) {
-    if (this.touch || this.locked) return;
+    if (deviceInUse() !== 'keys' || this.locked) return;
     if (this.isEscapeHeld) {
       this.isLockDue = true;
       return;
@@ -461,12 +457,6 @@ export class Input {
     this.onStick(0, 0, 0, 0, false);
   }
 
-  setTouch(touch: boolean) {
-    if (touch === this.touch) return;
-    this.touch = touch;
-    this.onTouch(touch);
-  }
-
   // ---- state ----
 
   /** Lets go of everything that is held, and of the pointer. */
@@ -477,6 +467,7 @@ export class Input {
     this.capture = null;
     this.isDragging = false;
     this.lean = 0;
+    Object.assign(this.pad, { forward: 0, right: 0, lookX: 0, lookY: 0, buttons: 0 });
     this.releaseFingers();
     if (document.pointerLockElement) document.exitPointerLock();
   }
@@ -506,11 +497,10 @@ export class Input {
     this.dashPulse -= dt;
     if (this.dashPulse > 0) this.buttons |= Button.dash;
     this.readTouchStick(dt);
-    if (this.free && !this.locked && !this.capture && (this.edgeX || this.edgeY))
+    if (this.free && !this.locked && !this.capture && (this.edgeX || this.edgeY) && deviceInUse() === 'keys')
       this.turn(this.edgeX * dt * EDGE_TURN.yaw, this.edgeY * dt * EDGE_TURN.pitch);
-    const buttons = this.buttons;
     this.readGamepad(dt);
-    if (this.forward || this.right || buttons) this.idle = 0;
+    if (this.forward || this.right || this.buttons) this.idle = 0;
     this.forward = clamp(this.forward, -1, 1);
     this.right = clamp(this.right, -1, 1);
   }
@@ -540,17 +530,11 @@ export class Input {
   }
 
   private readGamepad(dt: number) {
-    const { gamepad } = this;
-    gamepad.read();
-    if (!gamepad.connected) return;
-    const { lookX, lookY } = gamepad;
+    const { lookX, lookY, buttons, right, forward } = this.pad;
     if (lookX || lookY) this.turn(lookX * dt * PAD_TURN.yaw, lookY * dt * PAD_TURN.pitch, settings.sensP);
-    if (gamepad.zoomPressed && !this.wasZoomPressed) this.onZoom(0);
-    this.wasZoomPressed = gamepad.zoomPressed;
-    this.buttons |= gamepad.buttons;
-    if (gamepad.right || gamepad.forward) {
-      this.right = gamepad.right;
-      this.forward = gamepad.forward;
-    }
+    this.buttons |= buttons;
+    if (!right && !forward) return;
+    this.right = right;
+    this.forward = forward;
   }
 }

@@ -54,7 +54,7 @@ export const league = {
     other: 'Places {from} to 100 are still free',
   },
   showAll: 'Show all {n} places',
-  scroll: 'Mouse wheel: more places',
+  scroll: '{scroll} shows more places',
 };
 
 /** Tiers of the ranking, from the first place down to the hundredth. */

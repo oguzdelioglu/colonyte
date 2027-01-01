@@ -5,7 +5,7 @@ import type { RecordLine, RecordName } from '../../../shared/records.ts';
 import type { Card, Session } from '../game/session.ts';
 import { causeOfDeath, type MessageKey, shortAmount, t } from '../i18n/index.ts';
 import type { Backdrop } from './backdrop.ts';
-import { createElement, type IconName, icon, usesTouch } from './dom.ts';
+import { createElement, type IconName, icon, keycap, usesCompact, usesTouch } from './dom.ts';
 import { CARD_HEIGHT, CARD_WIDTH, drawCard } from './life-card.ts';
 import { deviceSheet } from './panels/device-sheets.ts';
 import { PERK_LOOKS } from './perks.ts';
@@ -109,8 +109,8 @@ export class EndScreen {
     picture.setAttribute('aria-label', `${life.name}: ${causeOfDeath(life.cause)}`);
     const side = this.createRebirthSide(life, options);
     const pictureButtons = this.createPictureButtons(picture, life);
-    // On touch screens the buttons lie on the picture, so that the way to the next life needs no scrolling.
-    const isOnPicture = usesTouch();
+    // On small screens the buttons lie on the picture, so that the way to the next life needs no scrolling.
+    const isOnPicture = usesCompact();
     this.root = createElement(
       'div',
       'finale',
@@ -183,6 +183,13 @@ export class EndScreen {
       this.session.reborn(this.inherited, kind);
     };
     this.goOn = () => beBornAs(life.kind);
+    const rebirth = createElement(
+      'button',
+      'btn go',
+      { type: 'button', onclick: () => beBornAs(life.kind) },
+      t(isHornet ? 'menu.playHornet' : 'lifeCard.bornAgain'),
+    );
+    rebirth.insertAdjacentHTML('beforeend', keycap('continue'));
     const records = life.rec ?? [];
     const news = isMissed && t(isHornet ? 'lifeCard.hornetDiedAway' : 'lifeCard.diedAway');
     return [
@@ -195,13 +202,7 @@ export class EndScreen {
         'div',
         'end',
         {},
-        createElement(
-          'button',
-          'btn go',
-          { type: 'button', onclick: () => beBornAs(life.kind) },
-          t(isHornet ? 'menu.playHornet' : 'lifeCard.bornAgain'),
-          usesTouch() ? null : createElement('kbd', '', {}, REBIRTH_KEY),
-        ),
+        rebirth,
         createElement(
           'div',
           'links',

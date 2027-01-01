@@ -3,9 +3,8 @@ import { DASH, jobForAge, Kind, LIFE_DAYS } from '../../../../shared/constants.t
 import { Flag, type SelfState } from '../../../../shared/protocol.ts';
 import { SURGE } from '../../../../shared/surge.ts';
 import { clamp } from '../../engine/math.ts';
-import { keyName, primary } from '../../game/keys.ts';
 import { jobName, type MessageKey, t } from '../../i18n/index.ts';
-import { createElement, flash, HEXAGON_PATH, hexSvg, type IconName, setText, svg } from '../dom.ts';
+import { createElement, flash, HEXAGON_PATH, hexSvg, type IconName, keycap, setText, svg } from '../dom.ts';
 import { perkRow } from '../perks.ts';
 import { hasFlag } from '../player-state.ts';
 import type { HudContext } from './context.ts';
@@ -37,6 +36,7 @@ class Gauge {
     this.label = this.root.querySelector('span')!;
   }
 
+  /** label: a number, or the markup of a key cap. */
   set(value: number, label = '', state = '') {
     const level = clamp(value);
     let className = `gz ${state}`.trim();
@@ -48,7 +48,7 @@ class Gauge {
     }
     if (label !== this.shownLabel) {
       this.shownLabel = label;
-      this.label.textContent = label;
+      this.label.innerHTML = label;
     }
     if (className !== this.className) {
       this.className = className;
@@ -169,7 +169,7 @@ export class Gauges {
     const { surge: gauge } = this.gauges;
     const { charge, left, isReady } = this.context.game.surge;
     if (left > 0) gauge.set(left / SURGE.seconds, String(Math.ceil(left)), 'ready');
-    else if (isReady) gauge.set(1, keyName(primary('surge')), 'ready');
+    else if (isReady) gauge.set(1, keycap('surge'), 'ready');
     else gauge.set(charge / SURGE.tasks, `${charge}/${SURGE.tasks}`, charge ? '' : 'gone');
   }
 

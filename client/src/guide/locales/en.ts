@@ -69,18 +69,23 @@ export const en = {
       'In your first {hours} hours of play hornets and robber bees leave you alone, whoever controls them. With open lessons it lasts a little longer. If you sting one of them, it can strike back for {minutes}. The animals of the meadow hunt you from the start, but with {share} of their strength at first; it grows to the full strength within {hours} hours.',
   },
   controls: {
-    leftStick: 'Left stick',
-    dpadDown: 'D-pad ↓',
     action: 'Action',
     keyboard: 'Keyboard and mouse',
     touch: 'Touch',
     gamepad: 'Gamepad',
     or: 'or',
+    hold: 'hold',
     leftThumb: 'Left thumb',
+    rightThumb: 'Right thumb',
+    twoFingers: 'Two fingers',
     onScreen: 'On-screen button',
+    inPause: 'Pause menu',
     note: 'You can rebind the keyboard under Settings → Controls. The mouse wheel, or a two-finger pinch on the right half of the screen, zooms the camera.',
     pause:
       '{pause} opens the pause menu: energy, health and heat, party, settings, controls, this guide and your other devices. The meadow lives on meanwhile, so land somewhere safe first. When the chat, the map or the league is open, Esc closes only that.',
+    pad: 'Connect a gamepad and press any of its buttons. From then on all texts show its buttons, and the first key or click brings the keyboard back. In menus {continue} chooses, {close} goes back, and the shoulder buttons change the tab. To write, you get a keyboard on the screen. The cards for tasks and abilities are on the left, upper and right arm of the cross.',
+    padSettings:
+      'Settings → Controls has a part for the gamepad: let two buttons change places, set how fast you look around and the dead zone of the sticks, swap the sticks, or choose how the buttons are drawn. If a gamepad does something else than the game shows, “Set up the buttons” asks for each button once. When the gamepad loses its connection, the game pauses.',
   },
   screen: {
     card: 'Task card',
@@ -377,6 +382,7 @@ export const en = {
   news: {
     intro: 'The latest changes to the game, the newest first.',
     january: 'January 2027',
+    gamepad: 'Play with a gamepad: all actions, all menus and the chat. Every text shows the buttons of your pad.',
     protection: 'New players are protected: for {hours} hours hornets and robber bees leave them alone.',
     devices: 'Your bee on several devices, and a code that brings it back when you have lost them all.',
     connection:
@@ -404,7 +410,7 @@ export const en = {
     what: 'What is there',
     camera: 'Distance, field of view, height, shoulder offset, follow smoothness, look speeds, shake and banking.',
     graphics: 'Quality, resolution, shadows, grass, fur, depth of field, frame limit and meter.',
-    controls: 'Key binding, landing and attack assist, sprint lock, button size, left-handed layout.',
+    controls: 'Key binding, gamepad, landing and attack assist, sprint lock, button size, left-handed layout.',
     sound: 'Separate levels for effects, wing buzz, nature and interface.',
     interface:
       'Display size, arrows to the goal, names, chat, damage numbers, compass, tips, colour-blind colours, reduced motion.',
@@ -416,6 +422,9 @@ export const en = {
     connection: 'What happens when my connection drops?',
     connectionAnswer:
       'Outside, your bee flies home by itself, and nothing can hurt it on the way. If you are back within a minute, you go on where it is; later it sleeps at home. If it was wounded or caught before, that goes on, and helpers come as usual. Should it die while you are away, you see its card at your next visit and still choose what passes on.',
+    gamepad: 'Can I play with a gamepad?',
+    gamepadAnswer:
+      'Yes, from the name on the start screen to the end of a life and into the next one. The gamepads of the usual consoles are recognised, others can be set up in a minute. Connect it by cable or Bluetooth, then press a button: browsers hide a gamepad until you do. It works on computers, tablets and phones.',
     friend: 'How do I play with a friend?',
     friendAnswer:
       'Open “Party and friends” (key Y, or the pause screen). Send the link: whoever opens it is born in the cell next to yours and is in your party at once. Players who are already in the meadow are in the list and can be invited there. Up to six on the same side form a party and see each other everywhere: with name, health and distance on the screen, on the compass and on the map.',

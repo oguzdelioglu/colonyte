@@ -1,6 +1,8 @@
 // Counts visits and a few milestones with Google Analytics and PostHog. The counting is on from the beginning and ends
 // at once when the player says no. It works on the public site only, so local servers, tests and copies of the game are
 // never counted. Names of players never leave the game.
+import type { Device } from '../game/device.ts';
+import type { PadKind } from '../game/pad-kinds.ts';
 import { load, save } from '../ui/storage.ts';
 import { SITE } from './address.ts';
 import { google } from './google.ts';
@@ -16,11 +18,13 @@ interface Milestones {
   /** The player has begun another life after the life card. lives: how many have ended. */
   next_life: { side: Side; lives: number; seconds: number };
   first_flight: { side: Side };
+  /** The first press on a gamepad in this visit. pad: how its buttons are labelled. */
+  gamepad_used: { pad: PadKind };
   duty_done: { duty: string };
   life_end: { side: Side; cause: string; age_days: number };
   world_event_end: { world_event: string; won: number };
-  /** Time in the game since the last message of this kind. */
-  play_time: { side: Side; seconds: number; fps: number; quality: string };
+  /** Time in the game since the last message of this kind. device: what the player steers with at the end of it. */
+  play_time: { side: Side; seconds: number; fps: number; quality: string; device: Device };
   invite_shared: Record<string, never>;
   connection_lost: { side: Side };
   game_error: { message: string };

@@ -161,30 +161,30 @@
 }
 
 /* Touch screens: the buttons for the picture lie on it, and the way to the next life stays in view. */
-.touch .finale {
+.compact .finale {
   padding-bottom: 0;
 }
-.touch .shot .row {
+.compact .shot .row {
   position: absolute;
   right: 8px;
   top: 8px;
   gap: 5px;
   flex-wrap: nowrap;
 }
-.touch .shot .btn {
+.compact .shot .btn {
   flex: none;
   padding: 8px 18px;
   background: rgb(23 16 7 / 0.7);
 }
-.touch .shot .brief {
+.compact .shot .brief {
   --c: 11px;
   width: 50px;
   padding: 0;
 }
-.touch .shot .brief span:not(.iw) {
+.compact .shot .brief span:not(.iw) {
   display: none;
 }
-.touch .finale .end {
+.compact .finale .end {
   position: sticky;
   bottom: 0;
   isolation: isolate;
@@ -193,7 +193,7 @@
   padding: 12px 0 var(--sb);
 }
 /* A long list of traits fades out behind the buttons. */
-.touch .finale .end::before {
+.compact .finale .end::before {
   content: '';
   position: absolute;
   inset: 0 -24px;
@@ -201,7 +201,7 @@
   background: linear-gradient(transparent, rgb(13 9 3 / 0.92) 24px);
   mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
 }
-.touch .finale .link {
+.compact .finale .link {
   min-height: 44px;
 }
 @media (max-aspect-ratio: 1 / 1) {
@@ -213,14 +213,14 @@
   .finale .photo {
     --h: min(47dvh, 96vw);
   }
-  .touch .finale .photo {
+  .compact .finale .photo {
     --h: min(38dvh, 96vw);
   }
   .finale .side2 {
     width: min(440px, 100%);
     padding-bottom: 18px;
   }
-  .touch .finale .side2 {
+  .compact .finale .side2 {
     gap: 12px;
     padding-bottom: 0;
   }
@@ -249,124 +249,124 @@
 }
 /* Phones without much height: only the names of the traits, and below them what the chosen one does. */
 @media (max-height: 700px) and (max-aspect-ratio: 1 / 1), (max-height: 500px) {
-  .touch .finale .side2 {
+  .compact .finale .side2 {
     gap: 9px;
   }
-  .touch .finale .photo {
+  .compact .finale .photo {
     --h: min(34dvh, 96vw);
   }
-  .touch .finale h2 {
+  .compact .finale h2 {
     font-size: 20px;
   }
-  .touch .records {
+  .compact .records {
     gap: 4px;
     font-size: 13px;
   }
-  .touch .records li {
+  .compact .records li {
     padding: 4px 10px 4px 32px;
   }
-  .touch .records .iw {
+  .compact .records .iw {
     left: 9px;
     top: 4px;
   }
-  .touch .records .ic {
+  .compact .records .ic {
     width: 15px;
     height: 15px;
   }
   /* the line with a record says the most */
-  .touch .records li:nth-child(n + 3) {
+  .compact .records li:nth-child(n + 3) {
     display: none;
   }
-  .touch .finale p {
+  .compact .finale p {
     font-size: 13.5px;
     line-height: 1.35;
   }
-  .touch .traits {
+  .compact .traits {
     gap: 5px;
   }
-  .touch .finale .traits .trait {
+  .compact .finale .traits .trait {
     min-height: 40px;
     padding: 3px 11px;
   }
-  .touch .trait b {
+  .compact .trait b {
     font-size: 14px;
   }
-  .touch .trait span:not(.iw) {
+  .compact .trait span:not(.iw) {
     display: none;
   }
-  .touch .finale .chosen {
+  .compact .finale .chosen {
     display: block;
     min-height: 1.35em;
     color: var(--pollen);
   }
-  .touch .finale .btn.go {
+  .compact .finale .btn.go {
     min-height: 50px;
     font-size: 18px;
   }
 }
 /* Low upright phones: the picture is small, and its buttons stand beside it. */
 @media (max-height: 700px) and (max-aspect-ratio: 1 / 1) {
-  .touch .shot .row {
+  .compact .shot .row {
     right: auto;
     left: calc(100% + 9px);
     top: 0;
     flex-direction: column;
   }
-  .touch .shot .btn {
+  .compact .shot .btn {
     --c: 11px;
     width: 50px;
     padding: 0;
     background: rgb(255 244 217 / 0.11);
   }
-  .touch .shot .btn span:not(.iw) {
+  .compact .shot .btn span:not(.iw) {
     display: none;
   }
 }
 @media (max-height: 500px) and (min-aspect-ratio: 1 / 1) {
-  .touch .finale {
+  .compact .finale {
     gap: 22px;
   }
-  .touch .finale .photo {
+  .compact .finale .photo {
     --h: calc(100dvh - var(--st) - var(--sb));
   }
-  .touch .finale .side2 {
+  .compact .finale .side2 {
     width: min(440px, 100%);
   }
   /* two links stand one above the other, so that the button keeps its width */
-  .touch .finale .end {
+  .compact .finale .end {
     grid-template-columns: minmax(170px, 1fr) auto;
     align-items: center;
     gap: 14px;
     padding-top: 6px;
   }
-  .touch .finale .links {
+  .compact .finale .links {
     gap: 0 26px;
   }
-  .touch .finale .link:not(:only-child) {
+  .compact .finale .link:not(:only-child) {
     min-height: 36px;
     white-space: nowrap;
   }
-  .touch .finale .btn.go {
+  .compact .finale .btn.go {
     min-height: 46px;
     padding-inline: 20px;
   }
 }
 @media (max-height: 620px) and (max-aspect-ratio: 1 / 1) {
-  .touch .finale {
+  .compact .finale {
     gap: 12px;
   }
-  .touch .finale .photo {
+  .compact .finale .photo {
     --h: 30dvh;
   }
-  .touch .finale .traits .trait {
+  .compact .finale .traits .trait {
     min-height: 38px;
   }
-  .touch .finale .link {
+  .compact .finale .link {
     min-height: 36px;
   }
 }
 @media (max-height: 620px) and (max-aspect-ratio: 1 / 1), (max-height: 350px) {
-  .touch .finale .hint {
+  .compact .finale .hint {
     display: none;
   }
 }

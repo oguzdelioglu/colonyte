@@ -4,7 +4,7 @@ import type { Channel, ChatLine, ChatRefusal } from '../../../../shared/chat.ts'
 import { MAX_CHAT_LENGTH } from '../../../../shared/chat.ts';
 import { Kind } from '../../../../shared/constants.ts';
 import { type MessageKey, t } from '../../i18n/index.ts';
-import { createElement, icon, keycap, setVisible, usesPhone, usesTouch } from '../dom.ts';
+import { createElement, icon, keycap, setVisible, usesKeys, usesPhone, usesTouch } from '../dom.ts';
 import { onSettings, settings } from '../store.ts';
 import { createLine, createNote } from './chat-lines.ts';
 import type { HudContext } from './context.ts';
@@ -46,6 +46,7 @@ export class ChatBox {
     autocomplete: 'off',
     enterkeyhint: 'send',
     spellcheck: 'false',
+    'data-pad': 'first',
   });
   /** Lines of the closed chat and when they go. */
   private passing: { row: HTMLElement; until: number }[] = [];
@@ -84,6 +85,7 @@ export class ChatBox {
       type: 'button',
       tabindex: -1,
       'aria-label': t('league.close'),
+      'data-back': true,
       onclick: () => this.close(),
     });
     close.append(icon('close'));
@@ -98,7 +100,7 @@ export class ChatBox {
       createElement('header', '', {}, this.tabs, close),
       this.log,
       createElement('div', 'ch-write', {}, this.input, send),
-      createElement('p', 'ch-help', {}, t('chat.help')),
+      createElement('p', 'ch-help on-keys', {}, t('chat.help')),
     );
     this.showTab(this.tab);
   }
@@ -128,7 +130,7 @@ export class ChatBox {
             onclick: () => {
               this.context.cue('tap');
               this.showTab(one);
-              if (!usesTouch()) this.input.focus({ preventScroll: true });
+              if (usesKeys()) this.input.focus({ preventScroll: true });
             },
           },
           this.tabName(one),
@@ -221,9 +223,9 @@ export class ChatBox {
     while (this.passing.length > (usesPhone() ? MAX_FEED_PHONE : MAX_FEED)) this.passing.shift()!.row.remove();
   }
 
-  /** Once in every visit: how to open the chat. A touch screen has a button for it. */
+  /** Once in every visit: how to open the chat. A touch screen has a button for it, a gamepad the pause menu. */
   private tellKey() {
-    if (this.hasToldKey || usesTouch()) return;
+    if (this.hasToldKey || !usesKeys()) return;
     this.hasToldKey = true;
     const row = createNote(t('chat.howTo'));
     row.insertAdjacentHTML('beforeend', keycap('chat'));
@@ -248,8 +250,8 @@ export class ChatBox {
     this.context.game.chat.setRead(true);
     this.fitScreen();
     this.showTab(this.tab);
-    // the glass keyboard only comes when the player touches the line
-    if (!usesTouch()) this.input.focus({ preventScroll: true });
+    // without a real keyboard the one on the screen only comes when the player chooses the line
+    if (usesKeys()) this.input.focus({ preventScroll: true });
   }
 
   close() {
@@ -285,7 +287,7 @@ export class ChatBox {
     } else if (event.key === 'Enter') {
       event.preventDefault();
       this.send();
-      // with a keyboard the bee flies on at once
+      // with a keyboard or a gamepad the bee flies on at once
       if (!usesTouch()) this.close();
     }
   }

@@ -49,8 +49,20 @@ export function flash(element: HTMLElement) {
   element.classList.add('on');
 }
 
-/** Whether the player uses touch controls. */
-export const usesTouch = () => document.documentElement.classList.contains('touch');
+/** The classes of the page tell the device in use and the layout, see main/page.ts. */
+const pageHas = (name: string) => document.documentElement.classList.contains(name);
 
-/** Whether the touch screen is as small as that of a phone, so that the display has to be brief. */
-export const usesPhone = () => document.documentElement.classList.contains('phone');
+/** Whether the player uses touch controls. */
+export const usesTouch = () => pageHas('touch');
+
+/** Whether the player uses a gamepad. */
+export const usesPad = () => pageHas('pad');
+
+/** Whether keyboard and mouse are in use. */
+export const usesKeys = () => !usesTouch() && !usesPad();
+
+/** Whether the display is laid out in groups, as on touch screens, so that it needs less room. */
+export const usesCompact = () => pageHas('compact');
+
+/** Whether the screen is as small as that of a phone, so that the display has to be brief. */
+export const usesPhone = () => pageHas('phone');

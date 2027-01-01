@@ -9,6 +9,8 @@ export interface LanguageInfo {
   readonly locale: string;
   /** Address of the game guide in this language. */
   readonly guidePath: string;
+  /** The rows of letters of the keyboard for players with a gamepad. */
+  readonly letters: readonly string[];
   readonly messages: Messages;
 }
 
@@ -17,8 +19,20 @@ export interface LanguageInfo {
  * and in `guide/languages.ts`. The first language is the source and the fallback.
  */
 export const LANGUAGES = {
-  en: { name: 'English', locale: 'en-GB', guidePath: '/guide/', messages: en },
-  tr: { name: 'Türkçe', locale: 'tr-TR', guidePath: '/rehber/', messages: tr },
+  en: {
+    name: 'English',
+    locale: 'en-GB',
+    guidePath: '/guide/',
+    letters: ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'],
+    messages: en,
+  },
+  tr: {
+    name: 'Türkçe',
+    locale: 'tr-TR',
+    guidePath: '/rehber/',
+    letters: ['qwertyuıopğü', 'asdfghjklşi', 'zxcvbnmöç'],
+    messages: tr,
+  },
 } as const satisfies Record<string, LanguageInfo>;
 
 export type Language = keyof typeof LANGUAGES;

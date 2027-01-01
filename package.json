@@ -45,6 +45,8 @@
     "e2e:admin": "node tests/e2e/admin.ts",
     "e2e:cling": "node tests/e2e/cling.ts",
     "e2e:away": "node tests/e2e/away.ts",
+    "e2e:account": "node tests/e2e/account.ts",
+    "e2e:pads": "node tests/e2e/pads.ts",
     "e2e:tour": "node tests/e2e/tour.ts",
     "e2e:update": "node tests/e2e/update.ts",
     "licenses": "node scripts/licenses.ts",

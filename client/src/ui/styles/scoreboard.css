@@ -76,6 +76,12 @@
 .bd-head .seg kbd {
   margin: 0 -3px 0 7px;
 }
+.bd-head .seg .pg {
+  margin: -0.3em -4px -0.3em 5px;
+}
+.bd-head .seg button[aria-checked='true'] .pg {
+  filter: none;
+}
 .bd-close {
   font-size: 13px;
   color: var(--soft);
@@ -310,18 +316,18 @@
 .touch.panel-on :is(.tb, .ghost) {
   display: none;
 }
-.touch .board {
+.compact .board {
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
   scrollbar-width: none;
 }
-.touch .bd-league {
+.compact .bd-league {
   min-height: auto;
   max-height: none;
   overflow: visible;
 }
-.touch .board .lg-rows {
+.compact .board .lg-rows {
   flex: none;
   overflow: visible;
 }
@@ -338,7 +344,7 @@
   height: 22px;
 }
 @media (max-width: 639px), (max-height: 500px) {
-  .touch .board {
+  .compact .board {
     inset: 0;
     width: auto;
     max-height: none;
@@ -347,7 +353,7 @@
     border-radius: 0;
     box-shadow: none;
   }
-  .touch .bd-head {
+  .compact .bd-head {
     position: sticky;
     top: 0;
     z-index: 1;
@@ -358,11 +364,11 @@
 }
 /* Low windows on computers */
 @media (max-height: 700px) {
-  html:not(.touch) .board {
+  html:not(.compact) .board {
     gap: 9px 22px;
     padding-block: 11px 14px;
   }
-  html:not(.touch) :is(.own-title ol, .facts li i) {
+  html:not(.compact) :is(.own-title ol, .facts li i) {
     display: none;
   }
 }

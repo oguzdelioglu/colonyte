@@ -108,7 +108,11 @@ function gettingStarted(text: Text): Chapter {
       {
         id: 'controls',
         title: t('pause.controls'),
-        body: controlTable(text) + paragraphs(g('controls.note'), g('controls.pause')),
+        body:
+          controlTable(text) +
+          paragraphs(g('controls.note'), g('controls.pause')) +
+          heading('gamepad', g('controls.gamepad')) +
+          paragraphs(g('controls.pad'), g('controls.padSettings')),
       },
       { id: 'screen', title: g('sections.screen'), body: screenTour(text) },
       {
@@ -227,6 +231,7 @@ function chatRules({ g, t }: Text): string {
 /** The latest changes, each with a link to its place in the guide. */
 function newsList({ g }: Text): string {
   const january = [
+    ['gamepad', g('news.gamepad')],
     ['protection', g('news.protection', { hours: PROTECTED_HOURS })],
     ['faq', g('news.devices')],
     ['faq', g('news.connection')],
@@ -452,6 +457,7 @@ function questions({ g }: Text): string {
   const answers = [
     [g('questions.account'), g('questions.accountAnswer')],
     [g('questions.connection'), g('questions.connectionAnswer')],
+    [g('questions.gamepad'), g('questions.gamepadAnswer')],
     [g('questions.friend'), g('questions.friendAnswer')],
     [g('questions.block'), g('questions.blockAnswer')],
     [g('questions.players'), g('questions.playersAnswer', { n: MAX_PLAYERS, bees: MIN_BEES })],

@@ -4,20 +4,11 @@ import { t } from '../../i18n/index.ts';
 import { createElement, setText } from '../dom.ts';
 import { settings } from '../store.ts';
 import { ACTION_NAMES } from './action-names.ts';
+import { isWaiting, startWaiting, waitingIsOver } from './waiting.ts';
 
 /** The click that starts the binding must not count as the new key. */
 const LISTEN_DELAY_MS = 60;
 const LEFT_MOUSE_BUTTON = 0;
-
-/** Ends the binding that waits for a key, if there is one. */
-let cancelCurrent: (() => void) | null = null;
-
-/** Returns whether a binding was waiting for a key. */
-export function cancelKeyBinding(): boolean {
-  if (!cancelCurrent) return false;
-  cancelCurrent();
-  return true;
-}
 
 export function keyBinder(): HTMLElement {
   const list = createElement('div', 'binds');
@@ -40,16 +31,16 @@ export function keyBinder(): HTMLElement {
   const draw = () => list.replaceChildren(...ACTIONS.map(createRow));
 
   const waitForKey = (action: Action, button: HTMLButtonElement) => {
-    cancelKeyBinding();
-    button.classList.add('wait');
-    setText(button, t('settings.keyWaiting'));
-
     const finish = () => {
       removeEventListener('keydown', onKeyDown, true);
       removeEventListener('mousedown', onMouseDown, true);
-      cancelCurrent = null;
+      waitingIsOver();
       draw();
     };
+    startWaiting(finish);
+    button.classList.add('wait');
+    setText(button, t('settings.keyWaiting'));
+
     const setKey = (code: string) => {
       const isAllowed = bind(action, code);
       finish();
@@ -71,9 +62,8 @@ export function keyBinder(): HTMLElement {
       else setKey(`Mouse${event.button}`);
     };
 
-    cancelCurrent = finish;
     setTimeout(() => {
-      if (cancelCurrent !== finish) return;
+      if (!isWaiting(finish)) return;
       addEventListener('keydown', onKeyDown, true);
       addEventListener('mousedown', onMouseDown, true);
     }, LISTEN_DELAY_MS);

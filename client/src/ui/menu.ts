@@ -3,13 +3,15 @@
 import { jobForAge } from '../../../shared/constants.ts';
 import type { MeadowPlaces } from '../../../shared/places.ts';
 import { calendar } from '../../../shared/seasons.ts';
+import { onDevice } from '../game/device.ts';
 import type { Peek, Refusal, RefusalDetails, Session } from '../game/session.ts';
 import { dateAndTime, jobName, language, languageInfo, type MessageKey, setLanguage, t } from '../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../i18n/languages.ts';
 import { REPO } from '../links.ts';
-import { createElement, icon, logo, setText, setVisible } from './dom.ts';
+import { createElement, icon, logo, setText, setVisible, usesPad } from './dom.ts';
 import { League } from './league.ts';
-import { leagueSheet, recoverSheet, settingsSheet } from './panels.ts';
+import { guideSheet, leagueSheet, recoverSheet, settingsSheet } from './panels.ts';
+import { readyName } from './ready-names.ts';
 import { SEASONS } from './seasons.ts';
 
 export { SEASONS } from './seasons.ts';
@@ -80,6 +82,8 @@ export class Menu {
   /** Progress of loading, 0..1. */
   private loaded = 0;
   private nameWasTyped = false;
+  /** The name is an idea of the game. One that the server knows takes its place. */
+  private isNameSuggested = false;
   /** The player wants to begin as soon as the models are ready. */
   private isQueued = false;
 
@@ -88,8 +92,10 @@ export class Menu {
     this.nameInput.value = session.name;
     this.nameInput.addEventListener('input', () => {
       this.nameWasTyped = true;
+      this.isNameSuggested = false;
       this.nameInput.closest('.field')?.classList.remove('bad');
     });
+    onDevice(() => this.suggestName());
     this.build();
     document.body.append(this.root);
     this.measureSpace();
@@ -126,6 +132,14 @@ export class Menu {
   forgetName() {
     this.nameInput.value = '';
     this.nameWasTyped = false;
+    this.suggestName();
+  }
+
+  /** With a gamepad nobody likes to write, so there is a name already. */
+  private suggestName() {
+    if (!usesPad() || this.nameInput.value) return;
+    this.nameInput.value = readyName();
+    this.isNameSuggested = true;
   }
 
   updateRanking() {
@@ -173,6 +187,13 @@ export class Menu {
   }
 
   private createMain(): HTMLElement {
+    // a gamepad cannot use another page, so the guide opens in a window
+    const openGuide = (event: Event) => {
+      if (!usesPad()) return;
+      event.preventDefault();
+      this.onTap();
+      guideSheet();
+    };
     return createElement(
       'main',
       'm-main',
@@ -184,7 +205,7 @@ export class Menu {
       createElement(
         'a',
         'm-guide',
-        { href: languageInfo().guidePath },
+        { href: languageInfo().guidePath, onclick: openGuide },
         icon('book'),
         createElement(
           'span',
@@ -206,7 +227,14 @@ export class Menu {
       'form',
       'm-form',
       { onsubmit },
-      createElement('label', 'field', {}, createElement('span', '', {}, t('menu.nameLabel')), this.nameInput),
+      createElement(
+        'div',
+        'field',
+        {},
+        createElement('label', '', { for: this.nameInput.id }, t('menu.nameLabel')),
+        this.nameInput,
+        this.createDice(),
+      ),
       createElement(
         'div',
         'pick',
@@ -216,6 +244,22 @@ export class Menu {
       ),
       this.note,
       createElement('div', 'm-go', {}, this.playButton, this.savedLife),
+    );
+  }
+
+  /** Another name at random. */
+  private createDice() {
+    const roll = () => {
+      this.onTap();
+      this.nameInput.value = readyName(this.nameInput.value);
+      this.nameInput.dispatchEvent(new Event('input'));
+    };
+    const label = t('menu.otherName');
+    return createElement(
+      'button',
+      'dice',
+      { type: 'button', 'aria-label': label, title: label, onclick: roll },
+      icon('dice'),
     );
   }
 
@@ -245,7 +289,7 @@ export class Menu {
       createElement(
         'a',
         'link src',
-        { href: REPO, target: '_blank', rel: 'noopener' },
+        { href: REPO, target: '_blank', rel: 'noopener', 'data-pad': 'no' },
         icon('github'),
         t('menu.source'),
       ),
@@ -301,6 +345,8 @@ export class Menu {
   }
 
   submit() {
+    if (this.busy) return;
+    this.suggestName();
     const name = this.nameInput.value.trim();
     if (!name) {
       this.askForName();
@@ -329,7 +375,7 @@ export class Menu {
     void field.offsetWidth;
     field.classList.add('bad');
     this.say(t('menu.nameMissing'), true);
-    this.nameInput.focus();
+    if (!usesPad()) this.nameInput.focus();
   }
 
   private isHornetSideFull(): boolean {
@@ -341,7 +387,11 @@ export class Menu {
   refresh() {
     const { peek, status } = this.session;
     const savedName = peek?.me?.name;
-    if (savedName && !this.nameWasTyped && !this.nameInput.value) this.nameInput.value = savedName;
+    const hasOwnName = this.nameWasTyped || (this.nameInput.value && !this.isNameSuggested);
+    if (savedName && !hasOwnName) {
+      this.nameInput.value = savedName;
+      this.isNameSuggested = false;
+    }
     if (peek) this.updatePlaces(peek.places);
     this.sideButtons[HORNET]?.setAttribute('aria-disabled', String(this.isHornetSideFull()));
     const savedLife = this.savedLifeText(peek?.me ?? null);

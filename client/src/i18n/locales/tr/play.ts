@@ -107,7 +107,7 @@ export const notices: Messages['notices'] = {
 };
 
 export const tips: Messages['tips'] = {
-  move: '{wasd} ile yürü, fareyle bak',
+  move: '{wasd} ile yürü, {look} ile bak',
   air: '{up} yükseltir, {down} alçaltır, {sprint} hızlandırır',
   wheel: 'Oyuncularla konuşmak için {wheel}: feromon çarkı',
   timing: '{use} basılı tut, halka parlak bölüme girince bırak. İş hemen biter ve daha çok ustalık kazanırsın',

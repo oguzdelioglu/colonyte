@@ -46,14 +46,14 @@ export class Sound {
   private music!: MenuMusic;
 
   constructor() {
-    const start = () => this.start();
+    const start = () => this.allow();
     addEventListener('pointerdown', start, true);
     // Safari allows sound only when the finger is lifted
     addEventListener('pointerup', start, true);
     addEventListener('keydown', start, true);
     onSettings(() => {
       if (settings.vol > 0) {
-        if (this.isAllowed) this.start();
+        if (this.isAllowed) this.allow();
       } else void this.ctx?.suspend();
       this.applyVolume();
     });
@@ -74,8 +74,11 @@ export class Sound {
     glide(this.natureBus, busLevel('vAmb'));
   }
 
-  /** With the sound off, and in automatic tests, no audio context is opened at all. ?sound opens it in tests too. */
-  private start() {
+  /**
+   * The player has used the page, so the browser allows sound. With the sound off, and in automatic tests, no audio
+   * context is opened at all. ?sound opens it in tests too.
+   */
+  allow() {
     this.isAllowed = true;
     const isTest = navigator.webdriver && !location.search.includes('sound');
     if (settings.vol <= 0 || isTest) return;
@@ -160,6 +163,9 @@ export class Sound {
       // ---- interface and progress ----
       case 'tap':
         voices.pluck(660, 0.05);
+        break;
+      case 'step':
+        voices.pluck(880, 0.018);
         break;
       case 'soft':
         voices.melody([587, 784], 0.1, 0.07);

@@ -3,6 +3,7 @@
  * The order is important: later files override earlier files with the same specificity.
  */
 @import './styles/base.css';
+@import './styles/pad-glyphs.css';
 @import './styles/buttons.css';
 @import './styles/logo.css';
 @import './styles/menu.css';
@@ -45,3 +46,4 @@
 @import './styles/touch-hud.css';
 @import './styles/phone-hud.css';
 @import './styles/chat.css';
+@import './styles/gamepad.css';

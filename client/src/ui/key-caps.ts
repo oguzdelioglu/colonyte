@@ -1,14 +1,31 @@
-// Turns placeholders such as {use} into the player's key, or into the symbol of the touch button.
+// Turns placeholders such as {use} into key caps. A cap holds the player's key, the symbol of the touch button and the
+// button of the gamepad; the styles show the one of the device in use. So every text is right the moment the player
+// takes another device, without being built again.
 import { type Action, keyName, primary } from '../game/keys.ts';
-import { usesTouch } from './elements.ts';
+import { type PadAction, padKeyOf } from '../game/pad-keys.ts';
+import { pads } from '../game/pads.ts';
+import { type MessageKey, t } from '../i18n/index.ts';
 import { type IconName, svg } from './icons.ts';
+import { type PadSymbol, padGlyph } from './pad-glyphs.ts';
+import { settings } from './store.ts';
+
+/** What a button or a stick is for, where that depends on the pad or on the settings. */
+type PadRole = 'select' | 'back' | 'move' | 'moveUp' | 'look';
 
 interface KeyCap {
-  /** Without an action the cap shows all four movement keys. */
+  /** The key and the button of this action. */
   action?: Action;
-  icon: IconName;
+  /** A fixed key instead, by its code or by its name in the language of the player. */
+  key?: { code: string } | { name: MessageKey } | 'movement';
+  /** Symbol of the touch button. Without one a touch screen shows nothing. */
+  icon?: IconName;
+  /** Fixed on a gamepad. null: a gamepad has no button for it. */
+  pad?: PadSymbol | PadRole | null;
+  /** The button of the gamepad has to be held. */
+  isHeld?: boolean;
 }
-const KEY_CAPS: Record<string, KeyCap> = {
+
+const CAPS = {
   use: { action: 'use', icon: 'use' },
   up: { action: 'up', icon: 'up' },
   down: { action: 'down', icon: 'down' },
@@ -20,33 +37,103 @@ const KEY_CAPS: Record<string, KeyCap> = {
   vision: { action: 'vision', icon: 'eye' },
   wheel: { action: 'wheel', icon: 'wheel' },
   sprint: { action: 'sprint', icon: 'sprint' },
-  fwd: { action: 'fwd', icon: 'up' },
-  wasd: { icon: 'up' },
+  fwd: { action: 'fwd', icon: 'up', pad: 'moveUp' },
+  wasd: { key: 'movement', icon: 'up', pad: 'move' },
+  look: { key: { name: 'controls.mouse' }, icon: 'eye', pad: 'look' },
+  scroll: { key: { name: 'controls.scroll' }, pad: 'look' },
   map: { action: 'map', icon: 'map' },
   tab: { action: 'colony', icon: 'queen' },
-  party: { action: 'party', icon: 'friend' },
-  give: { action: 'give', icon: 'down' },
+  party: { action: 'party', icon: 'friend', pad: null },
   surge: { action: 'surge', icon: 'surge' },
-  chat: { action: 'chat', icon: 'chat' },
+  chat: { action: 'chat', icon: 'chat', pad: null },
   skip: { action: 'skip', icon: 'skip' },
-};
+  pause: { action: 'pause', key: { code: 'Escape' }, icon: 'pause' },
+  // ---- answers ----
+  accept: { action: 'party', icon: 'friend', pad: 'dpadRight' },
+  decline: { action: 'give', icon: 'down', pad: 'dpadLeft' },
+  choice1: { key: { code: 'Digit1' }, pad: 'dpadLeft' },
+  choice2: { key: { code: 'Digit2' }, pad: 'dpadUp' },
+  choice3: { key: { code: 'Digit3' }, pad: 'dpadRight' },
+  period1: { key: { code: 'Digit1' }, pad: 'l1' },
+  period2: { key: { code: 'Digit2' }, pad: 'r1' },
+  // ---- wounded ----
+  help: { action: 'use', pad: 'west' },
+  give: { action: 'give', pad: 'east', isHeld: true },
+  // ---- windows ----
+  continue: { key: { code: 'Enter' }, pad: 'select' },
+  close: { key: { code: 'Escape' }, pad: 'back' },
+  /** The league over the picture: the key that opened it closes it. */
+  closeBoard: { action: 'colony', pad: 'back' },
+} as const satisfies Record<string, KeyCap>;
+export type CapName = keyof typeof CAPS;
+
 const MOVEMENT = ['fwd', 'left', 'back', 'right'] as const;
 const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+/** Longer names need more room. */
+const MAX_SHORT_NAME = 2;
 
 const escapeHtml = (value: string) => value.replace(/[&<>"]/g, (character) => ENTITIES[character]!);
 
 /** The movement keys written side by side: WASD. */
 export const moveKeys = () => MOVEMENT.map((action) => keyName(primary(action))).join('');
 
-/** Markup of a key cap or touch symbol, or '' for an unknown name. */
-export const keycap = (name: string) => {
-  const cap = KEY_CAPS[name];
-  if (!cap) return '';
-  if (usesTouch()) return `<i class="tk">${svg(cap.icon)}</i>`;
-  const label = cap.action ? keyName(primary(cap.action)) : moveKeys();
-  return `<kbd${label.length > 2 ? ' class="long"' : ''}>${escapeHtml(label)}</kbd>`;
+/** The button that chooses in windows. Nintendo has its A on the right, all others have it at the bottom. */
+export const selectButton = () => (pads.kind === 'switch' ? 'east' : 'south');
+export const backButton = () => (pads.kind === 'switch' ? 'south' : 'east');
+
+function keyLabel({ action, key }: KeyCap): string {
+  if (key === 'movement') return moveKeys();
+  if (key && 'code' in key) return keyName(key.code);
+  if (key) return t(key.name);
+  return action ? keyName(primary(action)) : '';
+}
+
+function keyMarkup(cap: KeyCap): string {
+  const label = keyLabel(cap);
+  return label && `<kbd${label.length > MAX_SHORT_NAME ? ' class="long"' : ''}>${escapeHtml(label)}</kbd>`;
+}
+
+/** The picture of a button of the gamepad, the way the pad of the player looks. */
+export const padCap = (symbol: PadSymbol, isHeld = false) => padGlyph(symbol, pads.kind, isHeld);
+
+const ROLES: Record<PadRole, () => PadSymbol> = {
+  select: selectButton,
+  back: backButton,
+  move: () => (settings.padSwap ? 'rightStick' : 'leftStick'),
+  moveUp: () => (settings.padSwap ? 'rightStickUp' : 'leftStickUp'),
+  look: () => (settings.padSwap ? 'leftStick' : 'rightStick'),
+};
+const isRole = (pad: PadSymbol | PadRole): pad is PadRole => Object.hasOwn(ROLES, pad);
+
+/** The button of the gamepad that does this work, or '' when there is none. */
+export function padActionCap(action: PadAction): string {
+  const key = padKeyOf(action);
+  return key ? padCap(key.button, key.isHeld) : '';
+}
+
+function padMarkup({ action, pad, isHeld }: KeyCap): string {
+  if (pad === null) return '';
+  if (pad) return padCap(isRole(pad) ? ROLES[pad]() : pad, isHeld);
+  return action ? padActionCap(action) : '';
+}
+
+const isCapName = (name: string): name is CapName => Object.hasOwn(CAPS, name);
+
+/** The button of the gamepad for a name from a text, or '' when there is none. */
+export const padCapOf = (name: string) => (isCapName(name) ? padMarkup(CAPS[name]) : padActionCap(name as PadAction));
+
+/** Markup of a key cap, or '' for an unknown name. */
+export const keycap = (name: string): string => {
+  if (!isCapName(name)) return '';
+  const cap: KeyCap = CAPS[name];
+  const touch = cap.icon ? `<i class="tk">${svg(cap.icon)}</i>` : '';
+  return `<k-cap class="cap">${keyMarkup(cap)}${touch}${padMarkup(cap)}</k-cap>`;
 };
 
-/** Markup of a text whose placeholders are names of keys. */
+/** Markup of a text whose placeholders are names of keys. A full stop or comma stays on the line of its cap. */
 export const rich = (value: string) =>
-  escapeHtml(value).replace(/\{(\w+)\}/g, (placeholder, name) => keycap(name) || placeholder);
+  escapeHtml(value).replace(/\{(\w+)\}([.,:;!?)]*)/g, (placeholder, name, mark) => {
+    const cap = keycap(name);
+    if (!cap) return placeholder;
+    return mark ? `<k-join>${cap}${mark}</k-join>` : cap;
+  });

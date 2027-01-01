@@ -78,7 +78,7 @@ function createElements(onSkip: () => void, onTouch: () => void) {
       onSkip();
     },
   });
-  skip.innerHTML = `<span class="kb">${keycap('skip')} ${t('play.anotherTask')}</span><span class="ti">${svg('skip')}</span>`;
+  skip.innerHTML = `<span class="kb">${keycap('skip')} <span>${t('play.anotherTask')}</span></span><span class="ti">${svg('skip')}</span>`;
   const card = createElement(
     'section',
     'duty',

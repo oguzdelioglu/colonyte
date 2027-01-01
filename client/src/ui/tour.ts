@@ -1,7 +1,8 @@
 // The tour of the screen for new players: a light moves from one part of the display to the next, and a bubble beside
 // it says what the part is for. The game goes on behind it, while the player's bee waits.
+import { onDevice } from '../game/device.ts';
 import { type MessageKey, t } from '../i18n/index.ts';
-import { createElement, rich, setMarkup, setText, setVisible, usesTouch } from './dom.ts';
+import { createElement, rich, setMarkup, setText, setVisible, usesKeys, usesPad, usesTouch } from './dom.ts';
 import { settings } from './store.ts';
 
 interface Box {
@@ -13,6 +14,8 @@ interface Box {
 interface Stop {
   title: MessageKey;
   text: MessageKey;
+  /** With a gamepad it says something else. */
+  padText?: MessageKey;
   /** The parts that are lit together. Hidden ones do not count. Without any the bubble is in the middle. */
   parts?: string;
   /** An area of the screen instead of a part, with a finger that shows the movement. */
@@ -41,7 +44,7 @@ const COMPUTER_STOPS: Stop[] = [
   { title: 'tour.workTitle', text: 'tour.work', parts: '.prompt' },
   { title: 'tour.mapTitle', text: 'tour.map', parts: '.minimap' },
   { title: 'tour.leagueTitle', text: 'tour.league', parts: '.colony' },
-  { title: 'tour.chatTitle', text: 'tour.chat' },
+  { title: 'tour.chatTitle', text: 'tour.chat', padText: 'tour.chatPad' },
   { title: 'tour.sensesTitle', text: 'tour.senses' },
 ];
 
@@ -51,6 +54,7 @@ const BUBBLE_GAP = 14;
 /** The press that opened the tour must not turn the first page as well. */
 const FIRST_PRESS_MS = 350;
 
+const stopsOfDevice = () => (usesTouch() ? TOUCH_STOPS : COMPUTER_STOPS);
 const isShown = ({ width, height }: Box) => width > 0 && height > 0;
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
@@ -68,6 +72,10 @@ export class Tour {
   private openedAt = 0;
   private onEnd: () => void = () => {};
 
+  constructor() {
+    onDevice(() => this.changeDevice());
+  }
+
   get isOpen() {
     return this.dialog !== null;
   }
@@ -82,7 +90,7 @@ export class Tour {
     this.onEnd = onEnd;
     this.first = isNewPlayer ? GREETING : 0;
     this.index = this.first;
-    this.stops = usesTouch() ? TOUCH_STOPS : COMPUTER_STOPS;
+    this.stops = stopsOfDevice();
     this.openedAt = performance.now();
     this.bubble = createElement('div', 'tour-bubble', { 'aria-live': 'polite' });
     const dialog = createElement('dialog', 'tour', { 'aria-label': t('tour.name') }, this.light, this.bubble);
@@ -122,6 +130,17 @@ export class Tour {
     this.onEnd();
   }
 
+  /** The player goes on with another device: a touch screen has other parts to explain. */
+  private changeDevice() {
+    if (!this.isOpen) return;
+    const stops = stopsOfDevice();
+    if (stops !== this.stops) {
+      this.stops = stops;
+      this.index = Math.min(this.index, 0);
+    }
+    this.build();
+  }
+
   private turn(step: number) {
     let next = this.index + step;
     // a part that is not on the screen, for example a map that is switched off in the settings
@@ -156,7 +175,7 @@ export class Tour {
     this.bubble.classList.toggle('greeting', !stop);
     this.bubble.replaceChildren(...(stop ? this.page(stop) : this.greeting()));
     this.light.dataset.finger = stop?.finger ?? '';
-    if (!usesTouch()) this.bubble.querySelector<HTMLElement>('.go')?.focus({ preventScroll: true });
+    if (usesKeys()) this.bubble.querySelector<HTMLElement>('.go')?.focus({ preventScroll: true });
     this.place();
     // starts the animation of the bubble again
     this.bubble.getAnimations().forEach((animation) => {
@@ -174,9 +193,9 @@ export class Tour {
     ];
   }
 
-  private page({ title, text }: Stop) {
+  private page({ title, text, padText }: Stop) {
     const words = createElement('p');
-    setMarkup(words, rich(t(text)));
+    setMarkup(words, rich(t((usesPad() && padText) || text)));
     const seen = this.stops.filter((stop) => this.canShow(stop));
     const position = seen.indexOf(this.stops[this.index]!) + 1;
     const count = createElement('span', 'at');
@@ -185,6 +204,7 @@ export class Tour {
     const skip = this.button('tour.skip', 'link', 0);
     setVisible(skip, !isLast);
     const back = this.button('tour.back', 'btn quiet', -1);
+    back.dataset.back = '';
     setVisible(back, this.index > this.first);
     return [
       createElement('h2', '', {}, t(title), count),

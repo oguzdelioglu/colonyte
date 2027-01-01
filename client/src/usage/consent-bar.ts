@@ -13,7 +13,7 @@ const POLICIES = {
 const policyLinks = () =>
   Object.entries(POLICIES).flatMap(([name, href]) => [
     ' ',
-    createElement('a', '', { href, target: '_blank', rel: 'noopener' }, name),
+    createElement('a', '', { href, target: '_blank', rel: 'noopener', 'data-pad': 'no' }, name),
   ]);
 
 export function askForConsent(parent: HTMLElement) {

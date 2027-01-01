@@ -5,6 +5,7 @@ export const away: Messages['away'] = {
   answer: 'Buradayım',
   answerKeys: 'Fareyi oynat ya da bir tuşa bas.',
   answerTouch: 'Ekrana dokun.',
+  answerPad: 'Kolda bir tuşa bas.',
   beeWillRest: 'Yoksa arın uyumak için eve gider ve yerini başkasına bırakır. Hiçbir şey kaybolmaz.',
   hornetWillRest: 'Yoksa eşek arın yuvaya döner ve yerini başkasına bırakır. Hiçbir şey kaybolmaz.',
   tabQuestion: '({n}) Hâlâ orada mısın?',

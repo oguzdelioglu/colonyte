@@ -16,6 +16,7 @@ export const menu = {
   nameLabel: 'Name your bee',
   namePlaceholder: 'Type a name',
   nameMissing: 'Give your bee a name first',
+  otherName: 'Another name',
   play: 'Be born',
   wakeUp: 'Wake up',
   playHornet: 'Hunt',

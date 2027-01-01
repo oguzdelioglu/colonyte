@@ -136,6 +136,7 @@ kbd {
   border-radius: 0.34em;
   box-shadow: 0 0.14em 0 rgb(255 244 217 / 0.42);
 }
+/* The symbol of a touch button */
 .tk {
   display: inline-grid;
   place-items: center;
@@ -150,4 +151,34 @@ kbd {
 .tk .ic {
   width: 0.95em;
   height: 0.95em;
+}
+/*
+ * A cap holds the pictures for every device, see ui/key-caps.ts. Only the one of the device in use is visible. It has a
+ * tag of its own, so that no rule for the spans around it applies.
+ */
+.cap {
+  display: contents;
+}
+.cap > :is(kbd, .tk, .pg) {
+  display: none;
+}
+k-join {
+  white-space: nowrap;
+}
+html:not(.touch, .pad) .cap > kbd {
+  display: inline-block;
+}
+.touch .cap > .tk {
+  display: inline-grid;
+}
+.pad .cap > .pg {
+  display: inline-flex;
+}
+/* Parts that only one kind of device needs, or that one does not need. */
+html:not(.touch) .on-touch,
+html:not(.pad) .on-pad,
+html:is(.touch, .pad) .on-keys,
+.touch .off-touch,
+.pad .off-pad {
+  display: none !important;
 }

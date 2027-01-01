@@ -27,6 +27,6 @@ export function restSheet(name: string, kind: number, onWake: () => void, onClos
       createElement('button', 'link', { type: 'button', onclick: () => closeSheet() }, t('away.toStart')),
     ],
     onClose,
-    'rest',
+    { className: 'rest' },
   );
 }

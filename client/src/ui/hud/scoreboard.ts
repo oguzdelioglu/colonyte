@@ -1,10 +1,12 @@
-// The panel behind Tab: the honey league with the own place, and the figures of the colony. On touch screens it covers
-// the picture and can be scrolled. With a captured mouse the wheel moves the list, and keys switch the period.
+// The panel behind Tab: the honey league with the own place, and the figures of the colony. On small screens it covers
+// the picture and scrolls as a whole. With a captured mouse the wheel moves the list, with a gamepad the right stick,
+// and keys switch the period.
 import { Kind } from '../../../../shared/constants.ts';
 import type { Period } from '../../../../shared/ranking.ts';
+import { onDevice } from '../../game/device.ts';
 import type { RankTracker } from '../../game/rank-tracker.ts';
 import { t } from '../../i18n/index.ts';
-import { createElement, icon, keycap, setMarkup, setVisible, usesTouch } from '../dom.ts';
+import { createElement, icon, keycap, rich, setMarkup, setVisible, usesCompact, usesTouch } from '../dom.ts';
 import { createOwnRank } from '../league/own-rank.ts';
 import {
   createDetails,
@@ -24,7 +26,7 @@ import type { HudContext } from './context.ts';
 const NOBODY = -1;
 /** The honey is poured into the cells when they appear. What is drawn again after this time (s) stands still. */
 const POURING_SECONDS = 0.1;
-/** On touch screens the list begins with this many places, so that the colony below it is not far away. */
+/** A panel that scrolls as a whole begins with this many places, so that the colony below them is not far away. */
 const SHORT_LIST = 10;
 
 export class Scoreboard {
@@ -39,7 +41,7 @@ export class Scoreboard {
   private readonly colony = createElement('div', 'bd-colony');
   private period: Period = 'week';
   private selected = NOBODY;
-  /** On a touch screen: all places are shown. */
+  /** The short list has been opened: all places are shown. */
   private isListComplete = false;
   /** The list has just appeared and still has to move to the own row. */
   private mustFindOwnRow = false;
@@ -54,6 +56,7 @@ export class Scoreboard {
     this.onTap = onTap;
     this.root.append(this.head, this.own, this.league, this.colony);
     setVisible(this.root, false);
+    onDevice(() => this.update());
   }
 
   get isOpen() {
@@ -120,7 +123,6 @@ export class Scoreboard {
 
   private createHead(): HTMLElement[] {
     const { ranking } = this.context.session;
-    const isTouch = usesTouch();
     const players = t('league.players', { n: ranking?.all.players ?? 0 });
     const note = this.period === 'week' ? timeLeft(ranking?.left ?? 0) : players;
     const close = createElement('button', 'bd-close', {
@@ -132,14 +134,17 @@ export class Scoreboard {
         this.toggle(false);
       },
     });
-    if (isTouch) close.append(icon('close'));
-    else setMarkup(close, `${keycap('tab')} ${t('league.close')}`);
-    // the digits are not mentioned where nobody has a keyboard
-    const digit = (index: number) => (isTouch ? null : createElement('kbd', '', {}, String(index + 1)));
+    if (usesTouch()) close.append(icon('close'));
+    else setMarkup(close, `${keycap('closeBoard')} ${t('league.close')}`);
+    const cap = (index: number) => {
+      const holder = createElement('span', 'bd-cap off-touch');
+      holder.innerHTML = keycap(index ? 'period2' : 'period1');
+      return holder;
+    };
     return [
       createElement('h2', '', {}, icon('queen'), t('league.title')),
       createElement('p', '', {}, ranking ? note : ' '),
-      createPeriodTabs(this.period, (period) => this.choosePeriod(PERIODS.indexOf(period)), digit),
+      createPeriodTabs(this.period, (period) => this.choosePeriod(PERIODS.indexOf(period)), cap),
       close,
     ];
   }
@@ -147,7 +152,8 @@ export class Scoreboard {
   private updateLeague() {
     const { ranking } = this.context.session;
     const board = ranking?.[this.period];
-    const state = [board && { ...board, me: null }, this.period, this.selected, this.isListComplete];
+    const device = [usesTouch(), usesCompact()];
+    const state = [board && { ...board, me: null }, this.period, this.selected, this.isListComplete, device];
     this.updatePart('league', state, () => {
       if (!board) {
         this.league.replaceChildren(createPodium([], false, null));
@@ -158,10 +164,9 @@ export class Scoreboard {
         this.selected = index === this.selected ? NOBODY : index;
         this.updateLeague();
       };
-      const isTouch = usesTouch();
-      const isShort = isTouch && !this.isListComplete && board.top.length > SHORT_LIST;
+      const isShort = usesCompact() && !this.isListComplete && board.top.length > SHORT_LIST;
       const scrolled = this.rows?.scrollTop ?? 0;
-      const selection = isTouch ? { index: this.selected, choose } : null;
+      const selection = usesTouch() ? { index: this.selected, choose } : null;
       const { top, near } = board;
       const player = top[this.selected];
       this.league.replaceChildren(
@@ -192,15 +197,17 @@ export class Scoreboard {
   /** The list opens at the own row. After that it stays where the player has moved it. */
   private placeList(scrolled: number) {
     const { rows } = this;
-    if (!rows || usesTouch()) return;
+    if (!rows || usesCompact()) return;
     const own = rows.querySelector<HTMLElement>('.me');
     if (this.mustFindOwnRow && own) rows.scrollTop = own.offsetTop - (rows.clientHeight - own.offsetHeight) / 2;
     else rows.scrollTop = scrolled;
     // the first answer after opening can be the short one, without the own row
     if (own || scrolled) this.mustFindOwnRow = false;
     this.markRest();
-    if (rows.scrollHeight > rows.clientHeight + 1)
-      this.league.append(createElement('p', 'lg-hint', {}, t('league.scroll')));
+    if (rows.scrollHeight <= rows.clientHeight + 1) return;
+    const hint = createElement('p', 'lg-hint');
+    hint.innerHTML = rich(t('league.scroll'));
+    this.league.append(hint);
   }
 
   /** The list fades out where it goes on. */
@@ -214,7 +221,8 @@ export class Scoreboard {
   scroll(pixels: number): boolean {
     const { rows } = this;
     if (!this.isOpen || usesTouch()) return false;
-    if (rows) {
+    if (usesCompact()) this.root.scrollTop += pixels;
+    else if (rows) {
       rows.scrollTop += pixels;
       this.mustFindOwnRow = false;
       this.markRest();

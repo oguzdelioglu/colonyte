@@ -1,4 +1,6 @@
 // Settings of the player: their type, defaults and limits, and the saved choice.
+import { PAD_KINDS, type PadKind } from '../game/pad-kinds.ts';
+import { cleanPadKeys, type PadKeys } from '../game/pad-maps.ts';
 import { load, save } from './storage.ts';
 
 export { load, save } from './storage.ts';
@@ -49,8 +51,6 @@ export interface Settings {
   sensY: number;
   /** Factor for touch. */
   sensT: number;
-  /** Factor for a gamepad. */
-  sensP: number;
   invert: boolean;
   invertX: boolean;
 
@@ -67,6 +67,16 @@ export interface Settings {
   aidFoe: boolean;
   /** Vibration of phone and gamepad. */
   buzz: boolean;
+  /** Factor of the speed of looking around with a gamepad. */
+  sensP: number;
+  /** Share of the way of a stick that does nothing. */
+  padDead: number;
+  /** The right stick moves the bee and the left one turns the view. */
+  padSwap: boolean;
+  /** How the buttons of the gamepad look in the texts; '' follows the gamepad itself. */
+  padLook: '' | PadKind;
+  /** Buttons of the gamepad that have changed places. */
+  padKeys: PadKeys;
   /** Size of the touch buttons. */
   pad: number;
   /** Opacity of the touch buttons. */
@@ -134,7 +144,6 @@ export const DEFAULT_SETTINGS: Settings = {
   sens: 1,
   sensY: 1,
   sensT: 1,
-  sensP: 1,
   invert: false,
   invertX: false,
   keys: {},
@@ -143,6 +152,11 @@ export const DEFAULT_SETTINGS: Settings = {
   aidLand: true,
   aidFoe: true,
   buzz: true,
+  sensP: 1,
+  padDead: 0.15,
+  padSwap: false,
+  padLook: '',
+  padKeys: {},
   pad: 1,
   padA: 1,
   lefty: false,
@@ -181,11 +195,25 @@ export const GROUPS = {
     'sens',
     'sensY',
     'sensT',
-    'sensP',
     'invert',
     'invertX',
   ],
-  control: ['keys', 'runLock', 'tap2', 'aidLand', 'aidFoe', 'buzz', 'pad', 'padA', 'lefty'],
+  control: [
+    'keys',
+    'runLock',
+    'tap2',
+    'aidLand',
+    'aidFoe',
+    'buzz',
+    'sensP',
+    'padDead',
+    'padSwap',
+    'padLook',
+    'padKeys',
+    'pad',
+    'padA',
+    'lefty',
+  ],
   sound: ['vol', 'vFx', 'vWing', 'vAmb', 'vUi'],
   hud: ['hud', 'names', 'chat', 'nums', 'marks', 'arrows', 'compass', 'minimap', 'tips', 'cb', 'calm'],
 } as const satisfies Record<string, readonly (keyof Settings)[]>;
@@ -218,6 +246,7 @@ export const RANGE: Partial<Record<keyof Settings, Range>> = {
   sensY: [0.4, 1.6],
   sensT: [0.4, 2],
   sensP: [0.4, 2],
+  padDead: [0.05, 0.4],
   pad: [0.8, 1.35],
   padA: [0.35, 1],
   vol: [0, 1],
@@ -229,7 +258,11 @@ export const RANGE: Partial<Record<keyof Settings, Range>> = {
   arrows: [0, 2],
 };
 
-const QUALITIES: unknown[] = ['', 'high', 'mid', 'low'];
+/** Settings of which only these values exist. */
+const CHOICES: Partial<Record<keyof Settings, readonly unknown[]>> = {
+  quality: ['', 'high', 'mid', 'low'],
+  padLook: ['', ...PAD_KINDS],
+};
 /** Longer key codes do not exist. */
 const MAX_KEY_CODE_LENGTH = 24;
 
@@ -255,7 +288,9 @@ export function clean(input: unknown): Partial<Settings> {
       if (Number.isFinite(value)) result[key] = cleanNumber(key, value);
     } else if (key === 'keys') {
       result[key] = cleanKeys(value as object);
-    } else if (key !== 'quality' || QUALITIES.includes(value)) {
+    } else if (key === 'padKeys') {
+      result[key] = cleanPadKeys(value);
+    } else if (CHOICES[key]?.includes(value) ?? true) {
       result[key] = value;
     }
   }
@@ -305,7 +340,7 @@ export function change(changes: Partial<Settings>) {
 
 function defaultOf(key: keyof Settings): Settings[keyof Settings] {
   // A new object, so that the defaults are never changed.
-  if (key === 'keys') return {};
+  if (key === 'keys' || key === 'padKeys') return {};
   if (key === 'vol' && IS_DEVELOPMENT) return 0;
   return DEFAULT_SETTINGS[key];
 }

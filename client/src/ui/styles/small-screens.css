@@ -25,7 +25,7 @@
   .fests {
     top: calc(var(--st) + 262px + var(--ev, 0px));
   }
-  html:not(.touch) .festive :is(.toasts, .tip) {
+  html:not(.compact) .festive :is(.toasts, .tip) {
     opacity: 0;
   }
   .ball {
@@ -45,7 +45,7 @@
   .evt {
     top: calc(var(--st) + 256px);
   }
-  html:not(.touch) #hud:has(.choice:not([hidden])) .toasts {
+  html:not(.compact) #hud:has(.choice:not([hidden])) .toasts {
     top: calc(var(--st) + 446px);
   }
 }
@@ -67,7 +67,7 @@
   .ft h2 {
     font-size: 20px;
   }
-  html:not(.touch) .festive .toasts {
+  html:not(.compact) .festive .toasts {
     opacity: 0;
   }
   .evt {

@@ -1,4 +1,5 @@
 // Measures how long and how smoothly somebody plays, and reports it in parts.
+import { deviceInUse } from '../game/device.ts';
 import { countMilestone, type Side } from './analytics.ts';
 
 const REPORT_SECONDS = 300;
@@ -34,6 +35,7 @@ export class PlayClock {
       ...this.describe(),
       seconds: Math.round(seconds),
       fps: Math.round(this.frames / seconds),
+      device: deviceInUse(),
     });
     this.frames = 0;
     this.playedMs = 0;

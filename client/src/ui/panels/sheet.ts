@@ -1,13 +1,21 @@
 // The window that all panels use. The <dialog> element manages the focus and the Esc key.
+import { onDevice } from '../../game/device.ts';
 import { type MessageKey, onLanguageChange, t } from '../../i18n/index.ts';
-import { createElement, type IconName, icon, usesTouch } from '../dom.ts';
-import { cancelKeyBinding } from './key-binder.ts';
+import { createElement, type IconName, icon, usesKeys } from '../dom.ts';
+import { stopWaiting } from './waiting.ts';
 
 interface OpenSheet {
   readonly dialog: HTMLDialogElement;
   readonly box: HTMLElement;
   readonly build: () => HTMLElement[];
   readonly done: () => void;
+  readonly followsDevice: boolean;
+}
+
+interface SheetOptions {
+  className?: string;
+  /** It tells of keys, touch buttons or a gamepad, so it is built again when the player takes another device. */
+  followsDevice?: boolean;
 }
 
 /** The large button comes first in every window that has one. */
@@ -20,27 +28,31 @@ export const sheetOpen = () => current !== null;
 export const sheetElement = (): HTMLElement | null => current?.dialog ?? null;
 
 /** Opens a window and closes the one before it. `build` runs again when the language changes, `done` when it closes. */
-export function sheet(build: () => HTMLElement[], done: () => void = () => {}, className = ''): OpenSheet {
+export function sheet(
+  build: () => HTMLElement[],
+  done: () => void = () => {},
+  { className = '', followsDevice = false }: SheetOptions = {},
+): OpenSheet {
   closeSheet(true);
-  // On touch screens no button gets the focus: nobody could use it, and it would look as if it was pressed.
-  const isTouch = usesTouch();
-  const dialog = createElement('dialog', `modal ${className}`.trim(), { autofocus: isTouch, tabindex: -1 });
+  // Only a keyboard needs the focus on a button. On a touch screen it would look pressed, a gamepad has its own mark.
+  const hasKeys = usesKeys();
+  const dialog = createElement('dialog', `modal ${className}`.trim(), { autofocus: !hasKeys, tabindex: -1 });
   const box = createElement('div', 'sheet');
   box.append(...build());
   dialog.append(box);
   document.body.append(dialog);
   dialog.addEventListener('cancel', (event) => {
     event.preventDefault();
-    if (!cancelKeyBinding()) closeSheet();
+    if (!stopWaiting()) closeSheet();
   });
   dialog.addEventListener('pointerdown', (event) => {
     if (event.target === dialog) closeSheet();
   });
-  const opened: OpenSheet = { dialog, box, build, done };
+  const opened: OpenSheet = { dialog, box, build, done, followsDevice };
   current = opened;
   dialog.showModal();
-  if (isTouch) dialog.focus({ preventScroll: true });
-  else box.querySelector<HTMLElement>(FIRST_FOCUS)?.focus({ preventScroll: true });
+  const first = hasKeys ? box.querySelector<HTMLElement>(FIRST_FOCUS) : dialog;
+  first?.focus({ preventScroll: true });
   return opened;
 }
 
@@ -54,7 +66,7 @@ export function closeSheet(silent = false) {
   const closing = current;
   if (!closing) return;
   current = null;
-  cancelKeyBinding();
+  stopWaiting();
   document.documentElement.classList.remove('docked', 'dock-hud');
   closing.dialog.close();
   closing.dialog.remove();
@@ -63,6 +75,9 @@ export function closeSheet(silent = false) {
 
 onLanguageChange(() => {
   if (current) rebuildSheet(current);
+});
+onDevice(() => {
+  if (current?.followsDevice) rebuildSheet(current);
 });
 
 // ---- common parts ----

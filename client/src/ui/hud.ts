@@ -7,7 +7,7 @@ import { type RankNews, RankTracker } from '../game/rank-tracker.ts';
 import type { Colony, Session } from '../game/session.ts';
 import { onLanguageChange, t, tierName } from '../i18n/index.ts';
 import { Choice } from './choice.ts';
-import { createElement, HEXAGON_PATH, type IconName, setVisible, usesTouch } from './dom.ts';
+import { createElement, HEXAGON_PATH, type IconName, setVisible, usesKeys } from './dom.ts';
 import { type Announcement, AnnouncementStage } from './fest.ts';
 import { FoeMarks } from './foes.ts';
 import { ChatBox } from './hud/chat-box.ts';
@@ -66,6 +66,9 @@ function rankNewsText(news: RankNews): string {
       return t('notices.rankPassed', { name: news.name, place });
   }
 }
+
+/** The key caps in all texts depend on these. */
+const capSettings = () => JSON.stringify([settings.keys, settings.padKeys, settings.padLook, settings.padSwap]);
 
 /** The shape of a comb cell, to which the gauges are clipped. */
 function createClipPath(): HTMLElement {
@@ -225,7 +228,7 @@ export class Hud {
   }
 
   private followSettings() {
-    let shownKeys = JSON.stringify(settings.keys);
+    let shownCaps = capSettings();
     onSettings(() => {
       const page = document.documentElement;
       page.style.setProperty('--hz', String(settings.hud));
@@ -234,11 +237,10 @@ export class Hud {
       page.classList.toggle('cb', settings.cb);
       page.classList.toggle('calm', settings.calm);
       if (!settings.tips) this.tips.hide();
-      const keys = JSON.stringify(settings.keys);
-      if (keys !== shownKeys) {
-        shownKeys = keys;
-        this.build();
-      }
+      const caps = capSettings();
+      if (caps === shownCaps) return;
+      shownCaps = caps;
+      this.build();
     });
   }
 
@@ -444,10 +446,10 @@ export class Hud {
     this.updateSlowParts(self, isInside);
   }
 
-  /** On touch screens the cards and the panel of the league hide the enemy. */
+  /** The cards and the panel of the league hide the enemy, or need the stick for looking around. */
   private makeRoomInDanger() {
     this.choice.fold();
-    if (usesTouch()) this.scoreboard.toggle(false);
+    if (!usesKeys()) this.scoreboard.toggle(false);
   }
 
   private updateMarkers(self: SelfState, dt: number, isHelpless: boolean) {

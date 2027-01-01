@@ -1,0 +1,595 @@
+/* The gamepad: its mark in windows, the line that explains its buttons, the keyboard on the screen, and its settings. */
+
+/* The pointer only comes back with the mouse. */
+.pad,
+.pad * {
+  cursor: none !important;
+}
+/* The focus of the keyboard stays where it was. What counts is the mark. */
+.pad :focus-visible {
+  outline: none;
+}
+
+/* The mark around the button that the gamepad would press, see ui/pad-focus.ts */
+.pad-mark {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 61;
+  pointer-events: none;
+  border: 2.5px solid var(--pollen);
+  box-shadow:
+    0 0 0 1.5px rgb(23 16 7 / 0.55),
+    0 0 18px 2px rgb(245 179 53 / 0.5);
+  animation: pad-glow 1.5s ease-in-out infinite alternate;
+}
+.pad-mark.glide {
+  transition:
+    transform 0.13s var(--ease),
+    width 0.13s var(--ease),
+    height 0.13s var(--ease);
+}
+@keyframes pad-glow {
+  to {
+    box-shadow:
+      0 0 0 1.5px rgb(23 16 7 / 0.55),
+      0 0 26px 5px rgb(245 179 53 / 0.66);
+  }
+}
+.calm .pad-mark {
+  animation: none;
+  transition: none;
+}
+/* A list scrolls a little farther, so that the next row can be seen. */
+.pad :is(.sheet, .sbody, .finale, #menu, .ch-log, .pt) :is(button, input, a) {
+  scroll-margin-block: 46px;
+}
+
+/* What the buttons do */
+.pad-help {
+  position: fixed;
+  left: 50%;
+  bottom: max(9px, env(safe-area-inset-bottom));
+  z-index: 60;
+  translate: -50% 0;
+  display: flex;
+  gap: 20px;
+  padding: 7px 18px;
+  pointer-events: none;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  background: rgb(23 16 7 / 0.9);
+  border-radius: 20px;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.35);
+}
+.pad-help:empty {
+  display: none;
+}
+.pad-help .pg:last-of-type {
+  margin-right: 0.35em;
+}
+/* Windows leave room for it. */
+.pad .modal:not(.dock) {
+  padding-bottom: calc(max(9px, env(safe-area-inset-bottom)) + 46px);
+}
+.pad .sets.dock .sheet {
+  padding-bottom: calc(max(9px, env(safe-area-inset-bottom)) + 46px);
+}
+.sets.dock > .pad-help {
+  left: auto;
+  right: calc(var(--dx) / 2);
+  translate: 50% 0;
+}
+.pad .finale {
+  padding-bottom: calc(max(9px, env(safe-area-inset-bottom)) + 46px);
+}
+.pad .finale .end {
+  padding-bottom: 0;
+}
+@media (max-aspect-ratio: 1 / 1) {
+  .sets.dock > .pad-help {
+    right: 50%;
+  }
+}
+
+/* The keyboard on the screen */
+.glass-keys {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 59;
+  translate: -50% 0;
+  display: grid;
+  gap: 6px;
+  width: min(820px, calc(100vw - 20px));
+  padding: 14px 16px 16px;
+  background: linear-gradient(180deg, #251a0b, #171007);
+  border: 1.5px solid rgb(255 215 106 / 0.28);
+  border-radius: 16px;
+  box-shadow: 0 20px 70px 20px rgb(0 0 0 / 0.55);
+  animation: rise 0.2s var(--ease);
+}
+.gk-line {
+  overflow: hidden;
+  min-height: 46px;
+  margin-bottom: 4px;
+  padding: 9px 16px;
+  font-size: 20px;
+  font-weight: 550;
+  line-height: 28px;
+  white-space: pre;
+  background: rgb(12 9 3 / 0.6);
+  border: 1.5px solid var(--honey);
+  border-radius: 9px;
+}
+.gk-line i {
+  margin: 0 -0.3em;
+  font-style: normal;
+  color: var(--honey);
+  animation: gk-caret 1s steps(2, jump-none) infinite;
+}
+@keyframes gk-caret {
+  to {
+    opacity: 0;
+  }
+}
+.gk-row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.gk-key {
+  flex: 0 1 64px;
+  min-width: 0;
+  height: clamp(32px, 6.4vh, 48px);
+  font-size: 18px;
+  font-weight: 550;
+  background: rgb(255 244 217 / 0.1);
+  border-radius: 8px;
+}
+.gk-key.wide {
+  flex: 1 1 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.gk-key.space {
+  flex-grow: 2.4;
+}
+.gk-key .ic {
+  width: 20px;
+  height: 20px;
+}
+.gk-key.go {
+  color: #2a1604;
+  background: linear-gradient(180deg, #ffdc7c, #f5b335 52%, #e79a1d);
+}
+.upper [data-work='shift'] {
+  color: var(--ink);
+  background: var(--cream);
+}
+
+/* ---- parts of the display ---- */
+
+/* The button of a card, and the one that opens folded cards */
+.cc .ck,
+.choice.folded .ch .ck {
+  display: inline-flex;
+  font-size: 14px;
+}
+.choice:not(.folded) .ch .ck,
+.touch :is(.cc, .ch) .ck {
+  display: none;
+}
+.pad:not(.compact) .choice.folded {
+  width: auto;
+}
+.pad:not(.compact) .choice.folded .ch {
+  align-items: center;
+  padding: 7px 14px;
+  background: var(--ink-b);
+  border-radius: 20px;
+}
+
+/* How to send a message from the wheel */
+.wheel-hint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  gap: 15px;
+  font-size: 19px;
+}
+.wheel:not(.stays) .wheel-hint .send {
+  display: none;
+}
+
+/* The button to press now moves like a key. */
+.prompt:not(.on, .spent) .ring .pg {
+  animation: press-button 2.1s ease-in-out infinite;
+}
+@keyframes press-button {
+  0%,
+  16%,
+  84%,
+  100% {
+    transform: none;
+  }
+  24%,
+  74% {
+    transform: translateY(0.14em) scale(0.92);
+  }
+}
+.prompt.on .ring .pg {
+  transform: translateY(0.1em) scale(0.94);
+}
+.prompt.on .ring .pg-b {
+  fill: #7a4d08;
+}
+.prompt.now .ring .pg {
+  transform: translateY(-0.1em);
+}
+
+/* ---- start screen and pause ---- */
+
+/* Another name */
+.field {
+  position: relative;
+}
+.field input {
+  padding-right: 54px;
+}
+.dice {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: var(--soft);
+  border-radius: 7px;
+  transition:
+    color 0.16s,
+    rotate 0.3s var(--ease);
+}
+.dice .ic {
+  width: 23px;
+  height: 23px;
+}
+.dice:hover {
+  color: var(--pollen);
+}
+.dice:active {
+  rotate: 60deg;
+}
+.pad .consent {
+  bottom: calc(max(9px, env(safe-area-inset-bottom)) + 52px);
+}
+/* The start screen ends above the line with the buttons. On low screens the line stands in the corner instead. */
+.pad .m-foot {
+  bottom: calc(max(9px, env(safe-area-inset-bottom)) + 44px);
+}
+.pad #menu {
+  padding-bottom: calc(max(9px, env(safe-area-inset-bottom)) + 76px);
+}
+@media (max-aspect-ratio: 1 / 1) {
+  .pad #menu {
+    padding-bottom: calc(var(--sb) + 148px);
+  }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 1 / 1) {
+  .pad #menu {
+    padding-bottom: calc(var(--sb) + 26px);
+  }
+  .pad .m-foot {
+    bottom: calc(var(--sb) - 8px);
+  }
+  .pad .m-foot .src {
+    display: none;
+  }
+  #menu:not(.out, [hidden]) ~ .pad-help {
+    left: auto;
+    right: var(--sr);
+    translate: none;
+  }
+}
+.pad.compact .ch-panel {
+  height: calc(100% - 36px);
+}
+
+.pz-lost {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1px 13px;
+  padding: 10px 14px;
+  line-height: 1.35;
+  background: rgb(239 109 75 / 0.2);
+  border-radius: 11px;
+}
+.pz-lost .iw {
+  grid-row: span 2;
+  color: #ffb39c;
+}
+.pz-lost .ic {
+  width: 25px;
+  height: 25px;
+}
+.pz-lost b {
+  color: var(--cream);
+  font-weight: 600;
+}
+html:not(.touch) .pz-tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* The guide in a window */
+.guide-window .sheet {
+  width: min(1120px, 100%);
+  height: 100%;
+  padding: 0;
+  gap: 0;
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.guide-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.guide-foot {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px;
+  border-top: 1px solid var(--line);
+}
+.guide-foot [data-turn] {
+  padding-inline: 20px;
+}
+.guide-foot [data-turn='-1'] .ic {
+  rotate: 90deg;
+}
+.guide-foot [data-turn='1'] .ic {
+  rotate: -90deg;
+}
+
+/* ---- settings ---- */
+
+/* The connected gamepads */
+.pads {
+  display: grid;
+  gap: 6px;
+  margin: 2px 0 6px;
+}
+.pads li {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 48px;
+  padding: 7px 14px;
+  font-size: 15px;
+  font-weight: 550;
+  background: rgb(255 244 217 / 0.07);
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+}
+.pads li.on {
+  border-color: rgb(245 179 53 / 0.6);
+  background: rgb(120 72 8 / 0.34);
+}
+.pads .ic {
+  width: 24px;
+  height: 24px;
+  color: var(--honey);
+}
+.pads small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--soft);
+}
+.pads small:empty {
+  display: none;
+}
+/* Two buttons as a sample of how all of them look */
+.looks {
+  display: inline-flex;
+  font-size: 12.5px;
+}
+.seg button:has(.looks) {
+  flex: 1;
+  padding-inline: 4px;
+}
+.looks .pg {
+  margin: 0 0.06em;
+}
+.seg button:has(.looks) {
+  display: grid;
+  place-items: center;
+}
+/* The setting shows each look in its own colours, also where no gamepad is in use. */
+.seg .pg {
+  display: inline-flex;
+}
+.seg button[aria-checked='true'] .pg {
+  filter: none;
+}
+
+.pad-bind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  color: var(--cream);
+  font-size: 15px;
+  background: rgb(255 244 217 / 0.1);
+}
+.pad-bind:hover {
+  background: rgb(255 244 217 / 0.18);
+}
+.pad-bind.own {
+  background: rgb(120 72 8 / 0.7);
+}
+.pad-bind.wait {
+  background: none;
+  font-size: 13.5px;
+}
+.set-up {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 14px;
+  padding: 11px 11px 11px 15px;
+  background: rgb(255 244 217 / 0.06);
+  border-radius: 11px;
+}
+.set-up small {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--soft);
+}
+.set-up .btn {
+  padding-inline: 22px;
+  font-size: 14.5px;
+}
+
+/* ---- set-up of the buttons ---- */
+
+.set-up-pad .sheet {
+  width: min(500px, 100%);
+  justify-items: center;
+  text-align: center;
+  gap: 9px;
+}
+.set-up-pad h2 {
+  justify-self: start;
+  text-align: left;
+}
+.pad-picture {
+  width: min(390px, 92%);
+}
+.pad-picture svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.pad-picture .body {
+  fill: #2c200f;
+  stroke: rgb(255 244 217 / 0.34);
+  stroke-width: 2.4;
+}
+.pad-picture .ring {
+  fill: #1a1208;
+  stroke: rgb(255 244 217 / 0.2);
+  stroke-width: 1.6;
+}
+.pad-picture [data-part] {
+  fill: #574527;
+  stroke: rgb(255 244 217 / 0.3);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.pad-picture .arrow {
+  opacity: 0;
+}
+.pad-picture .on {
+  fill: var(--honey);
+  stroke: #fff1c4;
+  animation: su-blink 0.8s ease-in-out infinite alternate;
+}
+.pad-picture .on .arrow {
+  opacity: 1;
+}
+@keyframes su-blink {
+  from {
+    fill: #a86a10;
+  }
+}
+.su-part {
+  min-height: 1.5em;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.sheet .su-task {
+  color: var(--cream);
+  font-size: 15px;
+}
+.su-bar {
+  justify-self: stretch;
+  height: 5px;
+  margin: 7px 0 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--honey) calc(var(--v, 0) * 100%), rgb(255 244 217 / 0.16) 0);
+}
+.su-note {
+  min-height: 1.9em;
+}
+.su-note .pg {
+  display: inline-flex;
+}
+
+@media (max-width: 560px) {
+  .pad-help {
+    gap: 13px;
+    padding-inline: 13px;
+    font-size: 13px;
+  }
+  .gk-row,
+  .glass-keys {
+    gap: 4px;
+  }
+  .glass-keys {
+    padding: 10px;
+  }
+  .gk-key {
+    font-size: 16px;
+  }
+  .gk-key.wide {
+    gap: 4px;
+    font-size: 13px;
+  }
+  .set-up {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-height: 500px) {
+  .gk-line {
+    min-height: 34px;
+    margin: 0;
+    padding-block: 3px;
+    font-size: 17px;
+    line-height: 26px;
+  }
+  .glass-keys {
+    gap: 4px;
+    padding-block: 8px;
+  }
+  .pad-help {
+    padding-block: 4px;
+    font-size: 12.5px;
+  }
+  .pad .modal:not(.dock),
+  .pad .finale,
+  .pad .sets.dock .sheet {
+    padding-bottom: calc(max(9px, env(safe-area-inset-bottom)) + 32px);
+  }
+  .pad-picture {
+    width: 240px;
+  }
+  .set-up-pad .sheet {
+    gap: 4px;
+    padding-block: 12px;
+  }
+  .set-up-pad h2 {
+    display: none;
+  }
+}

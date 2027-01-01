@@ -4,15 +4,27 @@ import { jobForAge, Kind, LIFE_DAYS } from '../../../../shared/constants.ts';
 import { Flag, type SelfState } from '../../../../shared/protocol.ts';
 import { BOARD_SIZE } from '../../../../shared/ranking.ts';
 import type { GameClient } from '../../game/game.ts';
-import { keyName } from '../../game/keys.ts';
+import { pads } from '../../game/pads.ts';
 import type { Session } from '../../game/session.ts';
 import { jobName, languageInfo, type MessageKey, t } from '../../i18n/index.ts';
-import { createElement, HEXAGON_PATH, hexSvg, type IconName, icon, setText, usesTouch } from '../dom.ts';
+import {
+  createElement,
+  HEXAGON_PATH,
+  hexSvg,
+  type IconName,
+  icon,
+  keycap,
+  setText,
+  setVisible,
+  usesPad,
+} from '../dom.ts';
 import { tierClass } from '../league/badge.ts';
 import { honeyCell } from '../league/parts.ts';
 import { hasFlag } from '../player-state.ts';
+import { settings } from '../store.ts';
 import { controlsSheet } from './controls-sheet.ts';
 import { deviceSheet } from './device-sheets.ts';
+import { guideSheet } from './guide-sheet.ts';
 import { partySheet } from './party-sheet.ts';
 import { settingsSheet } from './settings-sheet.ts';
 import { closeSheet, sheet } from './sheet.ts';
@@ -48,7 +60,11 @@ export interface PauseActions {
   resume: () => void;
   /** Starts the tour of the screen. */
   tour: () => void;
+  openChat: () => void;
+  openLeague: () => void;
   quit: () => void;
+  /** The pause began because the gamepad in use was switched off. */
+  isPadLost: boolean;
 }
 
 /** A symbol in a comb cell. */
@@ -64,8 +80,24 @@ const tileContent = (symbol: IconName, label: MessageKey) => [
   createElement('span', '', {}, t(label)),
 ];
 
-const tile = (symbol: IconName, label: MessageKey, onclick: () => void) =>
-  createElement('button', 'pz-tile', { type: 'button', onclick: () => onclick() }, ...tileContent(symbol, label));
+const tile = (symbol: IconName, label: MessageKey, onclick: () => void, className = '') =>
+  createElement(
+    'button',
+    `pz-tile ${className}`.trim(),
+    { type: 'button', 'data-tile': symbol, onclick: () => onclick() },
+    ...tileContent(symbol, label),
+  );
+
+/** Says why the game pauses, until the gamepad is back. */
+const createLostNote = () =>
+  createElement(
+    'p',
+    'pz-lost',
+    { role: 'status' },
+    icon('gamepad'),
+    createElement('b', '', {}, t('pad.lost')),
+    createElement('span', '', {}, t('pad.lostNote')),
+  );
 
 /** One value of the body: symbol, number and a bar. */
 function createVital(symbol: IconName, label: MessageKey, className: string) {
@@ -142,23 +174,34 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
   };
   let refresh = () => {};
 
-  const createResume = () =>
-    createElement(
+  const createResume = () => {
+    const button = createElement(
       'button',
       'btn go',
       { type: 'button', onclick: () => closeSheet() },
       icon('play'),
       createElement('span', '', {}, t('pause.resume')),
-      usesTouch() ? null : createElement('kbd', '', { 'aria-hidden': 'true' }, keyName('Escape')),
     );
+    button.insertAdjacentHTML('beforeend', keycap('close'));
+    return button;
+  };
 
+  /** With a gamepad nobody can use another tab. */
+  const openGuide = (event: Event) => {
+    if (!usesPad()) return;
+    event.preventDefault();
+    guideSheet(reopen);
+  };
   const createTiles = () => {
-    const guideLink = { href: languageInfo().guidePath, target: '_blank', rel: 'noopener' };
+    const guideLink = { href: languageInfo().guidePath, target: '_blank', rel: 'noopener', onclick: openGuide };
     return createElement(
       'nav',
       'pz-tiles',
       { 'aria-label': t('pause.title') },
       tile('friend', 'party.open', () => partySheet(session, game, reopen)),
+      // a touch screen has a button for each of these two
+      settings.chat ? tile('chat', 'chat.title', closeAnd(actions.openChat), 'off-touch') : null,
+      tile('queen', 'league.title', closeAnd(actions.openLeague), 'off-touch'),
       tile('gear', 'pause.settings', () => settingsSheet(reopen, true)),
       tile('keys', 'pause.controls', () => controlsSheet(reopen)),
       createElement('a', 'pz-tile', guideLink, ...tileContent('book', 'menu.guide')),
@@ -182,9 +225,13 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
   const build = () => {
     const { self } = game.net;
     const vitals = createVitals(game);
-    refresh = vitals.refresh;
+    const lostNote = actions.isPadLost ? createLostNote() : null;
+    refresh = () => {
+      vitals.refresh();
+      if (lostNote) setVisible(lostNote, !pads.raw);
+    };
     return [
-      createElement('div', 'pz-main', {}, createHead(session, self), vitals.root, createResume()),
+      createElement('div', 'pz-main', {}, createHead(session, self), vitals.root, lostNote, createResume()),
       createTiles(),
       createLeave(self),
       createElement('p', 'pz-note', {}, t('pause.goesOn')),
@@ -192,7 +239,7 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
     ];
   };
 
-  const { dialog } = sheet(build, actions.resume, 'pause');
+  const { dialog } = sheet(build, actions.resume, { className: 'pause' });
   const refreshing = setInterval(() => refresh(), REFRESH_MS);
   dialog.addEventListener('close', () => clearInterval(refreshing));
 }

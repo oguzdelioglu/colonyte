@@ -243,7 +243,7 @@ export function partySheet(session: Session, game: GameClient, onClose: () => vo
       backButton(),
     ],
     onClose,
-    'party-window',
+    { className: 'party-window' },
   );
   // the button that had the focus may be gone, so the whole page listens
   const onKeyDown = (event: KeyboardEvent) => {

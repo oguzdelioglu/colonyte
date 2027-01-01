@@ -21,7 +21,7 @@
   height: 48px;
   flex: none;
 }
-.ring svg {
+.ring > svg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -172,10 +172,10 @@
   font-size: 25px;
 }
 /* A long name such as "Space" stays inside its cell. */
-.ring b:has(kbd.long) {
+html:not(.touch, .pad) .ring b:has(kbd.long) {
   font-size: 13px;
 }
-.prompt.learn .ring b:has(kbd.long) {
+html:not(.touch, .pad) .prompt.learn .ring b:has(kbd.long) {
   font-size: 18px;
 }
 .ring .z {

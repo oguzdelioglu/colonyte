@@ -1,0 +1,85 @@
+/* A button of the gamepad, see ui/pad-glyphs.ts. The game and its guide both use it. */
+.pg {
+  --g: var(--cream);
+  position: relative;
+  display: inline-flex;
+  height: 1.9em;
+  margin: -0.35em 0.1em;
+  vertical-align: middle;
+  filter: drop-shadow(0 0.06em 0.05em rgb(0 0 0 / 0.5));
+}
+.pg svg {
+  height: 100%;
+  overflow: visible;
+}
+.pg text {
+  font-family: Rubik, sans-serif;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: var(--g);
+}
+.pg text.dark {
+  fill: var(--ink);
+}
+.pg-b {
+  fill: #1d1509;
+  stroke: var(--cream);
+  stroke-width: 1.5;
+}
+.pg-b.none {
+  stroke: none;
+}
+.pg-l {
+  fill: none;
+  stroke: var(--g);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pg-l.thin {
+  stroke-width: 1.7;
+}
+.pg-k {
+  fill: var(--cream);
+}
+.pg-on {
+  fill: var(--honey);
+}
+.pg-o {
+  fill: none;
+  stroke: rgb(255 244 217 / 0.55);
+  stroke-width: 1.3;
+}
+.pg.xbox.south {
+  --g: #9fd95c;
+}
+.pg.xbox.east {
+  --g: #ff8370;
+}
+.pg.xbox.west {
+  --g: #78bdff;
+}
+.pg.xbox.north {
+  --g: #ffd257;
+}
+.pg.playstation.south {
+  --g: #9db9ff;
+}
+.pg.playstation.east {
+  --g: #ff8a84;
+}
+.pg.playstation.west {
+  --g: #f3a8dc;
+}
+.pg.playstation.north {
+  --g: #7fdcb8;
+}
+/* This one has to be held for a moment. */
+.pg.long::after {
+  content: '';
+  position: absolute;
+  inset: auto 14% -0.2em;
+  height: 0.16em;
+  border-radius: 1em;
+  background: var(--honey);
+}

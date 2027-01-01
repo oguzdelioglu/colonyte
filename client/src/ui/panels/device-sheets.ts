@@ -113,7 +113,7 @@ export function deviceSheet(session: Session, onClose: () => void) {
       session.onAccount = () => {};
       onClose();
     },
-    'devices',
+    { className: 'devices' },
   );
 }
 

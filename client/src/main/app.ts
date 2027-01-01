@@ -3,6 +3,7 @@
 import { Mode } from '../../../shared/actions.ts';
 import { Flag, type SelfState } from '../../../shared/protocol.ts';
 import type { Sound } from '../audio/engine.ts';
+import { deviceInUse, onDevice } from '../game/device.ts';
 import type { GameClient } from '../game/game.ts';
 import { buzz } from '../game/haptics.ts';
 import type { Session, Welcome } from '../game/session.ts';
@@ -22,9 +23,10 @@ import { countMilestone } from '../usage/analytics.ts';
 import { countNewStart, sideOf } from '../usage/milestones.ts';
 import { PlayClock } from '../usage/play-clock.ts';
 import { Attendance } from './attendance.ts';
+import { type Commands, createCommands } from './commands.ts';
 import { FrameMeter } from './frame-meter.ts';
 import { createKeyHandler } from './keyboard.ts';
-import { cover, meterElement, setTouchLayout } from './page.ts';
+import { cover, meterElement } from './page.ts';
 
 /** card: a life has ended while the player was away, and its card is open without a game behind it. */
 type State = 'menu' | 'joining' | 'play' | 'dead' | 'card';
@@ -69,6 +71,7 @@ export function drawMenu(backdrop: Backdrop, sound: Sound, dt: number) {
 
 export class App {
   readonly parts: AppParts;
+  readonly commands: Commands;
   private readonly options: AppOptions;
   private readonly meter: FrameMeter;
   private readonly playClock: PlayClock;
@@ -84,6 +87,7 @@ export class App {
   constructor(parts: AppParts, options: AppOptions) {
     this.parts = parts;
     this.options = options;
+    this.commands = createCommands(this);
     this.meter = new FrameMeter(meterElement, parts.game);
     this.playClock = new PlayClock(() => ({ side: sideOf(parts.session.kind), quality: parts.game.quality.name }));
     this.attendance = new Attendance(parts.session, () => {
@@ -159,7 +163,12 @@ export class App {
   private resumeInput() {
     const { input } = this.parts.game;
     input.enabled = true;
-    if (!input.touch) void input.lock();
+    void input.lock();
+  }
+
+  /** The player has used the gamepad. Returns whether that was the answer to the question "are you still there". */
+  noticePad(): boolean {
+    return this.attendance.noticePad();
   }
 
   /** Takes mouse, keys and touch buttons away from the player. */
@@ -210,9 +219,10 @@ export class App {
     sound.cue('tap');
   }
 
-  pause() {
+  /** isPadLost: the gamepad that was in use has been switched off. */
+  pause({ isPadLost = false } = {}) {
     if (!this.isSteering()) return;
-    const { sound, session, game } = this.parts;
+    const { sound, session, game, hud } = this.parts;
     const resume = this.makeRoomForWindow();
     const quit = () => {
       sound.cue('tap');
@@ -223,7 +233,11 @@ export class App {
       sound.cue('tap');
       if (this.isPlaying()) this.startTour(false);
     };
-    pauseSheet(session, game, { resume, tour, quit });
+    const openLeague = () => {
+      resume();
+      hud.toggleBoard();
+    };
+    pauseSheet(session, game, { resume, tour, quit, openChat: () => this.openChat(), openLeague, isPadLost });
   }
 
   // ---- tour of the screen ----
@@ -313,7 +327,7 @@ export class App {
     const { menu, session, game } = this.parts;
     menu.onPlay = (name, kind) => {
       this.state = 'joining';
-      if (!game.input.touch) void game.input.lock();
+      void game.input.lock();
       session.play(name, kind);
     };
     session.onPeek = () => menu.refresh();
@@ -335,7 +349,7 @@ export class App {
     this.attendance.showInTab(t('away.tabRest', { name: session.name }));
     const wake = () => {
       sound.cue('tap');
-      if (!game.input.touch) void game.input.lock();
+      void game.input.lock();
       this.startJoining(session.name, session.kind);
     };
     restSheet(session.name, session.kind, wake, () => sound.cue('tap'));
@@ -392,8 +406,7 @@ export class App {
       sound.cue('born');
       countNewStart(kind);
     }
-    const needsLock = !input.touch && !input.locked && !this.options.isAutomatic;
-    if (needsLock && document.hasFocus()) void input.lock();
+    if (!this.options.isAutomatic && document.hasFocus()) void input.lock();
   }
 
   private connectLifeCards() {
@@ -436,12 +449,11 @@ export class App {
         void input.lock();
       } else this.pause();
     };
-    input.onTouch = (isTouch) => {
-      setTouchLayout(isTouch);
-      if (this.isPlaying()) pad.show(isTouch && !sheetOpen());
-    };
+    onDevice((device) => {
+      if (this.isPlaying()) pad.show(device === 'touch' && !sheetOpen());
+    });
     input.onScroll = (pixels) => this.isSteering() && this.parts.hud.scrollBoard(pixels);
-    input.onKey = createKeyHandler(this);
+    input.onKey = createKeyHandler(this, this.commands);
   }
 
   private connectTouchPad() {
@@ -450,7 +462,7 @@ export class App {
     pad.onVision = () => this.toggleVision();
     pad.onWheel = () => {
       if (wheel.open) wheel.hide();
-      else wheel.show(true);
+      else wheel.show();
     };
     pad.onLeague = () => hud.toggleBoard();
     pad.onChat = () => this.openChat();
@@ -472,7 +484,6 @@ export class App {
   /** frameMs: real time since the last frame, 0 when a script draws the frame. */
   frame(dt: number, frameMs: number) {
     const { sound, backdrop, game, hud, net } = this.parts;
-    this.attendance.update();
     if (this.state !== 'play' && this.state !== 'dead') {
       drawMenu(backdrop, sound, dt);
       return;
@@ -512,7 +523,8 @@ export class App {
   private updateLockTip() {
     const { lockTip, options } = this;
     const { input } = this.parts.game;
-    setVisible(lockTip, this.isSteering() && !input.touch && !input.locked && !input.free && !options.isAutomatic);
+    const needsMouse = deviceInUse() === 'keys' && !input.locked && !input.free;
+    setVisible(lockTip, needsMouse && this.isSteering() && !options.isAutomatic);
     if (!lockTip.hidden) setText(lockTip, t('app.clickToLook'));
   }
 

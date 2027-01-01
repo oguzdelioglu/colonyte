@@ -1,7 +1,7 @@
 // The question to a player who has not moved for a while. It lies above everything else, also above other windows, and
 // whatever the player does is an answer (see main/attendance.ts).
 import { t } from '../i18n/index.ts';
-import { createElement, HEXAGON_PATH, hexSvg, setText, usesTouch } from './dom.ts';
+import { createElement, HEXAGON_PATH, hexSvg, setText } from './dom.ts';
 
 const HORNET = 1;
 /** Length of the animation that closes it. Until then it catches the rest of the press. */
@@ -40,7 +40,9 @@ export class StillThere {
         {},
         countdown,
         createElement('h2', '', { id: 'still-title' }, t('away.question')),
-        createElement('p', '', {}, t(usesTouch() ? 'away.answerTouch' : 'away.answerKeys')),
+        createElement('p', 'on-keys', {}, t('away.answerKeys')),
+        createElement('p', 'on-touch', {}, t('away.answerTouch')),
+        createElement('p', 'on-pad', {}, t('away.answerPad')),
         createElement('p', 'note', {}, t(kind === HORNET ? 'away.hornetWillRest' : 'away.beeWillRest')),
         createElement('button', 'btn go', { type: 'button' }, t('away.answer')),
       ),

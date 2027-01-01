@@ -3,9 +3,10 @@ import { WayArrowsMode } from '../../game/way-arrows.ts';
 import { amount, language, type MessageKey, percent, setLanguage, t } from '../../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../../i18n/languages.ts';
 import { answerConsent, isAllowed, isCounted } from '../../usage/analytics.ts';
-import { type IconName, usesTouch } from '../dom.ts';
+import { type IconName, usesPad, usesTouch } from '../dom.ts';
 import { change, type GROUPS, settings } from '../store.ts';
 import { keyBinder } from './key-binder.ts';
+import { createPadRows } from './pad-settings.ts';
 import { choiceRow, type NumberSetting, sliderRow, subheading, switchRow, toggleRow } from './setting-rows.ts';
 import { paragraph } from './sheet.ts';
 
@@ -26,8 +27,15 @@ function asOffset(value: number): string {
   return `${value > 0 ? '+' : '−'}${Math.round(Math.abs(value) * 100)}`;
 }
 
-/** Creates the rows of a tab. `onChange` runs after a change of a setting that may need a reload. */
-export function createSettingsPage(tab: Tab, onChange: () => void): HTMLElement[] {
+export interface PageActions {
+  /** Runs after a change of a setting that may need a reload. */
+  onChange: () => void;
+  /** Opens the settings again after another window. */
+  reopen: () => void;
+}
+
+/** Creates the rows of a tab. */
+export function createSettingsPage(tab: Tab, { onChange, reopen }: PageActions): HTMLElement[] {
   const slider = (name: MessageKey, setting: NumberSetting, format: (value: number) => string, note?: MessageKey) =>
     sliderRow(name, { setting, format, note, onChange });
 
@@ -42,9 +50,7 @@ export function createSettingsPage(tab: Tab, onChange: () => void): HTMLElement[
       subheading('settings.lookHeading'),
       slider('settings.lookSpeed', 'sens', asFactor),
       slider('settings.lookSpeedVertical', 'sensY', asFactor),
-      usesTouch()
-        ? slider('settings.lookSpeedTouch', 'sensT', asFactor)
-        : slider('settings.lookSpeedGamepad', 'sensP', asFactor),
+      ...(usesTouch() ? [slider('settings.lookSpeedTouch', 'sensT', asFactor)] : []),
       toggleRow('settings.invertVertical', 'invert'),
       toggleRow('settings.invertHorizontal', 'invertX'),
       subheading('settings.motionHeading'),
@@ -98,7 +104,7 @@ export function createSettingsPage(tab: Tab, onChange: () => void): HTMLElement[
       toggleRow('settings.landingAssist', 'aidLand', 'settings.landingAssistNote'),
       toggleRow('settings.attackAssist', 'aidFoe', 'settings.attackAssistNote'),
       toggleRow('settings.vibration', 'buzz', 'settings.vibrationNote'),
-      ...(usesTouch() ? touchRows() : keyboardRows()),
+      ...rowsOfDevice(),
     ],
     sound: () => [
       slider('settings.volume', 'vol', percent),
@@ -148,12 +154,22 @@ export function createSettingsPage(tab: Tab, onChange: () => void): HTMLElement[
     slider('settings.buttonOpacity', 'padA', percent),
     toggleRow('settings.leftHanded', 'lefty', 'settings.leftHandedNote'),
   ];
-  const keyboardRows = () => [
+  const padRows = () => {
+    const sliders = [
+      slider('settings.lookSpeedGamepad', 'sensP', asFactor),
+      slider('pad.deadZone', 'padDead', percent, 'pad.deadZoneNote'),
+    ];
+    return createPadRows(sliders, reopen);
+  };
+  /** The device in use comes first. The keys are only of use to those who have them in front of them. */
+  const rowsOfDevice = () => {
+    if (usesPad()) return padRows();
+    return usesTouch() ? [...touchRows(), ...padRows()] : [...keyToggles(), ...padRows(), ...keyRows()];
+  };
+  const keyToggles = () => [
     toggleRow('settings.sprintLock', 'runLock', 'settings.sprintLockNote'),
     toggleRow('settings.doubleTapDash', 'tap2', 'settings.doubleTapDashNote'),
-    subheading('settings.keysHeading'),
-    paragraph('settings.keysNote'),
-    keyBinder(),
   ];
+  const keyRows = () => [subheading('settings.keysHeading'), paragraph('settings.keysNote'), keyBinder()];
   return pages[tab]();
 }

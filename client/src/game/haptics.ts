@@ -1,6 +1,8 @@
-// Vibration: short patterns on a phone, the two motors of a gamepad. The player can switch it off.
+// Vibration: short patterns on a phone, the two motors of the gamepad. The player can switch it off.
 import { clamp } from '../engine/math.ts';
 import { settings } from '../ui/store.ts';
+import { deviceInUse } from './device.ts';
+import { pads } from './pads.ts';
 
 interface Pattern {
   /** Vibration and pause in turn, in ms. */
@@ -50,14 +52,10 @@ const PATTERNS: Record<string, (value: number) => Pattern> = {
   event: () => pattern([20, 50, 20, 50, 40], 0.4, 0.5, 320),
 };
 
-type RumblingGamepad = Gamepad & {
-  vibrationActuator?: { playEffect?: (type: string, options: object) => Promise<unknown> };
-};
-
 let busyUntil = 0;
 let currentWeight = 0;
 
-/** Plays a pattern. A light one does not interrupt a heavier one. */
+/** Plays a pattern on the device in use. A light one does not interrupt a heavier one. */
 export function buzz(name: string, value = 0) {
   if (!settings.buzz) return;
   const create = PATTERNS[name];
@@ -68,28 +66,13 @@ export function buzz(name: string, value = 0) {
   if (now < busyUntil && weight < currentWeight) return;
   busyUntil = now + next.durationMs;
   currentWeight = weight;
+  if (deviceInUse() === 'pad') {
+    pads.rumble(next.durationMs, next.heavy, next.light);
+    return;
+  }
   try {
     navigator.vibrate?.(next.phone);
   } catch {
     /* no vibration */
-  }
-  rumble(next);
-}
-
-function rumble({ heavy, light, durationMs }: Pattern) {
-  const gamepad = navigator.getGamepads?.().find((pad) => pad?.connected && pad.mapping === 'standard') as
-    | RumblingGamepad
-    | null
-    | undefined;
-  try {
-    void gamepad?.vibrationActuator
-      ?.playEffect?.('dual-rumble', {
-        duration: durationMs,
-        strongMagnitude: clamp(heavy),
-        weakMagnitude: clamp(light),
-      })
-      ?.catch?.(() => {});
-  } catch {
-    /* no motor */
   }
 }

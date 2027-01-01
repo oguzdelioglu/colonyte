@@ -1,63 +1,72 @@
 // The table of keys and the annotated picture of the screen.
 import { type Action, DEFAULTS } from '../../game/keys.ts';
+import { type PadAction, padKeyOf } from '../../game/pad-keys.ts';
 import type { MessageKey } from '../../i18n/types.ts';
 import { icon, image, table } from './html.ts';
-import { ACTION_ICON } from './key-caps.ts';
+import { ACTION_ICON, padButton } from './key-caps.ts';
 import type { Text } from './text.ts';
 
-const NOT_ON_GAMEPAD = '–';
-
-interface Control {
-  readonly actions: readonly Action[];
-  readonly name: MessageKey;
-  readonly gamepad: string;
-}
-
-const controlList = ({ g }: Text): Control[] => [
-  { actions: ['fwd', 'left', 'back', 'right'], name: 'controls.move', gamepad: g('controls.leftStick') },
-  { actions: ['up'], name: 'controls.up', gamepad: 'A' },
-  { actions: ['down'], name: 'controls.down', gamepad: 'B' },
-  { actions: ['sprint'], name: 'controls.sprint', gamepad: 'RB' },
-  { actions: ['dash'], name: 'controls.dash', gamepad: 'LB' },
-  { actions: ['use'], name: 'controls.use', gamepad: 'X' },
-  { actions: ['attack'], name: 'controls.attack', gamepad: 'RT' },
-  { actions: ['guard'], name: 'controls.guard', gamepad: 'LT' },
-  { actions: ['warm'], name: 'controls.warm', gamepad: g('controls.dpadDown') },
-  { actions: ['dance'], name: 'controls.dance', gamepad: 'Y' },
-  { actions: ['vision'], name: 'controls.vision', gamepad: NOT_ON_GAMEPAD },
-  { actions: ['wheel'], name: 'controls.wheel', gamepad: NOT_ON_GAMEPAD },
-  { actions: ['map'], name: 'controls.map', gamepad: NOT_ON_GAMEPAD },
-  { actions: ['colony'], name: 'controls.colony', gamepad: NOT_ON_GAMEPAD },
-  { actions: ['party'], name: 'controls.party', gamepad: NOT_ON_GAMEPAD },
-  { actions: ['surge'], name: 'controls.surge', gamepad: NOT_ON_GAMEPAD },
-  { actions: ['chat'], name: 'controls.chat', gamepad: NOT_ON_GAMEPAD },
-  { actions: ['skip'], name: 'controls.skip', gamepad: NOT_ON_GAMEPAD },
-  { actions: ['give'], name: 'controls.giveUp', gamepad: NOT_ON_GAMEPAD },
-  { actions: ['pause'], name: 'controls.pause', gamepad: NOT_ON_GAMEPAD },
+/** The actions with a key of their own. */
+const ACTIONS: readonly (readonly [Action, MessageKey])[] = [
+  ['up', 'controls.up'],
+  ['down', 'controls.down'],
+  ['sprint', 'controls.sprint'],
+  ['dash', 'controls.dash'],
+  ['use', 'controls.use'],
+  ['attack', 'controls.attack'],
+  ['guard', 'controls.guard'],
+  ['warm', 'controls.warm'],
+  ['dance', 'controls.dance'],
+  ['vision', 'controls.vision'],
+  ['wheel', 'controls.wheel'],
+  ['surge', 'controls.surge'],
+  ['skip', 'controls.skip'],
+  ['map', 'controls.map'],
+  ['colony', 'controls.colony'],
+  ['party', 'controls.party'],
+  ['chat', 'controls.chat'],
+  ['pause', 'controls.pause'],
 ];
+/** A second button of the gamepad for the same work. */
+const SECOND_BUTTON: Partial<Record<Action, PadAction>> = { sprint: 'run' };
 
-function keyboardCell({ actions }: Control, { g, keyName }: Text): string {
-  const keys = actions.map((action) => `<kbd>${keyName(DEFAULTS[action][0]!)}</kbd>`).join('');
-  const [first, second] = DEFAULTS[actions[0]!].map(keyName);
-  const hasAlternative = actions.length === 1 && second && second !== first;
-  return hasAlternative ? `${keys} ${g('controls.or')} <kbd>${second}</kbd>` : keys;
+const keyOf = (action: Action, { keyName }: Text) => `<kbd>${keyName(DEFAULTS[action][0]!)}</kbd>`;
+
+function keyboardCell(action: Action, text: Text): string {
+  const [first, second] = DEFAULTS[action].map(text.keyName);
+  const key = keyOf(action, text);
+  return second && second !== first ? `${key} ${text.g('controls.or')} <kbd>${second}</kbd>` : key;
 }
 
-function touchCell({ actions: [action] }: Control, { g }: Text): string {
-  if (action === 'fwd') return g('controls.leftThumb');
-  const symbol = action === 'pause' ? 'pause' : ACTION_ICON[action!];
+function touchCell(action: Action, { g }: Text): string {
+  const symbol = action === 'pause' ? 'pause' : ACTION_ICON[action];
   return symbol ? `<i class="tk on">${icon(symbol)}</i>` : g('controls.onScreen');
+}
+
+function padCell(action: PadAction, { g }: Text): string {
+  const key = padKeyOf(action);
+  if (!key) return g('controls.inPause');
+  const picture = padButton(action, key.button, key.isHeld);
+  return key.isHeld ? `${picture} ${g('controls.hold')}` : picture;
 }
 
 export function controlTable(text: Text): string {
   const { g, t } = text;
   const columns = [g('controls.action'), g('controls.keyboard'), g('controls.touch'), g('controls.gamepad')];
-  const rows = controlList(text).map((control) => [
-    t(control.name),
-    keyboardCell(control, text),
-    touchCell(control, text),
-    control.gamepad,
-  ]);
+  const directions = (['fwd', 'left', 'back', 'right'] as const).map((action) => keyOf(action, text)).join('');
+  const actionRow = ([action, name]: (typeof ACTIONS)[number]) => {
+    const second = SECOND_BUTTON[action];
+    const buttons = [padCell(action, text), ...(second ? [padCell(second, text)] : [])];
+    return [t(name), keyboardCell(action, text), touchCell(action, text), buttons.join(` ${g('controls.or')} `)];
+  };
+  const giveUp = `${padButton('give', 'east', true)} ${g('controls.hold')}`;
+  const rows = [
+    [t('controls.move'), directions, g('controls.leftThumb'), padButton('wasd', 'leftStick')],
+    [t('controls.look'), t('controls.mouse'), g('controls.rightThumb'), padButton('look', 'rightStick')],
+    ...ACTIONS.map(actionRow),
+    [t('controls.zoom'), t('controls.scroll'), g('controls.twoFingers'), padCell('distance', text)],
+    [t('controls.giveUp'), keyOf('give', text), g('controls.onScreen'), giveUp],
+  ];
   return table(columns, rows, 'keys');
 }
 

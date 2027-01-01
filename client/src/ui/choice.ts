@@ -1,10 +1,22 @@
 // Cards to choose from: the next task after one is done, a new ability after a new level. The game goes on meanwhile.
-// Keys 1 to 3 or a touch choose. An offer of tasks closes when its time is up, a choice of abilities waits. On touch
-// screens the cards cover much of the picture: they fold up after a while and in danger, and a touch opens them again.
-// On phones they are a small button from the beginning, and open as a window over the game.
+// Keys 1 to 3, the cross of a gamepad or a touch choose. An offer of tasks closes when its time is up, a choice of
+// abilities waits. On touch screens the cards cover much of the picture, and on a gamepad they take three buttons: they
+// fold up after a while and in danger, and a touch or a press opens them again. On small screens they are a small button
+// from the beginning, and open as a window over the game.
 import { completedBy } from '../../../shared/synergy.ts';
 import { jobName, NO_LESSON, onLanguageChange, t, taskText } from '../i18n/index.ts';
-import { CELL, createElement, type IconName, icon, setText, setVisible, svg, usesPhone, usesTouch } from './dom.ts';
+import {
+  CELL,
+  createElement,
+  type IconName,
+  icon,
+  keycap,
+  setText,
+  setVisible,
+  svg,
+  usesKeys,
+  usesPhone,
+} from './dom.ts';
 import { DUTY_ICON } from './hud/symbols.ts';
 import { PERK_LOOKS, SYNERGY_LOOKS } from './perks.ts';
 import { pips } from './risk.ts';
@@ -38,13 +50,28 @@ interface CardContent {
   isCurrent: boolean;
 }
 const DEFAULT_OFFER_SECONDS = 16;
+/** Names of the key caps of the cards. */
+const CARD_CAPS = ['choice1', 'choice2', 'choice3'] as const;
 /** Abilities fold up after this time. */
 const SECONDS_UNTIL_FOLD = 9;
+/** Cards that have only just appeared are not chosen with a gamepad: the press was meant for something else. */
+const SECONDS_UNTIL_PRESS = 0.35;
+/** The card in the middle. Its button also opens folded cards. */
+const MIDDLE = 1;
+
+/** The key of a card, or the one that opens the folded cards. */
+function createCap(name: string | undefined) {
+  const cap = createElement('span', 'ck');
+  cap.innerHTML = name ? keycap(name) : '';
+  return cap;
+}
 
 export class Choice {
   root = createElement('section', 'choice', { 'aria-live': 'polite' });
   private readonly heading = createElement('h3');
   private readonly note = createElement('small');
+  /** The button that opens the folded cards. */
+  private readonly unfoldCap = createElement('span', 'ck on-pad');
   /** Time left for an offer. */
   private readonly timeBar = createElement('div', 'bar', {}, createElement('i'));
   private readonly cards = createElement('div', 'cl');
@@ -78,6 +105,7 @@ export class Choice {
       this.heading,
       this.note,
       icon('fold'),
+      this.unfoldCap,
     );
     this.root.append(head, this.timeBar, this.cards);
     this.root.addEventListener('click', (event) => {
@@ -141,9 +169,22 @@ export class Choice {
     return false;
   }
 
-  /** Makes room in a moment of danger. */
+  /** A direction of the gamepad chooses a card, or opens the folded ones. Returns whether it was for the cards. */
+  steer(index: number): boolean {
+    const count = this.mode === 'offer' ? this.offers.length : this.perks.length;
+    if (!this.mode || index >= count) return false;
+    if (this.isFolded) {
+      if (index !== MIDDLE) return false;
+      this.setFolded(false);
+      return true;
+    }
+    if (this.openSeconds > SECONDS_UNTIL_PRESS) this.take(index);
+    return true;
+  }
+
+  /** Makes room in a moment of danger. With a keyboard the cards are in nobody's way. */
   fold() {
-    if (this.mode && usesTouch()) this.setFolded(true);
+    if (this.mode && !usesKeys()) this.setFolded(true);
   }
 
   private setFolded(isFolded: boolean) {
@@ -209,6 +250,7 @@ export class Choice {
 
   private draw() {
     setVisible(this.root, !!this.mode);
+    this.unfoldCap.innerHTML = keycap(CARD_CAPS[MIDDLE]);
     this.root.className = `choice ${this.mode}${this.isFolded ? ' folded' : ''}`;
     setVisible(this.timeBar, this.mode === 'offer');
     this.drawHeading();
@@ -287,7 +329,7 @@ export class Choice {
         content.pair ? createElement('span', 'duo', {}, icon('link'), content.pair) : null,
       ),
       tail,
-      usesTouch() ? null : createElement('kbd', '', {}, String(index + 1)),
+      createCap(CARD_CAPS[index]),
     );
   }
 }

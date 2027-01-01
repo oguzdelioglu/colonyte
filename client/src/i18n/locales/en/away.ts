@@ -4,6 +4,7 @@ export const away = {
   answer: "I'm here",
   answerKeys: 'Move the mouse or press any key.',
   answerTouch: 'Touch the screen.',
+  answerPad: 'Press any button.',
   beeWillRest: 'Otherwise your bee goes home to sleep and leaves its place to someone else. Nothing is lost.',
   hornetWillRest: 'Otherwise your hornet goes back to the nest and leaves its place to someone else. Nothing is lost.',
   tabQuestion: '({n}) Are you still there?',

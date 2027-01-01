@@ -14,6 +14,7 @@ import { HIVE, World } from '../shared/world.ts';
 import { collectErrors, launch } from './browser.ts';
 import { offsetFor, stage } from './stage.ts';
 import { exitAfter } from './timeout.ts';
+import { PAD_IDS, VirtualPad } from './virtual-pad.ts';
 
 interface Device {
   width: number;
@@ -22,7 +23,9 @@ interface Device {
   /** Edges that belong to the camera, the round corners and the home bar: top, right, bottom, left. */
   insets?: [number, number, number, number];
   /** A computer with mouse and keys, without a touch screen. */
-  hasMouse?: true;
+  hasMouse?: boolean;
+  /** The player uses a gamepad. */
+  pad?: keyof typeof PAD_IDS;
 }
 /** Sizes in CSS pixels. Browsers with visible bars leave less height than the screen has. */
 const DEVICES: Record<string, Device> = {
@@ -37,6 +40,10 @@ const DEVICES: Record<string, Device> = {
   desk: { width: 1180, height: 820, density: 1 },
   computer: { width: 1440, height: 810, density: 1, hasMouse: true },
   laptop: { width: 1280, height: 600, density: 1, hasMouse: true },
+  gamepad: { width: 1440, height: 810, density: 1, hasMouse: true, pad: 'xbox' },
+  shapes: { width: 1280, height: 720, density: 1, hasMouse: true, pad: 'playstation' },
+  /** A phone in a holder, with a gamepad. */
+  holder: { width: 844, height: 390, density: 2, insets: [0, 47, 21, 47], pad: 'xbox' },
 };
 
 /** A grown bee in good health. */
@@ -153,10 +160,13 @@ interface Screen {
   close?: (page: Actions) => Promise<unknown>;
   /** The screen belongs to the touch controls. */
   needsTouch?: true;
+  /** The screen belongs to the gamepad. */
+  needsPad?: true;
 }
 
 /** What the screens need from a page. */
-function actionsOf(page: Page, hasMouse = false) {
+function actionsOf(page: Page, { hasMouse = false, pad: hasPad }: Pick<Device, 'hasMouse' | 'pad'> = {}) {
+  const pad = new VirtualPad(page);
   const evaluate = (expression: string) => page.evaluate(expression);
   const until = (condition: string, timeout = 9000) =>
     page.waitForFunction(condition, undefined, { timeout, polling: 30 });
@@ -179,11 +189,17 @@ function actionsOf(page: Page, hasMouse = false) {
     ];
     await emit('mates', { l: places });
   };
-  const press = (selector: string) => {
+  const press = async (selector: string) => {
     const target = page.locator(selector).first();
-    return hasMouse ? target.click({ timeout: 4000 }) : target.tap({ timeout: 4000 });
+    // a real click or touch would change the device
+    if (hasPad) await target.evaluate((element) => (element as HTMLElement).click());
+    else await (hasMouse ? target.click({ timeout: 4000 }) : target.tap({ timeout: 4000 }));
   };
-  const pause = () => (hasMouse ? page.keyboard.press('Escape') : press('.tb.sm:last-child'));
+  const pause = () => {
+    if (hasPad) return pad.press('menu');
+    return hasMouse ? page.keyboard.press('Escape') : press('.tb.sm:last-child');
+  };
+  const leave = () => (hasPad ? pad.press('east') : page.keyboard.press('Escape'));
   const closeWindow = () => evaluate(`document.querySelector('dialog .go,dialog .sheet>.btn:last-child')?.click()`);
   /** Takes the first card until nothing is left to choose. */
   const choose = async () => {
@@ -194,7 +210,8 @@ function actionsOf(page: Page, hasMouse = false) {
   };
   /** On phones the cards wait behind a button. */
   const openCards = () => evaluate(`document.querySelector('.choice.folded .ch')?.click()`);
-  return { page, hasMouse, evaluate, until, dev, fly, press, pause, closeWindow, choose, openCards, emit, showParty };
+  const actions = { evaluate, until, dev, fly, press, pause, leave, closeWindow, choose, openCards, emit, showParty };
+  return { page, pad, hasMouse, hasPad: !!hasPad, ...actions };
 }
 
 const SCREENS: Record<string, Screen> = {
@@ -211,14 +228,14 @@ const SCREENS: Record<string, Screen> = {
     part: 'menu',
     open: ({ press }) => press('.m-top .btn:last-child'),
     wait: 500,
-    close: ({ page }) => page.keyboard.press('Escape'),
+    close: ({ leave }) => leave(),
   },
   // The way into an account from another device: for somebody new, and for a browser in which somebody plays already.
   enter: {
     part: 'menu',
     open: ({ press }) => press('.m-foot button.link'),
     wait: 500,
-    close: ({ page }) => page.keyboard.press('Escape'),
+    close: ({ leave }) => leave(),
   },
   replace: {
     part: 'menu',
@@ -227,7 +244,30 @@ const SCREENS: Record<string, Screen> = {
       await press('.m-foot button.link');
     },
     wait: 500,
-    close: ({ page }) => page.keyboard.press('Escape'),
+    close: ({ leave }) => leave(),
+  },
+  // The keyboard on the screen, and the guide in a window.
+  typing: {
+    part: 'menu',
+    needsPad: true,
+    open: async ({ pad, page }) => {
+      await pad.press('dpadUp', 'dpadUp');
+      await page.waitForTimeout(300);
+      await pad.press('south');
+    },
+    wait: 400,
+    close: ({ leave }) => leave(),
+  },
+  handbook: {
+    part: 'menu',
+    needsPad: true,
+    open: async ({ pad, press, page }) => {
+      await press('.m-guide');
+      await page.waitForTimeout(1500);
+      await pad.press('r1');
+    },
+    wait: 900,
+    close: ({ leave }) => leave(),
   },
   cell: { part: 'game', open: async () => {}, wait: 2500 },
   walk: {
@@ -238,8 +278,11 @@ const SCREENS: Record<string, Screen> = {
   chat: { part: 'game', open: ({ emit }) => emit('chat', { l: CHAT }), wait: 700 },
   chatting: {
     part: 'game',
-    open: async ({ evaluate, hasMouse, press, page }) => {
-      await (hasMouse ? page.keyboard.press('Enter') : press('.tb.talk'));
+    open: async ({ evaluate, hasMouse, hasPad, pause, press, page }) => {
+      if (hasPad) {
+        await pause();
+        await press('dialog [data-tile=chat]');
+      } else await (hasMouse ? page.keyboard.press('Enter') : press('.tb.talk'));
       await evaluate(`document.querySelector('.ch-log button.who')?.click()`);
     },
     wait: 600,
@@ -420,9 +463,9 @@ const SCREENS: Record<string, Screen> = {
       await emit('friends', { who: 'friends', l: FRIENDS });
     },
     wait: 900,
-    close: async ({ page, evaluate, emit }) => {
+    close: async ({ leave, evaluate, emit }) => {
       await evaluate('clearInterval(window.answers)');
-      await page.keyboard.press('Escape');
+      await leave();
       await emit('party', { me: 0, l: [] });
       await emit('friends', { who: 'all', l: [] });
     },
@@ -433,13 +476,94 @@ const SCREENS: Record<string, Screen> = {
     open: async ({ page, pause, press }) => {
       await pause();
       await page.waitForTimeout(200);
-      await press('dialog .pz-tile:nth-child(2)');
+      await press('dialog [data-tile=gear]');
     },
     wait: 500,
-    close: async ({ page, evaluate }) => {
-      await page.keyboard.press('Escape');
+    close: async ({ page, leave, evaluate }) => {
+      await leave();
       await page.waitForTimeout(150);
       await evaluate(`document.querySelector('dialog .go')?.click()`);
+    },
+  },
+  controls: {
+    part: 'game',
+    open: async ({ page, pause, press }) => {
+      await pause();
+      await page.waitForTimeout(200);
+      await press('dialog [data-tile=keys]');
+    },
+    wait: 500,
+    close: async ({ page, leave, evaluate }) => {
+      await leave();
+      await page.waitForTimeout(150);
+      await evaluate(`document.querySelector('dialog .go')?.click()`);
+    },
+  },
+  // The gamepad in the settings: the upper part, the buttons below it, and the set-up of an unknown one.
+  padtab: {
+    part: 'game',
+    needsPad: true,
+    open: async ({ page, pause, press }) => {
+      await pause();
+      await page.waitForTimeout(200);
+      await press('dialog [data-tile=gear]');
+      await press('dialog .tab[data-k=control]');
+    },
+    wait: 500,
+  },
+  padkeys: {
+    part: 'game',
+    needsPad: true,
+    open: async ({ page, pad }) => {
+      await pad.push('right', 0, 1);
+      await page.waitForTimeout(700);
+      await pad.push('right', 0, 0);
+      await pad.press('dpadDown', 'dpadDown', 'dpadUp', 'dpadUp', 'dpadUp', 'south');
+    },
+    wait: 400,
+    close: ({ pad }) => pad.press('menu'),
+  },
+  padlearn: {
+    part: 'game',
+    needsPad: true,
+    open: async ({ page, pad, press }) => {
+      await press('.set-up .btn');
+      await page.waitForTimeout(700);
+      await pad.press('south');
+      await page.waitForTimeout(600);
+      await pad.press('east');
+    },
+    wait: 700,
+    close: async ({ page, leave, evaluate }) => {
+      await evaluate(`document.querySelector('dialog .sheet>.btn:last-child')?.click()`);
+      await page.waitForTimeout(200);
+      await leave();
+      await page.waitForTimeout(150);
+      await evaluate(`document.querySelector('dialog .go')?.click()`);
+    },
+  },
+  padlost: {
+    part: 'game',
+    needsPad: true,
+    open: ({ pad }) => pad.unplug(),
+    wait: 600,
+    close: async ({ pad, closeWindow }) => {
+      await pad.plug();
+      await pad.press('north');
+      await closeWindow();
+    },
+  },
+  padwheel: {
+    part: 'game',
+    needsPad: true,
+    open: async ({ pad }) => {
+      await pad.press('dpadLeft');
+      await pad.push('right', 0.9, 0.3);
+    },
+    wait: 400,
+    close: async ({ pad }) => {
+      await pad.push('right', 0, 0);
+      await pad.press('east');
     },
   },
   devices: {
@@ -447,7 +571,7 @@ const SCREENS: Record<string, Screen> = {
     open: async ({ page, pause, press }) => {
       await pause();
       await page.waitForTimeout(200);
-      await press('dialog .pz-tile:nth-child(6)');
+      await press('dialog [data-tile=key]');
     },
     wait: 700,
   },
@@ -458,8 +582,8 @@ const SCREENS: Record<string, Screen> = {
       await emit('account', { do: 'backup', code: 'H7QKM-3XPRT', devices: 3, backup: 1 });
     },
     wait: 600,
-    close: async ({ page, evaluate }) => {
-      await page.keyboard.press('Escape');
+    close: async ({ page, leave, evaluate }) => {
+      await leave();
       await page.waitForTimeout(150);
       await evaluate(`document.querySelector('dialog .go')?.click()`);
     },
@@ -471,7 +595,7 @@ const SCREENS: Record<string, Screen> = {
     open: async ({ page, pause, press }) => {
       await pause();
       await page.waitForTimeout(200);
-      await press('dialog .pz-tile:nth-child(5)');
+      await press('dialog [data-tile=eye]');
     },
     wait: 700,
   },
@@ -552,8 +676,8 @@ const SCREENS: Record<string, Screen> = {
   // The end of the next life, which has records to beat.
   records: {
     part: 'game',
-    open: async ({ dev, hasMouse, page, press, until }) => {
-      if (hasMouse) await page.keyboard.press('Enter');
+    open: async ({ dev, hasMouse, hasPad, page, press, until }) => {
+      if (hasMouse && !hasPad) await page.keyboard.press('Enter');
       else await press('.finale .go');
       await until('game.joined&&game.self?.hp>0');
       await page.waitForTimeout(900);
@@ -595,8 +719,10 @@ const [game, browser] = await Promise.all([stage({ TIME_OFFSET: String(offsetFor
 await fillLeague(game.ws);
 
 async function tour(name: string, device: Device, part: Screen['part']) {
-  const { hasMouse } = device;
-  const own = screens.filter(([, screen]) => screen.part === part && !(hasMouse && screen.needsTouch));
+  const { hasMouse, pad } = device;
+  const own = screens.filter(
+    ([, screen]) => screen.part === part && !((hasMouse || pad) && screen.needsTouch) && !(!pad && screen.needsPad),
+  );
   if (!own.length) return;
   const context = await browser.newContext({
     viewport: { width: device.width, height: device.height },
@@ -612,7 +738,8 @@ async function tour(name: string, device: Device, part: Screen['part']) {
     const session = await context.newCDPSession(page);
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right, bottom, left } });
   }
-  const actions = actionsOf(page, hasMouse);
+  const actions = actionsOf(page, device);
+  await VirtualPad.install(page);
   await page.goto(`${game.url}/?${part === 'game' ? 'auto=Elif&' : ''}q=low`);
   await actions.until(
     part === 'game'
@@ -620,6 +747,10 @@ async function tour(name: string, device: Device, part: Screen['part']) {
       : 'window.ready===true&&session.ranking?.week.top.length',
     40_000,
   );
+  if (pad) {
+    await actions.pad.plug(PAD_IDS[pad]);
+    await actions.pad.press('north');
+  }
   if (part === 'game') {
     await actions.dev({ gain: OWN_EXPERIENCE });
     await actions.until(`!document.getElementById('veil').classList.contains('on')`);

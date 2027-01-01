@@ -70,18 +70,23 @@ export const tr: GuideMessages = {
       'Oyunda geçirdiğin ilk {hours} saatte eşek arıları ve yağmacı arılar sana dokunmaz, onları kim yönetirse yönetsin. Derslerin bitmediyse koruma biraz daha sürer. Birini sokarsan {minutes} boyunca sana karşılık verebilir. Çayırın hayvanları seni baştan avlar, ama önce {share} güçle vururlar; {hours} saat içinde tam güçlerine çıkarlar.',
   },
   controls: {
-    leftStick: 'Sol çubuk',
-    dpadDown: 'Yön tuşu ↓',
     action: 'İş',
     keyboard: 'Klavye ve fare',
     touch: 'Dokunmatik',
     gamepad: 'Oyun kolu',
     or: 'ya da',
+    hold: 'basılı tut',
     leftThumb: 'Sol başparmak',
+    rightThumb: 'Sağ başparmak',
+    twoFingers: 'İki parmak',
     onScreen: 'Ekrandaki düğme',
+    inPause: 'Mola menüsü',
     note: 'Klavye tuşlarını Ayarlar → Kontrol bölümünden değiştirebilirsin. Fare tekerleği ya da ekranın sağında iki parmak kamerayı yakınlaştırır.',
     pause:
       '{pause} mola menüsünü açar: enerjin, canın ve ısın, parti, ayarlar, kontroller, bu rehber ve başka cihazların orada. Çayırda hayat bu sırada sürer, önce güvenli bir yere kon. Sohbet, harita ya da Bal Ligi açıkken Esc yalnız onu kapatır.',
+    pad: 'Bir oyun kolu bağla ve herhangi bir tuşuna bas. Ondan sonra bütün yazılar kolun tuşlarını gösterir, klavyeye ya da fareye dokununca klavye tuşları geri gelir. Menülerde {continue} seçer, {close} geri döner, üst kenardaki tuşlar sekme değiştirir. Yazı yazmak için ekranda bir klavye açılır. Görev ve yetenek kartlarını yön tuşunun solu, üstü ve sağıyla seçersin.',
+    padSettings:
+      'Ayarlar → Kontrol içinde kolun kendi bölümü var: iki tuşun yerini değiştir, bakış hızını ve çubukların ölü bölgesini ayarla, çubukları değiş tokuş et, tuş resimlerini seç. Kolun ekranda yazandan farklı iş yapıyorsa “Tuşları tanıt” her tuşu bir kez sorar. Kolun bağlantısı koparsa oyun molaya geçer.',
   },
   screen: {
     card: 'Görev kartı',
@@ -376,6 +381,8 @@ export const tr: GuideMessages = {
   news: {
     intro: 'Oyundaki son değişiklikler, en yenisi üstte.',
     january: 'Ocak 2027',
+    gamepad:
+      'Oyun koluyla oyna: her hareket, her menü ve sohbet kolla yapılıyor. Yazılar da kolunun tuşlarını gösteriyor.',
     protection: 'Yeni oyuncular korunuyor: ilk {hours} saatte eşek arıları ve yağmacı arılar onlara dokunmuyor.',
     devices: 'Arın birden çok cihazda. Hepsini kaybedersen arını geri getiren bir kod da var.',
     connection:
@@ -402,7 +409,7 @@ export const tr: GuideMessages = {
     what: 'Neler var',
     camera: 'Uzaklık, görüş açısı, yükseklik, omuz kayması, takip yumuşaklığı, bakış hızları, sarsıntı ve yana yatma.',
     graphics: 'Kalite, çözünürlük, gölge, çimen, tüy, alan derinliği, kare hızı sınırı ve ölçer.',
-    controls: 'Tuş atama, konma ve saldırı yardımı, hızlanma kilidi, düğme boyu, solak düzen.',
+    controls: 'Tuş atama, oyun kolu, konma ve saldırı yardımı, hızlanma kilidi, düğme boyu, solak düzen.',
     sound: 'Efekt, vızıltı, doğa ve arayüz sesleri ayrı ayrı.',
     interface:
       'Gösterge boyu, hedefe götüren oklar, adlar, sohbet, hasar sayıları, pusula, ipuçları, renk körlüğü renkleri, az hareket.',
@@ -414,6 +421,9 @@ export const tr: GuideMessages = {
     connection: 'Bağlantım koparsa ne olur?',
     connectionAnswer:
       'Dışarıdaysan arın kendi başına eve uçar ve yolda ona hiçbir şey zarar veremez. Bir dakika içinde dönersen olduğu yerden sürdürürsün, daha geç dönersen evde uyuyordur. Kopmadan önce yaralandıysa ya da yakalandıysa o durum sürer, yardımcılar yine gelir. Sen yokken ölürse kartını bir sonraki girişinde görür, yavrusuna ne kalacağını yine sen seçersin.',
+    gamepad: 'Oyun koluyla oynanır mı?',
+    gamepadAnswer:
+      'Evet, başlangıç ekranındaki isimden ömrün sonuna ve bir sonraki ömre kadar. Bilinen konsolların kolları tanınır, başkaları bir dakikada tanıtılır. Kolu kabloyla ya da Bluetooth ile bağla, sonra bir tuşuna bas: tarayıcılar kolu ancak o zaman gösterir. Bilgisayarda, tablette ve telefonda çalışır.',
     friend: 'Arkadaşımla nasıl oynarım?',
     friendAnswer:
       '“Parti ve arkadaşlar” penceresini aç (Y tuşu ya da mola ekranı). Bağlantıyı gönder: bağlantıyla gelen, komşu hücrende doğar ve hemen partine girer. O sırada çayırda olan oyuncular listede görünür, oradan da çağırabilirsin. Aynı taraftan altı kişiye kadar parti kurulur. Üyeler birbirini her yerde görür: ekranda adı, canı ve uzaklığıyla, ayrıca pusulada ve haritada.',

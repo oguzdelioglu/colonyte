@@ -2,9 +2,9 @@
 import { t } from '../../i18n/index.ts';
 import { createElement, icon, setVisible } from '../dom.ts';
 import { reset, settings } from '../store.ts';
-import { cancelKeyBinding } from './key-binder.ts';
 import { createSettingsPage, TABS, type Tab } from './settings-pages.ts';
 import { actionButton, backButton, heading, sheet } from './sheet.ts';
+import { stopWaiting } from './waiting.ts';
 
 /** Values with which the game was loaded. Changing them needs a reload, because the models are built from them. */
 const LOADED_WITH = { quality: settings.quality, grass: settings.grass, hair: settings.hair };
@@ -50,8 +50,10 @@ export function settingsSheet(onClose: () => void = () => {}, live = false) {
   let reloadBox = createReloadBox();
   const updateReloadBox = () => setVisible(reloadBox, needsReload());
 
+  const reopen = () => settingsSheet(onClose, live);
+
   const build = () => {
-    cancelKeyBinding();
+    stopWaiting();
     reloadBox = createReloadBox();
     const rows = createElement('div', 'sbody', { role: 'tabpanel' });
     const tabBar = createElement('div', 'tabs', { role: 'tablist' });
@@ -64,13 +66,13 @@ export function settingsSheet(onClose: () => void = () => {}, live = false) {
       button.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
     };
     const open = (tab: Tab, focus = false) => {
-      cancelKeyBinding();
+      stopWaiting();
       openTab = tab;
       page.classList.toggle('dock-hud', live && tab === 'hud');
       for (const button of tabBar.children as HTMLCollectionOf<HTMLElement>)
         markTab(button, button.dataset.k === tab, focus);
       rows.setAttribute('aria-label', t(TABS.find(({ name }) => name === tab)!.label));
-      rows.replaceChildren(...createSettingsPage(tab, updateReloadBox));
+      rows.replaceChildren(...createSettingsPage(tab, { onChange: updateReloadBox, reopen }));
       rows.scrollTop = 0;
     };
     const onkeydown = (event: Event) => {
@@ -100,6 +102,6 @@ export function settingsSheet(onClose: () => void = () => {}, live = false) {
     ];
   };
 
-  sheet(build, onClose, `sets${live ? ' dock' : ''}`);
+  sheet(build, onClose, { className: `sets${live ? ' dock' : ''}`, followsDevice: true });
   page.classList.toggle('docked', live);
 }

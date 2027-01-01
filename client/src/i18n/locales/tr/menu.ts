@@ -16,6 +16,7 @@ export const menu: Messages['menu'] = {
   nameLabel: 'Arının adı',
   namePlaceholder: 'Bir ad yaz',
   nameMissing: 'Önce arına bir ad ver',
+  otherName: 'Başka bir ad',
   play: 'Doğ',
   wakeUp: 'Uyan',
   playHornet: 'Avlan',

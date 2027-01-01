@@ -1,12 +1,16 @@
-// The pheromone wheel with six ready messages. On a computer its key is held, the mouse selects, and letting go sends.
+// The pheromone wheel with six ready messages. Its key is held, the mouse or the right stick selects, and letting go
+// sends. On a touch screen, and after a short press on a gamepad, it stays open until a message is chosen.
 import { t } from '../i18n/index.ts';
-import { createElement, icon } from './dom.ts';
+import { createElement, icon, usesTouch } from './dom.ts';
 import { SIGNAL_LOOKS } from './hud/symbols.ts';
+import { keycap, padCap, selectButton } from './key-caps.ts';
 
 /** The virtual pointer stays within this distance of the middle, in pixels. */
 const POINTER_RANGE = 70;
 /** Closer to the middle nothing is selected. */
 const DEAD_ZONE = 24;
+/** A stick selects from this deflection on. Nearer to its centre the last message stays selected. */
+const STICK_DEAD_ZONE = 0.45;
 /** The server accepts one signal in 1.2 seconds. */
 const SEND_INTERVAL_MS = 1250;
 /** From the middle of the wheel to the middle of a message, in pixels. */
@@ -32,13 +36,20 @@ export class Wheel {
     return this.root !== null;
   }
 
-  show(touch: boolean) {
+  /** Whether a message is selected that letting go would send. */
+  get hasSelection() {
+    return this.selected !== NOTHING;
+  }
+
+  show() {
     if (this.root) return;
     this.pointerX = 0;
     this.pointerY = 0;
     this.selected = NOTHING;
     const radius = Math.min(MAX_RADIUS, innerHeight * 0.3, innerWidth * 0.33);
-    this.items = SIGNAL_LOOKS.map((_, index) => this.createItem(index, radius, touch));
+    this.items = SIGNAL_LOOKS.map((_, index) => this.createItem(index, radius));
+    const padHint = createElement('div', 'wheel-hint on-pad');
+    padHint.innerHTML = `${keycap('look')}<span class="send">${padCap(selectButton())}</span>`;
     this.root = createElement(
       'div',
       'wheel',
@@ -48,14 +59,20 @@ export class Wheel {
         },
       },
       ...this.items,
+      padHint,
     );
     this.root.style.setProperty('--radius', `${radius}px`);
-    this.root.style.pointerEvents = touch ? 'auto' : 'none';
+    this.root.style.pointerEvents = usesTouch() ? 'auto' : 'none';
     document.body.append(this.root);
     this.onOpen(true);
   }
 
-  private createItem(index: number, radius: number, touch: boolean): HTMLButtonElement {
+  /** It no longer waits for the button to be released, and shows how to send. */
+  stay() {
+    this.root?.classList.add('stays');
+  }
+
+  private createItem(index: number, radius: number): HTMLButtonElement {
     const signal = SIGNAL_LOOKS[index]!;
     const angle = (index / 6) * Math.PI * 2 + UP;
     const x = (Math.cos(angle) * radius).toFixed(1);
@@ -70,7 +87,7 @@ export class Wheel {
       { type: 'button', tabindex: -1, style: `transform:translate(${x}px,${y}px)`, onclick: send },
       icon(signal.icon),
       createElement('span', '', {}, t(signal.name)),
-      touch ? null : createElement('small', '', {}, String(index + 1)),
+      createElement('small', 'on-keys', {}, String(index + 1)),
     );
   }
 
@@ -84,6 +101,14 @@ export class Wheel {
       this.pointerY *= POINTER_RANGE / length;
     }
     this.select(length < DEAD_ZONE ? NOTHING : this.itemAtPointer());
+  }
+
+  /** The stick of a gamepad points at a message, -1..1. */
+  aim(x: number, y: number) {
+    if (Math.hypot(x, y) < STICK_DEAD_ZONE) return;
+    this.pointerX = x;
+    this.pointerY = y;
+    this.select(this.itemAtPointer());
   }
 
   private itemAtPointer(): number {

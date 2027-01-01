@@ -36,9 +36,9 @@ export class Attendance {
     document.title = text;
   }
 
-  /** Runs in every frame. */
-  update() {
-    this.watch.readGamepads();
+  /** The player has used the gamepad. Returns whether that was the answer to the question. */
+  noticePad(): boolean {
+    return this.watch.notice();
   }
 
   /** The question has no meaning any more. */

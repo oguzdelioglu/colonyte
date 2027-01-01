@@ -8,7 +8,7 @@ import { LANGUAGES, type Language } from '../../i18n/languages.ts';
 import type { Message, MessageKey, MessageValues } from '../../i18n/types.ts';
 import { GUIDE_LANGUAGES } from '../languages.ts';
 import type { GuideKey } from '../types.ts';
-import { ACTION_ICON, keyCap, keyLabel, MOVE_KEYS } from './key-caps.ts';
+import { ACTION_ICON, keyCap, keyLabel, MOVE_KEYS, PAD_ONLY, padButton } from './key-caps.ts';
 
 const NO_BREAK_SPACE = '\u00a0';
 
@@ -26,13 +26,20 @@ export function createText(language: Language) {
     format(game.controls.rightClick),
   ];
   const keyName = (code: string) => keyLabel(code, mouseButtons);
-  const key = (action: Action) => keyCap(keyName(DEFAULTS[action][0]!), ACTION_ICON[action]);
+  const key = (action: Action) => keyCap(action, keyName(DEFAULTS[action][0]!), ACTION_ICON[action]);
 
-  /** Turns key names such as {use} into key caps. */
+  function capOf(name: string): string {
+    if (name === 'wasd') return keyCap(name, MOVE_KEYS, 'up');
+    const button = PAD_ONLY[name];
+    if (button) return padButton(name, button);
+    return isAction(name) ? key(name) : '';
+  }
+  /** Turns key names such as {use} into key caps. A full stop or comma stays on the line of its cap. */
   const withKeys = (text: string) =>
-    text.replace(/\{(\w+)\}/g, (placeholder, name: string) => {
-      if (name === 'wasd') return keyCap(MOVE_KEYS, 'up');
-      return isAction(name) ? key(name) : placeholder;
+    text.replace(/\{(\w+)\}([.,:;!?)]*)/g, (placeholder, name: string, mark: string) => {
+      const cap = capOf(name);
+      if (!cap) return placeholder;
+      return mark ? `<span class="nb">${cap}${mark}</span>` : cap;
     });
 
   const number = (value: number, decimals = 0) => formatShortNumber(info, value, decimals);
