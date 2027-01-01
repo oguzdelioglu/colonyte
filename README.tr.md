@@ -17,7 +17,8 @@ Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
 
 - **Bütün bir ömür yaşarsın.** Bir arı günü 4 dakika, bir ömür 168 dakika oyundur. Temizlikçi başlar; bakıcı, mumcu, bekçi ve tarlacı olursun. Sen yokken arın hücresinde uyur.
 - **Soyunu büyütürsün.** Arılar ölür, soy kalır. Kazandığın her puan onun seviyesini kalıcı olarak yükseltir, haftanın üç hedefi de buna eklenir. Her seviye miras ağacına bir puan verir, her yeni ömürde puanları başka türlü dağıtabilirsin. Yaşadığın ömürler albümde kalır, tarla defteri her şeyin ilkini saklar.
-- **Tek bir koloni için çalışırsın.** Nektar, polen, kuluçka, petek ve ısı herkesin ortak işidir. Kış dört saatte bir gelir, koloninin onu nasıl atlatacağını depodaki bal belirler.
+- **Tek bir koloni için çalışırsın.** Nektar, polen, kuluçka, petek ve ısı herkesin ortak işidir. Kraliçe beslendiği kadar yumurtlar, yerine geçecek olanı da arı sütüyle siz büyütürsünüz.
+- **Koloninin yılını yaşarsın.** Bir yıl dört saat sürer. Kovan dolunca eski kraliçe oğulla ayrılır, siz de onu bir ağaç kovuğuna kadar korursunuz. Kış kar, ayazlı geceler ve aç bir fare getirir; koloninin onu nasıl atlatacağını depodaki bal belirler.
 - **Arı gibi anlaşırsın, istersen yazarsın.** Petekte dans edersin, arkandaki arılar çiçeklerinin yönünü ve uzaklığını öğrenir. Sohbette herkes için, her taraf, partin ve ailen için ayrı kanal, bir de çayırda olup bitenler var.
 - **Parti kurarsın.** Aynı taraftan altı oyuncuya kadar herkes birbirini her yerde görür: ekranda, pusulada ve haritada. Yakındakileri çağırır ya da arkadaşına bağlantı gönderirsin.
 - **Birlikte iş yaparsın.** Yan yana oynayan iki oyuncuya ortak görevler gelir: biri dans eder, öteki çiçekleri bulur; biri kertenkeleyi oyalar, öteki vurur. Aranızdaki bağ aylarca büyür ve arılarınızdan uzun yaşar.
@@ -26,8 +27,8 @@ Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
 - **Arkadaş edinirsin.** Sevdiğin oyuncuları ekler, oyuna girdiklerini görürsün. Seni partiye kimin çağırabileceğini sen seçersin, istemediğin oyuncuyu engellersin.
 - **Avlanır ve avlanırsın.** Lavantada peygamberdevesi, gölette kurbağa, gelincikli yamaçta kertenkele bekler. Doğru anda sıyrıl, sonra karşılık ver.
 - **Eşek arısını birlikte yenersiniz.** Tek arı yetmez. Sekiz arı ona sarılıp titrerse topun içi 44 °C'yi aşar ve eşek arısı ölür.
-- **Ya da eşek arısı sen olursun.** Oyuncu geldikçe eşek arılarına yeni yer açılır; botlar her birine yedi arı düşmesini sağlar.
-- **Bal Ligi'nde yarış.** Her görev puan kazandırır. Oynarken yerini ve sırada kimi geçebileceğini görürsün. İlk yüz oyuncu adının yanında rozet taşır. Haftalık sıralama her pazartesi sıfırlanır ve yalnız gerçek oyuncular yer alır.
+- **Ya da eşek arısı sen olursun.** Oyuncu geldikçe eşek arılarına yeni yer açılır; botlar her birine yedi arı düşmesini sağlar. Yuvan baharda kurulur, getirdiğin avla kat kat büyür ve donla biter.
+- **Bal Ligi'nde yarış.** Her görev puan kazandırır. Oynarken yerini ve sırada kimi geçebileceğini görürsün. İlk yüz oyuncu adının yanında rozet taşır. Haftalık sıralama her pazartesi sıfırlanır ve yalnız gerçek oyuncular yer alır. Haftanın birincisi yedi gün taç takar, her haftanın ve her yılın şampiyonları kayda geçer.
 - **İstediğin gibi oynarsın.** Klavye ve fare, dokunmatik ekran ya da oyun kolu. Yazılar elindeki cihazın tuşlarını gösterir, arın bütün cihazlarında seninledir.
 
 <table>
@@ -40,6 +41,11 @@ Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
     <td><img src="client/src/guide/img/frog.webp" alt="Nilüferde kurbağa"></td>
     <td><img src="client/src/guide/img/zone1.webp" alt="Lavanta tarlası"></td>
     <td><img src="client/src/guide/img/spider.webp" alt="Örümcek ağı"></td>
+  </tr>
+  <tr>
+    <td><img src="client/src/guide/img/swarm.webp" alt="Kovan ağacından ayrılan binlerce arılık oğul"></td>
+    <td><img src="client/src/guide/img/winter.webp" alt="Kovanın önünde karın üstünde bir arı"></td>
+    <td><img src="client/src/guide/img/nest-comb.webp" alt="Oyuk kütükteki kâğıt petekte eşek arıları"></td>
   </tr>
   <tr>
     <td colspan="3"><img src="client/src/guide/img/couch-tr.webp" alt="Tek ekranda iki kişi: biri yoncaların üstünde, öteki petekte"></td>

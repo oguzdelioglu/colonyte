@@ -151,9 +151,14 @@ void main() {
     cover = body + wing * (1. - body),
     a = cover + shade * (1. - cover);
   if (a * vS.y < .004) discard;
-  vec3 light = uSunCol.rgb * sh * max(dot(N, uSunDir.xyz), 0.) / 3.1416 + uAmb.rgb * (.55 + .35 * N.y),
+  vec3 sun = uSunCol.rgb * sh / 3.1416,
+    sky = uAmb.rgb * (.55 + .35 * N.y);
+  float facing = dot(N, uSunDir.xyz);
+  // the hair also catches light from the side, and the sun shines through the wings
+  vec3 onBody = sun * max(facing + .4, 0.) / 1.4 + sky,
+    onWing = mix(sun * (.4 + .6 * abs(facing)) + sky, onBody, vS.z),
     // the wings lie over the body at rest
     glass = mix(vec3(.42, .4, .35), vec3(.2, .16, .11), vS.z),
-    c = mix(shell, glass, folded * vS.z * .3) * body + glass * wing * (1. - body);
-  o = vec4(applyFog(c / max(cover, 1e-3) * light, vP) * cover, a) * vS.y;
+    c = mix(shell, glass, folded * vS.z * .3) * onBody * body + glass * onWing * wing * (1. - body);
+  o = vec4(applyFog(c / max(cover, 1e-3), vP) * cover, a) * vS.y;
 }`;

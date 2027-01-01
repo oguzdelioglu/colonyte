@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import { Mode } from '../../shared/actions.ts';
-import { HAS_JOINED, inMode, PAGE_IS_READY, showsToast, VEIL_IS_GONE } from './lib/conditions.ts';
+import { announces, HAS_JOINED, inMode, PAGE_IS_READY, showsToast, VEIL_IS_GONE } from './lib/conditions.ts';
 import { evaluate, holdKey, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, FIT, hoverAboveMeadow, joinFromMenu, PHONE, TestGame } from './lib/test-game.ts';
@@ -28,9 +28,6 @@ const key = (name: string) => `dialog [data-key="${name}"]`;
 const entry = (name: string) => `dialog [data-entry="${name}"]`;
 const openTab = (page: Page, tab: string) => page.click(`dialog .tab[data-k=${tab}]`);
 const isClosed = (page: Page) => waitUntil(page, `!document.querySelector('dialog')&&game.input.enabled`);
-/** One of the large announcements has said this. */
-const announces = (text: RegExp) =>
-  `[...document.querySelectorAll('.fest.f-kin')].some(({textContent})=>${text}.test(textContent))`;
 
 async function openLineage(page: Page) {
   await page.keyboard.press('Escape');

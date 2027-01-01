@@ -181,6 +181,20 @@ test('a hornet in the hive is not at home: whoever leaves in the ball stays in i
   assert.ok(entity.gone, 'the nest is its home');
 });
 
+test('a page that is opened again gets to know the bee that is still in the air', () => {
+  const game = createGame({ bees: 0 });
+  const { player, bee } = playerInMeadow(game);
+  bee.perks = ['swift'];
+  advance(game, 1.2, [player]);
+  const before = player.lastMessage('me');
+  assert.deepEqual(before.perks, ['swift']);
+  player.leave();
+  const back = returnAs(game, player, Kind.bee);
+  assert.equal(back.entity, bee);
+  advance(game, 0.1, [back]);
+  assert.deepEqual(back.lastMessage('me'), before, 'nothing has changed, but the page is a new one');
+});
+
 test('a moment without connection at home changes nothing', () => {
   const game = createGame();
   const player = new Player(game).join({ name: 'Ada' });

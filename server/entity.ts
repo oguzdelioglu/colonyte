@@ -568,8 +568,11 @@ export class Entity {
   }
 
   // ---- messages ----
-  /** Once per second: tells the player about mastery, food site, streak and lineage when something has changed. */
-  sendSummary() {
+  /**
+   * Once per second: tells the player about mastery, food site, streak and lineage when something has changed.
+   * isNewPage: nothing has been told yet, even if the bee was there before the page.
+   */
+  sendSummary(isNewPage = false) {
     if (!this.client) return;
     const { site, owner } = this;
     const hasPerks = this.perks.length + this.picks;
@@ -589,7 +592,7 @@ export class Entity {
       days: this.lifeDays,
     };
     const summary = JSON.stringify(message);
-    if (summary === this.lastSummary) return;
+    if (summary === this.lastSummary && !isNewPage) return;
     this.lastSummary = summary;
     this.client.event(message);
   }

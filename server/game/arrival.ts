@@ -309,7 +309,7 @@ function sendWelcome(game: Game, client: Client, entity: Entity, token: string, 
   tellHaul(game, entity);
   tellSurge(entity);
   tellGold(game, entity);
-  entity.sendSummary();
+  entity.sendSummary(true);
   propose(game, entity);
   const event = game.events.stateFor(entity);
   if (event) client.raw(event);

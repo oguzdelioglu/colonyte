@@ -6,7 +6,7 @@ import type { Page } from 'playwright-core';
 import { BOND_POINTS, BOND_STEPS, twinStyle } from '../../shared/bond.ts';
 import { JOINT_PARTS, JOINT_TASKS, type JointTask } from '../../shared/joint.ts';
 import { RINGS } from '../../shared/rings.ts';
-import { HAS_JOINED, hasTask, PAGE_IS_READY, shows, showsToast, VEIL_IS_GONE } from './lib/conditions.ts';
+import { announces, HAS_JOINED, hasTask, PAGE_IS_READY, shows, showsToast, VEIL_IS_GONE } from './lib/conditions.ts';
 import { evaluate, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, FIT, PHONE, type Screen, TestGame } from './lib/test-game.ts';
@@ -39,9 +39,6 @@ async function flyTo(page: Page, { x, z }: { x: number; z: number }) {
 const bothSee = (condition: string, timeout?: number) =>
   Promise.all([ada, bora].map((page) => waitUntil(page, condition, timeout)));
 const named = (message: string, name: string) => messagePattern(message, { name });
-/** One of the large announcements has said this. */
-const announces = (text: RegExp) =>
-  `[...document.querySelectorAll('.fest')].some(({textContent})=>${text}.test(textContent))`;
 /** How many of the small cells behind a name are full. */
 const PIPS = `document.querySelectorAll('.party .pm .pips .on').length`;
 

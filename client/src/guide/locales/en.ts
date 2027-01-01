@@ -44,6 +44,7 @@ export const en = {
     life: 'Life and jobs',
     cells: 'Comb cells',
     queen: 'Queen, brood and honey',
+    year: 'The year of the colony',
     dance: 'Dances and signals',
     map: 'Map and zones',
     flowers: 'Flowers',
@@ -178,25 +179,85 @@ export const en = {
     capped: 'Capped brood',
     cappedLooks: 'Matte wax cap.',
     cappedUse: 'A new bee emerges after {time}.',
+    royal: 'Queen cell',
+    royalLooks: 'Long and bulky. It hangs out of the comb like a peanut.',
+    royalUse: 'Feed the young queen in it with royal jelly.',
     pollenLooks: 'Colourful and grainy.',
     pollenUse: 'Eat it to make royal jelly.',
     nectarLooks: 'Shiny and liquid.',
     nectarUse: 'Fan over it to ripen honey. Drink it when hungry.',
     honeyLooks: 'Sealed and golden.',
     honeyUse: 'The winter store. Eat it when hungry.',
+    worn: 'Broken',
+    wornLooks: 'Cracked wax with dark holes in it.',
+    wornUse: 'Mend it with wax, because nothing can be stored in it. Cells break with age and in hard frost.',
   },
   queen: {
     alt: 'The queen laying an egg',
     caption: 'The queen walks the middle comb and lays into clean cells.',
-    hunger: 'The hungrier the queen, the more nurses are needed. Feed her with royal jelly.',
-    death: 'If the queen dies, the colony raises a new one. It takes 8 minutes, with no eggs until then.',
+    hunger:
+      'The better the queen is fed, the more eggs she lays. One who never goes hungry lays almost twice as many as a hungry one. Feed her with royal jelly.',
+    death: 'If the queen dies, no eggs are laid until the colony has raised a new one. You can help with that.',
     warmth: 'Brood needs 34–35 °C. Spread water on the comb in summer, shiver in winter.',
     raised: 'A player born from a larva you fed starts stronger and learns your name.',
-    swarm: 'A crowded colony swarms in spring: part of it leaves and a new generation begins.',
-    winter:
-      'Without enough honey the colony shrinks in winter. A bigger colony needs bigger stores, and the goal grows with it. {colony} tells you if there is enough.',
     panel:
-      '{colony} shows how the colony is doing: population, honey, pollen, brood, temperature and entrance seal, beside the Honey League.',
+      '{colony} shows how the colony is doing: population, honey, pollen, brood, temperature, entrance seal and how well the queen is cared for, beside the Honey League.',
+  },
+  year: {
+    intro:
+      'A colony lives by the year. In spring it grows, and it divides when the hive gets too small. In summer and autumn it fills its stores, and in winter it keeps warm until the flowers are back. One year takes {n} hours.',
+    season: 'Season',
+    hive: 'In the hive',
+    outside: 'Outside',
+    winterHive: 'The bees draw together and live on honey. In the first weeks the queen lays no eggs at all.',
+    winterOutside: 'No flowers until the first crocuses open. The nest of the hornets is empty.',
+    springHive:
+      'The queen lays the most eggs of the year. From the middle of the season on, a crowded hive wants to divide.',
+    springOutside: 'One kind of flower after the other opens. A young hornet queen founds her nest.',
+    summerHive: 'There are more bees than at any other time, and more work.',
+    summerOutside: 'Nearly everything is in bloom. The nest of the hornets grows with its prey.',
+    autumnHive: 'The queen lays fewer and fewer eggs. What is stored now has to last through the winter.',
+    autumnOutside: 'The sunflowers wither, and ivy is the last to bloom. The frost ends the nest of the hornets.',
+    swarmTitle: 'The swarm',
+    swarm:
+      'When there are more bees than the hive has room for, the colony wants to divide. This happens between the middle of spring and the middle of summer. Young queens grow up in the comb, and {colony} shows when the swarm is ready.',
+    leaving:
+      'On a sunny morning the old queen leaves with almost half of the bees. They pour out of the entrance, hang on the trunk like a beard, and then set off for a hollow tree behind the hive.',
+    beardAlt: 'Hundreds of bees hanging on the bark of the tree beside the entrance',
+    beardCaption: 'The bees gather around their queen. Soon they set off, so stay near.',
+    swarmAlt: 'A cloud of bees around a queen in flight, with the hive tree behind them',
+    swarmCaption:
+      'The queen flies in the middle of her bees. Your compass shows where she is, and she knows the way to the tree.',
+    escort:
+      'The queen only flies on while somebody is within one metre of her. Alone she waits in the air, and when the time is up she turns back and tries again later.',
+    raiders:
+      'Hornets attack her three times on the way. As long as one of them is near, the swarm flies at half its speed. Sting them away from her.',
+    lost: 'If she dies, her bees come home without her, and no other swarm leaves this year.',
+    won: 'When the swarm has moved in, there is room in the hive again. A young queen takes over, and everybody who flew with the swarm gets 30 skill.',
+    ofHornets: 'Players on the side of the hornets hear of the swarm as well. They win when they bring the queen down.',
+    queenTitle: 'A new queen',
+    queenAlt: 'A queen cell hanging out of the comb, with bees beside it',
+    queenCaption: 'A young queen grows up in a large cell of her own. It gets longer the further she is.',
+    queen:
+      'When the old queen has left or died, no eggs are laid until a young one hatches. Up to four of them grow up at the same time on the middle comb. Without help it takes eight minutes. Every portion of royal jelly makes it almost a minute shorter, and the one that was fed last becomes the queen.',
+    winterTitle: 'Getting through the winter',
+    winterAlt: 'Snow in the entrance of the hive',
+    winterCaption: 'Snow drifts into the entrance. Somebody has to push it out.',
+    winter:
+      'The stores have to be full when the winter begins, and a larger colony needs more honey: {colony} tells you whether there is enough. In the cold the bees draw together into a cluster and shiver. Every cluster loses heat, a small one the most, and bees with empty stores cannot heat at all. This is what the winter brings, and what you can do:',
+    snow: 'Snow',
+    snowNote: 'It fills the entrance, and the hive gets cold and damp. Land in it and push it out.',
+    numb: 'Numb bees',
+    numbNote: 'Some bees stray from the cluster and can no longer move. Walk up to one and warm it.',
+    sealed: 'Sealed honey',
+    sealedNote: 'Open full honey cells for the others. Each one warms the cluster for a while.',
+    mild: 'Mild hours',
+    mildNote:
+      'On a mild day the bees go out for a cleansing flight. Whoever is dry and well fed can fly in winter too.',
+    frostNote:
+      'It suddenly gets 9 °C colder. Shiver on the comb: side by side, every second counts one and a half times. If too few keep the cluster warm, bees and brood freeze, and cells break.',
+    mouseNote:
+      'It comes in for honey and pollen and breaks cells. It does not fit through a narrow entrance, so bring resin in autumn.',
   },
   dance: {
     intro: 'You communicate as bees do, by dance and scent. For words there is the chat.',
@@ -242,7 +303,8 @@ export const en = {
     night: 'Nights are cold and bring no flower tasks. Work in the hive or hunt moths.',
     rain: 'Rain weighs wings down. Head home when the sky darkens.',
     winter:
-      'Winter has no flowers. The colony clusters and takes turns shivering. You can still fly out while you are dry and well fed.',
+      'In winter there are no flowers until the first crocuses open. You can still fly while you are dry and well fed.',
+    colony: 'What the seasons mean for the hive is told under “The year of the colony”.',
   },
   tasks: {
     farZone: 'far zone',
@@ -348,8 +410,14 @@ export const en = {
     queen: 'Approach the queen on the middle comb. No other cell work gets in the way while she is near.',
     give: 'With nectar in your crop, go to a hungry bee. Each press gives one sip.',
     warm: 'Appears in winter and cold spells. Shiver in the middle of the comb.',
+    royal: 'Comes only while young queens grow up. Their large cells hang on the middle comb.',
+    thaw: 'They sit still, away from the others. Who is warm again goes back to the cluster.',
     build: 'Work at the edge where finished cells end.',
+    repair: 'You need wax. Broken cells are dark and cracked.',
     honey: 'Fan over a nectar cell that is more than half full.',
+    uncap: 'Comes only in winter. Look for full, golden cells.',
+    snow: 'Comes after snowfall. Every press pushes out one load.',
+    airing: 'Comes on mild winter days. Fly to the beam of light and straight home again.',
     guard: 'Land at the entrance and hold your post.',
     resin: 'Take resin at the forest edge and spread it at the entrance.',
     ant: 'Two stings stop an ant.',
@@ -375,14 +443,27 @@ export const en = {
     all: 'Adds up all your lives, as a bee and as a hornet. Death takes no points away.',
     families:
       'What all members of a family have earned this week. A family needs {members} members and {points} points. You can report a bad name there: after a few reports it is hidden until somebody has looked at it.',
+    champions:
+      'The best player of last week, the first three of the last {weeks} weeks and of the last {years} years of the colony, and the trophies that you have won yourself.',
     enter: 'You enter the ranking with {n} points. On the start page, tap a player to see title, job and deeds.',
     panel:
-      'In the game, {colony} opens the ranking: your place, whom you can pass next, and which task is enough for it. The first hundred of the week carry a badge beside their names: three crowns, then purple, gold, silver and bronze.',
+      'In the game, {colony} opens the ranking: your place, whom you can pass next, and which task is enough for it. The keys 1 to 4 change the page. The first hundred of the week carry a badge beside their names: three crowns, then purple, gold, silver and bronze.',
     tiers: 'The best hundred stand in six tiers. The badge beside your name has the colour of yours:',
     tier: 'Tier',
     places: 'Places',
     titles: 'Your title follows your points of all time:',
     title: 'Title',
+    resultsTitle: 'When the week is over',
+    results:
+      'The places of a week are written down on Monday. You are told how you did, at once or at your next visit, and the best ten get points for their lineage. The best player of all wears a golden crown for seven days, and everyone can see it. During that time the crown takes the place of a flower.',
+    crownAlt: 'A honey bee with a small golden crown beside a daisy',
+    crownCaption: 'The crown of the week. Only one player at a time wears it.',
+    championsAlt: 'The page with the champions: the best of last week, earlier weeks, and the years of the colony',
+    championsCaption: 'The page “Champions” keeps the winners. On the right you see how this year is going for you.',
+    year: 'A second race runs in every year of the colony. It ends when winter begins, every {n} hours, and then everybody hears how the colony has done: its bees, its honey, its swarms, the events that were won, and the nest of the hornets. To have a place in it you need {points} points.',
+    prizes: 'This is what the best ones get for their lineage:',
+    prizeOfWeek: 'Week',
+    prizeOfYear: 'Year of the colony',
   },
   surge: {
     title: 'Royal jelly',
@@ -390,7 +471,7 @@ export const en = {
   },
   events: {
     intro:
-      'Every few minutes the whole colony gets a shared goal that scales with the number of players. If you helped and it succeeds, you earn +30 energy, +25 health and +14 skill. Your help counts even if your bee dies before the end.',
+      'Every few minutes the whole colony gets a shared goal that scales with the number of players. If you helped and it succeeds, you earn +30 energy, +25 health and +14 skill, and for the swarm even +30. Your help counts even if your bee dies before the end.',
     event: 'Event',
     what: 'What happens',
     time: 'Time',
@@ -409,6 +490,9 @@ export const en = {
     moth: 'It chews the comb and does not attack. It flees when you come close.',
     mothWhere: 'The hive, mostly at night',
     robberWhere: 'Hive entrance, most often in late summer',
+    mouse:
+      'It eats honey and breaks the comb. It is too large to be killed, but enough stings drive it away. Sting it from behind. When it rears up it is about to bite everybody near the spot it looks at, so fly off.',
+    mouseWhere: 'The hive, from late autumn to early spring',
     grub: 'Prey for hornets. Bees leave it alone.',
     spray: 'Pesticide cloud',
     sprayNote:
@@ -467,6 +551,19 @@ export const en = {
     spider: 'Webs hold you too. You can attack the web spider, but it strikes back: dodge with {dash}.',
     resin: 'Bees seal the entrance with resin. The more there is, the slower you squeeze through.',
     energy: 'Far from the nest, tree sap and flowers also give energy.',
+    tasksTitle: 'The tasks of a hornet',
+    tasks:
+      'They earn skill and points like those of a bee, and more when they are dangerous. After every catch the next task is to feed the nest.',
+    nestTitle: 'The year of the nest',
+    combAlt: 'The round paper comb of the hornets with white larvae in its cells',
+    combCaption: 'The comb inside the log. With every storey it gets wider, and more larvae look out of the cells.',
+    nest: 'A young queen founds the nest in spring, and about ten minutes later the first workers hatch. Every prey that is fed makes it grow, and yours counts {n} times as much as that of a bot. A storey that is finished stays. At the end of autumn the frost ends the nest, and it stands empty until spring.',
+    storey: 'Storey',
+    prey: 'Prey it takes',
+    juice: 'Most secretion',
+    nestGain:
+      'With every storey more workers hatch and the larvae give more secretion. Everybody who has brought prey for it gets {xp} skill when it is finished. A fallen worker is replaced after {slow} in the smallest nest and after {fast} in the largest.',
+    winter: 'In winter the nest gives you nothing. Use a mild hour to steal honey from the hive.',
   },
   chat: {
     intro:
@@ -487,6 +584,14 @@ export const en = {
   news: {
     intro: 'The latest changes to the game, the newest first.',
     january: 'January 2027',
+    champions:
+      'Every week and every year of the colony ends with a summary and prizes. The best player of the week wears a crown for seven days.',
+    swarm:
+      'The swarm: in a crowded spring the old queen moves out with half of the bees, and you escort her to a hollow tree.',
+    queens: 'Young queens grow up in cells of their own, and it is you who raises them.',
+    winter: 'A real winter, with snow in the entrance, numb bees, nights of frost and a mouse.',
+    nest: 'The nest of the hornets begins small in spring and grows with every prey. The tasks of hornets earn points now.',
+    worn: 'Cells of the comb break with age and in frost, and builders mend them.',
     family:
       'Families: up to twelve players who stay together for good, with a name, a seal, a level and a place in the league.',
     corner: 'Every family has a corner in the comb. Whoever is not playing sleeps there beside the others.',

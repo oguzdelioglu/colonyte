@@ -9,6 +9,8 @@ import { WebSocket } from 'ws';
 import { Mode } from '../shared/actions.ts';
 import { cornerCell } from '../shared/family.ts';
 import { GHOST_RATE, PathRecorder } from '../shared/ghost.ts';
+import { weekOf } from '../shared/ranking.ts';
+import type { Champion, Outcome, Past, YearFigures } from '../shared/results.ts';
 import { RINGS, ringAt } from '../shared/rings.ts';
 import { STORM_SECONDS } from '../shared/storm.ts';
 import { SURGE } from '../shared/surge.ts';
@@ -235,6 +237,46 @@ const FAMILY_BOARD = {
     ...(name === FAMILY.name ? { me: 1 } : {}),
   })),
 };
+/** The best three of a week or a year: name, side and points. */
+const best = (...players: [name: string, kind: number, points: number][]): Champion[] =>
+  players.map(([name, kind, points], index) => ({
+    ...{ place: index + 1, name, kind, points },
+    ...(name === 'Elif' && { me: 1 as const }),
+  }));
+const WEEKS = [
+  best(['Elif', 0, 41_250], ['Vespa', 1, 38_700], ['Honeysuckle', 0, 22_100]),
+  best(['Mira', 0, 36_400], ['Elif', 0, 30_150], ['Morning Dewdrop', 1, 12_890]),
+  best(['Bombus', 0, 28_300]),
+  best(['Kiraz', 0, 19_020], ['Orientalis', 1, 18_950]),
+];
+const YEAR_FIGURES: YearFigures = {
+  ...{ pop: 2210, honey: 74_800, swarms: 1, queens: 1, won: 7, lost: 2, foes: 14 },
+  ...{ storeys: 4, prey: 61 },
+};
+const YEARS = [
+  best(['Mira', 0, 6120], ['Elif', 0, 5480], ['Vespa', 1, 2960]),
+  [],
+  best(['Honeysuckle', 0, 3870], ['Bombus', 0, 2210]),
+];
+/** The league as it is after some weeks and years. */
+const PAST: Past = {
+  now: {
+    ...{ no: 9, left: 6900, me: { place: 4, points: 1830 } },
+    top: best(['Mira', 0, 5120], ['Kiraz', 0, 3890], ['Vespa', 1, 2410]),
+  },
+  weeks: WEEKS.map((top, ago) => ({
+    no: weekOf(Date.now() / 1000) - 1 - ago,
+    top,
+    family: ago % 2 ? { name: 'Clover Hill', emblem: 11, color: 0, points: 50_000 } : null,
+  })),
+  years: YEARS.map((top, ago) => ({ no: 8 - ago, at: hoursAgo(2 + ago * 4), top, figures: YEAR_FIGURES })),
+  trophies: { week: [2, 1, 0], year: [1, 0, 3] },
+};
+const WEEK_IS_OVER: Outcome = { no: 1, place: 1, points: 41_250, players: 63, prize: 2000, top: WEEKS[0]! };
+const YEAR_IS_OVER = {
+  ...{ no: 8, place: 2, points: 5480, players: 14, prize: 120, top: YEARS[0]!, figures: YEAR_FIGURES },
+  record: 1,
+};
 const GOALS = [
   { k: 'flowers', n: 30, c: 21 },
   { k: 'rescue', n: 2, c: 2 },
@@ -323,13 +365,15 @@ function actionsOf(page: Page, view: Page | Frame, { hasMouse = false, pad: hasP
     ];
     await emit('mates', { l: places });
   };
-  /** The server of the stage has no families, so they are added to its ranking. */
-  const rankFamilies = () =>
+  /** The server of the stage has no families and no past, so they are added to its ranking. */
+  const addToRanking = (more: object) =>
     evaluate(
-      `(()=>{const{net}=session,emit=net.emit.bind(net),families=${JSON.stringify(FAMILY_BOARD)};` +
-        `net.emit=(name,message)=>emit(name,name==='ranking'?{...message,families}:message);` +
+      `(()=>{const{net}=session,emit=net.emit.bind(net),more=${JSON.stringify(more)};` +
+        `net.emit=(name,message)=>emit(name,name==='ranking'?{...message,...more}:message);` +
         `net.emit('ranking',session.ranking)})()`,
     );
+  const rankFamilies = () => addToRanking({ families: FAMILY_BOARD });
+  const rankChampions = () => addToRanking({ past: PAST, champion: WEEKS[0]![0] });
   const press = async (selector: string) => {
     const target = view.locator(selector).first();
     // a real click or touch would change the device
@@ -352,7 +396,17 @@ function actionsOf(page: Page, view: Page | Frame, { hasMouse = false, pad: hasP
   /** On phones the cards wait behind a button. */
   const openCards = () => evaluate(`document.querySelector('.choice.folded .ch')?.click()`);
   const actions = { evaluate, until, dev, fly, press, pause, leave, closeWindow, choose, openCards, emit };
-  return { page, pad, hasMouse, hasPad: !!hasPad, showParty, rankFamilies, ...actions };
+  /** One of the boards of the league, on the start page or in its window. */
+  const openBoard = async (board: string) => {
+    const isBeside = await evaluate(`!!document.querySelector('.m-league')?.offsetWidth`);
+    if (!isBeside) await press('.m-chip');
+    await page.waitForTimeout(300);
+    const league = isBeside ? '.m-league' : 'dialog';
+    await press(`${league} [data-key=${board}]`);
+    return league;
+  };
+  const ranking = { rankFamilies, rankChampions, openBoard };
+  return { page, pad, hasMouse, hasPad: !!hasPad, showParty, ...ranking, ...actions };
 }
 
 /** A touch screen has the most stops. */
@@ -378,16 +432,21 @@ const SCREENS: Record<string, Screen> = {
   },
   families: {
     part: 'menu',
-    open: async ({ page, evaluate, press, rankFamilies }) => {
+    open: async ({ evaluate, press, rankFamilies, openBoard }) => {
       await rankFamilies();
       await evaluate(`session.token||='x'`);
-      const isBeside = await evaluate(`!!document.querySelector('.m-league')?.offsetWidth`);
-      if (!isBeside) await press('.m-chip');
-      await page.waitForTimeout(300);
-      await press(`${isBeside ? '.m-league' : 'dialog'} [data-key=families]`);
-      await press(`${isBeside ? '.m-league' : 'dialog'} [data-key=place1]`);
+      await press(`${await openBoard('families')} [data-key=place1]`);
     },
     wait: 700,
+    close: ({ closeWindow }) => closeWindow(),
+  },
+  champions: {
+    part: 'menu',
+    open: async ({ rankChampions, openBoard }) => {
+      await rankChampions();
+      await openBoard('champions');
+    },
+    wait: 900,
     close: ({ closeWindow }) => closeWindow(),
   },
   settings: {
@@ -499,7 +558,35 @@ const SCREENS: Record<string, Screen> = {
       await emit('family', { now: null });
     },
   },
+  winners: {
+    part: 'game',
+    open: async ({ evaluate, rankChampions }) => {
+      await rankChampions();
+      await evaluate('hud.toggleBoard();hud.chooseBoard(3)');
+    },
+    wait: 900,
+    close: ({ evaluate }) => evaluate('hud.chooseBoard(0);hud.toggleBoard()'),
+  },
   fly: { part: 'game', open: ({ fly }) => fly(300, 100, 30, { duty: 'nectar' }), wait: 6500 },
+  // A week and a year are over. It is told when nothing else is announced.
+  weekend: {
+    part: 'game',
+    open: async ({ emit, until, fly }) => {
+      await fly(300, 100);
+      await emit('results', { week: WEEK_IS_OVER });
+      await until(`document.querySelector('.fest.f-won')`, 20_000);
+    },
+    wait: 1100,
+  },
+  newyear: {
+    part: 'game',
+    open: async ({ emit, until, evaluate }) => {
+      await evaluate('hud.fest.clear()');
+      await emit('results', { year: YEAR_IS_OVER });
+      await until(`document.querySelector('.fest.f-won')`, 20_000);
+    },
+    wait: 1100,
+  },
   announce: { part: 'game', open: ({ dev }) => dev({ duty: 'field' }), wait: 1300 },
   offer: { part: 'game', open: ({ dev }) => dev({ offer: 1 }), wait: 3500 },
   offers: { part: 'game', open: ({ openCards }) => openCards(), wait: 500, close: ({ choose }) => choose() },

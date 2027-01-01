@@ -11,7 +11,7 @@ import type { Page } from 'playwright-core';
 import { Mode } from '../../shared/actions.ts';
 import { cornerCell, FAMILY_OFFER, pointsForFamilyLevel } from '../../shared/family.ts';
 import type { Goal } from '../../shared/goals.ts';
-import { HAS_JOINED, inMode, PAGE_IS_READY, shows, showsToast, VEIL_IS_GONE } from './lib/conditions.ts';
+import { announces, HAS_JOINED, inMode, PAGE_IS_READY, shows, showsToast, VEIL_IS_GONE } from './lib/conditions.ts';
 import { evaluate, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, FIT, joinFromMenu, PHONE, type Screen, TestGame } from './lib/test-game.ts';
@@ -64,9 +64,6 @@ async function flyTo(page: Page, { x, z }: { x: number; z: number }) {
 const named = (message: string, name: string) => messagePattern(message, { name });
 const isIn = (title: string, members: number) =>
   `game.family.now?.name===${JSON.stringify(title)}&&game.family.now.members.length===${members}`;
-/** One of the large announcements has said this. */
-const announces = (text: RegExp) =>
-  `[...document.querySelectorAll('.fest')].some(({textContent})=>${text}.test(textContent))`;
 const isClosed = (page: Page) => waitUntil(page, `!document.querySelector('dialog')&&game.input.enabled`);
 const key = (name: string) => `dialog [data-key="${name}"]`;
 const openTab = (page: Page, tab: string) => page.click(`dialog .tab[data-k=${tab}]`);

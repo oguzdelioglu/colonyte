@@ -36,6 +36,7 @@ export function creatureCards({ g, t, zone, seconds }: Text): string {
   };
   const moth = WILD[Kind.moth]!;
   const grub = WILD[Kind.grub]!;
+  const mouse = WILD[Kind.mouse]!;
   return [
     card('hornet', t('creatures.hornet'), t('creatures.hornetNote'), [
       where(g('creatures.hornetWhere')),
@@ -64,6 +65,12 @@ export function creatureCards({ g, t, zone, seconds }: Text): string {
     ]),
     card('bird', t('creatures.bird'), t('creatures.birdNote'), [where(g('creatures.birdWhere')), damage(BIRD_DAMAGE)]),
     hunter(Kind.ant, 'creatures.ant', 'creatures.antNote'),
+    card(mouse.key, t('creatures.mouse'), g('creatures.mouse'), [
+      where(g('creatures.mouseWhere')),
+      damage(String(mouse.dmg)),
+      [g('labels.warning'), seconds(mouse.aim, 2)],
+      health(String(mouse.hp)),
+    ]),
     card('moth', t('creatures.moth'), g('creatures.moth'), [
       where(g('creatures.mothWhere')),
       health(String(moth.hp)),

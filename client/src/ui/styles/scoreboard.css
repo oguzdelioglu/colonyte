@@ -151,6 +151,8 @@
 }
 .own-who span {
   font-size: 13.5px;
+  line-height: 1.25;
+  white-space: normal;
   color: rgb(255 244 217 / 0.84);
 }
 .own-pts {
@@ -389,6 +391,18 @@
     margin: 0 calc(var(--sr) * -1) 0 calc(var(--sl) * -1);
     padding: calc(var(--st) + 2px) var(--sr) 8px var(--sl);
     background: #1d150a;
+  }
+}
+/* The narrow half of a screen: every name of a figure fits. */
+@media (max-width: 720px) {
+  .facts ul {
+    gap: 6px;
+  }
+  .facts li {
+    padding-inline: 7px 5px;
+  }
+  .facts li span {
+    letter-spacing: -0.01em;
   }
 }
 /* Low windows on computers */

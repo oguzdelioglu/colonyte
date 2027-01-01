@@ -39,7 +39,7 @@ function taskTable({ g, t, game, rich }: Text): string {
     const { title, text } = game.tasks.duties[task];
     const [advice, values] = ADVICE[task];
     const sides = HORNET_JOINT_TASKS.includes(task) ? [t('chat.bees'), t('chat.hornets')] : [t('chat.bees')];
-    return [`<b>${rich(title)}</b>`, `${rich(text)} <span class="how">${g(advice, values)}</span>`, sides.join(', ')];
+    return [rich(title), `${rich(text)} <span class="how">${g(advice, values)}</span>`, sides.join(', ')];
   });
   return table([g('labels.task'), g('labels.whatToDo'), g('together.who')], rows, 'duties');
 }

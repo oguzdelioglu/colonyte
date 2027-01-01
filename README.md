@@ -17,7 +17,8 @@ There is nothing to install and no account. Type a name and you are in the hive.
 
 - **Live a whole life.** One bee day takes 4 minutes, a life takes 168 minutes of play. You start as a cleaner and grow into nurse, builder, guard and forager. Your bee sleeps in its cell while you are away.
 - **Raise a lineage.** Bees die, your lineage stays. Everything you earn raises its level for good, and three goals a week add to it. Each level gives a point for the tree of inheritance, and every new life can share them out differently. The lives you have lived stay in an album, and a notebook keeps the first time of everything.
-- **Work for one colony.** Nectar, pollen, brood, comb and temperature are shared by everyone. Winter comes every four hours and the stored honey decides how the colony gets through it.
+- **Work for one colony.** Nectar, pollen, brood, comb and temperature are shared by everyone. The queen lays as well as you feed her, and the one who follows her is raised by you, with royal jelly.
+- **Live through its year.** A year takes four hours. When the hive is full, the old queen leaves with a swarm, and you guard her on the way to a hollow tree. Winter brings snow, nights of frost and a hungry mouse, and the stored honey decides how the colony gets through it.
 - **Talk like bees, or type.** Dance on the comb and the bees behind you learn the direction and distance of your flowers. The chat has a channel for everyone, one for each side, one for your party, one for your family, and the news of the meadow.
 - **Form a party.** Up to six players of one side see each other everywhere, on the screen, on the compass and on the map. Invite players nearby or send a friend the link.
 - **Do things together.** Two players side by side get tasks for two: one dances and the other finds the flowers, one lures the lizard and the other strikes. The bond between them grows over months and outlives every bee.
@@ -26,8 +27,8 @@ There is nothing to install and no account. Type a name and you are in the hive.
 - **Keep your friends.** Add the players you like and see when they are in the game. You choose who may invite you, and you can block a player.
 - **Hunt and be hunted.** Mantises wait in the lavender, frogs on the pond, lizards on the poppy slope. Dodge at the right moment and strike back.
 - **Beat the hornet together.** One bee cannot. Eight bees that cling to it and shiver can: the ball passes 44 °C and the hornet dies.
-- **Or be the hornet.** Every few players open one more place for a hornet, and bots keep seven bees for each of them.
-- **Race in the Honey League.** Every task earns points. While you play, the league shows your place and whom you can pass next. The first hundred carry a badge beside their name. The weekly ranking starts from zero each Monday, and only real players are in it.
+- **Or be the hornet.** Every few players open one more place for a hornet, and bots keep seven bees for each of them. Your nest is founded in spring, grows storey by storey with the prey you bring, and ends with the frost.
+- **Race in the Honey League.** Every task earns points. While you play, the league shows your place and whom you can pass next. The first hundred carry a badge beside their name. The weekly ranking starts from zero each Monday, and only real players are in it. The best of the week wears a crown for seven days, and the champions of every week and every year are remembered.
 - **Play the way you like.** Keyboard and mouse, touch screen or gamepad. Every text shows the keys of the device in your hands, and your bee is on all your devices.
 
 <table>
@@ -40,6 +41,11 @@ There is nothing to install and no account. Type a name and you are in the hive.
     <td><img src="client/src/guide/img/frog.webp" alt="Frog on a lily pad"></td>
     <td><img src="client/src/guide/img/zone1.webp" alt="Lavender field"></td>
     <td><img src="client/src/guide/img/spider.webp" alt="Orb web"></td>
+  </tr>
+  <tr>
+    <td><img src="client/src/guide/img/swarm.webp" alt="A swarm of thousands of bees leaves the hive tree"></td>
+    <td><img src="client/src/guide/img/winter.webp" alt="A bee on the snow in front of the hive"></td>
+    <td><img src="client/src/guide/img/nest-comb.webp" alt="Hornets on the paper comb in their hollow log"></td>
   </tr>
   <tr>
     <td colspan="3"><img src="client/src/guide/img/couch-en.webp" alt="Two players at one screen: one above the clover, the other one on the comb"></td>

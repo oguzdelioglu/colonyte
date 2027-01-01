@@ -8,7 +8,7 @@ uniform vec3 uNestAx;
 uniform vec4 uBlob[8]; // insects standing on the paper comb
 
 // Inside the hornet log: daylight enters only through the mouth and fades with the depth; a warm reflection from
-// the walls remains.
+// the walls remains, as bright as it is for eyes that are used to the dark.
 vec4 nestLight(vec3 W, vec3 n) {
   vec3 q = W - uNest.xyz,
     M = uNestAx * uNest.w - q;
@@ -19,7 +19,7 @@ vec4 nestLight(vec3 W, vec3 n) {
     wr = max(dot(n, m) * .75 + .25, 0.);
   vec3 in1 = envAt(n, 1., 1.);
   in1 = mix(vec3(dot(in1, vec3(.3, .6, .1))), in1, .62) * vec3(1.04, 1., .94);
-  return vec4(envAt(uNestAx, 1., 0.) * ff * wr * 3.4 + in1 * (.42 + .58 * exp(-dep * .018)), ff);
+  return vec4(envAt(uNestAx, 1., 0.) * ff * wr * 4.4 + in1 * (1.3 + .9 * exp(-dep * .018)), ff);
 }
 
 // Hive tunnel: daylight near the mouth, the amber light of the hive further in. w: visible share of the reflected

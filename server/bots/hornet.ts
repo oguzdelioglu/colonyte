@@ -25,8 +25,12 @@ const TURN_SECONDS = [3.5, 6] as const;
 /** Values of `target` while hunting. */
 const AT_HIVE = 0;
 const AT_LAIR = 1;
-/** Position of the resting place inside the nest, along its axis from the middle (cm). */
+/** Middle of the comb on which they rest, along the axis of the nest (cm), and how far from it each has its own place. */
 const RESTING_PLACE = -14;
+const RESTING_CIRCLE = 6;
+/** They fly so high above the comb, and come down when they are this near to their place (cm). */
+const OVER_COMB = 11.5;
+const AT_PLACE = 3;
 
 /** Point on the axis of the nest: `along` cm from the middle towards the entrance, `lift` cm higher. */
 const onNestAxis = (nestY: number, along: number, lift = 0): [number, number, number] => [
@@ -125,10 +129,20 @@ function restInNest(brain: Brain, isInNest: boolean) {
   } else if (hornet.act === Act.none && rng.chance(0.02)) hornet.setAct(Act.groom);
 }
 
+/** Every hornet has its own place on the comb. */
 function landInNest(brain: Brain) {
-  const { input } = brain.entity;
-  const distance = flyAlongNest(brain, RESTING_PLACE, 11.5, 0.8);
-  if (distance >= 5) return;
+  const { input, id } = brain.entity;
+  const [x, y, z] = onNestAxis(brain.game.world.nestY, RESTING_PLACE, OVER_COMB);
+  const angle = (id * 2.4) % 6.28;
+  const distance = brain.fly(
+    x + Math.cos(angle) * RESTING_CIRCLE,
+    y,
+    z + Math.sin(angle) * RESTING_CIRCLE,
+    0.8,
+    false,
+    6,
+  );
+  if (distance >= AT_PLACE) return;
   input.wy = -1;
   input.wx = 0;
   input.wz = 0;

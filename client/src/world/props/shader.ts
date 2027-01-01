@@ -95,6 +95,12 @@ vec3 bumped(vec3 N, vec3 p, float h, float k) {
 ${INTERIOR_LIGHT}
 ${PAPER_BROOD}
 
+// Relief of deep snow (cm): soft, without an edge anywhere.
+float snowHeaps(vec2 p) {
+  vec2 q = p + 1.7 * sin(p.yx * .35 + vec2(0., 2.));
+  return .7 * sin(q.x * .62) * sin(q.y * .74 + 1.) + .28 * sin(q.x * 1.31 + 2.) * sin(q.y * 1.17);
+}
+
 // Wax and propolis on the wall of the hive chamber.
 void chamber(vec3 W, vec3 n) {
   vec4 a = tri(W * .035, n),
@@ -372,7 +378,8 @@ void main() {
     R = mix(R, .95, moss);
   }
   // snow, but not inside
-  float snow = uSea.z * smoothstep(.42, .70, N0.y + mz.r * .35 - .1)
+  float buried = 0.,
+    snow = uSea.z * smoothstep(.42, .70, N0.y + mz.r * .35 - .1)
     * (1. - step(.5, float(vM == ${Material.hive} || vM == ${Material.rot} || vM == ${Material.paper})));
   if (vM == ${Material.gate}) {
     // the traffic of the bees keeps the mouth free, until more snow drifts in than they can carry out
@@ -380,9 +387,15 @@ void main() {
     float r = length(g.xy),
       cover = smoothstep(.26, .60, uDrift * 1.15 + N0.y * .45 + (mz.r - .5) * .9 - .55) * smoothstep(-25., -12., g.z);
     snow = max(snow * smoothstep(5.6, 8., r), cover * smoothstep(12., 8.5, r));
-  } else if (vM == ${Material.fungus}) snow = max(snow, smoothstep(.3, .8, uDrift + mz.r - .4) * step(.3, N0.y));
+  } else if (vM == ${Material.fungus}) {
+    float flatness = smoothstep(.1, .5, N0.y);
+    snow = max(snow, smoothstep(.3, .7, uDrift * 1.3 + mz.r - .5) * flatness);
+    buried = smoothstep(.1, .5, max(uDrift, uSea.z)) * flatness;
+  }
   A = mix(A, vec3(.72, .77, .84), snow);
+  // the bark shows through a thin layer, but the flat shelf in front of the entrance disappears below soft heaps
   H *= 1. - snow * .8;
+  if (buried > 0.) H = mix(H, snowHeaps(W.xz) + nz(W.xz * .6).r * .08, buried);
   N = bumped(N, vP, H, K * mix(.10, .5, fine));
   // light
   bool nest = vM == ${Material.rot} || vM == ${Material.paper},

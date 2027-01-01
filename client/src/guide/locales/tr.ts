@@ -45,6 +45,7 @@ export const tr: GuideMessages = {
     life: 'Ömür ve meslekler',
     cells: 'Petek gözleri',
     queen: 'Kraliçe, kuluçka ve bal',
+    year: 'Koloninin yılı',
     dance: 'Dans ve işaretler',
     map: 'Harita ve bölgeler',
     flowers: 'Çiçekler',
@@ -179,25 +180,82 @@ export const tr: GuideMessages = {
     capped: 'Kapalı kuluçka',
     cappedLooks: 'Mat mum kapak.',
     cappedUse: '{time} sonra yeni bir arı çıkar.',
+    royal: 'Kraliçe gözü',
+    royalLooks: 'Uzun ve iri. Petekten yer fıstığı gibi sarkar.',
+    royalUse: 'İçindeki kraliçe adayını arı sütüyle besle.',
     pollenLooks: 'Renkli, taneli.',
     pollenUse: 'Ye: arı sütü üretirsin.',
     nectarLooks: 'Parlak ve sıvı.',
     nectarUse: 'Üstünde kanat çırp, bala dönsün. Açsan iç.',
     honeyLooks: 'Sırlı, altın rengi.',
     honeyUse: 'Koloninin kışlığı. Açsan ye.',
+    worn: 'Kırık',
+    wornLooks: 'Mumu çatlak, içinde koyu delikler var.',
+    wornUse: 'Mumla onar, bu hâliyle içine bir şey konmaz. Gözler eskidikçe ve ayazda kırılır.',
   },
   queen: {
     alt: 'Kraliçe bir göze yumurtluyor',
     caption: 'Kraliçe orta petekte gezer ve temiz gözlere yumurtlar.',
-    hunger: 'Kraliçe acıktıkça bakıcılara iş çıkar. Arı sütünle besle.',
-    death: 'Kraliçe ölürse koloni yenisini yetiştirir. Bu 8 dakika sürer ve o arada yumurta olmaz.',
+    hunger:
+      'Kraliçe ne kadar iyi beslenirse o kadar çok yumurtlar. Hiç acıkmayan bir kraliçe, aç bir kraliçenin neredeyse iki katı yumurta bırakır. Onu arı sütüyle besle.',
+    death: 'Kraliçe ölürse koloni yenisini yetiştirene kadar yumurta olmaz. Buna sen de yardım edebilirsin.',
     warmth: 'Kuluçka 34–35 °C ister. Yazın peteğe su yay, kışın titreyerek ısıt.',
     raised: 'Beslediğin larvadan doğan oyuncu daha güçlü başlar ve seni tanır.',
-    swarm: 'Koloni ilkbaharda çok kalabalıklaşırsa oğul verir: bir kısmı ayrılır, yeni bir kuşak başlar.',
-    winter:
-      'Kış başında yeterli bal yoksa koloni küçülür. Kalabalık koloniye daha çok bal gerekir, hedef de onunla büyür. Yeterli olup olmadığını {colony} gösterir.',
     panel:
-      '{colony} koloninin durumunu Bal Ligi ile yan yana gösterir: nüfus, bal, polen, kuluçka, sıcaklık ve giriş sıvası.',
+      '{colony} koloninin durumunu Bal Ligi ile yan yana gösterir: nüfus, bal, polen, kuluçka, sıcaklık, giriş sıvası ve kraliçenin bakımı.',
+  },
+  year: {
+    intro:
+      'Koloni yıla göre yaşar. İlkbaharda büyür, kovan dar gelince bölünür. Yazın ve sonbaharda depolarını doldurur, kışın çiçekler dönene kadar ısınmaya çalışır. Bir yıl {n} saat sürer.',
+    season: 'Mevsim',
+    hive: 'Kovanda',
+    outside: 'Dışarıda',
+    winterHive: 'Arılar bir araya toplanır ve balla yaşar. Kışın ilk haftalarında kraliçe hiç yumurtlamaz.',
+    winterOutside: 'İlk çiğdemler açana kadar çiçek yoktur. Eşek arılarının yuvası boştur.',
+    springHive: 'Kraliçe en çok bu mevsimde yumurtlar. Mevsimin ortasından sonra kalabalık bir kovan bölünmek ister.',
+    springOutside: 'Çiçekler birbiri ardına açar. Genç bir eşek arısı kraliçesi yuvasını kurar.',
+    summerHive: 'Kovan en kalabalık hâlindedir, iş de en çok şimdi olur.',
+    summerOutside: 'Hemen her çiçek açıktır. Eşek arılarının yuvası avla büyür.',
+    autumnHive: 'Kraliçe giderek daha az yumurtlar. Şimdi biriken bal bütün kışa yetmelidir.',
+    autumnOutside: 'Ayçiçekleri solar, en son sarmaşık açar. Don, eşek arılarının yuvasını bitirir.',
+    swarmTitle: 'Oğul',
+    swarm:
+      'Arılar kovana sığmaz olunca koloni bölünmek ister. Bu, ilkbaharın ortasıyla yazın ortası arasında olur. Petekte kraliçe adayları büyür, oğulun hazır olup olmadığını {colony} gösterir.',
+    leaving:
+      'Güneşli bir sabah eski kraliçe, arıların neredeyse yarısıyla yola çıkar. Arılar kovan ağzından dökülür, ağacın gövdesinde sakal gibi toplanır, sonra kovanın arkasındaki bir ağaç kovuğuna uçar.',
+    beardAlt: 'Kovan ağzının yanında, ağacın kabuğunda asılı duran yüzlerce arı',
+    beardCaption: 'Arılar kraliçelerinin çevresinde toplanır. Birazdan yola çıkarlar, yakınlarında kal.',
+    swarmAlt: 'Uçan kraliçenin çevresinde bir arı bulutu, arkada kovan ağacı',
+    swarmCaption: 'Kraliçe, arılarının ortasında uçar. Nerede olduğunu pusulan gösterir, kovuğun yolunu o bilir.',
+    escort:
+      'Kraliçe ancak bir metre yakınında biri varken ilerler. Yalnız kalırsa havada bekler, süre dolunca geri döner ve daha sonra yeniden dener.',
+    raiders:
+      'Yolda eşek arıları ona üç kez saldırır. Biri yakındayken oğul yarı hızla uçar. Onları sokup kraliçeden uzaklaştır.',
+    lost: 'Kraliçe ölürse arıları onsuz eve döner ve o yıl bir daha oğul çıkmaz.',
+    won: 'Oğul kovuğa yerleşince kovanda yine yer açılır. Başa genç bir kraliçe geçer, oğulla birlikte uçan herkes 30 ustalık kazanır.',
+    ofHornets: 'Oğul çıkınca eşek arısı olan oyunculara da haber gider. Onlar kraliçeyi düşürünce kazanır.',
+    queenTitle: 'Yeni kraliçe',
+    queenAlt: 'Petekten sarkan bir kraliçe gözü ve yanında arılar',
+    queenCaption: 'Kraliçe adayı kendine ait büyük bir gözde büyür. Aday geliştikçe göz uzar.',
+    queen:
+      'Eski kraliçe gittiyse ya da öldüyse, genç bir kraliçe çıkana kadar yumurta olmaz. Orta petekte aynı anda en çok dört aday büyür. Kimse yardım etmezse bu sekiz dakika sürer. Verdiğin her arı sütü süreyi bir dakikaya yakın kısaltır, en son beslenen aday kraliçe olur.',
+    winterTitle: 'Kışı atlatmak',
+    winterAlt: 'Kovan ağzında kar',
+    winterCaption: 'Kovan ağzına kar dolar. Birinin onu dışarı itmesi gerekir.',
+    winter:
+      'Kış başladığında depolar dolu olmalı, kalabalık bir koloniye daha çok bal gerekir. Yeterli olup olmadığını {colony} gösterir. Soğukta arılar salkım olur ve titrer. Her salkım ısı kaybeder, en çok da küçük olanı. Deposu boşalan arılar hiç ısıtamaz. Kışın başına gelebilecekler ve yapabileceklerin:',
+    snow: 'Kar',
+    snowNote: 'Kovan ağzını doldurur, içerisi soğur ve nemlenir. Üstüne konup karı dışarı it.',
+    numb: 'Uyuşmuş arılar',
+    numbNote: 'Bazı arılar salkımdan ayrılır ve kımıldayamaz hâle gelir. Birinin yanına gidip onu ısıt.',
+    sealed: 'Sırlı bal',
+    sealedNote: 'Ötekiler için dolu bal gözlerini aç. Açılan her göz salkımı bir süre ısıtır.',
+    mild: 'Ilık saatler',
+    mildNote: 'Ilık bir günde arılar temizlenmek için uçuşa çıkar. Kuru ve tok olan kışın da uçabilir.',
+    frostNote:
+      'Hava birden 9 °C soğur. Petekte titre: yan yana titreyenlerin her saniyesi bir buçuk sayılır. Salkımı ısıtan az olursa arılar ve yavrular donar, gözler kırılır.',
+    mouseNote:
+      'Bal ve polen için içeri girer, gözleri kırar. Dar bir kovan ağzından geçemez, bu yüzden sonbaharda reçine taşı.',
   },
   dance: {
     intro: 'Arılar gibi dansla ve kokuyla anlaşırsınız. Söz gerekince sohbet var.',
@@ -242,8 +300,8 @@ export const tr: GuideMessages = {
       'Bir gün {day}, bir yıl {n} saat sürer ve herkes için aynıdır. Kış Türkiye saatiyle 01, 05, 09, 13, 17 ve 21’de başlar.',
     night: 'Gece soğuktur ve çiçek görevi verilmez. Kovanda çalış ya da güve avla.',
     rain: 'Yağmur kanatları ağırlaştırır. Gökyüzü kararınca dönmeye başla.',
-    winter:
-      'Kışın çiçek yoktur. Koloni salkım olur, herkes sırayla titreyip ısıtır. Kuru ve toksan yine de dışarı uçabilirsin.',
+    winter: 'Kışın ilk çiğdemler açana kadar çiçek olmaz. Kuru ve toksan yine de uçabilirsin.',
+    colony: 'Mevsimlerin kovan için ne anlama geldiği “Koloninin yılı” bölümünde yazılı.',
   },
   tasks: {
     farZone: 'uzak bölge',
@@ -348,8 +406,14 @@ export const tr: GuideMessages = {
     queen: 'Orta petekteki kraliçeye yaklaş. Yakınındayken başka hücre işi araya girmez.',
     give: 'Kursağında nektar varken aç bir arının yanına git. Her basış bir yudum verir.',
     warm: 'Kışın ve soğukta çıkar. Peteğin ortasında titre.',
+    royal: 'Yalnız kraliçe adayları büyürken gelir. Büyük gözleri orta petekte asılıdır.',
+    thaw: 'Ötekilerden uzakta, kımıldamadan dururlar. Isınan arı salkıma döner.',
     build: 'Örülmüş gözlerin bittiği kenarda çalışılır.',
+    repair: 'Mum gerekir. Kırık gözler koyu ve çatlaktır.',
     honey: 'Yarıdan dolu nektar gözünün üstünde kanat çırp.',
+    uncap: 'Yalnız kışın gelir. Dolu, altın rengi gözleri ara.',
+    snow: 'Kar yağınca gelir. Her basış bir yük karı dışarı iter.',
+    airing: 'Ilık kış günlerinde gelir. Işık sütununa uç ve hemen eve dön.',
     guard: 'Kovan ağzına kon ve bekle.',
     resin: 'Orman kenarındaki reçineyi al, kovan ağzına sür.',
     ant: 'İki iğne bir karıncaya yeter.',
@@ -375,15 +439,28 @@ export const tr: GuideMessages = {
     all: 'Arı ve eşek arısı olarak yaşadığın bütün ömürleri toplar. Ölünce puan kaybetmezsin.',
     families:
       'Bir ailenin bütün üyelerinin bu hafta kazandıkları. Ailenin {members} üyesi ve {points} puanı olmalıdır. Kötü bir adı oradan şikâyet edebilirsin: birkaç şikâyetten sonra, biri bakana kadar gizlenir.',
+    champions:
+      'Geçen haftanın birincisi, son {weeks} haftanın ve koloninin son {years} yılının ilk üçü, bir de senin kazandığın kupalar.',
     enter:
       'Sıralamaya {n} puanla girersin. Açılış sayfasında bir oyuncuya dokununca unvanını, mesleğini ve başarılarını görürsün.',
     panel:
-      'Oyunda {colony} sıralamayı açar: yerin, sırada kimi geçeceğin ve bunun için hangi görevin yettiği. Haftanın ilk yüz oyuncusu adının yanında rozet taşır: üç taç, sonra mor, altın, gümüş ve bronz.',
+      'Oyunda {colony} sıralamayı açar: yerin, sırada kimi geçeceğin ve bunun için hangi görevin yettiği. Sayfalar 1–4 tuşlarıyla değişir. Haftanın ilk yüz oyuncusu adının yanında rozet taşır: üç taç, sonra mor, altın, gümüş ve bronz.',
     tiers: 'İlk yüz oyuncu altı kademededir. Adının yanındaki rozet kademenin rengini taşır:',
     tier: 'Kademe',
     places: 'Sıralar',
     titles: 'Unvanın tüm zamanlardaki puanına göre yükselir:',
     title: 'Unvan',
+    resultsTitle: 'Hafta bitince',
+    results:
+      'Haftanın sıralaması pazartesi kayda geçer. Kaçıncı olduğunu hemen ya da bir sonraki girişinde öğrenirsin, ilk on oyuncu soy puanı kazanır. Haftanın birincisi yedi gün altın bir taç takar ve onu herkes görür. Taç bu sürede çiçeğin yerini alır.',
+    crownAlt: 'Bir papatyanın yanında, başında küçük altın taç olan bir bal arısı',
+    crownCaption: 'Haftanın tacı. Aynı anda yalnız bir oyuncu takar.',
+    championsAlt: 'Şampiyonlar sayfası: geçen haftanın birincisi, önceki haftalar ve koloninin yılları',
+    championsCaption: '“Şampiyonlar” sayfası kazananları saklar. Sağda, bu yılın senin için nasıl gittiği yazar.',
+    year: 'Koloninin her yılında ikinci bir yarış sürer. {n} saatte bir, kış başlarken biter. O zaman herkes koloninin yılını öğrenir: arıları, balı, oğulları, başarılan olayları ve eşek arılarının yuvasını. Bu yarışta yer almak için {points} puan gerekir.',
+    prizes: 'En iyilerin kazandığı soy puanları:',
+    prizeOfWeek: 'Hafta',
+    prizeOfYear: 'Koloninin yılı',
   },
   surge: {
     title: 'Arı sütü',
@@ -391,7 +468,7 @@ export const tr: GuideMessages = {
   },
   events: {
     intro:
-      'Birkaç dakikada bir bütün koloninin ortak işi başlar. Hedef oyuncu sayısına göre büyür. Başarıya katkın varsa ödülü alırsın: +30 enerji, +25 can, +14 ustalık. Arın olay bitmeden ölse bile katkın sayılır.',
+      'Birkaç dakikada bir bütün koloninin ortak işi başlar. Hedef oyuncu sayısına göre büyür. Başarıya katkın varsa ödülü alırsın: +30 enerji, +25 can, +14 ustalık, oğulda +30 ustalık. Arın olay bitmeden ölse bile katkın sayılır.',
     event: 'Olay',
     what: 'Ne olur',
     time: 'Süre',
@@ -410,6 +487,9 @@ export const tr: GuideMessages = {
     moth: 'Peteği kemirir, sana saldırmaz. Yaklaşınca kaçar.',
     mothWhere: 'Kovan, çoğunlukla gece',
     robberWhere: 'Kovan girişi, en çok yaz sonunda',
+    mouse:
+      'Bal yer ve peteği kırar. Öldürülemeyecek kadar büyüktür ama yeterince iğne onu kaçırır. Arkasından sok. Doğrulunca baktığı yerdeki herkesi ısırmak üzeredir, hemen uzaklaş.',
+    mouseWhere: 'Kovan, sonbaharın sonundan ilkbaharın başına kadar',
     grub: 'Eşek arılarının avı. Arılar ona dokunmaz.',
     spray: 'İlaç bulutu',
     sprayNote:
@@ -467,6 +547,19 @@ export const tr: GuideMessages = {
     spider: 'Ağlar seni de tutar. Ağdaki örümceğe saldırabilirsin ama o da karşılık verir: {dash} ile sıyrıl.',
     resin: 'Arılar girişi reçineyle daraltır. Sıva arttıkça içeri girerken yavaşlarsın.',
     energy: 'Uzaktaysan ağaç özsuyu ya da çiçek de enerji verir.',
+    tasksTitle: 'Eşek arısının görevleri',
+    tasks:
+      'Arının görevleri gibi ustalık ve puan kazandırırlar, tehlikeli olanı daha çok. Her avdan sonra sıradaki görev yuvayı doyurmaktır.',
+    nestTitle: 'Yuvanın yılı',
+    combAlt: 'Eşek arılarının yuvarlak kâğıt peteği, gözlerinde beyaz larvalar',
+    combCaption: 'Kütüğün içindeki petek. Her katta genişler, gözlerden daha çok larva bakar.',
+    nest: 'Yuvayı ilkbaharda genç bir kraliçe kurar, ilk işçiler yaklaşık on dakika sonra çıkar. Yedirilen her av yuvayı büyütür, seninki bir botunkinin {n} katı sayılır. Biten kat kalır. Sonbaharın sonunda don yuvayı bitirir, yuva bahara dek boş durur.',
+    storey: 'Kat',
+    prey: 'Gereken av',
+    juice: 'En çok salgı',
+    nestGain:
+      'Her katta daha çok işçi çıkar, larvalar da daha çok salgı verir. Kat bitince onun için av getiren herkes {xp} ustalık kazanır. Ölen işçinin yeri en küçük yuvada {slow}, en büyüğünde {fast} sonra dolar.',
+    winter: 'Kışın yuva sana bir şey vermez. Ilık bir saatte kovandan bal çal.',
   },
   chat: {
     intro:
@@ -486,6 +579,14 @@ export const tr: GuideMessages = {
   news: {
     intro: 'Oyundaki son değişiklikler, en yenisi üstte.',
     january: 'Ocak 2027',
+    champions:
+      'Her hafta ve koloninin her yılı artık özetle ve ödüllerle bitiyor. Haftanın birincisi yedi gün boyunca taç takıyor.',
+    swarm:
+      'Oğul: kalabalık bir ilkbaharda eski kraliçe arıların yarısıyla taşınıyor, sen de ona ağaç kovuğuna kadar eşlik ediyorsun.',
+    queens: 'Kraliçe adayları kendi gözlerinde büyüyor, onları sen yetiştiriyorsun.',
+    winter: 'Gerçek bir kış geldi: kovan ağzında kar, uyuşan arılar, ayaz geceleri ve bir fare.',
+    nest: 'Eşek arılarının yuvası ilkbaharda küçük başlıyor ve her avla büyüyor. Eşek arısının görevleri artık puan kazandırıyor.',
+    worn: 'Petek gözleri eskidikçe ve ayazda kırılıyor, mumcular onarıyor.',
     family: 'Aileler: kalıcı olarak bir arada olan en çok on iki oyuncu. Adı, mührü, seviyesi ve ligde bir yeri var.',
     corner: 'Her ailenin petekte bir köşesi var. Oynamayanlar orada ötekilerin yanında uyuyor.',
     goals: 'Her hafta sana üç hedef, bir de bütün ailenin birlikte ulaştığı bir hedef.',

@@ -10,20 +10,17 @@ import {
   DAY_S,
   DOWN_S,
   HEAT,
-  HORNET_RATIO,
   LIFE_DAYS,
   MAX_PERKS,
   MIN_BEES,
   WORLD_HALF,
   YEAR_S,
 } from '../../../../shared/constants.ts';
-import { MIN_FAMILY_POINTS, RANKED_FAMILY_SIZE } from '../../../../shared/family.ts';
 import { GOLD } from '../../../../shared/gold.ts';
 import { HAUL_FROM, HAUL_FULL } from '../../../../shared/haul.ts';
 import { ABILITY_AT, FAIR_LEVELS, PLACE_AT } from '../../../../shared/lineage.ts';
 import { MAX_PEOPLE } from '../../../../shared/people.ts';
-import { HORNET_PLACES, MAX_PLAYERS } from '../../../../shared/places.ts';
-import { lastPlaceOf, MIN_POINTS, POINTS_PER_XP, TIERS, TITLE_POINTS, type Tier } from '../../../../shared/ranking.ts';
+import { MAX_PLAYERS } from '../../../../shared/places.ts';
 import { NEWCOMER, REST } from '../../../../shared/rules.ts';
 import { SURGE } from '../../../../shared/surge.ts';
 import { GROUNDS } from '../../../../shared/wild.ts';
@@ -35,12 +32,15 @@ import { bloomCalendar, lifeBar, yearBar } from './charts.ts';
 import { controlTable, screenTour } from './controls.ts';
 import { creatureCards } from './creatures.ts';
 import { familySection } from './family.ts';
-import { definitions, figure, heading, icon, image, list, note, paragraphs, steps, table, terms } from './html.ts';
+import { hornetSection } from './hornet.ts';
+import { figure, heading, icon, image, list, note, paragraphs, type Row, steps, table, terms } from './html.ts';
+import { leagueSection } from './league.ts';
 import { lineageSection } from './lineage.ts';
 import { map, ZONES_ON_MAP } from './map.ts';
 import { abilityList, eventTable, rewardTable, synergyList, taskTables } from './tasks.ts';
 import type { Text } from './text.ts';
 import { togetherSection } from './together.ts';
+import { yearSection } from './year.ts';
 
 /** `id` is part of public links: keep it when a title changes. */
 export interface Section {
@@ -66,15 +66,6 @@ const LEVEL_SKILL = [1, 2, 3, 4, 5].map((level) => 12 * level * level);
 const UNITS_PER_METRE = 100;
 const SECONDS_PER_HOUR = 3600;
 const PROTECTED_HOURS = NEWCOMER.protectedFor / SECONDS_PER_HOUR;
-/** The colours of the badges, see ui/styles/league.css. */
-const TIER_COLORS: Record<Tier, string> = {
-  throne: '#ffc93f',
-  crown: '#e6e9ec',
-  royal: '#c9a4ff',
-  gold: '#f0b429',
-  silver: '#bcc8cf',
-  bronze: '#c58a5c',
-};
 
 function gettingStarted(text: Text): Chapter {
   const { g, t, game, number, percent, minutes, rich } = text;
@@ -154,9 +145,11 @@ function cellTable({ g, t, minutes }: Text): string {
       [g('cells.egg'), g('cells.eggLooks'), g('cells.eggUse', { time: minutes(BROOD.egg) })],
       [g('cells.larva'), g('cells.larvaLooks'), g('cells.larvaUse', { time: minutes(BROOD.larva) })],
       [g('cells.capped'), g('cells.cappedLooks'), g('cells.cappedUse', { time: minutes(BROOD.pupa) })],
+      [g('cells.royal'), g('cells.royalLooks'), g('cells.royalUse')],
       [t('status.pollen'), g('cells.pollenLooks'), g('cells.pollenUse')],
       [t('status.nectar'), g('cells.nectarLooks'), g('cells.nectarUse')],
       [t('status.honey'), g('cells.honeyLooks'), g('cells.honeyUse')],
+      [g('cells.worn'), g('cells.wornLooks'), g('cells.wornUse')],
     ],
   );
 }
@@ -209,14 +202,13 @@ function theHive(text: Text): Chapter {
           figure(image('queen', g('queen.alt'), 960, 600), g('queen.caption')) +
           list(
             g('queen.hunger'),
-            g('queen.death'),
+            `<a href="#new-queen">${g('queen.death')}</a>`,
             g('queen.warmth'),
             g('queen.raised'),
-            g('queen.swarm'),
-            g('queen.winter'),
           ) +
           paragraphs(g('queen.panel')),
       },
+      { id: 'year', title: g('sections.year'), body: yearSection(text) },
       {
         id: 'dance',
         title: g('sections.dance'),
@@ -234,14 +226,14 @@ function theHive(text: Text): Chapter {
 }
 
 function chatRules({ g, t }: Text): string {
-  const channels = [
+  const channels: Row[] = [
     [t('chat.any'), g('chat.any', { all: t('chat.all') })],
     [t('chat.all'), g('chat.all')],
     [`${t('chat.bees')} / ${t('chat.hornets')}`, g('chat.side')],
     [t('chat.party'), g('chat.party')],
     [t('chat.family'), g('chat.family')],
     [t('chat.news'), g('chat.news')],
-  ].map(([name, readers]) => [`<b>${name}</b>`, readers!]);
+  ];
   return (
     paragraphs(g('chat.intro')) +
     table([g('chat.channel'), g('chat.who')], channels) +
@@ -252,6 +244,12 @@ function chatRules({ g, t }: Text): string {
 /** The latest changes, each with a link to its place in the guide. */
 function newsList({ g }: Text): string {
   const january = [
+    ['champions', g('news.champions')],
+    ['swarm', g('news.swarm')],
+    ['new-queen', g('news.queens')],
+    ['winter', g('news.winter')],
+    ['nest', g('news.nest')],
+    ['cells', g('news.worn')],
     ['family', g('news.family')],
     ['corner', g('news.corner')],
     ['goals', g('news.goals')],
@@ -332,7 +330,12 @@ function theMeadow(text: Text): Chapter {
         body:
           paragraphs(g('seasons.length', { day: minutes(DAY_S), n: YEAR_S / SECONDS_PER_HOUR })) +
           yearBar(text) +
-          list(g('seasons.night'), g('seasons.rain'), g('seasons.winter')),
+          list(
+            g('seasons.night'),
+            g('seasons.rain'),
+            g('seasons.winter'),
+            `<a href="#year">${g('seasons.colony')}</a>`,
+          ),
       },
     ],
   };
@@ -375,38 +378,10 @@ function tasksAndGrowth(text: Text): Chapter {
       { id: 'lineage', title: g('sections.lineage'), body: lineageSection(text) },
       { id: 'together', title: g('sections.together'), body: togetherSection(text) },
       { id: 'family', title: g('sections.family'), body: familySection(text) },
-      { id: 'league', title: g('sections.league'), body: leagueRules(text) },
+      { id: 'league', title: g('sections.league'), body: leagueSection(text) },
       { id: 'events', title: g('sections.events'), body: paragraphs(g('events.intro')) + eventTable(text) },
     ],
   };
-}
-
-/** The six tiers in their colours, with the places that belong to them. */
-function tierTable({ g, rich, game }: Text): string {
-  const rows = TIERS.map(({ key, from }, index) => {
-    const last = lastPlaceOf(index);
-    const sign = `<i class="tier" style="--tier:${TIER_COLORS[key]}"></i>`;
-    return [`${sign}<b>${rich(game.tiers[key])}</b>`, from === last ? String(from) : `${from}–${last}`];
-  });
-  return table([g('league.tier'), g('league.places')], rows);
-}
-
-function leagueRules(text: Text): string {
-  const { g, t, game, number, rich } = text;
-  const titles = game.titles.list.map((title, index) => [rich(title), number(TITLE_POINTS[index] ?? 0)] as const);
-  const periods = definitions([
-    [t('league.week'), g('league.week')],
-    [t('league.all'), g('league.all')],
-    [t('family.league'), g('league.families', { members: RANKED_FAMILY_SIZE, points: MIN_FAMILY_POINTS })],
-  ]);
-  return (
-    paragraphs(g('league.intro', { points: POINTS_PER_XP })) +
-    periods +
-    paragraphs(g('league.enter', { n: MIN_POINTS }), g('league.panel'), g('league.tiers')) +
-    tierTable(text) +
-    paragraphs(g('league.titles')) +
-    table([g('league.title'), g('lineage.points')], titles, 'num')
-  );
 }
 
 function dangers(text: Text): Chapter {
@@ -458,35 +433,6 @@ function dangers(text: Text): Chapter {
           g('death.reborn'),
           g('death.disconnect'),
         ),
-      },
-    ],
-  };
-}
-
-function theHornet({ g }: Text): Chapter {
-  const hunt = [
-    { title: g('hornet.hunt'), text: g('hornet.huntNote') },
-    { title: g('hornet.hold'), text: g('hornet.holdNote') },
-    { title: g('hornet.feed'), text: g('hornet.feedNote') },
-    { title: g('hornet.steal'), text: g('hornet.stealNote') },
-  ];
-  return {
-    title: g('chapters.hornet'),
-    sections: [
-      {
-        id: 'hornet',
-        title: g('sections.hornet'),
-        body:
-          paragraphs(g('hornet.intro', { n: HORNET_RATIO, players: HORNET_PLACES.playersForOne })) +
-          figure(image('nest', g('hornet.nestAlt'), 800, 500), g('hornet.nestCaption')) +
-          steps(hunt) +
-          list(
-            g('hornet.shield'),
-            g('hornet.clinging', { degrees: BALL.lethal }),
-            g('hornet.spider'),
-            g('hornet.resin'),
-            g('hornet.energy'),
-          ),
       },
     ],
   };
@@ -561,6 +507,9 @@ export const chapters = (text: Text): Chapter[] => [
   theMeadow(text),
   tasksAndGrowth(text),
   dangers(text),
-  theHornet(text),
+  {
+    title: text.g('chapters.hornet'),
+    sections: [{ id: 'hornet', title: text.g('sections.hornet'), body: hornetSection(text) }],
+  },
   more(text),
 ];

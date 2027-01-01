@@ -163,8 +163,9 @@ void main() {
         + tr * vTr * pow(max(dot(-V, L), 0.), 4.) * .55
     );
   c += vC * envAt(N, 1., 0.) * ao * (1. + .25 * vTr);
-  // reflection
+  // reflection: petals and leaves have some gloss, the core with its many small florets has none
   float ro = vPart < .5 ? .55 : .62;
+  if (vPart > .5 && vPart < 1.5) ro = .92;
   vec2 d = dfg(N, V, ro);
   c += (
       uSunCol.rgb * sh * max(nl, 0.) * ggx(L, V, N, ro)

@@ -13,9 +13,9 @@ type EventName = keyof Text['game']['tasks']['events'];
 type Perk = (typeof PERKS)[number];
 
 const TASKS_OF_JOB: Record<Job, readonly TaskName[]> = {
-  cleaner: ['clean', 'groom', 'trash', 'moth'],
-  nurse: ['feed', 'queen', 'give', 'warm'],
-  builder: ['build', 'honey'],
+  cleaner: ['clean', 'groom', 'trash', 'moth', 'snow'],
+  nurse: ['feed', 'queen', 'royal', 'give', 'warm', 'thaw'],
+  builder: ['build', 'repair', 'honey', 'uncap'],
   guard: ['guard', 'patrol', 'resin', 'ant', 'crab', 'dodge', 'mantis', 'lizard', 'dragonfly'],
   forager: [
     'nectar',
@@ -30,6 +30,7 @@ const TASKS_OF_JOB: Record<Job, readonly TaskName[]> = {
     'dance',
     'follow',
     'water',
+    'airing',
   ],
 };
 const URGENT_TASKS: readonly TaskName[] = ['defend', 'rescue'];
@@ -40,6 +41,9 @@ const EVENT_SECONDS: readonly (readonly [EventName, number])[] = [
   ['swarm', 130],
   ['robbers', 150],
   ['storm', STORM_SECONDS],
+  ['exodus', 240],
+  ['frost', 150],
+  ['mouse', 150],
 ];
 const PERK_ICON: Record<Perk, IconName> = {
   wings: 'wing',
@@ -67,19 +71,20 @@ function taskRow(task: TaskName, text: Text): Row {
   const { title, text: description } = game.tasks.duties[task];
   const advice = task in guide.howTo ? guide.howTo[task as keyof typeof guide.howTo] : '';
   const howTo = advice ? `<span class="how">${rich(advice, { n: DOWN_S })}</span>` : '';
-  return [`<b>${rich(title, values)}</b>`, `${rich(description, values)} ${howTo}`, dangerOf(task, text)];
+  return [rich(title, values), `${rich(description, values)} ${howTo}`, dangerOf(task, text)];
 }
 
+export function taskTable(tasks: readonly TaskName[], text: Text): string {
+  const { g } = text;
+  const rows = tasks.map((task) => taskRow(task, text));
+  return table([g('labels.task'), g('labels.whatToDo'), g('labels.danger')], rows, 'duties');
+}
+
+/** The tasks of the bees, by job. */
 export function taskTables(text: Text): string {
-  const { g, t, game, rich } = text;
-  const columns = [g('labels.task'), g('labels.whatToDo'), g('labels.danger')];
+  const { t, game, rich } = text;
   const section = (id: string, title: string, tasks: readonly TaskName[]) =>
-    heading(id, title) +
-    table(
-      columns,
-      tasks.map((task) => taskRow(task, text)),
-      'duties',
-    );
+    heading(id, title) + taskTable(tasks, text);
   const byJob = JOBS.map((job) => section(`duty-${job}`, rich(game.jobs[job]), TASKS_OF_JOB[job]));
   return byJob.join('') + section('duty-urgent', t('play.urgentTask'), URGENT_TASKS);
 }
@@ -122,7 +127,7 @@ export function eventTable({ g, game, rich, seconds }: Text): string {
     return rich(game.tasks.events[event].text);
   };
   const rows = EVENT_SECONDS.map(([event, duration]) => [
-    `<b>${rich(game.tasks.events[event].title)}</b>`,
+    rich(game.tasks.events[event].title),
     description(event),
     seconds(duration, 0),
   ]);
