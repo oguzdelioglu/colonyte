@@ -20,7 +20,7 @@ const testGame = await TestGame.start();
 async function open(name: string, screen: Screen) {
   const page = await testGame.openPage(screen);
   page.setDefaultTimeout(6000);
-  await page.goto(`${testGame.stage.url}/?auto=${name}&q=low`, { timeout: 30_000 });
+  await page.goto(`${testGame.stage.url}/?auto=${name}&q=low`);
   await waitUntil(page, `${PAGE_IS_READY}&&${HAS_JOINED}&&${VEIL_IS_GONE}`, 30_000);
   await sendDev(page, { set: FIT });
   return page;
@@ -87,6 +87,9 @@ await Promise.all([
   }),
 ]);
 
+/** What came to the phone until now, which depends on who of the two was ready first. */
+const unread = await bora.evaluate<number>('game.chat.unread');
+
 await report.step('Enter opens, writes and closes; the bee does not move meanwhile', async () => {
   await ada.keyboard.press('Enter');
   await isOpen(ada);
@@ -102,7 +105,7 @@ await report.step('Enter opens, writes and closes; the bee does not move meanwhi
 });
 
 await report.step('the button on the phone counts messages and opens the window', async () => {
-  assert.equal(await bora.locator('.tb.talk .un').textContent(), '1');
+  await waitUntil(bora, `document.querySelector('.tb.talk .un').textContent==='${unread + 1}'`);
   await bora.tap('.tb.talk');
   await isOpen(bora);
   await logged(bora, 'we may fly').waitFor();
@@ -130,6 +133,19 @@ await report.step('a name leads to a friendship', async () => {
   await logged(bora, 'we may fly').locator('.who').tap();
   await bora.getByRole('button', { name: en.chat.befriend }).tap();
   await ada.locator('.party.ask').waitFor();
+});
+
+await report.step('the lines end below the task, however tall the question under them is', async () => {
+  const texts = ['one', 'two', 'three', 'four', 'five'];
+  await ada.evaluate('game.net.emit("joint",{k:"harvest",id:9,by:"Lavender",s:45})');
+  await ada.locator('.party.duo').waitFor();
+  const lines = texts.map((m, n) => ({ ch: 'all', n: 900_000 + n, at: 0, kind: 0, key: 'k', id: 0, name: 'Mira', m }));
+  await ada.evaluate(`game.net.emit('chat',${JSON.stringify({ l: lines })})`);
+  await passing(ada, 'five').waitFor();
+  const boxes = `['.duty','.ch-feed .cl:first-child','.ch-feed .cl:last-child','.party'].map((part)=>document.querySelector(part).getBoundingClientRect())`;
+  // the cards glide to their places
+  await waitUntil(ada, `(([task,first,last,question])=>first.top>=task.bottom&&last.bottom<=question.top)(${boxes})`);
+  await ada.evaluate('game.question.decline()');
 });
 
 await report.step('a link is refused, and the words are not lost', async () => {

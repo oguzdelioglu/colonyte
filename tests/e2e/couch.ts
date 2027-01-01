@@ -390,9 +390,11 @@ function findFaults(view: View, smallest: number): Promise<string[]> {
   );
 }
 
-const CHAT_LINES = ['Good morning', 'Two hornets at the gate, we need guards', 'I have found sunflowers, come'].map(
-  (m, n) => ({ ch: 'all', n: 100_000 + n, at: 0, kind: 0, key: `k${n}`, id: 0, name: 'Mira', m }),
-);
+/** What others write, with numbers from this one on. */
+const chatLines = (from: number, ...texts: string[]) => ({
+  l: texts.map((m, n) => ({ ch: 'all', n: 100_000 + from + n, at: 0, kind: 0, key: `k${n}`, id: 0, name: 'Mira', m })),
+});
+const GREETINGS = ['Good morning', 'Two hornets at the gate, we need guards', 'I have found sunflowers, come'];
 
 interface Layout {
   name: string;
@@ -449,7 +451,7 @@ async function checkLayout({ name, screen, halves = [1, 2], isTv = false }: Layo
     const usual = halves.length > 1 ? ['.duty', '.cells', '.life', '.party'] : ['.duty', '.cells', '.life'];
     await everywhere(async (view, index) => {
       await sendDev(view, { cell: MIDDLE_CELL + 400 * index, set: FIT, duty: 'clean' });
-      await emit(view, 'chat', { l: CHAT_LINES });
+      await emit(view, 'chat', chatLines(0, ...GREETINGS));
     });
     await check('a new task in the hive', [...usual, '.ch-feed']);
     await sendDev(views[0]!, { event: 'flow' });
@@ -465,9 +467,15 @@ async function checkLayout({ name, screen, halves = [1, 2], isTv = false }: Layo
     await check('a question', ['.duty', '.cells', '.life', '.party.ask']);
     await everywhere(async (view) => {
       await evaluate(view, 'game.question.decline()');
+      await emit(view, 'joint', { k: 'harvest', id: 9, by: 'Lavender', s: 45 });
+      await emit(view, 'chat', chatLines(20, ...GREETINGS, ...GREETINGS));
+    });
+    await check('a large question below many lines', ['.duty', '.cells', '.life', '.party.ask', '.ch-feed']);
+    await everywhere(async (view) => {
+      await evaluate(view, 'game.question.decline()');
       await hoverAboveMeadow(view);
       await evaluate(view, 'hud.zoneTitle.show(0,false)');
-      await emit(view, 'chat', { l: CHAT_LINES.map((line) => ({ ...line, n: line.n + 50 })) });
+      await emit(view, 'chat', chatLines(50, ...GREETINGS));
     });
     await check('above the meadow', [...usual, '.minimap', '.ground', '.ch-feed']);
     await everywhere(async (view) => {

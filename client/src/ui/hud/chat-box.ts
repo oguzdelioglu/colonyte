@@ -32,6 +32,8 @@ const NEWS_SECONDS = 7;
 const FADE_SECONDS = 0.7;
 const MAX_FEED = 5;
 const MAX_FEED_PHONE = 2;
+/** Between the lines and what stands above them (px). */
+const CLEARANCE = 6;
 /** So close to the end the list follows new lines (px). */
 const FOLLOW_PIXELS = 40;
 
@@ -52,6 +54,7 @@ export class ChatBox {
   /** The player wants to send something, but has not accepted the rules yet. The words stay in the line. */
   onRules: () => void = () => {};
   private readonly context: HudContext;
+  private readonly findUpperParts: () => Element[];
   private readonly feed = createElement('ol', 'ch-feed', { 'aria-live': 'polite' });
   private readonly panel = createElement('section', 'ch-panel');
   private readonly tabs = createElement('div', 'ch-tabs', { role: 'tablist' });
@@ -69,8 +72,10 @@ export class ChatBox {
   private tab: Tab = 'any';
   private hasToldKey = false;
 
-  constructor(context: HudContext) {
+  /** `findUpperParts` returns what can reach down to the lines of the closed chat. */
+  constructor(context: HudContext, findUpperParts: () => Element[]) {
     this.context = context;
+    this.findUpperParts = findUpperParts;
     this.root.append(this.feed, this.panel);
     setVisible(this.panel, false);
     this.input.addEventListener('keydown', (event) => this.pressKey(event));
@@ -265,6 +270,20 @@ export class ChatBox {
     this.passing.push({ row, until: this.context.time + seconds });
     this.feed.append(row);
     while (this.passing.length > (usesPhone() ? MAX_FEED_PHONE : MAX_FEED)) this.passing.shift()!.row.remove();
+    this.makeRoom();
+  }
+
+  /** The oldest lines of the closed chat go when another part of the display reaches down to them. */
+  makeRoom() {
+    const own = this.feed.getBoundingClientRect();
+    if (!own.height) return;
+    const edges = this.findUpperParts()
+      .map((part) => part.getBoundingClientRect())
+      .filter(({ top, left, right }) => top < own.bottom && left < own.right && right > own.left)
+      .map(({ bottom }) => bottom + CLEARANCE);
+    const edge = Math.max(0, ...edges);
+    const isCovered = ({ row }: { row: HTMLElement }) => row.getBoundingClientRect().top < edge;
+    while (this.passing.length > 1 && isCovered(this.passing[0]!)) this.passing.shift()!.row.remove();
   }
 
   /** Once in every visit: how to open the chat. A touch screen has a button for it, a gamepad the pause menu. */

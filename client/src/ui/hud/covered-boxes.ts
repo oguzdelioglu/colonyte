@@ -35,14 +35,16 @@ export class CoveredBoxes {
     this.findGroups = findGroups;
   }
 
-  update(dt: number) {
+  /** Returns whether the boxes were measured again. */
+  update(dt: number): boolean {
     this.secondsLeft -= dt;
-    if (this.secondsLeft >= 0) return;
+    if (this.secondsLeft >= 0) return false;
     this.secondsLeft = INTERVAL_SECONDS;
     this.boxes = this.findGroups()
       .map(boxAround)
       .filter((box) => box !== null);
     const { left, right } = this.safeArea.getBoundingClientRect();
     this.safeMargin = Math.max(left, innerWidth - right);
+    return true;
   }
 }

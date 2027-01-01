@@ -132,6 +132,8 @@ export class Hud {
   private readonly statusScreens: StatusScreens;
   private readonly sprayWarning: SprayWarning;
   private readonly covered = new CoveredBoxes(() => this.coveringElements());
+  /** Everything at the top of the screen, see createGroups. */
+  private groups: HTMLElement = createElement('div');
   /** State of the connection. */
   private readonly connection = createElement('div', 'net');
   private untilSlowUpdate = 0;
@@ -169,7 +171,7 @@ export class Hud {
     this.colonyInfo = new ColonyInfo(context);
     this.scoreboard = new Scoreboard(context, this.rankTracker, () => this.onCue('tap'));
     this.partyPanel = new PartyPanel(context, () => this.onParty());
-    this.chat = new ChatBox(context);
+    this.chat = new ChatBox(context, () => [...this.groups.children].flatMap(({ children }) => [...children]));
     this.tips = new Tips(context);
     this.workPrompt = new WorkPrompt(context, this.tips);
     this.keyHints = new KeyHints(context);
@@ -274,6 +276,7 @@ export class Hud {
       this.statusScreens,
     ];
     for (const part of builtParts) part.build();
+    this.groups = this.createGroups();
     // Later elements cover earlier ones.
     this.root.replaceChildren(
       createClipPath(),
@@ -286,7 +289,7 @@ export class Hud {
       ...this.damage.arrows,
       this.damage.hitMark,
       this.colonyInfo.corner,
-      this.createGroups(),
+      this.groups,
       this.workPrompt.root,
       this.workPrompt.grade,
       this.keyHints.root,
@@ -481,7 +484,7 @@ export class Hud {
   }
 
   private updateMarkers(self: SelfState, dt: number, isHelpless: boolean) {
-    this.covered.update(dt);
+    if (this.covered.update(dt)) this.chat.makeRoom();
     // The markers share the area, so that they keep their distance from each other.
     const markerArea = area(this.game, this.covered.boxes, this.covered.safeMargin);
     const isDead = self.mode === Mode.dead;
