@@ -2,6 +2,7 @@
 // Every message also carries its name in the field `t`.
 
 import type { ChatLine, ChatRefusal } from '../../../shared/chat.ts';
+import type { AgeGroup, ChatGate } from '../../../shared/chat-rules.ts';
 import type {
   AwayNews,
   FamilyCandidate,
@@ -317,6 +318,11 @@ export interface ServerMessages {
   chatno: { why: ChatRefusal; n: number };
   /** These lines are taken back, by their numbers. */
   chatgone: { l: number[] };
+  /**
+   * Whether the player can use the chat. from: the age from which it is open in this country. young: the player has said
+   * that this is still to come, so nothing about the visit may be counted.
+   */
+  chatgate: { is: ChatGate; from: AgeGroup; young?: 1 };
   /** The bee was opened in another tab. */
   other: object;
   /** The account of this page was deleted, here or somewhere else. */

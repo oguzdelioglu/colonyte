@@ -4,8 +4,8 @@ import type { Session } from '../../game/session.ts';
 import { WayArrowsMode } from '../../game/way-arrows.ts';
 import { amount, language, type MessageKey, percent, setLanguage, t } from '../../i18n/index.ts';
 import { LANGUAGE_CODES, LANGUAGES } from '../../i18n/languages.ts';
-import { type IconName, usesPad, usesTouch } from '../dom.ts';
-import { isChild } from '../people.ts';
+import { createElement, type IconName, usesPad, usesTouch } from '../dom.ts';
+import { chatOpensAt, isChild } from '../people.ts';
 import { change, type GROUPS, settings } from '../store.ts';
 import { createAccountRows } from './account-rows.ts';
 import { keyBinder } from './key-binder.ts';
@@ -40,6 +40,17 @@ export interface PageActions {
   onChange: () => void;
   /** Opens the settings again after another window. */
   reopen: () => void;
+}
+
+/** The switch of the chat, or why there is none. */
+function createChatRow(): HTMLElement[] {
+  if (isChild()) return [];
+  const n = chatOpensAt();
+  return [
+    n
+      ? createElement('p', '', {}, t('settings.chatLater', { n }))
+      : toggleRow('settings.chat', 'chat', 'settings.chatNote'),
+  ];
 }
 
 /** Creates the rows of a tab. */
@@ -141,7 +152,7 @@ export function createSettingsPage(tab: Tab, session: Session, { onChange, reope
         (arrows) => change({ arrows }),
       ),
       toggleRow('settings.playerNames', 'names'),
-      ...(isChild() ? [] : [toggleRow('settings.chat', 'chat', 'settings.chatNote')]),
+      ...createChatRow(),
       toggleRow('settings.damageNumbers', 'nums'),
       toggleRow('settings.compass', 'compass'),
       toggleRow('settings.minimap', 'minimap', 'settings.minimapNote'),

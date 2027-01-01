@@ -17,7 +17,7 @@ import { createElement, setText, setVisible } from '../ui/dom.ts';
 import type { Hud } from '../ui/hud.ts';
 import { type Menu, refusalText } from '../ui/menu.ts';
 import type { LineageWindow } from '../ui/panels/lineage-sheet.ts';
-import { closeSheet, partySheet, pauseSheet, restSheet, sheetOpen } from '../ui/panels.ts';
+import { chatRulesSheet, closeSheet, partySheet, pauseSheet, restSheet, sheetOpen } from '../ui/panels.ts';
 import { mayChat } from '../ui/people.ts';
 import { dashOf } from '../ui/player-state.ts';
 import { load, save, settings } from '../ui/store.ts';
@@ -199,18 +199,22 @@ export class App {
 
   /** Makes room for a window over the game, which itself goes on. Returns what to do when the window closes. */
   private makeRoomForWindow(): () => void {
-    const { wheel, sound, pad, game, hud } = this.parts;
+    const { wheel, sound, hud } = this.parts;
     wheel.hide();
     hud.closePanels();
     this.suspendInput();
     sound.cue('tap');
-    return () => {
-      sound.cue('tap');
-      if (!this.isPlaying()) return;
-      pad.show(game.input.touch);
-      this.resumeInput();
-    };
+    return this.goOn;
   }
+
+  /** A window has closed: back to the game. */
+  private readonly goOn = () => {
+    const { sound, pad, game } = this.parts;
+    sound.cue('tap');
+    if (!this.isPlaying()) return;
+    pad.show(game.input.touch);
+    this.resumeInput();
+  };
 
   /** Says yes to the question of another player, or opens the window of the party. */
   openParty() {
@@ -335,6 +339,11 @@ export class App {
       if (!this.isPlaying() || sheetOpen() || end.open) return;
       this.parts.pad.show(game.input.touch);
       this.resumeInput();
+    };
+    hud.chat.onRules = () => {
+      // the window takes over from the chat, which has stopped the controls already
+      chatRulesSheet(game.chat, () => hud.chat.send(), this.goOn);
+      hud.chat.close();
     };
     hud.onSkip = () => {
       tap();

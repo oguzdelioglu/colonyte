@@ -5,7 +5,7 @@ import type { GoalKind } from '../../../shared/goals.ts';
 import type { Device } from '../game/device.ts';
 import type { PadKind } from '../game/pad-kinds.ts';
 import { seat } from '../game/seat.ts';
-import { isChild, onPerson } from '../ui/people.ts';
+import { isSpared, onPerson } from '../ui/people.ts';
 import { load, save } from '../ui/storage.ts';
 import { SITE } from './address.ts';
 import { google } from './google.ts';
@@ -73,15 +73,15 @@ export const isAllowed = () => consent() !== 'no';
 
 let isCounting = false;
 
-/** Starts counting unless the player has said no. A child is never counted. */
+/** Starts counting unless the player has said no. Children are never counted. */
 export function startAnalytics() {
-  if (isCounting || !isCounted() || !isAllowed() || isChild()) return;
+  if (isCounting || !isCounted() || !isAllowed() || isSpared()) return;
   isCounting = true;
   for (const counter of COUNTERS) counter.start();
 }
 
 onPerson(() => {
-  if (isCounting) for (const counter of COUNTERS) counter.pause(isChild());
+  if (isCounting) for (const counter of COUNTERS) counter.pause(isSpared());
   else startAnalytics();
 });
 
@@ -97,5 +97,5 @@ export function answerConsent(isYes: boolean) {
 }
 
 export function countMilestone<Name extends keyof Milestones>(name: Name, values: Milestones[Name]) {
-  if (isCounting && !isChild()) for (const counter of COUNTERS) counter.count(name, values);
+  if (isCounting && !isSpared()) for (const counter of COUNTERS) counter.count(name, values);
 }

@@ -85,8 +85,8 @@ test('a child is always a bee, also in the next life', () => {
 
 test('a child neither reads nor writes in the chat, and its name is no news', () => {
   const game = createGame();
-  const ada = new Player(game).join({ name: 'Ada' });
-  const child = new Player(game).join({ name: 'Mina', child: 1 });
+  const ada = new Player(game).join({ name: 'Ada' }).acceptRules();
+  const child = new Player(game).join({ name: 'Mina', child: 1 }).acceptRules();
   game.message(child.client, { t: 'chat', ch: 'all', m: 'hello' });
   game.message(ada.client, { t: 'chat', ch: 'all', m: 'good morning' });
   const linesOf = (player: Player) => player.messages('chat').flatMap(({ l }) => l);

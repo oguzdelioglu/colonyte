@@ -51,8 +51,10 @@ export function manageAccount(game: Game, client: Client, message: ClientMessage
 function setChild(game: Game, id: string, isChild: boolean): 0 | 1 {
   const profile = game.profileOf(id);
   if (!profile) return 0;
-  if (isChild) profile.meta.child = 1;
-  else delete profile.meta.child;
+  if (isChild) {
+    profile.meta.child = 1;
+    game.store.visits.forgetAddresses(id);
+  } else delete profile.meta.child;
   game.store.put(id, profile);
   return isChild ? 1 : 0;
 }

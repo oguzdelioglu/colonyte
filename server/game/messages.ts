@@ -75,6 +75,9 @@ export function handleMessage(game: Game, client: Client, message: ClientMessage
     case 'chat':
       game.chat.say(client, message.ch as Channel, String(message.m));
       break;
+    case 'rules':
+      game.chat.acceptRules(client, Number(message.age));
+      break;
     case 'report':
       game.chat.report(client, Number(message.n));
       break;

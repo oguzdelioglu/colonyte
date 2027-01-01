@@ -139,8 +139,9 @@ await story('a mark leads to the corner, where the seal hangs under the name of 
 });
 
 await story('the chat of the family reaches the other one', async () => {
+  await sendDev(ada, { chat: 30 });
   await ada.keyboard.press('Enter');
-  await waitUntil(ada, 'hud.chat.isOpen');
+  await waitUntil(ada, `hud.chat.isOpen&&game.chat.gate==='open'`);
   await ada.getByRole('tab', { name: en.chat.family }).click();
   await ada.locator('.ch-write input').fill('good night');
   await ada.keyboard.press('Enter');

@@ -67,6 +67,8 @@ const SHAPES: Readonly<Record<string, Shape>> = {
   recover: { code: text(60), keys: optional(listOf(TOKEN, MAX_PEOPLE)) },
   // a message is cut later; an emoji can count as several characters
   chat: { ch: oneOf(...CHANNELS), m: text(400) },
+  // accepts the rules of the chat. age: the first age of the group, see shared/chat-rules.ts
+  rules: { age: whole(0, 18) },
   report: { n: whole(1, Number.MAX_SAFE_INTEGER) },
   lineage: {
     do: oneOf('open', 'spend', 'spread', 'reset', 'look'),

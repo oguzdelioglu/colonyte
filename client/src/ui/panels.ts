@@ -1,4 +1,5 @@
 // Entrance to the windows over the game. Each one has its own file in ./panels.
+export { chatRulesSheet } from './panels/chat-rules-sheet.ts';
 export { controlsSheet } from './panels/controls-sheet.ts';
 export { deviceSheet, recoverSheet } from './panels/device-sheets.ts';
 export { guideSheet } from './panels/guide-sheet.ts';

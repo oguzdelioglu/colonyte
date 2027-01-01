@@ -10,7 +10,7 @@ import { server } from '../../scripts/stage.ts';
 import { HAS_JOINED } from './lib/conditions.ts';
 import { evaluate } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
-import { DESKTOP, openPage, PHONE, type Screen } from './lib/test-game.ts';
+import { DESKTOP, LANDSCAPE, openPage, PHONE, type Screen } from './lib/test-game.ts';
 import { ENGLISH, en, TURKISH } from './lib/texts.ts';
 
 const SITE = 'colonyte.com';
@@ -23,7 +23,6 @@ const STAND_IN = `document.cookie='_ga=test;path=/;domain=.${SITE}';document.coo
 fetch('https://region1.google-analytics.com/g/collect?v=2',{method:'POST',mode:'no-cors'});window.standIn=true`;
 const TIMEOUT_MS = 12_000;
 const POLLING_MS = 50;
-const LANDSCAPE: Screen = { width: 844, height: 390, touch: true, density: 2 };
 
 limitTime(80);
 mkdirSync('.shots', { recursive: true });

@@ -129,6 +129,8 @@ export class TouchPad {
     button.innerHTML = CELL + svg(icon);
     this.root.append(button);
     button.addEventListener('contextmenu', (event) => event.preventDefault());
+    // otherwise the same touch also clicks on what has come into its place, like the button that closes a window
+    button.addEventListener('touchstart', (event) => event.preventDefault(), { passive: false });
     return button;
   }
 

@@ -581,9 +581,10 @@ test('when one of the two has a family already, the other one is asked to join i
 test('the chat of the family is for its members only, also for somebody who comes later', () => {
   const { game, members } = createFamily(['Ada', 'Bora']);
   const [ada, bora] = members as [Player, Player];
-  const cem = join(game, 'Cem');
+  const cem = join(game, 'Cem').acceptRules();
   const { token } = bora;
   bora.leave();
+  ada.acceptRules();
   game.message(ada.client, { t: 'chat', ch: 'family', m: 'See you at eight' });
   const readBy = (player: Player) =>
     player.messages('chat').flatMap(({ l }) => l.filter(({ ch }: any) => ch === 'family').map(({ m }: any) => m));

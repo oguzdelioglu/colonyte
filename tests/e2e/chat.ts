@@ -1,12 +1,17 @@
-// The chat in the browser: opened with a key and by touch, a message to everyone, a private one among bees, the news, the
-// actions beside a name, a refused message, and the switch in the settings. Silent, opens no window.
+// The chat in the browser: the rules before the first message, and a player who is too young for it; opened with a key and
+// by touch, a message to everyone, a private one among bees, the news, the actions beside a name, a refused message, and
+// the switch in the settings. Silent, opens no window.
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import { HAS_JOINED, PAGE_IS_READY, VEIL_IS_GONE } from './lib/conditions.ts';
 import { sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
-import { DESKTOP, FIT, PHONE, type Screen, TestGame } from './lib/test-game.ts';
-import { en } from './lib/texts.ts';
+import { DESKTOP, FIT, LANDSCAPE, PHONE, type Screen, TestGame } from './lib/test-game.ts';
+import { en, messagePattern } from './lib/texts.ts';
+
+/** Whoever becomes 14 this year is in one of two age groups, so the month decides. */
+const TURNS_14 = new Date().getFullYear() - 14;
+const TURNS_11 = TURNS_14 + 3;
 
 limitTime(60);
 const report = new Report();
@@ -24,8 +29,63 @@ const isOpen = (page: Page) => waitUntil(page, 'hud.chat.isOpen');
 const isClosed = (page: Page) => waitUntil(page, '!hud.chat.isOpen');
 const logged = (page: Page, text: string) => page.locator('.ch-log .cl', { hasText: text });
 const passing = (page: Page, text: string) => page.locator('.ch-feed .cl', { hasText: text });
+const yearOf = (page: Page) => page.getByLabel(en.chat.birthYear);
+const NO_WINDOW = `!document.querySelector('dialog')`;
 
-const [ada, bora] = await Promise.all([open('Ada', DESKTOP), open('Bora', PHONE)]);
+const [ada, bora, mina] = await Promise.all([open('Ada', DESKTOP), open('Bora', PHONE), open('Mina', LANDSCAPE)]);
+
+await Promise.all([
+  report.step('the first message waits for the year and the rules, and is sent after them', async () => {
+    await ada.keyboard.press('Enter');
+    await isOpen(ada);
+    await ada.keyboard.type('good morning');
+    await ada.keyboard.press('Enter');
+    await ada.getByRole('heading', { name: en.chat.rulesFirst }).waitFor();
+    await ada.getByText(en.chat.rulePrivate).waitFor();
+    assert.equal(await ada.evaluate('hud.chat.isOpen||game.input.enabled'), false);
+    await ada.keyboard.type('19');
+    await ada.keyboard.press('Enter');
+    await ada.getByText(en.chat.birthYearWrong).waitFor();
+    await ada.keyboard.type('90');
+    await ada.keyboard.press('Enter');
+    await waitUntil(ada, `${NO_WINDOW}&&game.input.enabled`);
+    await passing(ada, 'good morning').waitFor();
+  }),
+
+  report.step('in the year of the birthday the month decides', async () => {
+    await bora.tap('.tb.talk');
+    await isOpen(bora);
+    await bora.locator('.ch-write input').fill('hello');
+    await bora.tap('.ch-send');
+    assert.ok(await bora.locator('.months').isHidden());
+    await yearOf(bora).fill(String(TURNS_14));
+    await bora.getByRole('button', { name: en.chat.rulesAccept }).tap();
+    await bora.getByText(en.chat.birthMonthMissing).waitFor();
+    await bora.getByRole('radio', { name: 'Dec' }).tap();
+    await bora.getByRole('button', { name: en.chat.rulesAccept }).tap();
+    await waitUntil(bora, `${NO_WINDOW}&&game.input.enabled`);
+    await passing(bora, 'hello').waitFor();
+  }),
+
+  report.step('for somebody who is too young the chat closes, and its button goes away', async () => {
+    // a finger on the button opens the window, although the button that closes it comes up under the same finger
+    await mina.tap('.tb.talk');
+    await isOpen(mina);
+    await mina.locator('.ch-write input').fill('can I come too?');
+    await mina.tap('.ch-send');
+    await yearOf(mina).fill(String(TURNS_11));
+    await mina.getByRole('button', { name: en.chat.rulesAccept }).tap();
+    await mina.getByRole('heading', { name: en.chat.closedTitle }).waitFor();
+    await mina.getByText(messagePattern(en.chat.closed, { n: 13 })).waitFor();
+    await mina.getByRole('button', { name: en.pause.back }).tap();
+    await waitUntil(mina, `${NO_WINDOW}&&document.documentElement.classList.contains('no-chat')`);
+    assert.ok(await mina.locator('.tb.talk').isHidden());
+    assert.equal(await mina.evaluate(`game.chat.lines.some(({m,me})=>m&&me)`), false, 'the message was sent');
+    await mina.reload();
+    await waitUntil(mina, `${HAS_JOINED}&&document.documentElement.classList.contains('no-chat')`, 30_000);
+    await mina.close();
+  }),
+]);
 
 await report.step('Enter opens, writes and closes; the bee does not move meanwhile', async () => {
   await ada.keyboard.press('Enter');

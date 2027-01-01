@@ -24,7 +24,7 @@ const report = (game: Game, player: Player, text: string) =>
 
 function createPlayers() {
   const game = createGame();
-  const join = (name: string, kind: Kind = Kind.bee) => new Player(game).join({ name, kind });
+  const join = (name: string, kind: Kind = Kind.bee) => new Player(game).join({ name, kind }).acceptRules();
   return { game, join, ada: join('Ada'), bora: join('Bora'), vespa: join('Vespa', Kind.hornet) };
 }
 

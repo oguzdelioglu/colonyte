@@ -67,7 +67,7 @@ function createPlayers(store = new Store(':memory:')) {
   const join = (name: string, ip = '') => {
     const player = new Player(game);
     if (ip) player.client.ip = ip;
-    player.join({ name });
+    player.join({ name }).acceptRules();
     makeExperienced(player.entity);
     return player;
   };

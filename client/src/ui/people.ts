@@ -51,15 +51,26 @@ export const hasRoomForPeople = () => PLACES.some((id) => !isKnown(id) && !isBes
 // ---- the profile of a child ----
 
 let isChildNow = load('child') === '1';
+/**
+ * The age from which the chat is open, for somebody who is younger, otherwise 0; see shared/chat-rules.ts. The server
+ * says so when the game begins.
+ */
+let chatOpensLater = 0;
 const listeners: (() => void)[] = [];
 
 /** Whether the player is a child, as far as this page knows. */
 export const isChild = () => isChildNow;
 
 /** Whether this player can write in the chat and read it. */
-export const mayChat = () => settings.chat && !isChildNow;
+export const mayChat = () => settings.chat && !isChildNow && !chatOpensLater;
 
-/** Calls the listener when somebody else plays, or when the profile becomes that of a child. */
+/** With which age the player can use the chat; 0: it is open already. */
+export const chatOpensAt = () => chatOpensLater;
+
+/** Whether the player is a child, or has said that they are too young for the chat: nobody counts what they do. */
+export const isSpared = () => isChildNow || load('young') === '1';
+
+/** Calls the listener when somebody else plays, or when the server has told something new about who it is. */
 export const onPerson = (listener: () => void) => {
   listeners.push(listener);
 };
@@ -67,6 +78,7 @@ export const onPerson = (listener: () => void) => {
 /** Somebody else plays in this page from now on. */
 export function readPerson() {
   isChildNow = load('child') === '1';
+  chatOpensLater = 0;
   for (const listener of listeners) listener();
 }
 
@@ -74,6 +86,14 @@ export function readPerson() {
 export function noteChild(isOne: boolean) {
   save('child', isOne ? '1' : '');
   if (isOne !== isChildNow) readPerson();
+}
+
+/** What the server says about the age of this player. opensAt: see chatOpensAt. */
+export function noteChatGate(opensAt: number, isYoung: boolean) {
+  if (opensAt === chatOpensLater && isYoung === (load('young') === '1')) return;
+  save('young', isYoung ? '1' : '');
+  chatOpensLater = opensAt;
+  for (const listener of listeners) listener();
 }
 
 /** A place for somebody new. Returns whether there was one. */

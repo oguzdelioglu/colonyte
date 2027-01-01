@@ -26,6 +26,8 @@ export interface Screen {
 }
 export const DESKTOP: Screen = { width: 960, height: 540 };
 export const PHONE: Screen = { width: 390, height: 844, touch: true };
+/** The same phone on its side. */
+export const LANDSCAPE: Screen = { width: 844, height: 390, touch: true, density: 2 };
 
 export interface PageOptions {
   /** Language of the browser. */

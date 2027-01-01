@@ -4,6 +4,7 @@ import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { AdminArrival, Ban } from '../shared/admin.ts';
+import type { ChatAnswer } from '../shared/chat-rules.ts';
 import { ACCOUNT_DAYS, Kind } from '../shared/constants.ts';
 import type { Inviters } from '../shared/friends.ts';
 import type { KeyHolder } from '../shared/people.ts';
@@ -116,6 +117,8 @@ interface ProfileMeta extends SharedLegacy {
   friends?: StoredFriend[];
   /** until when the player cannot write in the chat, ms since 1970 */
   muted?: number;
+  /** the player has accepted the rules of the chat */
+  chat?: ChatAnswer;
   /** who can invite the player to a party; without a choice everyone can */
   inviters?: Inviters;
   /** where the player was when the server restarted or the connection was lost at home */

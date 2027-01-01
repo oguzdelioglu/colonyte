@@ -41,12 +41,15 @@ const REFUSALS: Record<ChatRefusal, MessageKey> = {
   muted: 'chat.muted',
   alone: 'chat.noParty',
   single: 'chat.noFamily',
+  rules: 'chat.rulesFirst',
 };
 
 export class ChatBox {
   readonly root = createElement('div', 'chat');
   /** The player has finished writing. */
   onClose: () => void = () => {};
+  /** The player wants to send something, but has not accepted the rules yet. The words stay in the line. */
+  onRules: () => void = () => {};
   private readonly context: HudContext;
   private readonly feed = createElement('ol', 'ch-feed', { 'aria-live': 'polite' });
   private readonly panel = createElement('section', 'ch-panel');
@@ -304,11 +307,17 @@ export class ChatBox {
     this.onClose();
   }
 
-  private send() {
+  /** Sends what stands in the line. */
+  send() {
+    const { chat } = this.context.game;
     const text = this.input.value.trim();
     if (!text) return;
+    if (chat.gate !== 'open') {
+      this.onRules();
+      return;
+    }
     this.input.value = '';
-    this.context.game.chat.say(TARGETS[this.tab], text);
+    chat.say(TARGETS[this.tab], text);
     this.log.scrollTop = this.log.scrollHeight;
   }
 

@@ -1,6 +1,8 @@
 // The chat of the page: the last messages and news, and what the player writes. The server decides who reads what.
 import { type Channel, type ChatLine, type ChatRefusal, MAX_CHAT_LINES } from '../../../shared/chat.ts';
+import type { AgeGroup, ChatGate } from '../../../shared/chat-rules.ts';
 import type { Net } from '../net/net.ts';
+import { noteChatGate } from '../ui/people.ts';
 
 export class Chat {
   /** Oldest first. */
@@ -9,6 +11,9 @@ export class Chat {
   unread = 0;
   /** The chat is on the screen. */
   isRead = false;
+  /** What stands between the player and the first message, as the server has told it last. */
+  gate: ChatGate = 'ask';
+  onGate: () => void = () => {};
   /** New lines; `isOld`: they are from the time before the player came. */
   onLines: (lines: ChatLine[], isOld: boolean) => void = () => {};
   /** The server takes lines back, by their numbers. */
@@ -22,6 +27,11 @@ export class Chat {
     this.net = net;
     net.listen('chat', ({ l, old }) => this.receive(l, !!old));
     net.listen('chatgone', ({ l }) => this.withdraw(new Set(l)));
+    net.listen('chatgate', ({ is, from, young }) => {
+      this.gate = is;
+      noteChatGate(is === 'closed' ? from : 0, !!young);
+      this.onGate();
+    });
     net.listen('chatno', ({ why, n }) => {
       this.onRefused(why, n, this.lastText);
       this.lastText = '';
@@ -47,6 +57,11 @@ export class Chat {
   say(channel: Channel, text: string) {
     this.lastText = text;
     this.net.send({ t: 'chat', ch: channel, m: text });
+  }
+
+  /** The player accepts the rules. The server answers with the gate. */
+  acceptRules(age: AgeGroup) {
+    this.net.send({ t: 'rules', age });
   }
 
   report(line: ChatLine) {

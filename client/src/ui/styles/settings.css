@@ -125,7 +125,7 @@ input[type='range'].mid::-webkit-slider-runnable-track {
   padding: 7px 22px;
   font-size: 14px;
 }
-.sbody .pages {
+.pages {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 22px;

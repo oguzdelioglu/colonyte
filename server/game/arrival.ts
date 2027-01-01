@@ -1,5 +1,6 @@
 // A player joins: with a new life, with the stored one, or by taking over a bee that is still in the world.
 import { Mode } from '../../shared/actions.ts';
+import { isTooYoung } from '../../shared/chat-rules.ts';
 import { Kind } from '../../shared/constants.ts';
 import { PROTOCOL } from '../../shared/protocol.ts';
 import { clamp } from '../../shared/rng.ts';
@@ -77,7 +78,7 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   connect(client, entity, profile);
   client.token = token;
   game.store.keys.noteUse(token);
-  noteVisit(game, client, entity, id);
+  noteVisit(game, client, entity);
   game.journal.add('join', client, isBack ? 'back' : describeVisit(profile));
   noteActivity(game, client, secondsAway);
   game.save(entity);
@@ -208,10 +209,12 @@ function connect(client: Client, entity: Entity, profile: Profile) {
   entity.dash = 0;
 }
 
-function noteVisit(game: Game, client: Client, { name, kind, isChild }: Entity, id: string) {
+function noteVisit(game: Game, client: Client, { name, kind, isChild, owner }: Entity) {
+  const { id, profile } = owner!;
   client.account = { id, name };
+  const hasAddress = !isChild && !isTooYoung(profile.meta.chat, client.origin.country);
   client.visit = game.store.visits.begin(id, {
-    ip: isChild ? '' : plainAddress(client.ip),
+    ip: hasAddress ? plainAddress(client.ip) : '',
     ...client.origin,
     lang: client.lang,
     kind,

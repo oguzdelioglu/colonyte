@@ -137,6 +137,10 @@ export class Visits {
       }));
   }
 
+  /** The visits of a player stay, but not where they came from. */
+  forgetAddresses(player: string) {
+    this.db.prepare(`UPDATE visits SET ip='' WHERE player=?`).run(player);
+  }
   erase(player: string) {
     this.db.prepare('DELETE FROM visits WHERE player=?').run(player);
   }

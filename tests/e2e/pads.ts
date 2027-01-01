@@ -212,6 +212,15 @@ async function liveWithPadOnly(ada: PadPlayer) {
     await page.waitForSelector('.glass-keys');
     await ada.write('hi all');
     await pad.press('menu');
+    // the first message waits for the rules
+    await waitUntil(page, isMarked('.rules-window .inp'));
+    await page.waitForTimeout(300);
+    await pad.press(ada.select);
+    await page.waitForSelector('.glass-keys');
+    assert.equal(await page.locator('.gk-key[data-c]').count(), 10, 'keys that no year needs');
+    await ada.write('1990');
+    await pad.press('menu');
+    await ada.choose('.rules-window .go');
     await waitUntil(page, `!hud.chat.isOpen&&game.chat.lines.some(({m,me})=>me&&m==='Hi all')`);
     await waitUntil(page, 'game.input.enabled');
   });

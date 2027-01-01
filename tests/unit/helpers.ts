@@ -7,6 +7,7 @@ import { Client } from '../../server/client.ts';
 import type { Entity } from '../../server/entity.ts';
 import { Game, type GameOptions } from '../../server/game.ts';
 import { Mode } from '../../shared/actions.ts';
+import { groupOf } from '../../shared/chat-rules.ts';
 import { Cell, neighbors } from '../../shared/comb.ts';
 import { AUTUMN_S, Button, DAY_S, DT, Kind, SPRING_S, SUMMER_S, WINTER_S, YEAR_S } from '../../shared/constants.ts';
 import type { NetInput } from '../../shared/protocol.ts';
@@ -127,6 +128,12 @@ export class Player {
 
   join(options: Record<string, unknown> = {}) {
     this.game.message(this.client, { t: 'join', name: 'Test', kind: 0, ...options });
+    return this;
+  }
+
+  /** The player says how old it is, and may write in the chat if that is old enough. */
+  acceptRules(age = 30) {
+    this.game.message(this.client, { t: 'rules', age: groupOf(age) });
     return this;
   }
 

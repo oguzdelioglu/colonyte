@@ -86,6 +86,7 @@ export const settings: Messages['settings'] = {
   playerNames: 'Oyuncu adları',
   chat: 'Sohbet',
   chatNote: 'Diğer oyuncuların mesajları ve seninkiler',
+  chatLater: 'Sohbet {n} yaşından itibaren açık.',
   damageNumbers: 'Hasar sayıları',
   wayArrows: 'Hedefe götüren oklar',
   wayArrowsOff: 'Kapalı',

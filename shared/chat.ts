@@ -42,5 +42,8 @@ export interface ChatLine {
   note?: string;
 }
 
-/** Why a message was not sent. alone: the player has no party. single: it has no family, or is alone in it. */
-export type ChatRefusal = 'slow' | 'repeat' | 'link' | 'muted' | 'alone' | 'single';
+/**
+ * Why a message was not sent. alone: the player has no party. single: it has no family, or is alone in it. rules: the
+ * player has not accepted the rules yet, see chat-rules.ts.
+ */
+export type ChatRefusal = 'slow' | 'repeat' | 'link' | 'muted' | 'alone' | 'single' | 'rules';

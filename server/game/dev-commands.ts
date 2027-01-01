@@ -62,6 +62,8 @@ interface DevCommand {
   family?: number;
   /** the player has done what one of the goals of the week asks for, this many times */
   goal?: string;
+  /** accepts the rules of the chat at this age */
+  chat?: number;
   times?: number;
   /** adds a hornet at a distance from the player, which stands still or hunts the player */
   hornet?: Offset;
@@ -122,6 +124,7 @@ export function runDevCommand(game: Game, entity: Entity, message: ClientMessage
   if (command.event) game.events.start(command.event);
   if (command.beast) addAnimal(game, entity, command);
   if (command.taught) markLessonsFinished(entity);
+  if (command.chat !== undefined && entity.client) game.chat.acceptRules(entity.client, command.chat);
   if (typeof command.duty === 'string') force(game, entity, command.duty);
   else if (command.duty) nextDuty(game, entity);
   const mate = command.joint || command.bond || command.beside ? nearestMate(game, entity) : undefined;

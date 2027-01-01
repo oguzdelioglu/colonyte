@@ -1,0 +1,82 @@
+/* The window before the first message: the year of birth and the rules of the chat. */
+
+.rules-window .sheet {
+  width: min(500px, 100%);
+}
+.birth {
+  display: grid;
+  gap: 12px;
+}
+.birth .inp {
+  width: 108px;
+  padding-inline: 8px;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+.birth h3 {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.birth .m-note {
+  min-height: 0;
+}
+.months .seg {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+}
+.months .seg button {
+  padding-inline: 4px;
+}
+.chat-rules {
+  display: grid;
+  gap: 7px;
+  padding-left: 20px;
+  font-size: 14.5px;
+  line-height: 1.4;
+  list-style: disc;
+}
+.chat-rules li::marker {
+  color: var(--honey);
+}
+/* On low screens the rules stand beside the question, so that the button can be seen. */
+@media (max-height: 500px) and (min-width: 640px) {
+  .rules-window .sheet {
+    width: min(780px, 100%);
+    gap: 8px;
+    padding: 14px 20px 14px;
+  }
+  .birth {
+    grid-template-columns: 5fr 6fr;
+    align-items: start;
+    gap: 8px 26px;
+  }
+  .birth > * {
+    grid-column: 1;
+  }
+  .birth h3 {
+    grid-area: 1 / 2;
+    margin: 0;
+  }
+  .birth .chat-rules {
+    grid-area: 2 / 2 / span 4;
+    gap: 4px;
+    font-size: 13.5px;
+    line-height: 1.32;
+  }
+  .birth .set {
+    grid-row: 1 / span 2;
+  }
+  .birth .months {
+    grid-row: 3;
+  }
+  .birth .m-note {
+    grid-row: 4;
+  }
+  .birth .btn {
+    grid-row: 5;
+    align-self: end;
+  }
+}

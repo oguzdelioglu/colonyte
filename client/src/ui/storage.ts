@@ -9,6 +9,7 @@ const PERSONAL: ReadonlySet<string> = new Set([
   'token',
   'name',
   'child',
+  'young',
   'tour',
   'tips',
   'flown',

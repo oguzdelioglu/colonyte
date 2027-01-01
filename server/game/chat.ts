@@ -9,6 +9,7 @@ import {
   MAX_CHAT_LINES,
   type NewsKind,
 } from '../../shared/chat.ts';
+import { type ChatGate, chatAge, chatGate, groupOf, isTooYoung } from '../../shared/chat-rules.ts';
 import type { Client } from '../client.ts';
 import type { Entity } from '../entity.ts';
 import { nobody } from '../families.ts';
@@ -79,6 +80,10 @@ export class Chat {
     const { entity } = client;
     if (!entity?.owner || entity.isChild) return;
     const { id, profile } = entity.owner;
+    if (gateOf(entity) !== 'open') {
+      this.refuse(client, 'rules');
+      return;
+    }
     const minutes = Math.ceil(((profile.meta.muted ?? 0) - Date.now()) / MINUTE_MS);
     if (minutes > 0) {
       this.refuse(client, 'muted', minutes);
@@ -144,6 +149,27 @@ export class Chat {
     };
   }
 
+  // ---- rules ----
+
+  /** The player accepts the rules and belongs to this age group. Whoever is too young gives the same answer for a while. */
+  acceptRules(client: Client, age: number) {
+    const { entity } = client;
+    if (!entity?.owner || entity.isChild) return;
+    const { id, profile } = entity.owner;
+    if (gateOf(entity) === 'ask') {
+      profile.meta.chat = { age: groupOf(age), at: Date.now() };
+      if (isTooYoung(profile.meta.chat, client.origin.country)) this.game.store.visits.forgetAddresses(id);
+      this.game.save(entity);
+    }
+    this.tellGate(client, entity);
+  }
+
+  private tellGate(client: Client, entity: Entity) {
+    const { country } = client.origin;
+    const isYoung = isTooYoung(entity.owner?.profile.meta.chat, country);
+    client.raw({ t: 'chatgate', is: gateOf(entity), from: chatAge(country), ...(isYoung ? { young: 1 } : {}) });
+  }
+
   // ---- news ----
 
   /** `entity`: whom the news is about. The name of a child is not spread. */
@@ -163,7 +189,7 @@ export class Chat {
   // ---- who reads what ----
 
   private canRead({ line, circle }: StoredLine, reader: Entity): boolean {
-    if (!reader.owner || reader.isChild) return false;
+    if (!reader.owner || reader.isChild || gateOf(reader) === 'closed') return false;
     if (circle) return circle.has(reader.owner.id);
     if (line.ch === 'side' && line.kind !== reader.kind) return false;
     return !line.key || !this.game.friends.hasBlocked(reader, line.key);
@@ -178,6 +204,7 @@ export class Chat {
 
   /** Somebody has joined, or has come back to the own bee. */
   welcome(client: Client, entity: Entity, isBack: boolean) {
+    this.tellGate(client, entity);
     const key = keyOf(entity);
     const { time } = this.game;
     const l = [...this.news, ...this.messages]
@@ -278,6 +305,9 @@ export class Chat {
     if (isNews && entity) this.tell('leader', '', entity);
   }
 }
+
+const gateOf = ({ owner, client }: Entity): ChatGate =>
+  chatGate(owner?.profile.meta.chat, client?.origin.country ?? '', Date.now());
 
 const forReader = (line: ChatLine, reader: Entity): ChatLine =>
   line.key && line.key === keyOf(reader) ? { ...line, me: 1 } : line;

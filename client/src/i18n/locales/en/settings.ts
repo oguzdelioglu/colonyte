@@ -85,6 +85,7 @@ export const settings = {
   playerNames: 'Player names',
   chat: 'Chat',
   chatNote: 'Messages of other players, and your own',
+  chatLater: 'The chat is open from the age of {n}.',
   damageNumbers: 'Damage numbers',
   wayArrows: 'Arrows to the goal',
   wayArrowsOff: 'Off',

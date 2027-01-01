@@ -50,5 +50,6 @@
 @import './styles/touch-hud.css';
 @import './styles/phone-hud.css';
 @import './styles/chat.css';
+@import './styles/chat-rules.css';
 @import './styles/gamepad.css';
 @import './styles/couch.css';

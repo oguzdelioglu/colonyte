@@ -12,6 +12,7 @@ const SIGNS = ".,!?'-:)";
 const CODE_LETTERS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 const SPACE = ' ';
 const MIDDLE_LETTER = 'g';
+const MIDDLE_DIGIT = '5';
 const CARET = '▏';
 
 /** Buttons of the gamepad that do the work of a key. */
@@ -45,7 +46,8 @@ export class GlassKeyboard {
 
   /** The key on which the mark begins, in the middle of the letters. */
   get middle(): HTMLElement | null {
-    return this.letters.find((button) => button.dataset.c?.toLowerCase() === MIDDLE_LETTER) ?? null;
+    const middle = this.isNumber ? MIDDLE_DIGIT : MIDDLE_LETTER;
+    return this.letters.find((button) => button.dataset.c?.toLowerCase() === middle) ?? null;
   }
 
   open(input: HTMLInputElement, parent: HTMLElement, onClose: (isDone: boolean) => void) {
@@ -79,11 +81,17 @@ export class GlassKeyboard {
   private get isCode(): boolean {
     return this.input?.autocapitalize === 'characters';
   }
+  /** Only digits, like a year. */
+  private get isNumber(): boolean {
+    return this.input?.inputMode === 'numeric';
+  }
 
   // ---- keys ----
 
   private build() {
-    const rows = this.isCode ? CODE_LETTERS : languageInfo().letters;
+    const letters = this.isCode ? CODE_LETTERS : languageInfo().letters;
+    const rows = this.isNumber ? [] : letters;
+    const isText = !this.isCode && !this.isNumber;
     this.letters = [];
     const row = (characters: string) =>
       createElement('div', 'gk-row', {}, ...[...characters].map((c) => this.letter(c)));
@@ -111,14 +119,14 @@ export class GlassKeyboard {
       this.line,
       row(DIGITS),
       ...rows.map(row),
-      ...(this.isCode ? [] : [row(SIGNS)]),
+      ...(isText ? [row(SIGNS)] : []),
       createElement(
         'div',
         'gk-row',
         {},
-        ...(this.isCode
-          ? []
-          : [work('shift', 'pad.capitals', 'l2', 'up'), work('space', 'pad.space', 'north', null, 'space')]),
+        ...(isText
+          ? [work('shift', 'pad.capitals', 'l2', 'up'), work('space', 'pad.space', 'north', null, 'space')]
+          : []),
         work('erase', 'pad.erase', 'west', 'erase'),
         done,
       ),
@@ -162,7 +170,7 @@ export class GlassKeyboard {
     else if (work === 'erase') this.replace(this.caret - 1, '');
     else if (work === 'left') this.moveTo(this.caret - 1);
     else if (work === 'right') this.moveTo(Math.min(length, this.caret + 1));
-    else if (!this.isCode) this.write(SPACE);
+    else if (!this.isCode && !this.isNumber) this.write(SPACE);
   }
 
   private moveTo(caret: number) {
