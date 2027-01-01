@@ -1,10 +1,10 @@
 // Commands for tests: teleporting and changing the state of the world. They work only with DEV=1.
 import { Mode } from '../../shared/actions.ts';
 import { Kind } from '../../shared/constants.ts';
+import type { EventKind } from '../../shared/notebook.ts';
 import { clingTo } from '../combat/ball.ts';
 import { force, nextDuty, offer } from '../duty.ts';
 import type { Entity } from '../entity.ts';
-import type { EventKind } from '../events.ts';
 import type { Game } from '../game.ts';
 import { earn } from '../perks.ts';
 import type { ClientMessage } from './messages.ts';

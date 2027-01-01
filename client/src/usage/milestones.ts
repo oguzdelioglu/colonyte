@@ -11,6 +11,8 @@ import { countMilestone, isCounted, type Side } from './analytics.ts';
 
 const HORNET = 1;
 const FLIGHT_CHECK_MS = 2000;
+/** The levels of a lineage that show how far players come. */
+const COUNTED_LEVELS = [1, 5, 10, 20, 30, 50, 100];
 /** One fault can repeat in every frame. */
 const MAX_ERRORS = 3;
 const MAX_ERROR_LENGTH = 200;
@@ -22,6 +24,11 @@ export const countNewStart = (kind: number) => countMilestone('join_game', { sid
 export function watchMilestones(net: Net, session: Session) {
   net.listen('done', ({ k }) => countMilestone('duty_done', { duty: k }));
   net.listen('evend', ({ k, ok }) => countMilestone('world_event_end', { world_event: k, won: ok }));
+  net.listen('kin', ({ lv, from }) => {
+    // a lineage that is older than its levels is told how far it has come: nobody has reached anything then
+    if (from < 0) return;
+    for (const level of COUNTED_LEVELS) if (from < level && level <= lv) countMilestone('lineage_level', { level });
+  });
   net.listen('death', ({ card }) =>
     countMilestone('life_end', { side: sideOf(card.kind), cause: card.cause, age_days: Math.floor(card.age) }),
   );

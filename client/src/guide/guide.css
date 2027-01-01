@@ -615,6 +615,14 @@ th:last-child {
 .keys kbd {
   margin: 0 0.12em;
 }
+.looks small {
+  display: block;
+  font-weight: 400;
+  color: var(--soft);
+}
+.looks td {
+  line-height: 1.75;
+}
 .num {
   max-width: 520px;
 }
@@ -1025,6 +1033,7 @@ th:last-child {
 .perks li {
   display: grid;
   grid-template-columns: 34px 1fr;
+  align-content: start;
   column-gap: 12px;
   padding: 12px 0;
   border-top: 1px solid var(--line);
@@ -1043,6 +1052,30 @@ th:last-child {
   font-size: 15px;
   line-height: 1.45;
   color: var(--soft);
+}
+/* A branch of the tree of inheritance: what it does, and its gifts with the points that they need */
+.perks .effect::first-letter {
+  text-transform: uppercase;
+}
+.perks .gift {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 9px;
+  margin-top: 7px;
+  color: var(--cream);
+}
+.perks .gift i {
+  display: grid;
+  place-items: center;
+  height: 25px;
+  font-size: 12.5px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--honey);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
 /* Two abilities that work together: both symbols in front */
 .perks .pair {

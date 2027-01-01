@@ -1,5 +1,5 @@
 // Work on real cells of the comb, and at the entrance of the hive.
-import { Cell } from '../../shared/comb.ts';
+import { Cell, neighbors } from '../../shared/comb.ts';
 import { WORK } from '../../shared/rules.ts';
 import { send } from '../duty.ts';
 import { payHaul } from './haul.ts';
@@ -22,13 +22,27 @@ const ENERGY_PER_PORTION = 11;
 /** How much a full load of resin narrows the entrance of the hive (0..1). */
 const GATE_PER_RESIN = 0.16;
 
+/**
+ * The first gift of the hive: with good timing the cell next to it is served as well. That helps the colony and the task,
+ * but it teaches nothing.
+ */
+function serveNextDoor(
+  { game, entity, target, isWellTimed }: WorkStep,
+  counter: string,
+  serve: (cell: number) => boolean,
+) {
+  if (isWellTimed && entity.hasGift('hive', 0) && neighbors(target).some(serve)) game.count(entity, counter, 1);
+}
+
 export function cleanCell(step: WorkStep) {
   const { game, entity, target } = step;
+  const { colony } = game;
   const factor = step.advanceUnit(WORK.clean, 'cleaner');
   if (!factor) return;
-  if (game.colony.clean(target)) {
+  if (colony.clean(target)) {
     game.gain(entity, 'cleaner', factor);
     game.count(entity, 'clean', 1);
+    serveNextDoor(step, 'clean', (cell) => colony.clean(cell));
   }
   step.reselect();
 }
@@ -45,13 +59,15 @@ export function takeTrash(step: WorkStep) {
 
 export function feedLarva(step: WorkStep) {
   const { game, entity, target } = step;
+  const { colony } = game;
   const factor = step.advanceUnit(WORK.feed, 'nurse');
   if (!factor) return;
-  if (game.colony.feed(target)) {
+  if (colony.feed(target)) {
     entity.jelly = Math.max(0, entity.jelly - 0.1);
     game.gain(entity, 'nurse', 1.1 * factor);
     game.count(entity, 'feed', 1);
     game.bond(entity, target);
+    serveNextDoor(step, 'feed', (cell) => colony.feed(cell));
   }
   step.reselect();
 }
@@ -64,12 +80,15 @@ export function buildCell(step: WorkStep) {
   const { game, entity, target } = step;
   const factor = step.advanceUnit(WORK.build, 'builder');
   if (!factor) return;
+  const { colony } = game;
   const levels = step.isWellTimed ? LEVELS_WELL_TIMED : LEVELS_HELD;
   entity.wax = Math.max(0, entity.wax - WAX_PER_LEVEL * levels);
-  if (game.colony.build(target, levels)) {
+  if (colony.build(target, levels)) {
     game.gain(entity, 'builder', 2.6 * factor);
     game.count(entity, 'build', 1);
   }
+  const unbuilt = (cell: number) => colony.type(cell) === Cell.none && colony.build(cell, levels);
+  serveNextDoor(step, 'build', unbuilt);
   step.reselect();
 }
 
@@ -118,9 +137,10 @@ export function storePollen(step: WorkStep) {
   const { colony } = game;
   const levels = unloadedLevels(step);
   if (levels >= 1) {
-    const carried = Math.max(1, Math.round(entity.pollen * BASKET_LV));
+    const fullLoad = BASKET_LV * entity.basketFactor;
+    const carried = Math.max(1, Math.round(entity.pollen * fullLoad));
     const stored = colony.store(target, Cell.pollen, Math.min(levels, carried));
-    entity.pollen = stored >= carried ? 0 : Math.max(0, entity.pollen - stored / BASKET_LV);
+    entity.pollen = stored >= carried ? 0 : Math.max(0, entity.pollen - stored / fullLoad);
     if (entity.pollen < MIN_POLLEN) entity.pollen = 0;
     game.gain(entity, 'forager', stored * 0.12);
     game.count(entity, 'pollen', stored);
@@ -156,11 +176,13 @@ export function eatPollen(step: WorkStep) {
 
 export function ripenHoney(step: WorkStep) {
   const { game, entity, target } = step;
+  const { colony } = game;
   const factor = step.advanceUnit(WORK.ripen, 'builder');
   if (!factor) return;
-  if (game.colony.ripen(target)) {
+  if (colony.ripen(target)) {
     game.gain(entity, 'builder', 2 * factor);
     game.count(entity, 'honey', 1);
+    serveNextDoor(step, 'honey', (cell) => colony.ripen(cell));
   }
   step.reselect();
 }

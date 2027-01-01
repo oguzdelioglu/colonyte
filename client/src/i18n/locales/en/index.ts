@@ -7,6 +7,7 @@ import { couch, people } from './couch.ts';
 import { creatures } from './creatures.ts';
 import { deeds, league, tiers, titles } from './league.ts';
 import { abilities, causes, jobs, lifeCard, records, synergies } from './life.ts';
+import { album, branches, lineage, looks, moments, notebook, phases } from './lineage.ts';
 import { menu } from './menu.ts';
 import { readyNames } from './names.ts';
 import { pad, padPlaces } from './pad.ts';
@@ -57,6 +58,13 @@ export const en = {
   lifeCard,
   records,
   synergies,
+  lineage,
+  branches,
+  notebook,
+  moments,
+  album,
+  looks,
+  phases,
   seasons,
   places,
   flowers,

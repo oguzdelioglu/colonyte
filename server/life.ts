@@ -1,7 +1,8 @@
 // The body of a bee: heat, energy, wetness, worn wings, health and age. They decide whether it can fly and how fast it is.
 
 import { Act, Mode } from '../shared/actions.ts';
-import { BEE_DAY_S, Button, HEAT, Kind, LIFE_DAYS } from '../shared/constants.ts';
+import { BEE_DAY_S, Button, HEAT, Kind } from '../shared/constants.ts';
+import { BOON, GIFT } from '../shared/lineage.ts';
 import { clamp } from '../shared/rng.ts';
 import { SURGE } from '../shared/surge.ts';
 import { SYNERGY } from '../shared/synergy.ts';
@@ -29,6 +30,8 @@ const COLD_AIR = 14;
 /** The harder work makes up for this share of the missing warmth, up to a limit in °C. */
 const COLD_EFFORT = 0.85;
 const MAX_COLD_EFFORT = 14;
+/** Body temperatures at which a bee is comfortable, °C. An inherited endurance draws the balance towards them. */
+const COMFORT = [34, 39] as const;
 /** A bee on foot in the cold gets this share of that. */
 const COLD_EFFORT_ON_FOOT = 0.45;
 /** What each °C of the harder work adds to the energy that a flight uses. */
@@ -130,15 +133,18 @@ function readActivity(entity: Entity) {
 }
 
 /** Days lived beyond the natural life span. */
-const daysOverdue = (entity: Entity) => Math.max(0, entity.age - LIFE_DAYS);
+const daysOverdue = (entity: Entity) => Math.max(0, entity.age - entity.lifeDays);
 
 // ---- wetness ----
 
 function updateWetness(game: Game, entity: Entity, dt: number) {
   const { wetness } = game.sky;
-  if (wetness > 0.05 && !entity.sheltered) {
-    entity.wet = clamp(entity.wet + dt * wetness * (activity.isFlying ? 0.05 : 0.028));
-  } else {
+  const isInRain = wetness > 0.05 && !entity.sheltered;
+  // from the wings of a good family the rain runs off
+  const wettest = entity.hasGift('wing', 0) ? GIFT.rain : 1;
+  if (isInRain && entity.wet < wettest) {
+    entity.wet = Math.min(wettest, entity.wet + dt * wetness * (activity.isFlying ? 0.05 : 0.028));
+  } else if (!isInRain || entity.wet > wettest) {
     entity.wet = clamp(entity.wet - dt * (activity.isInside ? 0.06 : 0.024));
   }
   if (entity.body.swim > 0) entity.wet = Math.min(1, entity.wet + dt * 0.5);
@@ -199,11 +205,18 @@ function updateHeat(game: Game, entity: Entity, dt: number) {
     if (activity.isShivering) balance = Math.min(balance, 41);
     if (hasWater && balance > 41) entity.water = Math.max(0, entity.water - dt * 0.012);
   }
+  balance = towardsComfort(balance, entity.boon('endurance'));
   // the heat ball sets the temperature of the bees that form it
   if (entity.body.mode !== Mode.cling)
     entity.heat += (balance - entity.heat) * (1 - Math.exp(-dt / heatInertia(balance < entity.heat)));
   const isInCluster = entity.isBee && activity.isInside && game.sky.temp < CLUSTER_WARMING_BELOW;
   if (activity.isShivering && isInCluster) warmCluster(game, entity, dt);
+}
+
+/** With a full branch of endurance the body ends up a quarter less too cold or too hot. */
+function towardsComfort(balance: number, endurance: number): number {
+  const nearest = clamp(balance, ...COMFORT);
+  return nearest + (balance - nearest) * (1 - BOON.endurance.heat * endurance);
 }
 
 function warmCluster(game: Game, entity: Entity, dt: number) {
@@ -237,10 +250,14 @@ function updateEnergy(entity: Entity, dt: number) {
   const kindFactor = entity.isHornet ? 1.35 : 1;
   const thriftFactor = entity.has('thrift') ? 0.85 : 1;
   const sprintFactor = activity.isSprinting && entity.combines('gale') ? SYNERGY.gale : 1;
+  // strong wings save energy in flight, endurance at everything else
+  const inheritedFactor = activity.isFlying
+    ? 1 - BOON.wing.energy * entity.boon('wing')
+    : 1 - BOON.endurance.hunger * entity.boon('endurance');
   const isFree = activity.isFlying && entity.surgeSeconds > 0;
   entity.energy = Math.max(
     0,
-    entity.energy - dt * kindFactor * thriftFactor * sprintFactor * (isFree ? 0 : energyUse()),
+    entity.energy - dt * kindFactor * thriftFactor * sprintFactor * inheritedFactor * (isFree ? 0 : energyUse()),
   );
   if (entity.energy < CROP_MEAL_BELOW && entity.nectar > 0 && !activity.isInside) {
     const meal = Math.min(entity.nectar, dt * 0.05);
@@ -260,7 +277,7 @@ function fillGlands(bee: Entity, dt: number) {
 /** Hunger does not kill a player, who can land and recover by resting. */
 function starvationRate(entity: Entity): number {
   if (!entity.owner) return 0.7;
-  return entity.hp > HUNGER_FLOOR ? 0.35 : 0;
+  return entity.hp > HUNGER_FLOOR ? 0.35 * (1 - BOON.endurance.hunger * entity.boon('endurance')) : 0;
 }
 
 /** Health gained per second by a bee that is left in peace. */
@@ -284,7 +301,8 @@ function updateHealth(game: Game, entity: Entity, overdue: number, dt: number): 
   if (entity.heat > DEADLY_HEAT) rate -= (entity.heat - DEADLY_HEAT) * 1.6;
   if (entity.heat < DEADLY_COLD) rate -= 0.35;
   const limit = 100 - overdue * OLD_AGE_LOSS_PER_DAY;
-  if (game.time - entity.lastHurt > RECOVERY_DELAY_SECONDS) rate += recoveryRate(entity);
+  if (game.time - entity.lastHurt > RECOVERY_DELAY_SECONDS)
+    rate += recoveryRate(entity) * (1 + BOON.endurance.recovery * entity.boon('endurance'));
   if (rate > 0 && entity.hp >= limit) rate = 0;
   entity.hp = Math.min(entity.hp + rate * dt, Math.max(limit, 0) + 0.01);
   if (rate < 0) {
@@ -323,6 +341,7 @@ function updateFlight(game: Game, entity: Entity) {
     entity.stun <= 0;
   const speed =
     (entity.has('swift') ? 1.06 : 1) *
+    (1 + BOON.wing.speed * entity.boon('wing')) *
     (entity.surgeSeconds > 0 ? SURGE.speed : 1) *
     entranceFactor(game, entity) *
     (1 - 0.1 * Math.min(activity.load, 2)) *

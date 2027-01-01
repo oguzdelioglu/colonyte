@@ -341,6 +341,10 @@
 .touch.chat-on #touch {
   visibility: hidden;
 }
+/* The news in the middle can reach down to the lines, which are therefore no wider than the task above them. */
+.compact:not(.phone) .chat:not(.open) {
+  width: 300px;
+}
 /* Three buttons in a row need a wider column. */
 .touch:not(.no-chat) .hud-top {
   grid-template-columns: 300px minmax(0, 1fr) 160px;
@@ -366,6 +370,10 @@
   .phone .tb.talk {
     top: calc(var(--st) + 141px);
     right: calc(var(--sr) - 1px);
+  }
+  /* The news stand at the left of the button. */
+  .phone.touch:not(.no-chat) .hud-news {
+    padding-right: 48px;
   }
   .phone.touch .chat:not(.open) {
     left: var(--sl);

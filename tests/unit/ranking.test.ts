@@ -52,7 +52,7 @@ test('weeks begin on Monday and end seven days later', () => {
 });
 
 test('titles rise with the points', () => {
-  assert.deepEqual([0, 99, 100, 2500, 1e6].map(titleFor), [0, 0, 1, 4, 7]);
+  assert.deepEqual([0, 99, 100, 2500, 40000, 1e6].map(titleFor), [0, 0, 1, 4, 7, 10]);
 });
 
 test('work of a player gives points and deeds, work of a bot does not', () => {

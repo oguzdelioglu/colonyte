@@ -1,5 +1,5 @@
 // All duties with their goals and their danger.
-import { type Job, Kind } from '../../shared/constants.ts';
+import { JOBS, type Job, Kind } from '../../shared/constants.ts';
 import { DUTY_RISK } from '../../shared/rules.ts';
 import { GROUNDS } from '../../shared/wild.ts';
 import type { Risk } from './types.ts';
@@ -50,6 +50,46 @@ export const JOB_TASKS: Record<Job, readonly Task[]> = {
     ['trip', 3],
   ],
 };
+
+/** Work that leads out of the hive. */
+const OUTSIDE: ReadonlySet<string> = new Set([
+  'trash',
+  'patrol',
+  'resin',
+  'ant',
+  'crab',
+  'dodge',
+  'nectar',
+  'pollen',
+  'flowers',
+  'taste',
+  'visit',
+  'water',
+  'field',
+  'race',
+  'dew',
+  'trip',
+  'mantis',
+  'lizard',
+  'dragonfly',
+]);
+export const isOutside = (name: string) => OUTSIDE.has(name);
+
+/** What bees that still work in the hive do outside, by the job of their age. */
+export const OUTINGS: Partial<Record<Job, readonly string[]>> = {
+  cleaner: ['trash', 'visit', 'taste', 'race'],
+  nurse: ['pollen', 'water', 'taste', 'field', 'visit', 'race'],
+  builder: ['resin', 'nectar', 'flowers', 'field', 'race'],
+};
+
+/** The job that a task belongs to, and its goal. */
+export function findTask(name: string): { job: Job; goal: number } | null {
+  for (const job of JOBS) {
+    const task = JOB_TASKS[job].find(([taskName]) => taskName === name);
+    if (task) return { job, goal: task[1] };
+  }
+  return null;
+}
 
 /** Deadly work, which is given only to those who choose it. All of it belongs to the guard. */
 export const DEADLY_TASKS: readonly Task[] = [

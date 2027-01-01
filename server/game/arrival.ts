@@ -13,7 +13,8 @@ import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { plainAddress, type Refusal } from '../guard.ts';
 import { readToken } from '../keys.ts';
-import { inherit, openCard } from '../legacy.ts';
+import { inherit, legacyOf, openCard } from '../legacy.ts';
+import { applyLineage } from '../lineage.ts';
 import { banMessage } from '../moderation.ts';
 import { cleanName } from '../names.ts';
 import { propose } from '../perks.ts';
@@ -65,6 +66,7 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   else {
     entity = game.spawn(kind);
     entity.owner = { id, profile };
+    applyLineage(entity);
     enterWorld(game, entity, profile, company);
   }
   game.owned.set(id, entity);
@@ -152,7 +154,8 @@ function newProfile(invite: string): Profile {
     name: '',
     bee: null,
     hornet: null,
-    meta: { lives: 0, best: 0, seen: 0, inv: invite },
+    // nobody who begins at level 0 needs to be told what the lineage was worth before
+    meta: { lives: 0, best: 0, seen: 0, inv: invite, lineage: { told: 0 } },
   };
 }
 
@@ -217,6 +220,8 @@ function enterWorld(game: Game, entity: Entity, profile: Profile, company: Compa
   profile.meta.at = null;
   if (saved) {
     entity.load(saved);
+    // lives from before the lineages do not say what they began with
+    if (!saved.inherited) entity.inherited = { ...legacyOf(profile, entity.kind).xp };
     const isBackSoon = returnToPlace(game, entity, at);
     if (company?.isAtScreen && !isBackSoon) placeBeside(game, entity, company.host);
     if (entity.isHornet && !entity.stat.exit) firstDuty(game, entity);

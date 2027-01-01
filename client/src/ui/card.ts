@@ -1,26 +1,29 @@
 // The screen after a life: the life card to share or save, and the choice of what the next life inherits.
 import { TRAITS } from '../../../shared/constants.ts';
+import { freePoints, type Side, sideOf } from '../../../shared/lineage.ts';
 import { isUsefulFor } from '../../../shared/perks.ts';
 import type { RecordLine, RecordName } from '../../../shared/records.ts';
 import type { Card, Session } from '../game/session.ts';
-import { causeOfDeath, type MessageKey, shortAmount, t } from '../i18n/index.ts';
+import { type MessageKey, shortAmount, t } from '../i18n/index.ts';
 import type { Backdrop } from './backdrop.ts';
+import { createCardPicture, savePicture, toFile } from './card-picture.ts';
 import { createElement, type IconName, icon, keycap, usesCompact, usesTouch } from './dom.ts';
-import { CARD_HEIGHT, CARD_WIDTH, drawCard } from './life-card.ts';
+import { createLineageWay } from './lineage/way.ts';
 import { deviceSheet } from './panels/device-sheets.ts';
+import { sheetOpen } from './panels/sheet.ts';
 import { PERK_LOOKS } from './perks.ts';
 
 export { drawCard } from './life-card.ts';
 
 const BEE = 0;
 const HORNET = 1;
-/** The browser needs the address of the file for a moment after the click. */
-const DOWNLOAD_MS = 4000;
 /** Longer lists of abilities stand in two columns. */
 const MAX_IN_ONE_COLUMN = 5;
 /** The key for the next life. It works after a moment, because the player may still be pressing keys of the game. */
 const REBIRTH_KEY = 'Enter';
 const KEY_DELAY_MS = 900;
+/** In lower windows the card is laid out as on a phone. */
+const LOW_WINDOW = 720;
 
 const RECORD_TEXTS: Record<RecordName, MessageKey> = {
   age: 'records.age',
@@ -48,17 +51,6 @@ function createRecordLine({ k, v, best }: RecordLine): HTMLElement {
   );
 }
 
-const fileName = (name: string) => `colonyte-${name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')}.png`;
-
-const toPng = (canvas: HTMLCanvasElement) =>
-  new Promise<Blob>((resolve) => canvas.toBlob((blob) => resolve(blob!), 'image/png'));
-
-async function download(canvas: HTMLCanvasElement, name: string) {
-  const url = URL.createObjectURL(await toPng(canvas));
-  createElement('a', '', { href: url, download: name }).click();
-  setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_MS);
-}
-
 /** The abilities this bee has chosen, which exist in the interface. */
 const ownPerks = (life: Card) => [...new Set(life.perks ?? [])].filter((perk) => PERK_LOOKS[perk]);
 
@@ -76,6 +68,9 @@ export class EndScreen {
   /** Ability the next life inherits. */
   private inherited = '';
   onUi: () => void = () => {};
+  /** The player wants to see the lineage, beginning with the tree of this side. */
+  onLineage: (side: Side) => void = () => {};
+  private stopWatching = () => {};
   /** Begins the next life with a key; null while there is no choice of it. */
   private goOn: (() => void) | null = null;
   private keysFrom = 0;
@@ -87,7 +82,7 @@ export class EndScreen {
   }
 
   private pressKey(event: KeyboardEvent) {
-    if (event.key !== REBIRTH_KEY || event.repeat || !this.root || !this.goOn) return;
+    if (event.key !== REBIRTH_KEY || event.repeat || !this.root || !this.goOn || sheetOpen()) return;
     if (performance.now() < this.keysFrom) return;
     // the other buttons keep the key for themselves
     const focused = document.activeElement?.closest('button');
@@ -101,28 +96,25 @@ export class EndScreen {
   }
 
   async show(life: Card, options: CardOptions = {}) {
-    await document.fonts.load('700 40px Rubik').catch(() => {});
+    const picture = await createCardPicture(this.backdrop, life);
     this.hide();
-    const picture = drawCard(this.backdrop.photo(life.kind, CARD_WIDTH, CARD_HEIGHT), life);
-    picture.className = 'photo';
-    picture.setAttribute('role', 'img');
-    picture.setAttribute('aria-label', `${life.name}: ${causeOfDeath(life.cause)}`);
     const side = this.createRebirthSide(life, options);
     const pictureButtons = this.createPictureButtons(picture, life);
-    // On small screens the buttons lie on the picture, so that the way to the next life needs no scrolling.
-    const isOnPicture = usesCompact();
+    // Where there is little room the buttons lie on the picture, so that the way to the next life needs no scrolling.
+    const isTight = usesCompact() || innerHeight <= LOW_WINDOW;
     this.root = createElement(
       'div',
-      'finale',
+      `finale${isTight ? ' tight' : ''}`,
       { role: 'dialog', 'aria-label': t('lifeCard.title') },
-      createElement('div', 'shot', {}, picture, isOnPicture ? pictureButtons : null),
-      createElement('div', 'side2', {}, ...side, isOnPicture ? null : pictureButtons),
+      createElement('div', 'shot', {}, picture, isTight ? pictureButtons : null),
+      createElement('div', 'side2', {}, ...side, isTight ? null : pictureButtons),
     );
     document.body.append(this.root);
     this.keysFrom = performance.now() + KEY_DELAY_MS;
   }
 
   hide() {
+    this.stopWatching();
     this.root?.remove();
     this.root = null;
     this.goOn = null;
@@ -153,12 +145,12 @@ export class EndScreen {
 
   private async save(picture: HTMLCanvasElement, life: Card) {
     this.onUi();
-    await download(picture, fileName(life.name));
+    await savePicture(picture, life.name);
   }
 
   private async share(picture: HTMLCanvasElement, life: Card) {
     this.onUi();
-    const file = new File([await toPng(picture)], fileName(life.name), { type: 'image/png' });
+    const file = await toFile(picture, life.name);
     const days = Math.max(1, Math.floor(life.age));
     const data = {
       files: [file],
@@ -195,6 +187,7 @@ export class EndScreen {
     return [
       ...(news ? [createElement('p', 'news', {}, icon('moon'), news)] : []),
       ...(records.length ? [createElement('ul', 'records', {}, ...records.map(createRecordLine))] : []),
+      this.createLineage(life),
       createElement('h2', '', {}, t('lifeCard.inherit')),
       createElement('p', 'hint', {}, t(own.length ? 'lifeCard.inheritAbility' : 'lifeCard.inheritTrait')),
       ...this.createInheritance(own, life.kind),
@@ -217,6 +210,25 @@ export class EndScreen {
         ),
       ),
     ];
+  }
+
+  /** What stays of this life. The server answers in a moment how far the lineage has come. */
+  private createLineage(life: Card): HTMLElement {
+    const { session } = this;
+    const side = sideOf(life.kind);
+    const way = createLineageWay(() => {
+      this.onUi();
+      this.onLineage(side);
+    });
+    const show = () => {
+      const { points = 0, level = 0, trees } = session.lineage ?? {};
+      const free = trees ? freePoints(trees[side], level, side) : 0;
+      way.show({ points, free, note: t('lineage.lifePoints', { n: life.pts }) });
+    };
+    show();
+    this.stopWatching = session.watchLineage(show);
+    session.manageLineage({ do: 'open' });
+    return way.root;
   }
 
   private createCodeOffer(): HTMLElement {

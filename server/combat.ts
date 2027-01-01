@@ -5,6 +5,7 @@
 import { Act, Mode } from '../shared/actions.ts';
 import { placeInJaws, placeOnHornet } from '../shared/carrying.ts';
 import { BALL, Button, Kind, STRIKE } from '../shared/constants.ts';
+import { GIFT } from '../shared/lineage.ts';
 import { CHILD } from '../shared/rules.ts';
 import { SURGE } from '../shared/surge.ts';
 import { SYNERGY } from '../shared/synergy.ts';
@@ -15,6 +16,7 @@ import { carryPrey, carryWounded, catchBee, dropCarried, liftWounded, struggle }
 import { findOpponent, findTarget, isHornetTarget, isStingableBy, tellIfSpared } from './combat/targeting.ts';
 import { type Blow, placeOfBlow } from './combat/weak-spot.ts';
 import type { Entity } from './entity.ts';
+import { learnFromFight } from './game/fairness.ts';
 import { isSparedBy, provoke } from './game/newcomers.ts';
 import type { Game } from './game.ts';
 import { dodged, evading } from './wild.ts';
@@ -150,7 +152,7 @@ export class Combat {
     if (this.wantsToAttack(hornet)) this.bite(hornet);
     if (hornet.pressed(Button.guard)) {
       if (hornet.holding) this.drop(hornet, true);
-      else if (hornet.prey <= 0) catchBee(this.game, hornet);
+      else if (hornet.prey < hornet.preyLimit) catchBee(this.game, hornet);
     }
     if (hornet.holding) carryPrey(this.game, hornet, dt);
   }
@@ -237,7 +239,7 @@ export class Combat {
     }
     const isRiposte = bee.riposte > this.game.time;
     const { factor, isSoft } = this.placeOfSting(bee, victim);
-    const mastery = 0.9 + 0.12 * bee.level('guard');
+    const mastery = 0.9 + 0.12 * bee.fighting;
     const talent = bee.has('sting') ? 1.3 : 1;
     const riposte = isRiposte ? RIPOSTE_FACTOR : 1;
     const prime = bee.age >= PRIME_AGE[0] && bee.age <= PRIME_AGE[1] ? 1.15 : 1;
@@ -248,9 +250,18 @@ export class Combat {
       this.game.count(bee, 'riposte', 1);
     }
     victim.venom = Math.min(1, victim.venom + (isSoft ? VENOM_SOFT : VENOM));
-    this.game.gain(bee, 'guard', 3);
+    this.springBack(bee);
+    learnFromFight(this.game, bee, victim, 3);
     this.game.count(bee, 'sting', 1);
     if (victim.isHornet || victim.isBee) this.alarm(bee.body.x, bee.body.y, bee.body.z, bee.isBee ? bee : victim);
+  }
+
+  /** The second gift of the sting: whoever has hit can leap away at once. */
+  private springBack(bee: Entity) {
+    const { time } = this.game;
+    if (!bee.hasGift('sting', 1) || time - bee.sprungAt < GIFT.springBack || bee.body.dash <= 0) return;
+    bee.sprungAt = time;
+    bee.body.dash = 0;
   }
 
   /** In the ball and in a web there is no going around the opponent. */
@@ -273,11 +284,11 @@ export class Combat {
     // bots attack from behind most of the time, which would be too much for their victims
     const { factor, isSoft } = hornet.bot ? { factor: 1, isSoft: false } : placeOfBlow(hornet, victim);
     const guardFactor = victim.act === Act.guard ? 0.6 : 1;
-    const damage = 34 * guardFactor * factor * (0.95 + 0.08 * hornet.level('guard'));
+    const damage = 34 * guardFactor * factor * (0.95 + 0.08 * hornet.fighting);
     this.hurt(victim, damage, hornet, 'hornet', { isSoft });
     victim.body.vx += (victim.body.x - hornet.body.x) * 9;
     victim.body.vz += (victim.body.z - hornet.body.z) * 9;
-    this.game.gain(hornet, 'guard', 1.5);
+    learnFromFight(this.game, hornet, victim, 1.5);
     if (!victim.isBee && victim.kind !== Kind.queen) return;
     this.game.count(hornet, 'bite', 1);
     this.alarm(victim.body.x, victim.body.y, victim.body.z, victim);
@@ -300,6 +311,9 @@ export class Combat {
     if (by) provoke(by, victim);
     const damage =
       fullDamage *
+      // the heat of a ball belongs to all of its bees
+      (by && cause !== 'ball' ? by.strength : 1) *
+      victim.toughness *
       (victim.has('armor') ? 0.85 : 1) *
       (victim.surgeSeconds > 0 ? SURGE.damage : 1) *
       (victim.isChild ? CHILD.damage : 1);

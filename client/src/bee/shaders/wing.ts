@@ -1,7 +1,9 @@
 // Wings: a beating wing is drawn as several faint copies. The colours of the membrane come from a thin film.
 import { FOG, SHADOW } from '../../engine/light.ts';
 import { ATLAS } from '../../engine/pmrem.ts';
+import { colorsOf } from '../looks.ts';
 import { SKIN } from './skin.ts';
+import { glslColor, glslList } from './worn-flower.ts';
 
 export const WING_V = `
 ${SKIN}
@@ -17,6 +19,8 @@ out vec2 vU;
 out vec3 vN, vP;
 out float vA;
 flat out int vHind;
+// shimmer that a player wears, 0 for none
+flat out int vShimmer;
 flat out float vWear;
 #ifndef GOLDEN
 flat out float vIn;
@@ -104,6 +108,7 @@ void main() {
   vP = xp(a, b, c, p + hinge);
   vA = see / float(iW.w);
   vHind = int(Hind);
+  vShimmer = int(bt(P_LOOK, row).x + .5);
   gl_Position = uVP * vec4(vP, 1.);
 }`;
 
@@ -113,8 +118,20 @@ in vec2 vU;
 in vec3 vN, vP;
 in float vA;
 flat in int vHind;
+flat in int vShimmer;
 flat in float vWear;
 out vec4 o;
+// the two colours between which a shimmer changes
+${glslList(
+  'vec3',
+  'SHIMMER_NEAR',
+  colorsOf('shimmer').map(({ main }) => glslColor(main)),
+)}
+${glslList(
+  'vec3',
+  'SHIMMER_FAR',
+  colorsOf('shimmer').map(({ second }) => glslColor(second)),
+)}
 #ifdef GOLDEN
 vec3 env(vec3 d) {
   vec3 c = mix(vec3(.10, .13, .045), vec3(.42, .47, .30), smoothstep(-.5, .35, d.y));
@@ -160,6 +177,11 @@ void main() {
   // colours of a thin film
   float thickness = (.55 + .9 * t.g + .35 * vU.y) * sqrt(1. - (1. - nv * nv) / 2.4);
   vec3 interference = .5 + .5 * cos(6.2831 * (thickness * vec3(1.55, 1.85, 2.25) * 1.7 + vec3(.5)));
+  vec3 film = vec3(0.);
+  if (vShimmer > 0) {
+    film = mix(SHIMMER_NEAR[vShimmer - 1], SHIMMER_FAR[vShimmer - 1], smoothstep(.2, .8, interference.g));
+    interference = film * (.5 + interference.b);
+  }
   vec3 shine = env(R) * (F * 1.3 + .10) * mix(vec3(1.), interference * 1.7, .55);
   shine += vec3(1., .95, .85) * 2.4 * SUNK * pow(max(dot(R, uSunDir.xyz), 0.), 45.)
     * mix(vec3(1.), interference * 1.6, .5);
@@ -169,6 +191,14 @@ void main() {
   float trans = pow(max(dot(-V, uRimDir.xyz), 0.), 2.);
   float membraneAlpha = (.17 + .11 * t.g + .25 * F) * membrane;
   vec3 membraneColor = vec3(.50, .40, .24) * (.55 + trans * 1.6);
+  if (vShimmer > 0) {
+    membraneColor = mix(membraneColor, film * (.55 + trans), .7);
+    membraneAlpha = min(membraneAlpha * 1.5 + .07 * membrane, .75);
+    // glitter: every small piece of the wing lights up at another angle
+    vec2 piece = floor(vU * vec2(54., 24.));
+    float turn = fract(sin(dot(piece, vec2(12.9898, 78.233))) * 43758.5453);
+    shine += film * membrane * 1.6 * pow(max(sin(turn * 40. + R.x * 9. + R.y * 13. + R.z * 7.), 0.), 30.);
+  }
   float veinAlpha = clamp(t.r * 1.6, 0., 1.) * .95;
   vec3 veinColor = vec3(.045, .018, .006) + vec3(.26, .10, .025) * (.08 + trans * .4);
 #ifndef GOLDEN

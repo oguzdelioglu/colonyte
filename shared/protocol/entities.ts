@@ -30,9 +30,12 @@ export interface NetEntity {
   hp: number;
   /** See `EntFlag`. */
   flags: number;
+  /** Level of the lineage of a player, and the chosen look, packed by `packStyle`. */
+  kin: number;
+  style: number;
 }
 
-/** Bits of `NetEnt.flags`. */
+/** Bits of `NetEntity.flags`. */
 export const EntFlag = {
   bot: 1,
   alarm: 2,
@@ -47,7 +50,7 @@ export const EntFlag = {
 } as const;
 
 /** Bits of the byte that says which parts follow. The lowest two bits are the form of the position. */
-const Part = { position: 3, orientation: 4, mode: 8, look: 16, status: 32, fresh: 64 } as const;
+const Part = { position: 3, orientation: 4, mode: 8, look: 16, status: 32, fresh: 64, kin: 128 } as const;
 /** Forms of the position: a difference in one byte per axis, the same in steps of 8, or the full position. */
 const Position = { unchanged: 0, near: 1, far: 2, full: 3 } as const;
 const FAR_STEP = 8;
@@ -73,10 +76,11 @@ function changedParts(entity: NetEntity, base: NetEntity): number {
   if (modeChanged || orientationChanged) parts |= Part.orientation;
   if (entity.look !== base.look) parts |= Part.look;
   if (entity.hp !== base.hp || entity.flags !== base.flags) parts |= Part.status;
+  if (entity.kin !== base.kin || entity.style !== base.style) parts |= Part.kin;
   return parts;
 }
 
-const ALL_PARTS = Position.full | Part.orientation | Part.mode | Part.look | Part.status | Part.fresh;
+const ALL_PARTS = Position.full | Part.orientation | Part.mode | Part.look | Part.status | Part.fresh | Part.kin;
 
 /**
  * Writes what has changed.
@@ -126,6 +130,8 @@ export function writeEntity(writer: Writer, entity: NetEntity, base: NetEntity |
   base.look = entity.look;
   base.hp = entity.hp;
   base.flags = entity.flags;
+  base.kin = entity.kin;
+  base.style = entity.style;
   return true;
 }
 
@@ -141,6 +147,7 @@ function writeParts(writer: Writer, entity: NetEntity, parts: number) {
   }
   if (parts & Part.look) writer.u32(entity.look);
   if (parts & Part.status) writer.u8(entity.hp).u8(entity.flags);
+  if (parts & Part.kin) writer.u8(entity.kin).u16(entity.style);
 }
 
 const blankEntity = (id: number): NetEntity => ({
@@ -162,6 +169,8 @@ const blankEntity = (id: number): NetEntity => ({
   look: 0,
   hp: 0,
   flags: 0,
+  kin: 0,
+  style: 0,
 });
 
 /**
@@ -204,6 +213,10 @@ function readParts(reader: Reader, entity: NetEntity, parts: number) {
   if (parts & Part.status) {
     entity.hp = reader.u8();
     entity.flags = reader.u8();
+  }
+  if (parts & Part.kin) {
+    entity.kin = reader.u8();
+    entity.style = reader.u16();
   }
 }
 

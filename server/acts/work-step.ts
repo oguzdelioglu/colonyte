@@ -1,4 +1,5 @@
 import type { Job } from '../../shared/constants.ts';
+import { GIFT } from '../../shared/lineage.ts';
 import { clamp } from '../../shared/rng.ts';
 import { BRIGHT_ZONE, GRADE } from '../../shared/rules.ts';
 import type { Entity } from '../entity.ts';
@@ -57,7 +58,8 @@ export class WorkStep {
    */
   advanceUnit(seconds: number, job: Job): number {
     const { entity } = this;
-    const speed = entity.skill(job) / seconds;
+    const isCheered = entity.cheeredUntil > this.game.time;
+    const speed = (entity.skill(job) * (isCheered ? GIFT.company.work : 1)) / seconds;
     if (entity.bot) return this.advanceBotUnit(speed);
     if (!entity.zoneStart) {
       entity.zoneWidth = clamp(BRIGHT_ZONE.open * speed, BRIGHT_ZONE.min, BRIGHT_ZONE.max);

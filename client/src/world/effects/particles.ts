@@ -359,6 +359,31 @@ export class Particles {
     });
   }
 
+  /** One grain of the coloured trail behind a flying bee. Of a trail of stars, some flash up. */
+  grain(x: number, y: number, z: number, color: RGB, scale: number, isStar: boolean) {
+    if (Math.random() >= this.density) return;
+    const around = 0.3 * scale;
+    const flashes = isStar && Math.random() < 0.4;
+    this.spawn(
+      flashes ? Shape.flash : Shape.glow,
+      x + random(-around, around),
+      y + random(-around, around),
+      z + random(-around, around),
+      {
+        vx: random(-1.2, 1.2),
+        vy: random(-1, 0.6),
+        vz: random(-1.2, 1.2),
+        size: (flashes ? random(0.2, 0.42) : random(0.1, 0.2)) * scale,
+        color,
+        strength: 0.95,
+        cover: 0.55,
+        life: flashes ? random(0.4, 0.9) : random(0.8, 1.6),
+        gravity: 1.1,
+        drag: 1.2,
+      },
+    );
+  }
+
   /** Moves all particles and removes the old ones. windX, windZ: speed of the air; ground: height of the terrain. */
   tick(dt: number, windX: number, windZ: number, ground: (x: number, z: number) => number) {
     let liveCount = 0;

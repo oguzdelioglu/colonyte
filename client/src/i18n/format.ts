@@ -26,9 +26,11 @@ export function formatShortNumber({ locale }: Locale, value: number, decimals = 
   return cached(numberFormats, `${locale}/<${decimals}`, () => new Intl.NumberFormat(locale, options)).format(value);
 }
 
-/** Writes 0.4 as '40%' or '%40'. */
-export const formatPercent = ({ locale }: Locale, share: number): string =>
-  cached(numberFormats, `${locale}/percent`, () => new Intl.NumberFormat(locale, { style: 'percent' })).format(share);
+/** Writes 0.4 as '40%' or '%40', with at most this many decimals. */
+export function formatPercent({ locale }: Locale, share: number, decimals = 0): string {
+  const options = { style: 'percent', maximumFractionDigits: decimals } as const;
+  return cached(numberFormats, `${locale}/%${decimals}`, () => new Intl.NumberFormat(locale, options)).format(share);
+}
 
 /** Picks the plural form for {n}. */
 function chooseForm({ locale }: Locale, message: Message, values?: MessageValues): string {

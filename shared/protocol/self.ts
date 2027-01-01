@@ -27,6 +27,7 @@ export interface SelfState {
   air: number;
   swim: number;
   dash: number;
+  rush: number;
   /** Conditions of the movement, see `MoveEnv`. */
   speed: number;
   windX: number;
@@ -80,6 +81,8 @@ export const Flag = {
   sheltered: 4,
   /** A new player: hornets and robbers leave the bee alone. */
   spared: 8,
+  /** A second dash is possible while the first one recharges. */
+  twice: 16,
   alarm: 32,
   danceReady: 256,
   prey: 512,
@@ -116,6 +119,7 @@ const SELF_FIELDS: readonly (readonly [keyof SelfState, FieldType, number])[] = 
   ['air', 'f32', 1],
   ['swim', 'f32', 1],
   ['dash', 'f32', 1],
+  ['rush', 'f32', 1],
   ['speed', 'u8', 160],
   ['windX', 'i8', 4],
   ['windZ', 'i8', 4],

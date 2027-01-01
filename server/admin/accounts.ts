@@ -5,6 +5,7 @@ import { MIN_POINTS, type Period } from '../../shared/ranking.ts';
 import type { AccountRow } from '../accounts.ts';
 import { type Entity, levelFor, MAX_HP, type SavedLife } from '../entity.ts';
 import type { Game } from '../game.ts';
+import { levelOf } from '../lineage.ts';
 import { currentWeek, pointsOf, type Tally, talliesOf } from '../ranking.ts';
 
 const VISITS_SHOWN = 20;
@@ -62,6 +63,8 @@ export function describeAccount(game: Game, key: string): AdminAccountDetail | n
     bee: describeLife(profile.bee, Kind.bee, entity),
     hornet: describeLife(profile.hornet, Kind.hornet, entity),
     best: Math.max(meta.best, entity?.age ?? 0),
+    lineage: levelOf(profile),
+    entries: Object.keys(meta.lineage?.book ?? {}).length,
     weekPoints: pointsOf(week),
     place: placeOf('all', all),
     weekPlace: placeOf('week', week),

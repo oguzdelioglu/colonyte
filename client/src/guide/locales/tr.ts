@@ -51,6 +51,7 @@ export const tr: GuideMessages = {
     seasons: 'Gün, hava ve mevsimler',
     tasks: 'Bütün görevler',
     abilities: 'Düzey ve yetenekler',
+    lineage: 'Soy',
     league: 'Bal Ligi',
     events: 'Koloni olayları',
     creatures: 'Avcılar ve avlar',
@@ -97,7 +98,8 @@ export const tr: GuideMessages = {
     colonyNote: 'Mevsim, saat, nüfus, bal, çevredeki eşek arıları ve Bal Ligi’ndeki yerin.',
     mapNote: 'Çevrenin kuş bakışı görünümü. {map} bütün bölgeleriyle çayırın haritasını açar.',
     gauges: 'Beden göstergeleri',
-    gaugesNote: 'Enerji, can, ısı; üstte kursak ve polen sepeti. Damla, sıradaki arı sütüne kaç görev kaldığını sayar.',
+    gaugesNote:
+      'Enerji, can, ısı; üstte kursak ve polen sepeti. Damla, sıradaki arı sütüne kaç görev kaldığını sayar. Yeteneklerinin arkasındaki hücre, yenisine giderken dolar.',
     dash: 'Atılma',
     dashNote: 'Hücre dolunca yeniden atılabilirsin.',
     marker: 'Hedef işareti',
@@ -248,13 +250,36 @@ export const tr: GuideMessages = {
       'Görev bitince üç seçenek gelir. Rakam tuşuyla ya da dokunarak seçersin; seçmezsen ilki başlar. Görevler yaşına, mevsime, havaya ve koloninin ihtiyacına göre değişir.',
     streak:
       'Art arda görev bitirmek seri yapar, her halka ödülü {share} artırır (en çok 5). Görev atlamak ya da yere düşmek seriyi sıfırlar. Beğenmediğin görevi {skip} ile değiştir.',
-    levels:
-      'Her meslekte 5 düzey vardır ({levels} ustalık). Her düzey o işi {share} hızlandırır ve üç yetenekten birini seçtirir. Bir ömürde en çok {n} yetenek taşırsın.',
+    levels: 'Her meslekte 5 düzey vardır ({levels} ustalık), her düzey o işi {share} hızlandırır.',
+    abilities:
+      'Yetenekler bu ömürde kazandığın ustalıkla gelir, hangi işten olursa olsun: {at} ustalıkta üç yetenekten birini seçersin. Miras aldığın yetenek ilkinin yerini tutar. Bir ömürde {n} yeteneğe yer vardır, soy seviyen {more} yer daha açar.',
   },
   synergies: {
     title: 'Birlikte çalışan yetenekler',
     intro:
       'Birbirine uyan iki yetenek ek bir etki açar. Yeni yeteneğin kartı bir çifti tamamlıyorsa bunu yazar; miras aldığın yetenek de sayılır.',
+  },
+  lineage: {
+    intro:
+      'Arı ölür, soyu kalır. Bal arısı ve eşek arısı olarak yaşadığın bütün ömürlerin puanı toplanır ve hiç düşmeyen bir seviye olur. Soy penceresi başlangıç ekranından, mola menüsünden ve Yaşam Kartı’nın yanından açılır.',
+    alt: 'Dallarıyla miras ağacı',
+    caption: 'Her dal, puanlarının şu anda ne işe yaradığını yazar. İki büyük hücre dalın armağanlarıdır.',
+    level: 'Seviye',
+    points: 'Puan',
+    places: 'Bir ömürde {n} yeteneğe yer vardır. {first}. seviye bir yer daha açar, {second}. seviye bir tane daha.',
+    treeTitle: 'Miras ağacı',
+    tree: 'Her seviye hem arının hem eşek arının ağacına birer puan getirir, ta ki bütün dallar dolana kadar: arının ağacı {bee}. seviyede, üç dallı eşek arısı ağacı {hornet}. seviyede dolar. Puanları istediğin zaman dağıtırsın. İki ömür arasında, yani Yaşam Kartı’nda ve ilk hücrenden çıkana kadar hepsini geri alıp başka bir yol deneyebilirsin.',
+    strength:
+      'Dolu bir ağaç arını dövüşte yaklaşık dörtte bir güçlendirir. Tam zamanında bir sıyrılış yine de daha çok iş görür.',
+    fair: 'Soyu seninkinden {n} seviyeden fazla düşük olan bir oyuncuyu yenmek puan getirmez.',
+    notebook:
+      'Defter, ilk kez gördüğün ve yaptığın her şeyi tutar, toplam {n} kayıt. Her kayıt soyuna puan kazandırır ama Bal Ligi’nde sayılmaz. Eksik kalan özel anlara nasıl ulaşacağını da söyler.',
+    page: 'Sayfa',
+    entries: 'Kayıt',
+    each: 'Kayıt başına puan',
+    album: 'Bitirdiğin her ömrün kartı albüme girer: son {latest} ömrün ve en iyi {best} ömrün.',
+    looks: 'Bazı seviyeler arına ve eşek arına yeni bir görünüm açar. Herkes görür, kimseye üstünlük sağlamaz.',
+    opens: 'Açıldığı seviye',
   },
   howTo: {
     clean: 'Koyu tabanlı gözler kirlidir. Her göz için yeniden bas, parlak bölümde bırak.',
@@ -358,7 +383,7 @@ export const tr: GuideMessages = {
     reward: 'Birini kurtarmak 14 ustalık kazandırır, aynı arıyı kurtarmak beş dakikada bir.',
     end: 'Kurtulmazsan ömrün biter ve Yaşam Kartın çıkar. Kartı görsel olarak kaydedebilirsin. Yanında hangi rekorunu kırdığın ya da rekoruna ne kaldığı yazar.',
     reborn:
-      'Yeni yumurtadan doğarsın. Ustalığının dörtte biri ve seçtiğin bir yetenek yavruna geçer. Her meslekte bugüne dek bıraktığın en iyi değer sayılır, kısa bir ömür mirasını azaltmaz. Arın ve eşek arın ayrı miras bırakır. Oyunu bilen arı girişte, uçmaya hazır başlar; hava kötüyse petekte.',
+      'Yeni yumurtadan doğarsın. Ustalığının yarısı ve seçtiğin bir yetenek yavruna geçer. Her meslekte bugüne dek bıraktığın en iyi değer sayılır, kısa bir ömür mirasını azaltmaz. Arın ve eşek arın ayrı miras bırakır. Oyunu bilen arı girişte, uçmaya hazır başlar; hava kötüyse petekte.',
     disconnect: 'Bağlantın dışarıda koparsa arın kendi başına eve uçar, yolda ona hiçbir şey zarar veremez.',
   },
   hornet: {
@@ -399,6 +424,12 @@ export const tr: GuideMessages = {
   news: {
     intro: 'Oyundaki son değişiklikler, en yenisi üstte.',
     january: 'Ocak 2027',
+    lineage:
+      'Soy: bütün ömürlerinden oluşan, hiç düşmeyen bir seviye ve her yeni arını biraz daha güçlendiren bir ağaç.',
+    notebook: 'İlk kez gördüğün ve yaptığın her şey için bir defter, ömürlerinin kartları için bir albüm.',
+    looks: 'Takılacak amblemler, parıldayan kanatlar, çiçekler ve izler. Hepsi soy seviyenle açılıyor.',
+    abilities: 'Yetenekler artık bütün ömre yayılıyor, yavruna da ustalığının dörtte biri yerine yarısı kalıyor.',
+    young: 'Genç arılar dışarıda daha çok görev alıyor, her yaşa kendi işi daha sık geliyor.',
     couch: 'Aynı ekranda, yan yana iki kişi: biri klavyeyle öteki oyun koluyla ya da ikisi de oyun koluyla.',
     people: 'Bir tarayıcıda herkesin kendi hayatıyla oynadığı birkaç kişi ve çocuklar için sohbetsiz bir profil.',
     tv: 'Televizyon ayarı: her şey koltuktan okunacak kadar büyük.',
@@ -452,6 +483,9 @@ export const tr: GuideMessages = {
     child: 'Çocuğum oynayabilir mi?',
     childAnswer:
       'Sohbet 13 yaşından büyükler içindir. Yanında oynayan daha küçük bir çocuk için sohbetsiz bir profil var: başlangıç ekranının üstündeki ada bas ve “Çocuk”u seç. O zaman düşmanlar yarı hasar verir, yabancılar onu çağıramaz, oyuncuların yönettiği eşek arıları da arısını avlayamaz.',
+    strength: 'Eskiden beri oynayanlar benden güçlü mü?',
+    strengthAnswer:
+      'Biraz. Dolu bir miras ağacı arıyı yaklaşık dörtte bir güçlendirir ve dolması pek çok ömür sürer. Yeni oyuncular başta korunur, kendinden {n} seviyeden fazla düşük bir oyuncuyu yenen de puan alamaz. Bal Ligi’ndeki yarış her pazartesi herkes için sıfırdan başlar.',
     friend: 'Arkadaşımla nasıl oynarım?',
     friendAnswer:
       '“Parti ve arkadaşlar” penceresini aç (Y tuşu ya da mola ekranı). Bağlantıyı gönder: bağlantıyla gelen, komşu hücrende doğar ve hemen partine girer. O sırada çayırda olan oyuncular listede görünür, oradan da çağırabilirsin. Aynı taraftan altı kişiye kadar parti kurulur. Üyeler birbirini her yerde görür: ekranda adı, canı ve uzaklığıyla, ayrıca pusulada ve haritada.',
@@ -471,7 +505,7 @@ export const tr: GuideMessages = {
       'Pusuladaki simgeyi izle. Uzaktaysa ışık sütunu, yakındaysa yanıp sönen çiçek ya da göz görürsün. Bir türlü olmuyorsa başka görev iste.',
     privacy: 'Oyunu işletenler neleri görür?',
     privacyAnswer:
-      'Adını, arını ve nerede olduğunu, puanını, arkadaşlarını ve partini, sohbette yazdıklarını; her girişin için de ne zaman başlayıp bittiğini, internet adresini (IP), ülkeni, dilini, cihazının türünü ve tarayıcın söylüyorsa seni buraya getiren sayfayı ya da uygulamayı. İlk geliş yolun hesabınla birlikte saklanır. Sohbet mesajları diske hiç yazılmaz: sunucu son 200 mesajı en çok on iki saat tutar. Giriş kayıtları 30 gün sonra silinir; yedeklerde yaklaşık bir hafta daha kalabilir. Bu bilgiler oyunu başkaları için bozanları bulmaya yarar. Çocuk profilinin girişleri adres olmadan saklanır ve istatistiklere hiç girmez. Hesap anahtarının ikinci bir kopyası çerezde durur; tarayıcı deposunu boşaltsa da arın böylece yerinde kalır, çerez başka hiçbir işe yaramaz. Puanı olmayan bir hesap {days} gün hiç açılmazsa silinir, ilerlemesi olan hesap kalır. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresten üretilen bir kod da saklanır.',
+      'Adını, arını ve nerede olduğunu, puanını, defterini, ömürlerinin kartlarını, arkadaşlarını ve partini, sohbette yazdıklarını; her girişin için de ne zaman başlayıp bittiğini, internet adresini (IP), ülkeni, dilini, cihazının türünü ve tarayıcın söylüyorsa seni buraya getiren sayfayı ya da uygulamayı. İlk geliş yolun hesabınla birlikte saklanır. Sohbet mesajları diske hiç yazılmaz: sunucu son 200 mesajı en çok on iki saat tutar. Giriş kayıtları 30 gün sonra silinir; yedeklerde yaklaşık bir hafta daha kalabilir. Bu bilgiler oyunu başkaları için bozanları bulmaya yarar. Çocuk profilinin girişleri adres olmadan saklanır ve istatistiklere hiç girmez. Hesap anahtarının ikinci bir kopyası çerezde durur; tarayıcı deposunu boşaltsa da arın böylece yerinde kalır, çerez başka hiçbir işe yaramaz. Puanı olmayan bir hesap {days} gün hiç açılmazsa silinir, ilerlemesi olan hesap kalır. Bir yasakta ad ve hesap yasak bitene kadar saklanır. Ağ yasağında adresten üretilen bir kod da saklanır.',
     browsers: 'Hangi tarayıcılar çalışır?',
     browsersAnswer: 'WebGL 2 destekleyen güncel Chrome, Safari, Firefox ve Edge.',
   },

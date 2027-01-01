@@ -3,6 +3,7 @@ import { Act, Mode } from '../../shared/actions.ts';
 import { Button } from '../../shared/constants.ts';
 import { type Body, takeoff } from '../../shared/move.ts';
 import type { Entity } from '../entity.ts';
+import { learnFromFight } from '../game/fairness.ts';
 import type { Game } from '../game.ts';
 import { dodged, evading } from '../wild.ts';
 import { findTarget, tellIfSpared } from './targeting.ts';
@@ -77,10 +78,15 @@ export function carryPrey(game: Game, hornet: Entity, dt: number) {
   bee.holder = null;
   bee.cause = 'hornet';
   game.die(bee, hornet);
-  hornet.prey = 1;
-  hornet.preyId = bee.id;
-  game.gain(hornet, 'guard', 5);
+  takePrey(hornet, bee);
+  learnFromFight(game, hornet, bee, 5);
   game.count(hornet, 'prey', 1);
+}
+
+/** The hornet takes the dead animal along to the nest. */
+export function takePrey(hornet: Entity, animal: Entity) {
+  hornet.prey = Math.min(hornet.preyLimit, hornet.prey + 1);
+  hornet.preyId = animal.id;
 }
 
 // ---- carrying the wounded ----

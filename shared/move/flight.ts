@@ -56,12 +56,13 @@ const surface = new Hit();
 const landingPlace = new Hit();
 
 /** True while the body is in the fast part of a dash. */
-export const isDashing = (body: Body, env: MoveEnv) => env.dash > 0 && body.dash > env.dash - DASH.time;
+export const isDashing = (body: Body, env: MoveEnv) => env.dash > 0 && body.rush > DASH.safe - DASH.time;
 
 /** Starts a dash in the direction of the wish, or forward without one. A walking body takes off first. */
 export function startDash(body: Body, spec: MoveSpec, input: MoveInput, wish: Wish, env: MoveEnv) {
   if (body.mode === Mode.walk) takeoff(body, 0.5);
-  body.dash = env.dash;
+  body.dash += env.dash;
+  body.rush = DASH.safe;
   let { x, y, z } = wish;
   if (wish.strength < 0.15) {
     x = -Math.sin(input.yaw);

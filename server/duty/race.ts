@@ -3,6 +3,7 @@
 import { TICK } from '../../shared/constants.ts';
 import { GHOST_RATE, type PackedPath, PathRecorder } from '../../shared/ghost.ts';
 import type { Entity } from '../entity.ts';
+import { note } from '../game/notebook.ts';
 import type { Game } from '../game.ts';
 import type { Duty } from './types.ts';
 
@@ -70,6 +71,7 @@ function finishRace(game: Game, entity: Entity, race: RaceRun, ms: number, recor
   race.path.add(x, y, z);
   entity.race = null;
   entity.client?.event({ t: 'raced', ms, best: record?.ms ?? 0 });
+  note(entity, 'moment', 'race');
   if (record && record.ms <= ms) return;
   if (record) game.gain(entity, 'forager', NEW_BEST_XP);
   if (!entity.owner) return;

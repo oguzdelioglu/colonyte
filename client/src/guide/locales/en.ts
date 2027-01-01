@@ -50,6 +50,7 @@ export const en = {
     seasons: 'Day, weather and seasons',
     tasks: 'Every task',
     abilities: 'Levels and abilities',
+    lineage: 'Your lineage',
     league: 'Honey League',
     events: 'Colony events',
     creatures: 'Hunters and prey',
@@ -97,7 +98,7 @@ export const en = {
     mapNote: 'Your surroundings, seen from above. {map} opens the map of the whole meadow with all zones.',
     gauges: 'Body gauges',
     gaugesNote:
-      'Energy, health, heat; crop and pollen baskets above. The drop counts the tasks up to the next royal jelly.',
+      'Energy, health, heat; crop and pollen baskets above. The drop counts the tasks up to the next royal jelly. Behind your abilities a cell fills up on the way to the next one.',
     dash: 'Dash',
     dashNote: 'When the cell is full you can dash again.',
     marker: 'Target marker',
@@ -248,13 +249,36 @@ export const en = {
       'After each task you get three options. Pick one with a number key or a tap; if you do nothing, the first one starts. Tasks follow your age, the season, the weather and what the colony needs.',
     streak:
       'Finishing tasks in a row builds a streak worth {share} more reward per step, up to 5. Skipping or being knocked down resets it. Swap a task you dislike with {skip}.',
-    levels:
-      'Each job has 5 levels ({levels} skill). A level makes that work {share} faster and lets you choose one of three abilities. You can carry up to {n} in a lifetime.',
+    levels: 'Each job has 5 levels ({levels} skill), and every level makes that work {share} faster.',
+    abilities:
+      'Abilities come with the skill that you gain in this life, whatever the job: at {at} you choose one of three. One that you have inherited takes the place of the first. A life has room for {n} abilities, and your lineage opens {more} more places.',
   },
   synergies: {
     title: 'Abilities that work together',
     intro:
       'Two abilities that belong together open an extra effect. The card of a new ability tells you when it completes a pair, also with the ability you inherited.',
+  },
+  lineage: {
+    intro:
+      'A bee dies, its lineage stays. The points of all your lives, as a bee and as a hornet, add up to a level that never falls. You open it on the start screen, in the pause menu and beside the Life Card.',
+    alt: 'The tree of inheritance with its branches',
+    caption: 'Every branch tells you what its points do right now. The two large cells are its gifts.',
+    level: 'Level',
+    points: 'Points',
+    places:
+      'A life has room for {n} abilities. Level {first} opens a place for one more, and level {second} for another.',
+    treeTitle: 'The tree of inheritance',
+    tree: 'Every level gives a point to the tree of your bee and one to the tree of your hornet, until all branches are full: at level {bee} for the bee, and at level {hornet} for the hornet, which has three branches. You give the points out whenever you like. Between two lives, on the Life Card and until you leave your first cell, you can take them all back and try another way to live.',
+    strength: 'A full tree makes a bee about a quarter stronger in a fight. A well-timed dodge still counts for more.',
+    fair: 'Beating a player whose lineage is more than {n} levels below yours brings no points.',
+    notebook:
+      'The notebook keeps the first time of everything that you find and do, {n} entries in all. Each one gives points to your lineage, but none for the Honey League. For the special moments that are still missing it tells you how to get there.',
+    page: 'Page',
+    entries: 'Entries',
+    each: 'Points each',
+    album: 'The card of every life you finish goes into the album: the latest {latest} and the best {best}.',
+    looks: 'Some levels open a new look for your bee and your hornet. Everybody sees it, and it gives no advantage.',
+    opens: 'Opens at level',
   },
   howTo: {
     clean: 'Dark cells are dirty. Press again for each one and release in the bright part.',
@@ -357,7 +381,7 @@ export const en = {
     reward: 'Saving someone earns 14 skill, for the same bee once in five minutes.',
     end: 'If nobody comes, that life ends and you get a Life Card you can save as an image. Beside it you see which of your records you broke, or how much was missing.',
     reborn:
-      'You are born again from a new egg. A quarter of your skill and one ability of your choice carry over. In every job the best that you ever passed on counts, so a short life takes nothing away. Your bee and your hornet pass on separately. Whoever knows the game starts at the entrance, ready to fly; in bad weather, on the comb.',
+      'You are born again from a new egg. Half of your skill and one ability of your choice carry over. In every job the best that you ever passed on counts, so a short life takes nothing away. Your bee and your hornet pass on separately. Whoever knows the game starts at the entrance, ready to fly; in bad weather, on the comb.',
     disconnect: 'If your connection drops outside, your bee flies home by itself, and nothing can hurt it on the way.',
   },
   hornet: {
@@ -400,6 +424,12 @@ export const en = {
   news: {
     intro: 'The latest changes to the game, the newest first.',
     january: 'January 2027',
+    lineage:
+      'Your lineage: a level made of all your lives that never falls, and a tree that makes every new bee a little stronger.',
+    notebook: 'A notebook for the first time of everything, and an album with the cards of your lives.',
+    looks: 'Emblems, shimmering wings, flowers and trails to wear. The level of your lineage opens them.',
+    abilities: 'Abilities are spread over the whole life now, and half of your skill passes on instead of a quarter.',
+    young: 'Young bees get more tasks outside, and every age gets more of its own work.',
     couch: 'Two players at one screen, side by side: one with the keyboard, one with a gamepad, or both with gamepads.',
     people: 'Several people in one browser, each with a life of their own, and a profile without a chat for children.',
     tv: 'A setting for the television: everything is large enough to read from the sofa.',
@@ -453,6 +483,9 @@ export const en = {
     child: 'Can my child play?',
     childAnswer:
       'The chat is for players from the age of 13. For a younger child who plays beside you there is a profile without a chat: press the name at the top of the start screen and choose “Child”. Enemies then do half the damage, strangers cannot send invitations, and hornets that are players cannot hunt the bee.',
+    strength: 'Are players who have been here for long stronger than me?',
+    strengthAnswer:
+      'A little. A full tree of inheritance makes a bee about a quarter stronger, and it takes many lives to fill it. New players are protected at first, and whoever beats a player more than {n} levels below gets no points for it. The race of the Honey League begins again every Monday, for everybody at zero.',
     friend: 'How do I play with a friend?',
     friendAnswer:
       'Open “Party and friends” (key Y, or the pause screen). Send the link: whoever opens it is born in the cell next to yours and is in your party at once. Players who are already in the meadow are in the list and can be invited there. Up to six on the same side form a party and see each other everywhere: with name, health and distance on the screen, on the compass and on the map.',
@@ -472,7 +505,7 @@ export const en = {
       'Follow the icon on the compass. From afar you see a beam of light, up close a blinking flower or cell. If it does not work out, ask for another task.',
     privacy: 'What do the operators of the game see?',
     privacyAnswer:
-      'Your name, your bee and where it is, your points, friends and party, what you write in the chat, and for every visit when it began and ended, your internet address, your country, the language, the kind of device, and the page or app that led you here if your browser tells it. The first way you came is kept with your account. Chat messages are never written to a disk: the server keeps the last 200 for at most twelve hours. The visits are deleted after 30 days; a backup can hold them about a week longer. They help to find out who spoils the game for others. The visits of a child profile are stored without the address, and statistics never count them. A cookie holds a second copy of the key to your account, so that your bee is still there when the browser empties its storage; it serves nothing else. An account without points is deleted after {days} days without a visit, one with progress is kept. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address.',
+      'Your name, your bee and where it is, your points, your notebook, the cards of your lives, friends and party, what you write in the chat, and for every visit when it began and ended, your internet address, your country, the language, the kind of device, and the page or app that led you here if your browser tells it. The first way you came is kept with your account. Chat messages are never written to a disk: the server keeps the last 200 for at most twelve hours. The visits are deleted after 30 days; a backup can hold them about a week longer. They help to find out who spoils the game for others. The visits of a child profile are stored without the address, and statistics never count them. A cookie holds a second copy of the key to your account, so that your bee is still there when the browser empties its storage; it serves nothing else. An account without points is deleted after {days} days without a visit, one with progress is kept. For a ban, the name and the account are stored until it ends, and for a ban of a network also a code made from its address.',
     browsers: 'Which browsers work?',
     browsersAnswer: 'Current versions of Chrome, Safari, Firefox and Edge with WebGL 2.',
   },

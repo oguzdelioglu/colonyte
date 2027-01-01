@@ -1,17 +1,19 @@
 // Being wounded, rescue and death.
 import { Act, Mode } from '../../shared/actions.ts';
-import { DOWN_BOT_S, DOWN_S, Kind } from '../../shared/constants.ts';
+import { Kind } from '../../shared/constants.ts';
 import { compareWithRecords, raiseRecords } from '../../shared/records.ts';
 import { WILD } from '../../shared/wild.ts';
 import { Surface } from '../../shared/world.ts';
 import { loseHaul } from '../acts/haul.ts';
 import { endGrapple } from '../combat/grapple.ts';
+import { takePrey } from '../combat/grip.ts';
 import { call } from '../duty.ts';
 import type { Entity, Owner } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { bequeath } from '../legacy.ts';
 import { offerCode } from './account.ts';
 import { resultsOf } from './life-card.ts';
+import { note } from './notebook.ts';
 
 /** Players within this distance hear a call for help, in cm. */
 const CALL_DISTANCE = 500;
@@ -49,7 +51,7 @@ export function fall(game: Game, entity: Entity, by: Entity | null) {
     game.die(entity, by);
     return;
   }
-  entity.downSeconds = entity.owner ? DOWN_S : DOWN_BOT_S;
+  entity.downSeconds = entity.rescueSeconds;
   entity.setAct(Act.none);
   entity.web = -1;
   entity.workProgress = 0;
@@ -174,10 +176,7 @@ function rewardHunters(game: Game, animal: Entity, by: Entity | null) {
     hunter.energy = Math.min(100, hunter.energy + (hunter.isHornet ? 14 : 6));
     game.events.contribute(hunter, 'kill', animal.foeKind, 1);
     // a hornet carries the grub to the nest
-    if (animal.kind === Kind.grub && hunter === by && hunter.isHornet && !hunter.holding) {
-      hunter.prey = 1;
-      hunter.preyId = animal.id;
-    }
+    if (animal.kind === Kind.grub && hunter === by && hunter.isHornet && !hunter.holding) takePrey(hunter, animal);
     hunter.client?.event({ t: 'slain', k: animal.foeKind, xp, own: hunter === by ? 1 : 0 });
   }
   animal.hitters.clear();
@@ -193,6 +192,8 @@ function endLife(game: Game, entity: Entity, owner: Owner, by: Entity | null) {
   meta.records = raiseRecords(records, results);
   meta.lives++;
   meta.best = Math.max(meta.best, entity.age);
+  if (card.full) note(entity, 'moment', 'fulllife');
+  game.store.album.add(id, card);
   // the card stays until the player has chosen what passes on, also when the connection is lost before
   bequeath(profile, entity, card);
   if (entity.isBee) profile.bee = null;

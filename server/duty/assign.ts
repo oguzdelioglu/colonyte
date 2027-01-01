@@ -5,7 +5,7 @@ import { RACE_COURSES } from '../../shared/rings.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { Zone } from '../zones.ts';
-import { DEADLY_TASKS, HORNET_TASKS, JOB_TASKS, riskOf } from './catalog.ts';
+import { DEADLY_TASKS, findTask, HORNET_TASKS, isOutside, JOB_TASKS, OUTINGS, riskOf } from './catalog.ts';
 import { openFields, outdoors, possible } from './conditions.ts';
 import {
   BEE_LESSONS,
@@ -28,8 +28,13 @@ const REPEAT_LIMITS = [5, 3, 1, 0];
 const MIN_VISIT_DISTANCE = 60;
 
 /** Chances of the job: above the first value any job, above the second what the colony needs, otherwise by age. */
-const ANY_JOB_ABOVE = 0.78;
-const NEEDED_JOB_ABOVE = 0.52;
+const ANY_JOB_ABOVE = 0.84;
+const NEEDED_JOB_ABOVE = 0.6;
+/** Chance that a bee which still works in the hive is sent out. After this many tasks inside in a row it is certain. */
+const OUTING_CHANCE = 0.3;
+const MOST_INSIDE_IN_A_ROW = 2;
+/** The last outings are not repeated, as long as there are others. */
+const DIFFERENT_OUTINGS = 3;
 
 // ---- what the colony needs ----
 const LOW_FOOD = 26000;
@@ -134,6 +139,19 @@ function chooseJob(game: Game, ownJob: Job): Job {
   return ownJob;
 }
 
+/** The first phases of a life take place in the hive, but nobody has to stay in there. Null: work inside is next. */
+function chooseOuting(game: Game, entity: Entity, ownJob: Job, previous: string): string | null {
+  const outings = OUTINGS[ownJob];
+  if (!outings) return null;
+  const lastOnes = entity.recentDuties.slice(0, MOST_INSIDE_IN_A_ROW);
+  const wasLongInside = lastOnes.length === MOST_INSIDE_IN_A_ROW && !lastOnes.some(isOutside);
+  if (!wasLongInside && !game.rng.chance(OUTING_CHANCE)) return null;
+  const suitable = outings.filter((name) => name !== previous && possible(game, entity, name));
+  const others = suitable.filter((name) => !entity.recentDuties.slice(0, DIFFERENT_OUTINGS).includes(name));
+  const choices = others.length ? others : suitable;
+  return choices.length ? game.rng.pick(choices) : null;
+}
+
 function chooseHornetWork(game: Game, entity: Entity, previous: string): Duty {
   const assign = (name: string, goal: number) => {
     remember(entity, name);
@@ -159,6 +177,9 @@ function chooseWork(game: Game, entity: Entity, previous = ''): Duty {
   const job = chooseJob(game, ownJob);
   if (previous !== 'warm' && possible(game, entity, 'warm') && rng.chance(0.6)) return assign('warm', 15, 'nurse');
   if (previous !== 'water' && game.colony.temp > HOT_HIVE && outdoors(game)) return assign('water', 0.5, 'forager');
+  const outing = chooseOuting(game, entity, ownJob, previous);
+  const task = outing && findTask(outing);
+  if (outing && task) return assign(outing, task.goal, task.job);
 
   const candidateJobs: Job[] = [job, ownJob, 'builder', 'cleaner', 'nurse', 'guard'];
   for (const repeatLimit of REPEAT_LIMITS) {
@@ -216,10 +237,10 @@ function makeNamedDuty(game: Game, entity: Entity, name: string): Duty {
   const isNamed = ([taskName]: readonly [string, number]) => taskName === name;
   const deadly = DEADLY_TASKS.find(isNamed);
   if (deadly && !entity.isHornet) return makeDuty(game, entity, name, deadly[1], 'guard');
-  const job = JOBS.find((candidate) => JOB_TASKS[candidate].some(isNamed));
-  const task = job ? JOB_TASKS[job].find(isNamed) : HORNET_TASKS.find(isNamed);
-  if (task) {
-    const duty = makeDuty(game, entity, name, task[1], job ?? '');
+  const task = findTask(name);
+  const goal = task?.goal ?? HORNET_TASKS.find(isNamed)?.[1];
+  if (goal !== undefined) {
+    const duty = makeDuty(game, entity, name, goal, task?.job ?? '');
     if (name === 'visit') duty.zone = Zone.daisy;
     return duty;
   }

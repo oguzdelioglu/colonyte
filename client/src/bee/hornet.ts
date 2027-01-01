@@ -7,6 +7,7 @@ import { HEAD, startBody } from './hornet/body.ts';
 import { addHead, addHornetAntennae, addHornetProboscis, addMandibles } from './hornet/head.ts';
 import { addLegs } from './hornet/legs.ts';
 import { addThorax, addWaist } from './hornet/thorax.ts';
+import { addWornFlower } from './parts/flower.ts';
 import { placeWings } from './parts/wings.ts';
 import { BONE } from './rig.ts';
 
@@ -25,5 +26,7 @@ export function buildHornet({ q, hair }: BuildOpt): BeeModel {
   addLegs(body);
   addHornetSting(body);
   placeWings(B, [0.12, 0.25], [-0.12, 0.33], 0.37);
+  // above the left eye
+  addWornFlower(B, { foot: [HEAD.x + 0.03, HEAD.y + 0.46, HEAD.z + 0.17], axis: [0.1, 0.78, 0.62], size: 0.26 });
   return B.build();
 }

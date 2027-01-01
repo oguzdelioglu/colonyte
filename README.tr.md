@@ -16,6 +16,7 @@ Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
 ## Oyunda ne yaparsın
 
 - **Bütün bir ömür yaşarsın.** Bir arı günü 4 dakika, bir ömür 168 dakika oyundur. Temizlikçi başlar; bakıcı, mumcu, bekçi ve tarlacı olursun. Sen yokken arın hücresinde uyur.
+- **Soyunu büyütürsün.** Arılar ölür, soy kalır. Kazandığın her puan onun seviyesini kalıcı olarak yükseltir. Her seviye miras ağacına bir puan verir, her yeni ömürde puanları başka türlü dağıtabilirsin. Yaşadığın ömürler albümde kalır, tarla defteri her şeyin ilkini saklar.
 - **Tek bir koloni için çalışırsın.** Nektar, polen, kuluçka, petek ve ısı herkesin ortak işidir. Kış dört saatte bir gelir, koloninin onu nasıl atlatacağını depodaki bal belirler.
 - **Arı gibi anlaşırsın, istersen yazarsın.** Petekte dans edersin, arkandaki arılar çiçeklerinin yönünü ve uzaklığını öğrenir. Sohbette herkes için, her taraf için ve partin için ayrı kanal, bir de çayırda olup bitenler var.
 - **Parti kurarsın.** Aynı taraftan altı oyuncuya kadar herkes birbirini her yerde görür: ekranda, pusulada ve haritada. Yakındakileri çağırır ya da arkadaşına bağlantı gönderirsin.

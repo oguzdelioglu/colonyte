@@ -130,6 +130,16 @@
 }
 
 /* Variants */
+.fest.f-kin .f {
+  fill: var(--leaf);
+  stroke: #f3fadb;
+}
+.fest.f-kin .g {
+  stroke: var(--leaf);
+}
+.fest.f-kin .ft small {
+  color: var(--leaf);
+}
 .fest.f-duty .fh {
   width: 58px;
   height: 67px;

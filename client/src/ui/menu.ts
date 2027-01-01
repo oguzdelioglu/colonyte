@@ -13,6 +13,7 @@ import { REPO } from '../links.ts';
 import { createElement, type IconName, icon, logo, setText, setVisible, usesPad } from './dom.ts';
 import { focusOn } from './focus.ts';
 import { League } from './league.ts';
+import { createLineageWay, type LineageWay } from './lineage/way.ts';
 import { guideSheet, leagueSheet, peopleSheet, recoverSheet, settingsSheet } from './panels.ts';
 import { isChild, isUnknown, isVisitor, knownPeople, useGuest, useNewPerson } from './people.ts';
 import { readyName } from './ready-names.ts';
@@ -62,6 +63,8 @@ export class Menu {
   busy = false;
   onPlay: (name: string, side: number) => void = () => {};
   onSide: (side: number) => void = () => {};
+  /** The player wants to see the lineage. */
+  onLineage: () => void = () => {};
   onTap: () => void = () => {};
 
   private readonly session: Session;
@@ -87,6 +90,8 @@ export class Menu {
   private title!: HTMLElement;
   private main!: HTMLElement;
   private league!: League;
+  /** Only for players who have one. */
+  private lineage!: LineageWay;
   /** Another player joins at this screen. */
   private addButton!: HTMLElement;
   /** Left and right edge of the free space between text and ranking, as shares of the width. Null: no ranking there. */
@@ -128,6 +133,10 @@ export class Menu {
     this.title = createElement('h1', '', {});
     this.title.innerHTML = logo();
     this.addButton = this.createAddButton();
+    this.lineage = createLineageWay(() => {
+      this.onTap();
+      this.onLineage();
+    });
     this.main = this.createMain();
     this.league = new League(this.session.ranking);
     this.league.root.classList.add('m-league');
@@ -254,6 +263,7 @@ export class Menu {
         'div',
         'm-ways',
         {},
+        this.lineage.root,
         createElement(
           'a',
           'm-guide',
@@ -463,6 +473,7 @@ export class Menu {
     const savedLife = this.savedLifeText(peek?.me ?? null);
     this.savedLife.textContent = savedLife;
     setVisible(this.savedLife, !!savedLife);
+    this.updateLineage(peek?.me ?? null);
     if (peek) this.updateWorldState(peek);
     this.updateRanking();
     const { sentAway } = this.session;
@@ -483,6 +494,14 @@ export class Menu {
       setText(label, t('menu.places', { taken, total }));
       label.style.setProperty('--v', String(total ? taken / total : 1));
     }
+  }
+
+  /** The button waits for the models, because the insect stands beside the window. */
+  private updateLineage(me: Peek['me']) {
+    const { root, show } = this.lineage;
+    setVisible(root, !!me?.kin);
+    root.disabled = !this.ready || this.busy;
+    if (me) show({ points: me.pts, free: this.side === HORNET ? me.free.hornet : me.free.bee });
   }
 
   private savedLifeText(me: Peek['me']): string {

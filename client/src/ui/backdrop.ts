@@ -113,6 +113,10 @@ export class Backdrop {
   species = 0;
   /** Left and right edge of the free space on a wide screen, as shares of the width; null: everything right of the text. */
   room: () => readonly [number, number] | null = () => null;
+  /** What the player wears on the chosen side, packed as in shared/lineage.ts. */
+  style: () => number = () => 0;
+  /** An open window stands beside the insect, and the player looks at both. */
+  isWatched = false;
   private readonly crew: Crew;
   private readonly quality: Quality;
   private renderer: BeeRenderer | null = null;
@@ -147,7 +151,7 @@ export class Backdrop {
     this.updateChange(dt);
     const [width, height] = this.pictureSize();
     const portrait = this.portraitOfSize(width, height);
-    this.prepare(portrait);
+    this.prepare(portrait, this.style());
     portrait.shot = this.shotFor(width, height);
     const arrival = 1 - easeOut(this.entering);
     const departure = this.leaving * this.leaving;
@@ -204,9 +208,10 @@ export class Backdrop {
     return new Portrait(this.renderer, width, height, Math.max(2, this.quality.msaa));
   }
 
-  private prepare(portrait: Portrait) {
+  private prepare(portrait: Portrait, style: number) {
     const hairCount = this.crew.renderer.species[this.species]!.hair?.count ?? 0;
     portrait.species = this.species;
+    portrait.style = style;
     portrait.lod = 0;
     portrait.hairs = Math.min(hairCount, this.quality.heroHair);
     portrait.hairW =
@@ -249,13 +254,13 @@ export class Backdrop {
     else if (this.resolution > 0.55) this.resolution *= 0.82;
   }
 
-  /** A single picture in high quality, for the life card. */
-  photo(species: number, width: number, height: number): HTMLCanvasElement {
+  /** A single picture in high quality, for the life card. style: what the insect wears. */
+  photo(species: number, width: number, height: number, style = 0): HTMLCanvasElement {
     const shownSpecies = this.species;
     this.species = species;
     const portrait = this.createPortrait(width, height);
     const output = target(width, height, { fmt: gl.RGBA8 });
-    this.prepare(portrait);
+    this.prepare(portrait, style);
     portrait.shot = photoShot(species, height > width);
     portrait.draw(PHOTO_TIME, this.quality.name === 'high' ? 32 : 12, PHOTO_SHUTTER_SECONDS, output);
     const picture = toCanvas(output, width, height);

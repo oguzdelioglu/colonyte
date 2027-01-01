@@ -94,6 +94,7 @@ const LIFE = {
   by: '',
   age: 23.4,
   full: false,
+  pts: 1284,
   gen: 3,
   job: 'forager',
   lv: [1, 2, 0, 1, 3],
@@ -104,6 +105,37 @@ const LIFE = {
     { k: 'flowers', v: 143, best: 160 },
   ],
 };
+/** The lineage behind it: 25 levels, and points that wait on both sides. */
+const LINEAGE = {
+  points: 32_400,
+  level: 25,
+  trees: {
+    bee: { wing: 10, sting: 2, honey: 6, hive: 4, endurance: 0 },
+    hornet: { wing: 10, claw: 6 },
+  },
+  open: { bee: true, hornet: false },
+  book: Object.fromEntries(
+    [
+      ...[0, 1, 2, 3, 5, 6].map((species) => `flower:${species}`),
+      ...[1, 2, 3, 4, 5].map((kind) => `creature:${kind}`),
+      ...[0, 1, 2, 6, 7, 8, 9].map((zone) => `zone:${zone}`),
+      ...['event:ants', 'event:flow', 'season:0', 'season:1', 'season:2', 'season:3'],
+      ...['moment:flight', 'moment:dance', 'moment:haul', 'moment:rescue', 'moment:fulllife'],
+    ].map((entry, index) => [entry, 20_440 + index]),
+  ),
+  look: { crest: 3, shimmer: 2, flower: 2, trail: 1 },
+  lives: 6,
+};
+/** Level, points and look as the page is told them before the window is open. */
+const LINEAGE_SUMMARY = { kin: 25, pts: 32_400, free: { bee: 3, hornet: 9 }, style: 0x1223 };
+const LIVES = [
+  { id: 1, kind: 0, ended: 1_767_225_600, points: 1284, age: 23.4, cause: 'spider' },
+  { id: 2, kind: 0, ended: 1_767_139_200, points: 6120, age: 42, cause: 'age' },
+  { id: 3, kind: 1, ended: 1_767_052_800, points: 860, age: 11.2, cause: 'ball' },
+  { id: 4, kind: 0, ended: 1_766_880_000, points: 2475, age: 31.7, cause: 'frog' },
+  { id: 5, kind: 0, ended: 1_766_707_200, points: 412, age: 6.3, cause: 'hornet' },
+  { id: 6, kind: 0, ended: 1_766_620_800, points: 97, age: 2.1, cause: 'cold' },
+];
 /** So many of them join at the same time. */
 const CROWD_AT_ONCE = 15;
 /** Experience of the player in the pictures. */
@@ -268,6 +300,30 @@ const SCREENS: Record<string, Screen> = {
       await press('.m-foot button.link');
     },
     wait: 500,
+    close: ({ leave }) => leave(),
+  },
+  // Somebody who has played before: the way to the lineage, and its window beside the bee.
+  known: {
+    part: 'menu',
+    open: async ({ evaluate }) => {
+      const me = { name: 'Papatya', bee: { age: 12.4, hp: 90 }, hornet: null, lives: 6, ...LINEAGE_SUMMARY };
+      await evaluate(`session.peek.me=${JSON.stringify(me)};session.style=${LINEAGE_SUMMARY.style};menu.refresh()`);
+    },
+    wait: 700,
+  },
+  beside: {
+    part: 'menu',
+    open: async ({ page, press, emit }) => {
+      await press('.kin-way');
+      await page.waitForTimeout(300);
+      await emit('lineage', LINEAGE);
+    },
+    wait: 1400,
+  },
+  worn: {
+    part: 'menu',
+    open: ({ press }) => press('dialog .tab[data-k=look]'),
+    wait: 1400,
     close: ({ leave }) => leave(),
   },
   // The keyboard on the screen, and the guide in a window.
@@ -495,6 +551,52 @@ const SCREENS: Record<string, Screen> = {
     },
   },
   pause: { part: 'game', open: (page) => page.pause(), wait: 500, close: ({ closeWindow }) => closeWindow() },
+  // The lineage: its tree, the notebook, the album, a card from it, and the look.
+  tree: {
+    part: 'game',
+    open: async ({ page, pause, press, emit }) => {
+      await pause();
+      await page.waitForTimeout(200);
+      await press('dialog .kin-way');
+      await page.waitForTimeout(300);
+      await emit('lineage', LINEAGE);
+    },
+    wait: 1300,
+  },
+  notebook: { part: 'game', open: ({ press }) => press('dialog .tab[data-k=notebook]'), wait: 500 },
+  album: {
+    part: 'game',
+    open: async ({ page, press, emit }) => {
+      await press('dialog .tab[data-k=album]');
+      await page.waitForTimeout(300);
+      await emit('album', { l: LIVES });
+    },
+    wait: 500,
+  },
+  oldcard: {
+    part: 'game',
+    open: async ({ page, press, emit }) => {
+      await press('.kin-life');
+      await page.waitForTimeout(300);
+      await emit('album', { id: LIVES[0]!.id, card: LIFE });
+    },
+    wait: 1500,
+  },
+  dress: {
+    part: 'game',
+    open: async ({ page, press, evaluate }) => {
+      // low windows hide the tabs while a card is open
+      await evaluate(`document.querySelector('dialog [data-back]')?.click()`);
+      await page.waitForTimeout(200);
+      await press('dialog .tab[data-k=look]');
+    },
+    wait: 700,
+    close: async ({ page, leave, evaluate }) => {
+      await leave();
+      await page.waitForTimeout(150);
+      await evaluate(`document.querySelector('dialog .go')?.click()`);
+    },
+  },
   options: {
     part: 'game',
     open: async ({ page, pause, press }) => {
@@ -727,6 +829,8 @@ async function fillLeague(address: string) {
 
 /** These screens lead to each other, so whoever wants one of them gets all. */
 const CHAINS = [
+  ['known', 'beside', 'worn'],
+  ['tree', 'notebook', 'album', 'oldcard', 'dress'],
   ['padtab', 'padkeys', 'padlearn'],
   ['devices', 'written'],
   ['tour', ...TOUR_STOPS, 'tourend'],

@@ -52,7 +52,19 @@ export const tiers: Messages['tiers'] = {
 };
 
 export const titles: Messages['titles'] = {
-  list: ['Yumurta', 'Larva', 'Pupa', 'İşçi', 'Kâşif', 'Muhafız', 'Kraliçe muhafızı', 'Efsane'],
+  list: [
+    'Yumurta',
+    'Larva',
+    'Pupa',
+    'İşçi',
+    'Kâşif',
+    'Muhafız',
+    'Kraliçe muhafızı',
+    'Efsane',
+    'Yaşayan efsane',
+    'Ata',
+    'Ölümsüz',
+  ],
 };
 
 export const deeds: Messages['deeds'] = {

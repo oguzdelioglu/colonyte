@@ -41,6 +41,7 @@ export function stepMove(body: Body, input: MoveInput, env: MoveEnv, dt: number)
   readWish(input, wish);
   body.air = Math.min(body.air + dt, MAX_AIR_S);
   body.dash = Math.max(0, body.dash - dt);
+  body.rush = Math.max(0, body.rush - dt);
   if (mode === Mode.down || mode === Mode.dead) {
     stepLimp(body, spec, env, dt);
     return;
@@ -52,5 +53,7 @@ export function stepMove(body: Body, input: MoveInput, env: MoveEnv, dt: number)
   else stepWalk(body, spec, input, wish, env, inside, dt);
 }
 
+const isRecharged = (body: Body, env: MoveEnv) => body.rush <= 0 && body.dash <= (env.isTwice ? env.dash : 0);
+
 const canDash = (body: Body, env: MoveEnv, inside: number) =>
-  body.dash <= 0 && env.dash > 0 && env.canFly && inside < 0.4 && body.swim <= 0;
+  isRecharged(body, env) && env.dash > 0 && env.canFly && inside < 0.4 && body.swim <= 0;

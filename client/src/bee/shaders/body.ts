@@ -3,9 +3,11 @@ import { PBR } from '../../engine/light.ts';
 import { ATLAS } from '../../engine/pmrem.ts';
 import { GAME_SHADOW_F, GOLDEN_SHADOW_F, GOLDEN_SHADOW_V } from './shadow.ts';
 import { SKIN } from './skin.ts';
+import { FLOWER_FRAGMENT, FLOWER_VERTEX } from './worn-flower.ts';
 
 export const BODY_V = `
 ${SKIN}
+${FLOWER_VERTEX}
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNrm;
 layout(location = 2) in vec2 aUv;
@@ -25,6 +27,9 @@ void main() {
   vec4 a, b, c;
   boneAt(iRow, aSkin, a, b, c);
   vec3 q = aPos;
+  vec3 n = aNrm;
+  vL = aPos;
+  if (int(aSkin.w) == FLOWER_MATERIAL) vL = wearFlower(bt(P_LOOK, iRow).y, aNrm, aUv, aCol, q, n);
 #ifndef GOLDEN
   vec4 ms = bt(P_MISC, iRow);
   // a full honey stomach swells the abdomen
@@ -36,10 +41,9 @@ void main() {
 #endif
   vec3 w = xp(a, b, c, q);
   vP = w;
-  vN = xn(a, b, c, aNrm);
+  vN = xn(a, b, c, n);
   vC = aCol;
   vU = aUv;
-  vL = aPos;
   vM = int(aSkin.w);
   vRow = iRow;
   gl_Position = uVP * vec4(w, 1.);
@@ -52,6 +56,7 @@ export const BODY_F = `
 ${SKIN}
 ${PBR}
 ${ATLAS}
+${FLOWER_FRAGMENT}
 // per material: roughness, clearcoat, roughness of the clearcoat, strength of the surroundings
 uniform vec4 uMat[12];
 // per material: strength and layer of the relief
@@ -108,6 +113,11 @@ void main() {
   float rough = M.x;
   float coat = M.y;
   float coatR = M.z;
+  bool isFlower = vM == FLOWER_MATERIAL;
+  if (isFlower) {
+    albedo = flowerColor(vL, vU);
+    coat = HEART[int(vL.x + .5)].w * (vL.y < .25 ? 1. : .2);
+  }
 #ifndef GOLDEN
   // ---- state of the bee: load, fur, age, dust, wounds, wetness ----
   vec4 bodyRow = bt(P_BODY, vRow);
@@ -119,7 +129,7 @@ void main() {
   float blood = 0.;
   if (vM == uPollenMat) {
     albedo = mix(albedo, basket.yzw * (.30 + 1.0 * vC.r), basket.x);
-  } else {
+  } else if (!isFlower) {
     if (uFur.a > 0. && (vM == 0 || vM == 3)) {
       // fur as a colour, instead of single hairs
       float furShare = uFur.a * (.55 + .75 * hv(vL * 31.));
@@ -192,6 +202,8 @@ void main() {
     if (i == 1) e *= vIn > .5 ? uMisc.z : 1.;
 #endif
     diffuse += e * albedo / PI;
+    // petals are thin: the light shines through them
+    if (isFlower) diffuse += .45 * sat(-dot(N, L)) * c * albedo / PI;
     specular += e * ggx(L, V, N, r);
     if (coat > 0.) clearcoat += sat(dot(N0, L)) * c * ggx(L, V, N0, coatRough);
   }

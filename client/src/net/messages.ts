@@ -3,6 +3,7 @@
 
 import type { ChatLine, ChatRefusal } from '../../../shared/chat.ts';
 import type { FriendInfo, Inviters } from '../../../shared/friends.ts';
+import type { AlbumEntry, LineageView, Side, Tree } from '../../../shared/lineage.ts';
 import type { MatePlace, PartyCandidate, PartyMember, PartyNews } from '../../../shared/party.ts';
 import type { KeyHolder } from '../../../shared/people.ts';
 import type { MeadowPlaces } from '../../../shared/places.ts';
@@ -39,6 +40,12 @@ export interface Peek {
     bee: { age: number; hp: number } | null;
     hornet: { age: number; hp: number } | null;
     lives: number;
+    /** The lineage: its level, its points, and those for the tree that wait to be given on each side. */
+    kin: number;
+    pts: number;
+    free: Record<Side, number>;
+    /** What the player wears, see packStyle() in shared/lineage.ts. */
+    style: number;
     /** The profile of a child. */
     child?: 1;
   } | null;
@@ -56,6 +63,8 @@ export interface Card {
   by: string;
   age: number;
   full: boolean;
+  /** Points of the league from this life. */
+  pts: number;
   gen: number;
   job: string;
   lv: number[];
@@ -78,6 +87,8 @@ export interface Card {
   hunts?: number;
   life: number;
   date: number;
+  /** What the player wore, see packStyle() in shared/lineage.ts. Cards from before the lineage have none. */
+  style?: number;
   /** Comparison with the best results of all lives before. */
   rec?: RecordLine[];
 }
@@ -132,9 +143,19 @@ export interface SelfSummary {
   trait: string;
   perks: string[];
   picks: number;
+  /** Share of the way to the next ability, 1 when there is none left. */
+  next: number;
   streak: number;
   /** Flower patch the player can dance for, or 0. */
   site: { x: number; z: number; sp: number } | 0;
+  /** The lineage: its level, its points and the tree of this side. */
+  kin: number;
+  pts: number;
+  tree: Tree;
+  /** What the player wears, see packStyle() in shared/lineage.ts. */
+  style: number;
+  /** Length of this life in days of a bee. */
+  days: number;
 }
 
 export interface WeatherReport {
@@ -253,6 +274,16 @@ export interface ServerMessages {
   /** The same for somebody who has played for `h` hours without dying. */
   keepsafe: { h: number };
 
+  // ---- lineage ----
+  lineage: LineageView;
+  /** The finished lives of the player, or the card of the life `id`: null when there is none. */
+  album: { l: AlbumEntry[] } | { id: number; card: Card | null };
+  /** The lineage has reached level `lv`. from: the level before, -1 when the player hears of it for the first time.
+   *  free: points that wait to be given to the tree. */
+  kin: { lv: number; from: number; free: number };
+  /** A new entry in the notebook, see shared/notebook.ts, and the points for the lineage. */
+  note: { k: string; pts: number };
+
   // ---- world ----
   col: Colony;
   /** News about the colony, for example 'queendead'. */
@@ -322,6 +353,10 @@ export interface ServerMessages {
   /** A hornet has shaken off `n` bees. */
   shaken: { n: number };
   ballkill: object;
+  /** The player has burst out of a ball of `n` bees. */
+  burst: { n: number };
+  /** The opponent is no match for the player: this fight gives no points. */
+  unfair: FromEntity;
   alarm: Point;
   hunt: { id: number };
   chase: { id: number };

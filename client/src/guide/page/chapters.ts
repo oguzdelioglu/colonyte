@@ -19,6 +19,7 @@ import {
 } from '../../../../shared/constants.ts';
 import { GOLD } from '../../../../shared/gold.ts';
 import { HAUL_FROM, HAUL_FULL } from '../../../../shared/haul.ts';
+import { ABILITY_AT, FAIR_LEVELS, PLACE_AT } from '../../../../shared/lineage.ts';
 import { MAX_PEOPLE } from '../../../../shared/people.ts';
 import { HORNET_PLACES, MAX_PLAYERS } from '../../../../shared/places.ts';
 import { lastPlaceOf, MIN_POINTS, POINTS_PER_XP, TIERS, TITLE_POINTS, type Tier } from '../../../../shared/ranking.ts';
@@ -33,6 +34,7 @@ import { bloomCalendar, lifeBar, yearBar } from './charts.ts';
 import { controlTable, screenTour } from './controls.ts';
 import { creatureCards } from './creatures.ts';
 import { figure, heading, icon, image, list, note, paragraphs, steps, table, terms } from './html.ts';
+import { lineageSection } from './lineage.ts';
 import { map, ZONES_ON_MAP } from './map.ts';
 import { abilityList, eventTable, rewardTable, synergyList, taskTables } from './tasks.ts';
 import type { Text } from './text.ts';
@@ -246,6 +248,11 @@ function chatRules({ g, t }: Text): string {
 /** The latest changes, each with a link to its place in the guide. */
 function newsList({ g }: Text): string {
   const january = [
+    ['lineage', g('news.lineage')],
+    ['notebook', g('news.notebook')],
+    ['looks', g('news.looks')],
+    ['perks', g('news.abilities')],
+    ['duties', g('news.young')],
     ['couch', g('news.couch')],
     ['people', g('news.people')],
     ['television', g('news.tv')],
@@ -330,7 +337,8 @@ function tasksAndGrowth(text: Text): Chapter {
     speed: percent(SURGE.speed - 1),
     damage: percent(1 - SURGE.damage),
   };
-  const levels = { levels: LEVEL_SKILL.join(', '), share: percent(LEVEL_BONUS), n: MAX_PERKS };
+  const levels = { levels: LEVEL_SKILL.join(', '), share: percent(LEVEL_BONUS) };
+  const abilities = { at: ABILITY_AT.slice(0, MAX_PERKS).join(', '), n: MAX_PERKS, more: PLACE_AT.length };
   return {
     title: g('chapters.tasks'),
     sections: [
@@ -347,7 +355,7 @@ function tasksAndGrowth(text: Text): Chapter {
         id: 'perks',
         title: g('sections.abilities'),
         body:
-          paragraphs(g('tasks.levels', levels)) +
+          paragraphs(g('tasks.levels', levels), g('tasks.abilities', abilities)) +
           abilityList(text) +
           heading('synergies', g('synergies.title')) +
           paragraphs(g('synergies.intro')) +
@@ -355,6 +363,7 @@ function tasksAndGrowth(text: Text): Chapter {
           heading('surge', g('surge.title')) +
           paragraphs(g('surge.text', surge)),
       },
+      { id: 'lineage', title: g('sections.lineage'), body: lineageSection(text) },
       { id: 'league', title: g('sections.league'), body: leagueRules(text) },
       { id: 'events', title: g('sections.events'), body: paragraphs(g('events.intro')) + eventTable(text) },
     ],
@@ -478,6 +487,7 @@ function questions({ g }: Text): string {
     [g('questions.gamepad'), g('questions.gamepadAnswer')],
     [g('questions.couch'), g('questions.couchAnswer')],
     [g('questions.child'), g('questions.childAnswer')],
+    [g('questions.strength'), g('questions.strengthAnswer', { n: FAIR_LEVELS })],
     [g('questions.friend'), g('questions.friendAnswer')],
     [g('questions.block'), g('questions.blockAnswer')],
     [g('questions.players'), g('questions.playersAnswer', { n: MAX_PLAYERS, bees: MIN_BEES })],

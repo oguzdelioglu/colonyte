@@ -35,7 +35,7 @@ const SNAPSHOTS_PER_SECOND = 1 / (SNAP_EVERY * DT);
 const DRIFT_ADAPTION = 0.6;
 const adaptSpeed = (speed: number, step: number) => speed + (step * SNAPSHOTS_PER_SECOND - speed) * DRIFT_ADAPTION;
 
-/** Seconds between two dashes, 0 when the bee cannot dash. */
+/** Seconds that a dash takes to recharge, 0 when the bee cannot dash. */
 function dashCooldown(flags: number): number {
   if (!(flags & Flag.dash)) return 0;
   return flags & Flag.quick ? DASH.quick : DASH.cool;
@@ -59,6 +59,7 @@ function applyState(body: Body, state: SelfState) {
   body.air = state.air;
   body.swim = state.swim;
   body.dash = state.dash;
+  body.rush = state.rush;
 }
 
 export class Predictor {
@@ -87,7 +88,7 @@ export class Predictor {
   private drift: Drift | null = null;
 
   constructor(world: World) {
-    this.env = { world, speed: 1, windX: 0, windZ: 0, canFly: true, dash: 0 };
+    this.env = { world, speed: 1, windX: 0, windZ: 0, canFly: true, dash: 0, isTwice: false };
   }
 
   reset() {
@@ -164,6 +165,7 @@ export class Predictor {
     this.dropAcknowledged(state.ack);
     applyState(body, state);
     env.dash = dashCooldown(state.flags);
+    env.isTwice = (state.flags & Flag.twice) !== 0;
     this.followCarrier(state);
     for (const input of this.pending) stepMove(body, input, env, DT);
     if (wasReady) this.absorbError(oldX - body.x, oldY - body.y, oldZ - body.z);

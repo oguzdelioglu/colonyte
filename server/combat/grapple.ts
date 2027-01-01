@@ -122,7 +122,7 @@ export function wrestle(game: Game, bee: Entity) {
   }
   const side = grapple.first === bee ? 1 : -1;
   if (bee.pressed(Button.attack) || bee.pressed(Button.guard)) {
-    grapple.balance += side * GRAPPLE.tap * (1 + 0.04 * bee.level('guard'));
+    grapple.balance += side * GRAPPLE.tap * (1 + 0.04 * bee.fighting);
   }
   if (bee.pressed(Button.dash) && bee.energy > GRAPPLE.escape) {
     bee.energy -= GRAPPLE.escape;
@@ -250,7 +250,7 @@ function decide(game: Game, grapple: Grapple) {
   winner.attackCooldown = 1;
   loser.stun = DAZED_SECONDS;
   loser.venom = Math.min(1, loser.venom + 0.5);
-  const damage = loser.owner ? FINAL_STING_ON_PLAYER : FINAL_STING * (0.9 + 0.12 * winner.level('guard'));
+  const damage = loser.owner ? FINAL_STING_ON_PLAYER : FINAL_STING * (0.9 + 0.12 * winner.fighting);
   game.combat.hurt(loser, damage, winner, loser.isBee ? 'robber' : 'sting', { isSoft: true });
   winner.client?.event({ t: 'pinned' });
   if (!winner.isBee) return;

@@ -10,11 +10,13 @@ import type { KeyHolder } from '../shared/people.ts';
 import { MIN_POINTS, type Period, type Standing } from '../shared/ranking.ts';
 import type { Results } from '../shared/records.ts';
 import { Accounts } from './accounts.ts';
+import { ALBUM_SCHEMA, Album } from './album.ts';
 import type { RaceRecord } from './duty/race.ts';
 import type { SavedLife } from './entity.ts';
 import type { StoredFriend } from './game/friends.ts';
 import { KEYS_SCHEMA, Keys, randomCode } from './keys.ts';
 import type { Legacies, SharedLegacy } from './legacy.ts';
+import type { StoredLineage } from './lineage.ts';
 import { pointsOf, type Tallies, talliesOf, tallyFromLives } from './ranking.ts';
 import { VISITS_SCHEMA, Visits } from './visits.ts';
 
@@ -86,6 +88,8 @@ interface ProfileMeta extends SharedLegacy {
   races?: Record<number, RaceRecord>;
   /** what the last life of each side leaves to the next one (see legacy.ts) */
   legacies?: Legacies;
+  /** what lasts through all lives (see lineage.ts) */
+  lineage?: StoredLineage;
   /** seconds in the game, in all lives together (see game/played-time.ts) */
   time?: number;
   /** the player has been told how to keep the account */
@@ -127,15 +131,17 @@ export class Store {
   readonly accounts: Accounts;
   readonly keys: Keys;
   readonly visits: Visits;
+  readonly album: Album;
   private db: DatabaseSync;
   constructor(file: string) {
     if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
-    this.db.exec(SCHEMA + BANS + VISITS_SCHEMA + KEYS_SCHEMA);
+    this.db.exec(SCHEMA + BANS + VISITS_SCHEMA + KEYS_SCHEMA + ALBUM_SCHEMA);
     this.addColumns();
     this.accounts = new Accounts(this.db);
     this.keys = new Keys(this.db);
     this.visits = new Visits(this.db);
+    this.album = new Album(this.db);
   }
 
   /** Brings a database from the time before the later columns up to date. */
@@ -313,6 +319,7 @@ export class Store {
     this.keys.removeOrphans();
     this.visits.removeOld();
     this.visits.removeOrphans();
+    this.album.removeOrphans();
   }
   /** Makes a consistent copy while running. The newest `keep` copies stay; other files in the directory are not touched. */
   backup(directory: string, keep = 28): string {

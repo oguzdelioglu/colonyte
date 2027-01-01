@@ -1,6 +1,7 @@
 // Start of the app. Engine and world are prepared while the player types a name in the menu.
 
 import './ui/ui.css';
+import { SIDES } from '../../shared/lineage.ts';
 import { World } from '../../shared/world.ts';
 import { Sound } from './audio/engine.ts';
 import { Crew } from './bee/crew.ts';
@@ -23,6 +24,7 @@ import { Backdrop, meadowOnly } from './ui/backdrop.ts';
 import { EndScreen } from './ui/card.ts';
 import { Hud } from './ui/hud.ts';
 import { Menu } from './ui/menu.ts';
+import { LineageWindow } from './ui/panels/lineage-sheet.ts';
 import { recoverSheet } from './ui/panels.ts';
 import { allKeys, onPerson, restorePeople } from './ui/people.ts';
 import { load, loadSettingsOfPerson, onSettings, settings } from './ui/store.ts';
@@ -91,6 +93,24 @@ function acceptCode(net: Net, session: Session, code: string) {
   if (net.open) session.ask();
 }
 
+/** On the start screen the insect of the side whose tree is open stands beside the window. */
+function createLineageWindow(session: Session, menu: Menu, backdrop: Backdrop, sound: Sound) {
+  const lineage = new LineageWindow(session, backdrop);
+  lineage.onCue = (name) => sound.cue(name);
+  lineage.onOpen = (from) => countMilestone('lineage_opened', { from });
+  lineage.onSide = (side) => {
+    if (menu.visible) backdrop.pick(SIDES.indexOf(side));
+  };
+  menu.onLineage = () => {
+    const onClose = () => {
+      backdrop.pick(menu.side);
+      session.ask();
+    };
+    lineage.open({ behind: 'menu', side: SIDES[menu.side]!, onClose });
+  };
+  return lineage;
+}
+
 /** ?day and ?season fix the time in the meadow. */
 function forceTime(game: GameClient) {
   const { force } = game.scene;
@@ -146,7 +166,9 @@ async function boot() {
   if (couch && seat) await couch.turnOf(seat);
   const crew = await Crew.load(quality, (done, total) => menu.progress((done / total) * MODELS_LOADED));
   const backdrop = new Backdrop(crew, quality);
-  backdrop.room = () => menu.room();
+  const lineage = createLineageWindow(session, menu, backdrop, sound);
+  backdrop.room = () => lineage.room() ?? menu.room();
+  backdrop.style = () => session.style;
   backdrop.pick(menu.side);
   menu.onSide = (side) => backdrop.pick(side);
   runFrames((dt, frameMs) => {
@@ -161,12 +183,14 @@ async function boot() {
   await nextFrame();
   const game = new GameClient(canvas, quality, crew, world, net);
   const end = new EndScreen(backdrop, session);
+  end.onLineage = (side) => lineage.open({ behind: 'card', side });
   forceTime(game);
   if (!isAutomatic) await warmUpPrograms(menu);
 
   const hud = new Hud(game, session);
   const pad = new TouchPad(game.input);
-  const app = new App({ net, session, sound, game, hud, pad, menu, wheel, end, backdrop }, { isAutomatic, isManual });
+  const parts = { net, session, sound, game, hud, pad, menu, wheel, end, backdrop, lineage };
+  const app = new App(parts, { isAutomatic, isManual });
   runningApp = app;
   padControl.attach(app);
   onSettings(() => applySettings(game, baseQuality, quality));

@@ -75,6 +75,8 @@ test('delta coding of entities does not add up errors', () => {
     look: 0,
     hp: 250,
     flags: 0,
+    kin: 12,
+    style: 0,
   };
   /** Mostly small moves, regularly a larger one, sometimes a teleport. */
   const moveSize = (update: number) => {
@@ -91,6 +93,8 @@ test('delta coding of entities does not add up errors', () => {
       entity.mode = rng.int(3);
       entity.act = rng.int(5);
       entity.o1 = rng.int(256);
+      entity.kin = rng.int(256);
+      entity.style = rng.int(65536);
     }
     entity.o0 = rng.int(256);
     if (entity.mode === 0) {
@@ -115,6 +119,8 @@ test('delta coding of entities does not add up errors', () => {
     assert.equal(received.mode, entity.mode);
     assert.equal(received.o0, entity.o0);
     assert.equal(received.look, entity.look);
+    assert.equal(received.kin, entity.kin);
+    assert.equal(received.style, entity.style);
   }
   assert.ok(bytes / UPDATES < 20);
 });
@@ -139,6 +145,8 @@ test('a packet about an unknown entity does not break the stream', () => {
     look: 9,
     hp: 1,
     flags: 0,
+    kin: 0,
+    style: 0,
   };
   const base = { ...entity, px: 1, look: 0 };
   const writer = new Writer();

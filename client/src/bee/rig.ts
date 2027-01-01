@@ -88,7 +88,12 @@ export const PARAM = {
   misc: 7,
   /** x: wounds, y: strength of the aura, z: its colour (0 red, 1 honey), w: unused */
   ext: 8,
+  /** what a player wears, 0 for nothing: x: shimmer of the wings, y: flower on the head; zw: unused */
+  look: 9,
 } as const;
+
+/** In every species the material with this number belongs to the flower on the head, see parts/flower.ts. */
+export const FLOWER_MATERIAL = 11;
 
 // ---- skeleton and pose ----
 

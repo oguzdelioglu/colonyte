@@ -7,6 +7,7 @@ import { addLegs } from './anatomy/legs.ts';
 import { addThorax } from './anatomy/thorax.ts';
 import type { BeeModel, Skin } from './builder.ts';
 import { ringSkin } from './parts/abdomen.ts';
+import { addWornFlower } from './parts/flower.ts';
 import { placeWings } from './parts/wings.ts';
 import { BONE } from './rig.ts';
 
@@ -37,5 +38,8 @@ export function buildBee({ q, hair, queen = false }: BuildOpt): BeeModel {
   addLegs(body);
   addBeeSting(body);
   placeWings(B, [0.13, 0.24], [-0.1, 0.33], 0.38);
+  // above the left eye
+  if (!queen)
+    addWornFlower(B, { foot: [HEAD.x + 0.02, HEAD.y + 0.4, HEAD.z + 0.14], axis: [0.1, 0.78, 0.62], size: 0.25 });
   return B.build();
 }

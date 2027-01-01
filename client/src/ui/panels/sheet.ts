@@ -58,13 +58,18 @@ export function sheet(
   return opened;
 }
 
-/** Builds the content of a window anew if it is still open. The focus stays on the button with the same key. */
+/** Puts new content into a part of a window. The focus stays on the button with the same key, and a list where it was. */
+export function renew(part: HTMLElement, content: (Node | null)[]) {
+  const key = part.contains(document.activeElement) && (document.activeElement as HTMLElement).dataset.key;
+  const { scrollTop } = part;
+  part.replaceChildren(...content.filter((node) => node !== null));
+  part.scrollTop = scrollTop;
+  if (key) focusOn(part.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`));
+}
+
+/** Builds the content of a window anew if it is still open. */
 export function rebuildSheet(opened: OpenSheet) {
-  if (current !== opened) return;
-  const { box } = opened;
-  const key = box.contains(document.activeElement) && (document.activeElement as HTMLElement).dataset.key;
-  box.replaceChildren(...opened.build());
-  if (key) focusOn(box.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`));
+  if (current === opened) renew(opened.box, opened.build());
 }
 
 /** silent: another window follows, so nobody is told that this one closed. */

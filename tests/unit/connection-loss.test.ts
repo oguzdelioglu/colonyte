@@ -211,10 +211,10 @@ test('a short life takes nothing away from what a longer one has left', () => {
   const game = createGame();
   const player = new Player(game).join();
   liveAndDie(game, player, { forager: 1000, nurse: 200 });
-  assert.deepEqual([player.entity.xp.forager, player.entity.xp.nurse], [250, 50]);
+  assert.deepEqual([player.entity.xp.forager, player.entity.xp.nurse], [500, 100]);
   liveAndDie(game, player, {});
   liveAndDie(game, player, { nurse: 400 });
-  assert.deepEqual([player.entity.xp.forager, player.entity.xp.nurse], [250, 100]);
+  assert.deepEqual([player.entity.xp.forager, player.entity.xp.nurse], [500, 200]);
 });
 
 test('bee and hornet keep their legacies apart', () => {
@@ -228,10 +228,10 @@ test('bee and hornet keep their legacies apart', () => {
   liveAndDie(game, player, { guard: 300 }, 'swift', Kind.bee);
   const bee = player.entity;
   assert.ok(bee.isBee);
-  assert.deepEqual([bee.xp.forager, bee.xp.guard], [250, 0], 'the death of the hornet took nothing from the bee');
+  assert.deepEqual([bee.xp.forager, bee.xp.guard], [500, 0], 'the death of the hornet took nothing from the bee');
   assert.equal(bee.trait, 'swift', 'the last choice counts for the life that begins with it');
   liveAndDie(game, player, {}, '', Kind.hornet);
-  assert.deepEqual([player.entity.xp.guard, player.entity.trait], [75, 'swift']);
+  assert.deepEqual([player.entity.xp.guard, player.entity.trait], [150, 'swift']);
 });
 
 test('profiles from the time of a single legacy keep what they had, and an old card is still shown', () => {

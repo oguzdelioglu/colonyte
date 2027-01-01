@@ -258,7 +258,7 @@ test('a hurt bee can be saved; otherwise it dies after 60 s and is born again wi
   const secondBee = victim.entity;
   assert.notEqual(secondBee, firstBee);
   assert.equal(secondBee.trait, 'crop');
-  assert.equal(secondBee.xp.forager >= 20 && secondBee.xp.forager < 24, true);
+  assert.equal(secondBee.xp.forager >= 40 && secondBee.xp.forager < 44, true, 'half of the experience passes on');
   assert.equal(secondBee.body.mode, Mode.cell);
   assert.ok(secondBee.age < 0.01);
 });

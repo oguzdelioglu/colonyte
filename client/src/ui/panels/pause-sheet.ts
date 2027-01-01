@@ -1,6 +1,7 @@
 // The pause menu: who the player is, how the bee is doing right now, and the ways to everything else. The game goes on
 // meanwhile, the bee waits where it is.
-import { jobForAge, Kind, LIFE_DAYS } from '../../../../shared/constants.ts';
+import { jobForAge, Kind } from '../../../../shared/constants.ts';
+import { freePoints, sideOf } from '../../../../shared/lineage.ts';
 import { Flag, type SelfState } from '../../../../shared/protocol.ts';
 import { BOARD_SIZE } from '../../../../shared/ranking.ts';
 import { addPlayer, hasRoomBeside } from '../../couch/entrance.ts';
@@ -12,6 +13,7 @@ import { jobName, languageInfo, type MessageKey, t } from '../../i18n/index.ts';
 import { createElement, type IconName, icon, keycap, setText, setVisible, usesPad } from '../dom.ts';
 import { tierClass } from '../league/badge.ts';
 import { honeyCell } from '../league/parts.ts';
+import { createLineageWay } from '../lineage/way.ts';
 import { isChild, mayChat } from '../people.ts';
 import { hasFlag } from '../player-state.ts';
 import { controlsSheet } from './controls-sheet.ts';
@@ -55,6 +57,8 @@ export interface PauseActions {
   tour: () => void;
   openChat: () => void;
   openLeague: () => void;
+  /** onClose opens the pause again. */
+  openLineage: (onClose: () => void) => void;
   quit: () => void;
   /** The pause began because the gamepad in use was switched off. */
   isPadLost: boolean;
@@ -91,14 +95,14 @@ function describeLife(self: SelfState): string {
 }
 
 /** Name, place and life of the player. */
-function createHead(session: Session, self: SelfState | null) {
+function createHead(session: Session, self: SelfState | null, lifeDays: number) {
   const place = session.ranking?.week.me?.place ?? 0;
   return createElement(
     'header',
     `pz-head ${tierClass(place || BOARD_SIZE + 1)}`,
     {},
     place
-      ? honeyCell(place, self ? Math.min(1, self.age / LIFE_DAYS) : 0)
+      ? honeyCell(place, self ? Math.min(1, self.age / lifeDays) : 0)
       : createHexagon(session.kind === Kind.hornet ? 'hornet' : 'wing'),
     createElement(
       'div',
@@ -159,6 +163,13 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
     return button;
   };
 
+  const createLineage = () => {
+    const { points, level, tree } = game.kin;
+    const way = createLineageWay(() => actions.openLineage(reopen));
+    way.show({ points, free: freePoints(tree, level, sideOf(session.kind)) });
+    return way.root;
+  };
+
   /** With a gamepad nobody can use another tab. */
   const openGuide = (event: Event) => {
     if (!usesPad()) return;
@@ -210,7 +221,16 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
       if (lostNote) setVisible(lostNote, !pads.raw);
     };
     return [
-      createElement('div', 'pz-main', {}, createHead(session, self), vitals.root, lostNote, createResume()),
+      createElement(
+        'div',
+        'pz-main',
+        {},
+        createHead(session, self, game.lifeDays),
+        vitals.root,
+        lostNote,
+        createResume(),
+        createLineage(),
+      ),
       createTiles(),
       createElement('div', 'pz-ways', {}, ...createPlayers(), createLeave(self)),
       createElement('p', 'pz-note', {}, t('pause.goesOn')),

@@ -69,7 +69,19 @@ export const tiers = {
 
 /** From the first points to the greatest honour. */
 export const titles = {
-  list: ['Egg', 'Larva', 'Pupa', 'Worker', 'Scout', 'Guard', 'Royal guard', 'Legend'],
+  list: [
+    'Egg',
+    'Larva',
+    'Pupa',
+    'Worker',
+    'Scout',
+    'Guard',
+    'Royal guard',
+    'Legend',
+    'Living legend',
+    'Ancestor',
+    'Immortal',
+  ],
 };
 
 /** What a player in the ranking has done. The number stands above the word. */

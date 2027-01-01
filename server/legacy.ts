@@ -1,6 +1,7 @@
 // What a life leaves to the next one: a share of the mastery, and a trait or a perk that the player chooses on the life
 // card. Bees and hornets keep theirs apart, and a short life takes nothing away from what a longer one has left.
 import { JOBS, type Job, Kind, PERKS, TRAITS } from '../shared/constants.ts';
+import { INHERITED_SHARE } from '../shared/lineage.ts';
 import { isUsefulFor } from '../shared/perks.ts';
 import type { Entity } from './entity.ts';
 import type { Profile } from './persist.ts';
@@ -27,9 +28,6 @@ export interface SharedLegacy {
   trait?: string;
   card?: unknown;
 }
-
-/** Share of the mastery that passes on to the next life. */
-const INHERITED_SHARE = 0.25;
 
 function separate({ heir, perks, trait, card }: SharedLegacy): Legacies {
   const legacyFor = (kind: number): Legacy => ({
@@ -65,6 +63,7 @@ export function bequeath(profile: Profile, entity: Entity, card: unknown) {
 export function inherit(entity: Entity, profile: Profile) {
   const { xp, trait } = legacyOf(profile, entity.kind);
   for (const job of JOBS) entity.xp[job] = xp[job] ?? 0;
+  entity.inherited = { ...xp };
   entity.trait = trait;
 }
 

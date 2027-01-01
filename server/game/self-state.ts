@@ -1,5 +1,4 @@
 import { Mode } from '../../shared/actions.ts';
-import { DOWN_S } from '../../shared/constants.ts';
 import { Flag, type SelfState } from '../../shared/protocol.ts';
 import { clamp } from '../../shared/rng.ts';
 import { Surface } from '../../shared/world.ts';
@@ -21,6 +20,7 @@ function flagsOf(game: Game, entity: Entity): number {
     (entity.inside > 0.5 ? Flag.inside : 0) |
     (entity.sheltered ? Flag.sheltered : 0) |
     (entity.isProtected ? Flag.spared : 0) |
+    (entity.canDashTwice ? Flag.twice : 0) |
     (isDanceReady ? Flag.danceReady : 0) |
     (hasAlarm ? Flag.alarm : 0) |
     (entity.prey > 0 ? Flag.prey : 0) |
@@ -61,7 +61,7 @@ export function describeSelf(game: Game, entity: Entity): SelfState {
     hint: entity.hint,
     hintTarget: entity.hintTarget,
     // wounded, the ring shows the time that is left
-    workProgress: entity.hp <= 0 ? clamp(entity.downSeconds / DOWN_S) : entity.workProgress,
+    workProgress: entity.hp <= 0 ? clamp(entity.downSeconds / entity.rescueSeconds) : entity.workProgress,
     zoneStart: entity.zoneStart,
     zoneWidth: entity.zoneWidth,
     pace: entity.pace,

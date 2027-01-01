@@ -10,7 +10,7 @@ import type { Actor } from '../bee/crew.ts';
 import { clamp, damp, type V3, wrapPi } from '../engine/math.ts';
 import type { GameClient } from './game.ts';
 import { dartAt, isAttack } from './lunge.ts';
-import { FlowerSway, modelOf, pollenColorOf, relativeSize, setPose, setTimeToLanding } from './pose.ts';
+import { FlowerSway, modelOf, pollenColorOf, relativeSize, setPose, setTimeToLanding, wear } from './pose.ts';
 
 /** Normal temperature of the thorax and the range until it glows, in °C. */
 const WARM_THORAX = 38;
@@ -134,6 +134,7 @@ export class OwnBody {
     input.wear = self.wear;
     input.dust += (self.pollen * 0.7 - input.dust) * damp(1, dt);
     input.pollenColor = pollenColorOf(self.pollenSp);
+    wear(input, this.game.kin.style);
   }
 
   /** The head follows the view of the player. */

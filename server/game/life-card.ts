@@ -1,4 +1,5 @@
-import { JOBS, LIFE_DAYS } from '../../shared/constants.ts';
+import { JOBS } from '../../shared/constants.ts';
+import { POINTS_PER_XP } from '../../shared/ranking.ts';
 import type { Results } from '../../shared/records.ts';
 import type { Entity } from '../entity.ts';
 
@@ -27,7 +28,8 @@ export function makeLifeCard(entity: Entity, killer: Entity | null, generation: 
     cause: entity.cause || 'age',
     by: killer?.name ?? '',
     age: ageOf(entity),
-    full: entity.age >= LIFE_DAYS,
+    full: entity.age >= entity.lifeDays,
+    pts: Math.round(entity.experience * POINTS_PER_XP),
     gen: generation,
     job: mainJob,
     lv: JOBS.map((job) => entity.level(job)),
@@ -48,5 +50,6 @@ export function makeLifeCard(entity: Entity, killer: Entity | null, generation: 
     hunts: statistic('hunt'),
     life: (entity.owner?.profile.meta.lives ?? 0) + 1,
     date: Math.round(Date.now() / 1000),
+    style: entity.style,
   };
 }

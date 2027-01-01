@@ -1,7 +1,8 @@
 // The game on the client: brings network, prediction, camera and drawing together in every frame.
 
 import { Hint, Mode } from '../../../shared/actions.ts';
-import { Button, Kind, MOVE } from '../../../shared/constants.ts';
+import { Button, Kind, LIFE_DAYS, MOVE } from '../../../shared/constants.ts';
+import type { Tree } from '../../../shared/lineage.ts';
 import { type Body, wishFrom } from '../../../shared/move.ts';
 import { Flag, type NetInput, type SelfState } from '../../../shared/protocol.ts';
 import { Hit, type World } from '../../../shared/world.ts';
@@ -22,6 +23,7 @@ import { ChaseCam } from './camera.ts';
 import { Chat } from './chat.ts';
 import { contactShadows } from './contact-shadows.ts';
 import { Friends, type Question } from './friends.ts';
+import { FullFlowers } from './full-flowers.ts';
 import { Ghost } from './ghost.ts';
 import { Glades } from './glades.ts';
 import { Guide } from './guide.ts';
@@ -39,9 +41,20 @@ import { Signs } from './signs.ts';
 import { Storm } from './storm.ts';
 import { Surge } from './surge.ts';
 import { Threats } from './threat.ts';
+import { Trails } from './trails.ts';
 import { WayArrows } from './way-arrows.ts';
 import { turnToEntrance } from './way-out.ts';
 import { Wrestle } from './wrestle.ts';
+
+/** What the game knows of the lineage of the player, see shared/lineage.ts. */
+interface Kin {
+  level: number;
+  points: number;
+  /** of the side that is played */
+  tree: Tree;
+  /** What the player wears, see packStyle(). */
+  style: number;
+}
 
 /** Work that is done at a cell of the comb: the chosen cell glows. */
 const CELL_HINTS = new Set<number>([
@@ -104,6 +117,8 @@ export class GameClient {
   /** Visibility of the arrows to the goal. */
   readonly wayArrows = new WayArrows();
   private readonly glades = new Glades();
+  private readonly trails = new Trails(this);
+  private readonly fullFlowers = new FullFlowers(this);
   private readonly ambient: Ambient;
 
   /** Seconds since the start. */
@@ -126,6 +141,11 @@ export class GameClient {
   perks: string[] = [];
   picks = 0;
   streak = 0;
+  kin: Kin = { level: 0, points: 0, tree: {}, style: 0 };
+  /** Share of the way to the next ability, 1 when there is none left. */
+  nextAbility = 1;
+  /** Length of this life in days of a bee. */
+  lifeDays = LIFE_DAYS;
 
   onFrame: (dt: number) => void = () => {};
   /** Heartbeat at low health; the strength is 0..1. */
@@ -192,10 +212,13 @@ export class GameClient {
       scene.combBytes = net.comb;
       scene.comb.dirty = true;
     };
-    net.listen('me', ({ perks, trait, picks, streak }) => {
+    net.listen('me', ({ perks, trait, picks, streak, next, kin, pts, tree, style, days }) => {
       this.perks = [...(perks ?? []), ...(trait ? [trait] : [])];
       this.picks = picks ?? 0;
       this.streak = streak ?? 0;
+      this.nextAbility = next;
+      this.kin = { level: kin, points: pts, tree, style };
+      this.lifeDays = days;
     });
     net.listen('wx', (weather) => {
       this.weather = weather;
@@ -372,6 +395,7 @@ export class GameClient {
     this.storm.update(dt);
     this.effects.tick(dt, scene.wind, (x, z) => world.height(x, z));
     others.update(dt);
+    this.trails.update(dt);
     if (isRiding) {
       this.ride.settle(player, self, others.carrier);
       this.own.add(self, player, this.motion, inside, dt);
@@ -393,6 +417,7 @@ export class GameClient {
     stats.calls = 0;
     stats.tris = 0;
     this.signs.draw(inside < 0.5);
+    if (inside < 0.5) this.fullFlowers.draw(dt);
     this.updatePostFx(player, weakness, beat, dt);
     this.render(player, dt);
     this.onFrame(dt);

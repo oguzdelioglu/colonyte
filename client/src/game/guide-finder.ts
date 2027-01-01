@@ -95,6 +95,20 @@ export class Finder {
     return best;
   }
 
+  /** The nearest open flowers with at least `minNectar` levels of nectar: at most `count`, not further than `reach`. */
+  fullFlowers(body: Body, reach: number, count: number, minNectar: number): number[] {
+    const found: { id: number; distance: number }[] = [];
+    for (const { id, species, x, y, z } of this.world.flowers) {
+      if (!this.world.open[species] || this.flowerLevel(id, species, 'nectar') < minNectar) continue;
+      const distance = Math.hypot(x - body.x, y - body.y, z - body.z);
+      if (distance <= reach) found.push({ id, distance });
+    }
+    return found
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, count)
+      .map(({ id }) => id);
+  }
+
   private flowerLevel(id: number, species: number, food: Food): number {
     const { flowers } = this.net;
     const packed = flowers ? flowers[id]! : 255;

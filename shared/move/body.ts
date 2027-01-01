@@ -28,8 +28,10 @@ export interface Body {
   air: number;
   /** Time until the body gets out of the water (s); 0 is dry. */
   swim: number;
-  /** Time until the next dash (s); it is highest when a dash begins. */
+  /** Time until the dash is fully recharged (s); it is highest when a dash begins. */
   dash: number;
+  /** Time for which the dash still makes untouchable (s), see `DASH.safe`. Its first part is the fast one. */
+  rush: number;
   /** The surface below, as in `Hit`. */
   prim: number;
   tag: number;
@@ -55,8 +57,10 @@ export interface MoveEnv {
   windX: number;
   windZ: number;
   canFly: boolean;
-  /** Seconds between two dashes; 0: cannot dash. */
+  /** Seconds that a dash takes to recharge; 0: cannot dash. */
   dash: number;
+  /** A second dash is possible while the first one recharges. */
+  isTwice: boolean;
 }
 
 /** Upward speed is slower than horizontal speed by this factor. */
@@ -84,6 +88,7 @@ export const newBody = (kind = 0): Body => ({
   air: 1,
   swim: 0,
   dash: 0,
+  rush: 0,
   prim: -1,
   tag: Surface.ground,
   ref: -1,

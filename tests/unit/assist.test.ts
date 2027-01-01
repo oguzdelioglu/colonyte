@@ -28,7 +28,7 @@ const world = new World();
 /** A bee above the meadow with an assist and nothing else of the game. */
 function flyingBee(speed: number, [windX, windZ]: readonly [number, number]) {
   const body = newBody(Kind.bee);
-  const env: MoveEnv = { world, speed, windX, windZ, canFly: true, dash: 0 };
+  const env: MoveEnv = { world, speed, windX, windZ, canFly: true, dash: 0, isTwice: false };
   const input = { buttons: 0, yaw: 0, pitch: 0, secondsSinceLook: 1 };
   const game = {
     world,

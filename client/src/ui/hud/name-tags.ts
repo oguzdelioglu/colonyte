@@ -1,7 +1,8 @@
 // Names above other players, and above the bots that have one: those are marked. Whoever is among the best hundred
-// of the week carries the sign of that place.
+// of the week carries the sign of that place before the name, and every player the level of the lineage behind it.
 import { plainBotName } from '../../../../shared/bots.ts';
 import { Kind, MOVE } from '../../../../shared/constants.ts';
+import { styleOf } from '../../../../shared/lineage.ts';
 import { EntFlag, type SelfState } from '../../../../shared/protocol.ts';
 import { clamp } from '../../engine/math.ts';
 import { t } from '../../i18n/index.ts';
@@ -9,6 +10,7 @@ import type { Remote } from '../../net/net.ts';
 import { createElement, setText, setVisible } from '../dom.ts';
 import { icon } from '../icons.ts';
 import { createBadge } from '../league/badge.ts';
+import { createKinMark } from '../lineage/dress.ts';
 import { type Box, hidesName } from '../place.ts';
 import { settings } from '../store.ts';
 import type { HudContext } from './context.ts';
@@ -54,6 +56,7 @@ export class NameTags {
         seen.add(id);
         const tag = this.tagOf(id, remote);
         this.showPlace(tag, id);
+        this.showLineage(tag, remote);
         this.showShield(tag, self.kind === Kind.hornet && !!(remote.net.flags & EntFlag.spared));
         this.colorMate(tag, id);
         const { style } = tag;
@@ -102,6 +105,16 @@ export class NameTags {
     if (place) tag.firstElementChild!.prepend(createBadge(place));
   }
 
+  /** Bots have no lineage, and a player without a level has no mark yet. */
+  private showLineage(tag: HTMLElement, { net: { kin, style } }: Remote) {
+    const crest = styleOf(style, 'crest');
+    const shown = kin ? `${kin}:${crest}` : '';
+    if ((tag.dataset.kin ?? '') === shown) return;
+    tag.dataset.kin = shown;
+    tag.querySelector('.kin-mark')?.remove();
+    if (kin) tag.querySelector('.nn')!.after(createKinMark(kin, crest));
+  }
+
   /** Hornets see who cannot be hunted yet. */
   private showShield(tag: HTMLElement, isSpared: boolean) {
     if (tag.classList.contains('sp') === isSpared) return;
@@ -117,7 +130,7 @@ export class NameTags {
       const hornetClass = net.kind === Kind.hornet ? ' hr' : '';
       const botName = net.flags & EntFlag.bot ? plainBotName(net.name) : null;
       const isBot = botName !== null;
-      const label = createElement('span', 'sh', {}, isBot ? botName : net.name);
+      const label = createElement('span', 'sh', {}, createElement('span', 'nn', {}, isBot ? botName : net.name));
       if (isBot) label.append(createElement('i', 'bt', {}, 'bot'));
       tag = createElement('div', `nm${friendClass}${hornetClass}${isBot ? ' bo' : ''}`, {}, label);
       this.tags.set(id, tag);

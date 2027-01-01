@@ -206,6 +206,8 @@ export const en = {
     close: 'Close',
     week: 'Points this week',
     place: 'place {n}',
+    lineage: 'Lineage',
+    lineageLevel: 'Level {level} · {n} of {of} entries in the notebook',
     life: 'Lives begun',
     best: 'Greatest age',
     played: 'Played in {days} days',

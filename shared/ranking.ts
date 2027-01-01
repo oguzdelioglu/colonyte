@@ -30,7 +30,7 @@ export const tierOf = (place: number): Tier | null => TIERS[tierIndex(place)]?.k
 export const lastPlaceOf = (index: number) => (TIERS[index + 1]?.from ?? BOARD_SIZE + 1) - 1;
 
 /** Points from which a player carries each title, from egg to legend. */
-export const TITLE_POINTS = [0, 100, 400, 1000, 2500, 6000, 15000, 40000] as const;
+export const TITLE_POINTS = [0, 100, 400, 1000, 2500, 6000, 15000, 40000, 100000, 250000, 500000] as const;
 /** Position in the titles for a number of points. */
 export const titleFor = (points: number) => TITLE_POINTS.findLastIndex((from) => points >= from);
 

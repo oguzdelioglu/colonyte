@@ -198,6 +198,8 @@ export const tr: AdminTexts = {
     close: 'Kapat',
     week: 'Bu haftaki puan',
     place: '{n}. sıra',
+    lineage: 'Soy',
+    lineageLevel: '{level}. seviye · tarla defterinde {n}/{of} kayıt',
     life: 'Başladığı hayat',
     best: 'En uzun ömür',
     played: '{days} günde oynadığı',

@@ -24,8 +24,8 @@ export const menu = {
   savedBee: 'Day {day} · {job}',
   savedHornet: 'Your hornet waits in the nest',
   playersOnline: {
-    one: '{n} player in the hive',
-    other: '{n} players in the hive',
+    one: '{n} player',
+    other: '{n} players',
   },
   bots: { one: '{n} bot', other: '{n} bots' },
   consent: 'We count visits with Google Analytics and PostHog, which sets cookies. Your name is never sent.',

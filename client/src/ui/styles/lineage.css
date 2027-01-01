@@ -1,0 +1,756 @@
+/* The lineage: its window with the tree of inheritance, the notebook, the album and the look, and its mark beside names. */
+
+/* A comb cell. Cells, numbers and buttons have this shape. */
+:is(.kin-cells, .kin-gifts) i,
+.kin-plus {
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+
+/* Points that wait to be given */
+.kin-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 6px;
+  font-size: max(var(--least), 12.5px);
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--honey);
+  border-radius: 11px;
+}
+
+/* ---- the way to the window, on the start screen, in the pause and on the life card ---- */
+
+.kin-way {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 13px;
+  width: 100%;
+  min-height: 60px;
+  padding: 7px 15px 8px 12px;
+  text-align: left;
+  color: var(--cream);
+  background: linear-gradient(100deg, rgb(150 92 12 / 0.56), rgb(120 72 8 / 0.34) 70%);
+  border: 1.5px solid rgb(255 215 106 / 0.3);
+  border-radius: 13px;
+  transition:
+    border-color 0.16s,
+    filter 0.16s;
+}
+.m-ways > .kin-way {
+  flex-basis: 100%;
+}
+.kin-way .lg-cell {
+  --c: var(--honey);
+  grid-row: span 2;
+}
+.kin-way .lg-cell svg {
+  width: 38px;
+  height: 44px;
+}
+.kin-way b {
+  align-self: end;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.kin-way .brief {
+  display: none;
+}
+.kin-way small {
+  grid-column: 2;
+  align-self: start;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--soft);
+}
+.kin-way .kin-badge {
+  grid-area: 1 / 3 / span 2;
+}
+.kin-way:disabled {
+  opacity: 0.6;
+}
+
+/* ---- the window ---- */
+
+/* On the start screen the insect stands free beside the window. */
+#menu > * {
+  transition: opacity 0.25s;
+}
+.lineage-open #menu {
+  background: none;
+  pointer-events: none;
+}
+.lineage-open #menu > * {
+  opacity: 0;
+}
+
+.kin-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding-inline: 24px;
+}
+.kin-head .lg-cell {
+  --c: var(--honey);
+}
+.kin-head h2 {
+  font-size: 22px;
+}
+.kin-head p {
+  margin-top: 2px;
+  font-size: 13.5px;
+}
+.kin-head i {
+  display: block;
+  height: 5px;
+  margin-top: 7px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--honey) calc(var(--v, 0) * 100%), rgb(255 244 217 / 0.16) 0);
+}
+/* Only low windows need it: they have no room for the line of buttons below. */
+.kin-close {
+  display: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--soft);
+  background: rgb(255 244 217 / 0.08);
+  border-radius: 11px;
+}
+.kin-close .ic {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+.kin .sbody {
+  gap: 9px;
+  padding-top: 6px;
+}
+.kin .sbody h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin: 0;
+  line-height: 1.25;
+}
+.kin .sbody h3 small {
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- the tree ---- */
+
+.kin-sides button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14.5px;
+}
+.kin-sides .ic {
+  width: 19px;
+  height: 19px;
+}
+.kin-free {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
+}
+.kin-free:has(.btn) {
+  padding: 6px 6px 6px 15px;
+  background: rgb(120 72 8 / 0.5);
+  border-radius: 12px;
+}
+.kin-free b {
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--pollen);
+}
+.kin-free .btn {
+  flex: none;
+  min-height: 40px;
+  padding: 6px 18px;
+  font-size: 14px;
+}
+.kin-tree {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 8px;
+}
+.kin-branch {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 13px;
+  padding: 12px 12px 13px 13px;
+  background: rgb(255 244 217 / 0.05);
+  border-radius: 13px;
+}
+.kin-branch.grown {
+  background: linear-gradient(100deg, rgb(245 179 53 / 0.17), rgb(245 179 53 / 0.05) 62%);
+}
+.kin .kin-branch h3 {
+  font-size: 16px;
+  color: var(--cream);
+}
+.kin-branch.full .pz-hex {
+  color: #2a1604;
+}
+.kin-branch.full .pz-hex .h path {
+  fill: var(--honey);
+  stroke: #fff1c4;
+}
+.kin .kin-effect {
+  margin-top: 1px;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.kin .grown .kin-effect {
+  color: var(--cream);
+}
+/* The same text also stands behind "With 10 points:". */
+.kin-effect::first-letter {
+  text-transform: uppercase;
+}
+.kin-cells {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: 8px 0 7px;
+}
+.kin-cells i {
+  flex: 0 1 17px;
+  aspect-ratio: 0.866;
+  background: rgb(255 244 217 / 0.15);
+}
+.kin-cells .gift {
+  flex-basis: 23px;
+  background: rgb(255 244 217 / 0.26);
+}
+.kin-cells .on {
+  background: linear-gradient(180deg, #ffdc7c, #f5b335 52%, #e79a1d);
+}
+.kin-gifts {
+  display: grid;
+  gap: 4px;
+}
+.kin-gifts li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--soft);
+}
+.kin-gifts i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 23px;
+  margin-top: -3px;
+  font-size: max(var(--least), 11.5px);
+  font-style: normal;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgb(255 244 217 / 0.15);
+}
+.kin-gifts .on {
+  color: var(--cream);
+}
+.kin-gifts .on i {
+  color: var(--ink);
+  background: var(--honey);
+}
+.kin-plus {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 53px;
+  color: #2a1604;
+  background: linear-gradient(180deg, #ffdc7c, #f5b335 52%, #e79a1d);
+  transition: scale 0.12s var(--ease);
+}
+.kin-plus .ic {
+  width: 22px;
+  height: 22px;
+}
+.kin-plus:active {
+  scale: 0.9;
+}
+/* The shape would cut an outline. */
+.kin-plus:focus-visible {
+  outline: none;
+  filter: brightness(1.12);
+  scale: 1.1;
+}
+.kin-plus:disabled {
+  color: rgb(255 244 217 / 0.4);
+  background: rgb(255 244 217 / 0.08);
+}
+.full .kin-plus {
+  color: var(--pollen);
+  background: none;
+}
+.kin-back {
+  justify-self: center;
+}
+
+/* ---- the notebook ---- */
+
+.kin-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sheet .kin-total {
+  padding: 9px 15px;
+  color: var(--cream);
+  background: rgb(120 72 8 / 0.5);
+  border-radius: 12px;
+}
+.kin-total b {
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--pollen);
+}
+.kin-page {
+  display: grid;
+  gap: 7px;
+  margin-top: 9px;
+}
+.kin .kin-page h3 {
+  justify-content: space-between;
+}
+.kin-page ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(160px, 50% - 3px), 1fr));
+  gap: 6px;
+}
+.kin-page[data-page='moment'] ul {
+  grid-template-columns: 1fr;
+}
+.kin-page li {
+  background: rgb(255 244 217 / 0.045);
+  border-radius: 10px;
+  color: rgb(255 244 217 / 0.6);
+}
+.kin-page .ic {
+  width: 20px;
+  height: 20px;
+  opacity: 0.6;
+}
+.kin-page .found {
+  color: var(--cream);
+  background: linear-gradient(100deg, rgb(160 98 12 / 0.62), rgb(120 72 8 / 0.42));
+}
+.found .ic {
+  color: var(--pollen);
+  opacity: 1;
+}
+.kin-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 5px 11px;
+  font-size: 13.5px;
+  line-height: 1.2;
+}
+.kin-entry span:not(.iw) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kin-moment {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px 9px 12px;
+  line-height: 1.3;
+}
+.kin-moment b {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.kin-moment small {
+  font-size: 13px;
+  color: var(--soft);
+}
+.kin-moment em {
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.found em {
+  color: var(--pollen);
+}
+
+/* ---- the album ---- */
+
+.kin-lives {
+  display: grid;
+  gap: 6px;
+}
+.kin-life {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 8px 15px 8px 11px;
+  text-align: left;
+  background: rgb(255 244 217 / 0.055);
+  border-radius: 13px;
+  transition: background 0.16s;
+}
+.kin-life.best {
+  background: rgb(120 72 8 / 0.5);
+}
+.kin-life .pz-hex {
+  width: 35px;
+  height: 40px;
+}
+.kin-life b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.kin-life small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--soft);
+}
+.kin-life em .ic {
+  display: block;
+  width: 21px;
+  height: 21px;
+  color: var(--pollen);
+}
+.kin .kin-note {
+  margin-top: 3px;
+  font-size: 13px;
+}
+.kin .photo {
+  display: block;
+  place-self: start center;
+  width: min(100%, (100dvh - 232px - var(--help, 0px)) * 0.8);
+  height: auto;
+  aspect-ratio: 4 / 5;
+  border-radius: 13px;
+}
+.sheet .kin-wait {
+  place-self: center;
+  padding: 90px 0;
+  font-size: 30px;
+  letter-spacing: 0.1em;
+}
+
+/* ---- the look ---- */
+
+/* A wide window has two places side by side. */
+.kin[data-page='look'] .sbody {
+  grid-template-columns: repeat(auto-fit, minmax(min(284px, 100%), 1fr));
+  column-gap: 26px;
+}
+.kin-preview {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 9px 14px;
+  text-align: center;
+  background: rgb(12 9 3 / 0.5);
+  border-radius: 13px;
+}
+.kin-preview b {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.kin-preview small {
+  font-size: 13px;
+  color: var(--soft);
+}
+.kin-place {
+  display: grid;
+  gap: 7px;
+  margin-top: 6px;
+}
+.kin-place h3 b {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--cream);
+}
+.kin-choices {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 7px;
+}
+.kin-choice {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: rgb(255 244 217 / 0.07);
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+}
+.kin-choice[aria-checked='true'] {
+  background: rgb(120 72 8 / 0.5);
+  border-color: var(--honey);
+}
+.kin-choice > span {
+  display: grid;
+  place-items: center;
+  width: 72%;
+  color: var(--k, var(--soft));
+}
+.kin-choice > span > svg {
+  display: block;
+  width: 100%;
+}
+.kin-choice > .look-none .ic {
+  width: 20px;
+  height: 20px;
+}
+.kin-choice > .look-crest .ic {
+  width: 26px;
+  height: 26px;
+}
+.kin-choice:disabled {
+  background: rgb(255 244 217 / 0.03);
+}
+.kin-choice:disabled > span {
+  margin-bottom: 12px;
+  width: 56%;
+  opacity: 0.5;
+  filter: saturate(0.6);
+}
+.kin-choice > small {
+  position: absolute;
+  inset: auto 0 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: max(var(--least), 12px);
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.kin-choice > small .ic {
+  width: 12px;
+  height: 12px;
+}
+:is(.look-flower, .look-trail) .a {
+  fill: var(--k);
+}
+:is(.look-flower, .look-trail) .b {
+  fill: var(--k2);
+}
+.look-flower .a {
+  stroke: rgb(30 18 4 / 0.34);
+  stroke-width: 0.9;
+}
+.look-shimmer .v {
+  fill: none;
+  stroke: rgb(30 18 4 / 0.42);
+  stroke-width: 1.3;
+}
+
+/* ---- emblem and level beside a name ---- */
+
+.kin-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--pollen);
+}
+.kin-mark .ic {
+  display: block;
+  width: 1.05em;
+  height: 1.05em;
+}
+
+@media (hover: hover) {
+  .kin-way:not(:disabled):hover {
+    border-color: var(--honey);
+    filter: brightness(1.14);
+  }
+  .kin-life:hover,
+  .kin-choice:not(:disabled):hover {
+    background: rgb(245 179 53 / 0.16);
+  }
+}
+
+/* ---- small windows ---- */
+
+/* Start screen: the way stands beside the one to the guide, and says no more than it has to. */
+@media (max-width: 560px), (max-height: 680px) {
+  .m-ways > .kin-way {
+    flex: none;
+    width: auto;
+    gap: 0 9px;
+    min-height: 44px;
+    padding: 2px 10px 2px 8px;
+    border-radius: 9px;
+  }
+  .m-ways > .kin-way .lg-cell svg {
+    width: 31px;
+    height: 36px;
+  }
+  .m-ways > .kin-way :is(b:not(.brief), small) {
+    display: none;
+  }
+  .m-ways > .kin-way .brief {
+    grid-row: span 2;
+    align-self: center;
+    display: block;
+  }
+  /* Between three of them only the level has room, and the others have no second line. */
+  .m-ways:has(.m-add) > .kin-way .brief {
+    position: absolute;
+    opacity: 0;
+  }
+  .m-ways:has(.m-add):has(> .kin-way:not([hidden])) .m-guide small {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .m-ways .m-guide {
+    gap: 10px;
+    padding-inline: 12px;
+  }
+}
+/* Pause and life card on phones */
+@media (max-height: 700px), (max-width: 480px) {
+  :is(.pause, .finale) .kin-way {
+    min-height: 46px;
+    padding: 4px 13px 5px 9px;
+    gap: 0 11px;
+    border-radius: 11px;
+  }
+  :is(.pause, .finale) .kin-way .lg-cell svg {
+    width: 32px;
+    height: 37px;
+  }
+  :is(.pause, .finale) .kin-way b {
+    font-size: 14.5px;
+    line-height: 1.2;
+  }
+  :is(.pause, .finale) .kin-way small {
+    font-size: max(var(--least), 12.5px);
+    line-height: 1.2;
+  }
+}
+
+/* Upright screens: the lists need the height. Only the look leaves the upper half to the insect. */
+@media (max-aspect-ratio: 1 / 1) {
+  .kin-head {
+    padding-inline: 18px;
+  }
+  .kin.dock:not([data-page='look']) .sheet {
+    height: 88dvh;
+  }
+  .kin .sheet {
+    gap: 9px;
+  }
+  .kin.dock .photo {
+    width: min(100%, (88dvh - 232px - var(--help, 0px)) * 0.8);
+  }
+}
+@media (max-aspect-ratio: 1 / 1) and (max-width: 560px) {
+  .kin[data-page='look'] .kin-head,
+  .kin-preview small {
+    display: none;
+  }
+}
+/* Low screens: the level in one line */
+@media (max-height: 560px) {
+  .kin-head {
+    gap: 11px;
+    padding-inline: 18px;
+  }
+  .kin-head .lg-cell svg {
+    width: 34px;
+    height: 39px;
+  }
+  .kin-head h2 {
+    font-size: 16px;
+  }
+  .kin-head p {
+    display: none;
+  }
+  .kin .sbody,
+  .kin .sfoot {
+    padding-inline: 18px;
+  }
+  /* A card of the album has the window for itself. */
+  .kin:has(.photo) :is(.kin-head, .tabs) {
+    display: none;
+  }
+  .kin:is(.dock, .modal) .photo {
+    width: min(100%, (100dvh - var(--st) - var(--sb) - 92px) * 0.8);
+  }
+  /* A gamepad has a button for the way back. */
+  .pad .kin .sfoot:not(:has([data-back])) {
+    display: none;
+  }
+}
+@media (max-height: 560px) and (max-aspect-ratio: 1 / 1) {
+  .kin.dock .photo {
+    width: min(100%, (88dvh - 84px - var(--help, 0px)) * 0.8);
+  }
+  .tv .kin.dock[data-page='look'] .sheet {
+    height: 64dvh;
+  }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 1 / 1) {
+  html:not(.pad) .kin-close {
+    display: grid;
+  }
+  .kin .sfoot:not(:has([data-back])) {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .kin-branch {
+    gap: 10px;
+    padding: 11px 10px 12px;
+  }
+  .kin-branch .pz-hex {
+    width: 32px;
+    height: 37px;
+  }
+  .kin-plus {
+    width: 42px;
+    height: 48px;
+  }
+}

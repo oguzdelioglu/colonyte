@@ -28,11 +28,20 @@ const WIND_SPEED = 5;
 /** The trail to a target has at most this many arrows. */
 const MAX_TRAIL_ARROWS = 11;
 
+/** Lights closer to the camera than this fade, in cm. */
+const LENS_NEAR = 2;
+const LENS_FAR = 7;
+
 /** Opacity of a particle by its age. progress: 0 new … 1 at its end. */
 function particleOpacity(particle: Particle, progress: number): number {
-  if (particle.cover) return particle.strength * smooth(1, 0.7, progress);
   if (particle.shape === Shape.glow) return particle.strength * (smooth(0, 0.15, progress) * smooth(1, 0.4, progress));
-  return particle.strength;
+  return particle.cover ? particle.strength * smooth(1, 0.7, progress) : particle.strength;
+}
+
+/** A light right in front of the camera would fill the picture. */
+function lensFade(particle: Particle, place: Float32Array, offset: number): number {
+  if (particle.shape !== Shape.glow) return 1;
+  return smooth(LENS_NEAR, LENS_FAR, Math.hypot(place[offset]!, place[offset + 1]!, place[offset + 2]!));
 }
 
 /** Half length of stretched shapes, rotation of the others. */
@@ -79,6 +88,11 @@ export class Effects {
   /** Blood that drips from a badly wounded bee. */
   bleed(x: number, y: number, z: number, vx: number, vy: number, vz: number, scale = 1) {
     this.particles.bleed(x, y, z, vx, vy, vz, scale);
+  }
+
+  /** One grain of the coloured trail behind a flying bee. */
+  grain(x: number, y: number, z: number, color: RGB, scale: number, isStar: boolean) {
+    this.particles.grain(x, y, z, color, scale, isStar);
   }
 
   /** Moves the particles and removes the marks of the last frame. */
@@ -218,7 +232,7 @@ export class Effects {
     out[offset + 8] = particle.color[0];
     out[offset + 9] = particle.color[1];
     out[offset + 10] = particle.color[2];
-    out[offset + 11] = particleOpacity(particle, progress);
+    out[offset + 11] = particleOpacity(particle, progress) * lensFade(particle, out, offset);
     out[offset + 12] = progress;
     out[offset + 13] = particle.seed;
     out[offset + 14] = lengthOrRotation(particle, speed);

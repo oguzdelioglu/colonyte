@@ -51,7 +51,10 @@ export function beBorn(game: Game, bee: Entity, friend: Entity | null) {
   bee.heat = 34;
   bee.jelly = 0.25;
   bee.wax = 0.1;
-  for (const job of JOBS) bee.xp[job] += care * 0.6;
+  for (const job of JOBS) {
+    bee.xp[job] += care * 0.6;
+    bee.inherited[job] = bee.xp[job];
+  }
   const bond = bonds.get(cell);
   if (bond) thankNurse(game, bee, bond);
   bonds.delete(cell);

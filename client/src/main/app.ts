@@ -1,6 +1,7 @@
 // The course of the app: menu, birth, game, life card, and back again. Connects session, input, interface and sound.
 
 import { Mode } from '../../../shared/actions.ts';
+import { sideOf as lineageSideOf } from '../../../shared/lineage.ts';
 import { Flag, type SelfState } from '../../../shared/protocol.ts';
 import type { Sound } from '../audio/engine.ts';
 import { deviceInUse, onDevice } from '../game/device.ts';
@@ -15,8 +16,10 @@ import type { EndScreen } from '../ui/card.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';
 import type { Hud } from '../ui/hud.ts';
 import { type Menu, refusalText } from '../ui/menu.ts';
+import type { LineageWindow } from '../ui/panels/lineage-sheet.ts';
 import { closeSheet, partySheet, pauseSheet, restSheet, sheetOpen } from '../ui/panels.ts';
 import { mayChat } from '../ui/people.ts';
+import { dashOf } from '../ui/player-state.ts';
 import { load, save, settings } from '../ui/store.ts';
 import type { TouchPad } from '../ui/touch.ts';
 import { Tour } from '../ui/tour.ts';
@@ -45,6 +48,7 @@ export interface AppParts {
   wheel: Wheel;
   end: EndScreen;
   backdrop: Backdrop;
+  lineage: LineageWindow;
 }
 
 export interface AppOptions {
@@ -66,9 +70,9 @@ const MAX_STRAIN = 7;
 /** Set as soon as a player has seen the tour of the screen or skipped it. */
 const TOUR_SEEN = 'tour';
 
-/** Frame of the menu, also while the game is still loading. Behind an open window slow devices skip the picture. */
+/** Frame of the menu, also while the game is still loading. Behind most open windows slow devices skip the picture. */
 export function drawMenu(backdrop: Backdrop, sound: Sound, dt: number) {
-  if (!sheetOpen() || dt < 0.05) backdrop.draw(dt);
+  if (!sheetOpen() || backdrop.isWatched || dt < 0.05) backdrop.draw(dt);
   sound.update(dt, null);
 }
 
@@ -236,7 +240,7 @@ export class App {
   /** isPadLost: the gamepad that was in use has been switched off. */
   pause({ isPadLost = false } = {}) {
     if (!this.isSteering()) return;
-    const { sound, session, game, hud } = this.parts;
+    const { sound, session, game, hud, lineage } = this.parts;
     const resume = this.makeRoomForWindow();
     const quit = () => {
       sound.cue('tap');
@@ -251,7 +255,10 @@ export class App {
       resume();
       hud.toggleBoard();
     };
-    pauseSheet(session, game, { resume, tour, quit, openChat: () => this.openChat(), openLeague, isPadLost });
+    const openLineage = (onClose: () => void) =>
+      lineage.open({ behind: 'game', side: lineageSideOf(session.kind), onClose });
+    const openChat = () => this.openChat();
+    pauseSheet(session, game, { resume, tour, quit, openChat, openLeague, openLineage, isPadLost });
   }
 
   // ---- tour of the screen ----
@@ -559,7 +566,7 @@ export class App {
       hud.shouldTakeOff,
       game.guide.duty?.k === 'warm',
       game.threats.aim !== null,
-      game.predictor.body.dash,
+      dashOf(self, game.predictor.body.dash).wait,
     );
     pad.showUnread(game.chat.unread);
     pad.showSurge(self, game.surge.isReady);

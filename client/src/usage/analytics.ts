@@ -29,6 +29,10 @@ interface Milestones {
   world_event_end: { world_event: string; won: number };
   /** Time in the game since the last message of this kind. device: what the player steers with at the end of it. */
   play_time: { side: Side; seconds: number; fps: number; quality: string; device: Device };
+  /** The lineage has reached one of the levels that are counted. */
+  lineage_level: { level: number };
+  /** The window of the lineage is opened. from: what stands behind it. */
+  lineage_opened: { from: 'game' | 'menu' | 'card' };
   invite_shared: Record<string, never>;
   connection_lost: { side: Side };
   game_error: { message: string };

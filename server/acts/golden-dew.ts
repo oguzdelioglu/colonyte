@@ -1,10 +1,12 @@
 // Golden dew: now and then a flower nearby carries a rare drop for one player. It never takes longer than a fixed number
 // of flowers, and whoever leaves it loses nothing.
 import { GOLD } from '../../shared/gold.ts';
+import { GIFT } from '../../shared/lineage.ts';
 import { POINTS_PER_XP } from '../../shared/ranking.ts';
 import { FLOWERS } from '../../shared/world.ts';
 import { hasFinishedLessons } from '../duty.ts';
 import type { Entity } from '../entity.ts';
+import { note } from '../game/notebook.ts';
 import type { Game } from '../game.ts';
 
 /** The flower with the drop, and until when. */
@@ -28,7 +30,8 @@ export function lookForGold(game: Game, entity: Entity, flowerId: number) {
   const { sinceGold } = entity;
   if (sinceGold.includes(flowerId)) return;
   sinceGold.push(flowerId);
-  const isDue = sinceGold.length >= GOLD.latest || (sinceGold.length >= GOLD.earliest && game.rng.chance(GOLD.chance));
+  const chance = GOLD.chance * (entity.hasGift('honey', 1) ? GIFT.gold : 1);
+  const isDue = sinceGold.length >= GOLD.latest || (sinceGold.length >= GOLD.earliest && game.rng.chance(chance));
   if (isDue) placeGold(game, entity);
 }
 
@@ -60,4 +63,5 @@ function takeGold(game: Game, entity: Entity) {
   entity.hp = Math.min(entity.maxHp, entity.hp + GOLD.hp);
   entity.client?.event({ t: 'goldgot', pts: Math.round(GOLD.xp * entity.learning * POINTS_PER_XP) });
   game.gain(entity, 'forager', GOLD.xp);
+  note(entity, 'moment', 'gold');
 }

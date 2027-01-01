@@ -2,17 +2,16 @@
 // swarm of dragonflies, robber bees from another colony, or a storm front (shared/storm.ts). They start only while
 // players are present. All contributions add up, and everyone who helped is rewarded.
 import { Kind, ROBBER } from '../shared/constants.ts';
+import { EVENT_KINDS, type EventKind } from '../shared/notebook.ts';
 import { distanceToHive, frontRadius, STORM, STORM_SECONDS } from '../shared/storm.ts';
 import { AREAS, blooms } from '../shared/wild.ts';
 import { tellHaul } from './acts/haul.ts';
 import type { Client } from './client.ts';
 import { hasFinishedLessons } from './duty.ts';
 import type { Entity } from './entity.ts';
+import { note } from './game/notebook.ts';
 import type { Game } from './game.ts';
 import { FLOWER_FIELDS, Zone } from './zones.ts';
-
-export type EventKind = 'flow' | 'ants' | 'moths' | 'swarm' | 'robbers' | 'storm';
-const EVENT_KINDS: readonly EventKind[] = ['flow', 'ants', 'moths', 'swarm', 'robbers', 'storm'];
 
 /** A place: x, y, z and radius. */
 type Place = [number, number, number, number];
@@ -316,7 +315,10 @@ export class Events {
     if (!player?.owner || !player.isBee) return;
     const isRewarded = isWon && (event.who.get(player.owner.id) ?? 0) > 0;
     // whoever still reads the life card gets the points
-    if (isRewarded) this.game.gain(player, event.k === 'flow' || event.k === 'storm' ? 'forager' : 'guard', REWARD.xp);
+    if (isRewarded) {
+      this.game.gain(player, event.k === 'flow' || event.k === 'storm' ? 'forager' : 'guard', REWARD.xp);
+      note(player, 'event', event.k);
+    }
     if (isRewarded && player.alive) {
       player.energy = Math.min(100, player.energy + REWARD.energy);
       if (player.hp > 0) player.hp = Math.min(100, player.hp + REWARD.hp);

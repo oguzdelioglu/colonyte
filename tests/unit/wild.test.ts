@@ -8,7 +8,8 @@ import type { Entity } from '../../server/entity.ts';
 import type { Beast } from '../../server/wild.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
-import { Button, DASH, Kind, ROBBER } from '../../shared/constants.ts';
+import { Button, DASH, Kind, MAX_PERKS, ROBBER } from '../../shared/constants.ts';
+import { ABILITY_AT, PLACE_AT } from '../../shared/lineage.ts';
 import { ringAt } from '../../shared/rings.ts';
 import { AREAS, blooms, dewSpots, GROUNDS, WILD } from '../../shared/wild.ts';
 import { World, ZONE_KEYS } from '../../shared/world.ts';
@@ -353,10 +354,16 @@ test('choices: three different tasks, more danger pays more, the chosen one beco
   assert.equal(take(game, entity, 0), false, 'no choice while down');
 });
 
-test('abilities: a new level offers three, the chosen one works, it can be passed on', () => {
+test('abilities: experience offers three, the chosen one works, it can be passed on', () => {
   const { game, player, entity } = startAdult();
-  game.gain(entity, 'forager', 13);
-  advance(game, 0.1, [player]);
+  const offers = () => player.messages('perk').length;
+  const before = offers();
+  game.gain(entity, 'forager', ABILITY_AT[0] - 1);
+  advance(game, 1.1, [player]);
+  assert.equal(offers(), before, 'not yet enough');
+  game.gain(entity, 'nurse', 1);
+  advance(game, 1.1, [player]);
+  assert.equal(offers(), before + 1, 'the experience of all jobs counts together');
   assert.equal(player.lastMessage('perk').l.length, 3);
   game.message(player.client, { t: 'pick', k: 'nonsense' });
   assert.equal(entity.perks.length, 0);
@@ -369,10 +376,12 @@ test('abilities: a new level offers three, the chosen one works, it can be passe
   game.combat.hurt(entity, 20, null, 'hornet');
   assert.ok(Math.abs(health - entity.hp - 17) < 0.01);
 
-  for (let i = 0; i < 30; i++) game.gain(entity, 'guard', 100);
+  game.gain(entity, 'guard', 3000);
+  advance(game, 1.1, [player]);
   for (let i = 0; i < 12; i++)
     if (entity.choice.length) game.message(player.client, { t: 'pick', k: entity.choice[0] });
-  assert.ok(entity.perks.length <= 6 && entity.perks.length >= 5);
+  // 30,000 points open both further places of the lineage
+  assert.equal(entity.perks.length, MAX_PERKS + PLACE_AT.filter((level) => level <= entity.kin).length);
   assert.equal(new Set(entity.perks).size, entity.perks.length);
 
   game.die(entity, null);

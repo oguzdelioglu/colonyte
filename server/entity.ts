@@ -1,7 +1,17 @@
 // A single living being on the server: a player, a bot, the queen or a predator.
 
 import { Mode } from '../shared/actions.ts';
-import { DASH, DT, JOB_AGE, type Job, Kind, LIFE_DAYS, ROBBER } from '../shared/constants.ts';
+import { DASH, DOWN_BOT_S, DOWN_S, DT, JOB_AGE, JOBS, type Job, Kind, LIFE_DAYS, ROBBER } from '../shared/constants.ts';
+import {
+  BOON,
+  BRANCH_POINTS,
+  type Branch,
+  GIFT,
+  GIFT_AT,
+  pointsIn,
+  type Tree,
+  wayToAbility,
+} from '../shared/lineage.ts';
 import { type Body, newBody } from '../shared/move.ts';
 import {
   EntFlag,
@@ -23,6 +33,7 @@ import type { Grapple } from './combat/grapple.ts';
 import type { RaceRun } from './duty/race.ts';
 import { adopt, type Duty } from './duty.ts';
 import { isNewcomer } from './game/newcomers.ts';
+import { lineagePoints } from './lineage.ts';
 import type { Profile } from './persist.ts';
 
 /** The last productive source of food, which a dance describes. */
@@ -86,6 +97,7 @@ const SAVED_FIELDS = [
   'surgeSeconds',
   'streak',
   'choice',
+  'inherited',
 ] as const;
 type SavedField = (typeof SAVED_FIELDS)[number];
 
@@ -106,6 +118,8 @@ const MAX_JOB_LEVEL = 5;
 /** Experience for the first level. Level n needs n² times as much. */
 const FIRST_LEVEL_XP = 12;
 const SPEEDUP_PER_LEVEL = 0.1;
+/** The jobs inside the hive, which the branch of that name makes faster. */
+const HIVE_JOBS: ReadonlySet<Job> = new Set<Job>(['cleaner', 'nurse', 'builder']);
 /** Work rate outside the natural age of a job. */
 const UNSUITED_AGE_RATE = 0.72;
 /** A bee that was fed for this long hears by whom. */
@@ -240,6 +254,20 @@ export class Entity {
   /** perks on offer */
   choice: string[] = [];
 
+  // ---- lineage of the player, see lineage.ts ----
+  /** points in the branches of this side */
+  tree: Tree = {};
+  /** level of the lineage; 0 for bots */
+  kin = 0;
+  /** the chosen look, as others are told */
+  style = 0;
+  /** experience with which this life began */
+  inherited: Partial<Record<Job, number>> = {};
+  /** the last time a sting made the dash ready again */
+  sprungAt = -99;
+  /** works faster until this time, next to somebody who carries the others along */
+  cheeredUntil = -1;
+
   // ---- duties ----
   /** duties finished in a row */
   streak = 0;
@@ -336,6 +364,8 @@ export class Entity {
       look: 0,
       hp: 0,
       flags: 0,
+      kin: 0,
+      style: 0,
     };
   }
 
@@ -384,12 +414,42 @@ export class Entity {
   get maxHp() {
     return this.isRival ? ROBBER_HP : (MAX_HP[this.kind] ?? 100);
   }
-  /** Factor on the size of the crop. */
+  /** Factor on the size of the crop, and on that of the baskets. */
   get cropFactor() {
-    return this.has('crop') ? 1.2 : 1;
+    return (this.has('crop') ? 1.2 : 1) * this.basketFactor;
+  }
+  get basketFactor() {
+    return 1 + BOON.honey.load * this.boon('honey');
   }
   get dashCool() {
     return this.has('quick') ? DASH.quick : DASH.cool;
+  }
+  get canDashTwice() {
+    return this.hasGift('wing', 1);
+  }
+  /** Natural length of this life, in bee days. */
+  get lifeDays() {
+    return LIFE_DAYS + (this.hasGift('endurance', 1) ? GIFT.days : 0);
+  }
+  /** Time for a rescue when it lies wounded, in seconds. */
+  get rescueSeconds() {
+    if (!this.owner) return DOWN_BOT_S;
+    return DOWN_S + (this.hasGift('endurance', 0) ? GIFT.wounded : 0);
+  }
+  /** The branch of the inheritance that counts in a fight. */
+  private get fightingBranch() {
+    return this.isHornet ? 'claw' : 'sting';
+  }
+  /** Inherited factor on the damage of its own blows, and on that of the blows it takes. */
+  get strength() {
+    return 1 + BOON[this.fightingBranch].damage * this.boon(this.fightingBranch);
+  }
+  get toughness() {
+    return 1 - BOON[this.fightingBranch].wounds * this.boon(this.fightingBranch);
+  }
+  /** Prey that a hornet can carry at once. */
+  get preyLimit() {
+    return this.hasGift('claw', 1) ? GIFT.prey : 1;
   }
   /** Factor on the experience of every work. */
   get learning() {
@@ -406,6 +466,14 @@ export class Entity {
   /** Whether it was born with the perk or has chosen it. */
   has(perk: string) {
     return this.trait === perk || this.perks.includes(perk);
+  }
+  /** How far a branch of the inheritance has grown, 0..1. */
+  boon(branch: Branch) {
+    return pointsIn(this.tree, branch) / BRANCH_POINTS;
+  }
+  /** Whether the first (0) or the second gift (1) of a branch works. */
+  hasGift(branch: Branch, index: 0 | 1) {
+    return pointsIn(this.tree, branch) >= GIFT_AT[index];
   }
   /** Whether it has both perks of a pair. */
   combines(synergy: SynergyName) {
@@ -436,11 +504,27 @@ export class Entity {
   level(job: Job) {
     return levelFor(this.xp[job]);
   }
-  /** Work rate: a job that suits the age goes faster, and so does mastery. */
+  /** What this life has added to the inherited experience in a job. */
+  private earned(job: Job) {
+    return Math.max(0, this.xp[job] - (this.inherited[job] ?? 0));
+  }
+  /** Experience of this life in all jobs. */
+  get experience() {
+    return JOBS.reduce((sum, job) => sum + this.earned(job), 0);
+  }
+  /** Mastery in a fight, 0..5: only what was learned in this life counts, so that no opponent is born a master. */
+  get fighting() {
+    return levelFor(this.earned('guard'));
+  }
+  /** Work rate: a job that suits the age goes faster, and so do mastery and a grown branch of the inheritance. */
   skill(job: Job) {
     const [from, to] = JOB_AGE[job];
     const suitability = this.age >= from - 0.5 && this.age <= to + 0.5 ? 1 : UNSUITED_AGE_RATE;
-    return suitability * (1 + SPEEDUP_PER_LEVEL * this.level(job));
+    return suitability * (1 + SPEEDUP_PER_LEVEL * this.level(job)) * this.boonOn(job);
+  }
+  private boonOn(job: Job) {
+    if (HIVE_JOBS.has(job)) return 1 + BOON.hive.work * this.boon('hive');
+    return job === 'forager' ? 1 + BOON.honey.gathering * this.boon('honey') : 1;
   }
 
   // ---- storage ----
@@ -459,10 +543,11 @@ export class Entity {
   }
 
   // ---- messages ----
-  /** Once per second: tells the player about mastery, food site and streak when something has changed. */
+  /** Once per second: tells the player about mastery, food site, streak and lineage when something has changed. */
   sendSummary() {
     if (!this.client) return;
-    const { site } = this;
+    const { site, owner } = this;
+    const hasPerks = this.perks.length + this.picks;
     const message = {
       t: 'me',
       xp: Object.values(this.xp).map((points) => Math.round(points)),
@@ -471,6 +556,12 @@ export class Entity {
       picks: this.picks,
       streak: this.streak,
       site: site && site.q > MIN_SITE_YIELD ? { x: Math.round(site.x), z: Math.round(site.z), sp: site.sp } : 0,
+      next: +wayToAbility(this.experience, this.kin, hasPerks).toFixed(2),
+      kin: this.kin,
+      pts: owner ? lineagePoints(owner.profile) : 0,
+      tree: this.tree,
+      style: this.style,
+      days: this.lifeDays,
     };
     const summary = JSON.stringify(message);
     if (summary === this.lastSummary) return;
@@ -543,13 +634,15 @@ export class Entity {
       this.pollen,
       this.pollenSp,
       this.nectar,
-      clamp(this.age / LIFE_DAYS),
+      clamp(this.age / this.lifeDays),
       this.wet,
       this.kind === Kind.hornet ? clamp((this.ballTemperature - 34) / 12) : clamp((this.heat - 38) / 6),
       this.dust,
       this.wear,
     );
     net.hp = Math.round(clamp(this.hp / this.maxHp) * 250);
+    net.kin = this.kin;
+    net.style = this.style;
     net.flags =
       (this.bot ? EntFlag.bot : 0) |
       (this.alarm > 0 ? EntFlag.alarm : 0) |

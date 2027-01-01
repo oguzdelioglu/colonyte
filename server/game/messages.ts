@@ -1,6 +1,7 @@
 // Requests of the players. Every value is checked, because a client may send anything.
 import type { Channel } from '../../shared/chat.ts';
 import { Kind, SIGNALS } from '../../shared/constants.ts';
+import { packStyle } from '../../shared/lineage.ts';
 import { startSurge } from '../acts/surge.ts';
 import type { Client } from '../client.ts';
 import { skip, take } from '../duty.ts';
@@ -8,12 +9,14 @@ import type { Entity, SavedLife } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { readToken } from '../keys.ts';
 import { choose, openCard } from '../legacy.ts';
+import { levelOf, lineageOf, lineagePoints } from '../lineage.ts';
 import { pick } from '../perks.ts';
 import { manageAccount, redeemCode } from './account.ts';
 import { noteActivity } from './attendance.ts';
 import { callForHelp, sendHelpers } from './casualties.ts';
 import { runDevCommand } from './dev-commands.ts';
 import { sendRanking } from './league.ts';
+import { manageLineage, sendAlbum, waitingPoints } from './lineage.ts';
 import { countPlaces, countPlayers } from './places.ts';
 import { emitSignal } from './signals.ts';
 
@@ -82,6 +85,12 @@ export function handleMessage(game: Game, client: Client, message: ClientMessage
     case 'ranking':
       sendRanking(game, client, message.token, message.long === 1);
       break;
+    case 'lineage':
+      manageLineage(game, client, message);
+      break;
+    case 'album':
+      sendAlbum(game, client, message);
+      break;
     case 'dev':
       if (process.env.DEV === '1' && entity) runDevCommand(game, entity, message);
       break;
@@ -143,6 +152,10 @@ function sendOverview(game: Game, client: Client, token: unknown) {
       hornet: summarizeLife(profile.hornet),
       lives: profile.meta.lives,
       child: profile.meta.child,
+      kin: levelOf(profile),
+      pts: lineagePoints(profile),
+      free: { bee: waitingPoints(profile, Kind.bee), hornet: waitingPoints(profile, Kind.hornet) },
+      style: packStyle(lineageOf(profile).look ?? {}),
     },
     places: countPlaces(game),
     players: countPlayers(game),

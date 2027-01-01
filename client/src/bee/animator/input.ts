@@ -41,6 +41,9 @@ export class AnimInput {
   /** strength of the aura and its colour (0 danger, 1 friend) */
   rim = 0;
   rimK = 0;
+  /** what a player wears: numbers of the shimmer and of the flower, 0 for none */
+  shimmer = 0;
+  flower = 0;
   /** shift that is carried along with the surface, such as a swaying flower */
   sx = 0;
   sy = 0;

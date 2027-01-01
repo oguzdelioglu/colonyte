@@ -51,6 +51,7 @@ export function writeParameters(
   write(PARAM.basket, hasColor ? 1 : 0, red, green, blue);
   write(PARAM.misc, clamp(input.nectar), clamp(input.heat), input.id, 1);
   write(PARAM.ext, clamp(input.wound), input.rim, input.rimK, 0);
+  write(PARAM.look, input.shimmer, input.flower, 0, 0);
 }
 
 function writeWings(

@@ -1,12 +1,12 @@
 // The body of the player: comb cells that fill like honey, and below them the age or, for a hornet, the nest.
-import { DASH, jobForAge, Kind, LIFE_DAYS } from '../../../../shared/constants.ts';
+import { jobForAge, Kind } from '../../../../shared/constants.ts';
 import { Flag, type SelfState } from '../../../../shared/protocol.ts';
 import { SURGE } from '../../../../shared/surge.ts';
 import { clamp } from '../../engine/math.ts';
 import { jobName, type MessageKey, t } from '../../i18n/index.ts';
-import { createElement, flash, HEXAGON_PATH, hexSvg, type IconName, keycap, setText, svg } from '../dom.ts';
+import { createElement, flash, HEXAGON_PATH, hexSvg, type IconName, keycap, setText, setVisible, svg } from '../dom.ts';
 import { perkRow } from '../perks.ts';
-import { hasFlag } from '../player-state.ts';
+import { dashOf, hasFlag } from '../player-state.ts';
 import type { HudContext } from './context.ts';
 
 /** Smaller changes of the level are not drawn. */
@@ -112,6 +112,8 @@ export class Gauges {
   private lifeText!: HTMLElement;
   private readonly lifeBar = createElement('i');
   private readonly perks = createElement('span', 'pk');
+  /** The way to the next ability: a small cell that fills. */
+  private nextAbility!: HTMLElement;
 
   constructor(context: HudContext) {
     this.context = context;
@@ -121,12 +123,13 @@ export class Gauges {
     this.gauges = createGauges();
     this.cells = createElement('div', 'cells', {}, ...Object.values(this.gauges).map((gauge) => gauge.root));
     this.lifeText = createElement('span');
+    this.nextAbility = createElement('span', 'pn', { role: 'img', 'aria-label': t('lineage.nextAbility') });
     this.life = createElement('div', 'life sh', {}, this.lifeText, this.lifeBar, this.perks);
     this.showPerks(this.context.game.perks);
   }
 
   showPerks(perks: string[]) {
-    this.perks.replaceChildren(...perkRow(perks));
+    this.perks.replaceChildren(...perkRow(perks), this.nextAbility);
   }
 
   flashHealth() {
@@ -156,12 +159,11 @@ export class Gauges {
   }
 
   private updateDash(self: SelfState) {
-    const secondsLeft = this.context.game.predictor.body.dash;
-    const pause = hasFlag(self, Flag.quick) ? DASH.quick : DASH.cool;
+    const { ready, count, level } = dashOf(self, this.context.game.predictor.body.dash);
     let state = '';
-    if (secondsLeft > 0) state = 'wait';
+    if (!ready) state = 'wait';
     else if (!hasFlag(self, Flag.dash)) state = 'gone';
-    this.gauges.dash.set(1 - secondsLeft / pause, '', state);
+    this.gauges.dash.set(level, count > 1 ? String(ready) : '', state);
   }
 
   /** Collected tasks; then the key that takes the drop; then the seconds it lasts. */
@@ -175,7 +177,10 @@ export class Gauges {
 
   private updateLife(self: SelfState, isBee: boolean) {
     setText(this.lifeText, isBee ? this.ageText(self) : this.nestText());
-    this.lifeBar.style.setProperty('--v', clamp(self.age / LIFE_DAYS).toFixed(3));
+    const { lifeDays, nextAbility } = this.context.game;
+    this.lifeBar.style.setProperty('--v', clamp(self.age / lifeDays).toFixed(3));
+    this.nextAbility.style.setProperty('--v', clamp(nextAbility).toFixed(2));
+    setVisible(this.nextAbility, nextAbility < 1);
   }
 
   private ageText(self: SelfState): string {

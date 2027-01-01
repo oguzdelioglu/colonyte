@@ -1,10 +1,18 @@
 // The session: the key of the account, connection, reconnecting and joining. The interface only listens to the callbacks.
+import {
+  type AlbumEntry,
+  type Branch,
+  type LineageView,
+  type LookPlace,
+  packStyle,
+  type Side,
+} from '../../../shared/lineage.ts';
 import type { KeyHolder } from '../../../shared/people.ts';
 import { PROTOCOL } from '../../../shared/protocol.ts';
 import type { Ranking } from '../../../shared/ranking.ts';
 import { language } from '../i18n/index.ts';
 import { backUpKeys } from '../net/account-keys.ts';
-import type { AccountAnswer, AccountRequest, Colony, Peek, RefusalReport, Welcome } from '../net/messages.ts';
+import type { AccountAnswer, AccountRequest, Card, Colony, Peek, RefusalReport, Welcome } from '../net/messages.ts';
 import type { Net } from '../net/net.ts';
 import { allKeys, isChild, makePlaceFor, noteChild, readPerson } from '../ui/people.ts';
 import { keepPerson } from '../ui/storage.ts';
@@ -16,6 +24,12 @@ export type { Card, Colony, Peek, Welcome } from '../net/messages.ts';
 /** Why the server does not let the player in. */
 export type Refusal = 'full' | 'nohornet' | RefusalReport['why'];
 export type RefusalDetails = Partial<RefusalReport>;
+/** What a player can do with the lineage, see ui/panels/lineage/. Everything is answered with its new state. */
+export type LineageRequest =
+  | { do: 'open' }
+  | { do: 'spend'; side: Side; branch: Branch }
+  | { do: 'spread' | 'reset'; side: Side }
+  | { do: 'look'; place: LookPlace; choice: number };
 
 /** other: the bee was opened in another tab. version: the page is older than the server. */
 export type Status = 'connecting' | 'online' | 'offline' | 'other' | 'version';
@@ -67,6 +81,13 @@ export class Session {
   /** Another account plays in this page from now on. */
   onSwitch: () => void = () => {};
   onAccount: (answer: AccountAnswer) => void = () => {};
+  /** The lineage as the server has told it last, and who wants to hear of the next answer. */
+  lineage: LineageView | null = null;
+  private readonly lineageWatchers = new Set<(lineage: LineageView) => void>();
+  /** What the player wears, see packStyle() in shared/lineage.ts. */
+  style = 0;
+  onAlbum: (lives: AlbumEntry[]) => void = () => {};
+  onLifeCard: (life: number, card: Card | null) => void = () => {};
   onColony: (colony: Colony) => void = () => {};
   private readonly url: string;
   private failedAttempts = 0;
@@ -125,6 +146,7 @@ export class Session {
     net.listen('peek', (peek) => {
       this.peek = peek;
       this.colony = peek.col;
+      this.style = peek.me?.style ?? 0;
       if (peek.me) noteChild(peek.me.child === 1);
       this.onPeek(peek);
     });
@@ -171,6 +193,18 @@ export class Session {
     net.listen('account', (answer) => {
       if (answer.do === 'child') noteChild(answer.child === 1);
       this.onAccount(answer);
+    });
+    net.listen('me', ({ style }) => {
+      this.style = style;
+    });
+    net.listen('lineage', ({ points, level, trees, open, book, look, lives }) => {
+      this.lineage = { points, level, trees, open, book, look, lives };
+      this.style = packStyle(look);
+      for (const tell of this.lineageWatchers) tell(this.lineage);
+    });
+    net.listen('album', (album) => {
+      if ('card' in album) this.onLifeCard(album.id, album.card);
+      else this.onAlbum(album.l);
     });
     net.listen('done', () => setTimeout(() => this.askForRanking(FRESH_RANKING_MS), REWARD_COUNTED_MS));
     net.listen('welcome', (welcome) => this.enter(welcome));
@@ -238,6 +272,8 @@ export class Session {
     this.token = load('token');
     this.inv = '';
     if (this.peek) this.peek = { ...this.peek, me: null };
+    this.lineage = null;
+    this.style = 0;
     this.rankingAskedAt = 0;
     this.onSwitch();
     readPerson();
@@ -399,6 +435,21 @@ export class Session {
       token: this.token,
       ...(request === 'child' ? { on: isOn ? 1 : 0 } : {}),
     });
+  }
+
+  manageLineage(request: LineageRequest) {
+    this.net.send({ t: 'lineage', token: this.token, ...request });
+  }
+
+  /** Hears every answer about the lineage, until the returned function is called. */
+  watchLineage(watcher: (lineage: LineageView) => void): () => void {
+    this.lineageWatchers.add(watcher);
+    return () => this.lineageWatchers.delete(watcher);
+  }
+
+  /** Asks for the finished lives, or for the card of one of them. */
+  openAlbum(life?: number) {
+    this.net.send({ t: 'album', token: this.token, ...(life === undefined ? {} : { id: life }) });
   }
 
   signal(k: number) {

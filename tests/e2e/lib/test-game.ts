@@ -76,7 +76,7 @@ const OPEN_MEADOW = { x: 300, z: 100 };
 export async function hoverAboveMeadow(page: View, { x, z } = OPEN_MEADOW) {
   const y = await evaluate<number>(page, `game.world.height(${x},${z})+45`);
   await sendDev(page, { set: { heat: 37, energy: 95, hp: 100 }, tp: [x, y, z] });
-  await waitUntil(page, `${inMode(Mode.fly)}&&Math.abs(game.self.x-${x})<20`);
+  await waitUntil(page, `${inMode(Mode.fly)}&&Math.abs(game.self.x-(${x}))<20`);
 }
 
 export class TestGame {

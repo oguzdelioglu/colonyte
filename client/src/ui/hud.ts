@@ -22,6 +22,7 @@ import { EventStrip } from './hud/event-strip.ts';
 import { Gauges } from './hud/gauges.ts';
 import { HaulChip } from './hud/haul-chip.ts';
 import { KeyHints } from './hud/key-hints.ts';
+import { LineageNews } from './hud/lineage-news.ts';
 import { NameTags } from './hud/name-tags.ts';
 import { PartyPanel } from './hud/party-panel.ts';
 import { Scoreboard } from './hud/scoreboard.ts';
@@ -117,6 +118,7 @@ export class Hud {
   private readonly partyPanel: PartyPanel;
   readonly chat: ChatBox;
   private readonly rankTracker = new RankTracker();
+  private readonly lineageNews: LineageNews;
   private readonly scoreboard: Scoreboard;
   private readonly tips: Tips;
   private readonly workPrompt: WorkPrompt;
@@ -166,6 +168,7 @@ export class Hud {
     this.keyHints = new KeyHints(context);
     this.statusScreens = new StatusScreens(context, () => this.help());
     this.sprayWarning = new SprayWarning(context);
+    this.lineageNews = new LineageNews(context);
 
     this.fest.onBusy = (on) => this.root.classList.toggle('festive', on);
     this.fest.onShow = (fest) => this.cueAnnouncement(fest);
@@ -189,6 +192,7 @@ export class Hud {
       foeMarks: this.foeMarks,
       gauges: this.gauges,
       haulChip: this.haulChip,
+      lineageNews: this.lineageNews,
       sprayWarning: this.sprayWarning,
       taskCard: this.taskCard,
       tips: this.tips,
@@ -317,6 +321,7 @@ export class Hud {
   /** A new life begins. */
   private reset() {
     this.rankNews = null;
+    this.lineageNews.reset();
     this.chat.reset();
     this.choice.clear();
     this.eventStrip.stop();
@@ -467,6 +472,7 @@ export class Hud {
 
   private updateSlowParts(self: SelfState, isInside: boolean) {
     this.tellRankNews(self);
+    this.lineageNews.update(self, SLOW_UPDATE_SECONDS);
     this.eventStrip.update();
     this.zoneTitle.update(self, isInside, SLOW_UPDATE_SECONDS);
     this.gauges.update(self, isInside);

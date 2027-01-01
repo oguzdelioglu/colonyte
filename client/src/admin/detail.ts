@@ -9,6 +9,7 @@ import {
   VISIT_DAYS,
 } from '../../../shared/admin.ts';
 import { JOBS, Kind } from '../../../shared/constants.ts';
+import { ENTRIES } from '../../../shared/notebook.ts';
 import { DEEDS, titleFor } from '../../../shared/ranking.ts';
 import { amount, dateAndTime, deedName, distance, jobName, t, taskText, titleName } from '../i18n/index.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';
@@ -113,6 +114,7 @@ export class DetailWindow {
   private readonly player = new Facts({
     points: text('accounts.points'),
     week: text('detail.week'),
+    lineage: text('detail.lineage'),
     lives: text('detail.life'),
     best: text('detail.best'),
     played: text('detail.played', { days: VISIT_DAYS }),
@@ -353,10 +355,12 @@ export class DetailWindow {
     setVisible(player.root.parentElement!, !!detail);
     if (!detail) return;
     const { account, best, weekPoints, place, weekPlace, visitCount, playSeconds, party, friends, inviters } = detail;
+    const { lineage: level, entries } = detail;
     const placed = (points: number, at: number) =>
       `${amount(points)}${at ? ` · ${text('detail.place', { n: at })}` : ''}`;
     player.set('points', `${placed(account.points, place)} · ${titleName(titleFor(account.points))}`);
     player.set('week', placed(weekPoints, weekPlace));
+    player.set('lineage', text('detail.lineageLevel', { level, n: entries, of: ENTRIES }));
     player.set('lives', amount(account.lives + 1));
     player.set('best', text('people.day', { n: Math.floor(best) + 1 }));
     const visits = text('detail.visitCount', { n: visitCount });

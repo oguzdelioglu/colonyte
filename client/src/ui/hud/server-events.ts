@@ -17,6 +17,7 @@ import type { EvadeWarning } from './evade-warning.ts';
 import type { EventStrip } from './event-strip.ts';
 import type { Gauges } from './gauges.ts';
 import type { HaulChip } from './haul-chip.ts';
+import type { LineageNews } from './lineage-news.ts';
 import type { ServerMessages } from './server-messages.ts';
 import type { SprayWarning } from './spray-warning.ts';
 import { DANGER_SIGNAL, eventIcon, SIGNAL_LOOKS } from './symbols.ts';
@@ -32,6 +33,7 @@ export interface HudParts {
   foeMarks: FoeMarks;
   gauges: Gauges;
   haulChip: HaulChip;
+  lineageNews: LineageNews;
   sprayWarning: SprayWarning;
   taskCard: TaskCard;
   tips: Tips;
@@ -59,6 +61,7 @@ export function listenToServer(context: HudContext, parts: HudParts) {
   listenToGold(listen, context);
   listenToSurge(context, parts);
   listenToMastery(listen, context, parts);
+  listenToLineage(listen, parts);
   listenToFight(listen, context, parts);
   listenToEnemies(listen, context);
   listenToColony(listen, context, parts);
@@ -186,6 +189,11 @@ function listenToMastery(listen: Listen, context: HudContext, { choice, gauges }
   listen('me', ({ perks, trait }) => gauges.showPerks([...(perks ?? []), ...(trait ? [trait] : [])]));
 }
 
+function listenToLineage(listen: Listen, { lineageNews }: HudParts) {
+  listen('kin', (level) => lineageNews.addLevel(level));
+  listen('note', (entry) => lineageNews.addEntry(entry));
+}
+
 function hitCue({ end, crit, soft }: ServerMessages['hit']): string {
   if (end) return 'end2';
   if (crit) return 'crit';
@@ -236,8 +244,15 @@ function listenToFight(listen: Listen, context: HudContext, parts: HudParts) {
     context.toasts.show(t('notices.unprotected'), 'guard', { seconds: 12, key: 'spared' });
     context.cue('soft');
   });
+  listen('unfair', (message) => {
+    context.toasts.show(t('notices.unfair', { name: nameOf(message) }), 'guard', { seconds: 6, key: 'unfair' });
+  });
   listen('grapple', () => context.cue('clasp'));
   listen('shaken', () => context.cue('dodge'));
+  listen('burst', () => {
+    context.toasts.show(t('notices.burst'), 'claw', { tone: 'good', seconds: 7, key: 'burst' });
+    context.cue('level');
+  });
   listen('grabbed', () => context.cue('grabbed'));
   listen('alarm', () => {
     // A player who is hunted or has an urgent task knows already.

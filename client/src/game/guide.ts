@@ -97,7 +97,7 @@ export class Guide {
   private readonly world: World;
   private readonly net: Net;
   private readonly party: Party;
-  private readonly finder: Finder;
+  readonly finder: Finder;
   private time = 0;
   private planIn = 0;
   private isHungry = false;

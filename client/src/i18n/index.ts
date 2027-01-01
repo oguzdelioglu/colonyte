@@ -121,6 +121,8 @@ export const amount = (value: number, decimals = 0) => formatNumber(languageInfo
 /** With at most this many decimals: 4, 4.2. */
 export const shortAmount = (value: number, decimals = 0) => formatShortNumber(languageInfo(), value, decimals);
 export const percent = (share: number) => formatPercent(languageInfo(), share);
+/** With at most this many decimals: 4%, 4.2%. */
+export const exactPercent = (share: number, decimals = 1) => formatPercent(languageInfo(), share, decimals);
 
 /** Kilograms in a number of cell levels. */
 export const kilograms = (levels: number, gramsPerCell = HONEY_GRAMS) =>

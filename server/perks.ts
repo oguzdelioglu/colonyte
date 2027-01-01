@@ -1,14 +1,25 @@
-// Perks: a player who gains a level in a job chooses one of three. It stays for life, and one may pass on to the offspring.
-import { MAX_PERKS, PERKS } from '../shared/constants.ts';
+// Perks: with the experience of its life a player may choose one of three, again and again. They stay for life, and one may
+// pass on to the offspring.
+import { PERKS } from '../shared/constants.ts';
+import { abilityPlaces, earnedAbilities } from '../shared/lineage.ts';
 import { isUsefulFor } from '../shared/perks.ts';
 import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
 
 const CHOICES_PER_PICK = 3;
 
-/** Grants the right to choose one more perk. */
+/** Grants the perks that the experience of this life has earned by now. Nobody loses one. */
+export function reviewPerks(game: Game, player: Entity) {
+  if (player.bot || !player.owner) return;
+  const due = earnedAbilities(player.experience, player.kin) - player.perks.length - player.picks;
+  if (due <= 0) return;
+  player.picks += due;
+  propose(game, player);
+}
+
+/** For tests: grants the right to choose one more perk. */
 export function earn(game: Game, player: Entity) {
-  if (player.bot || !player.owner || player.perks.length + player.picks >= MAX_PERKS) return;
+  if (player.bot || !player.owner || player.perks.length + player.picks >= abilityPlaces(player.kin)) return;
   player.picks++;
   propose(game, player);
 }

@@ -7,7 +7,7 @@ import { clamp } from '../../engine/math.ts';
 import type { Aim } from '../../game/threat.ts';
 import { t } from '../../i18n/index.ts';
 import { createElement, HEXAGON_PATH, hexSvg, keycap, setMarkup, setVisible } from '../dom.ts';
-import { hasFlag } from '../player-state.ts';
+import { dashOf, hasFlag } from '../player-state.ts';
 import type { HudContext } from './context.ts';
 
 /** How long the praise for a dodge stays. */
@@ -73,7 +73,7 @@ export class EvadeWarning {
   private showAttack(aim: Aim, self: SelfState) {
     const progress = clamp(aim.elapsed / aim.seconds);
     const secondsLeft = aim.seconds - aim.elapsed;
-    const canDash = hasFlag(self, Flag.dash) && this.context.game.predictor.body.dash <= 0;
+    const canDash = hasFlag(self, Flag.dash) && dashOf(self, this.context.game.predictor.body.dash).ready > 0;
     this.root.className = `evade${secondsLeft < DASH.safe ? ' now' : ''}${canDash ? '' : ' no'}`;
     this.ring.style.setProperty('--z', (START_SCALE - SCALE_RANGE * progress).toFixed(3));
     setMarkup(this.label, canDash ? `${keycap('dash')} ${t('actions.evade')}` : t('actions.getAway'));

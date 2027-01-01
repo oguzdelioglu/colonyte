@@ -26,6 +26,7 @@ import {
   setPose,
   setRobberLook,
   setTimeToLanding,
+  wear,
 } from './pose.ts';
 import { type Carrier, isCarried, Ride } from './ride.ts';
 
@@ -196,6 +197,7 @@ export class Others {
     input.act = act;
     input.actT = Math.max(0, this.time - body.delay - remote.actStartedAt);
     setLook(input, look);
+    wear(input, remote.net.style);
     if (body.isRival) setRobberLook(input);
     const inside = Math.max(world.inHive(state.x, state.y, state.z), world.inNest(state.x, state.y, state.z));
     input.inside = inside > 0.5 ? 1 : 0;

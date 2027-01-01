@@ -1,5 +1,7 @@
 // A "photo" of one animal: many pictures through different points of the lens are added up, as in the original bee
 // scene. The start screen and the life card use it.
+
+import { styleOf } from '../../../shared/lineage.ts';
 import {
   bindTarget,
   caps,
@@ -110,6 +112,8 @@ export class Portrait {
   hairW = 1;
   lod = 0;
   species = 0;
+  /** What a player wears, packed as in shared/lineage.ts. */
+  style = 0;
   pose = new Pose();
   private r: BeeRenderer;
   private env: EnvMap;
@@ -170,6 +174,9 @@ export class Portrait {
     const wing = (ROW.params + PARAM.wing) * 4;
     data[wing] = this.phase(t);
     data[wing + 3] = 1;
+    const look = (ROW.params + PARAM.look) * 4;
+    data[look] = styleOf(this.style, 'shimmer');
+    data[look + 1] = styleOf(this.style, 'flower');
     r.begin();
     r.submit({
       row: 0,

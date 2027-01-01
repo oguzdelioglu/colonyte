@@ -9,7 +9,7 @@ import { Rng } from '../../shared/rng.ts';
 import { Species as FlowerSpecies, HIVE, Hit, Surface, World } from '../../shared/world.ts';
 
 const world = new World();
-const environment = { world, speed: 1, windX: 0, windZ: 0, canFly: true, dash: 0 };
+const environment = { world, speed: 1, windX: 0, windZ: 0, canFly: true, dash: 0, isTwice: false };
 const noInput = (): MoveInput => ({ wx: 0, wy: 0, wz: 0, yaw: 0, pitch: 0, btn: 0 });
 
 function bodyAt(kind: number, x: number, y: number, z: number) {

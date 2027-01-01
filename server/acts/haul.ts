@@ -5,6 +5,7 @@ import { POINTS_PER_XP } from '../../shared/ranking.ts';
 import { STORM } from '../../shared/storm.ts';
 import { hasFinishedLessons } from '../duty.ts';
 import type { Entity } from '../entity.ts';
+import { note } from '../game/notebook.ts';
 import type { Game } from '../game.ts';
 
 /** Share of nectar and pollen that a wounded bee spills. */
@@ -41,6 +42,7 @@ export function payHaul(game: Game, entity: Entity) {
     entity.energy = Math.min(100, entity.energy + xp * ENERGY_PER_XP);
     entity.client?.event({ t: 'haulpaid', n: flowers, pts: pointsFor(game, entity, flowers) });
     game.gain(entity, 'forager', xp);
+    note(entity, 'moment', 'haul');
   }
   tellHaul(game, entity);
 }

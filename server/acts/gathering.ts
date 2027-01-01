@@ -4,6 +4,7 @@ import { REST, SIP } from '../../shared/rules.ts';
 import { SYNERGY } from '../../shared/synergy.ts';
 import { unique } from '../duty.ts';
 import type { Entity } from '../entity.ts';
+import { note } from '../game/notebook.ts';
 import type { Game } from '../game.ts';
 import { lookForGold } from './golden-dew.ts';
 import { extendHaul } from './haul.ts';
@@ -62,13 +63,14 @@ export function gatherPollen(step: WorkStep) {
 function collectPollen(game: Game, entity: Entity, flowerId: number, seconds: number) {
   if (entity.pollen >= 1 || entity.resin > RESIN_TRACE) return;
   const species = game.world.flowers[flowerId]!.species;
-  const wanted = Math.min(0.6 * seconds * gatheringRate(entity), (1 - entity.pollen) * BASKET);
+  const size = BASKET * entity.basketFactor;
+  const wanted = Math.min(0.6 * seconds * gatheringRate(entity), (1 - entity.pollen) * size);
   const amount = game.flora.gather(flowerId, wanted);
   if (amount <= 0) return;
   visitFlower(game, entity, flowerId);
   if (entity.pollen < 0.06) entity.pollenSp = species;
   entity.resin = 0;
-  entity.pollen += amount / BASKET;
+  entity.pollen += amount / size;
   entity.dust = Math.min(1, entity.dust + amount * 0.4);
   game.gain(entity, 'forager', amount * 1.2);
   game.count(entity, 'gather', amount);
@@ -80,6 +82,7 @@ function visitFlower(game: Game, entity: Entity, flowerId: number) {
   entity.lastFlower = flowerId;
   const { zone, species } = game.world.flowers[flowerId]!;
   game.count(entity, 'flowers', 1);
+  note(entity, 'flower', species);
   extendHaul(game, entity, flowerId);
   lookForGold(game, entity, flowerId);
   if (entity.duty?.k === 'field' && zone === entity.duty.zone) unique(game, entity, 'field', flowerId);

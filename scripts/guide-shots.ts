@@ -365,6 +365,40 @@ async function takeSharedScreen({ name, locale }: (typeof SHARED_SCREENS)[number
   saveAsWebp(name, width);
 }
 
+// ---- the window of the lineage ----
+
+const LINEAGE_WINDOWS = [
+  { name: 'lineage-tr', locale: 'tr-TR', x: 150 },
+  { name: 'lineage-en', locale: 'en-US', x: 210 },
+];
+/** Skill of several lives, and how its points are shared out. Some are left to give. */
+const LINEAGE_SKILL = 3700;
+const LINEAGE_TREE = { wing: 10, sting: 5, honey: 6, hive: 1, endurance: 2 };
+const LINEAGE_LOOK = { shimmer: 2, flower: 2 };
+
+/** The tree of a player with some lives behind, open above the meadow. */
+async function takeLineage({ name, locale, x }: (typeof LINEAGE_WINDOWS)[number]) {
+  const [width, height] = DISPLAY_SIZE;
+  const page = await openGame(locale);
+  const { evaluate, command, teleport } = director(page);
+  await page.setViewportSize({ width, height });
+  await command({ set: HEALTHY_FORAGER, duty: 'free', gain: LINEAGE_SKILL });
+  await teleport(x, 32, -170);
+  await page.waitForFunction('game.kin.level>20', undefined, { timeout: 8000 });
+  for (const [place, choice] of Object.entries(LINEAGE_LOOK))
+    await evaluate(`session.manageLineage({do:'look',place:'${place}',choice:${choice}})`);
+  for (const [branch, points] of Object.entries(LINEAGE_TREE))
+    for (let point = 0; point < points; point++) {
+      await evaluate(`session.manageLineage({do:'spend',side:'bee',branch:'${branch}'})`);
+      await page.waitForTimeout(70);
+    }
+  await page.keyboard.press('Escape');
+  await page.click('dialog .kin-way');
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${RAW}/${name}.png` });
+  saveAsWebp(name, width);
+}
+
 const only = (process.argv[2] ?? '').split(',').filter(Boolean);
 mkdirSync(OUTPUT, { recursive: true });
 mkdirSync(RAW, { recursive: true });
@@ -403,6 +437,7 @@ try {
     ...(english.length ? [takeAll(english, 'en-US')] : []),
   ]);
   for (const shared of SHARED_SCREENS) if (!only.length || only.includes(shared.name)) await takeSharedScreen(shared);
+  await Promise.all(LINEAGE_WINDOWS.filter(({ name }) => !only.length || only.includes(name)).map(takeLineage));
 } finally {
   await browser.close();
   await game.close();

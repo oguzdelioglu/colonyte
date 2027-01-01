@@ -1,5 +1,6 @@
 // The shape of every text message that a page can send. Whatever does not fit has not been sent by our page.
 import { CHANNELS } from '../shared/chat.ts';
+import { BRANCHES, LOOK_PLACES, SIDES } from '../shared/lineage.ts';
 import { MAX_PEOPLE } from '../shared/people.ts';
 
 type Check = (value: unknown) => boolean;
@@ -64,6 +65,16 @@ const SHAPES: Readonly<Record<string, Shape>> = {
   // a message is cut later; an emoji can count as several characters
   chat: { ch: oneOf(...CHANNELS), m: text(400) },
   report: { n: whole(1, Number.MAX_SAFE_INTEGER) },
+  lineage: {
+    do: oneOf('open', 'spend', 'spread', 'reset', 'look'),
+    token: optional(TOKEN),
+    side: optional(oneOf(...SIDES)),
+    branch: optional(oneOf(...BRANCHES)),
+    place: optional(oneOf(...LOOK_PLACES)),
+    choice: optional(whole(0, 15)),
+  },
+  // id: the card of one life, otherwise the list of all
+  album: { token: optional(TOKEN), id: optional(whole(1, Number.MAX_SAFE_INTEGER)) },
   party: {
     do: oneOf('list', 'invite', 'accept', 'decline', 'leave', 'remove'),
     id: optional(whole(0, MAX_ID)),

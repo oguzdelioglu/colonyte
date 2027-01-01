@@ -83,6 +83,8 @@ export const notices: Messages['notices'] = {
   ballKilled: 'Isı topu eşek arısını öldürdü!',
   spared: '{name} koruma altında, avlanamaz',
   unprotected: 'Artık yeni oyuncu sayılmıyorsun: eşek arıları seni de avlayabilir. Biri üzerine dalınca atılıp kaç',
+  burst: 'Isı topunu parçaladın! Bu, her ömürde yalnız bir kez olur',
+  unfair: '{name} sana denk bir rakip değil: bu dövüş puan vermez',
   defeated: '{animal} yenildi',
   defeatedTogether: '{animal} birlikte yenildi',
   ringsRestart: 'Süre doldu. Halkalar baştan',

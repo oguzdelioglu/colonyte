@@ -1,5 +1,6 @@
 // Work of the hornets, and of robber bees: robbing honey, drinking, and feeding the larvae in the nest.
 import { WORK } from '../../shared/rules.ts';
+import { note } from '../game/notebook.ts';
 import type { WorkStep } from './work-step.ts';
 
 const MAX_NEST_SUGAR = 200;
@@ -50,8 +51,9 @@ export function drinkSecretion(step: WorkStep) {
 /** Drinks from a flower, or from a tree, which never runs dry. */
 export function drinkSap(step: WorkStep) {
   const { game, entity, target, dt } = step;
-  const isFlower = target < game.world.flowers.length;
-  const amount = isFlower ? game.flora.sip(target, dt * 0.5) : dt * 0.28;
+  const flower = game.world.flowers[target];
+  const amount = flower ? game.flora.sip(target, dt * 0.5) : dt * 0.28;
+  if (flower && amount > 0) note(entity, 'flower', flower.species);
   entity.energy = Math.min(100, entity.energy + amount * 9);
   game.count(entity, 'sap', amount * 9);
   entity.workProgress = entity.energy / 100;

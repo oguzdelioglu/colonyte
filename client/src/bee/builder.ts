@@ -2,7 +2,7 @@
 import type { Geo } from '../engine/geo.ts';
 import { Color, V3 } from '../engine/math.ts';
 import { type HairData, HairList, type HairSpec, type SkinFn } from './builder/hair.ts';
-import { BONES, type Skeleton } from './rig.ts';
+import { BONES, FLOWER_MATERIAL, type Skeleton } from './rig.ts';
 
 export { HAIR_STRIDE, type HairData, type HairSpec, type Skin, type SkinFn } from './builder/hair.ts';
 
@@ -43,6 +43,13 @@ const EYE_LAYER = 1;
 /** Repeats of the relief texture over a part. */
 const EYE_REPEAT = [9, 13] as const;
 const SKIN_REPEAT = [6, 4] as const;
+/** The flower on the head has no relief but reads its own place on a petal. */
+const FLOWER_REPEAT = [1, 1] as const;
+
+function repeatOf(material: number, layer: number | undefined) {
+  if (material === FLOWER_MATERIAL) return FLOWER_REPEAT;
+  return layer === EYE_LAYER ? EYE_REPEAT : SKIN_REPEAT;
+}
 
 export class Builder {
   private seed = 7;
@@ -138,7 +145,7 @@ export class Builder {
   }
 
   private writeVertices(mesh: MeshData, { geo, material, skin, offset }: Part, firstVertex: number) {
-    const [repeatU, repeatV] = this.materials[material]![MATERIAL_LAYER] === EYE_LAYER ? EYE_REPEAT : SKIN_REPEAT;
+    const [repeatU, repeatV] = repeatOf(material, this.materials[material]![MATERIAL_LAYER]);
     const vertex = new V3();
     for (let i = 0; i < geo.count; i++) {
       const target = firstVertex + i;

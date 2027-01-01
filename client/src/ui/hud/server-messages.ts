@@ -41,7 +41,13 @@ export interface ServerMessages {
   perk: { l: string[]; n: number };
   perked: { k: string };
   level: { job: string; lv: number };
-  me: { perks?: string[]; trait?: string };
+  me: { perks?: string[]; trait?: string; next?: number };
+
+  // ---- lineage ----
+  /** A new level. from: the one before, or -1. free: points for the tree. */
+  kin: { lv: number; from: number; free: number };
+  /** A new entry in the notebook. */
+  note: { k: string; pts: number };
 
   // ---- fight ----
   /** The player was hurt. d: damage, c: cause, x and z: where it came from. */
@@ -72,6 +78,10 @@ export interface ServerMessages {
   /** A hornet has shaken bees off. */
   shaken: object;
   ballkill: object;
+  /** A hornet has burst out of a ball. */
+  burst: object;
+  /** The opponent is no match: no points. */
+  unfair: FromBee & { id: number };
 
   // ---- colony ----
   /** An event of the colony. k: name, n: progress, s: seconds left. */

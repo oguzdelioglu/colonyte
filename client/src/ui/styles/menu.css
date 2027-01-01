@@ -331,6 +331,17 @@
     margin-top: 0;
   }
 }
+/* Phones without much height: the name is in its field anyway. */
+@media (max-aspect-ratio: 1 / 1) and (max-height: 600px) {
+  .field > label {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .m-main .logo {
+    width: 220px;
+  }
+}
 
 /* Low, wide screens */
 @media (max-height: 680px) and (min-aspect-ratio: 1 / 1) {

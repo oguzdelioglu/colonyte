@@ -98,6 +98,8 @@ export const notices = {
   ballKilled: 'The heat ball killed the hornet!',
   spared: '{name} is protected and cannot be hunted',
   unprotected: 'You are no longer new here: from now on hornets may hunt you. Dash away when one dives at you',
+  burst: 'You burst out of the heat ball! That works only once in a life',
+  unfair: '{name} is no match for your lineage: this fight brings no points',
   defeated: '{animal} defeated',
   defeatedTogether: '{animal} brought down together',
   ringsRestart: 'Out of time. The rings start over',

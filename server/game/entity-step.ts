@@ -35,7 +35,7 @@ export class EntityStep {
 
   constructor(game: Game) {
     this.game = game;
-    this.moveEnv = { world: game.world, speed: 1, windX: 0, windZ: 0, canFly: true, dash: 0 };
+    this.moveEnv = { world: game.world, speed: 1, windX: 0, windZ: 0, canFly: true, dash: 0, isTwice: false };
   }
 
   step(entity: Entity) {
@@ -121,6 +121,7 @@ export class EntityStep {
     moveEnv.windX = game.sky.windX;
     moveEnv.windZ = game.sky.windZ;
     moveEnv.dash = entity.dash;
+    moveEnv.isTwice = entity.canDashTwice;
     const cooldownBefore = entity.body.dash;
     stepMove(entity.body, input, moveEnv, DT);
     const hasDashed = entity.body.dash > cooldownBefore;

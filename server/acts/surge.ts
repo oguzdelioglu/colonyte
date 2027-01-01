@@ -1,6 +1,7 @@
 // The surge, see shared/surge.ts: a player earns it with tasks and takes it with a key. Others see who has it.
 import { SURGE } from '../../shared/surge.ts';
 import type { Entity } from '../entity.ts';
+import { note } from '../game/notebook.ts';
 import type { Game } from '../game.ts';
 
 /** Others within this distance see the glow, in cm. */
@@ -22,6 +23,7 @@ export function startSurge(game: Game, entity: Entity) {
   if (entity.surge < SURGE.tasks || !entity.isOnFeet) return;
   entity.surge = 0;
   entity.surgeSeconds = SURGE.seconds;
+  note(entity, 'moment', 'surge');
   tellSurge(entity);
   showGlow(game, entity);
 }

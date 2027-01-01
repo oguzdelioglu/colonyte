@@ -32,8 +32,10 @@ import { EntityStep } from './game/entity-step.ts';
 import { Friends } from './game/friends.ts';
 import { rankedBeings } from './game/league.ts';
 import { makeLifeCard } from './game/life-card.ts';
+import { reviewLineage } from './game/lineage.ts';
 import { handleMessage } from './game/messages.ts';
 import { reviewProtection } from './game/newcomers.ts';
+import { noteDeed } from './game/notebook.ts';
 import { Parties } from './game/party.ts';
 import { standOnCell } from './game/placement.ts';
 import { countPlaces, countPlayers } from './game/places.ts';
@@ -44,7 +46,7 @@ import { isUnderTree, temperatureAtHome } from './game/surroundings.ts';
 import type { Guard } from './guard.ts';
 import { Hazards } from './hazards.ts';
 import { Moderation } from './moderation.ts';
-import { earn } from './perks.ts';
+import { reviewPerks } from './perks.ts';
 import { type Profile, Store } from './persist.ts';
 import { countDeed, countExperience, pointsOf, talliesOf } from './ranking.ts';
 import { Sky } from './weather.ts';
@@ -345,7 +347,7 @@ export class Game {
   }
 
   // ---- progress ----
-  /** Adds experience in a job. Every new level gives a perk to choose. */
+  /** Adds experience in a job. */
   gain(entity: Entity, job: Job, experience: number) {
     const levelBefore = entity.level(job);
     const gained = experience * entity.learning;
@@ -356,8 +358,6 @@ export class Game {
     const level = entity.level(job);
     if (level <= levelBefore) return;
     entity.client?.event({ t: 'level', job, lv: level });
-    if (entity.bot) return;
-    for (let i = levelBefore; i < level; i++) earn(this, entity);
   }
   /** Experience of a player counts for the ranking. A new title is news for everyone. */
   private countPoints(entity: Entity, profile: Profile, job: Job, gained: number) {
@@ -369,7 +369,10 @@ export class Game {
   /** Raises a counter of the life, which may advance the duty. */
   count(entity: Entity, counter: string, amount: number) {
     entity.stat[counter] = (entity.stat[counter] ?? 0) + amount;
-    if (entity.owner) countDeed(entity.owner.profile, counter, amount);
+    if (entity.owner) {
+      countDeed(entity.owner.profile, counter, amount);
+      noteDeed(entity, counter);
+    }
     if (entity.duty) progress(this, entity, counter, amount);
   }
   bond(nurse: Entity, cell: number) {
@@ -377,7 +380,7 @@ export class Game {
   }
   /** A hornet feeds its prey to the larvae of the nest. */
   feedNest(hornet: Entity) {
-    hornet.prey = 0;
+    hornet.prey = Math.max(0, hornet.prey - 1);
     this.nest.sugar = Math.min(MAX_NEST_SUGAR, this.nest.sugar + 42);
     this.nest.fed++;
     hornet.energy = Math.min(100, hornet.energy + 18);
@@ -470,6 +473,8 @@ export class Game {
       if (entity.owner && entity.alive) {
         countPlayedTime(this, client, entity.owner);
         reviewProtection(client, entity);
+        reviewLineage(this, client, entity);
+        reviewPerks(this, entity);
       }
       entity.sendSummary();
       showGlow(this, entity);

@@ -160,31 +160,34 @@
   background: rgb(120 72 8 / 0.42);
 }
 
-/* Touch screens: the buttons for the picture lie on it, and the way to the next life stays in view. */
-.compact .finale {
+/*
+ * On touch screens, in halves and in low windows the buttons for the picture lie on it, and the way to the next life stays
+ * in view.
+ */
+.finale.tight {
   padding-bottom: 0;
 }
-.compact .shot .row {
+.tight .shot .row {
   position: absolute;
   right: 8px;
   top: 8px;
   gap: 5px;
   flex-wrap: nowrap;
 }
-.compact .shot .btn {
+.tight .shot .btn {
   flex: none;
   padding: 8px 18px;
   background: rgb(23 16 7 / 0.7);
 }
-.compact .shot .brief {
+.tight .shot .brief {
   --c: 11px;
   width: 50px;
   padding: 0;
 }
-.compact .shot .brief span:not(.iw) {
+.tight .shot .brief span:not(.iw) {
   display: none;
 }
-.compact .finale .end {
+.finale.tight .end {
   position: sticky;
   bottom: 0;
   isolation: isolate;
@@ -193,7 +196,7 @@
   padding: 12px 0 var(--sb);
 }
 /* A long list of traits fades out behind the buttons. */
-.compact .finale .end::before {
+.finale.tight .end::before {
   content: '';
   position: absolute;
   inset: 0 -24px;
@@ -201,9 +204,11 @@
   background: linear-gradient(transparent, rgb(13 9 3 / 0.92) 24px);
   mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
 }
-.compact .finale .link {
+.finale.tight .link {
   min-height: 44px;
 }
+
+/* Upright: the picture above the list */
 @media (max-aspect-ratio: 1 / 1) {
   .finale {
     flex-direction: column;
@@ -214,7 +219,7 @@
     --h: min(47dvh, 96vw);
   }
   .compact .finale .photo {
-    --h: min(38dvh, 96vw);
+    --h: min(35dvh, 96vw);
   }
   .finale .side2 {
     width: min(440px, 100%);
@@ -232,7 +237,8 @@
     line-height: 1.3;
   }
 }
-@media (max-height: 620px) and (min-aspect-ratio: 1 / 1) {
+/* Low and wide: the picture fills the height and stays while the list moves. */
+@media (max-height: 720px) and (min-aspect-ratio: 1 / 1) {
   .finale {
     align-items: flex-start;
   }
@@ -241,19 +247,68 @@
     top: 0;
   }
   .finale .photo {
-    --h: calc(100dvh - var(--st) - var(--sb));
+    --h: calc(100dvh - var(--st) - max(var(--sb), var(--help, 0px)));
+  }
+  .finale .side2 {
+    gap: 11px;
+  }
+  .finale .hint {
+    display: none;
   }
   .traits {
     grid-template-columns: 1fr 1fr;
   }
 }
-/* Phones without much height: only the names of the traits, and below them what the chosen one does. */
-@media (max-height: 700px) and (max-aspect-ratio: 1 / 1), (max-height: 500px) {
+
+/* Phones, halves and televisions: only the names of the traits, and below them what the chosen one does. */
+@media (max-width: 480px), (max-height: 800px) {
+  .compact .finale .hint,
+  .compact .trait span:not(.iw) {
+    display: none;
+  }
+  .compact .finale .traits .trait {
+    min-height: 42px;
+    padding: 3px 11px;
+  }
+  .compact .trait b {
+    font-size: 14px;
+  }
+  .compact .finale .chosen {
+    display: block;
+    min-height: 1.35em;
+    font-size: 13.5px;
+    line-height: 1.35;
+    color: var(--pollen);
+  }
+}
+/* Where they are upright the picture is small, and its buttons stand beside it. */
+@media (max-aspect-ratio: 1 / 1) and (max-width: 480px), (max-aspect-ratio: 1 / 1) and (max-height: 800px) {
+  .compact .finale .photo {
+    --h: min(27dvh, 96vw);
+  }
+  .compact .finale .side2 {
+    gap: 10px;
+  }
+  .compact .shot .row {
+    right: auto;
+    left: calc(100% + 9px);
+    top: 0;
+    flex-direction: column;
+  }
+  .compact .shot .btn {
+    --c: 11px;
+    width: 50px;
+    padding: 0;
+    background: rgb(255 244 217 / 0.11);
+  }
+  .compact .shot .btn span:not(.iw) {
+    display: none;
+  }
+}
+/* Without much height everything is a little smaller, and only the records that say the most are left. */
+@media (max-height: 700px) and (max-aspect-ratio: 1 / 1), (max-height: 560px) {
   .compact .finale .side2 {
     gap: 9px;
-  }
-  .compact .finale .photo {
-    --h: min(34dvh, 96vw);
   }
   .compact .finale h2 {
     font-size: 20px;
@@ -273,68 +328,30 @@
     width: 15px;
     height: 15px;
   }
-  /* the line with a record says the most */
   .compact .records li:nth-child(n + 3) {
     display: none;
-  }
-  .compact .finale p {
-    font-size: 13.5px;
-    line-height: 1.35;
   }
   .compact .traits {
     gap: 5px;
   }
   .compact .finale .traits .trait {
     min-height: 40px;
-    padding: 3px 11px;
-  }
-  .compact .trait b {
-    font-size: 14px;
-  }
-  .compact .trait span:not(.iw) {
-    display: none;
-  }
-  .compact .finale .chosen {
-    display: block;
-    min-height: 1.35em;
-    color: var(--pollen);
   }
   .compact .finale .btn.go {
     min-height: 50px;
     font-size: 18px;
   }
 }
-/* Low upright phones: the picture is small, and its buttons stand beside it. */
-@media (max-height: 700px) and (max-aspect-ratio: 1 / 1) {
-  .compact .shot .row {
-    right: auto;
-    left: calc(100% + 9px);
-    top: 0;
-    flex-direction: column;
-  }
-  .compact .shot .btn {
-    --c: 11px;
-    width: 50px;
-    padding: 0;
-    background: rgb(255 244 217 / 0.11);
-  }
-  .compact .shot .btn span:not(.iw) {
-    display: none;
-  }
-}
-@media (max-height: 500px) and (min-aspect-ratio: 1 / 1) {
+@media (max-height: 560px) and (min-aspect-ratio: 1 / 1) {
   .compact .finale {
     gap: 22px;
-  }
-  .compact .finale .photo {
-    --h: calc(100dvh - var(--st) - var(--sb));
   }
   .compact .finale .side2 {
     width: min(440px, 100%);
   }
   /* two links stand one above the other, so that the button keeps its width */
   .compact .finale .end {
-    grid-template-columns: minmax(170px, 1fr) auto;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto);
     align-items: center;
     gap: 14px;
     padding-top: 6px;
@@ -349,6 +366,7 @@
   .compact .finale .btn.go {
     min-height: 46px;
     padding-inline: 20px;
+    white-space: nowrap;
   }
 }
 @media (max-height: 620px) and (max-aspect-ratio: 1 / 1) {
@@ -356,7 +374,10 @@
     gap: 12px;
   }
   .compact .finale .photo {
-    --h: 30dvh;
+    --h: 26dvh;
+  }
+  .compact .records li:nth-child(n + 2) {
+    display: none;
   }
   .compact .finale .traits .trait {
     min-height: 38px;
@@ -365,8 +386,9 @@
     min-height: 36px;
   }
 }
-@media (max-height: 620px) and (max-aspect-ratio: 1 / 1), (max-height: 350px) {
-  .compact .finale .hint {
-    display: none;
+/* Half of a television */
+@media (max-height: 540px) and (max-aspect-ratio: 1 / 1) {
+  .compact .finale .photo {
+    --h: 21dvh;
   }
 }

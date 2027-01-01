@@ -1,6 +1,7 @@
 // The attack of the animals: choose a victim, warn, strike at a point, and count dodges.
 import { Act, Mode } from '../../shared/actions.ts';
-import { DASH, Kind } from '../../shared/constants.ts';
+import { Kind } from '../../shared/constants.ts';
+import { GIFT } from '../../shared/lineage.ts';
 import { SYNERGY } from '../../shared/synergy.ts';
 import type { Entity } from '../entity.ts';
 import { damageShareOf } from '../game/newcomers.ts';
@@ -15,13 +16,13 @@ const BOT_DISTANCE_FACTOR = 2.2;
 const BOT_DAMAGE = 0.6;
 
 /** The first moments of a dash: no attack hits. */
-export const evading = (entity: Entity) =>
-  entity.body.dash > 0 && entity.dash > 0 && entity.body.dash > entity.dash - DASH.safe;
+export const evading = (entity: Entity) => entity.body.rush > 0 && entity.dash > 0;
 
 /** A missed attack: a short chance to strike back, and it counts for duties and events. */
 export function dodged(game: Game, entity: Entity, by: Entity) {
   if (entity.bot) return;
-  entity.riposte = game.time + RIPOSTE_SECONDS * (entity.combines('flurry') ? SYNERGY.flurry : 1);
+  const patience = (entity.combines('flurry') ? SYNERGY.flurry : 1) * (entity.hasGift('sting', 0) ? GIFT.riposte : 1);
+  entity.riposte = game.time + RIPOSTE_SECONDS * patience;
   entity.client?.event({ t: 'dodge', id: by.id, k: by.foeKind });
   game.count(entity, 'dodge', 1);
   game.gain(entity, 'guard', 1.5);

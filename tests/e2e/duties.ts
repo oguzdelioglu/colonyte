@@ -240,9 +240,11 @@ async function playOnPhone(page: Page) {
     'phone: the card opens, its button for another task does not overlap the counter and works',
     page,
     async () => {
-      // on a phone the card is one line until it is touched
-      if (!(await page.locator('.duty .skip').isVisible())) await page.locator('.duty h2').tap();
-      await page.locator('.duty .skip').waitFor();
+      const skip = page.locator('.duty .skip');
+      // on a phone the card of a new task folds up after a while, and is one line until it is touched
+      await skip.waitFor({ state: 'hidden' });
+      await page.locator('.duty h2').tap();
+      await skip.waitFor();
       const overlap = await page.evaluate(() => {
         const button = document.querySelector('.duty .skip')!.getBoundingClientRect();
         const counter = document.querySelector('.duty .n')!.getBoundingClientRect();
@@ -251,7 +253,7 @@ async function playOnPhone(page: Page) {
       });
       assert.ok(overlap <= 1, `overlap ${overlap}px`);
       const task = await currentTask(page);
-      await page.locator('.duty .skip').tap();
+      await skip.tap();
       await waitUntil(page, isTaskOtherThan(task), 6000);
     },
   );

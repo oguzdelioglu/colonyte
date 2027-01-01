@@ -43,4 +43,5 @@ vec3 xn(vec4 a, vec4 b, vec4 c, vec3 n) {
 #define P_BASKET ${ROW.params + PARAM.basket}
 #define P_MISC ${ROW.params + PARAM.misc}
 #define P_EXT ${ROW.params + PARAM.ext}
+#define P_LOOK ${ROW.params + PARAM.look}
 `;

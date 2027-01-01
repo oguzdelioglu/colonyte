@@ -194,6 +194,10 @@ export interface AdminAccountDetail {
   hornet: AdminLife | null;
   /** the greatest age reached, in bee days */
   best: number;
+  /** level of the lineage */
+  lineage: number;
+  /** entries in the notebook */
+  entries: number;
   weekPoints: number;
   /** place in the ranking of all time and of the week; 0: none yet */
   place: number;

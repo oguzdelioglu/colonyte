@@ -16,6 +16,7 @@ There is nothing to install and no account. Type a name and you are in the hive.
 ## What you do
 
 - **Live a whole life.** One bee day takes 4 minutes, a life takes 168 minutes of play. You start as a cleaner and grow into nurse, builder, guard and forager. Your bee sleeps in its cell while you are away.
+- **Raise a lineage.** Bees die, your lineage stays. Everything you earn raises its level for good. Each level gives a point for the tree of inheritance, and every new life can share them out differently. The lives you have lived stay in an album, and a notebook keeps the first time of everything.
 - **Work for one colony.** Nectar, pollen, brood, comb and temperature are shared by everyone. Winter comes every four hours and the stored honey decides how the colony gets through it.
 - **Talk like bees, or type.** Dance on the comb and the bees behind you learn the direction and distance of your flowers. The chat has a channel for everyone, one for each side, one for your party, and the news of the meadow.
 - **Form a party.** Up to six players of one side see each other everywhere, on the screen, on the compass and on the map. Invite players nearby or send a friend the link.

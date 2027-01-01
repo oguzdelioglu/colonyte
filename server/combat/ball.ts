@@ -6,6 +6,7 @@ import { Act, Mode } from '../../shared/actions.ts';
 import { nearestSeat, placeOnHornet } from '../../shared/carrying.ts';
 import { BALL, Button } from '../../shared/constants.ts';
 import type { Entity } from '../entity.ts';
+import { learnFromFight } from '../game/fairness.ts';
 import { provoke } from '../game/newcomers.ts';
 import type { Game } from '../game.ts';
 
@@ -31,6 +32,9 @@ const HEAT_PAUSE_SECONDS = 1;
 const HEAT_DAMAGE = 3;
 const HEAT_DAMAGE_PER_DEGREE = 3;
 const MAX_HEAT_DAMAGE = 9;
+
+/** Body temperature of a hornet that has burst out of the ball with its inherited strength (°C). */
+const BURST_HEAT = 38;
 
 /** Shaking: pause (s), energy, share of the bees that fly off, and how long they stay away (s). */
 const SHAKE_PAUSE_SECONDS = 1.8;
@@ -109,12 +113,25 @@ export function shakeOff(game: Game, hornet: Entity) {
   if (!canShake(hornet) || hornet.shakeCooldown > 0) return;
   hornet.shakeCooldown = SHAKE_PAUSE_SECONDS;
   hornet.energy -= SHAKE_ENERGY;
-  const thrown = [...hornet.clingers].slice(0, Math.ceil(hornet.clingers.size * SHAKE_SHARE));
+  const thrown = throwOff(game, hornet, SHAKE_SHARE);
+  hornet.client?.event({ t: 'shaken', n: thrown });
+}
+
+/** Returns how many bees have flown off. */
+function throwOff(game: Game, hornet: Entity, share: number): number {
+  const thrown = [...hornet.clingers].slice(0, Math.ceil(hornet.clingers.size * share));
   for (const bee of thrown) {
     letGo(bee);
     bee.clingPauseEnds = game.time + THROWN_OFF_SECONDS;
   }
-  hornet.client?.event({ t: 'shaken', n: thrown.length });
+  return thrown.length;
+}
+
+/** The first gift of the claw: once in its life a hornet bursts out when the heat of the ball becomes deadly. */
+function burstOut(game: Game, hornet: Entity) {
+  hornet.stat.burst = 1;
+  hornet.ballTemperature = BURST_HEAT;
+  hornet.client?.event({ t: 'burst', n: throwOff(game, hornet, 1) });
 }
 
 /** One step of a hornet: the bees on it heat it up and sting it. Without bees it cools down. */
@@ -162,13 +179,17 @@ function overheat(game: Game, hornet: Entity, dt: number) {
   hornet.ballHeatIn = Math.max(0, hornet.ballHeatIn - dt);
   const excess = hornet.ballTemperature - BALL.lethal;
   if (excess <= 0 || hornet.ballHeatIn > 0) return;
+  if (hornet.hasGift('claw', 0) && !hornet.stat.burst) {
+    burstOut(game, hornet);
+    return;
+  }
   hornet.ballHeatIn = HEAT_PAUSE_SECONDS;
   const bees = [...hornet.clingers];
   const damage = Math.min(MAX_HEAT_DAMAGE, HEAT_DAMAGE + HEAT_DAMAGE_PER_DEGREE * excess);
   game.combat.hurt(hornet, damage, bees[0] ?? null, 'ball');
   if (hornet.alive) return;
   for (const bee of bees) {
-    game.gain(bee, 'guard', 14);
+    learnFromFight(game, bee, hornet, 14);
     game.count(bee, 'ball', 1);
     bee.client?.event({ t: 'ballkill' });
   }
