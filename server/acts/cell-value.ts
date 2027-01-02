@@ -64,21 +64,25 @@ function considerCare({ colony }: Game, entity: Entity, cell: number, type: numb
   if (type === Cell.worn && !entity.bot) consider(Hint.repair, 52);
 }
 
+/** From mouth to mouth: what the bee brings is for the other one, and must not get into a cell while she waits for her. */
+const isForMate = ({ duty }: Entity) => duty?.k === 'mouth' && (duty.part === 'await' || duty.part === 'give');
+const canStoreNectar = (bee: Entity) => bee.nectar > MIN_NECTAR && !isForMate(bee);
+
 /** Whether the bee can unload its nectar or its pollen in this cell. */
-export function hasRoomFor({ colony }: Game, { nectar, pollen }: Entity, cell: number, hint: number): boolean {
+export function hasRoomFor({ colony }: Game, bee: Entity, cell: number, hint: number): boolean {
   const type = colony.type(cell);
   const isClean = type === Cell.clean;
   if (!isClean && colony.level(cell) >= FULL_LEVEL) return false;
   return hint === Hint.storePollen
-    ? pollen > MIN_POLLEN && (isClean || type === Cell.pollen)
-    : nectar > MIN_NECTAR && (isClean || type === Cell.nectar || type === Cell.honey);
+    ? bee.pollen > MIN_POLLEN && (isClean || type === Cell.pollen)
+    : canStoreNectar(bee) && (isClean || type === Cell.nectar || type === Cell.honey);
 }
 
 /** Nectar, pollen and water that the bee carries. */
 function considerStoring({ colony }: Game, entity: Entity, cell: number, type: number, level: number) {
   const zone = colony.zone[cell]!;
   const hasRoom = level < FULL_LEVEL;
-  if (entity.nectar > MIN_NECTAR) {
+  if (canStoreNectar(entity)) {
     if (type === Cell.nectar && hasRoom) consider(Hint.storeNectar, 75);
     else if (type === Cell.honey && hasRoom) consider(Hint.storeNectar, 76);
     else if (type === Cell.clean) consider(Hint.storeNectar, 45 + Math.min(zone, 1.5) * 18);

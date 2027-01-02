@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Entity } from '../../server/entity.ts';
-import { Act, Mode } from '../../shared/actions.ts';
+import { Act, Hint, Mode } from '../../shared/actions.ts';
 import { BOND_POINTS } from '../../shared/bond.ts';
 import { Cell, neighbors } from '../../shared/comb.ts';
 import { Button, Kind } from '../../shared/constants.ts';
@@ -14,6 +14,7 @@ import {
   askFor,
   begin,
   care,
+  caring,
   drinkFrom,
   findFlowers,
   listFor,
@@ -331,6 +332,28 @@ test('from mouth to mouth: one brings nectar, the other one stores it', () => {
   assert.deepEqual([giver[0], giver.at(-2), giver.at(-1)], ['drink', 'give', 'stay']);
   assert.deepEqual(partsOf(bora, 'mouth').slice(-2), ['take', 'store']);
   assert.ok(MOUTH.portion <= MOUTH.crop, 'the giver has enough');
+});
+
+test('from mouth to mouth: whoever waits with nectar for the other one does not empty it into a cell', () => {
+  const couple = startCouple();
+  const { game, both } = couple;
+  const [ada, bora] = both;
+  const play = (seconds: number) => advance(game, seconds, both, () => caring(couple));
+  begin(couple, 'mouth');
+  placeInAir(bora.entity, MEADOW.x, MEADOW.y, MEADOW.z);
+  const [cell] = FACE_TO_FACE;
+  game.stand(ada.entity, game.world.cell(cell));
+  for (const free of [cell, ...neighbors(cell)]) game.colony.set(free, Cell.clean, 0);
+  ada.entity.nectar = MOUTH.crop + 0.1;
+  play(1.5);
+  assert.equal(ada.entity.duty!.part, 'await');
+  ada.input.btn = Button.use;
+  play(2);
+  assert.equal(ada.entity.nectar, MOUTH.crop + 0.1, 'the key has done nothing');
+  game.stand(bora.entity, game.world.cell(FACE_TO_FACE[1]));
+  ada.input.btn = 0;
+  play(0.3);
+  assert.deepEqual([ada.entity.duty!.part, ada.entity.hint], ['give', Hint.give]);
 });
 
 test('found by a dance: one dances, the other one watches, and both harvest there', () => {

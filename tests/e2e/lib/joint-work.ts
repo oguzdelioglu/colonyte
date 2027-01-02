@@ -4,7 +4,7 @@ import type { Page } from 'playwright-core';
 import { CONVOY, type JointTask } from '../../../shared/joint.ts';
 import { RINGS } from '../../../shared/rings.ts';
 import { type Couple, hasDone, hasPart } from './couple.ts';
-import { comesTrue, evaluate, holdKey, IS_BRIGHT, sendDev, waitUntil } from './page.ts';
+import { comesTrue, evaluate, IS_BRIGHT, sendDev, waitUntil } from './page.ts';
 import { cellAt, standOnCell } from './standing.ts';
 
 /** A cell in the middle of a comb. Two bees on cells with this distance can reach each other. */
@@ -12,6 +12,8 @@ export const CELL = cellAt(3, 45, 30);
 export const BESIDE = 2;
 /** More presses than any work on the comb takes. */
 const MOST_PRESSES = 12;
+/** A press that lasts longer than this has missed the bright zone. */
+const LONGEST_PRESS_MS = 6000;
 /** More flights around the animal than it needs to turn to one of the two. */
 const MOST_BAITS = 20;
 
@@ -20,7 +22,9 @@ export const isOver = (task: JointTask) => `game.guide.duty.k!=='${task}'`;
 /** One well-timed press after the other until the condition is true. */
 export async function work(page: Page, until: string) {
   for (let i = 0; i < MOST_PRESSES && !(await evaluate<boolean>(page, until)); i++) {
-    await holdKey(page, 'KeyE', `${until}||${IS_BRIGHT}`);
+    await page.keyboard.down('KeyE');
+    await comesTrue(page, `${until}||${IS_BRIGHT}`, LONGEST_PRESS_MS);
+    await page.keyboard.up('KeyE');
     await waitUntil(page, `!${IS_BRIGHT}`);
   }
   await waitUntil(page, until);
