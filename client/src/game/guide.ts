@@ -100,6 +100,8 @@ const FOREVER = 1e12;
 const DANGER_SIGNAL = 2;
 /** A mark at this height is not shown: its bee is out of sight. */
 const HIDDEN_Y = -9999;
+/** On a comb the mark of a body stands above it, as the player sees it, and not on top of it (cm). */
+const ABOVE_HEAD = 1.5;
 
 /** Marks that lead somewhere. In the hive they show the way around the combs. */
 const LEADING_MARKS = new Set<MarkKind>(['goal', 'food', 'sos', 'corner']);
@@ -316,9 +318,9 @@ export class Guide {
     if (!this.marks.has('gold')) this.gold = -1;
     this.markMates();
     this.rememberFlower(body, self);
-    this.followTarget();
     this.planIn -= dt;
     if (this.planIn <= 0) this.planAgain(body, inside, self);
+    this.followTarget();
     this.wayOn.update(dt, body, self, !inside && !this.leadsElsewhere, yaw);
     this.leadAroundCombs(body);
     const target = this.step?.target;
@@ -458,6 +460,7 @@ export class Guide {
     const goal = this.marks.get('goal');
     if (!goal) return;
     [goal.x, goal.y, goal.z] = step.target;
+    if (Math.abs(place.ny) < 0.5) goal.y += ABOVE_HEAD;
   }
 
   // ---- marks ----

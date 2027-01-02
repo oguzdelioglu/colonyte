@@ -5,7 +5,7 @@ import { distanceTo } from './world/landmarks.ts';
 import { Zone } from './world/zones.ts';
 import { FLOWERS, HIVE, treeRadius, type World } from './world.ts';
 
-export type WildKey = 'crab' | 'mantis' | 'dragonfly' | 'lizard' | 'moth' | 'ant' | 'grub' | 'mouse';
+export type WildKey = 'crab' | 'mantis' | 'dragonfly' | 'lizard' | 'moth' | 'ant' | 'grub' | 'mouse' | 'beetle';
 export interface WildSpec {
   key: WildKey;
   hp: number;
@@ -140,6 +140,21 @@ export const WILD: Record<number, WildSpec> = {
     stand: 1.25,
     head: 0.3,
     xp: 24,
+    night: true,
+  },
+  // nobody can hurt it, see server/wild/beetle.ts
+  [Kind.beetle]: {
+    key: 'beetle',
+    hp: 30,
+    see: 7,
+    reach: 0,
+    aim: 0,
+    dmg: 0,
+    cool: 0,
+    speed: 6.5,
+    stand: 0.2,
+    head: 0,
+    xp: 0,
     night: true,
   },
 };

@@ -1,7 +1,7 @@
 // Livelier tasks: each of them is a small scene with places or beings of its own. Like all other work a bee can do them
 // alone, and a party shares them. The server plays by these numbers, the page and the guide show them, see server/scenes/.
 
-export const SCENE_TASKS = ['breeze', 'hungry', 'shift', 'inspect'] as const;
+export const SCENE_TASKS = ['breeze', 'hungry', 'shift', 'inspect', 'beetle'] as const;
 export type SceneTask = (typeof SCENE_TASKS)[number];
 const NAMES: ReadonlySet<string> = new Set(SCENE_TASKS);
 export const isSceneTask = (name: string): name is SceneTask => NAMES.has(name);
@@ -14,6 +14,8 @@ export const SCENE_PARTS = {
   shift: ['stand', 'wait', 'take', 'store'],
   // on the landing board, a visitor waits to be checked, or a robber has been found out
   inspect: ['stand', 'wait', 'check', 'drive'],
+  // the beetle is not there yet, runs about, or is between the jaws. Or the others carry the last ones
+  beetle: ['comb', 'chase', 'carry', 'watch'],
 } as const satisfies Record<SceneTask, readonly string[]>;
 export type ScenePart = (typeof SCENE_PARTS)[SceneTask][number];
 
@@ -30,7 +32,10 @@ export type SceneEvent =
   | 'friendly'
   | 'robber'
   | 'driven'
-  | 'slipped';
+  | 'slipped'
+  /** the player `id` has caught a beetle, or the player has reached for it in vain */
+  | 'grabbed'
+  | 'escaped';
 
 /** Fresh air: beats in time. */
 export const BREEZE = { beats: 6 } as const;
@@ -43,6 +48,10 @@ export const SHIFT = { foragers: 4, patience: 14, load: 0.15 } as const;
 
 /** At the entrance: so many visitors. One of `every` so many is a robber, who slips in when nobody finds out in time (s). */
 export const INSPECT = { visitors: 4, every: 3, patience: 20 } as const;
+
+/** Hive beetle: so many of them. A press of the key within this distance catches it, and a little farther away it only
+ *  startles it (cm). */
+export const BEETLE = { beetles: 1, grasp: 2.8, startled: 5.5 } as const;
 
 /** What has to be found by its smell alone: from so far away it can be noticed, and from so near it can be seen (cm). */
 export const SMELLS = {

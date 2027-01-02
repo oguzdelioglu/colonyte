@@ -50,6 +50,9 @@ const TIRED_ENERGY = 30;
 const LEFTOVER_LEVEL = 1;
 const WORTH_LEVEL = 4;
 
+/** What one press does at once. Everything else takes time, and the key has to be held. */
+const PRESSED: ReadonlySet<number> = new Set([Hint.grab]);
+
 /** Wave of a press, cell, bright zone, demonstration and progress. */
 const RING = ['w', 'a', 'z', 'd', 'p']
   .map((name) => `<path class="${name}" pathLength="1" d="${HEXAGON_PATH}"/>`)
@@ -248,8 +251,11 @@ export class WorkPrompt {
       return { key: 'up', label: t('actions.leaveWater'), progress: 1 - swim / SWIM_S };
     }
     if (wayOn) return wayOn;
-    if (hasWork)
-      return { key: 'use', label: workLabel(self.hint, this.nameOfOther(self)), progress: this.progressOf(self) };
+    if (hasWork) {
+      const label = workLabel(self.hint, this.nameOfOther(self));
+      const note = PRESSED.has(self.hint) ? t('actions.pressKey') : undefined;
+      return { key: 'use', label, note, progress: this.progressOf(self) };
+    }
     if (this.canLand) return { key: 'use', label: this.landingLabel(), progress: 0 };
     // Players with touch controls see where the stick is.
     if (this.hoverSeconds > SECONDS_BEFORE_FLY_HINT && !usesTouch())

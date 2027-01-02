@@ -12,13 +12,14 @@ import { ambush } from './wild/ambusher.ts';
 import { crawlLikeAnt, onAntHurt } from './wild/ant.ts';
 import { isPreyOf, loseTarget } from './wild/attack.ts';
 import type { Beast } from './wild/beast.ts';
+import { runLikeBeetle } from './wild/beetle.ts';
 import { flyLikeDragonfly, onDragonflyHurt } from './wild/dragonfly.ts';
 import { crawlLikeGrub } from './wild/grub.ts';
 import { liveLikeLizard, onLizardHurt } from './wild/lizard.ts';
 import { crawlLikeMoth, onMothHurt } from './wild/moth.ts';
 import { driveOff, liveLikeMouse, onMouseHurt } from './wild/mouse.ts';
 import { turnTo } from './wild/movement.ts';
-import { findPlace, isPlayerNear, takeFlowerColor } from './wild/placement.ts';
+import { findPlace, isPlayerNear, type Place, takeFlowerColor } from './wild/placement.ts';
 
 import { Zone } from './zones.ts';
 
@@ -34,7 +35,7 @@ const ANGER_SECONDS = 8;
 /** Key of the moth night in the table of the next births. */
 const MOTH_VISIT = 'moth';
 /** These guests decide for themselves how long they stay. */
-const STUBBORN_GUESTS: readonly number[] = [Kind.moth, Kind.mouse];
+const STUBBORN_GUESTS: readonly number[] = [Kind.moth, Kind.mouse, Kind.beetle];
 
 const birthKey = (zone: number, kind: number) => `${zone}:${kind}`;
 
@@ -80,11 +81,13 @@ export class Wild {
   }
 
   // ---- population ----
-  /** Puts an animal into the zone; null if there is no free place out of sight. Guests come and go with a world event. */
-  spawn(kind: number, zone: number, guest = false): Beast | null {
+  /**
+   * Puts an animal into the zone; null if there is no free place out of sight. Guests come and go with a world event or a
+   * task, which may know a place for them.
+   */
+  spawn(kind: number, zone: number, guest = false, place: Place | null = findPlace(this, kind, zone)): Beast | null {
     const { rng } = this.game;
     const spec = WILD[kind]!;
-    const place = findPlace(this, kind, zone);
     if (!place) return null;
     const [x, y, z] = place.position;
     const [nx, ny, nz] = place.normal;
@@ -257,6 +260,9 @@ export class Wild {
         break;
       case Kind.mouse:
         liveLikeMouse(this, beast, dt);
+        break;
+      case Kind.beetle:
+        runLikeBeetle(this, beast, dt);
         break;
       default:
         crawlLikeGrub(this, beast, dt);

@@ -11,7 +11,9 @@ import type { MovingSample, Remote } from '../net/net.ts';
 import { isChild } from '../ui/people.ts';
 import type { GameClient } from './game.ts';
 
-export type ThreatKind = 'hornet' | 'spider' | 'frog' | 'bird' | 'web' | 'bee' | 'robber' | 'queen' | WildKey;
+/** All animals that hurt somebody, or can be hurt. */
+type Opponent = Exclude<WildKey, 'beetle'>;
+export type ThreatKind = 'hornet' | 'spider' | 'frog' | 'bird' | 'web' | 'bee' | 'robber' | 'queen' | Opponent;
 export interface Threat {
   id: number;
   kind: ThreatKind;

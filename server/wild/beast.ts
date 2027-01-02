@@ -32,7 +32,7 @@ export interface Beast {
   /** Angle of the flight (dragonfly), age (moth, s), how often in a row it has looked for food in vain (mouse). */
   phase: number;
   /** Duration of the flight to another flower (mantis, s), time spent at the cell (moth and mouse, s), stolen honey (ant),
-   *  how far it has come on its way in or out (mouse). */
+   *  how far it has come on its way in or out (mouse), how much of its breath it has used (beetle, 0..1). */
   progress: number;
   /** Mouse: the leap it is in the middle of, and how often it has leapt to another comb because of the stings. */
   leap: Leap | null;

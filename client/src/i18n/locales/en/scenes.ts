@@ -5,4 +5,7 @@ export const scenes = {
   robber: 'A robber! Chase it away',
   driven: 'The robber has fled',
   slipped: 'A robber has slipped into the hive',
+  grabbed: 'Caught! Now carry it out',
+  grabbedBy: '{name} has caught a beetle',
+  escaped: 'It got away. Get closer before you grab it',
 };

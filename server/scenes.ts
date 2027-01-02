@@ -8,6 +8,7 @@ import type { Duty } from './duty/types.ts';
 import { hasMoved, whereabouts } from './duty/whereabouts.ts';
 import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
+import { Beetles } from './scenes/beetle.ts';
 import { Breeze } from './scenes/breeze.ts';
 import { Hungry } from './scenes/hungry.ts';
 import { Inspect } from './scenes/inspect.ts';
@@ -19,6 +20,7 @@ const KINDS: Record<SceneTask, new (setting: Setting) => Scene> = {
   hungry: Hungry,
   shift: Shift,
   inspect: Inspect,
+  beetle: Beetles,
 };
 
 /** The page counts the seconds by itself. It hears of them when there are more of them than it knows. */

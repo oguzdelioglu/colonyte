@@ -100,6 +100,8 @@ export const Hint = {
   unload: 39,
   /** Telling by its smell whether a visitor belongs to the hive. */
   sniff: 40,
+  /** Catching what runs away on the comb: one press at the right moment. */
+  grab: 41,
 } as const;
 export type Hint = (typeof Hint)[keyof typeof Hint];
 /** Name of each hint, by its number. */

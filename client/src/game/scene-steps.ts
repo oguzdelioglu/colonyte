@@ -5,7 +5,7 @@ import { type SCENE_PARTS, SCENE_TASKS, type SceneTask, SMELLS } from '../../../
 import type { MessageKey } from '../i18n/index.ts';
 import { faceAt } from './comb-way.ts';
 import { atHome, byPart, goToBee, goToBeeAtHome, goToFoe, type Plan, stay } from './mate-steps.ts';
-import { atSite, cellStep, goToSite, nearestCell, store } from './step-parts.ts';
+import { atCombCentre, atSite, cellStep, goToSite, leaveHive, nearestCell, store } from './step-parts.ts';
 
 /** Only the smell leads there. What is so near that it can be seen has a mark. */
 const followSmell =
@@ -52,6 +52,15 @@ const PARTS: { [Task in SceneTask]: Record<(typeof SCENE_PARTS)[Task][number], P
     wait: stay('steps.inspectWait'),
     check: goToBee('steps.inspectCheck'),
     drive: goToFoe('steps.inspectDrive'),
+  },
+  beetle: {
+    comb: atHome((context) => atCombCentre(context, 'steps.beetleComb', 10, 20)),
+    chase: goToBeeAtHome('steps.beetleChase'),
+    carry: (context) =>
+      context.isInside
+        ? { ...leaveHive(context), messageKey: 'steps.beetleCarry' }
+        : goToSite(context, 'steps.beetleDrop'),
+    watch: stay('steps.beetleWatch'),
   },
 };
 

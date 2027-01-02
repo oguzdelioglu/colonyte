@@ -51,6 +51,7 @@ export const HINT_ACT: Record<number, number> = {
   [Hint.fan]: Act.fan,
   [Hint.unload]: Act.feed,
   [Hint.sniff]: Act.sniff,
+  [Hint.grab]: Act.sniff,
 };
 
 /** The work of the current duty is preferred, so that the player sees it when a place offers several things to do. */

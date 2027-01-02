@@ -5,6 +5,7 @@ import { nearDew } from '../../shared/wild.ts';
 import { FLOWERS, HIVE, POND, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
+import { offerCatch } from './catching.ts';
 import { offerCombWork, offerHoneyToRob, offerRoom } from './comb-choice.ts';
 import { isSwimming, offerPartnerWork, offerRescue, offerSocialWork, offerWarmth } from './company.ts';
 import {
@@ -59,7 +60,7 @@ function offerBeeWork(game: Game, bee: Entity, previous: Choice) {
   }
   const hasBegunToUnload = !bee.bot && bee.busy > 0 && isUnloading(previous.hint);
   if (hasBegunToUnload && tag === Surface.comb && offerRoom(game, bee, previous.hint)) return;
-  if (offerPartnerWork(game, bee, previous) || offerSocialWork(game, bee)) return;
+  if (offerCatch(game, bee, previous) || offerPartnerWork(game, bee, previous) || offerSocialWork(game, bee)) return;
   if (tag === Surface.comb) {
     offerCombWork(game, bee);
     return;

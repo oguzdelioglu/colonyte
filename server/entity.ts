@@ -158,6 +158,8 @@ export class Entity {
   input: NetInput = neutral();
   prevBtn = 0;
   lastBtn = 0;
+  /** the tick in which the use key was last pressed: several inputs can arrive in one tick, or none */
+  usedAt = -1;
   queue: NetInput[] = [];
   /** number of the last input that was applied */
   ack = 0;

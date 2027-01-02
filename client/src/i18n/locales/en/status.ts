@@ -61,6 +61,7 @@ export const actions = {
   seconds: '{n} s',
   /** Small line above what the key of the prompt does. */
   holdKey: 'Hold',
+  pressKey: 'Press',
   holdToZone: 'Let go in the bright part',
   land: 'Land',
   landOn: 'Land: {flower}',

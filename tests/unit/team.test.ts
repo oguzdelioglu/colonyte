@@ -2,7 +2,7 @@
 // what happens when somebody leaves in the middle of it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { canBeShared, DEADLY_TASKS, goalForTeam, HORNET_TASKS, JOB_TASKS, WARMING } from '../../server/duty/catalog.ts';
+import { BEE_TASKS, canBeShared, goalForTeam, HORNET_TASKS } from '../../server/duty/catalog.ts';
 import { BEE_LESSONS } from '../../server/duty/lessons.ts';
 import { workOf } from '../../server/duty/team.ts';
 import { type Duty, ESCORT, isShared } from '../../server/duty/types.ts';
@@ -10,7 +10,7 @@ import { PLAIN } from '../../server/duty.ts';
 import type { Entity } from '../../server/entity.ts';
 import type { Game } from '../../server/game.ts';
 import { BOND_POINTS } from '../../shared/bond.ts';
-import { JOBS, Kind } from '../../shared/constants.ts';
+import { Kind } from '../../shared/constants.ts';
 import { Rng } from '../../shared/rng.ts';
 import { REWARDS, TEAM } from '../../shared/rules.ts';
 import { advance, createGame, type GameSetup, makeExperienced, Player, placeInAir } from './helpers.ts';
@@ -252,12 +252,7 @@ test('no reward for somebody who was neither near nor at the keys', () => {
 
 test('every kind of work can be finished by two, each of them doing a part', () => {
   const { game, ada, bora } = startCouple();
-  const names = [
-    ...JOBS.flatMap((job) => JOB_TASKS[job].map(([name]) => name)),
-    WARMING[0],
-    ...DEADLY_TASKS.map(([k]) => k),
-  ];
-  for (const name of names) {
+  for (const { name } of BEE_TASKS) {
     give(game, ada, name);
     if (!canBeShared(name)) {
       assert.ok(!isShared(ada.entity.duty!), name);

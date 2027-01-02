@@ -6,4 +6,7 @@ export const scenes: Messages['scenes'] = {
   robber: 'Bu bir yağmacı! Onu kov',
   driven: 'Yağmacı kaçtı',
   slipped: 'Bir yağmacı kovana sızdı',
+  grabbed: 'Yakaladın! Şimdi dışarı taşı',
+  grabbedBy: '{name} bir böcek yakaladı',
+  escaped: 'Kaçtı! Yakalamadan önce dibine gir',
 };

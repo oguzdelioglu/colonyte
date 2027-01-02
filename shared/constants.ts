@@ -41,6 +41,8 @@ export const Kind = {
   ant: 11,
   grub: 12,
   mouse: 13,
+  // the page draws two things that are not alive as kinds 14 and 15
+  beetle: 16,
 } as const;
 export type Kind = (typeof Kind)[keyof typeof Kind];
 /** Stands for a robber bee wherever a message names the kind of an opponent. Its real kind is that of a bee. */
@@ -113,6 +115,7 @@ export const MOVE: Record<number, MoveSpec> = {
   [Kind.ant]: wildBody(0.2, 0.3),
   [Kind.grub]: wildBody(0.28, 0.5),
   [Kind.mouse]: wildBody(1.25, 1),
+  [Kind.beetle]: wildBody(0.2, 0.3),
 };
 
 /**

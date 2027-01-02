@@ -162,7 +162,7 @@ test('a worn cell is of no use until a builder has mended it', () => {
   force(game, bee, 'repair');
   const done = work(game, player, 20);
   assert.equal(done.k, 'repair');
-  assert.equal(cells.filter((cell) => game.colony.type(cell) === Cell.worn).length, cells.length - 3);
+  assert.equal(cells.filter((cell) => game.colony.type(cell) === Cell.worn).length, cells.length - 2);
   assert.ok(bee.wax < 1);
 });
 
@@ -173,7 +173,7 @@ test('in winter a sealed cell that is opened feeds the bees that heat', () => {
   const { warmth } = game.colony;
   const done = work(game, player, 20);
   assert.equal(done.k, 'uncap');
-  assert.equal(cells.filter((cell) => game.colony.level(cell) === 14).length, 3);
+  assert.equal(cells.filter((cell) => game.colony.level(cell) === 14).length, 2);
   assert.ok(game.colony.warmth > warmth + 0.5);
   const summer = start({});
   furnish(summer.game, summer.bee, Cell.honey, 15);

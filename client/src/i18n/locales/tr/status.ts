@@ -48,6 +48,7 @@ export const actions: Messages['actions'] = {
   hold: 'basılı tut',
   seconds: '{n} sn',
   holdKey: 'Basılı tut',
+  pressKey: 'Bas',
   holdToZone: 'Parlak yerde bırak',
   land: 'Kon',
   landOn: 'Kon: {flower}',

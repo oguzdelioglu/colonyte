@@ -1,123 +1,108 @@
 // All duties with their goals and their danger.
-import { JOBS, type Job, Kind } from '../../shared/constants.ts';
+import { type Job, Kind } from '../../shared/constants.ts';
 import { DUTY_RISK, TEAM } from '../../shared/rules.ts';
-import { BREEZE, HUNGRY, INSPECT, SHIFT } from '../../shared/scenes.ts';
+import { BEETLE, BREEZE, HUNGRY, INSPECT, SHIFT } from '../../shared/scenes.ts';
 import { GROUNDS } from '../../shared/wild.ts';
 import type { Risk } from './types.ts';
 
-/** Name and goal of a duty. */
-export type Task = readonly [name: string, goal: number];
-/** The same with the job that it belongs to. */
+/** Name, goal and job of a duty. */
 export type JobTask = readonly [name: string, goal: number, job: Job];
+
+/** What the hands of the player have to do. Two tasks in a row never ask for the same, see choice.ts. */
+export type Motion =
+  /** letting go of the key in time, again and again */
+  | 'press'
+  /** the same with another bee, who has to be found first */
+  | 'mate'
+  /** staying at a place */
+  | 'hold'
+  /** beating the wings in time */
+  | 'rhythm'
+  /** following a smell */
+  | 'seek'
+  | 'chase'
+  | 'fight'
+  /** landing on flowers, or wherever else there is something to take home */
+  | 'gather'
+  /** flying through rings */
+  | 'rings'
+  /** flying to a place, no matter how */
+  | 'fly'
+  | 'dance';
+
+/** Work of a bee. */
+export interface BeeTask {
+  name: string;
+  goal: number;
+  /** The job that it belongs to. */
+  job: Job;
+  motion: Motion;
+  /** It leads out of the hive. What happens on the landing board counts as work at home. */
+  isOutside: boolean;
+  /** Given only to those who choose it. */
+  isDeadly: boolean;
+}
 
 /** So many kinds of flowers are to be tasted. */
 export const SPECIES_TO_TASTE = 3;
 
-/** The work of each job, sized to be done in one go: one crop, one basket, one stop of work. */
-export const JOB_TASKS: Record<Job, readonly Task[]> = {
-  cleaner: [
-    ['clean', 4],
-    ['groom', 2],
-    ['trash', 2],
-    ['moth', 1],
-    ['snow', 3],
-  ],
-  nurse: [
-    ['feed', 4],
-    ['queen', 0.36],
-    ['give', 0.3],
-    ['royal', 2],
-    ['thaw', 2],
-    ['breeze', BREEZE.beats],
-    ['hungry', HUNGRY.larvae],
-  ],
-  builder: [
-    ['build', 2],
-    ['honey', 2],
-    ['repair', 3],
-    ['uncap', 3],
-    ['shift', SHIFT.foragers],
-  ],
-  guard: [
-    ['guard', 20],
-    ['patrol', 5],
-    ['resin', 0.5],
-    ['ant', 3],
-    ['crab', 1],
-    ['dodge', 2],
-    ['inspect', INSPECT.visitors],
-  ],
-  forager: [
-    ['nectar', 24],
-    ['pollen', 14],
-    ['flowers', 5],
-    ['taste', SPECIES_TO_TASTE],
-    ['visit', 1],
-    ['dance', 1],
-    ['follow', 1],
-    ['water', 0.5],
-    ['field', 6],
-    ['race', 6],
-    ['dew', 0.5],
-    ['trip', 3],
-    ['airing', 2],
-  ],
-};
+/** Tasks that belong together, with their goals. Each is sized to be done in one go: one crop, one basket, one stop. */
+type Group = readonly [job: Job, motion: Motion, goals: Readonly<Record<string, number>>];
 
-/** Shivering in the cluster. It depends on the cold, not on the job. */
-export const WARMING: Task = ['warm', 15];
-/** What only the winter brings, and is given more often then. */
-export const WINTER_TASKS: readonly string[] = ['warm', 'uncap', 'snow', 'thaw', 'airing'];
+const AT_HOME: readonly Group[] = [
+  ['cleaner', 'press', { clean: 3 }],
+  ['cleaner', 'mate', { groom: 2 }],
+  ['cleaner', 'chase', { moth: 1, beetle: BEETLE.beetles }],
+  ['nurse', 'press', { feed: 3, royal: 2 }],
+  ['nurse', 'mate', { queen: 0.36, give: 0.3, thaw: 2 }],
+  ['nurse', 'hold', { warm: 10 }],
+  ['nurse', 'rhythm', { breeze: BREEZE.beats }],
+  ['nurse', 'seek', { hungry: HUNGRY.larvae }],
+  ['builder', 'press', { build: 2, honey: 1, repair: 2, uncap: 2 }],
+  ['builder', 'mate', { shift: SHIFT.foragers }],
+  ['guard', 'hold', { guard: 12 }],
+  ['guard', 'fight', { inspect: INSPECT.visitors }],
+  ['forager', 'dance', { dance: 1, follow: 1 }],
+];
 
-/** Work that leads out of the hive. */
-const OUTSIDE: ReadonlySet<string> = new Set([
-  'trash',
-  'patrol',
-  'resin',
-  'ant',
-  'crab',
-  'dodge',
-  'nectar',
-  'pollen',
-  'flowers',
-  'taste',
-  'visit',
-  'water',
-  'field',
-  'race',
-  'dew',
-  'trip',
-  'snow',
-  'airing',
-  'mantis',
-  'lizard',
-  'dragonfly',
-]);
-export const isOutside = (name: string) => OUTSIDE.has(name);
+const IN_THE_MEADOW: readonly Group[] = [
+  ['cleaner', 'press', { snow: 3 }],
+  ['cleaner', 'fly', { trash: 2 }],
+  ['guard', 'rings', { patrol: 5 }],
+  ['guard', 'gather', { resin: 0.5 }],
+  ['guard', 'fight', { ant: 3, crab: 1, dodge: 2 }],
+  ['forager', 'gather', { nectar: 24, pollen: 14, flowers: 5, taste: SPECIES_TO_TASTE, field: 6, trip: 3 }],
+  ['forager', 'gather', { water: 0.5, dew: 0.5 }],
+  ['forager', 'fly', { visit: 1, airing: 2 }],
+  ['forager', 'rings', { race: 6 }],
+];
 
-/** What bees that still work in the hive do outside, by the job of their age. */
+const DEADLY: readonly Group[] = [['guard', 'fight', { mantis: 4, lizard: 3, dragonfly: 2 }]];
+
+const tasksOf = (groups: readonly Group[], isOutside: boolean, isDeadly = false): BeeTask[] =>
+  groups.flatMap(([job, motion, goals]) =>
+    Object.entries(goals).map(([name, goal]) => ({ name, goal, job, motion, isOutside, isDeadly })),
+  );
+
+/** All work of a bee. */
+export const BEE_TASKS: readonly BeeTask[] = [
+  ...tasksOf(AT_HOME, false),
+  ...tasksOf(IN_THE_MEADOW, true),
+  ...tasksOf(DEADLY, true, true),
+];
+const BY_NAME = new Map(BEE_TASKS.map((task) => [task.name, task]));
+
+export const findTask = (name: string): BeeTask | undefined => BY_NAME.get(name);
+export const isOutside = (name: string) => !!findTask(name)?.isOutside;
+
+/** What bees that still work in the hive do outside as often as their own work, by the job of their age. */
 export const OUTINGS: Partial<Record<Job, readonly string[]>> = {
   cleaner: ['trash', 'visit', 'taste', 'race', 'snow', 'airing'],
   nurse: ['pollen', 'water', 'taste', 'field', 'visit', 'race', 'airing'],
   builder: ['resin', 'nectar', 'flowers', 'field', 'race', 'airing'],
 };
-
-/** The job that a task belongs to, and its goal. */
-export function findTask(name: string): { job: Job; goal: number } | null {
-  if (name === WARMING[0]) return { job: 'nurse', goal: WARMING[1] };
-  for (const job of JOBS) {
-    const task = JOB_TASKS[job].find(([taskName]) => taskName === name);
-    if (task) return { job, goal: task[1] };
-  }
-  return null;
-}
-
-/** Deadly work, which is given only to those who choose it. All of it belongs to the guard. */
-export const DEADLY_TASKS: readonly Task[] = [
-  ['mantis', 4],
-  ['lizard', 3],
-  ['dragonfly', 2],
-];
+/** What only the winter brings, and comes up more often then. */
+export const WINTER_TASKS: readonly string[] = ['warm', 'uncap', 'snow', 'thaw', 'airing'];
 
 // ---- work that a party shares, see team.ts ----
 

@@ -1,19 +1,15 @@
 // What a winter has to offer: which duties of a bee can be done then, at which hours, and when something happens.
 // Run: node tests/sim/winter.ts [winters]
-import { DEADLY_TASKS, JOB_TASKS, WARMING } from '../../server/duty/catalog.ts';
+import { BEE_TASKS } from '../../server/duty/catalog.ts';
 import { possible } from '../../server/duty.ts';
-import { DAY_S, JOBS, WINTER_S } from '../../shared/constants.ts';
+import { DAY_S, WINTER_S } from '../../shared/constants.ts';
 import { createGame, MIDDLE_CELL, makeExperienced, Player } from '../unit/helpers.ts';
 
 const STEP_SECONDS = 5;
 const TICKS_PER_STEP = STEP_SECONDS * 30;
 const winters = Number(process.argv[2] ?? 3);
 
-const names = [
-  ...JOBS.flatMap((job) => JOB_TASKS[job].map(([name]) => name)),
-  ...DEADLY_TASKS.map(([name]) => name),
-  WARMING[0],
-];
+const names = BEE_TASKS.map(({ name }) => name);
 const percent = (share: number) => `${Math.round(share * 100)} %`;
 
 interface Winter {

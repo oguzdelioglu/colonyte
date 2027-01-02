@@ -18,6 +18,7 @@ import {
   unloadForager,
   warmFriend,
 } from './acts/bee-work.ts';
+import { reachOut } from './acts/catching.ts';
 import { evaluateCell } from './acts/cell-value.ts';
 import { isAtWater, offerWork } from './acts/choice.ts';
 import { isCellInReach } from './acts/comb-choice.ts';
@@ -88,6 +89,7 @@ const WORK_BY_HINT: Record<number, (step: WorkStep) => void> = {
   [Hint.fan]: fanWings,
   [Hint.unload]: unloadForager,
   [Hint.sniff]: checkVisitor,
+  [Hint.grab]: reachOut,
 };
 
 /** An exhausted player is offered only food until the energy has recovered. */

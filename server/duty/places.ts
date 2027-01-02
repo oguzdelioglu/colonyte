@@ -4,7 +4,7 @@ import { ringAt } from '../../shared/rings.ts';
 import { isSceneTask } from '../../shared/scenes.ts';
 import { AREAS, dewSpots } from '../../shared/wild.ts';
 import { LANDING_BOARD } from '../../shared/world/landmarks.ts';
-import { POND } from '../../shared/world.ts';
+import { HIVE, POND } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { Zone } from '../zones.ts';
@@ -40,6 +40,8 @@ const AIRING_RADIUS = 46;
 const NUMB_RADIUS = 3;
 /** The middle of the landing board in front of the entrance, in cm. */
 const ON_BOARD = 4;
+/** Waste is carried to a place so far in front of the entrance, and drops at this distance from the hive, in cm. */
+const WASTE = { place: 95, radius: 40, distance: 118 } as const;
 
 export function placeOfZone({ world }: Game, zone: number): At {
   switch (zone) {
@@ -63,6 +65,12 @@ export function boardPlace({ world }: Game): At {
   const [x, y, z] = world.gate(ON_BOARD);
   return [x, y + LANDING_BOARD.y, z, LANDING_BOARD.r];
 }
+
+/** Where a bee carries whatever has no place in the hive. */
+export const wastePlace = ({ world }: Game): At => [...world.gate(WASTE.place), WASTE.radius];
+/** Outside, and so far away that waste may drop. */
+export const isAwayFromHive = ({ body, inside }: Entity) =>
+  inside < 0.1 && Math.hypot(body.x - HIVE.x, body.z - HIVE.z) > WASTE.distance;
 
 const around = ({ body }: Entity, radius: number): At => [body.x, body.y, body.z, radius];
 
@@ -125,7 +133,7 @@ export function aim(game: Game, duty: Duty, entity: Entity) {
       duty.at = nearestDew(game, entity);
       return;
     case 'trash':
-      duty.at = entity.cargo > 0 ? [...world.gate(95), 40] : undefined;
+      duty.at = entity.cargo > 0 ? wastePlace(game) : undefined;
       return;
     case 'dodge':
       duty.at = nearestAnimal(game, [Kind.mantis, Kind.lizard, Kind.dragonfly], entity, DODGE_RADIUS);

@@ -36,7 +36,9 @@ const SPRAY_PUFFS = 150;
 const VIEW_FACTOR = 240;
 
 /** What lives on the comb or comes in from outside; nothing else is drawn inside the hive. */
-const SEEN_INSIDE: ReadonlySet<number> = new Set([Kind.moth, Kind.mouse, CRUMB]);
+const SEEN_INSIDE: ReadonlySet<number> = new Set([Kind.moth, Kind.mouse, Kind.beetle, CRUMB]);
+/** What lives on the comb casts no shadow: the sun does not get there. */
+const WITHOUT_SHADOW: ReadonlySet<number> = new Set([Kind.moth, Kind.beetle]);
 
 /** Number of frames after which an animal that the game no longer reports is forgotten. */
 const FORGET_FRAMES = 30;
@@ -181,9 +183,9 @@ export class Critters {
     for (const beast of this.beasts.values()) {
       const distance = Math.hypot(beast.x - center.x, beast.y - center.y, beast.z - center.z);
       if (distance > radius * 1.6 + beast.radius) continue;
-      // large animals cast no shadow in the finest cascade, moths none at all
+      // large animals cast no shadow in the finest cascade
       if (cascade === 0 && (beast.kind === Kind.frog || beast.kind === Kind.bird)) continue;
-      if (beast.kind === Kind.moth) continue;
+      if (WITHOUT_SHADOW.has(beast.kind)) continue;
       if (!isPrepared) {
         this.depthProgram.set({ uLight: light });
         gl.disable(gl.CULL_FACE);

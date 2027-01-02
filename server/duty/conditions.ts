@@ -123,15 +123,10 @@ const isAnimalAbout =
   (game) =>
     outdoors(game) && isAnimalSeason(game) && game.wild.countAlive(TARGET_ANIMAL[name]!) > 0;
 
-function canCarryTrash({ colony, sky }: Game, entity: Entity): boolean {
-  return (
-    colony.count[Cell.dirty]! >= 4 &&
-    sky.temp > MIN_CARRYING_TEMPERATURE &&
-    sky.rain < RAIN &&
-    entity.pollen < 0.05 &&
-    entity.resin <= RESIN_TRACE
-  );
-}
+/** What has no place in the hive is carried a short way out, also at night. */
+const canCarryOut = ({ sky }: Game) => sky.temp > MIN_CARRYING_TEMPERATURE && sky.rain < RAIN;
+const canCarryTrash: Condition = (game, entity) =>
+  canCarryOut(game) && game.colony.count[Cell.dirty]! >= 4 && entity.pollen < 0.05 && entity.resin <= RESIN_TRACE;
 
 const hasBrood: Condition = ({ colony }) => colony.count[Cell.larva]! >= 40;
 
@@ -157,6 +152,7 @@ const CONDITIONS: Record<string, Condition> = {
   shift: outdoors,
   // it can come to a fight
   inspect: (game, entity) => outdoors(game) && !entity.rookie,
+  beetle: canCarryOut,
 
   // in winter
   uncap: ({ colony, sky }) => isWinter(sky.calendar.season) && colony.honey > MIN_STORES,

@@ -2,6 +2,7 @@
 import { Kind } from '../../../../shared/constants.ts';
 import { CARRY } from '../../../../shared/joint.ts';
 import { ant } from '../critter-mesh/ant.ts';
+import { beetle } from '../critter-mesh/beetle.ts';
 import { bird } from '../critter-mesh/bird.ts';
 import { crab } from '../critter-mesh/crab.ts';
 import { crumb } from '../critter-mesh/crumb.ts';
@@ -18,6 +19,7 @@ import type { Model, Skin } from '../critter-mesh/types.ts';
 import type { Place } from './beast.ts';
 import type { Poser } from './poser.ts';
 import { poseAnt } from './poses/ant.ts';
+import { poseBeetle } from './poses/beetle.ts';
 import { poseBird } from './poses/bird.ts';
 import { poseCrab } from './poses/crab.ts';
 import { poseDragonfly } from './poses/dragonfly.ts';
@@ -68,6 +70,7 @@ export const CRITTER_KINDS: CritterKind[] = [
   { build: mouse, surface: [0.55, 0.5, 0.5, 0.08], glow: 0.22, pose: poseMouse },
   { build: crumb, surface: [0.8, 0.5, 0.3, 0.2], pose: poseCrumb },
   { build: twig, surface: [0.9, 0.6, 0.15, 0.35], pose: poseTwig },
+  { build: beetle, surface: [0.9, 0.16, 0.25, 0.05], pose: poseBeetle },
 ];
 
 /** Place of a kind in `CRITTER_KINDS`. */

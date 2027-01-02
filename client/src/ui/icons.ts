@@ -19,6 +19,9 @@ export const ICON_PATHS = {
   /** A bee, and three small ones behind it. */
   young:
     'M21.54 7.9a4.94 2.75 0 1 1 -9.88 0a4.94 2.75 0 1 1 9.88 0zM17.69 5.35a3.13 1.71 62 1 1 -2.94 -5.54a3.13 1.71 62 1 1 2.94 5.54zM17.69 10.45a3.13 1.71 -62 1 1 -2.94 5.54a3.13 1.71 -62 1 1 2.94 -5.54zM13.35 5.9h1v4h-1zM15.53 5.29h1v5.21h-1zM10.8 11.2a2.5 1.7 0 1 1 -5 0a2.5 1.7 0 1 1 5 0zM6.5 15.8a2.5 1.7 0 1 1 -5 0a2.5 1.7 0 1 1 5 0zM12.9 17a2.5 1.7 0 1 1 -5 0a2.5 1.7 0 1 1 5 0z',
+  /** Seen from above: the shield, and the line between the wing cases. */
+  beetle:
+    'M12 7.600c3.400 0 5 3 5 6.400S15.100 21 12 21s-5-3.600-5-7 1.600-6.400 5-6.400zM7.600 10.800h8.800M12 10.800V21M9.200 7.900C9.200 5.400 10.300 4 12 4s2.800 1.400 2.800 3.900M7.300 11.300 4 9.200M16.700 11.300 20 9.200M7 15H3.500M17 15h3.500M8.200 18.600l-3 2.400M15.800 18.600l3 2.400M10.700 4.300 9 2.200M13.300 4.300 15 2.200',
   /** The head of a bee with its two antennae: something to smell out. */
   antennae:
     'M12 13.200a6.500 6.500 0 0 1 6.500 6.500v2.300H5.500v-2.300a6.500 6.500 0 0 1 6.500-6.500zM10.900 13.900 9 14.700C8.900 10.700 7.800 8.200 5.200 7.200A2.400 2.400 0 1 1 6.100 5.100C9.500 6.500 10.900 9.700 10.900 13.900zM13.100 13.900l1.900.8c.1-4 1.200-6.500 3.800-7.500A2.400 2.400 0 1 0 17.900 5.100c-3.400 1.400-4.800 4.600-4.800 8.800z',
@@ -149,7 +152,7 @@ export const ICON_PATHS = {
 export type IconName = keyof typeof ICON_PATHS;
 
 /** Symbols that are drawn as strokes. All others are filled shapes. */
-const STROKED_ICONS = new Set<IconName>(['web', 'wing', 'crab', 'mantis', 'lizard', 'ant', 'grub']);
+const STROKED_ICONS = new Set<IconName>(['web', 'wing', 'crab', 'mantis', 'lizard', 'ant', 'grub', 'beetle']);
 
 /** Markup of a symbol. */
 export const svg = (name: IconName, className = 'ic') =>

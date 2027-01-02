@@ -274,6 +274,10 @@ export const tasks = {
       title: 'Check at the entrance',
       text: 'Sniff the bees that land in front of the hive. A robber hides among them: find it and chase it away.',
     },
+    beetle: {
+      title: 'Hive beetle',
+      text: 'It is after the honey, and a sting slides off its shell. Drive it into a corner, grab it and carry it out.',
+    },
 
     // ---- for two ----
     relay: {
@@ -457,6 +461,11 @@ export const steps = {
   inspectWait: 'Visitors are on their way. Wait here',
   inspectCheck: 'Land beside a visitor and sniff it with {use}. A robber cannot stand still',
   inspectDrive: 'Chase the robber away: look at it and hold {attack}',
+  beetleComb: 'Land on the comb. The beetle comes out of a crack at its edge',
+  beetleChase: 'Drive the beetle to the edge. When it stops for breath, run to it and grab it with {use}',
+  beetleCarry: 'Carry the beetle out through the glowing entrance',
+  beetleDrop: 'Fly to the beam of light, there you drop the beetle',
+  beetleWatch: 'All beetles are caught and on their way out',
 
   // with a friend, whose name is {name}
   goToMate: 'Go to {name}',
@@ -572,5 +581,6 @@ export const work = {
   fan: 'Beat your wings',
   unload: 'Take the nectar',
   sniff: 'Sniff the visitor',
+  grab: 'Grab the beetle',
   aBee: 'A bee',
 };

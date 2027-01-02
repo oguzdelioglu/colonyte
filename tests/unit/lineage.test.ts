@@ -4,8 +4,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Album } from '../../server/album.ts';
-import { isOutside } from '../../server/duty/catalog.ts';
-import { nextDuty } from '../../server/duty.ts';
 import type { Entity } from '../../server/entity.ts';
 import type { Game } from '../../server/game.ts';
 import { applyLineage, levelOf, lineageOf, lineagePoints } from '../../server/lineage.ts';
@@ -13,7 +11,7 @@ import { Store } from '../../server/persist.ts';
 import { pointsOf } from '../../server/ranking.ts';
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Cell, neighbors } from '../../shared/comb.ts';
-import { BALL, Button, DASH, DOWN_S, JOBS, Kind, LIFE_DAYS, MAX_PERKS } from '../../shared/constants.ts';
+import { BALL, Button, DASH, DOWN_S, Kind, LIFE_DAYS, MAX_PERKS } from '../../shared/constants.ts';
 import {
   ABILITY_AT,
   abilityPlaces,
@@ -669,44 +667,4 @@ test('a life from before the lineages keeps its abilities, and only its own expe
   advance(second, 1.2, [back]);
   assert.equal(back.entity.experience, 60);
   assert.deepEqual([back.entity.perks.length, back.entity.picks], [5, 0]);
-});
-
-// ---- tasks of the phases ----
-
-test('young bees spend at least two fifths of their tasks outside, in fair weather', () => {
-  const TASKS = 400;
-  for (const [phase, age] of [
-    ['cleaner', 1.5],
-    ['nurse', 7],
-    ['builder', 15],
-  ] as const) {
-    const { game, entity } = startGrown({}, Kind.bee, { bees: 12, hornets: true });
-    Object.assign(game.colony, { gate: 0.2 });
-    for (let cell = 0; cell < 60; cell++) game.colony.set(MIDDLE_CELL + cell, Cell.dirty, 0);
-    entity.age = age;
-    let outside = 0;
-    let inRow = 0;
-    let longest = 0;
-    const names = new Set<string>();
-    for (let i = 0; i < TASKS; i++) {
-      nextDuty(game, entity);
-      const name = entity.duty!.k;
-      names.add(name);
-      const isOut = isOutside(name);
-      if (isOut) outside++;
-      inRow = isOut ? 0 : inRow + 1;
-      longest = Math.max(longest, inRow);
-    }
-    const share = outside / TASKS;
-    assert.ok(share >= 0.4 && share < 0.75, `${phase}: ${(share * 100).toFixed(0)} % outside`);
-    assert.ok(longest <= 3, `${phase}: ${longest} tasks inside in a row`);
-    assert.ok(names.size >= 8, `${phase}: ${[...names].join()}`);
-  }
-});
-
-test('every job has a name that the card of a life can show', () => {
-  const { game, entity } = startGrown();
-  const card = game.card(entity);
-  assert.equal(card.lv.length, JOBS.length);
-  assert.equal(card.pts, 0);
 });

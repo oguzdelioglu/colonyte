@@ -30,11 +30,11 @@ export const stay =
 
 // ---- home ----
 
-/** Home, where the other one is or will be. */
-export const meetAtHome = (context: StepContext): Step => ({
-  ...(isHornet(context) ? goToNest(context) : goHome(context)),
-  messageKey: 'steps.meetAtHome',
-});
+/** Home, where the other one is or will be. Whoever has nobody to meet just goes home. */
+export const meetAtHome = (context: StepContext): Step => {
+  const step = isHornet(context) ? goToNest(context) : goHome(context);
+  return context.duty.by ? { ...step, messageKey: 'steps.meetAtHome' } : step;
+};
 
 /** The step only makes sense at home. */
 export const atHome =

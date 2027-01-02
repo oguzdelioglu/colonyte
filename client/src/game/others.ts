@@ -69,6 +69,12 @@ const LANDED_DISTANCE = 1.4;
 /** A frog snaps only at what is closer than this. */
 const FROG_RANGE = 20;
 const CARGO_RANGE = 60;
+/** What bees carry between their jaws: a crumb of waste or a beetle. How far in front of them it hangs, and how low. */
+const CARGO = {
+  crumb: { kind: CRUMB, ahead: 0.8, below: 0.13, act: Act.none, firstId: -100 },
+  beetle: { kind: Kind.beetle, ahead: 0.98, below: 0.08, act: Act.struggle, firstId: -200 },
+} as const;
+type Cargo = (typeof CARGO)[keyof typeof CARGO];
 /** How far a blow throws an animal: the light ones farther, the mouse hardly at all. */
 const LIGHTNESS: Partial<Record<number, number>> = { [Kind.ant]: 1.2, [Kind.moth]: 1.2, [Kind.mouse]: 0.12 };
 const USUAL_LIGHTNESS = 0.55;
@@ -386,40 +392,47 @@ export class Others {
     this.frogPrey = prey;
   }
 
-  // ---- carried waste ----
+  // ---- what bees carry out of the hive ----
 
-  /** Crumbs in the mandibles of the bees that carry waste. */
+  /** Between the jaws of the bees that carry something. Whoever hunts beetles with the player carries one of those. */
   addCargo(player: Body, isPlayerCarrying: boolean, dt: number) {
+    const { net, guide, party } = this.game;
+    const isHunt = guide.duty?.k === 'beetle';
     let count = 0;
-    if (isPlayerCarrying) this.addCrumb(count++, player, relativeSize(player.kind), dt);
-    for (const [id, { net }] of this.game.net.remotes) {
-      if (net.kind !== Kind.bee || !(net.flags & EntFlag.cargo)) continue;
+    if (isPlayerCarrying)
+      this.addLoad(count++, isHunt ? CARGO.beetle : CARGO.crumb, player, relativeSize(player.kind), dt);
+    for (const [id, { net: other }] of net.remotes) {
+      if (other.kind !== Kind.bee || !(other.flags & EntFlag.cargo)) continue;
       const state = this.bodies.get(id)?.state;
-      if (state && Math.abs(state.x - player.x) + Math.abs(state.z - player.z) < CARGO_RANGE)
-        this.addCrumb(count++, state, 1, dt);
+      if (!state || Math.abs(state.x - player.x) + Math.abs(state.z - player.z) >= CARGO_RANGE) continue;
+      const isHunter = isHunt && party.mates.some((mate) => mate.id === id);
+      this.addLoad(count++, isHunter ? CARGO.beetle : CARGO.crumb, state, 1, dt);
     }
   }
 
-  private addCrumb(index: number, carrier: Body | MovingSample, size: number, dt: number) {
+  /** It lies across the jaws. */
+  private addLoad(index: number, cargo: Cargo, carrier: Body | MovingSample, size: number, dt: number) {
     const { x, y, z, nx, ny, nz, hx, hy, hz } = carrier;
+    const ahead = cargo.ahead * size;
+    const below = cargo.below * size;
     this.game.scene.critters.add(
       {
-        id: -100 - index,
-        kind: CRUMB,
-        x: x - nx * 0.13 * size + hx * 0.8 * size,
-        y: y - ny * 0.13 * size + hy * 0.8 * size,
-        z: z - nz * 0.13 * size + hz * 0.8 * size,
+        id: cargo.firstId - index,
+        kind: cargo.kind,
+        x: x - nx * below + hx * ahead,
+        y: y - ny * below + hy * ahead,
+        z: z - nz * below + hz * ahead,
         vx: 0,
         vy: 0,
         vz: 0,
         nx,
         ny,
         nz,
-        hx,
-        hy,
-        hz,
+        hx: ny * hz - nz * hy,
+        hy: nz * hx - nx * hz,
+        hz: nx * hy - ny * hx,
         mode: Mode.walk,
-        act: Act.none,
+        act: cargo.act,
         actionTime: 0,
       },
       this.game.cam.cam,
@@ -443,8 +456,12 @@ export function animalGlow(game: GameClient, { id, kind, state }: OtherBody): nu
     const flicker = 0.5 + 0.5 * Math.sin(aim.elapsed * (14 + 30 * progress));
     return [2.2, 0.35 + 0.5 * progress, 0.12, 0.22 + 0.5 * flicker];
   }
-  if (game.guide.step?.targetId === id)
-    return [1.5, 0.85, 0.2, (0.55 + 0.35 * Math.sin(time * 4.2)) * smooth(12, 40, distance) + 0.08];
+  if (game.guide.step?.targetId === id) {
+    const pulse = 0.55 + 0.35 * Math.sin(time * 4.2);
+    // on the golden comb the beetle is easiest to see when it stays dark, with a red edge
+    if (kind === Kind.beetle) return [1.2, 0.1, 0.02, 0.14 * pulse];
+    return [1.5, 0.85, 0.2, pulse * smooth(12, 40, distance) + 0.08];
+  }
   const threat = threats.list.find((candidate) => candidate.id === id);
   if (!threat) {
     const isRevealed = vision > 0.02 && kind >= Kind.crab;

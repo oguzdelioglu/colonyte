@@ -113,6 +113,7 @@ export class EntityStep {
     entity.prevBtn = entity.lastBtn;
     entity.lastBtn = input.btn;
     entity.input = input;
+    if (entity.pressed(Button.use)) entity.usedAt = this.game.tick;
     // animals of the wild move on their own
     if (entity.kind > Kind.queen) return;
     const { game, moveEnv } = this;

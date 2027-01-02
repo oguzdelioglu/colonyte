@@ -1,6 +1,5 @@
 // Advances a duty: by counters, by reaching a place, or by different bees and flowers.
 
-import { HIVE } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { send } from './assign.ts';
@@ -8,6 +7,7 @@ import { effortFor, TOUGH_PREY } from './catalog.ts';
 import { finish } from './completion.ts';
 import { possible } from './conditions.ts';
 import { isAdvancedBy, lessonIndex, lessonsAfter, lessonsOf, makeLesson } from './lessons.ts';
+import { isAwayFromHive } from './places.ts';
 import { passRing, recordFlight } from './race.ts';
 import { type Duty, ESCORT, isComplete, isShared, stepsDone } from './types.ts';
 
@@ -17,8 +17,6 @@ export const RACE_S = 28;
 const HIT_PREFIX = 'hit:';
 /** Killing tough prey is worth more than any goal. */
 const FINISHING_AMOUNT = 99;
-/** Trash is dropped at this distance from the hive, in cm. */
-const TRASH_DISTANCE = 118;
 /** Nectar or pollen to gather on a trip. */
 const TRIP_LOAD = 4;
 /** A load above this share is full. */
@@ -204,8 +202,7 @@ function checkAiring(game: Game, entity: Entity, duty: Duty) {
 }
 
 function dropTrash(game: Game, entity: Entity) {
-  const distance = Math.hypot(entity.body.x - HIVE.x, entity.body.z - HIVE.z);
-  if (entity.cargo <= 0 || entity.inside >= 0.1 || distance <= TRASH_DISTANCE) return;
+  if (entity.cargo <= 0 || !isAwayFromHive(entity)) return;
   entity.cargo = 0;
   game.gain(entity, 'cleaner', 2);
   game.count(entity, 'trash', 1);

@@ -274,6 +274,10 @@ export const tasks: Messages['tasks'] = {
       title: 'Kapı denetimi',
       text: 'Kovanın önüne konan arıları kokla. Aralarında bir yağmacı saklanıyor: onu bul ve kov.',
     },
+    beetle: {
+      title: 'Kovan böceği',
+      text: 'Balın peşinde bir böcek var, kabuğuna iğne işlemez. Köşeye sıkıştır, yakala ve dışarı taşı.',
+    },
 
     relay: {
       title: 'Bayrak yarışı',
@@ -452,6 +456,11 @@ export const steps: Messages['steps'] = {
   inspectWait: 'Ziyaretçiler yolda, burada bekle',
   inspectCheck: 'Bir ziyaretçinin yanına kon, {use} ile kokla. Yağmacı yerinde duramaz',
   inspectDrive: 'Yağmacıyı kov: ona bak, {attack} basılı tut',
+  beetleComb: 'Peteğe kon. Böcek, kenardaki bir çatlaktan çıkar',
+  beetleChase: 'Böceği kenara sıkıştır. Soluklanmak için durunca yanına koş, {use} ile yakala',
+  beetleCarry: 'Böceği parlayan ağızdan dışarı taşı',
+  beetleDrop: 'Işık sütununa uç, böceği orada bırakırsın',
+  beetleWatch: 'Bütün böcekler yakalandı, dışarı taşınıyorlar',
 
   goToMate: 'Git ve {name} ile buluş',
   escort: 'Yakınında kal: {name} işini bitirince ikiniz de ödül alırsınız',
@@ -564,5 +573,6 @@ export const work: Messages['work'] = {
   fan: 'Kanat çırp',
   unload: 'Nektarı al',
   sniff: 'Ziyaretçiyi kokla',
+  grab: 'Böceği yakala',
   aBee: 'Bir arı',
 };
