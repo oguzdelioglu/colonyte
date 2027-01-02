@@ -133,12 +133,15 @@ function canCarryTrash({ colony, sky }: Game, entity: Entity): boolean {
   );
 }
 
+const hasBrood: Condition = ({ colony }) => colony.count[Cell.larva]! >= 40;
+
 /** Duties that are not listed are always possible. */
 const CONDITIONS: Record<string, Condition> = {
   // in the hive
   ask: (_game, entity) => entity.energy < 92,
   clean: ({ colony }) => colony.count[Cell.dirty]! >= 4,
-  feed: ({ colony }) => colony.count[Cell.larva]! >= 40,
+  feed: hasBrood,
+  hungry: hasBrood,
   queen: ({ colony }) => colony.succession.hasQueen && !colony.succession.isSwarming,
   honey: ({ colony }) => colony.count[Cell.nectar]! >= 30,
   build: ({ colony }) => colony.count[Cell.none]! >= 40,

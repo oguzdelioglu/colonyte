@@ -44,6 +44,7 @@ import { Scent } from './scent.ts';
 import { pixelRatio } from './seat.ts';
 import { Signs } from './signs.ts';
 import { Sleepers } from './sleepers.ts';
+import { Smell } from './smell.ts';
 import { Storm } from './storm.ts';
 import { Surge } from './surge.ts';
 import { Swarm } from './swarm.ts';
@@ -123,6 +124,8 @@ export class GameClient {
   readonly surge: Surge;
   /** Whether the player can fly, and the press of the fly key that waits until then. */
   readonly flight = new FlightCheck();
+  /** What leads to the goal where no mark does. */
+  readonly smell = new Smell();
   guide: Guide;
   threats: Threats;
   assist: Assist;
@@ -570,6 +573,7 @@ export class GameClient {
     this.together.update(dt);
     this.family.update(dt);
     guide.update(dt, player, inside > 0.5, self, this.input.yaw);
+    this.smell.update(dt, guide.step, player, this.input.yaw, this.input.pitch);
     // in the hive the last stretch, with the target in sight, is a stage of its own
     const isBehindWax = !!guide.way?.corners.length;
     const { step, duty, wayOn } = guide;
@@ -577,7 +581,8 @@ export class GameClient {
     this.wayArrows.update(dt, stage, settings.arrows, this.visionOn);
     this.threats.update(dt);
     scene.comb.wantedCell = (inside > 0.5 && step?.wantedCells) || [-1, 0, 0, -1];
-    scene.comb.selectedCell = CELL_HINTS.has(self.hint) ? self.hintTarget : -1;
+    const onlyCell = step?.wantedCells ? undefined : step?.cell;
+    scene.comb.selectedCell = CELL_HINTS.has(self.hint) ? self.hintTarget : (onlyCell ?? -1);
     const isInWeb = (self.flags & Flag.web) !== 0 && player.mode === Mode.held;
     if (isInWeb) scene.critters.pull = [player.x, player.y, player.z, 1];
   }

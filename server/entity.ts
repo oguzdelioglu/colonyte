@@ -143,8 +143,8 @@ export class Entity {
   kind: number;
   /** a robber bee from another colony: looks like a bee, but nobody here counts it as one */
   isRival = false;
-  /** a young bee on its first flight, see game/brood.ts: nobody can touch it */
-  isFledgling = false;
+  /** comes and goes with a task, like a young bee on its first flight: nobody counts it, and nobody can touch it */
+  isGuest = false;
   name = '';
   /** seed of the individual looks */
   looksSeed = 0;
@@ -431,7 +431,7 @@ export class Entity {
    * takes its course.
    */
   get isUntouchable() {
-    return this.isFledgling || (!!this.owner && !!this.bot && !this.isInTrouble);
+    return this.isGuest || (!!this.owner && !!this.bot && !this.isInTrouble);
   }
   /** A player in the first days of the first life who has never used the sting: nobody counts on such a bee in a fight. */
   get rookie() {

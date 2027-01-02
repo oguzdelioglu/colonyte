@@ -95,8 +95,9 @@ export function hindranceOf(entity: Entity): Hindrance | null {
   if (duty?.mate !== undefined) return 'going';
   if (!hasFlownOut(entity, workOf(entity))) return 'new';
   if (!client || !duty || !entity.isOnFeet || BUSY_MODES.has(body.mode)) return 'busy';
-  // an urgent call, or a race that is going on
-  return duty.who !== undefined || duty.ttl !== undefined ? 'busy' : null;
+  // an urgent call, or a race that is going on. A scene waits, even if it has a clock
+  const isRacing = duty.ttl !== undefined && duty.scene === undefined;
+  return duty.who !== undefined || isRacing ? 'busy' : null;
 }
 
 /** For the page that lists what two players could do together. Without `mate` nobody is here. */

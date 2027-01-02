@@ -37,8 +37,8 @@ const UNSEEN_DISTANCE = 70;
 function missingRole(game: Game): Role {
   const counts: Partial<Record<Role, number>> = {};
   let total = 0;
-  for (const { bot, isBee, isFledgling, alive } of game.entities) {
-    if (!bot || !isBee || !alive || isFledgling) continue;
+  for (const { bot, isBee, isGuest, alive } of game.entities) {
+    if (!bot || !isBee || !alive || isGuest) continue;
     counts[bot.role] = (counts[bot.role] ?? 0) + 1;
     total++;
   }
@@ -138,8 +138,8 @@ export function fillPopulation(game: Game, atOnce = false) {
   adjustNames(game, atOnce);
 }
 
-/** Young bees on their first flight are not missed afterwards. They come and go with a task. */
-const isMember = ({ isFledgling }: Entity) => !isFledgling;
+/** Guests come and go with a task, and nobody misses them afterwards. */
+const isMember = ({ isGuest }: Entity) => !isGuest;
 
 /** Bots that are not on the way home for a player who has disconnected. */
 const isFreeBot = (entity: Entity) =>

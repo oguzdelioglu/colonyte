@@ -468,7 +468,10 @@ export class Game {
     const { reserved } = this.colony;
     reserved.clear();
     for (const { entity } of this.clients) {
-      if (entity?.hint && entity.body.tag === Surface.comb) reserved.set(entity.hintTarget, entity);
+      if (!entity) continue;
+      if (entity.hint && entity.body.tag === Surface.comb) reserved.set(entity.hintTarget, entity);
+      const cell = entity.duty?.cell;
+      if (cell !== undefined) reserved.set(cell, entity);
     }
   }
   private stepColony() {

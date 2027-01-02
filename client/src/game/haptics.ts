@@ -61,6 +61,7 @@ const PATTERNS: Record<string, (value: number) => Pattern> = {
   note: () => pattern([8], 0.08, 0.3, 60),
   offbeat: () => pattern([24, 30, 24], 0.3, 0.1, 140),
   tag: () => pattern([30, 30, 30], 0.6, 0.6, 180),
+  scent: (value) => pattern([5 + 3 * value], 0.04, 0.12 + 0.08 * value, 60),
   lift: () => pattern([14, 40, 14], 0.35, 0.3, 160),
 };
 

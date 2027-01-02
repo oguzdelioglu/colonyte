@@ -26,6 +26,8 @@ const SIGNAL_MELODIES = [
 const DEFAULT_SIGNAL_MELODY = [523];
 /** The beats of the wing duet, each one higher than the one before. */
 const DUET_NOTES = [392, 440, 523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760];
+/** The smell of the goal, from a trace of it to very strong. */
+const SCENT_NOTES = [440, 523, 587, 698];
 
 const EAR_TEST_VOLUME = 0.3;
 
@@ -268,6 +270,10 @@ export class Sound {
       case 'lift':
         voices.tone(165, 220, 0.2, 0.12, { type: 'triangle' });
         voices.melody([392, 587], 0.09, 0.08);
+        break;
+      // the smell of the goal gets stronger: a little higher each time
+      case 'scent':
+        voices.pluck(SCENT_NOTES[clamp(value, 1, SCENT_NOTES.length) - 1]!, 0.08);
         break;
       case 'sig':
         voices.melody(SIGNAL_MELODIES[value] ?? DEFAULT_SIGNAL_MELODY, 0.08, 0.09);

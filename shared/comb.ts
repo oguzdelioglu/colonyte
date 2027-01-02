@@ -23,6 +23,9 @@ export const Cell = {
 } as const;
 export type Cell = (typeof Cell)[keyof typeof Cell];
 
+/** Up to this level a larva takes food. */
+export const STILL_HUNGRY = 11;
+
 export const cellType = (cell: number) => cell & 15;
 export const cellLevel = (cell: number) => cell >> 4;
 export const packCell = (type: number, level = 0) => (type & 15) | (Math.max(0, Math.min(15, level)) << 4);

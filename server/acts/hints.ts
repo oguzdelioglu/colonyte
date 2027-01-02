@@ -55,6 +55,7 @@ export const DUTY_HINT: Record<string, number> = {
   ask: Hint.ask,
   clean: Hint.clean,
   feed: Hint.feedLarva,
+  hungry: Hint.feedLarva,
   queen: Hint.feedQueen,
   build: Hint.build,
   honey: Hint.ripen,

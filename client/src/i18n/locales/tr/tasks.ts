@@ -262,6 +262,10 @@ export const tasks: Messages['tasks'] = {
       title: 'Serinletme',
       text: 'Girişte dur, kanatlarını ritimle çırp. Her iyi vuruş kovanı serinletir.',
     },
+    hungry: {
+      title: 'En aç larvalar',
+      text: 'Kokularıyla çağırırlar, yerlerini hiçbir işaret göstermez. Antenlerini izle, bul ve besle.',
+    },
 
     relay: {
       title: 'Bayrak yarışı',
@@ -431,6 +435,9 @@ export const steps: Messages['steps'] = {
   loot: 'Yanıp sönen ballı gözde {use} basılı tut',
 
   breezeBeat: '{use} basılı tut, parlak bölgede bırak. Her vuruş bir öncekinden hızlı',
+  hungryBrood: 'Petekteki larvalara yürü',
+  hungrySeek: 'Hangi antenin daha çok parlıyorsa o yana yürü. Koku güçlendikçe larva yakınlaşır',
+  hungryFound: 'İşte burada! {use} basılı tut',
 
   goToMate: 'Git ve {name} ile buluş',
   escort: 'Yakınında kal: {name} işini bitirince ikiniz de ödül alırsınız',

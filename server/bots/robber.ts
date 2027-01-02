@@ -2,12 +2,11 @@
 // its crop with honey and makes off. Whoever gets in its way is fought.
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
-import { Button } from '../../shared/constants.ts';
 import { HIVE, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
-import { isPlayerNear } from '../wild/placement.ts';
 import type { Brain } from './brain.ts';
 import { workOnCells } from './cell-work.ts';
+import { flyOff } from './departure.ts';
 import { countDuelists, startDuel } from './duel.ts';
 
 /** How long it looks for a gap, and how long it flies in, takes honey and fights at most (s). */
@@ -22,12 +21,9 @@ const SCOUT_DISTANCE = 34;
 /** Whoever is this near while it scouts is attacked (cm). */
 const TEMPER_DISTANCE = 24;
 const TEMPER_CHANCE = 0.3;
-/** At this distance from the hive it is gone for good (cm). */
-const GONE_DISTANCE = 460;
-/** A raider looks for its prey for this long (s), attacks from this distance, and leaves unseen beyond this one (cm). */
+/** A raider looks for its prey for this long (s), and attacks from this distance (cm). */
 const RAID_SECONDS = 15;
 const RAID_ATTACK_DISTANCE = 45;
-const OUT_OF_SIGHT = 170;
 
 export function rob(brain: Brain, dt: number) {
   const { entity: robber } = brain;
@@ -51,7 +47,7 @@ export function rob(brain: Brain, dt: number) {
       comeCloser(brain);
       break;
     case 'escape':
-      makeOff(brain);
+      flyOff(brain);
       break;
     default:
       brain.state = robber.nectar >= 1 ? 'escape' : 'scout';
@@ -162,23 +158,4 @@ function loot(brain: Brain) {
   }
   const isBusy = robber.nectar < 1 && brain.timer > 0 && workOnCells(brain, Hint.loot, Cell.honey);
   if (!isBusy) brain.state = 'escape';
-}
-
-function makeOff(brain: Brain) {
-  const { game, entity: robber } = brain;
-  const { body, input, id } = robber;
-  if (!brain.leaveHive()) return;
-  if (body.mode === Mode.walk) {
-    brain.rise();
-    return;
-  }
-  // out of a field it simply flies on, away from the hive
-  const angle = brain.isRaider ? Math.atan2(body.x - HIVE.x, body.z - HIVE.z) : Math.sin(id * 1.7);
-  const startX = brain.isRaider ? body.x : HIVE.x;
-  const startZ = brain.isRaider ? body.z : HIVE.z;
-  brain.fly(startX + Math.sin(angle) * 900, game.world.height(body.x, body.z) + 110, startZ + Math.cos(angle) * 900);
-  if (robber.energy > 20) input.btn = Button.sprint;
-  const isFarFromHive = Math.hypot(body.x - HIVE.x, body.z - HIVE.z) > GONE_DISTANCE;
-  const isSeen = brain.isRaider && isPlayerNear(game, body.x, body.y, body.z, OUT_OF_SIGHT);
-  if (isFarFromHive && !isSeen) game.remove(robber);
 }

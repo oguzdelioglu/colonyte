@@ -1,5 +1,6 @@
 // The mind of a bot: decides what matters most right now (danger, an injured player, hunger) and otherwise hands over
-// to the behaviour of its role. Roles: forager, nurse, cleaner, builder, guard, queen, hornet, robber, fledgling and lost.
+// to the behaviour of its role. Roles: forager, nurse, cleaner, builder, guard, queen, hornet, robber, fledgling, lost and
+// guest.
 import { Act, Mode } from '../../shared/actions.ts';
 import { Button } from '../../shared/constants.ts';
 import { clamp } from '../../shared/rng.ts';
@@ -12,6 +13,7 @@ import { defend, fightIntruder, flee, noticeDanger } from './danger.ts';
 import { Duel, startDuel } from './duel.ts';
 import { forage } from './forager.ts';
 import { guardEntrance } from './guard.ts';
+import type { Errand } from './guest.ts';
 import { huntAsHornet, startChase, turnAgainst } from './hornet.ts';
 import { eatFromComb, workIndoors } from './house.ts';
 import type { Journey } from './journey.ts';
@@ -35,6 +37,8 @@ export type Role =
   | 'fledgling'
   /** a bee that has not come home: the two players of an adventure look for her */
   | 'lost'
+  /** a bee that is only there for a task */
+  | 'guest'
   /** on the way home: the player of this body has disconnected */
   | 'homing'
   /** for tests: stands still */
@@ -88,6 +92,8 @@ export class Brain extends Pilot {
   isReturning = false;
   /** Fledgling: whom it follows, and where it lives. */
   outing: Outing | null = null;
+  /** Guest: what it has come for. */
+  errand: Errand | null = null;
   /** Newborn player: the bot goes there and feeds them. */
   newborn: Entity | null = null;
   /** Injured player the bot is on the way to rescue. */
@@ -364,6 +370,10 @@ export class Brain extends Pilot {
     }
     if (this.role === 'lost') {
       waitForHelp(this);
+      return true;
+    }
+    if (this.role === 'guest') {
+      this.errand?.(this, dt);
       return true;
     }
     if (this.role === 'queen') {

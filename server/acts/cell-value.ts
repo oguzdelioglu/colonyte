@@ -1,14 +1,12 @@
 // How useful a cell of the comb is for a bee, and what it would do there.
 import { Hint } from '../../shared/actions.ts';
-import { Cell } from '../../shared/comb.ts';
+import { Cell, STILL_HUNGRY } from '../../shared/comb.ts';
 import { isWinter } from '../../shared/seasons.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { DUTY_HINT, MIN_NECTAR, MIN_POLLEN } from './hints.ts';
 
 const FULL_LEVEL = 15;
-/** Larvae above this level have had enough. */
-const FED_LARVA_LEVEL = 11;
 /** Nectar can be ripened from this level on. */
 const RIPE_LEVEL = 8;
 /** The zone of the comb where pollen belongs: a ring around the brood. */
@@ -40,18 +38,20 @@ export function evaluateCell(game: Game, entity: Entity, cell: number): Readonly
     return best;
   }
   const level = game.colony.level(cell);
-  considerCare(game, entity, cell, type, level);
+  // a livelier task may be about one cell only: whatever can wait is not offered in the others
+  const isAside = entity.duty?.cell !== undefined && entity.duty.cell !== cell;
+  if (!isAside) considerCare(game, entity, cell, type, level);
   considerStoring(game, entity, cell, type, level);
-  considerFood(entity, type, level);
-  considerHoney(game, entity, type, level);
+  considerMeal(entity, type);
+  if (!isAside) considerStores(game, entity, type, level);
   addBonuses(entity, cell);
   return best;
 }
 
 /** Larvae, young queens, dirty and worn cells, and building. */
 function considerCare({ colony }: Game, entity: Entity, cell: number, type: number, level: number) {
-  if (type === Cell.larva && level <= FED_LARVA_LEVEL && entity.jelly >= 0.1) {
-    consider(Hint.feedLarva, 60 + (FED_LARVA_LEVEL - level) * 2);
+  if (type === Cell.larva && level <= STILL_HUNGRY && entity.jelly >= 0.1) {
+    consider(Hint.feedLarva, 60 + (STILL_HUNGRY - level) * 2);
   }
   if (type === Cell.dirty) {
     if (entity.duty?.k !== 'trash') consider(Hint.clean, 50);
@@ -94,18 +94,17 @@ function considerStoring({ colony }: Game, entity: Entity, cell: number, type: n
   if (entity.water > 0.08) consider(Hint.cool, colony.temp > HOT_HIVE ? 62 : 36);
 }
 
-function considerFood(entity: Entity, type: number, level: number) {
-  if ((type === Cell.honey || type === Cell.nectar) && entity.energy < 92) {
-    consider(Hint.eat, 30 + (entity.energy < 50 ? 50 : 0));
-  }
+function considerMeal({ energy }: Entity, type: number) {
+  if ((type === Cell.honey || type === Cell.nectar) && energy < 92) consider(Hint.eat, 30 + (energy < 50 ? 50 : 0));
+}
+
+/** Pollen for the royal jelly, nectar that ripens, and honey for others: for the hungry ones, or in winter for the bees
+ *  that heat. */
+function considerStores({ sky }: Game, entity: Entity, type: number, level: number) {
   if (type === Cell.pollen && entity.jelly < 0.85 && entity.pollen <= MIN_POLLEN) {
     consider(Hint.eatPollen, 28 + (entity.jelly < 0.2 ? 20 : 0));
   }
   if (type === Cell.nectar && level >= RIPE_LEVEL) consider(Hint.ripen, 22);
-}
-
-/** Honey for others: for the hungry ones, or in winter for the bees that heat. */
-function considerHoney({ sky }: Game, entity: Entity, type: number, level: number) {
   if (entity.bot) return;
   const isStore = type === Cell.honey || type === Cell.nectar;
   if (isStore && entity.duty?.k === 'give' && entity.nectar < 0.05) consider(Hint.draw, 90);

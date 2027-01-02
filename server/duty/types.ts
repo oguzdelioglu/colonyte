@@ -36,8 +36,9 @@ export interface Duty {
   ttl?: number;
   /** task for two, see joint.ts: id of the other one */
   mate?: number;
-  /** livelier task, see scenes.ts: number of its scene */
+  /** livelier task, see scenes.ts: number of its scene, and the only cell that counts, if there is one */
   scene?: number;
+  cell?: number;
   /** both of these: what to do right now, and the being it is about */
   part?: JointPart | ScenePart;
   foe?: Foe;

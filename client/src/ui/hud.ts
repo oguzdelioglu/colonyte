@@ -35,6 +35,7 @@ import { PartyPanel } from './hud/party-panel.ts';
 import { ResultNews } from './hud/result-news.ts';
 import { Scoreboard } from './hud/scoreboard.ts';
 import { listenToServer } from './hud/server-events.ts';
+import { SmellMeter } from './hud/smell-meter.ts';
 import { SprayWarning } from './hud/spray-warning.ts';
 import { StatusScreens } from './hud/status-screens.ts';
 import { DANGER_SIGNAL } from './hud/symbols.ts';
@@ -138,6 +139,7 @@ export class Hud {
   private readonly loadFlights: LoadFlights;
   private readonly countdown: Countdown;
   private readonly flightNote: FlightNote;
+  private readonly smellMeter: SmellMeter;
   private readonly keyHints: KeyHints;
   private readonly statusScreens: StatusScreens;
   private readonly sprayWarning: SprayWarning;
@@ -188,6 +190,7 @@ export class Hud {
     this.loadFlights = new LoadFlights(context, this.gauges);
     this.countdown = new Countdown(context);
     this.flightNote = new FlightNote(context);
+    this.smellMeter = new SmellMeter(context);
     this.keyHints = new KeyHints(context);
     this.statusScreens = new StatusScreens(context, () => this.help());
     this.sprayWarning = new SprayWarning(context);
@@ -311,6 +314,7 @@ export class Hud {
       this.workPrompt.grade,
       this.countdown.root,
       this.flightNote.root,
+      this.smellMeter.root,
       this.keyHints.root,
       this.chat.root,
       this.map.large,
@@ -483,6 +487,7 @@ export class Hud {
     this.loadFlights.update(self, dt);
     this.countdown.update(dt);
     this.flightNote.update(self);
+    this.smellMeter.update();
     this.keyHints.update(self, isInside, hasPrompt, isWayOn);
     this.statusScreens.update(self);
     this.updateMarkers(self, dt, isHelpless);

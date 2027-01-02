@@ -30,7 +30,10 @@ export interface Step {
   /** Cells that glow: type, lowest and highest level, number of the best one. */
   wantedCells?: [number, number, number, number];
   flower?: number;
+  /** The cell. Without `wantedCells` no other one will do. */
   cell?: number;
+  /** Only the smell leads there: where it comes from, and from how far away it can be noticed (cm). */
+  smell?: { source: Vec3; range: number };
   tone?: number;
   /** Animal to look for. */
   foe?: ThreatKind;

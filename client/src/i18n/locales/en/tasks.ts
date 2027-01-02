@@ -262,6 +262,10 @@ export const tasks = {
       title: 'Fresh air',
       text: 'Stand in the entrance and beat your wings in time. Every good beat cools the hive.',
     },
+    hungry: {
+      title: 'The hungriest larvae',
+      text: 'They call with their smell, and no mark shows them. Follow your antennae and feed them.',
+    },
 
     // ---- for two ----
     relay: {
@@ -436,6 +440,9 @@ export const steps = {
 
   // livelier tasks
   breezeBeat: 'Hold {use} and let go in the bright zone. Every beat is faster than the last',
+  hungryBrood: 'Walk to the larvae on the comb',
+  hungrySeek: 'Walk to the side on which your antenna glows more. The stronger the smell, the nearer the larva',
+  hungryFound: 'Here it is! Hold {use}',
 
   // with a friend, whose name is {name}
   goToMate: 'Go to {name}',

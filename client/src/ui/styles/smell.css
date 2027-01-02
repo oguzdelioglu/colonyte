@@ -1,0 +1,40 @@
+/* The antennae above the bee: only the smell leads to the goal. */
+
+.smell {
+  --scent: #b88cff;
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 54%;
+  width: 216px;
+  translate: -50% 0;
+  pointer-events: none;
+  animation: fade 0.3s;
+}
+.smell svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.55));
+}
+.smell path {
+  fill: none;
+  stroke: rgb(255 244 217 / 0.5);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.smell circle {
+  fill: var(--scent);
+  fill-opacity: calc(0.16 + 0.84 * var(--on, 0));
+  stroke: rgb(255 244 217);
+  stroke-opacity: calc(0.35 + 0.65 * var(--on, 0));
+  stroke-width: 1.5;
+}
+/* Why the bee cannot fly is more important. */
+#hud:has(.flight:not([hidden])) .smell {
+  opacity: 0;
+}
+
+.phone .smell {
+  width: 148px;
+}

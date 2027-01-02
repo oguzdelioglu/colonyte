@@ -9,10 +9,12 @@ import { hasMoved, whereabouts } from './duty/whereabouts.ts';
 import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
 import { Breeze } from './scenes/breeze.ts';
+import { Hungry } from './scenes/hungry.ts';
 import type { Scene, Setting } from './scenes/types.ts';
 
 const KINDS: Record<SceneTask, new (setting: Setting) => Scene> = {
   breeze: Breeze,
+  hungry: Hungry,
 };
 
 /** The page counts the seconds by itself. It hears of them when there are more of them than it knows. */
@@ -92,19 +94,20 @@ export class Scenes {
   describe(worker: Entity, duty: Duty) {
     if (!isSceneTask(duty.k)) return;
     const scene = this.sceneOf(duty) ?? this.begin(worker, duty);
-    const { part, at, foe } = scene.partOf(worker);
-    Object.assign(duty, { part, at, foe: undefined, ttl: scene.ttl }, whereabouts(foe));
+    const { part, at, foe, cell, ttl = scene.ttl } = scene.partOf(worker);
+    Object.assign(duty, { part, at, cell, foe: undefined, ttl }, whereabouts(foe));
   }
 
   /** Tells the page when something has changed. `withPlaces`: also when only the being that it is about has moved. */
   private refresh(scene: Scene, worker: Entity, withPlaces = false) {
     const { duty } = worker;
     if (duty?.scene !== scene.id) return;
-    const { part, at, foe } = scene.partOf(worker);
+    const { part, at, foe, cell, ttl = scene.ttl } = scene.partOf(worker);
+    const isOther = duty.part !== part || duty.foe?.[0] !== foe?.id || duty.cell !== cell;
     const isSomewhereElse = foe ? withPlaces && hasMoved(duty.at, whereabouts(foe).at) : hasMoved(duty.at, at);
     const hasOtherClock =
-      (duty.ttl === undefined) !== (scene.ttl === undefined) || (scene.ttl ?? 0) - (duty.ttl ?? 0) > MORE_SECONDS;
-    duty.ttl = scene.ttl;
-    if (duty.part !== part || duty.foe?.[0] !== foe?.id || isSomewhereElse || hasOtherClock) send(this.game, worker);
+      (duty.ttl === undefined) !== (ttl === undefined) || (ttl ?? 0) - (duty.ttl ?? 0) > MORE_SECONDS;
+    duty.ttl = ttl;
+    if (isOther || isSomewhereElse || hasOtherClock) send(this.game, worker);
   }
 }

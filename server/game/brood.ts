@@ -24,7 +24,7 @@ export function hatchlings(game: Game, count: number): Entity[] {
   const [x, y] = world.gate(0);
   return Array.from({ length: count }, (_, index) => {
     const bee = game.spawn(Kind.bee);
-    Object.assign(bee, { isFledgling: true, age: rng.range(...AGE), energy: 95, heat: 37 });
+    Object.assign(bee, { isGuest: true, age: rng.range(...AGE), energy: 95, heat: 37 });
     Object.assign(bee.body, { x, y, z: HIVE.z + DEPTH.first - index * DEPTH.next });
     return bee;
   });

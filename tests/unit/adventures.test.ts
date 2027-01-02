@@ -63,7 +63,7 @@ const WINTER = { harvest: ['winter', 0], carry: ['winter', 1], wake: ['winter', 
 const HOME = { relay: ['home', 0], carry: ['home', 1], duet: ['home', 2], convoy: ['home', 3] } as const;
 
 const lostBeesOf = ({ game }: Couple) => game.entities.filter(({ bot }) => bot?.role === 'lost');
-const followersOf = ({ game }: Couple) => game.entities.filter(({ isFledgling }) => isFledgling);
+const followersOf = ({ game }: Couple) => game.entities.filter(({ isGuest }) => isGuest);
 const eventsOf = (player: Player) => player.messages('jointevent').map(({ e }) => e);
 
 /** Both hover in the open, ready for anything. */

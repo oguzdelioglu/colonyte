@@ -1,6 +1,6 @@
 // The colony: the 28,800 cells of the comb are its real state. Virtual workers (the population) keep the basic order
 // going, players and bots work on the same cells by hand. The economy follows the seasons and balances itself.
-import { BROOD, CELLS, Cell, cellRow, cellSide, packCell } from '../shared/comb.ts';
+import { BROOD, CELLS, Cell, cellRow, cellSide, packCell, STILL_HUNGRY } from '../shared/comb.ts';
 import { decodeRuns, encodeRuns, Msg, Writer } from '../shared/protocol.ts';
 import { clamp, lerp, type Rng, smoothStep } from '../shared/rng.ts';
 import { CombCells, FULL_LEVEL, UNSUITABLE } from './colony/cells.ts';
@@ -361,8 +361,13 @@ export class Colony extends CombCells {
   }
 
   // ---- work by hand ----
+  /** Whether there is a larva in the cell that can be fed. */
+  hasHungryLarva(i: number): boolean {
+    return this.type(i) === Cell.larva && this.level(i) <= STILL_HUNGRY;
+  }
+
   feed(i: number): boolean {
-    if (this.type(i) !== Cell.larva || this.level(i) > 11) return false;
+    if (!this.hasHungryLarva(i)) return false;
     this.set(i, Cell.larva, FULL_LEVEL, false);
     this.care[i] = Math.min(12, this.care[i]! + 1);
     return true;

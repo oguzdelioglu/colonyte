@@ -197,7 +197,7 @@ test('lantern: full baskets count as the own half', () => {
 test('convoy: one leads the young bees through the rings, the other one fetches those that stray', () => {
   const couple = startCouple();
   const { game, ada, bora, both } = couple;
-  const fledglings = () => game.entities.filter(({ isFledgling }) => isFledgling);
+  const fledglings = () => game.entities.filter(({ isGuest }) => isGuest);
   for (const { entity } of both) placeInAir(entity, MEADOW.x, MEADOW.y, MEADOW.z);
   advance(game, 0.2, both);
   begin(couple, 'convoy');
@@ -229,7 +229,7 @@ test('convoy: nobody can touch the young bees, and the colony does not count the
     caring(couple);
     if (ada.entity.duty!.part === 'meet') meetForConvoy(couple);
   });
-  const young = game.entities.filter(({ isFledgling }) => isFledgling);
+  const young = game.entities.filter(({ isGuest }) => isGuest);
   assert.equal(young.length, CONVOY.young);
   const hornet = game.spawnBot(Kind.hornet);
   const { hp } = young[0]!;

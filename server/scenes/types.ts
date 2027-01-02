@@ -13,6 +13,10 @@ export interface Assignment {
   at?: At;
   /** the being it is about */
   foe?: Entity;
+  /** the only cell of the comb that counts. Nobody else touches it meanwhile */
+  cell?: number;
+  /** seconds that are left for this step, if they are not the same for everybody */
+  ttl?: number;
 }
 
 /** What a scene is made of: its number, and the work that it belongs to. */
@@ -33,7 +37,7 @@ export abstract class Scene {
   isWanted = true;
   /** It can be finished. Otherwise everyone gets other work. */
   isPossible = true;
-  /** Seconds left, when the page has to show them. */
+  /** Seconds that are left for all of them, when the page has to show that. */
   ttl: number | undefined;
   protected readonly game: Game;
 

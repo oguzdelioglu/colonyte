@@ -1,7 +1,7 @@
 // The next step of every task: what to do, and where.
 
 import { Act, Mode } from '../../../shared/actions.ts';
-import { Cell, cellLevel, cellType, neighbors } from '../../../shared/comb.ts';
+import { Cell, cellLevel, cellType, neighbors, STILL_HUNGRY } from '../../../shared/comb.ts';
 import { Kind } from '../../../shared/constants.ts';
 import { EntFlag, Flag } from '../../../shared/protocol.ts';
 import { HIVE, POND } from '../../../shared/world.ts';
@@ -36,8 +36,6 @@ import { KIND_OF, QUARRY } from './threat.ts';
 
 /** In the hive a load above this is stored before the next flight (share of a full one). */
 const WORTH_UNLOADING = 0.3;
-/** Cells with a larva up to this level can still be fed. */
-const MAX_LARVA_LEVEL = 11;
 /** Nectar from this level on can be turned into honey. */
 const MIN_RIPE_LEVEL = 8;
 /** Honey cells with less are not worth a robbery. */
@@ -76,9 +74,9 @@ function feedLarva(context: StepContext): Step {
   // the younger the larva, the more urgent
   const larva = context.finder.cell(context.body, (cell) => {
     const level = cellLevel(cell);
-    return cellType(cell) === Cell.larva && level <= MAX_LARVA_LEVEL ? 1 + (MAX_LARVA_LEVEL - level) * 0.4 : 0;
+    return cellType(cell) === Cell.larva && level <= STILL_HUNGRY ? 1 + (STILL_HUNGRY - level) * 0.4 : 0;
   });
-  return cellStep(context, 'steps.larva', larva, Cell.larva, 0, MAX_LARVA_LEVEL);
+  return cellStep(context, 'steps.larva', larva, Cell.larva, 0, STILL_HUNGRY);
 }
 
 function ripenHoney(context: StepContext): Step {

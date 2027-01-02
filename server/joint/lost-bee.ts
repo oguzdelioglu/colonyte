@@ -40,7 +40,7 @@ function create(game: Game, offset: number): Entity {
   const bee = game.spawn(Kind.bee);
   const brain = new Brain(game, bee, 'lost');
   brain.state = 'weak';
-  Object.assign(bee, { bot: brain, isFledgling: true, age: AGE, ...STRENGTH.weak });
+  Object.assign(bee, { bot: brain, isGuest: true, age: AGE, ...STRENGTH.weak });
   const [hx, hz] = LOG.along;
   Object.assign(bee.body, { x, y, z, nx: 0, ny: 1, nz: 0, hx, hy: 0, hz, mode: Mode.walk, tag: Surface.wood });
   return bee;
