@@ -3,7 +3,7 @@
  * website then loads itself again. An app of a store cannot do that and plays on, because messages only ever change by
  * addition: see "Older versions" in CONTRIBUTING.md.
  */
-export const PROTOCOL = 15;
+export const PROTOCOL = 16;
 /**
  * The oldest version that the server still understands. Whoever is older is asked to update. It may only rise when every
  * store has had a newer app for at least 60 days.
