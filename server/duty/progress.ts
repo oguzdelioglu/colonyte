@@ -4,12 +4,12 @@ import { HIVE } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { send } from './assign.ts';
-import { TOUGH_PREY } from './catalog.ts';
+import { effortFor, TOUGH_PREY } from './catalog.ts';
 import { finish } from './completion.ts';
 import { possible } from './conditions.ts';
 import { isAdvancedBy, lessonIndex, lessonsAfter, lessonsOf, makeLesson } from './lessons.ts';
 import { passRing, recordFlight } from './race.ts';
-import { type Duty, isComplete, stepsDone } from './types.ts';
+import { type Duty, ESCORT, isComplete, isShared, stepsDone } from './types.ts';
 
 /** Seconds a race lasts after its first ring. */
 export const RACE_S = 28;
@@ -35,7 +35,7 @@ export function progress(game: Game, entity: Entity, counter: string, value: num
   const { duty } = entity;
   if (!duty || entity.bot) return;
   if (duty.mate !== undefined) {
-    advanceInterrupted(duty, counter, value);
+    advanceInterrupted(game, entity, duty, counter, value);
     game.joints.onDeed(entity, counter, value);
     return;
   }
@@ -50,15 +50,26 @@ export function progress(game: Game, entity: Entity, counter: string, value: num
   else advanceWork(game, entity, duty, deed, amount);
 }
 
-/** The work that was interrupted goes on in the background. */
-function advanceInterrupted({ back: interrupted }: Duty, deed: string, amount: number) {
-  if (interrupted?.k === deed) interrupted.n = Math.min(interrupted.goal, interrupted.n + amount);
+/** All progress goes through here, because the work may be that of several. */
+function moveTo(game: Game, entity: Entity, duty: Duty, n: number) {
+  const gained = n - duty.n;
+  duty.n = n;
+  game.teams.advance(entity, duty, gained);
+}
+
+/** The work that was interrupted goes on in the background. The others, who share it, still have it on their cards. */
+function advanceInterrupted(game: Game, entity: Entity, { back: interrupted }: Duty, deed: string, amount: number) {
+  if (interrupted?.k !== deed) return;
+  moveTo(game, entity, interrupted, Math.min(interrupted.goal, interrupted.n + amount));
+  if (!isShared(interrupted)) return;
+  if (isComplete(interrupted)) finish(game, entity, interrupted);
+  else if (amount >= 1) game.teams.report(entity, interrupted);
 }
 
 function advanceUrgent(game: Game, entity: Entity, duty: Duty, deed: string, amount: number) {
   const countsHere = duty.k === 'rescue' ? deed === 'rescue' : DEFENSIVE_DEEDS.includes(deed);
   if (!countsHere) {
-    advanceInterrupted(duty, deed, amount);
+    advanceInterrupted(game, entity, duty, deed, amount);
     return;
   }
   duty.n = Math.min(duty.goal, duty.n + (deed === 'ball' ? duty.goal : amount));
@@ -70,9 +81,10 @@ function advanceWork(game: Game, entity: Entity, current: Duty, deed: string, am
   const duty = isAdvanced(entity, current, deed) ? current : jumpToLesson(game, entity, current, deed);
   if (!duty) return;
   const before = duty.n;
-  duty.n = Math.min(duty.goal, duty.n + amount);
+  moveTo(game, entity, duty, Math.min(duty.goal, duty.n + amount));
   if (isComplete(duty)) finish(game, entity, duty);
-  else if (reportStep(before, duty.goal) !== reportStep(duty.n, duty.goal) || amount >= 1) send(game, entity);
+  else if (reportStep(before, duty.goal) !== reportStep(duty.n, duty.goal) || amount >= 1)
+    game.teams.report(entity, duty);
 }
 
 /** Slow progress is reported to the player eight times per duty. */
@@ -88,15 +100,16 @@ function isAdvanced(entity: Entity, duty: Duty, deed: string): boolean {
  * not needed any more, those that had to wait stay.
  */
 function jumpToLesson(game: Game, entity: Entity, duty: Duty, deed: string): Duty | null {
-  if (deed === 'sap') return null;
+  if (deed === 'sap' || duty.k === ESCORT) return null;
   const lessons = lessonsOf(entity);
-  const left = lessonsAfter(entity, duty);
-  const lesson = left.find((index) => isAdvancedBy(lessons[index]!, deed));
+  const lesson = lessonsAfter(entity, duty).find((index) => isAdvancedBy(lessons[index]!, deed));
   if (lesson === undefined) return null;
-  const later = left.filter(
-    (index) => index > lesson || (index < lesson && !possible(game, entity, lessons[index]!.k)),
-  );
-  entity.duty = makeLesson(entity, lesson, later);
+  const laterOf = (member: Entity) =>
+    lessonsAfter(member, duty).filter(
+      (index) => index > lesson || (index < lesson && !possible(game, member, lessons[index]!.k)),
+    );
+  if (game.teams.has(entity)) return game.teams.jump(entity, duty, lesson, laterOf);
+  entity.duty = makeLesson(entity, lesson, laterOf(entity));
   return entity.duty;
 }
 
@@ -105,13 +118,14 @@ function advanceTrip(game: Game, entity: Entity, duty: Duty, deed: string, amoun
   const stage = stepsDone(duty);
   const before = duty.n;
   const isGathering = deed === 'sip' || deed === 'gather';
-  if (stage === Trip.outbound && deed === 'arrive') duty.n = Trip.gathering;
+  if (stage === Trip.outbound && deed === 'arrive') moveTo(game, entity, duty, Trip.gathering);
   else if (stage === Trip.gathering && isGathering && isInZone(game, entity, duty.zone)) {
-    duty.n = Math.min(Trip.homebound, duty.n + amount / TRIP_LOAD);
-  } else if (stage === Trip.homebound && deed === 'home') duty.n = Trip.done;
+    const load = TRIP_LOAD * effortFor(game.teams.workersWith(entity).length);
+    moveTo(game, entity, duty, Math.min(Trip.homebound, duty.n + amount / load));
+  } else if (stage === Trip.homebound && deed === 'home') moveTo(game, entity, duty, Trip.done);
   else return;
   if (duty.n >= Trip.done) finish(game, entity, duty);
-  else if (Math.floor(before * 4) !== Math.floor(duty.n * 4)) send(game, entity);
+  else if (Math.floor(before * 4) !== Math.floor(duty.n * 4)) game.teams.report(entity, duty);
 }
 
 const isInZone = ({ world }: Game, { body }: Entity, zone: number | undefined) => world.zone(body.x, body.z) === zone;
@@ -153,7 +167,9 @@ export function reach(game: Game, entity: Entity) {
     if (duty.n < 1) duty.ttl = RACE_S;
     passRing(game, entity, duty, stepsDone(duty));
   }
-  game.count(entity, duty.k, 1);
+  // together everyone has to be there once, and the rings count for whoever comes first
+  if (duty.k === 'visit' && isShared(duty)) unique(game, entity, 'visit', entity.id);
+  else game.count(entity, duty.k, 1);
 }
 
 function checkTrip(game: Game, entity: Entity, duty: Duty) {
@@ -169,8 +185,8 @@ function checkTrip(game: Game, entity: Entity, duty: Duty) {
   // a full load ends the gathering early: some fields give nothing but pollen
   const isFull = entity.pollen > FULL_LOAD || entity.nectar + entity.water > FULL_LOAD;
   if (isFull) {
-    duty.n = Trip.homebound;
-    send(game, entity);
+    moveTo(game, entity, duty, Trip.homebound);
+    game.teams.report(entity, duty);
   }
 }
 

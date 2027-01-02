@@ -2,7 +2,7 @@ import type { Load, LoadEnd } from '../../../../shared/actions.ts';
 import type { AwayNews, FamilyNews } from '../../../../shared/family.ts';
 import type { GoalKind } from '../../../../shared/goals.ts';
 import type { JointNews, JointTask } from '../../../../shared/joint.ts';
-import type { PartyNews } from '../../../../shared/party.ts';
+import type { PartyNews, TeamNews } from '../../../../shared/party.ts';
 import type { Outcome, YearOutcome } from '../../../../shared/results.ts';
 import type { Duty } from '../../game/guide.ts';
 import type { Colony } from '../../game/session.ts';
@@ -144,6 +144,8 @@ export interface ServerMessages {
 
   // ---- party ----
   partynews: { k: PartyNews; by: string };
+  /** What somebody has done with the task that all of them share. */
+  teamnews: { k: TeamNews; by: string };
   friendask: { key: string; by: string; s: number };
   invited: FromBee;
   /** A task for two that could begin, and what becomes of it. */

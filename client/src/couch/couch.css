@@ -15,7 +15,24 @@ iframe {
   border: 0;
   transform-origin: 0 0;
 }
-/* Between the halves, in the colours that the two players have in their party. */
+@font-face {
+  font-family: Rubik;
+  src: url(/fonts/rubik-latin.woff2) format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: Rubik;
+  src: url(/fonts/rubik-latin-ext.woff2) format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB;
+}
+
+/* Between the halves. */
 .shared::after {
   content: '';
   position: absolute;
@@ -25,4 +42,136 @@ iframe {
   pointer-events: none;
   background: #171007;
   box-shadow: 0 0 calc(10px * var(--scale, 1)) rgb(0 0 0 / 0.6);
+}
+
+/*
+ * The strip over the lower end of that line: the task of both, or what each of them is doing. The halves keep the room
+ * free, see .banded in ui/styles/couch.css.
+ */
+.band {
+  --left: #8fd3ee;
+  --right: #f7a6d8;
+  --high: 46px;
+  --cell: 28px;
+  --bar: 7px;
+  --row: 4px;
+  --edge: 10px;
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: max(var(--edge), env(safe-area-inset-bottom));
+  zoom: var(--scale, 1);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(460px, 46vw);
+  height: var(--high);
+  padding: 0 9px;
+  translate: -50% 0;
+  pointer-events: none;
+  color: #fff4d9;
+  font:
+    500 14px / 1.25 Rubik,
+    ui-rounded,
+    system-ui,
+    sans-serif;
+  background: rgb(23 16 7 / 0.88);
+  border-radius: calc(var(--high) / 2);
+  box-shadow: 0 2px 14px rgb(0 0 0 / 0.4);
+  transition: opacity 0.25s;
+}
+.band[hidden] {
+  display: none;
+}
+/* A window is open in one of the halves. */
+.band.away {
+  opacity: 0;
+}
+.bd-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--cell);
+  height: calc(var(--cell) * 1.143);
+  font-weight: 700;
+  color: #171007;
+  background: var(--left);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.bd-badge:last-child {
+  background: var(--right);
+}
+.bd-task {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--row) 10px;
+}
+.bd-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bd-count {
+  font-weight: 600;
+  white-space: nowrap;
+  color: #ffd76a;
+}
+.bd-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  height: var(--bar);
+  overflow: hidden;
+  background: rgb(255 244 217 / 0.16);
+  border-radius: 4px;
+}
+.bd-fill {
+  flex: none;
+  width: calc(var(--w, 0) * 100%);
+  background: var(--left);
+  transition: width 0.3s;
+}
+.bd-fill:nth-child(2) {
+  background: #f5b335;
+}
+.bd-fill:last-child {
+  background: var(--right);
+}
+.bd-gap {
+  flex: 1;
+}
+.bd-task.done .bd-title {
+  color: #ffd76a;
+}
+.bd-task.done .bd-title::before {
+  content: '✓ ';
+}
+.together > .bd-task + .bd-task {
+  display: none;
+}
+/* Two tasks: each of them stands on the side of its player. */
+.band:not(.together) > .bd-task + .bd-task {
+  padding-left: 10px;
+  border-left: 1px solid rgb(255 244 217 / 0.2);
+}
+/* A television and a low window have no height to give away. */
+.tv-page .band {
+  --high: 34px;
+  --cell: 23px;
+  --bar: 5px;
+  --row: 2px;
+  /* the same margin as in the halves: it is not enlarged with the strip */
+  bottom: calc(5vh / var(--scale, 1));
+}
+@media (max-height: 700px) {
+  .band {
+    --high: 32px;
+    --cell: 22px;
+    --bar: 5px;
+    --row: 2px;
+    --edge: 6px;
+  }
 }

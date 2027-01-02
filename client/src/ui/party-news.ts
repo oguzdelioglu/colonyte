@@ -21,6 +21,8 @@ const TEXTS: Record<PartyNews, MessageKey> = {
   friendHere: 'party.newsFriendHere',
   friendsFull: 'party.newsFriendsFull',
   blocked: 'party.newsBlocked',
+  shareOn: 'party.newsShareOn',
+  shareOff: 'party.newsShareOff',
 };
 
 /** '' for news that only a newer server knows. */

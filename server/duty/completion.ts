@@ -9,29 +9,31 @@ import { countDeed } from '../ranking.ts';
 import { give, nextDuty, send } from './assign.ts';
 import { lessonIndex, lessonsAfter, PLAIN } from './lessons.ts';
 import { offer } from './offers.ts';
-import { type Duty, isComplete, isInterruption } from './types.ts';
+import { type Duty, isComplete, isInterruption, isShared } from './types.ts';
 
 /** Duties in a row that raise the reward. */
 export const STREAK = 5;
 /** Additional reward for every duty in a row after the first. */
 const STREAK_BONUS = 0.1;
 
-export function finish(game: Game, entity: Entity, duty: Duty) {
+/** What a finished duty brings. `isTogether`: several have worked on it. */
+export function reward(game: Game, entity: Entity, duty: Duty, isTogether = false) {
   entity.stat.duty = (entity.stat.duty ?? 0) + 1;
   if (entity.owner) countDeed(entity.owner.profile, 'duty', 1);
   countGoal(game, entity, 'duty', 1);
   if (duty.mate !== undefined) countGoal(game, entity, 'joint', 1);
-  const reward = REWARDS[duty.risk ?? 1];
+  const pay = REWARDS[duty.risk ?? 1];
   const countsForStreak = duty.step === PLAIN && duty.k !== 'emerge';
   if (countsForStreak) {
     entity.streak = Math.min(STREAK, entity.streak + 1);
     chargeSurge(entity);
   }
   const factor = 1 + STREAK_BONUS * Math.max(0, entity.streak - 1);
-  const xp = duty.job ? Math.round(reward.xp * factor) : 0;
-  const energy = Math.min(Math.round(reward.energy * factor), 100 - entity.energy);
+  const xp = duty.job ? Math.round(pay.xp * factor) : 0;
+  const energy = Math.min(Math.round(pay.energy * factor), 100 - entity.energy);
   entity.energy += energy;
-  if (entity.hp > 0) entity.hp = Math.min(100, entity.hp + reward.hp);
+  if (entity.hp > 0) entity.hp = Math.min(100, entity.hp + pay.hp);
+  const other = duty.mate ?? duty.with;
   entity.client?.event({
     t: 'done',
     k: duty.k,
@@ -44,15 +46,27 @@ export function finish(game: Game, entity: Entity, duty: Duty) {
     zone: duty.zone,
     risk: duty.risk,
     streak: countsForStreak ? entity.streak : 0,
-    by: duty.mate === undefined ? undefined : game.byId.get(duty.mate)?.name,
+    by: other === undefined ? undefined : game.byId.get(other)?.name,
+    team: isTogether ? 1 : undefined,
   });
   if (duty.job) game.gain(entity, duty.job, xp);
+}
+
+export function finish(game: Game, entity: Entity, duty: Duty) {
+  if (game.teams.finish(entity, duty)) return;
+  reward(game, entity, duty);
   if (isInterruption(duty)) {
     resume(game, entity, duty);
     return;
   }
+  game.teams.thank(entity);
   nextDuty(game, entity);
-  offer(game, entity);
+  offerOwn(game, entity);
+}
+
+/** Those who share their work have chosen it together already. */
+function offerOwn(game: Game, entity: Entity) {
+  if (entity.duty && !isShared(entity.duty)) offer(game, entity);
 }
 
 /** Returns to the work before an urgent duty or a task for two. It may have been completed in the meantime. */
@@ -80,7 +94,8 @@ export function skip(game: Game, entity: Entity) {
     return true;
   }
   if (entity.isHornet && lessonIndex(entity, duty) >= 0) return false;
+  if (game.teams.skip(entity, duty)) return true;
   give(game, entity, lessonsAfter(entity, duty), duty.k);
-  offer(game, entity);
+  offerOwn(game, entity);
   return true;
 }

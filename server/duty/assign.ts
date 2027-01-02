@@ -80,6 +80,7 @@ export function send(game: Game, entity: Entity) {
   if (!duty) return;
   aim(game, duty, entity);
   tellRecord(entity, duty);
+  const other = duty.mate ?? duty.with;
   entity.client?.event({
     t: 'duty',
     k: duty.k,
@@ -93,7 +94,10 @@ export function send(game: Game, entity: Entity) {
     seen: duty.seen,
     who: duty.who,
     mate: duty.mate,
-    by: duty.mate === undefined ? undefined : game.byId.get(duty.mate)?.name,
+    with: duty.with,
+    by: other === undefined ? undefined : game.byId.get(other)?.name,
+    their: duty.their,
+    team: game.teams.sharesOf(entity, duty),
     part: duty.part,
     foe: duty.foe,
     ttl: duty.ttl === undefined ? undefined : Math.round(duty.ttl),
@@ -167,7 +171,7 @@ function chooseOuting(game: Game, entity: Entity, ownJob: Job, previous: string)
   const lastOnes = entity.recentDuties.slice(0, MOST_INSIDE_IN_A_ROW);
   const wasLongInside = lastOnes.length === MOST_INSIDE_IN_A_ROW && !lastOnes.some(isOutside);
   if (!wasLongInside && !game.rng.chance(OUTING_CHANCE)) return null;
-  const suitable = outings.filter((name) => name !== previous && possible(game, entity, name));
+  const suitable = outings.filter((name) => name !== previous && game.teams.suits(entity, name));
   const others = suitable.filter((name) => !entity.recentDuties.slice(0, DIFFERENT_OUTINGS).includes(name));
   const choices = others.length ? others : suitable;
   return choices.length ? game.rng.pick(choices) : null;
@@ -180,7 +184,7 @@ function chooseHornetWork(game: Game, entity: Entity, previous: string): Duty {
   };
   if (entity.prey > 0) return assign(NEST_FOOD);
   const suitable = HORNET_TASKS.filter(
-    ([name]) => name !== previous && name !== entity.recentDuties[0] && possible(game, entity, name),
+    ([name]) => name !== previous && name !== entity.recentDuties[0] && game.teams.suits(entity, name),
   );
   return assign(game.rng.pick(suitable.length ? suitable : HORNET_TASKS.slice(0, 1)));
 }
@@ -191,12 +195,12 @@ function chooseColdWork(game: Game, entity: Entity, previous: string): string | 
   if (!game.rng.chance(inWinter ? WINTER_WORK_CHANCE : WARMING_CHANCE)) return null;
   const recent = [previous, ...entity.recentDuties.slice(0, inWinter ? 2 : 0)];
   const names = inWinter ? WINTER_TASKS : WARMING.slice(0, 1).map(String);
-  const suitable = names.filter((name) => !recent.includes(name) && possible(game, entity, name));
+  const suitable = names.filter((name) => !recent.includes(name) && game.teams.suits(entity, name));
   return suitable.length ? game.rng.pick(suitable) : null;
 }
 
 /** Ordinary work. `previous` is not given again. */
-function chooseWork(game: Game, entity: Entity, previous = ''): Duty {
+export function chooseWork(game: Game, entity: Entity, previous = ''): Duty {
   if (entity.isHornet) return chooseHornetWork(game, entity, previous);
   const { rng } = game;
   const assign = (name: string, goal: number, job: Job) => {
@@ -218,7 +222,7 @@ function chooseWork(game: Game, entity: Entity, previous = ''): Duty {
     const recent = entity.recentDuties.slice(0, repeatLimit);
     for (const candidate of candidateJobs) {
       const suitable = JOB_TASKS[candidate].filter(
-        ([name]) => name !== previous && !recent.includes(name) && possible(game, entity, name),
+        ([name]) => name !== previous && !recent.includes(name) && game.teams.suits(entity, name),
       );
       if (suitable.length) {
         const [name, goal] = rng.pick(suitable);
@@ -226,7 +230,7 @@ function chooseWork(game: Game, entity: Entity, previous = ''): Duty {
       }
     }
   }
-  return possible(game, entity, 'build') ? assign('build', 2, 'builder') : assign('guard', 20, 'guard');
+  return game.teams.suits(entity, 'build') ? assign('build', 2, 'builder') : assign('guard', 20, 'guard');
 }
 
 // ---- giving a duty ----
@@ -245,6 +249,7 @@ export function nextDuty(game: Game, entity: Entity) {
 
 /** Gives the first of these lessons that is possible now, or ordinary work. The others come later. */
 export function give(game: Game, entity: Entity, lessonsLeft: readonly number[], previous?: string) {
+  if (game.teams.provide(entity, lessonsLeft, previous)) return;
   const lessons = lessonsOf(entity);
   const lesson = lessonsLeft.find((index) => possible(game, entity, lessons[index]!.k));
   if (lesson !== undefined) {
@@ -259,9 +264,11 @@ export function give(game: Game, entity: Entity, lessonsLeft: readonly number[],
   send(game, entity);
 }
 
-/** For tests only: gives the named duty. */
+/** For tests only: gives the named duty, to all who share their work. */
 export function force(game: Game, entity: Entity, name: string) {
-  entity.duty = makeNamedDuty(game, entity, name);
+  const duty = makeNamedDuty(game, entity, name);
+  if (game.teams.select(entity, duty)) return;
+  entity.duty = duty;
   send(game, entity);
 }
 

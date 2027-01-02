@@ -38,6 +38,11 @@ export interface Duty {
   foe?: Foe;
   /** urgent duty or task for two: what to return to afterwards */
   back?: Duty | null;
+  /** work that a party shares, see team.ts: the goal for somebody who does it alone */
+  solo?: number;
+  /** accompanying somebody of the party: the id of that one, and name and lesson of their work */
+  with?: number;
+  their?: [name: string, step: number];
   /** 1 calm, 2 risky, 3 deadly */
   risk?: Risk;
 }
@@ -47,8 +52,21 @@ export const ROUNDING_TOLERANCE = 1e-6;
 
 export const isComplete = (duty: Duty) => duty.n >= duty.goal - ROUNDING_TOLERANCE;
 
+/** The same share of another goal. What is counted in whole steps stays whole, and nothing is finished by rounding. */
+export function progressTowards(goal: number, duty: Duty): number {
+  const n = (duty.n * goal) / duty.goal;
+  const isCounted = Number.isInteger(goal) && Number.isInteger(duty.n);
+  return isCounted && !isComplete(duty) ? Math.min(goal - 1, Math.round(n)) : n;
+}
+
 /** Whether it has interrupted other work, which goes on in the background. */
 export const isInterruption = ({ who, mate }: Duty) => who !== undefined || mate !== undefined;
+
+/** Whether everybody in the party works on it. */
+export const isShared = ({ solo }: Duty) => solo !== undefined;
+
+/** Beside somebody of the party whose work nobody can share. */
+export const ESCORT = 'escort';
 
 /** Number of whole steps done: rings passed, or stages of a trip. */
 export const stepsDone = (duty: Duty) => Math.floor(duty.n + ROUNDING_TOLERANCE);

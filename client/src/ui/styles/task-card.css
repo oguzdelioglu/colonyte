@@ -162,6 +162,24 @@ html .duty.duo .les {
   border-radius: 3px;
   transition: transform 0.3s;
 }
+/* A shared task: every member of the party has a part of the bar, in their colour */
+.duty .bar.shares {
+  display: none;
+}
+.duty.split .bar {
+  display: none;
+}
+.duty.split .bar.shares {
+  display: flex;
+}
+.duty .shares i {
+  flex: none;
+  width: calc(var(--w, 0) * 100%);
+  background: var(--k);
+  border-radius: 0;
+  transform: none;
+  transition: width 0.3s;
+}
 .duty.on {
   animation: slide 0.5s var(--ease);
 }

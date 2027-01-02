@@ -106,6 +106,9 @@
 .ch-feed .cl.fade {
   opacity: 0;
 }
+.ch-feed .cl.aside {
+  visibility: hidden;
+}
 .chat.open .ch-feed,
 .panel-on .chat,
 .map-open .chat {

@@ -2,7 +2,7 @@
 import { Kind } from '../../../../shared/constants.ts';
 import { HAUL_FROM } from '../../../../shared/haul.ts';
 import type { JointNews } from '../../../../shared/joint.ts';
-import type { PartyNews } from '../../../../shared/party.ts';
+import type { PartyNews, TeamNews } from '../../../../shared/party.ts';
 import { completedBy } from '../../../../shared/synergy.ts';
 import { FLOWERS } from '../../../../shared/world.ts';
 import { KIND_OF, type ThreatKind } from '../../game/threat.ts';
@@ -476,6 +476,13 @@ function listenToOtherBees(listen: Listen, { game, toasts, cue }: HudContext) {
 /** News that are a small feast. */
 const GOOD_NEWS: ReadonlySet<PartyNews> = new Set(['joined', 'youJoined', 'friends', 'friendHere']);
 
+/** What another one has done with the task of all. */
+const TEAM_TEXTS = {
+  skipped: 'party.teamSkipped',
+  chosen: 'party.teamChosen',
+  missed: 'party.teamMissed',
+} as const satisfies Record<TeamNews, MessageKey>;
+
 function listenToParty(listen: Listen, { toasts, cue }: HudContext) {
   listen('partynews', ({ k, by }) => {
     const text = partyNewsText(k, by);
@@ -483,6 +490,10 @@ function listenToParty(listen: Listen, { toasts, cue }: HudContext) {
     const isWelcome = GOOD_NEWS.has(k);
     toasts.show(text, 'friend', { tone: isWelcome ? 'good' : '', key: 'party' });
     cue(isWelcome ? 'level' : 'soft');
+  });
+  listen('teamnews', ({ k, by }) => {
+    toasts.show(t(TEAM_TEXTS[k], { name: by }), 'friend', { seconds: 6, key: 'team' });
+    cue('soft');
   });
   listen('invited', () => cue('offer'));
   listen('friendask', () => cue('offer'));

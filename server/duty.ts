@@ -4,6 +4,7 @@
 // - Lessons do not hold the player up: whoever does a later one unasked continues there. One that cannot be done waits.
 // - The last duties are not repeated right away.
 // - A wounded bee nearby or a hornet attacking the hive interrupts with an urgent duty.
+// - The members of a party can share their work, see duty/team.ts.
 export { firstDuty, force, nextDuty, send } from './duty/assign.ts';
 export { riskOf } from './duty/catalog.ts';
 export { STREAK, skip } from './duty/completion.ts';

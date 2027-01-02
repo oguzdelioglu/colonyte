@@ -58,6 +58,7 @@ type DrawFrame = (dt: number, frameMs: number) => void;
 function connectionAddress() {
   const version = describeVersion({ protocol: PROTOCOL, store: shell?.store ?? '', app: shell?.version ?? '' });
   const values = new URLSearchParams({ ...version, ...describeArrival(noteArrival()) });
+  if (couch) values.set('h', couch.screen);
   return `${serverAddress('/ws').replace(/^http/, 'ws')}?${values}`;
 }
 

@@ -3,7 +3,7 @@ import { load, prepareHalf, takeWholeScreen } from '../ui/storage.ts';
 import { CouchPage } from './couch.ts';
 import { readRecord } from './record.ts';
 
-const record = readRecord() ?? { halves: [1, 2], keyboard: 0, pads: {}, isSwapped: false };
+const record = readRecord() ?? { halves: [1, 2], keyboard: 0, pads: {}, isSwapped: false, screen: '' };
 const [onlyHalf] = record.halves;
 
 if (record.halves.length === 1 && load('tv') !== '1') {

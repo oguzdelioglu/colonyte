@@ -27,7 +27,7 @@ export const tasks: Messages['tasks'] = {
       text: 'Uçmak acıktırır. Petekteki bir bakıcıya dön ve {use} basılı tut.',
     },
     {
-      title: 'İki hücre temizle',
+      title: 'Kirli hücreler',
       text: 'Koyu tabanlı hücreler kirli. İşaretli olanın üstünde {use} basılı tut, halka parlak bölüme girince bırak.',
     },
     {
@@ -54,6 +54,10 @@ export const tasks: Messages['tasks'] = {
     },
   ],
   duties: {
+    escort: {
+      title: 'Yoldaşının yanında',
+      text: 'Bu işi onun yerine kimse yapamaz. Yanında kal: bitince ikiniz de ödül alırsınız.',
+    },
     clean: {
       title: 'Hücre temizliği',
       text: 'Kuluçka için hücreleri parlat.',
@@ -128,7 +132,7 @@ export const tasks: Messages['tasks'] = {
     },
     groom: {
       title: 'Kardeşlerini temizle',
-      text: 'İki farklı arının tozunu al. Temizlenen arı iyileşir.',
+      text: 'Farklı arıların tozunu al. Temizlenen arı iyileşir.',
     },
     give: {
       title: 'Nektarını paylaş',
@@ -139,8 +143,8 @@ export const tasks: Messages['tasks'] = {
       text: 'Ağacın çevresindeki beş halkadan sırayla geç.',
     },
     flowers: {
-      title: 'Beş çiçek dolaş',
-      text: 'Beş farklı çiçeğe kon. Konduğun her çiçek tozlaşır.',
+      title: 'Çiçekten çiçeğe',
+      text: 'Farklı çiçeklere kon. Konduğun her çiçek tozlaşır.',
     },
     taste: {
       title: 'Üç ayrı tat',
@@ -168,7 +172,7 @@ export const tasks: Messages['tasks'] = {
     },
     bite: {
       title: 'Arıları yıprat',
-      text: 'Kovanın önündeki arıları üç kez ısır. Yaralı arıyı yakalamak kolaydır.',
+      text: 'Kovanın önündeki arıları ısır. Yaralı arıyı yakalamak kolaydır.',
     },
     trash: {
       title: 'Çöpü dışarı at',
@@ -180,7 +184,7 @@ export const tasks: Messages['tasks'] = {
     },
     ant: {
       title: 'Karınca akını',
-      text: 'Bal peşindeki üç karıncayı durdur.',
+      text: 'Bal peşindeki karıncaları durdur.',
     },
     crab: {
       title: 'Çiçekteki pusu',
@@ -188,11 +192,11 @@ export const tasks: Messages['tasks'] = {
     },
     dodge: {
       title: 'Avcıyı atlat',
-      text: 'Bir avcıya yaklaş, saldırısından iki kez sıyrıl.',
+      text: 'Bir avcıya yaklaş, saldırılarından sıyrıl.',
     },
     field: {
       title: 'Tarla turu: {place}',
-      text: 'Bu tarlada altı farklı çiçeği tozlaştır.',
+      text: 'Bu tarlada farklı çiçekleri tozlaştır.',
     },
     race: {
       title: 'Halka yarışı',
@@ -208,15 +212,15 @@ export const tasks: Messages['tasks'] = {
     },
     mantis: {
       title: 'Peygamberdevesi avı',
-      text: 'Dört kez vur ya da öldür. Kollarının önünde durma.',
+      text: 'Üst üste vur ya da öldür. Kollarının önünde durma.',
     },
     lizard: {
       title: 'Kertenkele avı',
-      text: 'Üç kez vur ya da öldür. Zıplayınca sıyrıl.',
+      text: 'Üst üste vur ya da öldür. Zıplayınca sıyrıl.',
     },
     dragonfly: {
       title: 'Yusufçuk düellosu',
-      text: 'Havada iki kez vur ya da öldür.',
+      text: 'Havada üst üste vur ya da öldür.',
     },
     grub: {
       title: 'Tırtıl avı',
@@ -224,7 +228,7 @@ export const tasks: Messages['tasks'] = {
     },
     loot: {
       title: 'Bal baskını',
-      text: 'Arı kovanına gir, üç gözden bal çal.',
+      text: 'Arı kovanına gir, gözlerden bal çal.',
     },
     prey: {
       title: 'Avlan',
@@ -382,6 +386,10 @@ export const steps: Messages['steps'] = {
   loot: 'Yanıp sönen ballı gözde {use} basılı tut',
 
   goToMate: 'Git ve {name} ile buluş',
+  escort: 'Yakınında kal: {name} işini bitirince ikiniz de ödül alırsınız',
+  escortCell: '{name} hücresinden çıkıyor. Yanında bekle',
+  escortExit: '{name} dışarı çıkıyor. Birlikte uç',
+  visitWait: 'Sen burayı gördün. Şimdi {name} de gelmeli',
   meetAtHome: 'Eve dön, {name} ile orada buluş',
   relayFly: 'Sıra sende: altın halkanın içinden geç',
   relayWait: 'Şimdi {name} uçuyor. Sıran gelince sonraki altın halkada ol',

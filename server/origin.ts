@@ -20,6 +20,8 @@ export interface Origin {
   campaign: string;
   /** came through the link of a friend */
   invited: boolean;
+  /** The screen at which two players sit: both of them have the same one, see client/src/couch/record.ts. '': not told. */
+  screen: string;
 }
 export const UNKNOWN_ORIGIN: Origin = {
   protocol: 0,
@@ -29,6 +31,7 @@ export const UNKNOWN_ORIGIN: Origin = {
   referrer: '',
   campaign: '',
   invited: false,
+  screen: '',
 };
 
 /** The first one that fits counts: many browsers also name others. */
@@ -61,6 +64,7 @@ const BROWSERS: readonly [RegExp, string][] = [
 ];
 const nameIn = (agent: string, list: readonly [RegExp, string][]) => list.find(([pattern]) => pattern.test(agent))?.[1];
 
+const SCREEN = /^[\w-]{8,24}$/;
 const MAX_REFERRER = 200;
 const MAX_CAMPAIGN = 120;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: these are exactly what must not get through
@@ -86,6 +90,7 @@ export function originOf(headers: IncomingHttpHeaders, address = ''): Origin {
   const values = new URLSearchParams(address.split('?')[1]);
   const arrival = readArrival(values);
   const { protocol, store, app } = readVersion(values);
+  const screen = values.get('h') ?? '';
   const program = store ? `${STORES[store]} ${app}`.trim() : nameIn(agent, BROWSERS);
   return {
     protocol,
@@ -95,5 +100,6 @@ export function originOf(headers: IncomingHttpHeaders, address = ''): Origin {
     referrer: arrival.referrer,
     campaign: arrival.campaign.filter(Boolean).join(' / ').slice(0, MAX_CAMPAIGN),
     invited: arrival.isInvited,
+    screen: SCREEN.test(screen) ? screen : '',
   };
 }

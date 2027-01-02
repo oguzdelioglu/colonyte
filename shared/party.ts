@@ -29,7 +29,18 @@ export type PartyNews =
   | 'friends'
   | 'friendHere'
   | 'friendsFull'
-  | 'blocked';
+  | 'blocked'
+  /** From now on all of them have the same task, or everyone has one of their own again. */
+  | 'shareOn'
+  | 'shareOff';
+
+/** What becomes of the work that a party shares. It comes with the name of the one it is about. */
+export type TeamNews =
+  /** somebody did not want it, or has chosen something else */
+  | 'skipped'
+  | 'chosen'
+  /** it was finished without the player */
+  | 'missed';
 
 export interface PartyMember {
   /** Number within the party. It stays the same when the player reconnects or begins a new life. */

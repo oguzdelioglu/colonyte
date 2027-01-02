@@ -342,7 +342,9 @@ const PARTS = [
     '.toast',
     '.tip',
   ],
-  ...['.ball', '.prompt', '.ch-feed'],
+  ...['.ball', '.prompt'],
+  // without room the last line of the chat steps aside
+  '.ch-feed .cl',
 ];
 
 /** Parts that lie over each other or reach out of the page, and letters that are too small. */

@@ -1,7 +1,7 @@
 // The page around the game: parameters of the address, canvas, and the cover shown while something is loading.
 
 import { type Device, deviceInUse, onDevice } from '../game/device.ts';
-import { isHalf, isOnRight, isTv, onSeat, topWindow } from '../game/seat.ts';
+import { hasBand, isHalf, isOnRight, isTv, onSeat, topWindow } from '../game/seat.ts';
 import { language, setLanguage, t } from '../i18n/index.ts';
 import { isLanguage } from '../i18n/languages.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';
@@ -44,7 +44,8 @@ const narrow = matchMedia('(max-width: 759px)');
  * The styles know the device in use and the layout by these classes:
  * touch: touch buttons. pad: a gamepad. Without both: keyboard and mouse.
  * compact: the display is laid out in groups. phone: a compact display with little room.
- * half: one of two games at the same screen, with on-left or on-right. tv: a television. child: a player without league.
+ * half: one of two games at the same screen, with on-left or on-right. banded: there is a strip at the bottom between the
+ * two. tv: a television. child: a player without league.
  */
 function showDevice(device: Device) {
   const { classList } = document.documentElement;
@@ -57,6 +58,7 @@ function showDevice(device: Device) {
   classList.toggle('half', isHalf());
   classList.toggle('on-left', isHalf() && !isOnRight());
   classList.toggle('on-right', isHalf() && isOnRight());
+  classList.toggle('banded', hasBand());
   classList.toggle('tv', isTv());
   classList.toggle('child', isChild());
 }

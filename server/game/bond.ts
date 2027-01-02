@@ -90,9 +90,14 @@ export class Bonds {
     return !!client && this.game.time - client.activeAt < ACTIVE_SECONDS;
   }
 
-  /** The two have finished a task together. */
+  /** The two have finished a task for two. */
   countTask(one: Entity, other: Entity) {
     this.strengthen(one, other, BOND_POINTS.task, { tasks: 1 });
+  }
+
+  /** The two have finished work that their party shares. */
+  countShared(one: Entity, other: Entity) {
+    this.strengthen(one, other, BOND_POINTS.shared, { tasks: 1 });
   }
 
   /** The time of a relay race. Returns the best one of the two before it, 0 for their first. */

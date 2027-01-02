@@ -18,7 +18,7 @@ import type { FamilyGoal, GoalKind, GoalsView } from '../../../shared/goals.ts';
 import type { SwarmStage } from '../../../shared/hollows.ts';
 import type { JointNews, JointPart, JointTask } from '../../../shared/joint.ts';
 import type { AlbumEntry, LineageView, Side, Tree } from '../../../shared/lineage.ts';
-import type { MatePlace, PartyCandidate, PartyMember, PartyNews } from '../../../shared/party.ts';
+import type { MatePlace, PartyCandidate, PartyMember, PartyNews, TeamNews } from '../../../shared/party.ts';
 import type { KeyHolder } from '../../../shared/people.ts';
 import type { MeadowPlaces } from '../../../shared/places.ts';
 import type { Ranking } from '../../../shared/ranking.ts';
@@ -163,6 +163,11 @@ export interface Duty {
   by?: string;
   part?: JointPart;
   foe?: [id: number, kind: number];
+  /** Beside somebody of the party whose task nobody can share: the id, and name and lesson of that task. */
+  with?: number;
+  their?: [task: string, step: number];
+  /** Shared with the party: number in the party and share of the goal, for everyone who works on it. */
+  team?: [n: number, share: number][];
 }
 
 /** One of the tasks to choose from. */
@@ -414,6 +419,8 @@ export interface ServerMessages {
     streak: number;
     /** Who has done it with the player. */
     by?: string;
+    /** The party has done it. */
+    team?: 1;
   };
   calm: { k: string };
   late: object;
@@ -501,14 +508,16 @@ export interface ServerMessages {
   sig: { id: number; k: number } & Point;
 
   // ---- party ----
-  /** All members, the leader first; `me` is the own number. Empty: no party. */
-  party: { me: number; l: PartyMember[] };
+  /** All members, the leader first; `me` is the own number. Empty: no party. share: they have their tasks in common. */
+  party: { me: number; l: PartyMember[]; share?: 0 | 1 };
   /** Who could be invited. */
   people: { l: PartyCandidate[] };
   /** Someone invites the player; the answer is possible for `s` seconds. */
   invited: FromEntity & { s: number };
   mates: { l: MatePlace[] };
   partynews: { k: PartyNews; by: string };
+  /** What somebody has done with the task that all of them share. */
+  teamnews: { k: TeamNews; by: string };
   /** The bond with a member has reached step `lv`. */
   bond: FromEntity & { lv: number };
   /** A friend has called with the signal "come here": the way there is shown for `s` seconds. */

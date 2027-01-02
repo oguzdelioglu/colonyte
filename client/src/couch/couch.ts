@@ -10,10 +10,12 @@ import {
   type Seat,
   type SeatDevice,
   type SeatPlayer,
+  type SeatTask,
 } from '../game/seat.ts';
 import { load, prepareHalf, save } from '../ui/storage.ts';
+import { Band } from './band.ts';
 import { Doorway, otherOf } from './doorway.ts';
-import { type CouchRecord, saveRecord } from './record.ts';
+import { type CouchRecord, createScreenCode, saveRecord } from './record.ts';
 import { Seats } from './seats.ts';
 
 /** On a television a half is laid out for so many pixels from top to bottom, whatever its resolution is. */
@@ -29,6 +31,7 @@ interface Frame {
   readonly element: HTMLIFrameElement;
   half: Half | null;
   player: SeatPlayer | null;
+  task: SeatTask | null;
   isReady: boolean;
 }
 
@@ -49,6 +52,8 @@ export class CouchPage implements Couch {
   private readonly seats: Seats;
   private readonly frames = new Map<Seat, Frame>();
   private readonly doorway = new Doorway();
+  private readonly band = new Band();
+  readonly screen: string;
   private isSwapped: boolean;
   private isForTv = load('tv') === '1';
   private heard: Ears = EARS.find((ears) => ears === load('ears')) ?? 'apart';
@@ -59,11 +64,14 @@ export class CouchPage implements Couch {
   constructor(root: HTMLElement, record: CouchRecord) {
     this.root = root;
     this.isSwapped = record.isSwapped;
+    this.screen = record.screen || createScreenCode();
     this.seats = new Seats(record);
     this.seats.onChange = () => this.tellHalves();
     // the frames look for it as soon as they are loaded
     window.couch = this;
     for (const seat of record.halves) this.openFrame(seat);
+    root.append(this.band.root);
+    saveRecord(this.record);
     this.arrange();
     addEventListener('resize', () => this.arrange());
     addEventListener('keydown', () => this.seats.pressKey(1), true);
@@ -77,7 +85,7 @@ export class CouchPage implements Couch {
     const element = document.createElement('iframe');
     element.title = `COLONYTE ${seat}`;
     element.src = addressOf(seat);
-    this.frames.set(seat, { element, half: null, player: null, isReady: false });
+    this.frames.set(seat, { element, half: null, player: null, task: null, isReady: false });
     this.root.append(element);
   }
 
@@ -86,6 +94,7 @@ export class CouchPage implements Couch {
     const page = frame?.element.contentWindow;
     if (!frame || !page) return;
     Object.assign(frame, { half, player: null, isReady: false });
+    this.tellTask(seat, null);
     this.doorway.clear(seat);
     page.addEventListener('keydown', () => this.seats.pressKey(seat), true);
     const click = ({ pointerType }: PointerEvent) => {
@@ -109,12 +118,38 @@ export class CouchPage implements Couch {
     for (const next of this.waiting.splice(0)) next();
   }
 
+  private get record(): CouchRecord {
+    return { ...this.seats.record, isSwapped: this.isSwapped, screen: this.screen };
+  }
+
   /** Something has changed that both halves have to know. */
   private tellHalves() {
-    saveRecord({ ...this.seats.record, isSwapped: this.isSwapped });
+    saveRecord(this.record);
     this.arrange();
+    this.drawBand();
     for (const { half } of this.frames.values()) half?.onChange();
   }
+
+  // ---- what both are doing ----
+
+  tellTask(seat: Seat, task: SeatTask | null) {
+    const frame = this.frames.get(seat);
+    if (!frame) return;
+    frame.task = task;
+    if (this.drawBand()) this.tellHalves();
+  }
+
+  get hasBand() {
+    return this.band.isNeeded;
+  }
+
+  /** Returns whether the halves have to make room for it, or get that room back. */
+  private drawBand(): boolean {
+    const [left, right] = this.isOnRight(1) ? ([2, 1] as const) : ([1, 2] as const);
+    return this.band.show(this.frames.get(left)?.task ?? null, this.frames.get(right)?.task ?? null);
+  }
+
+  // ---- the halves ----
 
   get isShared() {
     return this.seats.isShared;
@@ -211,6 +246,7 @@ export class CouchPage implements Couch {
         transform: scale === 1 ? '' : `scale(${scale})`,
       });
     this.root.classList.toggle('shared', isShared);
+    this.root.classList.toggle('tv-page', this.isForTv);
     this.root.style.setProperty('--scale', String(scale));
   }
 

@@ -279,6 +279,18 @@ html:has(.join-note:not([hidden])) #menu {
 }
 
 /*
+ * Everything at the bottom stands above the strip between the halves, see couch/couch.css, also when the player has made
+ * the parts of the screen smaller.
+ */
+.banded #hud {
+  --sb: calc(62px / min(var(--hz, 1), 1));
+}
+@media (max-height: 700px) {
+  .banded #hud {
+    --sb: calc(42px / min(var(--hz, 1), 1));
+  }
+}
+/*
  * A television is looked at from the sofa, and it may cut off the edges of the picture. The page around the halves shows
  * everything larger, see couch.ts, so that a screen is 540 pixels high here. Of these, one in twenty stays free at every
  * edge, and letters have at least 13, which are 26 on a television with 1080 lines.
@@ -290,6 +302,9 @@ html:has(.join-note:not([hidden])) #menu {
   --sb: 5vh;
   --sl: 5vw;
   --sr: 5vw;
+}
+.tv.banded #hud {
+  --sb: calc((5vh + 38px) / min(var(--hz, 1), 1));
 }
 /* Nothing is cut off in the middle, where the other half begins. */
 .tv.on-left,

@@ -16,6 +16,7 @@ import type { Role } from './bots.ts';
 import type { Client } from './client.ts';
 import { Colony } from './colony.ts';
 import { Combat } from './combat.ts';
+import { Teams } from './duty/team.ts';
 import { progress, review } from './duty.ts';
 import { Entity } from './entity.ts';
 import { Events } from './events.ts';
@@ -152,6 +153,7 @@ export class Game {
   parties: Parties;
   friends: Friends;
   bonds: Bonds;
+  teams: Teams;
   joints: Joints;
   families: Families;
   chat: Chat;
@@ -199,6 +201,7 @@ export class Game {
     this.parties = new Parties(this);
     this.friends = new Friends(this);
     this.bonds = new Bonds(this);
+    this.teams = new Teams(this);
     this.joints = new Joints(this);
     this.families = new Families(this);
     this.chat = new Chat(this);
@@ -501,6 +504,7 @@ export class Game {
     this.friends.step();
     this.friends.tidy();
     this.bonds.step();
+    this.teams.step();
     this.joints.step();
     this.families.step();
     this.year.step();

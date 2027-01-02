@@ -6,7 +6,6 @@ import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { makeDuty, remember, send } from './assign.ts';
 import { DEADLY_TASKS, HORNET_TASKS, JOB_TASKS, type JobTask } from './catalog.ts';
-import { possible } from './conditions.ts';
 import { PLAIN } from './lessons.ts';
 import { type Duty, isInterruption } from './types.ts';
 
@@ -27,7 +26,7 @@ const BEE_OFFERS: readonly JobTask[] = [
 
 const riskLevel = (duty: Duty) => duty.risk ?? 1;
 
-/** Presents the choices next to the current duty. */
+/** Presents the choices next to the current duty. Those who share their work all see the same ones. */
 export function offer(game: Game, entity: Entity) {
   const current = entity.duty;
   if (!current || !entity.client || !isReplaceable(current)) return;
@@ -37,9 +36,14 @@ export function offer(game: Game, entity: Entity) {
   entity.lastZone = current.zone ?? zoneBefore;
   if (choices.length < 2) return;
   choices.sort((a, b) => riskLevel(a) - riskLevel(b));
-  entity.offers = choices;
-  entity.offerEndsAt = game.time + OFFER_S;
-  entity.client.event({ t: 'offer', s: OFFER_S, cur: choices.indexOf(current), l: choices.map(describe) });
+  const message = { t: 'offer', s: OFFER_S, cur: choices.indexOf(current), l: choices.map(describe) };
+  for (const worker of game.teams.workersWith(entity)) {
+    const own = worker.duty;
+    if (!own || isInterruption(own)) continue;
+    worker.offers = choices.map((choice) => (choice === current ? own : choice));
+    worker.offerEndsAt = game.time + OFFER_S;
+    worker.client?.event(message);
+  }
 }
 
 function isReplaceable(duty: Duty): boolean {
@@ -53,13 +57,13 @@ function drawChoices(game: Game, entity: Entity, current: Duty): Duty[] {
   const isUnsuitable = (name: string) =>
     choices.some((choice) => choice.k === name) ||
     entity.recentDuties.slice(0, 2).includes(name) ||
-    !possible(game, entity, name);
+    !game.teams.suits(entity, name);
   const otherRisks = [1, 2, 3].filter((risk) => risk !== riskLevel(current));
   for (const wantedRisk of [...otherRisks, ANY_RISK]) {
     for (let draw = 0; draw < DRAWS_PER_RISK && choices.length < MAX_CHOICES; draw++) {
       const [name, goal, job] = game.rng.pick(tasks);
       if (isUnsuitable(name)) continue;
-      const duty = makeDuty(game, entity, name, goal, job);
+      const duty = game.teams.enlarge(entity, makeDuty(game, entity, name, goal, job));
       if (wantedRisk === ANY_RISK) choices.push(duty);
       else if (duty.risk === wantedRisk) {
         choices.push(duty);
@@ -91,7 +95,8 @@ export function take(game: Game, entity: Entity, index: number) {
   if (!chosen || !current || isTooLate || !entity.isOnFeet || isInterruption(current)) return false;
   entity.offers = [];
   if (chosen === current) return true;
-  if (!possible(game, entity, chosen.k)) return false;
+  if (!game.teams.suits(entity, chosen.k)) return false;
+  if (game.teams.select(entity, chosen)) return true;
   remember(entity, chosen.k);
   if (chosen.zone !== undefined) entity.lastZone = chosen.zone;
   entity.duty = chosen;

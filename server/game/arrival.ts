@@ -88,6 +88,9 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   if (company && !isBack) introduce(entity, company.host);
   game.friends.welcome(entity);
   game.parties.welcome(entity, company);
+  game.teams.step();
+  // the work of a party may be the one from before: only a change is announced to those who share it
+  if (entity.duty) send(game, entity);
   game.families.welcome(entity);
   game.chat.welcome(client, entity, isBack);
   if (entity.owner) tellMissedResults(game, client, entity.owner);
@@ -303,7 +306,6 @@ function sendWelcome(game: Game, client: Client, entity: Entity, token: string, 
   client.bin(game.flora.all());
   client.bin(game.colony.all());
   entity.toldRace = null;
-  if (entity.duty) send(game, entity);
   tellHaul(game, entity);
   tellSurge(entity);
   tellGold(game, entity);

@@ -49,6 +49,13 @@ export const CHILD = { damage: 0.5 } as const;
  */
 export const WARMTH = { until: 33, cosy: 60, slower: 2.5, huddle: 8 } as const;
 
+// ---- work that a party shares ----
+/**
+ * Every further one makes the goal grow by `more`. The whole reward goes to everyone who has done a part of it, or is
+ * within `near` cm of somebody who has, and has done anything at all in the last `active` seconds.
+ */
+export const TEAM = { more: 0.6, near: 400, active: 45 } as const;
+
 // ---- timed work ----
 /** Seconds one unit of timed work takes at skill 1. A unit needs its own key press. */
 export const WORK = {

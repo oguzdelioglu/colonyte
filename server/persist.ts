@@ -114,7 +114,7 @@ interface ProfileMeta extends SharedLegacy {
   /** points for the ranking */
   tally?: Tallies;
   /** the party of the player and when it was last seen in it, ms since 1970 (see game/party.ts) */
-  party?: { id: string; kind: number; at: number } | null;
+  party?: { id: string; kind: number; at: number; since?: number; shares?: boolean } | null;
   /** names the player in the lists of others (see game/friends.ts) */
   key?: string;
   friends?: StoredFriend[];

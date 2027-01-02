@@ -26,7 +26,7 @@ export const tasks = {
       text: 'Flying makes hungry. Face a nurse on the comb and hold {use}.',
     },
     {
-      title: 'Clean two cells',
+      title: 'Dirty cells',
       text: 'Cells with a dark floor are dirty. Hold {use} over the marked one and release it in the bright part of the ring.',
     },
     {
@@ -53,6 +53,10 @@ export const tasks = {
     },
   ],
   duties: {
+    escort: {
+      title: 'Side by side',
+      text: 'Nobody can do this for your friend. Stay near: when it is done, both of you get the reward.',
+    },
     clean: {
       title: 'Clean cells',
       text: 'Polish cells for new brood.',
@@ -127,7 +131,7 @@ export const tasks = {
     },
     groom: {
       title: 'Groom your sisters',
-      text: 'Clean two different bees. Grooming heals them.',
+      text: 'Clean different bees. Grooming heals them.',
     },
     give: {
       title: 'Share your nectar',
@@ -138,8 +142,8 @@ export const tasks = {
       text: 'Fly through the five rings around the hive tree.',
     },
     flowers: {
-      title: 'Visit five flowers',
-      text: 'Land on five different flowers. Each visit pollinates one.',
+      title: 'From flower to flower',
+      text: 'Land on different flowers. Each visit pollinates one.',
     },
     taste: {
       title: 'Three flavours',
@@ -167,7 +171,7 @@ export const tasks = {
     },
     bite: {
       title: 'Wear them down',
-      text: 'Bite bees near the hive three times. Hurt bees are easy to grab.',
+      text: 'Bite bees near the hive. Hurt bees are easy to grab.',
     },
     trash: {
       title: 'Take out the waste',
@@ -179,7 +183,7 @@ export const tasks = {
     },
     ant: {
       title: 'Ant raid',
-      text: 'Stop three ants that are after the honey.',
+      text: 'Stop the ants that are after the honey.',
     },
     crab: {
       title: 'Ambush in the flower',
@@ -187,11 +191,11 @@ export const tasks = {
     },
     dodge: {
       title: 'Outwit a hunter',
-      text: 'Get close to a hunter and dodge its strike twice.',
+      text: 'Get close to a hunter and dodge its strikes.',
     },
     field: {
       title: 'Field round: {place}',
-      text: 'Pollinate six different flowers in this field.',
+      text: 'Pollinate different flowers in this field.',
     },
     race: {
       title: 'Ring race',
@@ -207,15 +211,15 @@ export const tasks = {
     },
     mantis: {
       title: 'Mantis hunt',
-      text: 'Hit it four times or kill it. Stay out of its reach.',
+      text: 'Strike it again and again, or kill it. Stay out of its reach.',
     },
     lizard: {
       title: 'Lizard hunt',
-      text: 'Hit it three times or kill it. Dodge its leap.',
+      text: 'Strike it again and again, or kill it. Dodge its leap.',
     },
     dragonfly: {
       title: 'Dragonfly duel',
-      text: 'Hit it twice in the air or kill it.',
+      text: 'Strike it in the air again and again, or kill it.',
     },
     grub: {
       title: 'Caterpillar hunt',
@@ -223,7 +227,7 @@ export const tasks = {
     },
     loot: {
       title: 'Honey raid',
-      text: 'Enter the beehive and steal honey from three cells.',
+      text: 'Enter the beehive and steal honey from its cells.',
     },
     prey: {
       title: 'Hunt',
@@ -384,6 +388,10 @@ export const steps = {
 
   // with a friend, whose name is {name}
   goToMate: 'Go to {name}',
+  escort: 'Stay near {name}. As soon as it is done, both of you get the reward',
+  escortCell: '{name} is chewing a way out of the cell. Wait beside it',
+  escortExit: '{name} is on the way out. Fly along',
+  visitWait: 'You have been here. Now {name} has to come as well',
   meetAtHome: 'Go home and meet {name} there',
   relayFly: 'Your turn: fly through the golden ring',
   relayWait: '{name} is flying. Be at the next golden ring when your turn comes',

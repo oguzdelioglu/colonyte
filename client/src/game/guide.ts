@@ -457,10 +457,10 @@ export class Guide {
   // ---- the step ----
 
   private plan(body: Body, isInside: boolean, self: SelfState): Step | null {
-    const { duty, world, net, finder, visited, party } = this;
+    const { duty, world, net, finder, visited } = this;
     finder.currentBee = this.step?.targetId;
     if (!duty) return null;
-    const mate = duty.mate === undefined ? undefined : party.mateOf(duty.mate);
+    const mate = this.companionOf(duty);
     const hasPatch = this.site !== null;
     const context = { duty, body, self, isInside, world, net, finder, visited, hasPatch, mate };
     const step = this.wayToCaller(context) ?? planStep(context);
@@ -468,6 +468,15 @@ export class Guide {
     if (step && isExhausted && body.mode !== Mode.fly && !isInside)
       return { messageKey: 'steps.rest', target: null, radius: 0 };
     return step;
+  }
+
+  /** Who the task is about, besides the player: the other one of two, or whoever still has to come to the same place. */
+  private companionOf({ k, mate, with: friend, team, seen = [] }: Duty): Mate | undefined {
+    const { party, net } = this;
+    const id = mate ?? friend;
+    if (id !== undefined) return party.mateOf(id);
+    const isWaiting = k === 'visit' && !!team && seen.includes(net.self?.id ?? -1);
+    return isWaiting ? party.mates.find((other) => other.id > 0 && !seen.includes(other.id)) : undefined;
   }
 
   /** A friend has called with the signal "come here": for a while the way leads there, unless there is something urgent. */

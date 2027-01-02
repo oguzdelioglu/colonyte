@@ -24,12 +24,18 @@ interface Member {
   name: string;
   /** Game time at which the player was last connected. */
   seenAt: number;
+  /** The screen at which the player sits, see client/src/couch/record.ts; '': not told. */
+  screen: string;
 }
 interface Party {
   id: string;
   kind: number;
   /** The first one leads: only the leader can remove others. */
   members: Member[];
+  /** ms since 1970 */
+  since: number;
+  /** Whether all of them share their work. Without a choice only those do who sit at one screen, see duty/team.ts. */
+  shares: boolean | undefined;
 }
 interface Invitation {
   from: string;
@@ -46,10 +52,18 @@ const REPEAT_INTERVAL = 30;
 /** Whoever said no is not asked again by the same player for this long. */
 const DECLINED_PAUSE = 180;
 const LIST_INTERVAL = 0.8;
+/** Seconds between two changes of what the party shares. */
+const SHARE_INTERVAL = 1;
 const MAX_CANDIDATES = 50;
 
 /** After a restart the first one who returns is alone in the party for a while. */
 const isShared = (party: Party | undefined): party is Party => !!party && party.members.length > 1;
+
+/** Whether somebody else of the party sits at the same screen. */
+function sitsWithAnother({ members }: Party, account: string): boolean {
+  const screen = members.find((member) => member.account === account)?.screen;
+  return !!screen && members.some((member) => member.account !== account && member.screen === screen);
+}
 
 export class Parties {
   private readonly game: Game;
@@ -91,6 +105,9 @@ export class Parties {
         break;
       case 'remove':
         this.removeOther(account, Number(message.n));
+        break;
+      case 'share':
+        this.setSharing(client, account, message.on === 1);
         break;
     }
   }
@@ -191,6 +208,18 @@ export class Parties {
     this.dissolveIfAlone(party);
   }
 
+  /** Every member can change it, and the others are told who it was. */
+  private setSharing(client: Client, account: string, isOn: boolean) {
+    const party = this.partyOf.get(account);
+    const pause = `${account} share`;
+    if (!isShared(party) || this.isPaused(pause) || this.sharesWork(party, account) === isOn) return;
+    this.pauses.set(pause, this.game.time + SHARE_INTERVAL);
+    // switched off by somebody at another screen: two who sit at one screen go on together
+    party.shares = isOn || (sitsWithAnother(party, account) ? false : undefined);
+    this.announce(party, isOn ? 'shareOn' : 'shareOff', client.entity?.name ?? '');
+    this.game.teams.step();
+  }
+
   /** The account of a player is deleted. */
   erase(account: string) {
     this.invitations.delete(account);
@@ -225,7 +254,8 @@ export class Parties {
     }
     let party = this.parties.get(saved.id);
     if (!party) {
-      party = { id: saved.id, kind: entity.kind, members: [] };
+      const { id, since = Date.now(), shares } = saved;
+      party = { id, kind: entity.kind, members: [], since, shares };
       this.parties.set(party.id, party);
     }
     if (party.kind === entity.kind && party.members.length < PARTY_SIZE) this.add(party, account, entity.name);
@@ -246,7 +276,8 @@ export class Parties {
       this.quit(before, guest.owner!.id);
     }
     if (!party) {
-      party = { id: randomBytes(9).toString('base64url'), kind: host.kind, members: [] };
+      const id = randomBytes(9).toString('base64url');
+      party = { id, kind: host.kind, members: [], since: Date.now(), shares: undefined };
       this.parties.set(party.id, party);
       this.add(party, account, host.name);
     }
@@ -259,7 +290,8 @@ export class Parties {
     // the smallest free number: every number has a colour of its own
     let n = 1;
     while (party.members.some((member) => member.n === n)) n++;
-    party.members.push({ n, account, name, seenAt: this.game.time });
+    const screen = this.game.owned.get(account)?.client?.origin.screen ?? '';
+    party.members.push({ n, account, name, seenAt: this.game.time, screen });
     this.partyOf.set(account, party);
   }
 
@@ -316,6 +348,32 @@ export class Parties {
     });
   }
 
+  /** Number of a player in the party, 0 without one. */
+  numberOf(account: string): number {
+    return this.partyOf.get(account)?.members.find((member) => member.account === account)?.n ?? 0;
+  }
+
+  // ---- who shares the work, see duty/team.ts ----
+
+  /** The accounts of everyone who shares with somebody, by a name for each team. */
+  sharing(): Map<string, string[]> {
+    const teams = new Map<string, string[]>();
+    for (const { id, members, shares } of this.parties.values()) {
+      if (shares === false) continue;
+      for (const { account, screen } of members) {
+        const atScreen = screen && `${id} ${screen}`;
+        const key = shares ? id : atScreen;
+        if (key) teams.set(key, [...(teams.get(key) ?? []), account]);
+      }
+    }
+    for (const [key, accounts] of teams) if (accounts.length < 2) teams.delete(key);
+    return teams;
+  }
+
+  private sharesWork(party: Party, account: string): boolean {
+    return party.shares ?? sitsWithAnother(party, account);
+  }
+
   /** Names of the others in the party of a player. */
   matesOf(account: string): string[] {
     const members = this.partyOf.get(account)?.members ?? [];
@@ -331,9 +389,10 @@ export class Parties {
       for (const member of [...party.members]) {
         const entity = owned.get(member.account);
         if (entity?.client) {
-          member.seenAt = time;
-          member.name = entity.name;
-          entity.owner!.profile.meta.party = { id: party.id, kind: party.kind, at: Date.now() };
+          const { id, kind, since, shares } = party;
+          Object.assign(member, { seenAt: time, name: entity.name, screen: entity.client.origin.screen });
+          const saved = { id, kind, at: Date.now(), since };
+          entity.owner!.profile.meta.party = shares === undefined ? saved : { ...saved, shares };
         } else if (time - member.seenAt > KEEP_ABSENT) this.quit(party, member.account);
       }
       if (party.members.length) this.sendPlaces(party);
@@ -371,12 +430,13 @@ export class Parties {
       const member = { n, id: entity?.client ? entity.id : 0, name };
       return account === owner.id ? member : { ...member, bond: this.game.bonds.infoOf(owner.id, account) };
     });
-    const me = party?.members.find(({ account }) => account === owner.id)?.n ?? 0;
+    const me = this.numberOf(owner.id);
+    const share = isShared(party) && this.sharesWork(party, owner.id) ? 1 : 0;
     const known = this.told.get(client) ?? '';
-    const now = l.length ? JSON.stringify([me, l]) : '';
+    const now = l.length ? JSON.stringify([me, l, share]) : '';
     if (known === now) return;
     this.told.set(client, now);
-    client.raw({ t: 'party', me, l });
+    client.raw({ t: 'party', me, l, share });
   }
 
   /** The pages of players who arrive or change their body have to hear of the party again. */

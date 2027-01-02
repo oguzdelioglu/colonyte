@@ -273,7 +273,10 @@ export class ChatBox {
     this.makeRoom();
   }
 
-  /** The oldest lines of the closed chat go when another part of the display reaches down to them. */
+  /**
+   * The oldest lines of the closed chat go when another part of the display reaches down to them. The last one only
+   * steps aside: it is there again as soon as there is room.
+   */
   makeRoom() {
     const own = this.feed.getBoundingClientRect();
     if (!own.height) return;
@@ -284,6 +287,8 @@ export class ChatBox {
     const edge = Math.max(0, ...edges);
     const isCovered = ({ row }: { row: HTMLElement }) => row.getBoundingClientRect().top < edge;
     while (this.passing.length > 1 && isCovered(this.passing[0]!)) this.passing.shift()!.row.remove();
+    const last = this.passing.at(-1);
+    last?.row.classList.toggle('aside', isCovered(last));
   }
 
   /** Once in every visit: how to open the chat. A touch screen has a button for it, a gamepad the pause menu. */

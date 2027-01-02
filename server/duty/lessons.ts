@@ -2,7 +2,7 @@
 // They are not strict about the order: see progress.ts and assign.ts.
 import type { Job } from '../../shared/constants.ts';
 import type { Entity } from '../entity.ts';
-import { type Duty, isInterruption } from './types.ts';
+import { type Duty, ESCORT, isComplete, isInterruption, progressTowards } from './types.ts';
 
 interface Lesson {
   k: string;
@@ -66,6 +66,14 @@ export function lessonsAfter(entity: Entity, duty: Duty): number[] {
   return index >= 0 ? lessonsFrom(entity, index + 1) : [];
 }
 
+/** The lessons that are still to come, and before them the one that this duty stands for. */
+export function openLessons(entity: Entity, duty: Duty | null): number[] {
+  if (!duty) return [];
+  const index = lessonIndex(entity, duty);
+  const later = lessonsAfter(entity, duty);
+  return index >= 0 && !isComplete(duty) ? [index, ...later] : later;
+}
+
 // ---- who has finished the lessons ----
 
 /** The bit in the profile that stands for the lessons of this kind. */
@@ -80,16 +88,28 @@ export function markLessonsFinished(entity: Entity) {
   meta.taught = (meta.taught ?? 0) | taughtBit(entity);
 }
 
-// ---- stored duties ----
+// ---- duties without the others ----
+
+/** What is left of shared work for somebody who goes on alone. Null: nothing. */
+export function takeAlong(entity: Entity, duty: Duty): Duty | null {
+  if (duty.k === ESCORT) {
+    const [next, ...later] = duty.left ?? [];
+    return next === undefined ? null : makeLesson(entity, next, later);
+  }
+  const { solo, ...own } = duty;
+  if (solo === undefined) return duty;
+  return { ...own, goal: solo, n: progressTowards(solo, duty) };
+}
 
 /**
- * Repairs a stored duty. An urgent one is over by now, a task for two finds its players by itself, and a lesson continues
- * at its new place when the order has changed.
+ * Repairs a stored duty. An urgent one is over by now, those who share their work and a task for two find each other
+ * again by themselves, and a lesson continues at its new place when the order has changed.
  */
 export function adopt(entity: Entity) {
   const saved = entity.duty;
   const duty = saved && isInterruption(saved) ? (saved.back ?? null) : saved;
-  entity.duty = duty && relocateLesson(entity, duty);
+  const own = duty && takeAlong(entity, duty);
+  entity.duty = own && relocateLesson(entity, own);
 }
 
 function relocateLesson(entity: Entity, duty: Duty): Duty | null {

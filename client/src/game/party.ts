@@ -33,6 +33,8 @@ export class Party {
   members: PartyMember[] = [];
   /** Everyone but the player. */
   mates: Mate[] = [];
+  /** Whether they have their tasks in common. */
+  isSharing = false;
   invitation: Question | null = null;
   /** Players who can be invited, or null while the answer is on its way. */
   candidates: PartyCandidate[] | null = null;
@@ -43,7 +45,10 @@ export class Party {
   constructor(net: Net) {
     this.net = net;
     net.listen('welcome', () => this.reset());
-    net.listen('party', ({ me, l }) => this.setMembers(me, l));
+    net.listen('party', ({ me, l, share }) => {
+      this.isSharing = share === 1;
+      this.setMembers(me, l);
+    });
     net.listen('mates', ({ l }) => {
       for (const [n, x, y, z, hp, state, cold] of l) {
         const mate = this.mates.find((other) => other.n === n);
@@ -107,6 +112,7 @@ export class Party {
   }
 
   private reset() {
+    this.isSharing = false;
     this.setMembers(0, []);
     this.invitation = null;
     this.candidates = null;
@@ -144,6 +150,11 @@ export class Party {
 
   leave() {
     this.net.send({ t: 'party', do: 'leave' });
+  }
+
+  /** Everybody gets the same task, or a task of their own again. */
+  share(isOn: boolean) {
+    this.net.send({ t: 'party', do: 'share', on: isOn ? 1 : 0 });
   }
 
   /** Only the leader can do this. */

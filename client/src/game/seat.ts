@@ -29,6 +29,24 @@ export interface SeatPlayer {
   invite: string;
 }
 
+/** What somebody is doing, for the strip between the halves, see couch/band.ts. In the language of their own half. */
+export interface SeatTask {
+  /** The same for both when they have the same task. */
+  key: string;
+  /** Shared with the party, or a task for two. */
+  isCommon: boolean;
+  title: string;
+  count: string;
+  /** 0..1 */
+  progress: number;
+  /** It has just been finished. */
+  isDone: boolean;
+  /** A window reaches under the strip. */
+  isCovered: boolean;
+  /** The party, this player first. share: what each of them has done for a shared task, as a share of its goal. */
+  players: { name: string; color: string; share: number }[];
+}
+
 /** What the page around a half tells it. */
 export interface Half {
   /** Devices, size or the player of the other half are not the same as before. */
@@ -69,6 +87,11 @@ export interface Couch {
   turnToEnter(seat: Seat): Promise<void>;
   /** The player is in the game, or null: not any more, or not after all. */
   tellPlayer(seat: Seat, player: SeatPlayer | null): void;
+  /** Tells the server that both halves are at the same screen. It is not stored there. */
+  readonly screen: string;
+  tellTask(seat: Seat, task: SeatTask | null): void;
+  /** The strip between the halves needs room at the bottom. */
+  readonly hasBand: boolean;
 
   // ---- sound ----
   ears: Ears;
@@ -120,6 +143,8 @@ let isLeaving = false;
 export const isHalf = () => !!couch?.isShared;
 export const isOnRight = () => !!couch && !!seat && couch.isOnRight(seat);
 export const isTv = () => !!couch?.isTv;
+/** Whether the strip between the halves needs room at the bottom. */
+export const hasBand = () => isHalf() && !!couch?.hasBand;
 /** Whether keyboard and mouse belong to this player. */
 export const hasKeyboard = () => !couch || !seat || couch.hasKeyboard(seat);
 /** Pixels to draw for one of this page, at most `limit` of an ordinary window. A television shows everything larger. */

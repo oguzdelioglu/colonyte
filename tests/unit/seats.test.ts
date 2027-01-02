@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { Doorway } from '../../client/src/couch/doorway.ts';
-import { type CouchRecord, readText } from '../../client/src/couch/record.ts';
+import { type CouchRecord, createScreenCode, readText } from '../../client/src/couch/record.ts';
 import { type PadState, padKey, Seats } from '../../client/src/couch/seats.ts';
 import { KEYBOARD } from '../../client/src/game/seat.ts';
 
@@ -164,7 +164,10 @@ test('whoever leaves takes nothing along: the other half has all devices', () =>
 });
 
 test('the record survives a reload, and nonsense gives none', () => {
-  const record: CouchRecord = { halves: [1, 2], keyboard: 2, pads: { '0|a': 1 }, isSwapped: true };
+  const screen = createScreenCode();
+  assert.match(screen, /^[\w-]{8,24}$/, 'the server takes it, see server/origin.ts');
+  assert.notEqual(screen, createScreenCode());
+  const record: CouchRecord = { halves: [1, 2], keyboard: 2, pads: { '0|a': 1 }, isSwapped: true, screen };
   assert.deepEqual(readText(JSON.stringify(record)), record);
   const table = new Table(record);
   table.plug(0, 'a');
@@ -174,7 +177,9 @@ test('the record survives a reload, and nonsense gives none', () => {
     keyboard: 0,
     pads: { '1|b': 2 },
     isSwapped: false,
+    screen: '',
   });
+  assert.equal(readText('{"halves":[1],"screen":"<b>"}')?.screen, '');
   for (const text of [null, '', '{', '[]', 'null', '{"halves":[]}', '{"halves":"12"}'])
     assert.equal(readText(text), null);
 });

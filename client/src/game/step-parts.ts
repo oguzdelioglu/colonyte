@@ -50,7 +50,7 @@ export interface StepContext {
   visited: readonly number[];
   /** The bee knows a flower patch to dance for. */
   hasPatch: boolean;
-  /** Who shares this task for two. */
+  /** The other one of a task for two, whom the player accompanies, or for whom the party waits. */
   mate: Mate | undefined;
 }
 

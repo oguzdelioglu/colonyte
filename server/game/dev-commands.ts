@@ -62,6 +62,8 @@ interface DevCommand {
   family?: number;
   /** the player has done what one of the goals of the week asks for, this many times */
   goal?: string;
+  /** the same for a task: the name of what is counted, for example "flowers" */
+  deed?: string;
   /** accepts the rules of the chat at this age */
   chat?: number;
   times?: number;
@@ -123,7 +125,10 @@ export function runDevCommand(game: Game, entity: Entity, message: ClientMessage
   if (command.gain) game.gain(entity, 'forager', command.gain);
   if (command.event) game.events.start(command.event);
   if (command.beast) addAnimal(game, entity, command);
-  if (command.taught) markLessonsFinished(entity);
+  if (command.taught) {
+    markLessonsFinished(entity);
+    if (entity.duty) entity.duty.left = [];
+  }
   if (command.chat !== undefined && entity.client) game.chat.acceptRules(entity.client, command.chat);
   if (typeof command.duty === 'string') force(game, entity, command.duty);
   else if (command.duty) nextDuty(game, entity);
@@ -134,6 +139,7 @@ export function runDevCommand(game: Game, entity: Entity, message: ClientMessage
   if (mate && command.beside) game.bonds.strengthen(entity, mate, 0, { seconds: Number(command.beside) });
   if (command.family) game.families.earn(entity, Number(command.family));
   for (const kind of GOAL_KINDS) if (command.goal === kind) countGoal(game, entity, kind, Number(command.times ?? 1));
+  if (command.deed) for (let i = 0; i < Number(command.times ?? 1); i++) game.count(entity, command.deed, 1);
   if (command.hornet) addOpponent(game.spawnBot(Kind.hornet), entity, command.hornet, command);
   if (command.clear)
     for (const other of [...game.entities]) if (other.bot && (other.isHornet || other.isRival)) game.remove(other);

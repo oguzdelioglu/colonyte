@@ -88,10 +88,12 @@ const SHAPES: Readonly<Record<string, Shape>> = {
   },
   // id: the card of one life, otherwise the list of all
   album: { token: optional(TOKEN), id: optional(whole(1, Number.MAX_SAFE_INTEGER)) },
+  // on: whether all of them share their tasks
   party: {
-    do: oneOf('list', 'invite', 'accept', 'decline', 'leave', 'remove'),
+    do: oneOf('list', 'invite', 'accept', 'decline', 'leave', 'remove', 'share'),
     id: optional(whole(0, MAX_ID)),
     n: optional(whole(0, 99)),
+    on: optional(whole(0, 1)),
   },
   joint: { do: oneOf('ask', 'yes', 'no'), id: optional(whole(0, MAX_ID)) },
   // id: a player to invite, or the family that is reported. name: for a new family, a change, or the answer to the

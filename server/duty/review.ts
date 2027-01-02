@@ -106,7 +106,8 @@ function isOnlyRaining({ sky }: Game): boolean {
 }
 
 function replaceIfImpossible(game: Game, entity: Entity, duty: Duty) {
-  if (isBusy(game, entity, duty) || possible(game, entity, duty.k)) {
+  const workers = game.teams.workersWith(entity);
+  if (workers.some((worker) => isBusy(game, worker, duty) || possible(game, worker, duty.k))) {
     entity.impossibleSeconds = 0;
     return;
   }

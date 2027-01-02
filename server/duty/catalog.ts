@@ -1,6 +1,6 @@
 // All duties with their goals and their danger.
 import { JOBS, type Job, Kind } from '../../shared/constants.ts';
-import { DUTY_RISK } from '../../shared/rules.ts';
+import { DUTY_RISK, TEAM } from '../../shared/rules.ts';
 import { GROUNDS } from '../../shared/wild.ts';
 import type { Risk } from './types.ts';
 
@@ -113,6 +113,42 @@ export const DEADLY_TASKS: readonly Task[] = [
   ['lizard', 3],
   ['dragonfly', 2],
 ];
+
+// ---- work that a party shares, see team.ts ----
+
+/** A flight of one's own, or something that nobody can do for somebody else. */
+const NEVER_SHARED: ReadonlySet<string> = new Set(['emerge', 'exit', 'ask', 'race', 'airing']);
+export const canBeShared = (name: string) => !NEVER_SHARED.has(name);
+
+/** There is no more of it when several do it: the rings of a flight, one animal, one dance, one drift of snow. */
+const ENOUGH_ONCE: ReadonlySet<string> = new Set([
+  'orient',
+  'patrol',
+  'taste',
+  'trip',
+  'snow',
+  'dance',
+  'follow',
+  'moth',
+  'crab',
+  'grub',
+  'prey',
+  'nestfood',
+]);
+/** Only one of them may be able to do it: whoever knows a good place, or carries the prey. */
+const FOR_ANYONE: ReadonlySet<string> = new Set(['dance', 'nestfood']);
+export const isForAnyone = (name: string) => FOR_ANYONE.has(name);
+
+/** How much more there is to do for so many. */
+export const effortFor = (size: number) => 1 + TEAM.more * (size - 1);
+/** What so many have to do together. `solo`: the goal for somebody who does it alone. */
+export function goalForTeam(name: string, solo: number, size: number): number {
+  // everyone has to see the place
+  if (name === 'visit') return size;
+  if (ENOUGH_ONCE.has(name)) return solo;
+  const goal = solo * effortFor(size);
+  return Number.isInteger(solo) ? Math.round(goal) : Math.round(goal * 100) / 100;
+}
 
 /** Prey that takes several strikes: every hit counts, and killing it finishes the duty. */
 export const TOUGH_PREY = new Set(['mantis', 'lizard', 'dragonfly']);

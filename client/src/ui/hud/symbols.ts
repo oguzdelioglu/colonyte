@@ -78,6 +78,7 @@ export const SIGNAL_LOOKS: SignalLook[] = [
 export const DANGER_SIGNAL = 2;
 
 export const DUTY_ICON: Record<string, IconName> = {
+  escort: 'friend',
   trash: 'trash',
   moth: 'moth',
   ant: 'ant',

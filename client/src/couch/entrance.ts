@@ -22,6 +22,7 @@ const recordOf = (halves: CouchRecord['halves'], pad: Gamepad | null): CouchReco
   keyboard: pad ? 0 : 1,
   pads: pad ? { [padKey(pad.index, pad.id)]: 1 } : {},
   isSwapped: false,
+  screen: '',
 });
 
 /** Another player joins. Whoever is here keeps the device in their hands, and a life goes on. */

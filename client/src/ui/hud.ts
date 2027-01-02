@@ -36,6 +36,7 @@ import { SprayWarning } from './hud/spray-warning.ts';
 import { StatusScreens } from './hud/status-screens.ts';
 import { DANGER_SIGNAL } from './hud/symbols.ts';
 import { TaskCard } from './hud/task-card.ts';
+import { TaskReport } from './hud/task-report.ts';
 import { Tips } from './hud/tips.ts';
 import { Toasts, type ToastTone } from './hud/toasts.ts';
 import { WorkPrompt } from './hud/work-prompt.ts';
@@ -115,6 +116,7 @@ export class Hud {
   private readonly evadeWarning: EvadeWarning;
   private readonly gauges: Gauges;
   private readonly taskCard: TaskCard;
+  private readonly taskReport: TaskReport;
   private readonly compass: Compass;
   private readonly map: WorldMap;
   private readonly eventStrip: EventStrip;
@@ -168,6 +170,7 @@ export class Hud {
     this.evadeWarning = new EvadeWarning(context);
     this.gauges = new Gauges(context);
     this.taskCard = new TaskCard(context, this.choice, () => this.onSkip());
+    this.taskReport = new TaskReport(context, this.taskCard);
     this.compass = new Compass(context);
     this.map = new WorldMap(context);
     this.eventStrip = new EventStrip(context);
@@ -365,6 +368,7 @@ export class Hud {
     this.context.isShown = on;
     this.toasts.isEnabled = on;
     this.root.classList.toggle('off', !on);
+    this.taskReport.update();
     if (on) return;
     this.choice.clear();
     this.statusScreens.hide();
@@ -516,6 +520,7 @@ export class Hud {
     this.zoneTitle.update(self, isInside, SLOW_UPDATE_SECONDS);
     this.gauges.update(self, isInside);
     this.taskCard.updateProgress();
+    this.taskReport.update();
     if (self.kind !== Kind.hornet) introduceEnemies(this.context, this.tips);
     this.sprayWarning.update(self);
     if (settings.compass) this.compass.update(self, isInside);

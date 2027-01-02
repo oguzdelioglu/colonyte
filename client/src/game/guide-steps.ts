@@ -7,6 +7,7 @@ import { EntFlag, Flag } from '../../../shared/protocol.ts';
 import { HIVE, POND } from '../../../shared/world.ts';
 import { type MessageKey, NO_LESSON } from '../i18n/index.ts';
 import type { Remote, Sample } from '../net/net.ts';
+import { escort, visitPlace } from './escort-steps.ts';
 import { latestSample, type SkipFlower, type Vec3 } from './guide-finder.ts';
 import { JOINT_PLANS } from './joint-steps.ts';
 import {
@@ -371,7 +372,8 @@ const PLANS: Record<string, (context: StepContext) => Step | null> = {
   exit: leaveHome,
   orient: atSite('steps.ring'),
   patrol: atSite('steps.ring'),
-  visit: (context) => (context.isInside ? leaveHome(context) : goToSite(context, 'steps.visit')),
+  visit: visitPlace,
+  escort,
   sip: (context) => visitFlower(context, 'nectar'),
   nectar: collectNectar,
   pollen: collectPollen,
