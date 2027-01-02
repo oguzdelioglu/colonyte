@@ -34,6 +34,8 @@ export function release(game: Game, client: Client) {
   game.families.farewell(entity);
   entity.client = null;
   sendHome(game, entity);
+  // the others go on without this one from now on, whatever happens until the next look at the party
+  game.teams.step();
 }
 
 /** A being that nobody steers any more: at home it sleeps, elsewhere it finds the way home by itself. */

@@ -6,8 +6,8 @@ import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { makeDuty, remember, send } from './assign.ts';
 import { DEADLY_TASKS, HORNET_TASKS, JOB_TASKS, type JobTask } from './catalog.ts';
-import { PLAIN } from './lessons.ts';
-import { type Duty, isInterruption } from './types.ts';
+import { PLAIN, takeAlong } from './lessons.ts';
+import { type Duty, ESCORT, isInterruption } from './types.ts';
 
 /** Seconds the choices stay open. */
 export const OFFER_S = 16;
@@ -46,9 +46,9 @@ export function offer(game: Game, entity: Entity) {
   }
 }
 
-function isReplaceable(duty: Duty): boolean {
-  return duty.step === PLAIN && !isInterruption(duty) && duty.k !== 'nestfood' && duty.k !== 'emerge';
-}
+/** What has to be done first: bringing the prey home, climbing out of the cell, and keeping somebody company. */
+const NOT_REPLACEABLE: ReadonlySet<string> = new Set(['nestfood', 'emerge', ESCORT]);
+const isReplaceable = (duty: Duty) => duty.step === PLAIN && !isInterruption(duty) && !NOT_REPLACEABLE.has(duty.k);
 
 /** Tries to find one duty for each other level of danger and fills up with any. */
 function drawChoices(game: Game, entity: Entity, current: Duty): Duty[] {
@@ -94,12 +94,15 @@ export function take(game: Game, entity: Entity, index: number) {
   const isTooLate = game.time > entity.offerEndsAt + LATE_CHOICE_SECONDS;
   if (!chosen || !current || isTooLate || !entity.isOnFeet || isInterruption(current)) return false;
   entity.offers = [];
+  // meanwhile somebody of the party needs company
+  if (current.k === ESCORT) return false;
   if (chosen === current) return true;
   if (!game.teams.suits(entity, chosen.k)) return false;
   if (game.teams.select(entity, chosen)) return true;
   remember(entity, chosen.k);
   if (chosen.zone !== undefined) entity.lastZone = chosen.zone;
-  entity.duty = chosen;
+  // the choice may be from a time when the work was still shared
+  entity.duty = takeAlong(entity, chosen);
   send(game, entity);
   return true;
 }

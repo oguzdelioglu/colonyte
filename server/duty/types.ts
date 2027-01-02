@@ -74,5 +74,8 @@ export const isShared = ({ solo }: Duty) => solo !== undefined;
 /** Beside somebody of the party whose work nobody can share. */
 export const ESCORT = 'escort';
 
+/** Nothing to do for a moment, between two tasks of a party. */
+export const isPause = ({ goal }: Duty) => goal <= 0;
+
 /** Number of whole steps done: rings passed, or stages of a trip. */
 export const stepsDone = (duty: Duty) => Math.floor(duty.n + ROUNDING_TOLERANCE);

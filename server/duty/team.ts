@@ -14,7 +14,7 @@ import { reward } from './completion.ts';
 import { possible } from './conditions.ts';
 import { lessonIndex, lessonsOf, makeLesson, markLessonsFinished, openLessons, PLAIN, takeAlong } from './lessons.ts';
 import { offer } from './offers.ts';
-import { type Duty, ESCORT, isComplete, isInterruption, isShared, progressTowards } from './types.ts';
+import { type Duty, ESCORT, isComplete, isInterruption, isPause, isShared, progressTowards } from './types.ts';
 
 interface Team {
   /** Who is here, by account, in the order of the party. */
@@ -62,6 +62,20 @@ const nameOfLesson = ({ entity, next }: Place) => (next === undefined ? '' : les
 const isOnTheirOwn = (place: Place) =>
   place.next === undefined ? isHatching(workOf(place.entity)) : !canBeShared(nameOfLesson(place));
 const isHatching = (work: Duty | null) => work?.k === 'emerge' && !isComplete(work);
+/** Whoever has just left or begun another life is still among the members until the next look at the party. */
+const isHere = ({ client, owner }: Entity) => !!client && !!owner;
+/** What the others can join: the shared work, or the lessons of a beginner. */
+const isOpenToOthers = (work: Duty | null) => !!work && (isShared(work) || work.step !== PLAIN);
+/**
+ * Somebody has nothing to do, because the work was finished while the connection was broken for a moment. Or somebody
+ * accompanies one who is gone, although there is another one to join.
+ */
+function isLeftBehind(here: readonly Entity[]): boolean {
+  const works = here.map(workOf);
+  if (works.some((work) => !work || isPause(work))) return true;
+  const isAlone = (work: Duty | null) => work?.k === ESCORT && !here.some(({ id }) => id === work.with);
+  return works.some(isOpenToOthers) && works.some(isAlone);
+}
 const isNear = (one: Entity, other: Entity) =>
   (one.inside > 0.5 && other.inside > 0.5) || one.distanceSquaredTo(other.body) < TEAM.near * TEAM.near;
 
@@ -106,7 +120,7 @@ export class Teams {
       this.teamOf.set(entity, team);
     }
     if (here.size + team.missing.size < 2) this.dissolve(key, team);
-    else if (isLess || isMore) this.assign(team);
+    else if (isLess || isMore || isLeftBehind([...here.values()])) this.assign(team);
   }
 
   /** Lets go of those who are not here any more. Returns whether the others have to do without them from now on. */
@@ -151,7 +165,7 @@ export class Teams {
   private release(entity: Entity) {
     this.teamOf.delete(entity);
     const work = workOf(entity);
-    if (!work || !(isShared(work) || work.k === ESCORT)) return;
+    if (!work || !(isShared(work) || work.k === ESCORT || isPause(work))) return;
     const own = takeAlong(entity, work);
     setWork(entity, own);
     if (entity.gone || !entity.client || !entity.alive) return;
@@ -163,7 +177,7 @@ export class Teams {
 
   /** Gives everyone something to do. What is going on stays, as long as it is still the right thing. */
   private assign(team: Team, previous?: string) {
-    const places = [...team.members.values()].map((entity) => this.placeOf(entity));
+    const places = [...team.members.values()].filter(isHere).map((entity) => this.placeOf(entity));
     for (const { entity, open } of places) if (!open.length) markLessonsFinished(entity);
     const alone = places.filter(isOnTheirOwn);
     const others = places.filter((place) => !alone.includes(place));

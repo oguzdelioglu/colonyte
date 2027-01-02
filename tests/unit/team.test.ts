@@ -463,6 +463,27 @@ test('somebody who would rather do something else than wait for the beginner get
   assert.deepEqual([ada.entity.duty!.k, bora.entity.duty!.k], [own, 'exit'], 'and keeps it');
 });
 
+test('a choice from before is void for a companion, and turns into work for one when nothing is shared any more', () => {
+  const game = createGame({ bees: 0 });
+  game.events.next = 1e9;
+  const ada = sitDown(game, 'Ada');
+  settle(ada);
+  ada.entity.duty = { k: 'nectar', goal: 24, n: 6, job: 'forager', step: PLAIN };
+  sitDown(game, 'Bora', { beside: codeOf(ada) });
+  advance(game, 1);
+  settle(ada);
+  const takeSharedWork = () => {
+    ada.entity.offers = [{ k: 'build', goal: 3, solo: 2, n: 0, job: 'builder', step: PLAIN }];
+    ada.entity.offerEndsAt = game.time + 10;
+    game.message(ada.client, { t: 'take', i: 0 });
+    return ada.entity.duty!;
+  };
+  assert.equal(takeSharedWork().k, ESCORT);
+  game.message(ada.client, { t: 'skip' });
+  const { k, goal, solo } = takeSharedWork();
+  assert.deepEqual([k, goal, solo], ['build', 2, undefined]);
+});
+
 test('two beginners take the first steps on their own and share the lessons after that', () => {
   const game = createGame({ bees: 0 });
   game.events.next = 1e9;
@@ -611,8 +632,8 @@ test('a task for two comes in between, and the shared work waits for both', () =
 
 // ---- anything can happen ----
 
-/** What has to be true at every moment. */
-function check(game: Game, players: readonly Player[]) {
+/** What has to be true at every moment. `isSettled`: nobody has come or gone since the last look at the party. */
+function check(players: readonly Player[], isSettled: boolean) {
   const here = players.filter(({ client }) => client.entity?.alive).map(({ entity }) => entity);
   const works = here.map((entity) => workOf(entity)!);
   for (const [index, duty] of works.entries()) {
@@ -624,13 +645,15 @@ function check(game: Game, players: readonly Player[]) {
       for (const other of others)
         assert.deepEqual([other.k, other.n, other.goal, other.zone], [duty.k, duty.n, duty.goal, duty.zone]);
     }
-    if (duty.k === ESCORT)
-      assert.ok(here.some(({ id }) => id === duty.with) || game.tick % 30, 'beside somebody who is here');
+    if (duty.k !== ESCORT || !isSettled) continue;
+    // whoever has nobody else to join waits for a while
+    const isWaiting = !works.some((work) => isShared(work) || work.step !== PLAIN);
+    assert.ok(here.some(({ id }) => id === duty.with) || isWaiting, 'beside somebody who is here');
   }
 }
 
 test('three players who come, go, die, work and change their minds never lose each other', () => {
-  for (const seed of [1, 2, 3, 4]) {
+  for (let seed = 1; seed <= 12; seed++) {
     const rng = new Rng(seed);
     const game = createGame({ bees: 0, seed });
     game.events.next = 1e9;
@@ -662,9 +685,10 @@ test('three players who come, go, die, work and change their minds never lose ea
         if (duty.k === 'visit') entity.duty!.seen = [...(entity.duty!.seen ?? []), round];
         work(game, player, rng.pick(names), rng.pick([1, 2, 5, 0.3]));
       }
-      check(game, players);
-      advance(game, rng.pick([0.1, 0.5, 4]));
-      check(game, players);
+      check(players, false);
+      const seconds = rng.pick([0.1, 0.5, 4]);
+      advance(game, seconds);
+      check(players, seconds > 1);
     }
   }
 });

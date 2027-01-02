@@ -2,7 +2,7 @@
 // They are not strict about the order: see progress.ts and assign.ts.
 import type { Job } from '../../shared/constants.ts';
 import type { Entity } from '../entity.ts';
-import { type Duty, ESCORT, isComplete, isInterruption, progressTowards } from './types.ts';
+import { type Duty, ESCORT, isComplete, isInterruption, isPause, progressTowards } from './types.ts';
 
 interface Lesson {
   k: string;
@@ -96,7 +96,7 @@ export function markLessonsFinished(entity: Entity) {
 
 /** What is left of shared work for somebody who goes on alone. Null: nothing. */
 export function takeAlong(entity: Entity, duty: Duty): Duty | null {
-  if (duty.k === ESCORT) {
+  if (duty.k === ESCORT || isPause(duty)) {
     const [next, ...later] = duty.left ?? [];
     return next === undefined ? null : makeLesson(entity, next, later);
   }

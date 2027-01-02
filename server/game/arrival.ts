@@ -91,6 +91,7 @@ export function join(game: Game, client: Client, message: ClientMessage) {
   game.teams.step();
   // the work of a party may be the one from before: only a change is announced to those who share it
   if (entity.duty) send(game, entity);
+  else nextDuty(game, entity);
   game.families.welcome(entity);
   game.chat.welcome(client, entity, isBack);
   if (entity.owner) tellMissedResults(game, client, entity.owner);
