@@ -74,6 +74,10 @@ export function openLessons(entity: Entity, duty: Duty | null): number[] {
   return index >= 0 && !isComplete(duty) ? [index, ...later] : later;
 }
 
+/** Whether somebody with this duty has left home once. From then on there is more to do than the next lesson. */
+export const hasFlownOut = (entity: Entity, duty: Duty | null) =>
+  !openLessons(entity, duty).some((index) => lessonsOf(entity)[index]!.k === 'exit');
+
 // ---- who has finished the lessons ----
 
 /** The bit in the profile that stands for the lessons of this kind. */

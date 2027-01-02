@@ -202,21 +202,6 @@
   border-radius: 20px;
 }
 
-/* How to send a message from the wheel */
-.wheel-hint {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  display: grid;
-  justify-items: center;
-  gap: 15px;
-  font-size: 19px;
-}
-.wheel:not(.stays) .wheel-hint .send {
-  display: none;
-}
-
 /* The button to press now moves like a key. */
 .prompt:not(.on, .spent) .ring .pg {
   animation: press-button 2.1s ease-in-out infinite;

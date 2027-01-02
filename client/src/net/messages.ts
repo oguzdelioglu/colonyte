@@ -16,7 +16,7 @@ import type {
 import type { FriendInfo, Inviters } from '../../../shared/friends.ts';
 import type { FamilyGoal, GoalKind, GoalsView } from '../../../shared/goals.ts';
 import type { SwarmStage } from '../../../shared/hollows.ts';
-import type { JointNews, JointPart, JointTask } from '../../../shared/joint.ts';
+import type { JointNews, JointPart, JointTask, Possibilities } from '../../../shared/joint.ts';
 import type { AlbumEntry, LineageView, Side, Tree } from '../../../shared/lineage.ts';
 import type { MatePlace, PartyCandidate, PartyMember, PartyNews, TeamNews } from '../../../shared/party.ts';
 import type { KeyHolder } from '../../../shared/people.ts';
@@ -525,6 +525,8 @@ export interface ServerMessages {
   /** Does the player want to do the task `k` with a member of the party? The answer is possible for `s` seconds. */
   joint: FromEntity & { k: JointTask; s: number };
   jointnews: { k: JointNews; by: string };
+  /** What the player could do with a member of the party. */
+  joints: Possibilities;
   /** Friends, open questions and blocked players, and who can invite the player. */
   friends: { who: Inviters; l: FriendInfo[] };
   /** Someone would like to be a friend; the question is shown for `s` seconds. */

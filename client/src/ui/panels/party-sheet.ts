@@ -7,7 +7,6 @@ import { PARTY_SIZE, type PartyCandidate, type PartyMember } from '../../../../s
 import { REPORT_HOURS } from '../../../../shared/reports.ts';
 import type { PlayerRef } from '../../game/friends.ts';
 import type { GameClient } from '../../game/game.ts';
-import { actionOf } from '../../game/keys.ts';
 import { colorOf, type Party } from '../../game/party.ts';
 import type { Session } from '../../game/session.ts';
 import { distance, t } from '../../i18n/index.ts';
@@ -22,7 +21,7 @@ import { familySheet, familyWayLabel, mayHaveFamily } from './family-sheet.ts';
 import { inviteSheet } from './invite-sheet.ts';
 import { createRow, iconButton, listOf, textButton } from './list-parts.ts';
 import { choiceRow } from './setting-rows.ts';
-import { actionButton, backButton, closeSheet, heading, sheet } from './sheet.ts';
+import { actionButton, backButton, closeWithKey, heading, sheet } from './sheet.ts';
 import { wideTile } from './tiles.ts';
 
 const LIST_INTERVAL_MS = 3000;
@@ -46,7 +45,15 @@ function createSection(element: HTMLElement, build: () => (Node | string)[]) {
   };
 }
 
-export function partySheet(session: Session, game: GameClient, onClose: () => void) {
+export interface PartySheetOptions {
+  /** Back to where the window was opened. */
+  onClose: () => void;
+  /** To everything that the player can do with a member. onClose: back to this window. */
+  openTogether: (onClose: () => void, mate?: number) => void;
+}
+
+export function partySheet(session: Session, game: GameClient, options: PartySheetOptions) {
+  const { onClose, openTogether } = options;
   const { party, friends } = game;
   const askedAt = new Map<number, number>();
   let lastAsked = 0;
@@ -90,7 +97,8 @@ export function partySheet(session: Session, game: GameClient, onClose: () => vo
   /** The way to the window of the bond. It shows how strong the bond is. */
   const createBond = ({ n, name, bond }: PartyMember) => {
     const title = t('bond.open', { name });
-    const onclick = () => bondSheet(session, game, { n, onBack: reopen, onLeave: onClose });
+    const openWay = (mate: number) => openTogether(reopen, mate);
+    const onclick = () => bondSheet(session, game, { n, onBack: reopen, openTogether: openWay });
     const attributes = { type: 'button', 'data-key': `o${n}`, title, 'aria-label': title, style: `--k:${colorOf(n)}` };
     const pips = createPips(bondStep(bond?.points ?? 0));
     return createElement('button', 'px bond', { ...attributes, onclick }, icon('bond'), pips);
@@ -228,7 +236,8 @@ export function partySheet(session: Session, game: GameClient, onClose: () => vo
     updateNews(party.news);
   };
 
-  const reopen = () => partySheet(session, game, onClose);
+  const reopen = () => partySheet(session, game, options);
+  const createTogetherWay = () => wideTile('duo', 'together.title', 'together.note', () => openTogether(reopen));
   const createFamilyWay = () =>
     mayHaveFamily(game)
       ? wideTile('seal', familyWayLabel(game), 'family.note', () => familySheet(session, game, { onClose: reopen }))
@@ -244,21 +253,14 @@ export function partySheet(session: Session, game: GameClient, onClose: () => vo
   /** Strangers and children do not find each other here. */
   const createLists = () =>
     isChild()
-      ? [members, createFamilyWay()]
-      : [members, createFamilyWay(), known, others, blocked, createInviters(), createLink()];
+      ? [members, createTogetherWay(), createFamilyWay()]
+      : [members, createTogetherWay(), createFamilyWay(), known, others, blocked, createInviters(), createLink()];
   const opened = sheet(
     () => [heading('party.open'), asking, news, createElement('div', 'pt-lists', {}, ...createLists()), backButton()],
     onClose,
     { className: 'party-window' },
   );
-  // the button that had the focus may be gone, so the whole page listens
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.repeat || actionOf(event.code) !== 'party') return;
-    // the game would open the window again
-    event.stopPropagation();
-    closeSheet();
-  };
-  document.addEventListener('keydown', onKeyDown, true);
+  closeWithKey(opened, 'party');
   party.askForCandidates();
   refresh();
   const refreshing = setInterval(refresh, REFRESH_MS);
@@ -266,7 +268,6 @@ export function partySheet(session: Session, game: GameClient, onClose: () => vo
   opened.dialog.addEventListener('close', () => {
     clearInterval(refreshing);
     clearInterval(searching);
-    document.removeEventListener('keydown', onKeyDown, true);
   });
 }
 

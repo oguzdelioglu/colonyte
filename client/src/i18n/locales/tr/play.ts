@@ -135,6 +135,8 @@ export const tips: Messages['tips'] = {
   move: '{wasd} ile yürü, {look} ile bak',
   air: '{up} yükseltir, {down} alçaltır, {sprint} hızlandırır',
   wheel: 'Oyuncularla konuşmak için {wheel}: feromon çarkı',
+  together: '{together} ikinizin birlikte yapabileceği her şeyi gösterir',
+  togetherTouch: 'Önce {wheel}, sonra çarkın ortası: ikinizin birlikte yapabileceği her şey orada',
   timing: '{use} basılı tut, halka parlak bölüme girince bırak. İş hemen biter ve daha çok ustalık kazanırsın',
   cold: 'Üşüdün. Bir kez {up} yeter: önce ısınır, sonra kalkarsın',
   coldFriend:

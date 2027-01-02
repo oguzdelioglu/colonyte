@@ -24,6 +24,7 @@ import { results } from './results.ts';
 import { settings } from './settings.ts';
 import { actions, markers, status } from './status.ts';
 import { steps, tasks, work } from './tasks.ts';
+import { together } from './together.ts';
 import { tour } from './tour.ts';
 import { combs, compass, flowers, places, seasons } from './world.ts';
 
@@ -41,6 +42,7 @@ export const tr: Messages = {
   results,
   party,
   bond,
+  together,
   family,
   familyNames,
   goals,

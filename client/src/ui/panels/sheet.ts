@@ -1,5 +1,6 @@
 // The window that all panels use. The <dialog> element manages the focus and the Esc key.
 import { onDevice } from '../../game/device.ts';
+import { type Action, actionOf } from '../../game/keys.ts';
 import { hasKeyboard } from '../../game/seat.ts';
 import { type MessageKey, onLanguageChange, t } from '../../i18n/index.ts';
 import { createElement, type IconName, icon, setText, usesKeys } from '../dom.ts';
@@ -87,6 +88,19 @@ export function closeSheet(silent = false) {
 /** Back to the game: closes this window, and those that come back when it closes. */
 export function leaveSheets() {
   while (current) closeSheet();
+}
+
+/** The key that opens a window closes it as well. The button with the focus may be gone, so the whole page listens. */
+export function closeWithKey({ dialog }: OpenSheet, action: Action) {
+  const onKeyDown = (event: KeyboardEvent) => {
+    // the browser tells of a closed window a little later, and the key may come before that
+    if (!dialog.open || event.repeat || actionOf(event.code) !== action) return;
+    // the game would open the window again
+    event.stopPropagation();
+    closeSheet();
+  };
+  document.addEventListener('keydown', onKeyDown, true);
+  dialog.addEventListener('close', () => document.removeEventListener('keydown', onKeyDown, true));
 }
 
 onLanguageChange(() => {

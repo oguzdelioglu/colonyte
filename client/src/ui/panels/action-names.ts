@@ -23,6 +23,7 @@ export const ACTION_NAMES: Record<Action, MessageKey> = {
   map: 'controls.map',
   colony: 'controls.colony',
   party: 'controls.party',
+  together: 'controls.together',
   chat: 'controls.chat',
   surge: 'controls.surge',
   give: 'controls.giveUp',

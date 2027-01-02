@@ -1,6 +1,6 @@
-// Two players who play together, one at a computer and one on a phone: the window of their bond, the question for a task
-// for two with yes and no, a relay race from the first ring to the last one, what a stronger bond brings, and what the
-// pages of both say in each of the six tasks. Silent, opens no window.
+// Two players who play together, one at a computer and one on a phone: the window of their bond, the question for an
+// activity with yes and no, a relay race from the first ring to the last one, what a stronger bond brings, and what the
+// pages of both say in each of the activities. Two at one screen are in together.ts. Silent, opens no window.
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import { BOND_POINTS, BOND_STEPS, twinStyle } from '../../shared/bond.ts';
@@ -88,7 +88,7 @@ await story('the list on a computer has room for the names, and shows a bond tha
   assert.equal(await evaluate(ada, PIPS), 0);
 });
 
-await story('the button in the window of the bond asks the other one, who agrees on the phone', async () => {
+await story('the window of the bond leads to the activities, and the other one agrees on the phone', async () => {
   await Promise.all([flyTo(ada, HERE), flyTo(bora, BESIDE)]);
   await ada.keyboard.press('KeyY');
   await ada.getByRole('button', { name: named(en.bond.open, 'Bora') }).click();
@@ -96,9 +96,10 @@ await story('the button in the window of the bond asks the other one, who agrees
   assert.equal(await ada.locator('.bond-gifts li').count(), BOND_STEPS.length);
   assert.equal(await ada.locator('.bond-gifts li.on').count(), 0);
   await ada.getByRole('button', { name: en.bond.ask }).click();
+  await ada.getByText(en.together.asksFirst.replace('{name}', 'Bora')).waitFor();
+  await ada.locator('.together-window [data-key=relay]').click();
   await waitUntil(ada, `!document.querySelector('dialog')&&game.input.enabled`);
   await waitUntil(ada, showsToast(named(en.bond.newsAsked, 'Bora')));
-  // two who have never done anything together begin with the relay race
   const question = bora.locator('.party.ask.duo');
   await question.getByText(en.tasks.duties.relay.title).waitFor();
   await question.getByText(named(en.bond.with, 'Ada')).waitFor();
@@ -124,11 +125,12 @@ await story('they fly the relay race in turn, and both have finished the task', 
   await bothSee(`game.party.mates[0].bond.tasks===1&&game.party.mates[0].bond.points>=${BOND_POINTS.task}`);
 });
 
-await story('the phone asks as well, and the other one says no with a key', async () => {
+await story('the phone asks for a surprise, and the other one says no with a key', async () => {
   await Promise.all([flyTo(ada, HERE), flyTo(bora, BESIDE)]);
   await bora.tap('.party .pm');
   await bora.getByRole('button', { name: named(en.bond.open, 'Ada') }).tap();
   await bora.getByRole('button', { name: en.bond.ask }).tap();
+  await bora.getByRole('button', { name: en.together.surprise }).tap();
   await ada.locator('.party.ask.duo').getByText(named(en.bond.with, 'Bora')).waitFor();
   await ada.keyboard.press('KeyX');
   await waitUntil(bora, showsToast(named(en.bond.newsDeclined, 'Ada')));
@@ -163,7 +165,7 @@ await story('twins look alike as long as they are beside each other', async () =
   await bothSee(`${own}===0`);
 });
 
-await story('in each of the six tasks both pages say what to do, until one of the two ends it', async () => {
+await story('in each of the activities both pages say what to do, until one of the two ends it', async () => {
   // somebody has to know flowers for the dance
   await sendDev(ada, { set: { site: { ...HERE, sp: 0, q: 6 } } });
   for (const task of JOINT_TASKS) {

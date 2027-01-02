@@ -20,7 +20,6 @@ import { controlsSheet } from './controls-sheet.ts';
 import { deviceSheet } from './device-sheets.ts';
 import { familySheet, mayHaveFamily } from './family-sheet.ts';
 import { openGuideHere } from './guide-sheet.ts';
-import { partySheet } from './party-sheet.ts';
 import { selectSettingsTab, settingsSheet } from './settings-sheet.ts';
 import { closeSheet, sheet } from './sheet.ts';
 import { createHexagon, tile, tileContent, wideTile } from './tiles.ts';
@@ -60,6 +59,8 @@ export interface PauseActions {
   openLeague: () => void;
   /** onClose opens the pause again. */
   openLineage: (onClose: () => void) => void;
+  openParty: (onClose: () => void) => void;
+  openTogether: (onClose: () => void) => void;
   quit: () => void;
   /** The pause began because the gamepad in use was switched off. */
   isPadLost: boolean;
@@ -181,7 +182,7 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
       'nav',
       'pz-tiles',
       { 'aria-label': t('pause.title') },
-      tile('friend', 'party.open', () => partySheet(session, game, reopen)),
+      tile('friend', 'party.open', () => actions.openParty(reopen)),
       mayHaveFamily(game) ? tile('seal', 'family.title', () => familySheet(session, game, { onClose: reopen })) : null,
       // a touch screen has a button for each of these two
       mayChat() ? tile('chat', 'chat.title', closeAnd(actions.openChat), { className: 'off-touch' }) : null,
@@ -229,6 +230,7 @@ export function pauseSheet(session: Session, game: GameClient, actions: PauseAct
         vitals.root,
         lostNote,
         createResume(),
+        wideTile('duo', 'together.title', 'together.note', () => actions.openTogether(reopen), 'pz-duo'),
         createLineage(),
       ),
       createTiles(),

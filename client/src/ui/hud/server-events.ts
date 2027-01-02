@@ -505,7 +505,7 @@ const JOINT_NEWS: Partial<Record<JointNews, MessageKey>> = {
   busy: 'bond.newsBusy',
   declined: 'bond.newsDeclined',
   silent: 'bond.newsSilent',
-  apart: 'bond.newsApart',
+  wait: 'bond.newsWait',
   left: 'bond.newsLeft',
   gone: 'bond.newsGone',
   over: 'bond.newsOver',

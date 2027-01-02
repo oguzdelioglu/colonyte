@@ -31,7 +31,7 @@ export interface SeatPlayer {
 
 /** What somebody is doing, for the strip between the halves, see couch/band.ts. In the language of their own half. */
 export interface SeatTask {
-  /** The same for both when they have the same task. */
+  /** The same for both when they share a task, and when they learn the same side by side. */
   key: string;
   /** Shared with the party, or a task for two. */
   isCommon: boolean;

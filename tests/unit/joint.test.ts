@@ -18,6 +18,7 @@ import {
   JOINT_TASKS,
   type JointTask,
   MOUTH,
+  type Possibilities,
 } from '../../shared/joint.ts';
 import { RINGS, ringAt } from '../../shared/rings.ts';
 import { REWARDS } from '../../shared/rules.ts';
@@ -80,8 +81,18 @@ function playSideBySide({ game, both }: Couple, seconds: number, { distance = 20
 
 const answer = ({ game }: Couple, player: Player, choice: 'yes' | 'no') =>
   game.message(player.client, { t: 'joint', do: choice });
-const askFor = ({ game }: Couple, asker: Player, mate: Player) =>
-  game.message(asker.client, { t: 'joint', do: 'ask', id: mate.entity.id });
+/** `k`: the task that has been chosen. Without it the game chooses. */
+const askFor = ({ game }: Couple, asker: Player, mate: Player, k?: JointTask) =>
+  game.message(asker.client, { t: 'joint', do: 'ask', id: mate.entity.id, k });
+/** What the page of a player shows: everything the two could do together, and what stands in the way. */
+function listFor({ game }: Couple, player: Player): Possibilities {
+  game.message(player.client, { t: 'joint', do: 'list' });
+  return player.lastMessage('joints');
+}
+/** Both sit at the same screen. */
+function shareScreen({ both }: Couple) {
+  for (const { client } of both) client.origin = { ...client.origin, screen: 'screen-of-two' };
+}
 
 /** Gives the couple a task; the one it was given to first has the first part, if the task leaves the choice. */
 function begin(couple: Couple, k: JointTask) {
@@ -186,32 +197,160 @@ test('nobody is asked who is apart, has open lessons or is not at the keys', () 
   assert.equal(absent.ada.lastMessage('joint'), undefined);
 });
 
-test('a player can ask as well, if the other one is near and has time', () => {
+test('a player can ask as well, from anywhere, if the other one has time', () => {
   const couple = startCouple();
   const { game, ada, bora } = couple;
-  playSideBySide(couple, 2, { distance: 400 });
-  askFor(couple, ada, bora);
-  playSideBySide(couple, 1, { distance: 400 });
-  assert.equal(ada.lastMessage('jointnews').k, 'apart');
   playSideBySide(couple, 2);
   bora.entity.duty = { ...bora.entity.duty!, who: 77, ttl: 30 };
   askFor(couple, ada, bora);
   bora.entity.duty = { k: 'visit', goal: 1, n: 0, job: 'forager', step: 99, zone: 4 };
   playSideBySide(couple, 1);
   assert.equal(ada.lastMessage('jointnews').k, 'busy');
+  // far apart is near enough: the way to each other belongs to the task
+  playSideBySide(couple, 1, { distance: 400 });
   askFor(couple, ada, bora);
-  playSideBySide(couple, 1);
+  playSideBySide(couple, 1, { distance: 400 });
   assert.equal(ada.lastMessage('jointnews').k, 'asked');
   assert.equal(ada.lastMessage('joint'), undefined, 'whoever asks does not have to answer');
   assert.equal(bora.lastMessage('joint').by, 'Ada');
-  askFor(couple, ada, bora);
+  askFor(couple, ada, bora, 'mouth');
   playSideBySide(couple, 1);
   assert.equal(bora.messages('joint').length, 1, 'one question at a time');
+  assert.equal(ada.lastMessage('jointnews').k, 'wait');
   answer(couple, bora, 'yes');
   assert.equal(ada.entity.duty!.k, 'relay');
   const stranger = new Player(game).join({ name: 'Cem' });
   game.message(stranger.client, { t: 'joint', do: 'ask', id: bora.entity.id });
   assert.equal(stranger.lastMessage('jointnews'), undefined, 'only within the party');
+});
+
+// ---- the list ----
+
+test('the list names every task, and what is missing for those that have to wait', () => {
+  const couple = startCouple({ wild: false });
+  const { game, ada, bora } = couple;
+  const missing = () => Object.fromEntries(listFor(couple, ada).l);
+  const mantis = game.wild.spawn(Kind.mantis, 1, true)!;
+  ada.entity.site = { x: 300, z: -500, sp: 1, q: 9 };
+  assert.deepEqual(listFor(couple, ada).l, [
+    ['relay', ''],
+    ['mouth', ''],
+    ['find', ''],
+    ['decoy', ''],
+    ['cluster', 'warm'],
+    ['harvest', ''],
+  ]);
+  assert.equal(listFor(couple, ada).id, bora.entity.id);
+  assert.equal(listFor(couple, ada).w, undefined, 'nothing is in the way');
+
+  const { rain, night, temp } = game.sky;
+  const wait = 'rain';
+  game.sky.rain = 0.9;
+  assert.deepEqual(missing(), { relay: wait, mouth: wait, find: wait, decoy: wait, cluster: '', harvest: wait });
+  Object.assign(game.sky, { rain, night: 0.7 });
+  assert.equal(missing().mouth, 'dark');
+  assert.equal(missing().relay, '', 'a race needs no flowers, so the evening is good enough');
+  Object.assign(game.sky, { night, temp: 9 });
+  assert.equal(missing().harvest, 'cold');
+  game.sky.temp = temp;
+  const open = [...game.world.open];
+  game.world.open.fill(false);
+  assert.equal(missing().harvest, 'flowers');
+  game.world.open.splice(0, open.length, ...open);
+  ada.entity.site = null;
+  assert.equal(missing().find, 'place', 'nobody knows flowers worth a dance');
+  game.wild.remove(mantis);
+  assert.equal(missing().decoy, 'animal');
+});
+
+test('the list says why nothing can begin, and whether that is because of the other one', () => {
+  const couple = startCouple();
+  const { game, ada, bora } = couple;
+  const reason = () => {
+    const { w, o } = listFor(couple, ada);
+    return [w, o];
+  };
+  assert.deepEqual(reason(), [undefined, undefined]);
+  const plain = { k: 'visit', goal: 1, n: 0, job: 'forager', step: 99, zone: 4 } as const;
+  bora.entity.duty = { ...plain, ttl: 40 };
+  assert.deepEqual(reason(), ['busy', 1], 'the other one has an urgent call');
+  ada.entity.duty = { ...plain, ttl: 40 };
+  assert.deepEqual(reason(), ['busy', undefined], 'the own reason comes first');
+  ada.entity.duty = { ...plain };
+  bora.entity.duty = { k: 'exit', goal: 1, n: 0, job: '', step: 1, left: [2, 3] };
+  assert.deepEqual(reason(), ['new', 1], 'somebody who has not left the hive yet');
+  bora.entity.duty = { ...plain };
+  begin(couple, 'relay');
+  assert.deepEqual(reason(), ['going', undefined]);
+  game.joints.leave(ada.entity);
+
+  const alone = new Player(game).join({ name: 'Cem' });
+  assert.deepEqual(listFor(couple, alone), { t: 'joints', id: 0, l: [] });
+});
+
+test('at one screen a chosen task begins at once, otherwise the other one is asked for it', () => {
+  const apart = startCouple();
+  playSideBySide(apart, 1, { distance: 400 });
+  askFor(apart, apart.ada, apart.bora, 'mouth');
+  advance(apart.game, 0.2, apart.both);
+  assert.equal(apart.bora.lastMessage('joint').k, 'mouth');
+  assert.equal(apart.ada.entity.duty!.k, 'visit');
+  // the other one chooses the same: that is a yes
+  askFor(apart, apart.bora, apart.ada, 'mouth');
+  assert.deepEqual([apart.ada.entity.duty!.k, apart.bora.entity.duty!.k], ['mouth', 'mouth']);
+
+  const counter = startCouple();
+  playSideBySide(counter, 1);
+  askFor(counter, counter.ada, counter.bora, 'mouth');
+  // somebody who would rather do something else asks back
+  askFor(counter, counter.bora, counter.ada, 'harvest');
+  advance(counter.game, 0.2, counter.both);
+  assert.deepEqual([counter.ada.lastMessage('joint').k, counter.ada.lastMessage('joint').by], ['harvest', 'Bora']);
+  answer(counter, counter.ada, 'yes');
+  assert.equal(counter.bora.entity.duty!.k, 'harvest');
+
+  const couch = startCouple();
+  shareScreen(couch);
+  assert.equal(listFor(couch, couch.ada).s, 1);
+  askFor(couch, couch.bora, couch.ada, 'harvest');
+  advance(couch.game, 0.2, couch.both);
+  assert.deepEqual([couch.ada.entity.duty!.k, couch.bora.entity.duty!.k], ['harvest', 'harvest']);
+  assert.equal(couch.ada.lastMessage('joint'), undefined, 'two who sit side by side ask each other');
+  couch.game.joints.leave(couch.ada.entity);
+
+  askFor(couch, couch.ada, couch.bora, 'cluster');
+  advance(couch.game, 0.2, couch.both);
+  assert.equal(couch.ada.lastMessage('jointnews').k, 'impossible', 'it is a warm day');
+  assert.equal(couch.ada.entity.duty!.k, 'visit');
+});
+
+test('whoever leaves the choice to the game gets something else every time', () => {
+  const couple = startCouple();
+  const { game, ada, bora } = couple;
+  shareScreen(couple);
+  const chosen: string[] = [];
+  for (let round = 0; round < 6; round++) {
+    askFor(couple, ada, bora);
+    chosen.push(ada.entity.duty!.k);
+    game.joints.leave(ada.entity);
+  }
+  assert.equal(chosen[0], 'relay', 'the first one is the relay race');
+  for (let index = 1; index < chosen.length; index++) assert.notEqual(chosen[index], chosen[index - 1]);
+});
+
+test('two beginners can do something together after their first flight, and the lessons go on afterwards', () => {
+  const couple = startCouple();
+  const { game, both, ada, bora } = couple;
+  shareScreen(couple);
+  for (const { entity } of both) entity.owner!.profile.meta.taught = 0;
+  ada.entity.duty = { k: 'orient', goal: 4, n: 1, job: 'forager', step: 2, left: [3, 4, 5, 6, 7] };
+  bora.entity.duty = { k: 'sip', goal: 2, n: 0, job: 'forager', step: 3, left: [4, 5, 6, 7] };
+  assert.equal(listFor(couple, ada).w, undefined);
+  askFor(couple, ada, bora, 'relay');
+  assert.deepEqual([ada.entity.duty!.k, bora.entity.duty!.k], ['relay', 'relay']);
+  game.joints.leave(bora.entity);
+  assert.deepEqual([ada.entity.duty!.k, ada.entity.duty!.n, ada.entity.duty!.step], ['orient', 1, 2]);
+  assert.deepEqual([bora.entity.duty!.k, bora.entity.duty!.step], ['sip', 3]);
 });
 
 // ---- the six tasks ----
@@ -354,7 +493,7 @@ test('found by a dance: only when one of the two knows flowers', () => {
   const couple = startCouple();
   const { game, ada, bora } = couple;
   const offered = new Set<string>();
-  for (let i = 0; i < 60; i++) offered.add((game.joints as any).choose(ada.entity, bora.entity));
+  for (let i = 0; i < 60; i++) offered.add((game.joints as any).choose([ada.entity, bora.entity]));
   assert.ok(!offered.has('find'), [...offered].join(' '));
 });
 
@@ -463,7 +602,7 @@ test('hornets have tasks for two of their own, and every one of them pays points
   const couple = startCouple({ hornets: false }, Kind.hornet);
   const { game, ada, bora } = couple;
   const offered = new Set<string>();
-  for (let i = 0; i < 60; i++) offered.add((game.joints as any).choose(ada.entity, bora.entity));
+  for (let i = 0; i < 60; i++) offered.add((game.joints as any).choose([ada.entity, bora.entity]));
   for (const k of offered) assert.ok(HORNET_JOINT_TASKS.includes(k as JointTask), k);
   for (const k of HORNET_JOINT_TASKS) {
     if (k === 'decoy') game.wild.spawn(Kind.dragonfly, 6, true);

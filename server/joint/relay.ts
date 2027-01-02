@@ -2,7 +2,7 @@
 import type { Job } from '../../shared/constants.ts';
 import { RELAY } from '../../shared/joint.ts';
 import { RACE_COURSES, RINGS, ringAt } from '../../shared/rings.ts';
-import { flyable } from '../duty/conditions.ts';
+import { flightObstacle } from '../duty/conditions.ts';
 import type { Game } from '../game.ts';
 import { type Assignment, Joint, type Pair, type Seat } from './types.ts';
 
@@ -16,8 +16,8 @@ export class Relay extends Joint {
     this.course = game.rng.int(RACE_COURSES);
   }
 
-  static isPossible(game: Game) {
-    return flyable(game);
+  static obstacle(game: Game) {
+    return flightObstacle(game);
   }
 
   partOf(seat: Seat): Assignment {

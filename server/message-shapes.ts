@@ -1,6 +1,7 @@
 // The shape of every text message that a page can send. Whatever does not fit has not been sent by our page.
 import { CHANNELS } from '../shared/chat.ts';
 import { EMBLEMS, SEAL_COLORS } from '../shared/family.ts';
+import { JOINT_TASKS } from '../shared/joint.ts';
 import { BRANCHES, LOOK_PLACES, SIDES } from '../shared/lineage.ts';
 import { MAX_PEOPLE } from '../shared/people.ts';
 
@@ -95,7 +96,12 @@ const SHAPES: Readonly<Record<string, Shape>> = {
     n: optional(whole(0, 99)),
     on: optional(whole(0, 1)),
   },
-  joint: { do: oneOf('ask', 'yes', 'no'), id: optional(whole(0, MAX_ID)) },
+  // id: the other one. list, start: what the two could do, and what the player has chosen from that
+  joint: {
+    do: oneOf('list', 'start', 'ask', 'yes', 'no'),
+    id: optional(whole(0, MAX_ID)),
+    k: optional(oneOf(...JOINT_TASKS)),
+  },
   // id: a player to invite, or the family that is reported. name: for a new family, a change, or the answer to the
   // question. token: for a report from the start page
   family: {

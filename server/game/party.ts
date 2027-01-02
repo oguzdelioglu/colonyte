@@ -330,6 +330,12 @@ export class Parties {
     return !!party && !!other.owner && this.partyOf.get(other.owner.id) === party;
   }
 
+  /** Whether two players of one party sit at the same screen. */
+  areAtOneScreen(one: Entity, other: Entity): boolean {
+    const screen = one.client?.origin.screen;
+    return !!screen && other.client?.origin.screen === screen && this.areMates(one, other);
+  }
+
   /** The others in the party of a player who are here. */
   matesHere(entity: Entity): Entity[] {
     const party = entity.owner && this.partyOf.get(entity.owner.id);

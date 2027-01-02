@@ -3,6 +3,7 @@
 import { clamp } from '../../engine/math.ts';
 import { colorOf } from '../../game/party.ts';
 import { couch, isHalf, type SeatTask, seat } from '../../game/seat.ts';
+import { NO_LESSON } from '../../i18n/index.ts';
 import type { HudContext } from './context.ts';
 import type { TaskCard } from './task-card.ts';
 
@@ -40,9 +41,12 @@ export class TaskReport {
     if (isDone && this.last) return { ...this.last, isCovered, isDone, progress: 1, count: '' };
     const shareOf = (n: number) => duty.team?.find(([member]) => member === n)?.[1] ?? 0;
     const others = party.members.filter((member) => member !== own);
+    const isCommon = (!!duty.team && duty.with === undefined) || duty.mate !== undefined;
+    /** Ordinary work that is not shared belongs to one of them, also when the other one has the same by chance. */
+    const owner = isCommon || duty.step !== NO_LESSON ? '' : own.n;
     this.last = {
-      key: [duty.k, duty.step, duty.zone ?? ''].join('|'),
-      isCommon: (!!duty.team && duty.with === undefined) || duty.mate !== undefined,
+      key: [duty.k, duty.step, duty.zone ?? '', owner].join('|'),
+      isCommon,
       title,
       count,
       progress: clamp(duty.n / Math.max(1e-6, duty.goal)),

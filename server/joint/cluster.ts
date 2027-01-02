@@ -10,8 +10,8 @@ export class Cluster extends Joint {
   readonly k = 'cluster';
   readonly goal = CLUSTER.seconds;
 
-  static isPossible(game: Game) {
-    return !outdoors(game);
+  static obstacle(game: Game) {
+    return outdoors(game) ? 'warm' : null;
   }
 
   private get areSideBySide() {

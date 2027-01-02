@@ -24,6 +24,7 @@ export type Action =
   | 'map'
   | 'colony'
   | 'party'
+  | 'together'
   | 'chat'
   | 'give'
   | 'surge'
@@ -50,6 +51,7 @@ export const DEFAULTS: Record<Action, readonly string[]> = {
   map: ['KeyM'],
   colony: ['Tab'],
   party: ['KeyY'],
+  together: ['KeyJ'],
   chat: ['Enter', 'NumpadEnter'],
   give: ['KeyX'],
   surge: ['KeyB'],

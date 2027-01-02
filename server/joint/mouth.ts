@@ -1,7 +1,7 @@
 // From mouth to mouth: both fetch nectar. Whoever first has half a crop gives it to the other one on the comb, who stores it.
 import type { Job } from '../../shared/constants.ts';
 import { MOUTH } from '../../shared/joint.ts';
-import { outdoors } from '../duty/conditions.ts';
+import { gatheringObstacle } from '../duty/conditions.ts';
 import type { Game } from '../game.ts';
 import { type Assignment, Joint, otherSeat, type Seat } from './types.ts';
 
@@ -15,8 +15,8 @@ export class Mouth extends Joint {
   readonly goal = Done.storing;
   private giver: Seat | null = null;
 
-  static isPossible(game: Game) {
-    return outdoors(game);
+  static obstacle(game: Game) {
+    return gatheringObstacle(game);
   }
 
   override review(): boolean {

@@ -18,7 +18,16 @@ import { createElement, setText, setVisible } from '../ui/dom.ts';
 import type { Hud } from '../ui/hud.ts';
 import { type Menu, refusalText } from '../ui/menu.ts';
 import type { LineageWindow } from '../ui/panels/lineage-sheet.ts';
-import { chatRulesSheet, closeSheet, partySheet, pauseSheet, restSheet, sheetOpen, updateSheet } from '../ui/panels.ts';
+import {
+  chatRulesSheet,
+  closeSheet,
+  partySheet,
+  pauseSheet,
+  restSheet,
+  sheetOpen,
+  togetherSheet,
+  updateSheet,
+} from '../ui/panels.ts';
 import { mayChat } from '../ui/people.ts';
 import { dashOf } from '../ui/player-state.ts';
 import { load, save, settings } from '../ui/store.ts';
@@ -229,9 +238,31 @@ export class App {
   /** Says yes to the question of another player, or opens the window of the party. */
   openParty() {
     if (!this.isSteering()) return;
+    const { question } = this.parts.game;
+    if (question) {
+      question.accept();
+      return;
+    }
+    const resume = this.makeRoomForWindow();
+    this.showParty(resume, resume);
+  }
+
+  /** Opens the window with everything that two players can do with each other. */
+  openTogether() {
+    if (!this.isSteering()) return;
+    const resume = this.makeRoomForWindow();
+    this.showTogether(resume, resume);
+  }
+
+  /** The windows of the party and of its activities lead to each other. onLeave goes back to the game. */
+  private showParty(onClose: () => void, onLeave: () => void) {
     const { session, game } = this.parts;
-    if (game.question) game.question.accept();
-    else partySheet(session, game, this.makeRoomForWindow());
+    partySheet(session, game, { onClose, openTogether: (back, mate) => this.showTogether(back, onLeave, mate) });
+  }
+
+  private showTogether(onClose: () => void, onLeave: () => void, mate?: number) {
+    const { session, game } = this.parts;
+    togetherSheet(session, game, { onClose, onLeave, mate, openParty: (back) => this.showParty(back, onLeave) });
   }
 
   takeSurge() {
@@ -272,7 +303,10 @@ export class App {
     const openLineage = (onClose: () => void) =>
       lineage.open({ behind: 'game', side: lineageSideOf(session.kind), onClose });
     const openChat = () => this.openChat();
-    pauseSheet(session, game, { resume, tour, quit, openChat, openLeague, openLineage, isPadLost });
+    const openParty = (onClose: () => void) => this.showParty(onClose, resume);
+    const openTogether = (onClose: () => void) => this.showTogether(onClose, resume);
+    const ways = { openChat, openLeague, openLineage, openParty, openTogether };
+    pauseSheet(session, game, { resume, tour, quit, ...ways, isPadLost });
   }
 
   // ---- tour of the screen ----
@@ -322,7 +356,7 @@ export class App {
   // ---- connections ----
 
   private connectSounds() {
-    const { sound, hud, game, net, menu, end } = this.parts;
+    const { sound, hud, game, net, menu, end, wheel } = this.parts;
     const tap = () => sound.cue('tap');
     hud.onCue = (name, value) => {
       sound.cue(name, value);
@@ -345,6 +379,7 @@ export class App {
       net.send({ t: 'pick', k: perk });
     };
     hud.onParty = () => this.openParty();
+    wheel.onTogether = () => this.openTogether();
     hud.chat.onClose = () => {
       if (!this.isPlaying() || sheetOpen() || end.open) return;
       this.parts.pad.show(game.input.touch);

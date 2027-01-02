@@ -1,5 +1,8 @@
 // The pheromone wheel with six ready messages. Its key is held, the mouse or the right stick selects, and letting go
-// sends. On a touch screen, and after a short press on a gamepad, it stays open until a message is chosen.
+// sends. On a touch screen, and after a short press on a gamepad, it stays open until a message is chosen. The cell in the
+// middle leads to everything that two players can do together.
+
+import { keyName, primary } from '../game/keys.ts';
 import { t } from '../i18n/index.ts';
 import { createElement, icon, usesTouch } from './dom.ts';
 import { SIGNAL_LOOKS } from './hud/symbols.ts';
@@ -18,6 +21,13 @@ const MAX_RADIUS = 134;
 const NOTHING = -1;
 const UP = -Math.PI / 2;
 
+/** The button of the gamepad that takes this cell. It can be seen while the cell is the chosen one. */
+function createSelectHint(): HTMLElement {
+  const hint = createElement('small', 'take on-pad');
+  hint.innerHTML = padCap(selectButton());
+  return hint;
+}
+
 export class Wheel {
   private root: HTMLElement | null = null;
   private items: HTMLButtonElement[] = [];
@@ -27,6 +37,8 @@ export class Wheel {
   private readonly send: (k: number) => void;
   private sentAt = -9;
   onOpen: (open: boolean) => void = () => {};
+  /** The cell in the middle was pressed. */
+  onTogether: () => void = () => {};
 
   constructor(send: (k: number) => void) {
     this.send = send;
@@ -48,8 +60,6 @@ export class Wheel {
     this.selected = NOTHING;
     const radius = Math.min(MAX_RADIUS, innerHeight * 0.3, innerWidth * 0.33);
     this.items = SIGNAL_LOOKS.map((_, index) => this.createItem(index, radius));
-    const padHint = createElement('div', 'wheel-hint on-pad');
-    padHint.innerHTML = `${keycap('look')}<span class="send">${padCap(selectButton())}</span>`;
     this.root = createElement(
       'div',
       'wheel',
@@ -59,7 +69,7 @@ export class Wheel {
         },
       },
       ...this.items,
-      padHint,
+      this.createMiddle(),
     );
     this.root.style.setProperty('--radius', `${radius}px`);
     this.root.style.pointerEvents = usesTouch() ? 'auto' : 'none';
@@ -88,6 +98,27 @@ export class Wheel {
       icon(signal.icon),
       createElement('span', '', {}, t(signal.name)),
       createElement('small', 'on-keys', {}, String(index + 1)),
+      createSelectHint(),
+    );
+  }
+
+  /** It shows with what the wheel is turned, and its own key. */
+  private createMiddle(): HTMLButtonElement {
+    const stick = createElement('small', 'on-pad');
+    stick.innerHTML = keycap('look');
+    const open = () => {
+      this.hide();
+      this.onTogether();
+    };
+    return createElement(
+      'button',
+      'mid',
+      { type: 'button', tabindex: -1, onclick: open },
+      stick,
+      icon('duo'),
+      createElement('span', '', {}, t('together.title')),
+      createElement('small', 'on-keys', {}, keyName(primary('together'))),
+      createSelectHint(),
     );
   }
 

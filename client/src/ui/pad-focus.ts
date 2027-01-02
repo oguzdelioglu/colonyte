@@ -143,6 +143,8 @@ export class PadFocus {
   /** The buttons that were marked in the windows below, by the window. */
   private readonly trail = new Map<string, string>();
   private glideUntil = 0;
+  /** A new window that the player has not moved in yet. */
+  private isUntouched = false;
 
   constructor(onMove: () => void) {
     this.onMove = onMove;
@@ -165,6 +167,7 @@ export class PadFocus {
     if (!layer) return;
     this.layer = layer;
     if (!this.marked?.isConnected || !canBeMarked(this.marked)) this.findAgain();
+    if (this.isUntouched) this.lookForFirst(layer);
     // a window that waits for a press of its own gets all of them
     if (!pads.capture) {
       this.follow(dt);
@@ -203,6 +206,7 @@ export class PadFocus {
       return;
     }
     layer.parent.append(this.mark, this.help);
+    this.isUntouched = !this.trail.get(this.keyOf(layer));
     this.setMark(this.findFirst(layer), false);
   }
 
@@ -243,6 +247,14 @@ export class PadFocus {
     return before ?? active ?? first.find(Boolean) ?? candidates[0] ?? null;
   }
 
+  /** A window that waits for an answer of the server gets its first button a moment later. */
+  private lookForFirst({ root }: Layer) {
+    const first = root.querySelector<HTMLElement>(FIRST[0]!);
+    if (!first || !canBeMarked(first)) return;
+    this.isUntouched = false;
+    if (first !== this.marked) this.setMark(first, false);
+  }
+
   /** The window has been built again: the same button, or whatever is in its place now. */
   private findAgain() {
     const { candidates, last } = this;
@@ -273,6 +285,7 @@ export class PadFocus {
   private move(direction: Direction) {
     const { marked, layer } = this;
     if (!marked || !layer) return;
+    this.isUntouched = false;
     const { candidates } = this;
     const others = candidates.filter((element) => element !== marked);
     const isVertical = direction === 'up' || direction === 'down';

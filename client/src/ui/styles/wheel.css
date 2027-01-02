@@ -1,4 +1,4 @@
-/* The pheromone wheel. */
+/* The pheromone wheel: six messages around the way to everything that two can do together. */
 
 .wheel {
   position: fixed;
@@ -11,7 +11,7 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  /* six cells with a flat top around an empty one: their height is the distance of the cells */
+  /* seven cells with a flat top: their height is the distance of the cells */
   width: calc(var(--radius) * 1.12);
   height: calc(var(--radius) * 0.97);
   margin: calc(var(--radius) * -0.485) calc(var(--radius) * -0.56);
@@ -45,4 +45,20 @@
 .wheel button.on .ic,
 .wheel button.on small {
   color: var(--ink);
+}
+/* In the middle */
+.wheel .mid {
+  color: var(--cream);
+  background: rgb(88 54 8 / 0.94);
+}
+/* With a gamepad: how to aim, and the button that takes the chosen cell once the wheel stays open */
+.wheel .on-pad {
+  font-size: 17px;
+}
+.wheel .take {
+  display: none;
+}
+.wheel.stays button.on .take,
+.wheel.stays:not(:has(button.on)) .mid .take {
+  display: block;
 }

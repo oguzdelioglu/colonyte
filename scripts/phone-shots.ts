@@ -153,6 +153,19 @@ const MEMBERS = ['Elif', 'Mira', 'Bombus', 'Papatya', 'Kiraz'].map((name, i) => 
   name,
   bond: { points: BOND_POINTS[i], minutes: 412, tasks: 16, relay: 31_640, since: 1_766_620_800 },
 }));
+/** What the player can do with the first of them, at the same screen. */
+const POSSIBLE = {
+  id: 901,
+  s: 1,
+  l: [
+    ['relay', ''],
+    ['mouth', ''],
+    ['find', 'place'],
+    ['decoy', 'animal'],
+    ['cluster', 'warm'],
+    ['harvest', ''],
+  ],
+};
 const CANDIDATES = [
   { id: 1, name: 'Lavender', far: 340 },
   { id: 2, name: 'Zephyr', far: 1260, busy: 1 },
@@ -419,6 +432,21 @@ const NEXT_STOP: Screen = {
   },
   wait: 650,
 };
+
+/** The window with everything for two. `possible` is what the server of the pictures, which has nobody else, cannot know. */
+async function openTogether({ evaluate, page, pause, press }: Actions, possible: unknown) {
+  await pause();
+  await page.waitForTimeout(200);
+  await press('dialog .pz-duo');
+  await evaluate(`window.answers=setInterval(()=>game.net.emit('joints',${JSON.stringify(possible)}),30)`);
+  await page.waitForTimeout(150);
+}
+async function leaveTogether({ evaluate, leave, page }: Actions) {
+  await evaluate('clearInterval(window.answers)');
+  await leave();
+  await page.waitForTimeout(150);
+  await leave();
+}
 
 const SCREENS: Record<string, Screen> = {
   start: { part: 'menu', open: async () => {}, wait: 900 },
@@ -813,6 +841,37 @@ const SCREENS: Record<string, Screen> = {
       await page.waitForTimeout(150);
       await leave();
     },
+  },
+  // Everything for two: with somebody at the same screen, in the middle of an activity, and alone.
+  together: {
+    part: 'game',
+    open: async (actions) => {
+      await actions.showParty();
+      await openTogether(actions, POSSIBLE);
+    },
+    wait: 700,
+    close: leaveTogether,
+  },
+  togetherend: {
+    part: 'game',
+    open: async (actions) => {
+      const { emit, evaluate, showParty } = actions;
+      await showParty();
+      await emit('duty', { k: 'mouth', goal: 3, n: 1, step: 99, job: 'forager', mate: 901, part: 'home' });
+      await openTogether(actions, { ...POSSIBLE, w: 'going' });
+      await evaluate(`document.querySelector('.together-window .sbody').scrollTop=9999`);
+    },
+    wait: 700,
+    close: leaveTogether,
+  },
+  togetheralone: {
+    part: 'game',
+    open: async (actions) => {
+      await actions.emit('party', { me: 0, l: [] });
+      await openTogether(actions, { id: 0, l: [] });
+    },
+    wait: 700,
+    close: leaveTogether,
   },
   party: {
     part: 'game',

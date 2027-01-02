@@ -2,7 +2,7 @@
 import { type Job, Kind } from '../../shared/constants.ts';
 import { DECOY } from '../../shared/joint.ts';
 import { WILD } from '../../shared/wild.ts';
-import { outdoors } from '../duty/conditions.ts';
+import { gatheringObstacle } from '../duty/conditions.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { type Assignment, Joint, otherSeat, type Pair, type Seat } from './types.ts';
@@ -29,8 +29,8 @@ export class Decoy extends Joint {
     this.goal = DECOY.hits[keyOf(this.animal)];
   }
 
-  static isPossible(game: Game, one: Entity) {
-    return outdoors(game) && findAnimal(game, one) !== null;
+  static obstacle(game: Game, one: Entity) {
+    return gatheringObstacle(game) ?? (findAnimal(game, one) ? null : 'animal');
   }
 
   override step() {

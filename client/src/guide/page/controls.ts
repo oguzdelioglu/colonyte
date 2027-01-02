@@ -24,6 +24,7 @@ const ACTIONS: readonly (readonly [Action, MessageKey])[] = [
   ['map', 'controls.map'],
   ['colony', 'controls.colony'],
   ['party', 'controls.party'],
+  ['together', 'controls.together'],
   ['chat', 'controls.chat'],
   ['pause', 'controls.pause'],
 ];

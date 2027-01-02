@@ -2,6 +2,7 @@
 import { Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
 import { Kind } from '../../shared/constants.ts';
+import type { Obstacle } from '../../shared/joint.ts';
 import { isWinter } from '../../shared/seasons.ts';
 import { blooms } from '../../shared/wild.ts';
 import { Surface } from '../../shared/world.ts';
@@ -39,20 +40,32 @@ const MIN_SNOW = 0.3;
 /** The entrance of the hive takes more resin while it is not narrower than this. */
 const NARROW_ENTRANCE = 0.85;
 
-/** Fit for work in the meadow: dry, bright and warm enough, with flowers that are open. */
-export function outdoors({ sky, world }: Game): boolean {
+/** From this much rain on (0..1) nobody is sent out. */
+const RAIN = 0.3;
+/** The darkness (0..1) in which flowers can no longer be found, and in which no flight is asked for. */
+const TOO_DARK_TO_GATHER = 0.6;
+const TOO_DARK_TO_FLY = 0.8;
+
+/** What is missing for work in the meadow: it has to be dry, bright and warm enough, with flowers that are open. */
+export function gatheringObstacle({ sky, world }: Game): Obstacle | null {
   const { calendar, rain, night, temp } = sky;
-  const isLate = calendar.season >= LATE;
-  return rain < 0.3 && night < 0.6 && temp > (isLate ? MILD_WINTER_DAY : WARM_ENOUGH) && world.open.includes(true);
+  if (rain >= RAIN) return 'rain';
+  if (night >= TOO_DARK_TO_GATHER) return 'dark';
+  if (temp <= (calendar.season >= LATE ? MILD_WINTER_DAY : WARM_ENOUGH)) return 'cold';
+  return world.open.includes(true) ? null : 'flowers';
 }
+export const outdoors = (game: Game) => gatheringObstacle(game) === null;
 
 /** The animals of the meadow sleep through the cold part of the year. */
 const isAnimalSeason = ({ sky }: Game) => sky.calendar.season < LATE && sky.temp > WARM_ENOUGH;
 
-/** Good enough for a flight that needs no flowers: also in winter and in the evening, but not in the rain. */
-export function flyable({ sky }: Game): boolean {
-  return sky.rain < 0.3 && sky.night < 0.8 && sky.temp > MIN_FLIGHT_TEMPERATURE;
+/** What is missing for a flight that needs no flowers: it can be made in winter and in the evening, but not in the rain. */
+export function flightObstacle({ sky }: Game): Obstacle | null {
+  if (sky.rain >= RAIN) return 'rain';
+  if (sky.night >= TOO_DARK_TO_FLY) return 'dark';
+  return sky.temp > MIN_FLIGHT_TEMPERATURE ? null : 'cold';
 }
+export const flyable = (game: Game) => flightObstacle(game) === null;
 
 /** The first flight waits for nothing but heavy rain and hard frost: nobody has to begin the game shut in. */
 const firstFlight = ({ sky }: Game): boolean => sky.rain < HEAVY_RAIN && sky.temp > MIN_FIRST_FLIGHT_TEMPERATURE;
@@ -94,7 +107,7 @@ function canCarryTrash({ colony, sky }: Game, entity: Entity): boolean {
   return (
     colony.count[Cell.dirty]! >= 4 &&
     sky.temp > MIN_CARRYING_TEMPERATURE &&
-    sky.rain < 0.3 &&
+    sky.rain < RAIN &&
     entity.pollen < 0.05 &&
     entity.resin <= RESIN_TRACE
   );

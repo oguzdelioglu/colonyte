@@ -21,6 +21,16 @@
   width: 14px;
   height: 14px;
 }
+.ph-duo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: 9px;
+}
+.ph-duo .ic {
+  width: 17px;
+  height: 17px;
+}
 
 /* A cell with the first letter, in the colour of the member */
 .pb {

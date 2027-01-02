@@ -116,8 +116,9 @@ export class AnnouncementStage {
   /** An announcement appears. */
   onShow: (f: Announcement) => void = () => {};
 
+  /** Something is on the stage, or is about to come: between two announcements the stage is empty for a moment. */
   get busy() {
-    return this.current !== null;
+    return this.current !== null || this.nextIndex() >= 0;
   }
 
   push(fest: Announcement) {

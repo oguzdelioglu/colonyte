@@ -14,7 +14,6 @@ const report = new Report();
 const testGame = await TestGame.start();
 
 /** Skill for the first level, and for the one that opens the seventh place for an ability. One skill is ten points. */
-const FIRST_LEVEL = 1;
 const FIRST_SKILL = 6;
 const PLACE_LEVEL = 15;
 const PLACE_SKILL = 1125;
@@ -54,7 +53,8 @@ await story('a new player has none yet, and the first level says what it is', as
   await sendDev(ada, { set: FIT });
   await hoverAboveMeadow(ada);
   await sendDev(ada, { gain: FIRST_SKILL });
-  await waitUntil(ada, showsToast(messagePattern(en.lineage.firstLevel, { level: FIRST_LEVEL })));
+  // while the news waits for a quiet moment, the first entry in the notebook can bring the next level
+  await waitUntil(ada, showsToast(messagePattern(en.lineage.firstLevel)));
 });
 
 await story('a higher level announces what it opens', async () => {

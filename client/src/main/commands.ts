@@ -46,6 +46,7 @@ export function createCommands(app: App): Commands {
     map: () => hud.toggleMap(),
     colony: () => hud.toggleBoard(),
     party: () => app.openParty(),
+    together: () => app.openTogether(),
     surge: () => app.takeSurge(),
     chat: () => app.openChat(),
     pause: goBack,

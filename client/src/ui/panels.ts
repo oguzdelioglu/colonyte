@@ -11,4 +11,5 @@ export { peopleSheet } from './panels/people-sheet.ts';
 export { restSheet } from './panels/rest-sheet.ts';
 export { settingsSheet } from './panels/settings-sheet.ts';
 export { closeSheet, sheet, sheetOpen } from './panels/sheet.ts';
+export { togetherSheet } from './panels/together-sheet.ts';
 export { updateSheet } from './panels/update-sheet.ts';

@@ -79,7 +79,8 @@ If you changed something that players see or feel, also run the matching browser
 | `npm run e2e:away` | players who are away: the question, the rest and the return |
 | `npm run e2e:account` | one bee on several devices, and the code that brings it back |
 | `npm run e2e:lineage` | the lineage: level, tree, notebook, look and album, over two lives |
-| `npm run e2e:bond` | two players who play together: the bond, its gifts, the question and the six tasks for two |
+| `npm run e2e:bond` | two players on two devices: the bond, its gifts, the question and the activities for two |
+| `npm run e2e:together` | two players at one screen: the shared task, the strip between the halves and the window with all activities |
 | `npm run e2e:family` | a family: founding, corner on the comb, goals of the week, league, and the return after a month |
 | `npm run e2e:swarm` | the swarm: young queens, royal jelly, the flight with the queen, and what happens without her |
 | `npm run e2e:winter` | the winter: snow in the entrance, a numb bee, a mouse and a night of frost |

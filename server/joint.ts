@@ -1,10 +1,9 @@
-// Tasks for two players of a party. Whoever plays side by side for a while is asked, and may ask as well: when both agree,
-// each of them gets a part of the same task. What they were doing before waits until it is over. The six tasks are in
-// joint/, their rules in shared/joint.ts.
+// Tasks for two players of a party. They choose one from a list, and whoever plays side by side for a while is asked: when
+// both agree, each of them gets a part of the same task. What they were doing before waits until it is over. The tasks are
+// in joint/, their rules in shared/joint.ts.
 
-import { Mode } from '../shared/actions.ts';
 import type { Job } from '../shared/constants.ts';
-import { HORNET_JOINT_TASKS, JOINT, JOINT_TASKS, type JointNews, type JointTask } from '../shared/joint.ts';
+import { JOINT, type JointNews, type JointTask } from '../shared/joint.ts';
 import { pairOf } from './bonds.ts';
 import type { Client } from './client.ts';
 import { send } from './duty/assign.ts';
@@ -14,26 +13,8 @@ import { hasFinishedLessons, PLAIN } from './duty/lessons.ts';
 import type { Duty } from './duty/types.ts';
 import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
-import { Cluster } from './joint/cluster.ts';
-import { Decoy } from './joint/decoy.ts';
-import { Find } from './joint/find.ts';
-import { Harvest } from './joint/harvest.ts';
-import { Mouth } from './joint/mouth.ts';
-import { Relay } from './joint/relay.ts';
+import { canBegin, createJoint, describePossibilities, hindranceOf, possibleTasks } from './joint/kinds.ts';
 import { type Joint, otherSeat, type Pair, SEATS, type Seat } from './joint/types.ts';
-
-interface Kind {
-  new (game: Game, members: Pair): Joint;
-  isPossible(game: Game, one: Entity, two: Entity): boolean;
-}
-const KINDS: Record<JointTask, Kind> = {
-  relay: Relay,
-  mouth: Mouth,
-  find: Find,
-  decoy: Decoy,
-  cluster: Cluster,
-  harvest: Harvest,
-};
 
 /** The accounts of two players. They stay when a body is gone. */
 type Accounts = readonly [string, string];
@@ -86,8 +67,6 @@ const FOE_RADIUS = 20;
 /** The page hears of a new place when it is this far from the last one, in cm. */
 const MOVED = 6;
 
-const BUSY_MODES = new Set<number>([Mode.cell, Mode.held, Mode.cling, Mode.grapple]);
-
 export class Joints {
   private readonly game: Game;
   private running: Running[] = [];
@@ -103,29 +82,53 @@ export class Joints {
 
   request({ entity }: Client, message: Record<string, unknown>) {
     if (!entity?.owner) return;
-    if (message.do === 'ask') this.askFor(entity, Number(message.id));
-    else if (message.do === 'yes') this.agree(entity);
+    if (message.do === 'yes') this.agree(entity);
     else if (message.do === 'no') this.refuse(entity);
+    else {
+      const mate = this.findMate(entity, Number(message.id) || 0);
+      if (message.do === 'list') entity.client!.raw({ t: 'joints', ...describePossibilities(this.game, entity, mate) });
+      else if (mate) this.want(entity, mate, message.k as JointTask | undefined);
+    }
   }
 
-  private askFor(entity: Entity, id: number) {
-    const { time, byId, parties } = this.game;
-    const mate = byId.get(id);
-    const account = entity.owner!.id;
-    if (!mate?.client || !parties.areMates(entity, mate)) return;
-    // the other one has asked already: that is a yes
+  /** The member of the party with this body. Without one it is whoever sits at the same screen, or is the nearest. */
+  private findMate(entity: Entity, id: number): Entity | undefined {
+    const { parties } = this.game;
+    const mates = parties.matesHere(entity).filter(({ kind }) => kind === entity.kind);
+    if (id) return mates.find((mate) => mate.id === id);
+    const distance = (mate: Entity) =>
+      parties.areAtOneScreen(entity, mate) ? -1 : entity.distanceSquaredTo(mate.body);
+    return mates.sort((one, other) => distance(one) - distance(other))[0];
+  }
+
+  /** A player has chosen a task for the two. Without `chosen` the game chooses. */
+  private want(entity: Entity, mate: Entity, chosen: JointTask | undefined) {
+    const { game } = this;
+    const members: Pair = [entity, mate];
     const open = this.questionOf(entity);
-    if (open?.members.includes(mate)) {
-      this.agree(entity);
-      return;
+    if (open && open.asker !== entity && open.members.includes(mate)) {
+      if (!chosen || open.k === chosen) {
+        this.agree(entity);
+        return;
+      }
+      // another wish takes the place of the question
+      this.close(open);
     }
-    if (time - (this.askedAt.get(account) ?? -ASK_INTERVAL) < ASK_INTERVAL || open) return;
-    if (!this.isFree(entity) || !this.isFree(mate)) tell(entity, 'busy', mate);
-    else if (!this.game.bonds.besideOf(entity).includes(mate)) tell(entity, 'apart', mate);
-    else {
-      this.askedAt.set(account, time);
-      this.ask(this.choose(entity, mate), [entity, mate], entity);
-    }
+    if (members.some((member) => hindranceOf(member))) tell(entity, 'busy', mate);
+    else if (chosen && !canBegin(game, chosen, members)) tell(entity, 'impossible', mate);
+    else if (game.parties.areAtOneScreen(entity, mate)) this.begin(chosen ?? this.choose(members), members);
+    else if (this.questionOf(entity)) tell(entity, 'wait', mate);
+    else if (this.questionOf(mate)) tell(entity, 'busy', mate);
+    else if (this.mayAsk(entity)) this.ask(chosen ?? this.choose(members), members, entity);
+    else tell(entity, 'wait', mate);
+  }
+
+  private mayAsk(entity: Entity): boolean {
+    const { time } = this.game;
+    const account = entity.owner!.id;
+    if (time - (this.askedAt.get(account) ?? -ASK_INTERVAL) < ASK_INTERVAL) return false;
+    this.askedAt.set(account, time);
+    return true;
   }
 
   private agree(entity: Entity) {
@@ -133,7 +136,7 @@ export class Joints {
     if (!question) return;
     question.agreed.add(entity);
     const mate = question.members[0] === entity ? question.members[1] : question.members[0];
-    if (question.agreed.has(mate)) this.begin(question);
+    if (question.agreed.has(mate)) this.begin(question.k, question.members);
     else tell(mate, 'ready', entity);
   }
 
@@ -215,19 +218,12 @@ export class Joints {
     }
   }
 
-  /** Whether somebody has nothing more important to do. */
-  private isFree(entity: Entity): boolean {
-    const { client, duty, body } = entity;
-    if (!client || !entity.isOnFeet || BUSY_MODES.has(body.mode)) return false;
-    if (!duty || duty.who !== undefined || duty.mate !== undefined || !hasFinishedLessons(entity)) return false;
-    // a race that is going on
-    return duty.ttl === undefined && !this.questionOf(entity);
-  }
-
+  /** Whether the game may ask somebody of its own accord. */
   private canBeAsked(entity: Entity): boolean {
     const isActive = this.game.time - entity.client!.activeAt < ACTIVE_SECONDS;
     const hasChoice = entity.offers.length > 0 && this.game.time < entity.offerEndsAt;
-    return isActive && !hasChoice && entity.hp >= MIN_HEALTH && entity.energy >= MIN_ENERGY && this.isFree(entity);
+    if (!isActive || hasChoice || entity.hp < MIN_HEALTH || entity.energy < MIN_ENERGY) return false;
+    return hasFinishedLessons(entity) && !hindranceOf(entity) && !this.questionOf(entity);
   }
 
   /** Once per second: who has been together for long enough to be asked? */
@@ -241,7 +237,7 @@ export class Joints {
           const rhythm = this.rhythmOf(accountsOf([one, two]));
           rhythm.beside++;
           if (rhythm.beside < JOINT.beside || game.time < rhythm.nextAt) continue;
-          this.ask(this.choose(one, two), [one, two]);
+          this.ask(this.choose([one, two]), [one, two]);
         }
       }
     }
@@ -251,10 +247,9 @@ export class Joints {
    * What the two could do right now, and have not just done. The first time it is the relay race. There is always
    * something: the cluster is for the time when nobody can fly.
    */
-  private choose(one: Entity, two: Entity): JointTask {
-    const { recent } = this.rhythmOf(accountsOf([one, two]));
-    const tasks = one.isHornet ? HORNET_JOINT_TASKS : JOINT_TASKS;
-    const possible = tasks.filter((k) => KINDS[k].isPossible(this.game, one, two));
+  private choose(members: Pair): JointTask {
+    const { recent } = this.rhythmOf(accountsOf(members));
+    const possible = possibleTasks(this.game, members);
     if (!recent.length && possible.includes('relay')) return 'relay';
     const others = possible.filter((k) => !recent.slice(0, DIFFERENT_TASKS).includes(k));
     return this.game.rng.pick(others.length ? others : possible);
@@ -262,12 +257,12 @@ export class Joints {
 
   // ---- beginning and end ----
 
-  private begin({ k, members }: Question) {
+  private begin(k: JointTask, members: Pair) {
     for (const question of [...this.questions]) {
       if (question.members.some((member) => members.includes(member))) this.close(question);
     }
     const [one, two] = members;
-    if (!members.every((member) => this.isFree(member)) || !KINDS[k].isPossible(this.game, one, two)) {
+    if (members.some((member) => hindranceOf(member)) || !canBegin(this.game, k, members)) {
       for (const member of members) tell(member, 'impossible', member === one ? two : one);
       return;
     }
@@ -277,7 +272,7 @@ export class Joints {
   /** Gives both the task, without asking. */
   start(k: JointTask, members: Pair) {
     const { game } = this;
-    const joint = new KINDS[k](game, members);
+    const joint = createJoint(game, k, members);
     const accounts = accountsOf(joint.members);
     const rhythm = this.rhythmOf(accounts);
     rhythm.refusals = 0;

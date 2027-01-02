@@ -125,7 +125,7 @@ export class PadPlayer<V extends View = Page> {
     }
   }
 
-  /** The caps that show more than one picture, or the one of another device. Without a picture at all there is no cap. */
+  /** The caps that show the picture of another device. Some show two buttons, one after the other; others show nothing. */
   async wrongCaps(device: keyof typeof CAP_PICTURES): Promise<string[]> {
     return this.page.evaluate((picture) => {
       const wrong: string[] = [];
@@ -133,7 +133,7 @@ export class PadPlayer<V extends View = Page> {
       for (const cap of document.querySelectorAll('.cap')) {
         const visible = [...cap.children].filter((child) => child.getClientRects().length > 0);
         if (visible.length) count++;
-        if (visible.length > 1 || (visible[0] && !visible[0].matches(picture)))
+        if (visible.some((child) => !child.matches(picture)))
           wrong.push(
             `${visible.map(({ outerHTML }) => outerHTML.slice(0, 40)).join(' + ')} in ${cap.parentElement?.textContent}`,
           );

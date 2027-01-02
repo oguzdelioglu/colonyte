@@ -25,8 +25,8 @@ interface BondSheetOptions {
   n: number;
   /** Back to where the window was opened. */
   onBack: () => void;
-  /** Back to the game. */
-  onLeave: () => void;
+  /** To everything that the player can do with the member with this body. */
+  openTogether: (mate: number) => void;
 }
 
 function timeText(minutes: number): string {
@@ -86,15 +86,10 @@ function createFacts({ points, minutes, tasks, relay, since }: BondInfo): HTMLEl
 }
 
 export function bondSheet(session: Session, game: GameClient, options: BondSheetOptions) {
-  const { n, onBack, onLeave } = options;
+  const { n, onBack, openTogether } = options;
   const mateNow = () => game.party.mates.find((mate) => mate.n === n);
   let mate: Mate | undefined = mateNow();
   let shown = '';
-  const askForTask = () => {
-    if (mate) game.together.ask(mate.id);
-    closeSheet(true);
-    onLeave();
-  };
   /** Two who like to play together can be a family. */
   const createFamilyWay = ({ id, name }: Mate) => {
     const { family } = game;
@@ -137,7 +132,7 @@ export function bondSheet(session: Session, game: GameClient, options: BondSheet
         'div',
         'sfoot',
         {},
-        isHere ? actionButton('flag', 'bond.ask', askForTask, 'btn go') : null,
+        isHere ? actionButton('duo', 'bond.ask', () => openTogether(id), 'btn go') : null,
         backButton(),
       ),
     ];

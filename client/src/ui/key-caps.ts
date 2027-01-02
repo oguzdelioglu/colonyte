@@ -23,6 +23,8 @@ interface KeyCap {
   pad?: PadSymbol | PadRole | null;
   /** The button of the gamepad has to be held. */
   isHeld?: boolean;
+  /** On a gamepad the button of this action comes first. */
+  after?: PadAction;
 }
 
 const CAPS = {
@@ -44,6 +46,8 @@ const CAPS = {
   map: { action: 'map', icon: 'map' },
   tab: { action: 'colony', icon: 'queen' },
   party: { action: 'party', icon: 'friend', pad: null },
+  /** With a gamepad it is the middle of the signal wheel. */
+  together: { action: 'together', icon: 'duo', pad: 'select', after: 'wheel' },
   surge: { action: 'surge', icon: 'surge' },
   chat: { action: 'chat', icon: 'chat', pad: null },
   skip: { action: 'skip', icon: 'skip' },
@@ -115,9 +119,9 @@ export function padActionCap(action: PadAction): string {
   return key ? padCap(key.button, key.isHeld) : '';
 }
 
-function padMarkup({ action, pad, isHeld }: KeyCap): string {
+function padMarkup({ action, pad, isHeld, after }: KeyCap): string {
   if (pad === null) return '';
-  if (pad) return padCap(isRole(pad) ? ROLES[pad]() : pad, isHeld);
+  if (pad) return (after ? padActionCap(after) : '') + padCap(isRole(pad) ? ROLES[pad]() : pad, isHeld);
   return action ? padActionCap(action) : '';
 }
 

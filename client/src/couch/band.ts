@@ -1,6 +1,6 @@
-// The strip at the bottom between the two halves, for two players of one party. While they share a task it shows the
-// task, and each of them fills the bar from their own side: where they meet it is done. Otherwise it shows what each of
-// them is doing.
+// The strip at the bottom between the two halves, for two players of one party. While they share a task, or learn the same
+// side by side, it shows the task, and each of them fills the bar from their own side: where they meet it is done.
+// Otherwise it shows what each of them is doing.
 import type { SeatTask } from '../game/seat.ts';
 
 const LETTERS = (name: string) => [...name][0]?.toLocaleUpperCase() ?? '?';
@@ -37,9 +37,6 @@ class TaskLine {
   }
 }
 
-/** The same task for both, or a task for two. */
-const isOne = (left: SeatTask, right: SeatTask) => left.isCommon && right.isCommon && left.key === right.key;
-
 /** The other player at the screen, as the page of the first one knows them. */
 const partner = (task: SeatTask, other: SeatTask) =>
   task.players.slice(1).find(({ name, color }) => name === other.players[0]?.name && color === other.players[0].color);
@@ -68,7 +65,7 @@ export class Band {
   }
 
   private draw(left: SeatTask, right: SeatTask) {
-    const isTogether = isOne(left, right);
+    const isTogether = left.key === right.key;
     this.root.classList.toggle('together', isTogether);
     this.root.classList.toggle('away', left.isCovered || right.isCovered);
     for (const [index, { players }] of [left, right].entries()) {
@@ -76,8 +73,12 @@ export class Band {
       this.badges[index]!.textContent = LETTERS(own.name);
       this.root.style.setProperty(index ? '--right' : '--left', own.color);
     }
-    if (isTogether) this.lines[0].show(left, left.players[0]!.share, partner(left, right)!.share);
-    else {
+    if (isTogether && left.isCommon) this.lines[0].show(left, left.players[0]!.share, partner(left, right)!.share);
+    else if (isTogether) {
+      // one half of the bar for each of them
+      const [own, other] = [left.progress / 2, right.progress / 2];
+      this.lines[0].show({ ...left, progress: own + other, isDone: left.isDone && right.isDone }, own, other);
+    } else {
       this.lines[0].show(left, left.progress, 0);
       this.lines[1].show(right, 0, right.progress);
     }

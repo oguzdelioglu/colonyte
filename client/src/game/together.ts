@@ -1,9 +1,13 @@
-// Tasks for two: the question whether the player wants one with a member of the party, see shared/joint.ts.
+// Activities for two: what the player could do with a member of the party, and the question whether both want to. See
+// shared/joint.ts.
+import type { JointTask, Possibilities } from '../../../shared/joint.ts';
 import type { Net } from '../net/net.ts';
 import type { Question } from './friends.ts';
 
 export class Together {
   question: Question | null = null;
+  /** What could begin right now, and with whom. null: the server has not been asked yet. */
+  possible: Possibilities | null = null;
   private readonly net: Net;
 
   constructor(net: Net) {
@@ -11,7 +15,13 @@ export class Together {
     const close = () => {
       this.question = null;
     };
-    net.listen('welcome', close);
+    net.listen('welcome', () => {
+      close();
+      this.possible = null;
+    });
+    net.listen('joints', (possible) => {
+      this.possible = possible;
+    });
     net.listen('duty', ({ mate }) => {
       if (mate !== undefined) close();
     });
@@ -49,8 +59,18 @@ export class Together {
     if (this.question.secondsLeft <= 0) this.question = null;
   }
 
-  /** Asks the member with this body for a task for two. */
-  ask(id: number) {
-    this.net.send({ t: 'joint', do: 'ask', id });
+  /** Asks the server what could begin. Without the body of a member it is the one at the same screen, or the nearest. */
+  askForList(id?: number) {
+    this.net.send({ t: 'joint', do: 'list', id });
+  }
+
+  /** At one screen it begins at once, otherwise the member is asked. Without `task` the game chooses one. */
+  start(id: number, task?: JointTask) {
+    this.net.send({ t: 'joint', do: 'start', id, k: task });
+  }
+
+  /** Ends the one that is going on, for both. */
+  end() {
+    this.net.send({ t: 'skip' });
   }
 }

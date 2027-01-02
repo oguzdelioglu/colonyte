@@ -163,6 +163,8 @@ export const tips = {
   move: 'Walk with {wasd}, look with {look}',
   air: '{up} climbs, {down} descends, {sprint} speeds you up',
   wheel: 'Talk to other players with {wheel}, the pheromone wheel',
+  together: '{together} shows everything the two of you can do together',
+  togetherTouch: 'Tap {wheel} and then the middle: it shows everything the two of you can do together',
   timing:
     'Hold {use} and release it when the ring enters the bright part. The job finishes at once and earns more skill',
   cold: 'You are cold. Press {up} once: you warm up, then you take off',

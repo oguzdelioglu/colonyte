@@ -16,6 +16,9 @@ const FIRST_TIP_AFTER_SECONDS = 3;
 /** The first tip of a new game. */
 const NEW_GAME_PAUSE_SECONDS = 2;
 const LAST_LESSON = 7;
+/** The lessons in which a bee and a hornet leave home for the first time. */
+const FLIGHT_LESSON = 1;
+const HORNET_FLIGHT_LESSON = 20;
 const LANDING_LESSON = 3;
 const FIRST_WALKING_LESSON = 6;
 const WINTER = 3;
@@ -121,6 +124,7 @@ export class Tips {
       this.show(isBee && isWinter && isInside ? 'tips.winter' : 'tips.cold');
     }
     if (isWalking && this.isFriendCold(self)) this.showOnce('tips.coldFriend', 8);
+    if (this.hasCompany) this.showOnce(usesTouch() ? 'tips.togetherTouch' : 'tips.together', 9);
     if (self.heat > HOT && !self.clingers && self.mode !== Mode.cling) this.show('tips.hot');
     if (self.energy < LOW_ENERGY) this.show(isBee ? 'tips.tired' : 'tips.tiredHornet');
     if (this.lesson >= LANDING_LESSON && isWalking) this.showOnce(usesTouch() ? 'controls.touchMove' : 'tips.move');
@@ -131,6 +135,12 @@ export class Tips {
     return this.context.game.party.mates.some(
       (mate) => mate.isCold && mate.isPlaced && Math.hypot(mate.x - x, mate.y - y, mate.z - z) < FRIEND_RANGE,
     );
+  }
+
+  /** Somebody of the party is here, and both could begin something: the first flight lies behind the player. */
+  private get hasCompany(): boolean {
+    const isBeginner = this.lesson <= FLIGHT_LESSON || this.lesson === HORNET_FLIGHT_LESSON;
+    return !isBeginner && this.context.game.party.mates.some(({ id }) => id > 0);
   }
 
   private updateForHornet(self: SelfState, isInside: boolean) {

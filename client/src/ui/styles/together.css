@@ -1,0 +1,224 @@
+/* The window "Together": the two and their bond, everything they can do with each other, and what the rest is waiting for. */
+
+.sets.together-window .sheet {
+  width: min(640px, 100%);
+  height: auto;
+  max-height: min(820px, 100%);
+}
+.together-window .sbody {
+  gap: 14px;
+}
+.together-window section {
+  display: grid;
+  gap: 4px;
+}
+.together-window .sbody h3 {
+  margin: 0;
+}
+
+/* Who */
+.tg-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding-inline: 24px;
+}
+.tg-head > div > small {
+  font-size: max(var(--least), 13px);
+  font-weight: 600;
+  color: var(--pollen);
+}
+.sets .tg-head h2 {
+  overflow: hidden;
+  font-size: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tg-head p {
+  margin-top: 1px;
+}
+.tg-head p b {
+  font-weight: 600;
+  color: var(--cream);
+}
+.tg-head > .pz-hex {
+  width: 52px;
+  height: 60px;
+}
+.tg-head > .pz-hex .ic {
+  width: 30px;
+  height: 30px;
+}
+/* The cell of the bond lies between the two. */
+.tg-pair {
+  display: flex;
+  align-items: center;
+}
+.tg-pair .pb {
+  width: 34px;
+  height: 39px;
+}
+.tg-pair .pb b {
+  font-size: 17px;
+}
+.tg-pair .lg-cell {
+  --c: var(--honey);
+  z-index: 1;
+  margin-inline: -7px;
+}
+.tg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.tg-chip {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  min-height: 42px;
+  padding: 4px 15px 4px 9px;
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 550;
+  background: rgb(255 244 217 / 0.07);
+  border-radius: 21px;
+}
+.tg-chip[aria-pressed='true'] {
+  background: rgb(245 179 53 / 0.24);
+  box-shadow: inset 0 0 0 1.5px var(--honey);
+}
+
+/* Why nothing can begin */
+.sheet .tg-why {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 14px;
+  font-size: 14.5px;
+  color: var(--cream);
+  background: rgb(120 72 8 / 0.42);
+  border-radius: 11px;
+}
+.tg-why .ic {
+  display: block;
+  width: 20px;
+  height: 20px;
+  color: var(--pollen);
+}
+.tg-why .btn {
+  min-height: 38px;
+  padding: 6px 18px;
+  font-size: 14px;
+}
+
+/* What */
+.tg-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(248px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 7px;
+}
+.tg-card {
+  display: grid;
+  grid-template-columns: 39px minmax(0, 1fr);
+  align-content: start;
+  gap: 2px 13px;
+  padding: 12px 14px 13px;
+  text-align: left;
+  background: rgb(255 244 217 / 0.07);
+  border: 1.5px solid transparent;
+  border-radius: 13px;
+  transition:
+    background 0.16s,
+    transform 0.12s;
+}
+.tg-card .pz-hex {
+  grid-row: span 3;
+}
+.tg-card > :not(.pz-hex) {
+  grid-column: 2;
+}
+.tg-card b {
+  font-size: 15.5px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.tg-text {
+  font-size: 13.5px;
+  line-height: 1.38;
+  color: var(--soft);
+  text-wrap: pretty;
+}
+.tg-card em {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+  font-size: max(var(--least), 13px);
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--pollen);
+}
+.tg-card em .ic {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+.tg-card:disabled {
+  background: none;
+  border-color: var(--line);
+}
+.tg-card.waits :is(.pz-hex, b, .tg-text) {
+  opacity: 0.62;
+}
+@media (hover: hover) {
+  .tg-card:hover:not(:disabled) {
+    background: rgb(245 179 53 / 0.17);
+  }
+  .tg-card:hover:not(:disabled) .pz-hex {
+    color: #2a1604;
+  }
+  .tg-card:hover:not(:disabled) .h path {
+    fill: var(--honey);
+  }
+}
+.tg-card:active {
+  transform: scale(0.985);
+}
+.tg-ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(248px, 100%), 1fr));
+  gap: 8px;
+}
+
+/* Low windows: the heading takes one line. */
+@media (max-height: 500px) and (min-aspect-ratio: 1 / 1) {
+  .sets.together-window .sheet {
+    width: min(820px, 100%);
+  }
+  .tg-head {
+    gap: 12px;
+  }
+  .tg-head > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 14px;
+  }
+  .tg-pair .pb {
+    width: 27px;
+    height: 31px;
+  }
+  .tg-pair .lg-cell svg,
+  .tg-head > .pz-hex {
+    width: 36px;
+    height: 41px;
+  }
+  .sets .tg-head h2 {
+    font-size: 19px;
+  }
+}

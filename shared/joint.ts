@@ -1,6 +1,6 @@
-// Tasks for two: members of a party who are beside each other are asked now and then whether they want to do something
-// together. Each of them has a part of their own, and only both can finish it. The server plays by these numbers, the page
-// and the guide show them.
+// Tasks for two: two members of a party choose one from a list, and those who are beside each other are asked now and then
+// whether they want to do something together. Each of them has a part of their own, and only both can finish it. The server
+// plays by these numbers, the page and the guide show them.
 
 export const JOINT_TASKS = ['relay', 'mouth', 'find', 'decoy', 'cluster', 'harvest'] as const;
 export type JointTask = (typeof JOINT_TASKS)[number];
@@ -23,6 +23,24 @@ export const JOINT_PARTS = {
 } as const satisfies Record<JointTask, readonly string[]>;
 export type JointPart = (typeof JOINT_PARTS)[JointTask][number];
 
+/** What is missing so that a task could begin right now: weather, daylight, flowers, an animal, a known place. */
+export type Obstacle = 'rain' | 'dark' | 'cold' | 'warm' | 'flowers' | 'animal' | 'place';
+/** Why somebody can begin nothing right now: something urgent, no flight so far, a task for two that is going on. */
+export type Hindrance = 'busy' | 'new' | 'going';
+
+/** What two players could do together right now. */
+export interface Possibilities {
+  /** The body of the other one. 0: nobody is here. */
+  id: number;
+  /** Both sit at one screen: whatever one of them chooses begins at once. Otherwise the other one is asked. */
+  s?: 1;
+  /** Why nothing can begin, and whether that is because of the other one. */
+  w?: Hindrance;
+  o?: 1;
+  /** Every task with what is missing for it. '': nothing. */
+  l: [k: JointTask, missing: Obstacle | ''][];
+}
+
 /** What becomes of a question or of a task. It comes with the name of the other one. */
 export type JointNews =
   /** the question is on its way */
@@ -32,8 +50,8 @@ export type JointNews =
   | 'busy'
   | 'declined'
   | 'silent'
-  /** the two are too far apart to begin */
-  | 'apart'
+  /** the player has asked only a moment ago */
+  | 'wait'
   /** the task is over: the other one has given it up or is not there any more, the time is up, or it cannot be done now */
   | 'left'
   | 'gone'

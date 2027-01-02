@@ -2,7 +2,7 @@
 import { Mode } from '../../shared/actions.ts';
 import type { Job } from '../../shared/constants.ts';
 import { FIND } from '../../shared/joint.ts';
-import { outdoors } from '../duty/conditions.ts';
+import { gatheringObstacle } from '../duty/conditions.ts';
 import { type Entity, MIN_SITE_YIELD } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { type Assignment, isGathering, isLoaded, Joint, type Pair, SEATS, type Seat } from './types.ts';
@@ -28,8 +28,8 @@ export class Find extends Joint {
     super(game, knownYield(one) >= knownYield(two) ? [one, two] : [two, one]);
   }
 
-  static isPossible(game: Game, one: Entity, two: Entity) {
-    return outdoors(game) && knownYield(one) + knownYield(two) > 0;
+  static obstacle(game: Game, one: Entity, two: Entity) {
+    return gatheringObstacle(game) ?? (knownYield(one) + knownYield(two) > 0 ? null : 'place');
   }
 
   override onDeed(seat: Seat, deed: string, amount: number) {

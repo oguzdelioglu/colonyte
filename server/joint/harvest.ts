@@ -2,7 +2,7 @@
 // away before the harvest goes on.
 import type { Job } from '../../shared/constants.ts';
 import { HARVEST } from '../../shared/joint.ts';
-import { outdoors } from '../duty/conditions.ts';
+import { gatheringObstacle } from '../duty/conditions.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { type Assignment, isGathering, isLoaded, Joint, type Pair, type Seat } from './types.ts';
@@ -28,8 +28,8 @@ export class Harvest extends Joint {
     super(game, load(one) <= load(two) ? [one, two] : [two, one]);
   }
 
-  static isPossible(game: Game) {
-    return outdoors(game);
+  static obstacle(game: Game) {
+    return gatheringObstacle(game);
   }
 
   private get isGuarded() {

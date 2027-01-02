@@ -104,11 +104,15 @@ export class PadControl {
     this.begin(app, button, workOf(button));
   }
 
-  /** The signal wheel stays open after a short press. */
-  private useWheel({ parts, commands }: App, button: PadButton): boolean {
+  /** The signal wheel stays open after a short press. Its middle leads to everything that two can do together. */
+  private useWheel(app: App, button: PadButton): boolean {
+    const { parts, commands } = app;
     if (!parts.wheel.open) return false;
-    if (button === selectButton()) commands.stop('wheel');
-    else if (button === backButton() || button === PAUSE_BUTTON || workOf(button).press === 'wheel')
+    if (button === selectButton() && parts.wheel.hasSelection) commands.stop('wheel');
+    else if (button === selectButton()) {
+      commands.closeWheel();
+      app.openTogether();
+    } else if (button === backButton() || button === PAUSE_BUTTON || workOf(button).press === 'wheel')
       commands.closeWheel();
     else return false;
     return true;

@@ -103,6 +103,9 @@ export class PartyPanel {
   private createHead(): HTMLElement {
     const head = createElement('div', 'ph sh', {}, icon('friend'), t('party.title'));
     head.insertAdjacentHTML('beforeend', keycap('party'));
+    const together = createElement('span', 'ph-duo', {}, icon('duo'), t('together.title'));
+    together.insertAdjacentHTML('beforeend', keycap('together'));
+    head.append(together);
     return head;
   }
 
