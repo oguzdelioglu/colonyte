@@ -310,7 +310,7 @@ export const tr: GuideMessages = {
     sunflower: 'En verimli çiçekler. Boyları uzun, yolu uzak.',
     daisy: 'Hem nektar hem polen. Yengeç örümceklerine dikkat.',
     garden: 'Saksılar, çit ve kuş banyosu. Bazı sabahlar ilaçlanır.',
-    pond: 'Su burada. Kurbağalar nilüferlerde, yusufçuklar havada.',
+    pond: 'Su burada. Üstüne konabileceğin sazlar var. Kurbağalar nilüferlerde, yusufçuklar havada.',
     forest: 'Reçine, çam balı ve sarmaşık. Ağlar, karıncalar ve eşek arısı yuvası da burada.',
   },
   flowers: {
@@ -333,7 +333,8 @@ export const tr: GuideMessages = {
   seasons: {
     length:
       'Bir gün {day} sürer, {night} kadarı gecedir. Bir yıl {n} saattir ve herkes için aynıdır. Kış Türkiye saatiyle 01, 05, 09, 13, 17 ve 21’de başlar.',
-    night: 'Gece soğuktur ve çiçek görevi verilmez. Kovanda çalış ya da güve avla.',
+    night:
+      'Gece serindir ama yalnız durduğunda üşürsün. Ay ve açık çiçekler yolunu aydınlatır, ateş böcekleri seni nektar dolu çiçeklere götürür, güveler kovana gelir. Öteki toplama işleri sabahı bekler, bir arkadaşın sana fener tutmadıkça.',
     rain: 'Yağmur kanatları ağırlaştırır. Gökyüzü kararınca dönmeye başla.',
     winter: 'Kışın ilk çiğdemler açana kadar çiçek olmaz. Kuru ve toksan yine de uçabilirsin.',
     colony: 'Mevsimlerin kovan için ne anlama geldiği “Koloninin yılı” bölümünde yazılı.',
@@ -348,6 +349,18 @@ export const tr: GuideMessages = {
     levels: 'Her meslekte 5 düzey vardır ({levels} ustalık), her düzey o işi {share} hızlandırır.',
     abilities:
       'Yetenekler bu ömürde kazandığın ustalıkla gelir, hangi işten olursa olsun: {at} ustalıkta üç yetenekten birini seçersin. Miras aldığın yetenek ilkinin yerini tutar. Bir ömürde {n} yeteneğe yer vardır, soy seviyen {more} yer daha açar.',
+  },
+  lively: {
+    title: 'Hareketli görevler',
+    intro:
+      'On görevin yedisi kovanın dışındadır, gündüz de gece de. Sıradaki görev senden hep bir öncekinden başka bir şey ister. En sık buradakiler gelir. Her birinin kendi hayvanı, arısı ya da yeri vardır. Hepsini tek başına da partinle birlikte de yapabilirsin.',
+    home: 'Kovandaki hareketli görevler',
+    outside: 'Çayırdaki hareketli görevler',
+    night: 'Gece görevleri',
+    youngAlt: 'Altın halkaya uçan bir arı ve yanında üç genç arı',
+    youngCaption: 'Yavruların ilk uçuşu: yanında uçarlar, halka hepsi yanındayken sayılır.',
+    lightsAlt: 'Gece bir ateş böceğini izleyen arı, çevrelerinde parlayan çiçekler',
+    lightsCaption: 'Ateş böceği yolu: ışık önden gider ve seni bekler, çiçekler karanlıkta parlar.',
   },
   synergies: {
     title: 'Birlikte çalışan yetenekler',
@@ -504,6 +517,23 @@ export const tr: GuideMessages = {
     water: 'Kuş banyosu insan bahçesindedir.',
     defend: 'Kovana saldırı olunca kendiliğinden gelir.',
     rescue: 'Yakında biri yaralanınca gelir. Süre {n} saniyedir.',
+    breeze: '{n} vuruş yeter, her biri öncekinden hızlıdır. Erken ya da geç gelen vuruş sayılmaz.',
+    hungry: 'Daha çok parlayan anten yönü gösterir. Koku güçlendikçe larva yakınlaşır.',
+    shift:
+      'Peteğin girişe yakın alt kenarına konarlar, her biri {n} saniye bekler. Kursağın dolunca önce nektarı depola.',
+    inspect: 'Kesin olan yalnız kokudur, ama yağmacı ötekiler gibi yerinde duramaz. Onu kaçırmaya iki iğne yeter.',
+    beetle:
+      'Senden kaçar. Peteğin kenarına sür, soluklanmak için durmasını bekle ve hemen yanında {use} bas. Uzaktan uzanırsan yalnız ürkütürsün.',
+    young:
+      'Yanında uçarlar, acele etme. Halka yalnız hepsi yanındayken sayılır. Uzaklaşan yavruya dokununca geri gelir.',
+    stray:
+      '{n} mor koku bulutunun her birinde bir an kal. İzin sonunda bir taşın üstünde oturur: kursağından nektar ver ya da yanında {warm} basılı tut.',
+    scout: 'Burada da yolu antenlerin gösterir. Sonra eve dön ve peteğin ortasında {dance} ile dans et.',
+    butterfly: 'Tuş gerekmez, üstüne uçman yeter. Durmadan yön değiştirir: peşinden gitme, önünü kes.',
+    cobweb: 'Onu {n} ip tutar, her birine bir kez {use} yeter. Yaklaşınca örümcek yola çıkar. Ağ seni de tutar, değme.',
+    skim: 'Sazlar göründükleri kadar katıdır, üstlerine konup dinlenebilirsin. Yolun yanındaki nilüferlerde kurbağalar oturur.',
+    lights: 'Seni {n} yerde bekler. Yolun sonundaki çiçek karanlıkta parlar.',
+    mothhunt: 'Girişin önünde nöbet tut, karanlıktan çıkan her güvenin üstüne uç. {n} güve yeter.',
   },
   league: {
     intro:
@@ -557,8 +587,13 @@ export const tr: GuideMessages = {
     hornetWhere: 'Kovan girişi, çayır',
     perSecond: 'saniyede 13',
     birdWhere: '2,3 metrenin üstü, gündüz',
-    moth: 'Peteği kemirir, sana saldırmaz. Yaklaşınca kaçar.',
+    moth: 'Peteği kemirir, sana saldırmaz. Yaklaşınca kaçar. Gece başkaları da girişe uçar.',
     mothWhere: 'Kovan, çoğunlukla gece',
+    beetle: 'Balın peşindedir. Kabuğuna iğne işlemez: yakalayıp dışarı taşımak gerekir.',
+    beetleWhere: 'Petek, görevi başlayınca',
+    butterfly: 'Zararsız ve hızlıdır. Zikzak çizerek kaçar, {n} dokunuştan sonra pes eder.',
+    butterflyName: 'Kelebek',
+    butterflyWhere: 'Çayır, gündüz',
     robberWhere: 'Kovan girişi, en çok yaz sonunda',
     mouse:
       'Bal yer ve peteği kırar. Öldürülemeyecek kadar büyüktür ama yeterince iğne onu kaçırır. Arkasından sok. Doğrulunca baktığı yerdeki herkesi ısırmak üzeredir, hemen uzaklaş.',
@@ -656,6 +691,12 @@ export const tr: GuideMessages = {
   news: {
     intro: 'Oyundaki son değişiklikler, en yenisi üstte.',
     january: 'Ocak 2027',
+    lively:
+      'Kendi hayvanı, arısı ve yeri olan on üç yeni görev. Yavru arıları ilk uçuşlarına çıkar, kayıp kardeşinin kokusunu izle, ağa takılan arıyı kurtar, gelenlerin arasındaki yağmacıyı bul.',
+    outside: 'On görevin yedisi artık dışarıda, gündüz de gece de. Petekteki işler de kısaldı.',
+    nights:
+      'Geceler kısaldı, artık {night} sürüyor. Ay ve açık çiçekler yolunu aydınlatıyor, geceye özel görevler de var.',
+    reeds: 'Göldeki sazlar: aralarından uç ya da üstlerine kon.',
     shared:
       'Aynı ekranda oynayan iki kişinin görevleri artık ortak. Birinin yaptığı ikisi için de sayılıyor, ödülün tamamını ikisi de alıyor.',
     window:

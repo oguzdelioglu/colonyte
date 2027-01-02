@@ -42,7 +42,7 @@ import { figure, heading, icon, image, list, note, paragraphs, type Row, steps, 
 import { leagueSection } from './league.ts';
 import { lineageSection } from './lineage.ts';
 import { map, ZONES_ON_MAP } from './map.ts';
-import { abilityList, eventTable, rewardTable, synergyList, taskTables } from './tasks.ts';
+import { abilityList, eventTable, livelyTasks, rewardTable, synergyList, taskTables } from './tasks.ts';
 import type { Text } from './text.ts';
 import { togetherSection } from './together.ts';
 import { yearSection } from './year.ts';
@@ -293,8 +293,12 @@ function chatRules({ g, t }: Text): string {
 }
 
 /** The latest changes, each with a link to its place in the guide. */
-function newsList({ g }: Text): string {
+function newsList({ g, minutes }: Text): string {
   const january = [
+    ['lively', g('news.lively')],
+    ['duties', g('news.outside')],
+    ['seasons', g('news.nights', { night: minutes(DAY_S * NIGHT_SHARE) })],
+    ['zone-6', g('news.reeds')],
     ['shared-tasks', g('news.shared')],
     ['tasks-for-two', g('news.window')],
     ['tasks-for-two', g('news.activities')],
@@ -440,6 +444,7 @@ function tasksAndGrowth(text: Text): Chapter {
           paragraphs(g('tasks.intro')) +
           rewardTable(text) +
           paragraphs(g('tasks.streak', { share: percent(STREAK_BONUS) })) +
+          livelyTasks(text) +
           taskTables(text),
       },
       {

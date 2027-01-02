@@ -17,6 +17,7 @@ There is nothing to install and nothing to sign up for. Type a name and you are 
 ## What you do
 
 - **Live a whole life.** One bee day takes 4 minutes, a life takes 168 minutes of play. You start as a cleaner and grow into nurse, builder, guard and forager. Your bee sleeps in its cell while you are away.
+- **Always have something else to do.** No two tasks in a row ask for the same movement, and seven of ten lead out of the hive: take young bees on their first flight, cut a bee out of a spider's web, follow the fireflies through the night. At home you sniff out the robber among the bees at the entrance, or drive a beetle into a corner of the comb.
 - **Raise a lineage.** Bees die, your lineage stays. Everything you earn raises its level for good, and three goals a week add to it. Each level gives a point for the tree of inheritance, and every new life can share them out differently. The lives you have lived stay in an album, and a notebook keeps the first time of everything.
 - **Work for one colony.** Nectar, pollen, brood, comb and temperature are shared by everyone. The queen lays as well as you feed her, and the one who follows her is raised by you, with royal jelly.
 - **Live through its year.** A year takes four hours. When the hive is full, the old queen leaves with a swarm, and you guard her on the way to a hollow tree. Winter brings snow, nights of frost and a hungry mouse, and the stored honey decides how the colony gets through it.
@@ -47,6 +48,9 @@ There is nothing to install and nothing to sign up for. Type a name and you are 
     <td><img src="client/src/guide/img/swarm.webp" alt="A swarm of thousands of bees leaves the hive tree"></td>
     <td><img src="client/src/guide/img/winter.webp" alt="A bee on the snow in front of the hive"></td>
     <td><img src="client/src/guide/img/nest-comb.webp" alt="Hornets on the paper comb in their hollow log"></td>
+  </tr>
+  <tr>
+    <td colspan="3"><img src="client/src/guide/img/lights.webp" alt="A bee follows a row of fireflies over the meadow at night"></td>
   </tr>
   <tr>
     <td colspan="3"><img src="client/src/guide/img/couch-en.webp" alt="Two players at one screen with one task: one above the clover, the other one on the comb"></td>

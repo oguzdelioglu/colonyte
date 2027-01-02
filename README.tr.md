@@ -17,6 +17,7 @@ Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
 ## Oyunda ne yaparsın
 
 - **Bütün bir ömür yaşarsın.** Bir arı günü 4 dakika, bir ömür 168 dakika oyundur. Temizlikçi başlar; bakıcı, mumcu, bekçi ve tarlacı olursun. Sen yokken arın hücresinde uyur.
+- **Hep başka bir iş yaparsın.** Art arda gelen iki görev aynı hareketi istemez, on görevin yedisi de seni kovandan çıkarır: genç arıları ilk uçuşlarına götürür, örümcek ağına takılan bir arıyı kurtarır, gece ateş böceklerini izlersin. Kovandaysa girişe gelen arıların arasından yağmacıyı kokusuyla bulur ya da petekte bir böceği köşeye sıkıştırırsın.
 - **Soyunu büyütürsün.** Arılar ölür, soy kalır. Kazandığın her puan onun seviyesini kalıcı olarak yükseltir, haftanın üç hedefi de buna eklenir. Her seviye miras ağacına bir puan verir, her yeni ömürde puanları başka türlü dağıtabilirsin. Yaşadığın ömürler albümde kalır, tarla defteri her şeyin ilkini saklar.
 - **Tek bir koloni için çalışırsın.** Nektar, polen, kuluçka, petek ve ısı herkesin ortak işidir. Kraliçe beslendiği kadar yumurtlar, yerine geçecek olanı da arı sütüyle siz büyütürsünüz.
 - **Koloninin yılını yaşarsın.** Bir yıl dört saat sürer. Kovan dolunca eski kraliçe oğulla ayrılır, siz de onu bir ağaç kovuğuna kadar korursunuz. Kış kar, ayazlı geceler ve aç bir fare getirir; koloninin onu nasıl atlatacağını depodaki bal belirler.
@@ -47,6 +48,9 @@ Kurulum yok, üyelik yok. Bir ad yazar ve kovana girersin.
     <td><img src="client/src/guide/img/swarm.webp" alt="Kovan ağacından ayrılan binlerce arılık oğul"></td>
     <td><img src="client/src/guide/img/winter.webp" alt="Kovanın önünde karın üstünde bir arı"></td>
     <td><img src="client/src/guide/img/nest-comb.webp" alt="Oyuk kütükteki kâğıt petekte eşek arıları"></td>
+  </tr>
+  <tr>
+    <td colspan="3"><img src="client/src/guide/img/lights.webp" alt="Gece çayırda ateş böceklerinin izinden uçan bir arı"></td>
   </tr>
   <tr>
     <td colspan="3"><img src="client/src/guide/img/couch-tr.webp" alt="Tek ekranda, tek görevde iki kişi: biri yoncaların üstünde, öteki petekte"></td>

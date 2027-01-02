@@ -313,7 +313,7 @@ export const en = {
     sunflower: 'The most rewarding flowers. Tall, and far from home.',
     daisy: 'Both nectar and pollen. Watch for crab spiders.',
     garden: 'Pots, a fence and a bird bath. Sprayed on some mornings.',
-    pond: 'Water is here. Frogs on the lilies, dragonflies above.',
+    pond: 'Water is here, between reeds that you can land on. Frogs on the lilies, dragonflies above.',
     forest: 'Resin, honeydew and ivy, along with webs, ants and the hornet nest.',
   },
   flowers: {
@@ -336,7 +336,8 @@ export const en = {
   seasons: {
     length:
       'A day lasts {day}, of which {night} are night, and a year {n} hours, the same for everyone. Winter starts every four hours, at 02:00, 06:00, 10:00, 14:00, 18:00 and 22:00 UTC.',
-    night: 'Nights are cold and bring no flower tasks. Work in the hive or hunt moths.',
+    night:
+      'Nights are cool, but you only cool down while you stand still. The moon and the open flowers give light, fireflies lead to flowers full of nectar, and moths come to the hive. Other gathering waits for the morning, unless a friend holds a lantern for you.',
     rain: 'Rain weighs wings down. Head home when the sky darkens.',
     winter:
       'In winter there are no flowers until the first crocuses open. You can still fly while you are dry and well fed.',
@@ -352,6 +353,18 @@ export const en = {
     levels: 'Each job has 5 levels ({levels} skill), and every level makes that work {share} faster.',
     abilities:
       'Abilities come with the skill that you gain in this life, whatever the job: at {at} you choose one of three. One that you have inherited takes the place of the first. A life has room for {n} abilities, and your lineage opens {more} more places.',
+  },
+  lively: {
+    title: 'Livelier tasks',
+    intro:
+      'Seven of ten tasks lead out of the hive, by day and at night, and the next one always asks for something else than the last. The tasks here come most often. Each of them has an animal, a bee or a place of its own, and you can do them alone or with your party.',
+    home: 'Livelier tasks in the hive',
+    outside: 'Livelier tasks in the meadow',
+    night: 'Tasks of the night',
+    youngAlt: 'A bee flies towards a golden ring, with three young bees beside it',
+    youngCaption: 'First flight of the young: they keep beside you, and a ring counts when nobody is missing.',
+    lightsAlt: 'A bee follows a firefly at night, and around them the flowers glow',
+    lightsCaption: 'Firefly trail: the light goes ahead and waits for you, and the flowers shine in the dark.',
   },
   synergies: {
     title: 'Abilities that work together',
@@ -509,6 +522,25 @@ export const en = {
     water: 'The bird bath is in the human garden.',
     defend: 'Comes by itself when the hive is attacked.',
     rescue: 'Comes when someone nearby is hurt. You have {n} seconds.',
+    breeze: '{n} beats, each faster than the last. One that comes too early or too late does not count.',
+    hungry: 'The antenna that glows more shows the side. The stronger the smell, the nearer the larva.',
+    shift:
+      'They land at the lower edge of the comb near the entrance, and each of them waits {n} seconds. When your crop is full, store the nectar first.',
+    inspect:
+      'Only the smell is sure, but a robber cannot stand still like the others. Two stings are enough to drive it away.',
+    beetle:
+      'It runs away from you. Drive it to the edge of the comb, wait until it stops for breath, and press {use} right beside it. From farther away you only startle it.',
+    young:
+      'They fly beside you, so do not hurry. A ring counts only when all of them are with you. Touch one that has strayed, and it comes back.',
+    stray:
+      'Stay for a moment in each of the {n} violet clouds. At the end of the trail she sits on a stone: give her nectar from your crop, or hold {warm} beside her.',
+    scout: 'Your antennae lead you here as well. Then go home and dance in the middle of the comb with {dance}.',
+    butterfly: 'You need no key, only fly into it. It swerves again and again: do not follow it, cut the corner.',
+    cobweb:
+      '{n} threads hold her, and each of them takes one press of {use}. The spider sets out when you come near, and the web holds you as well.',
+    skim: 'The reeds are as solid as they look, and you can rest on them. Frogs sit on the lilies beside the way.',
+    lights: 'It waits for you at {n} places. The flower at the end glows in the dark.',
+    mothhunt: 'Keep watch in front of the entrance and fly into each one that comes out of the dark. It takes {n}.',
   },
   league: {
     intro:
@@ -561,8 +593,13 @@ export const en = {
     hornetWhere: 'Hive entrance, meadow',
     perSecond: '13 per second',
     birdWhere: 'Above 2.3 metres, by day',
-    moth: 'It chews the comb and does not attack. It flees when you come close.',
+    moth: 'It chews the comb and does not attack. It flees when you come close. At night others come flying to the entrance.',
     mothWhere: 'The hive, mostly at night',
+    beetle: 'It is after the honey. No sting goes through its shell: it has to be grabbed and carried out.',
+    beetleWhere: 'The comb, when its task has begun',
+    butterfly: 'Harmless and quick. It flees in zigzags and gives up after {n} touches.',
+    butterflyName: 'Butterfly',
+    butterflyWhere: 'The meadow, by day',
     robberWhere: 'Hive entrance, most often in late summer',
     mouse:
       'It eats honey and breaks the comb. It is too large to be killed, but enough stings drive it away. Sting it from behind. When it rears up it is about to bite everybody near the spot it looks at, so fly off.',
@@ -662,6 +699,12 @@ export const en = {
   news: {
     intro: 'The latest changes to the game, the newest first.',
     january: 'January 2027',
+    lively:
+      'Thirteen new tasks with animals, bees and places of their own. Lead young bees on their first flight, follow the scent of a lost sister, cut a bee out of a web, or find the robber among the visitors.',
+    outside: 'Seven of ten tasks lead outside now, by day and at night, and work on the comb is shorter.',
+    nights:
+      'Nights are shorter: they last {night}. The moon and the open flowers give light, and there are tasks for the night.',
+    reeds: 'Reeds in the pond: fly between them, or land on them.',
     shared:
       'Two players at one screen share their tasks. Whatever one of them does counts for both, and both get the whole reward.',
     window:

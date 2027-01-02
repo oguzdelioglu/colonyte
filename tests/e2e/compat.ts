@@ -26,6 +26,9 @@ import { copyServer, serveOldPage, temporaryDirectory } from './lib/versions.ts'
  * this is the last page of the website with the messages of that version. OLD=<commit> tries another.
  */
 const OLDEST_APP = process.env.OLD ?? '1416600';
+/** Work that this page has never heard of, and the last kind of animal that it can draw. */
+const YOUNGER_TASKS = ['stray', 'cobweb', 'butterfly'];
+const LAST_KIND_OF_OLDEST = Kind.mouse;
 
 declare const game: any;
 
@@ -90,6 +93,21 @@ async function playOldPage(page: Page) {
     await hoverAboveMeadow(page);
     await finishRace(page);
   });
+  await story(
+    'has a neutral text for work that it does not know, shows none of its animals, and can leave it',
+    async () => {
+      for (const task of YOUNGER_TASKS) {
+        await sendDev(page, { duty: task });
+        await waitUntil(page, `${hasTask(task)}&&${shows('.duty', en.app.unknown)}`);
+        await page.waitForTimeout(NEWS_ARRIVE_MS);
+        assert.doesNotMatch(await evaluate<string>(page, WHOLE_TEXT), RAW_TEXT);
+      }
+      const kinds = await evaluate<number[]>(page, '[...game.net.remotes.values()].map(({net})=>net.kind)');
+      assert.ok(Math.max(...kinds) <= LAST_KIND_OF_OLDEST, `kinds on the page: ${kinds}`);
+      await page.keyboard.press('KeyN');
+      await waitUntil(page, `!(${hasTask(YOUNGER_TASKS.at(-1)!)})`);
+    },
+  );
   await story('accepts the rules of the chat, writes, and reads an answer', async () => {
     await page.keyboard.press('Enter');
     await waitUntil(page, 'hud.chat.isOpen');
@@ -156,6 +174,11 @@ const CARD = {
   rec: [{ k: NEW, v: 3, best: 2 }],
 };
 type Message = [name: string, content: object];
+/** Animals and a place that the page does not know either. */
+const LIVELY_WORK = {
+  ...{ n: 1, goal: 3, job: 'forager', step: NO_LESSON },
+  ...{ at: [PLACE.x, PLACE.y, PLACE.z, 20], foe: [NUMBER, NUMBER], guests: [NUMBER] },
+};
 const NEWS: Message[] = [
   [NEW, { any: 1 }],
   ['note', { k: `${NEW}:1`, pts: 50 }],
@@ -178,6 +201,9 @@ const NEWS: Message[] = [
   ['offer', { s: 9, cur: 0, l: [{ ...OLD_TASK, k: NEW, job: NEW, zone: NUMBER }, OLD_TASK] }],
   ['duty', { k: NEW, n: 1, goal: 3, job: NEW, step: NO_LESSON, zone: NUMBER, at: [PLACE.x, PLACE.y, PLACE.z, 20] }],
   ['done', { k: NEW, step: NO_LESSON, e: 1, xp: 5, pts: 50, job: NEW, total: 3, zone: NUMBER, streak: 1 }],
+  ['duty', { ...LIVELY_WORK, k: NEW, part: NEW, cut: [NUMBER], ttl: 9 }],
+  ['duty', { ...LIVELY_WORK, k: 'stray', part: NEW }],
+  ['scene', { e: NEW, n: 1, id: NUMBER, s: 1 }],
   ['partynews', { k: NEW, by: 'Bora' }],
   ['joint', { ...BORA, k: NEW, s: 20 }],
   ['jointnews', { k: NEW, by: 'Bora' }],
@@ -290,6 +316,8 @@ const RAW_TEXT = new RegExp(
 );
 /** Long enough for everything to appear. */
 const LOOK_MS = 120;
+/** Until the animals of a task have come in with a snapshot as well. */
+const NEWS_ARRIVE_MS = 400;
 
 /** Hands the page a message as if it came from the server. */
 const receive = (page: Page, [name, content]: Message) =>

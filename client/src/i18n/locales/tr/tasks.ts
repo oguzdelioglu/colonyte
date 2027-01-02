@@ -179,7 +179,7 @@ export const tasks: Messages['tasks'] = {
       text: 'Kirli gözden mum kırıntısını al, kovandan uzağa bırak.',
     },
     moth: {
-      title: 'Güve avı',
+      title: 'Petekteki güve',
       text: 'Mum güvesi peteği kemirir. Bul ve sok.',
     },
     ant: {

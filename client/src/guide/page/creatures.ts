@@ -1,5 +1,6 @@
 // Cards of the animals. Their numbers come from the rules of the game.
 import { Kind } from '../../../../shared/constants.ts';
+import { BUTTERFLY } from '../../../../shared/scenes.ts';
 import { GROUNDS, WILD } from '../../../../shared/wild.ts';
 import type { MessageKey } from '../../i18n/types.ts';
 import { type Fact, image, terms } from './html.ts';
@@ -16,7 +17,7 @@ const BIRD_DAMAGE = '78';
 const card = (id: string, name: string, description: string, facts: readonly Fact[]) =>
   `<article class="beast" id="foe-${id}">${image(id, name, 720, 480)}<div><h3>${name}</h3><p>${description}</p><dl>${terms(facts)}</dl></div></article>`;
 
-export function creatureCards({ g, t, zone, seconds }: Text): string {
+export function creatureCards({ g, t, game, rich, zone, seconds }: Text): string {
   const zonesOf = (kind: Kind) =>
     GROUNDS.flatMap((ground, index) => (ground.foes.some(([foe]) => foe === kind) ? [zone(index)] : [])).join(', ');
   const where = (place: string): Fact => [g('labels.where'), place];
@@ -75,6 +76,10 @@ export function creatureCards({ g, t, zone, seconds }: Text): string {
       where(g('creatures.mothWhere')),
       health(String(moth.hp)),
       skill(moth.xp),
+    ]),
+    card('beetle', rich(game.tasks.duties.beetle.title), g('creatures.beetle'), [where(g('creatures.beetleWhere'))]),
+    card('butterfly', g('creatures.butterflyName'), g('creatures.butterfly', { n: BUTTERFLY.touches }), [
+      where(g('creatures.butterflyWhere')),
     ]),
     card('grub', t('creatures.grub'), g('creatures.grub'), [where(zonesOf(Kind.grub)), health(String(grub.hp))]),
   ].join('');

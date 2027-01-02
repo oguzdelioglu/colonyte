@@ -7,7 +7,17 @@ import { figure, heading, image, list, paragraphs, steps, table } from './html.t
 import { taskTable } from './tasks.ts';
 import type { Text } from './text.ts';
 
-const TASKS = ['prey', 'bite', 'nestfood', 'grub', 'visit', 'dragonfly', 'loot'] as const;
+export const TASKS_OF_HORNETS = [
+  'prey',
+  'bite',
+  'nestfood',
+  'grub',
+  'visit',
+  'butterfly',
+  'mothhunt',
+  'dragonfly',
+  'loot',
+] as const;
 
 function storeyTable({ g, number }: Text): string {
   const rows = STOREYS.map((prey, index) => [String(index + 1), number(prey), number(juiceOf(index + 1))]);
@@ -37,7 +47,7 @@ export function hornetSection(text: Text): string {
     ) +
     heading('hornet-tasks', g('hornet.tasksTitle')) +
     paragraphs(g('hornet.tasks')) +
-    taskTable(TASKS, text) +
+    taskTable(TASKS_OF_HORNETS, text) +
     heading('nest', g('hornet.nestTitle')) +
     figure(image('nest-comb', g('hornet.combAlt'), 1280, 720), g('hornet.combCaption')) +
     paragraphs(g('hornet.nest', { n: PLAYER_PREY })) +

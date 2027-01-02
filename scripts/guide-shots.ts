@@ -8,6 +8,7 @@ import { CHAMPIONS, prepareChampions } from './guide-shots/champions.ts';
 import { LINEAGE } from './guide-shots/lineage.ts';
 import { DISPLAYS, STILLS } from './guide-shots/stills.ts';
 import { OUTPUT, type Picture, RAW, Studio } from './guide-shots/studio.ts';
+import { DAY_TASKS, NIGHT_TASKS } from './guide-shots/tasks.ts';
 import { TWO_PLAYERS } from './guide-shots/two-players.ts';
 import { AUTUMN, SPRING, WINTER } from './guide-shots/year.ts';
 import { offsetFor, stage } from './stage.ts';
@@ -31,7 +32,8 @@ const SUMMER = { season: 1.38, day: 0.38 };
 const SESSIONS: Session[] = [
   { ...SUMMER, pictures: STILLS, atOnce: 3 },
   { ...SUMMER, pictures: DISPLAYS },
-  { ...SUMMER, pictures: [...TWO_PLAYERS, ...ACTIVITIES, ...LINEAGE] },
+  { ...SUMMER, pictures: [...TWO_PLAYERS, ...ACTIVITIES, ...DAY_TASKS, ...LINEAGE] },
+  { ...SUMMER, day: 0.9, pictures: NIGHT_TASKS },
   { ...SUMMER, pictures: CHAMPIONS, prepare: prepareChampions },
   { season: 0.8, day: 0.34, pictures: SPRING },
   { season: 2.3, day: 0.45, pictures: AUTUMN },

@@ -178,7 +178,7 @@ export const tasks = {
       text: 'Pick debris from a dirty cell and drop it away from the hive.',
     },
     moth: {
-      title: 'Moth hunt',
+      title: 'Moth in the comb',
       text: 'Wax moths chew the comb. Find one and sting it.',
     },
     ant: {

@@ -1,18 +1,19 @@
 // Tables of tasks, abilities and colony events.
 import { DOWN_S, JOBS, type Job, PERKS } from '../../../../shared/constants.ts';
 import { DUTY_RISK, REWARDS } from '../../../../shared/rules.ts';
+import { BREEZE, COBWEB, LIGHTS, MOTHS, SHIFT, STRAY } from '../../../../shared/scenes.ts';
 import { STORM, STORM_SECONDS } from '../../../../shared/storm.ts';
 import { SYNERGIES, type SynergyName } from '../../../../shared/synergy.ts';
 import type { MessageKey } from '../../i18n/types.ts';
 import type { IconName } from '../../ui/dom.ts';
-import { heading, icon, type Row, table } from './html.ts';
+import { figure, heading, icon, image, paragraphs, type Row, table } from './html.ts';
 import type { Text } from './text.ts';
 
 type TaskName = keyof Text['game']['tasks']['duties'];
 type EventName = keyof Text['game']['tasks']['events'];
 type Perk = (typeof PERKS)[number];
 
-const TASKS_OF_JOB: Record<Job, readonly TaskName[]> = {
+export const TASKS_OF_JOB: Record<Job, readonly TaskName[]> = {
   cleaner: ['clean', 'groom', 'trash', 'moth', 'snow'],
   nurse: ['feed', 'queen', 'royal', 'give', 'warm', 'thaw'],
   builder: ['build', 'repair', 'honey', 'uncap'],
@@ -34,6 +35,25 @@ const TASKS_OF_JOB: Record<Job, readonly TaskName[]> = {
   ],
 };
 const URGENT_TASKS: readonly TaskName[] = ['defend', 'rescue'];
+/** The livelier tasks, by the place and the time in which they come, each with its job. */
+export const LIVELY_TASKS: Record<'home' | 'outside' | 'night', Partial<Record<TaskName, Job>>> = {
+  home: { breeze: 'nurse', hungry: 'nurse', shift: 'builder', inspect: 'guard', beetle: 'cleaner' },
+  outside: {
+    ...{ young: 'nurse', stray: 'nurse', scout: 'forager' },
+    ...{ butterfly: 'forager', cobweb: 'guard', skim: 'forager' },
+  },
+  night: { lights: 'forager', mothhunt: 'guard' },
+};
+/** The {n} of an advice. */
+const ADVICE_NUMBER: Partial<Record<TaskName, number>> = {
+  rescue: DOWN_S,
+  breeze: BREEZE.beats,
+  shift: SHIFT.patience,
+  stray: STRAY.traces,
+  cobweb: COBWEB.threads,
+  lights: LIGHTS.lights,
+  mothhunt: MOTHS.moths,
+};
 const EVENT_SECONDS: readonly (readonly [EventName, number])[] = [
   ['flow', 180],
   ['ants', 160],
@@ -65,19 +85,42 @@ function dangerOf(task: TaskName, { g, risk }: Text): string {
   return risk(DUTY_RISK[task] ?? 1);
 }
 
-function taskRow(task: TaskName, text: Text): Row {
+function taskRow(task: TaskName, text: Text, job?: Job): Row {
   const { g, game, guide, rich } = text;
   const values = { place: g('tasks.farZone') };
   const { title, text: description } = game.tasks.duties[task];
   const advice = task in guide.howTo ? guide.howTo[task as keyof typeof guide.howTo] : '';
-  const howTo = advice ? `<span class="how">${rich(advice, { n: DOWN_S })}</span>` : '';
-  return [rich(title, values), `${rich(description, values)} ${howTo}`, dangerOf(task, text)];
+  const howTo = advice ? `<span class="how">${rich(advice, { n: ADVICE_NUMBER[task] ?? 0 })}</span>` : '';
+  const jobNote = job ? `<span class="job">${rich(game.jobs[job])}</span>` : '';
+  return [rich(title, values) + jobNote, `${rich(description, values)} ${howTo}`, dangerOf(task, text)];
 }
 
-export function taskTable(tasks: readonly TaskName[], text: Text): string {
+const tableOf = (rows: readonly Row[], { g }: Text) =>
+  table([g('labels.task'), g('labels.whatToDo'), g('labels.danger')], rows, 'duties');
+
+export const taskTable = (tasks: readonly TaskName[], text: Text): string =>
+  tableOf(
+    tasks.map((task) => taskRow(task, text)),
+    text,
+  );
+
+/** The livelier tasks: in the hive, in the meadow and at night. */
+export function livelyTasks(text: Text): string {
   const { g } = text;
-  const rows = tasks.map((task) => taskRow(task, text));
-  return table([g('labels.task'), g('labels.whatToDo'), g('labels.danger')], rows, 'duties');
+  const section = (place: keyof typeof LIVELY_TASKS, title: string) => {
+    const tasks = Object.entries(LIVELY_TASKS[place]) as [TaskName, Job][];
+    const rows = tasks.map(([task, job]) => taskRow(task, text, job));
+    return heading(`lively-${place}`, title) + tableOf(rows, text);
+  };
+  return (
+    heading('lively', g('lively.title')) +
+    paragraphs(g('lively.intro')) +
+    figure(image('young', g('lively.youngAlt'), 1280, 640), g('lively.youngCaption')) +
+    section('home', g('lively.home')) +
+    section('outside', g('lively.outside')) +
+    section('night', g('lively.night')) +
+    figure(image('lights', g('lively.lightsAlt'), 1280, 640), g('lively.lightsCaption'))
+  );
 }
 
 /** The tasks of the bees, by job. */
