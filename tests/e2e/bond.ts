@@ -7,7 +7,7 @@ import { BOND_POINTS, BOND_STEPS, twinStyle } from '../../shared/bond.ts';
 import { isContest, JOINT_PARTS, JOINT_TASKS, type JointTask } from '../../shared/joint.ts';
 import { RINGS } from '../../shared/rings.ts';
 import { announces, HAS_JOINED, hasTask, PAGE_IS_READY, shows, showsToast, VEIL_IS_GONE } from './lib/conditions.ts';
-import { evaluate, sendDev, waitUntil } from './lib/page.ts';
+import { comesTrue, evaluate, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
 import { DESKTOP, FIT, PHONE, type Screen, TestGame } from './lib/test-game.ts';
 import { en, messagePattern } from './lib/texts.ts';
@@ -51,14 +51,19 @@ async function takeTurns(): Promise<[Page, Page]> {
 
 /** In turn with the key and with the button on the phone. The server lets nobody give up two tasks within 4 seconds. */
 const GIVE_UP_PAUSE_MS = 4200;
+/** Its seconds are longer when the computer is busy, so that a press may still come too early. */
+const MOST_ATTEMPTS = 4;
 const givenUpAt = [0, 0];
 async function giveUp(task: JointTask) {
   const turn = JOINT_TASKS.indexOf(task) % 2;
   await ada.waitForTimeout(Math.max(0, givenUpAt[turn]! + GIVE_UP_PAUSE_MS - Date.now()));
-  givenUpAt[turn] = Date.now();
   const isAdasTurn = turn === 0;
-  if (isAdasTurn) await ada.keyboard.press('KeyN');
-  else await bora.tap('.duty .skip');
+  for (let i = 0; i < MOST_ATTEMPTS && !(await evaluate<boolean>(ada, hasTask(WORK))); i++) {
+    givenUpAt[turn] = Date.now();
+    if (isAdasTurn) await ada.keyboard.press('KeyN');
+    else await bora.tap('.duty .skip');
+    await comesTrue(ada, hasTask(WORK), 1500);
+  }
   await bothSee(hasTask(WORK));
   const [mate, name] = isAdasTurn ? ([bora, 'Ada'] as const) : ([ada, 'Bora'] as const);
   await waitUntil(mate, showsToast(named(en.bond.newsLeft, name)));
