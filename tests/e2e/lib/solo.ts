@@ -78,6 +78,15 @@ export class Solo {
     await flyTo(this.page, [x + dx, y + dy, z + dz]);
   }
 
+  /** Keeps the bee there until the condition is true: the wind carries away whoever only hovers. */
+  async stay(until: string) {
+    for (let i = 0; i < MOST_TRIES && !(await comesTrue(this.page, until, 700)); i++) {
+      const place = await evaluate<Place | null>(this.page, 'game.guide.duty.at??null');
+      if (place) await flyTo(this.page, place);
+    }
+    await waitUntil(this.page, until);
+  }
+
   /** The bee is so near to where the task wants it to be, in cm. */
   isWithin = (distance: number) =>
     `((at)=>!!at&&Math.hypot(at[0]-game.self.x,at[1]-game.self.y,at[2]-game.self.z)<${distance})(game.guide.duty.at)`;

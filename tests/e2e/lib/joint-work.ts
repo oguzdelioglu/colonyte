@@ -10,8 +10,8 @@ import { cellAt, standOnCell } from './standing.ts';
 /** A cell in the middle of a comb. Two bees on cells with this distance can reach each other. */
 export const CELL = cellAt(3, 45, 30);
 export const BESIDE = 2;
-/** More presses than any work on the comb takes. */
-const MOST_PRESSES = 12;
+/** More presses than any work takes, also when the pictures come so slowly that many of them miss the bright zone. */
+const MOST_PRESSES = 30;
 /** A press that lasts longer than this has missed the bright zone. */
 const LONGEST_PRESS_MS = 6000;
 /** More flights around the animal than it needs to turn to one of the two. */

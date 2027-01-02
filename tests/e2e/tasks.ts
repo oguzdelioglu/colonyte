@@ -98,7 +98,7 @@ const PLAYS: Record<SceneTask | 'skim', Play> = {
     for (let ring = 1; ring <= YOUNG_RINGS; ring++) {
       await waitUntil(page, hasPart('lead', 'pause'));
       await solo.toPlace();
-      await waitUntil(page, solo.hasDone(ring));
+      await solo.stay(solo.hasDone(ring));
       if (!straysAfter.includes(ring)) continue;
       await waitUntil(page, `${hasPart('fetch')}&&${SEES_FOE}`);
       await solo.follow(solo.hasLeft('fetch'));
@@ -119,6 +119,7 @@ const PLAYS: Record<SceneTask | 'skim', Play> = {
     await work(page, hasPart('bring'));
     // she follows by herself, and is at home when she is there as well
     await solo.toPlace();
+    await solo.stay(solo.isOver);
   },
 
   async scout(solo) {
