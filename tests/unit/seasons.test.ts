@@ -5,9 +5,9 @@ import { Colony } from '../../server/colony.ts';
 import { Game } from '../../server/game.ts';
 import { Store } from '../../server/persist.ts';
 import { Sky } from '../../server/weather.ts';
-import { YEAR_S } from '../../shared/constants.ts';
+import { DAY_S, YEAR_S } from '../../shared/constants.ts';
 import { Rng } from '../../shared/rng.ts';
-import { airTemp, calendar } from '../../shared/seasons.ts';
+import { airTemp, calendar, NIGHT_SHARE, secondsUntil, shareOfDay } from '../../shared/seasons.ts';
 import { epochFor } from './helpers.ts';
 
 const NOON = 0.5;
@@ -29,6 +29,30 @@ test('the temperature never jumps, also not at the turn of the year', () => {
     assert.ok(Math.abs(now - before) <= MAX_CHANGE, `season ${season.toFixed(2)}: ${before} → ${now} °C`);
     before = now;
   }
+});
+
+test('the night is shorter than the day, and the time of day never jumps', () => {
+  const sunset = 0.75;
+  const night = secondsUntil(0, 1 - sunset) + DAY_S - secondsUntil(0, sunset);
+  assert.ok(Math.abs(night - DAY_S * NIGHT_SHARE) < 1e-6, `${night} s`);
+  assert.ok(night < DAY_S / 2);
+  let before = calendar(0).day;
+  assert.equal(before, 0, 'the whole day begins at midnight');
+  for (let time = 1; time < DAY_S; time++) {
+    const { day } = calendar(time);
+    assert.ok(day > before && day - before < 0.005, `${time} s: ${before} → ${day}`);
+    assert.ok(Math.abs(shareOfDay(day) - time / DAY_S) < 1e-9, `${time} s: the way back`);
+    before = day;
+  }
+});
+
+test('the next time it is as late as this is found from every moment', () => {
+  for (const now of [0, 100, 400, 719, 1e9 + 7])
+    for (const later of [0, 0.2, 0.25, 0.5, 0.8, 0.99]) {
+      const { day } = calendar(now + secondsUntil(now, later));
+      const difference = Math.abs(day - later);
+      assert.ok(Math.min(difference, 1 - difference) < 1e-6, `${now}: ${later} → ${day}`);
+    }
 });
 
 const measure = (colony: Colony) => ({

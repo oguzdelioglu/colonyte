@@ -20,6 +20,32 @@ const YEAR_START_S = 7200;
 /** The season stays below 4, where the next spring would begin. */
 const MAX_SEASON = 3.9999;
 
+/** Sunrise and sunset, as a time of day: 0 is midnight, 0.5 is noon. */
+const SUNRISE = 0.25;
+const SUNSET = 1 - SUNRISE;
+/** Share of a whole day from sunset to sunrise. The night is shorter than the day, so the sun is faster below the horizon. */
+export const NIGHT_SHARE = 1 / 3;
+const DAWN = NIGHT_SHARE / 2;
+
+/** The time of day when this share of a whole day has passed since midnight. */
+function timeOfDay(share: number): number {
+  if (share < DAWN) return (share / DAWN) * SUNRISE;
+  if (share > 1 - DAWN) return 1 - ((1 - share) / DAWN) * SUNRISE;
+  return SUNRISE + ((share - DAWN) / (1 - NIGHT_SHARE)) * (SUNSET - SUNRISE);
+}
+
+/** The other way round: the share of a whole day that has passed since midnight at this time of day. */
+export function shareOfDay(time: number): number {
+  if (time < SUNRISE) return (time / SUNRISE) * DAWN;
+  if (time > SUNSET) return 1 - ((1 - time) / SUNRISE) * DAWN;
+  return DAWN + ((time - SUNRISE) / (SUNSET - SUNRISE)) * (1 - NIGHT_SHARE);
+}
+
+const shareAt = (time: number) => (((time / DAY_S) % 1) + 1) % 1;
+/** Seconds from this moment until the next time it is as late as this. */
+export const secondsUntil = (time: number, later: number) =>
+  ((((shareOfDay(later) - shareAt(time)) % 1) + 1) % 1) * DAY_S;
+
 /** @param time seconds since 1970 */
 export function calendar(time: number): Calendar {
   const sinceStart = time - YEAR_START_S;
@@ -41,7 +67,7 @@ export function calendar(time: number): Calendar {
     left = YEAR_S - yearTime;
   }
   return {
-    day: (((time / DAY_S) % 1) + 1) % 1,
+    day: timeOfDay(shareAt(time)),
     season: Math.min(season, MAX_SEASON),
     year,
     left,

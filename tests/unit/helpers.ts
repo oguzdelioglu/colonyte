@@ -9,8 +9,9 @@ import { Game, type GameOptions } from '../../server/game.ts';
 import { Mode } from '../../shared/actions.ts';
 import { groupOf } from '../../shared/chat-rules.ts';
 import { Cell, neighbors } from '../../shared/comb.ts';
-import { AUTUMN_S, Button, DAY_S, DT, Kind, SPRING_S, SUMMER_S, WINTER_S, YEAR_S } from '../../shared/constants.ts';
+import { AUTUMN_S, Button, DT, Kind, SPRING_S, SUMMER_S, WINTER_S, YEAR_S } from '../../shared/constants.ts';
 import type { NetInput } from '../../shared/protocol.ts';
+import { secondsUntil } from '../../shared/seasons.ts';
 import { CELLS_PER_SIDE, COMB, type Flower, Surface } from '../../shared/world.ts';
 import { readLikePage14 } from './page-14.ts';
 
@@ -29,7 +30,7 @@ export function epochFor(season: number, timeOfDay?: number) {
   const index = Math.floor(season);
   const epoch = YEAR_ZERO + YEAR_S * 1000 + starts[index]! + (season - index) * lengths[index]!;
   if (timeOfDay === undefined) return epoch;
-  return epoch + ((((timeOfDay - ((epoch / DAY_S) % 1)) % 1) + 1) % 1) * DAY_S;
+  return epoch + secondsUntil(epoch, timeOfDay);
 }
 
 /** Number of a comb cell. Sides 2 and 3 are the two faces of the middle comb. */

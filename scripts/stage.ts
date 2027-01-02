@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { createServer, type Plugin } from 'vite';
 import { DAY_S } from '../shared/constants.ts';
-import { calendar } from '../shared/seasons.ts';
+import { calendar, secondsUntil } from '../shared/seasons.ts';
 
 /**
  * The ports depend on the process, so that several tests can run at the same time. They stay below 49152: from there on
@@ -24,7 +24,7 @@ const MAX_DAYS_AHEAD = 20;
 /** Seconds to add to the clock of the server to reach a season (0..4) and a time of day (0..1). */
 export function offsetFor(season: number, day: number) {
   const now = Date.now() / 1000;
-  const untilTimeOfDay = ((((day - calendar(now).day) % 1) + 1) % 1) * DAY_S;
+  const untilTimeOfDay = secondsUntil(now, day);
   let best = 0;
   let smallestError = 1e9;
   for (let days = 0; days <= MAX_DAYS_AHEAD; days++) {

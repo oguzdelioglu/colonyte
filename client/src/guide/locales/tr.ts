@@ -332,7 +332,7 @@ export const tr: GuideMessages = {
   },
   seasons: {
     length:
-      'Bir gün {day}, bir yıl {n} saat sürer ve herkes için aynıdır. Kış Türkiye saatiyle 01, 05, 09, 13, 17 ve 21’de başlar.',
+      'Bir gün {day} sürer, {night} kadarı gecedir. Bir yıl {n} saattir ve herkes için aynıdır. Kış Türkiye saatiyle 01, 05, 09, 13, 17 ve 21’de başlar.',
     night: 'Gece soğuktur ve çiçek görevi verilmez. Kovanda çalış ya da güve avla.',
     rain: 'Yağmur kanatları ağırlaştırır. Gökyüzü kararınca dönmeye başla.',
     winter: 'Kışın ilk çiğdemler açana kadar çiçek olmaz. Kuru ve toksan yine de uçabilirsin.',

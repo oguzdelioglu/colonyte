@@ -335,7 +335,7 @@ export const en = {
   },
   seasons: {
     length:
-      'A day lasts {day} and a year {n} hours, the same for everyone. Winter starts every four hours, at 02:00, 06:00, 10:00, 14:00, 18:00 and 22:00 UTC.',
+      'A day lasts {day}, of which {night} are night, and a year {n} hours, the same for everyone. Winter starts every four hours, at 02:00, 06:00, 10:00, 14:00, 18:00 and 22:00 UTC.',
     night: 'Nights are cold and bring no flower tasks. Work in the hive or hunt moths.',
     rain: 'Rain weighs wings down. Head home when the sky darkens.',
     winter:

@@ -79,6 +79,7 @@ test('bees that stray from the cluster get numb, and a bee next to them warms th
   force(game, bee, 'thaw');
   player.skilled = true;
   const isLyingStill = ({ act }: Entity) => act === Act.sleep;
+  const warmed: number[] = [];
   advance(game, 25, [player], () => game.winter.numb().some(isLyingStill));
   for (let round = 0; round < 2; round++) {
     game.winter.provideNumb(bee);
@@ -96,6 +97,8 @@ test('bees that stray from the cluster get numb, and a bee next to them warms th
     advance(game, 0.3, [player]);
     assert.ok(!numb.bot!.isNumb);
     assert.notEqual(numb.act, Act.sleep);
+    assert.ok(!warmed.includes(numb.id), 'not the same one again');
+    warmed.push(numb.id);
   }
   assert.equal(player.lastMessage('done').k, 'thaw');
   // at rest again, and nobody gets numb in summer
@@ -103,7 +106,8 @@ test('bees that stray from the cluster get numb, and a bee next to them warms th
 });
 
 test('a numb bee lies on the side of a comb, where others can stand beside her, and nearly always outside the cluster', () => {
-  const { game, player } = start(NIGHT);
+  // whoever has come round stays with the others for a while, so there have to be enough of them
+  const { game, player } = start({ ...NIGHT, bees: 36 });
   const { hiveY } = game.world;
   const distances: number[] = [];
   for (let round = 0; round < 5; round++) {

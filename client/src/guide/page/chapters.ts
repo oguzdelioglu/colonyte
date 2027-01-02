@@ -25,6 +25,7 @@ import { MAX_PEOPLE } from '../../../../shared/people.ts';
 import { MAX_PLAYERS } from '../../../../shared/places.ts';
 import { REPORT_HOURS } from '../../../../shared/reports.ts';
 import { NEWCOMER, REST } from '../../../../shared/rules.ts';
+import { NIGHT_SHARE } from '../../../../shared/seasons.ts';
 import { SURGE } from '../../../../shared/surge.ts';
 import { GROUNDS } from '../../../../shared/wild.ts';
 import { ZONE_KEYS } from '../../../../shared/world.ts';
@@ -400,7 +401,13 @@ function theMeadow(text: Text): Chapter {
         id: 'seasons',
         title: g('sections.seasons'),
         body:
-          paragraphs(g('seasons.length', { day: minutes(DAY_S), n: YEAR_S / SECONDS_PER_HOUR })) +
+          paragraphs(
+            g('seasons.length', {
+              day: minutes(DAY_S),
+              night: minutes(DAY_S * NIGHT_SHARE),
+              n: YEAR_S / SECONDS_PER_HOUR,
+            }),
+          ) +
           yearBar(text) +
           list(
             g('seasons.night'),

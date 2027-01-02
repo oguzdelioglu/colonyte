@@ -49,6 +49,8 @@ const STRAYING_STOPS = 1.5;
  * is `height` above that of the hollow, and not near the edge of the comb, where nobody could stand beside her (cm).
  */
 const STRAYING = { height: 8, from: 15, to: 23, down: 0.3, edge: 2.5 } as const;
+/** Once it has come round it stays with the others for at least this time (s). */
+const RECOVERY_SECONDS = 60;
 /** How long a bot tries to reach an injured player (s). */
 const RESCUE_SECONDS = 52;
 const DANCE_SECONDS = 24;
@@ -103,6 +105,7 @@ export class Brain extends Pilot {
   lairUntil = 0;
   /** Numb with cold, away from the winter cluster: time until it comes round by itself (s), and where it strays to. */
   private numbSeconds = 0;
+  private recoversUntil = 0;
   private strayY = 0;
   private strayZ = 0;
   private helpDelay = 0;
@@ -155,6 +158,11 @@ export class Brain extends Pilot {
     return isWorker && !this.isNumb && !this.newborn && !this.patient && this.pauseLeft <= 0;
   }
 
+  /** Whether it could stray from the cluster. Nobody warms the same bee twice in a row. */
+  get canStray() {
+    return this.isFree && this.game.time >= this.recoversUntil;
+  }
+
   /** Leaves the warm middle of the comb and gets numb there. */
   stray(seconds: number) {
     const { rng, world } = this.game;
@@ -169,6 +177,7 @@ export class Brain extends Pilot {
   /** Somebody has warmed it, or something else has happened to it. */
   comeRound() {
     this.numbSeconds = 0;
+    this.recoversUntil = this.game.time + RECOVERY_SECONDS;
     if (this.entity.act === Act.sleep) this.entity.setAct(Act.none);
   }
 

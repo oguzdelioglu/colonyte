@@ -89,7 +89,7 @@ export class Winter {
   private strays(): Entity[] {
     return this.game.entities.filter(
       ({ bot, owner, isBee, isOnFeet, body }) =>
-        bot?.isFree && !owner && isBee && isOnFeet && body.mode === Mode.walk && body.tag === Surface.comb,
+        bot?.canStray && !owner && isBee && isOnFeet && body.mode === Mode.walk && body.tag === Surface.comb,
     );
   }
 
