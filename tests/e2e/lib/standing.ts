@@ -9,6 +9,7 @@ export interface Spot {
   x: number;
   z: number;
 }
+export type Place = readonly [x: number, y: number, z: number];
 /** An open part of the meadow. */
 export const MEADOW: Spot = { x: 300, z: 100 };
 
@@ -45,6 +46,18 @@ export async function hoverAt(page: View, spot: Spot, height: number, changes: o
   );
   await sendDev(page, { set: { ...HEALTHY, ...changes }, tp: [x, y, z] });
   await waitUntil(page, `${inMode(Mode.fly)}&&${isNear(spot)}`);
+}
+
+/** From here on a place counts as reached, in cm. */
+const REACHED = 14;
+
+/** In the air at a place, in good health, with the load that the bee has. */
+export async function flyTo(page: View, [x, y, z]: Place) {
+  await sendDev(page, { set: { energy: 90, hp: 100, heat: 36 }, tp: [x, y, z] });
+  await waitUntil(
+    page,
+    `${inMode(Mode.fly)}&&Math.hypot(game.self.x-(${x}),game.self.y-(${y}),game.self.z-(${z}))<${REACHED}`,
+  );
 }
 
 /** On the ground, in good health. */

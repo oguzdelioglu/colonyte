@@ -24,9 +24,9 @@ export async function installProbe({ width, height }: PictureSize) {
   /** The depth goes through a colour with 8 bits per channel, as a share of this distance. */
   const DEPTH_RANGE = 6000;
   const FIELD_OF_VIEW = 0.9;
-  /** A material that rays ignore: flowers are not drawn either. */
-  const SKIPPED_MATERIAL = 1;
   const NOTHING_HIT = 1e9;
+  /** Surface.flower */
+  const FLOWER = 1;
   /** Mode.fly */
   const FLYING = 0;
   /** Closer to a surface than this, the camera would stand in it. */
@@ -50,14 +50,24 @@ export async function installProbe({ width, height }: PictureSize) {
   // The renderer of the page itself: the variable keeps bundlers and type checkers from resolving the address.
   const load = (address: string) => import(/* @vite-ignore */ address);
   const { Program, fullscreen, target, gl } = await load('/src/engine/gl.ts');
+  const { PROPS_VERTEX, PROPS_FRAGMENT } = await load('/src/world/props/shader.ts');
+  const { Material } = await load('/src/world/props/material.ts');
 
-  // Only solid bodies stay in the picture.
+  // Only solid bodies stay in the picture. Flowers are compared nowhere, so the rays pass through them as well.
   const drawNothing = () => {};
   for (const part of ['grass', 'foliage', 'motes', 'critters', 'water'])
     for (const method of ['draw', 'opaque', 'transparent', 'shadow'])
       if (scene[part][method]) scene[part][method] = drawNothing;
   for (const method of ['opaque', 'transparent', 'shadow']) crew[method] = drawNothing;
   for (const method of ['draw', 'shadow']) scene.flowers[method] = drawNothing;
+  for (const prim of world.prims) if (prim.tag === FLOWER) prim.off = true;
+  // The leaves of the reeds give way to a bee: they are moved out of the picture.
+  const withoutLeaves = `if (vM == ${Material.reed} && aM.w > 0u) gl_Position = vec4(2., 2., 2., 1.);\n}`;
+  scene.props.program = new Program(
+    'props without leaves',
+    PROPS_VERTEX.trimEnd().replace(/\}$/, withoutLeaves),
+    PROPS_FRAGMENT,
+  );
 
   /** Writes the distance along the view direction into the three colour channels. */
   const depthProgram = new Program(
@@ -153,7 +163,7 @@ void main() {
     eye[1] + direction[1] * distance,
     eye[2] + direction[2] * distance,
   ];
-  const findNearest = ([x, y, z]: Point) => world.nearest(x, y, z, hit, SKIPPED_MATERIAL);
+  const findNearest = ([x, y, z]: Point) => world.nearest(x, y, z, hit);
   /** Distance from the camera to the solid surface. Afterwards `hit` is the last surface near the ray. */
   const castRay = (direction: Point, maxDistance: number) => {
     let distance = 0;

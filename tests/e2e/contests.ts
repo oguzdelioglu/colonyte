@@ -6,7 +6,7 @@ import { shows, showsToast } from './lib/conditions.ts';
 import { Couple, hasBeenTold, hasDone, hasPart } from './lib/couple.ts';
 import { evaluate, holdKey, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
-import { standOnFlower } from './lib/standing.ts';
+import { flyTo, standOnFlower } from './lib/standing.ts';
 import { TestGame } from './lib/test-game.ts';
 import { en } from './lib/texts.ts';
 
@@ -71,11 +71,11 @@ await story('tag: a touch makes the other one it, and nobody counts seconds outs
     runner,
     '({x:game.self.x,y:game.self.y,z:game.self.z})',
   );
-  await couple.flyTo(catcher, [x + 2, y, z]);
+  await flyTo(catcher, [x + 2, y, z]);
   await waitUntil(catcher, hasPart('flee'));
   await waitUntil(runner, hasPart('chase'));
   await waitUntil(runner, showsToast(en.joint.caughtYou));
-  await couple.flyTo(catcher, [x + 260, y + 20, z]);
+  await flyTo(catcher, [x + 260, y + 20, z]);
   await waitUntil(catcher, hasPart('outside'));
   await sendDev(ada, { left: 1 });
   // the one who was caught first has been free for longer

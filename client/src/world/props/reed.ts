@@ -18,6 +18,8 @@ const LEAF_ROOT = 7;
 const BROKEN = { share: 0.16, at: [0.5, 0.78], turn: 2 } as const;
 /** Sideways movement of a tip in the wind, as a share of the length. */
 const SWAY = 0.03;
+/** The extra value of a vertex is its share of the way to the tip of the leaf, and at least this: 0 is no leaf. */
+const MIN_LEAF_SHARE = 0.01;
 
 export function addReed(builder: SolidBuilder, reed: Reed, seed: number, detail: MeshDetail) {
   const random = new Rng(Math.floor(seed * 99_999) + 11);
@@ -148,7 +150,7 @@ function addLeaf(
         material: Material.reed,
         seed: (seed * 7.3 + angle) % 1,
         tint: Part.green,
-        extra: share,
+        extra: Math.max(MIN_LEAF_SHARE, share),
       });
     };
     builder.addGrid(columns, rows, vertexAt, isBack);

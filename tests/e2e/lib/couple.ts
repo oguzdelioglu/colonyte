@@ -1,11 +1,11 @@
 // Two players of one party, each on a page of their own, who do something together from its start to its end. Shared by the
 // tests of the work for two and of the contests.
 import type { Page } from 'playwright-core';
-import { Mode } from '../../../shared/actions.ts';
 import type { JointPart, JointTask } from '../../../shared/joint.ts';
-import { hasTask, inMode } from './conditions.ts';
+import type { ScenePart } from '../../../shared/scenes.ts';
+import { hasTask } from './conditions.ts';
 import { evaluate, sendDev, waitUntil } from './page.ts';
-import { HEALTHY, hoverAt, MEADOW, type Spot } from './standing.ts';
+import { flyTo, HEALTHY, hoverAt, MEADOW, type Place, type Spot } from './standing.ts';
 import { DESKTOP, type TestGame } from './test-game.ts';
 
 /** An ordinary task, which waits while the two do something together. */
@@ -13,13 +13,9 @@ const WORK = 'visit';
 /** Both hover so far apart above the meadow before something begins, in cm. */
 const APART = 30;
 const HEIGHT = 22;
-/** From here on a place counts as reached. */
-const REACHED = 14;
-
-type Offset = readonly [number, number, number];
 
 /** Keeps the text of every announcement, because each of them stays for a few seconds only. */
-const REMEMBER_ANNOUNCEMENTS = `(()=>{
+export const REMEMBER_ANNOUNCEMENTS = `(()=>{
   window.told=[];
   const stage=document.querySelector('.fests');
   new MutationObserver(()=>{for(const one of stage.querySelectorAll('.fest'))window.told.push(one.innerText)})
@@ -30,7 +26,8 @@ const REMEMBER_ANNOUNCEMENTS = `(()=>{
 export const hasBeenTold = (text: string) =>
   `window.told.some((announcement)=>announcement.includes(${JSON.stringify(text)}))`;
 
-export const hasPart = (...parts: JointPart[]) => `${JSON.stringify(parts)}.includes(game.guide.duty.part)`;
+export const hasPart = (...parts: (JointPart | ScenePart)[]) =>
+  `${JSON.stringify(parts)}.includes(game.guide.duty.part)`;
 /** At least so much is done. */
 export const hasDone = (count: number) => `game.guide.duty.n>=${count}`;
 
@@ -93,23 +90,15 @@ export class Couple {
   }
 
   /** To the place where the task wants this player to be, `offset` beside it. */
-  async toPlace(page: Page, [dx, dy, dz]: Offset = [0, 0, 0]) {
-    const [x, y, z] = await evaluate<[number, number, number]>(page, 'game.guide.duty.at');
-    await this.flyTo(page, [x + dx, y + dy, z + dz]);
+  async toPlace(page: Page, [dx, dy, dz]: Place = [0, 0, 0]) {
+    const [x, y, z] = await evaluate<Place>(page, 'game.guide.duty.at');
+    await flyTo(page, [x + dx, y + dy, z + dz]);
   }
 
   /** Both to their place, one on each side of it. */
   sideBySide(distance: number, height = 0) {
     return Promise.all(
       this.pages.map((page, index) => this.toPlace(page, [(index ? -distance : distance) / 2, height, 0])),
-    );
-  }
-
-  async flyTo(page: Page, [x, y, z]: Offset) {
-    await sendDev(page, { set: { energy: 90, hp: 100, heat: 36 }, tp: [x, y, z] });
-    await waitUntil(
-      page,
-      `${inMode(Mode.fly)}&&Math.hypot(game.self.x-(${x}),game.self.y-(${y}),game.self.z-(${z}))<${REACHED}`,
     );
   }
 }
