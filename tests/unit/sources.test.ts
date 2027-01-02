@@ -69,6 +69,14 @@ test('an app names its store and its version instead of a browser', () => {
   assert.deepEqual([website.protocol, website.device], [14, 'Windows · Chrome']);
 });
 
+test('the code of the screen at which two sit is only read if it looks like one', () => {
+  const screenIn = (code: string) => originOf({}, `/ws?v=14&h=${encodeURIComponent(code)}`).screen;
+  assert.equal(screenIn('0123456789abcdef'), '0123456789abcdef');
+  for (const code of ['', 'short', 'x'.repeat(25), 'with a space', '<b>bold</b>', "quote'quote"])
+    assert.equal(screenIn(code), '');
+  assert.equal(originOf({}, '/ws?v=14').screen, '');
+});
+
 const EVERYONE: AccountQuery = { q: '', status: 'all', kind: -1, country: '', source: 'any', sort: 'seen', limit: 50 };
 
 function visit(game: ReturnType<typeof createGame>, name: string, origin: Partial<Origin>, token = '') {

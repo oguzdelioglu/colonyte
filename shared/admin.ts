@@ -1,4 +1,5 @@
 // What the admin page and the server tell each other. The page gets everything once per second.
+import type { Tale } from './adventures.ts';
 import type { BotSettings } from './bots.ts';
 import type { Channel } from './chat.ts';
 import type { Job } from './constants.ts';
@@ -58,6 +59,8 @@ export interface AdminPerson extends AdminArrival {
   ip: string;
   /** The same for everyone who shares a network. */
   networkKey: string;
+  /** The same for everyone who sits at one screen; '' for whoever sits there alone. */
+  screenKey: string;
 }
 
 /** What a player is asked to do. See the duties of the server; `zone` as in ZONE_KEYS. */
@@ -67,6 +70,31 @@ export interface AdminTask {
   zone?: number;
   n: number;
   goal: number;
+  /** The task is the chapter of an adventure for two. */
+  tale?: Tale;
+  /** The accounts of the others who do it together with the player. */
+  with: string[];
+  /** The player only keeps somebody company: name and lesson of what that one does. */
+  their?: [name: string, step: number];
+}
+
+/** Players who have agreed to play together. */
+export interface AdminParty {
+  /** the same as long as the party exists */
+  id: string;
+  /** ms since 1970 */
+  since: number;
+  /** They have their tasks in common. */
+  shares: boolean;
+  /** The first one leads. */
+  members: AdminMember[];
+}
+export interface AdminMember {
+  /** the account */
+  key: string;
+  name: string;
+  /** seconds without a connection; 0: is here */
+  away: number;
 }
 
 /** A being without a player, for the map: kind, x, z, 1 inside a nest or hive, 1 with a name. */
@@ -222,7 +250,8 @@ export interface AdminAccountDetail {
   weekPlace: number;
   deeds: Partial<Record<Deed, number>>;
   friends: string[];
-  party: string[];
+  /** the others in the party, and how strong the bond with each of them is, 0..5 */
+  party: { key: string; name: string; step: number }[];
   /** name and level of the family; null: has none */
   family: { name: string; level: number } | null;
   /** those with whom the player has a bond, the strongest first; `step` 1..5 */
@@ -319,6 +348,7 @@ export type HistorySample = [at: number, players: number, visitors: number];
 export interface AdminState {
   now: number;
   people: AdminPerson[];
+  parties: AdminParty[];
   dots: AdminDot[];
   bots: { bees: number; hornets: number; settings: BotSettings };
   server: AdminServerState;

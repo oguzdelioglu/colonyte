@@ -5,9 +5,10 @@ import { amount, kilograms, t } from '../i18n/index.ts';
 import { createElement, setText } from '../ui/dom.ts';
 import { SEASONS } from '../ui/seasons.ts';
 import { createCard } from './card.ts';
+import type { Company } from './company.ts';
 import { duration, text } from './texts.ts';
 
-const TILES = ['players', 'reports', 'visitors', 'bots', 'peak', 'accounts'] as const;
+const TILES = ['players', 'together', 'reports', 'visitors', 'bots', 'peak', 'accounts'] as const;
 type Tile = (typeof TILES)[number];
 
 export class Tiles {
@@ -39,11 +40,15 @@ export class Tiles {
   }
 
   /** Returns the number of players. */
-  update({ people, bots, server }: AdminState): number {
+  update({ people, bots, server }: AdminState, company: Company): number {
     const inGame = people.filter(({ state }) => state !== 'menu');
     const hornets = inGame.filter(({ kind }) => kind === Kind.hornet).length;
     this.peak = Math.max(this.peak, inGame.length);
     this.show('players', inGame.length, text('top.playersNote', { bees: inGame.length - hornets, hornets }));
+    const { couples, parties } = company;
+    const together = people.filter((person) => !company.fits(person, 'alone')).length;
+    const note = `${text('top.couples', { n: couples })}, ${text('top.parties', { n: parties.length })}`;
+    this.show('together', together, note);
     this.show('visitors', people.length - inGame.length, text('top.visitorsNote'));
     this.show('bots', bots.bees + bots.hornets, text('top.botsNote', { bees: bots.bees, hornets: bots.hornets }));
     this.show('peak', this.peak, text('top.peakNote'));

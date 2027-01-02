@@ -6,6 +6,7 @@ import { amount, longDate } from '../i18n/index.ts';
 import { createElement, icon, setText, setVisible } from '../ui/dom.ts';
 import { createSeal } from '../ui/family/seal.ts';
 import { createCard, createSureButton } from './card.ts';
+import { arrange, Keeper } from './rows.ts';
 import { text } from './texts.ts';
 
 export interface FamilyActions {
@@ -119,7 +120,7 @@ class Row {
 export class FamilyList {
   readonly root: HTMLElement;
   private readonly actions: FamilyActions;
-  private readonly rows = new Map<number, Row>();
+  private readonly rows = new Keeper<number, Row>();
   private readonly list = createElement('ul', 'families scroll');
   private readonly note = createElement('p', 'note', {});
   private readonly empty = createElement('p', 'empty', {}, text('families.empty'));
@@ -134,21 +135,12 @@ export class FamilyList {
     setText(this.note, text('families.note', { n: count }));
     setVisible(this.note, count > 0);
     setVisible(this.empty, !families.length);
-    const present = new Set(families.map(({ id }) => id));
-    for (const [id, row] of this.rows) {
-      if (present.has(id)) continue;
-      row.root.remove();
-      this.rows.delete(id);
-    }
-    families.forEach((family, index) => {
-      let row = this.rows.get(family.id);
-      if (!row) {
-        row = new Row(family, this.actions);
-        this.rows.set(family.id, row);
-      }
+    const rows = families.map((family) => {
+      const row = this.rows.get(family.id, () => new Row(family, this.actions));
       row.update(family);
-      // a row that stays in its place keeps the focus of its field
-      if (this.list.children[index] !== row.root) this.list.insertBefore(row.root, this.list.children[index] ?? null);
+      return row.root;
     });
+    arrange(this.list, rows);
+    this.rows.tidy();
   }
 }

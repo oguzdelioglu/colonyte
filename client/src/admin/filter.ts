@@ -23,12 +23,10 @@ export const KIND_OPTIONS = (): Option<number>[] => [
 export class Filter<Value extends string | number> {
   readonly root: HTMLElement;
   value: Value;
-  private readonly options: readonly Option<Value>[];
   private readonly buttons = new Map<Value, HTMLButtonElement>();
   private readonly numbers = new Map<Value, HTMLElement>();
 
   constructor(label: string, options: readonly Option<Value>[], onChange: () => void) {
-    this.options = options;
     this.value = options[0]!.value;
     this.root = createElement('div', 'filter', { role: 'group', 'aria-label': label });
     for (const { value, label: name } of options) {
@@ -44,10 +42,6 @@ export class Filter<Value extends string | number> {
       this.root.append(button);
     }
     this.mark();
-  }
-
-  fits(value: Value): boolean {
-    return this.value === this.options[0]!.value || this.value === value;
   }
 
   showCounts(count: (value: Value) => number) {

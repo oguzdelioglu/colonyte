@@ -73,7 +73,11 @@ export function describeAccount(game: Game, key: string): AdminAccountDetail | n
     weekPlace: placeOf('week', week),
     deeds: Object.fromEntries(Object.entries(all.deeds).map(([deed, count]) => [deed, Math.floor(count)])),
     friends: (meta.friends ?? []).filter(({ is }) => is === 'friend').map(({ name }) => name),
-    party: entity?.owner ? game.parties.matesOf(entity.owner.id) : [],
+    party: game.parties.matesOf(key).map(({ account, name }) => ({
+      key: account,
+      name,
+      step: bondStep(game.bonds.infoOf(key, account).points),
+    })),
     family: describeFamily(game, key),
     bonds: describeBonds(game, key),
     inviters: meta.inviters ?? 'all',

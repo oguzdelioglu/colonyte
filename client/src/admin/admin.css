@@ -215,7 +215,7 @@ header .brand {
 /* ---- numbers ---- */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 10px;
 }
 .tile {
@@ -231,7 +231,8 @@ header .brand {
   font-weight: 600;
   line-height: 1.2;
 }
-.tile.t-players b {
+.tile.t-players b,
+.tile.t-together b {
   color: var(--pollen);
 }
 .tile.t-reports.waiting {
@@ -334,6 +335,181 @@ dl {
   from {
     background-color: rgb(245 179 53 / 0.28);
   }
+}
+
+/* ---- who plays with whom ---- */
+.named {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.sign {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--soft);
+}
+.sign svg {
+  width: 16px;
+  height: 16px;
+}
+/* whoever leads a party */
+.sign.queen {
+  color: var(--honey);
+}
+small.together {
+  color: var(--pollen);
+}
+.group {
+  margin: 12px -11px;
+  padding: 10px;
+  border: 1px solid rgb(245 179 53 / 0.42);
+  border-radius: 14px;
+  background: rgb(245 179 53 / 0.05);
+}
+.group-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+  padding-bottom: 10px;
+}
+.group-head b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.group-head .who-icon {
+  color: var(--honey);
+}
+.members > * {
+  border-top: 1px solid var(--line);
+}
+.members > :first-child {
+  border-top: 0;
+}
+/* a little wider than the frame's content, so that its light does not touch the signs */
+.members > .person {
+  margin: 0 -7px;
+  padding-right: 7px;
+  padding-left: 7px;
+  border-radius: 8px;
+}
+.screen {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+}
+.members > .screen:first-child {
+  padding-top: 0;
+}
+.members > .screen:last-child {
+  padding-bottom: 2px;
+}
+.caption {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-weight: 600;
+}
+.caption svg {
+  width: 17px;
+  height: 17px;
+  color: var(--honey);
+}
+.joined {
+  position: relative;
+}
+.halves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--ground);
+}
+.halves > .person {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 12px;
+  align-content: start;
+  padding: 12px 14px;
+  border-top: 0;
+}
+.halves > .person:nth-child(odd) {
+  padding-right: 24px;
+}
+.halves > .person:nth-child(even) {
+  padding-left: 24px;
+  border-left: 1px solid rgb(245 179 53 / 0.42);
+}
+.halves > .person > .c-where {
+  grid-row: 2;
+}
+.halves > .person > .c-condition {
+  grid-column: 2;
+  width: 84px;
+  justify-self: end;
+}
+.halves > .person > .c-actions {
+  grid-column: 2;
+  grid-row: 2;
+}
+.halves > .waiting > .c-actions {
+  grid-row: 1;
+}
+/* both have the same: it is written below the two halves */
+.halves > .person > .c-connection,
+.halves > .person > .c-since {
+  display: none;
+}
+/* the sign of the divided screen sits on the line between the halves */
+.between {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid rgb(245 179 53 / 0.6);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--honey);
+  transform: translate(-50%, -50%);
+}
+.between svg {
+  width: 17px;
+  height: 17px;
+}
+.below,
+.in-common {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+  min-width: 0;
+}
+.below {
+  justify-content: space-between;
+  padding: 0 2px;
+}
+.below > .together {
+  flex: 1 1 100%;
+}
+.below .together b {
+  color: var(--pollen);
+  font-weight: 600;
+}
+.missing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 10px 8px 2px;
+}
+.missing svg {
+  width: 18px;
+  height: 18px;
 }
 
 /* ---- where somebody comes from ---- */
@@ -539,6 +715,20 @@ button.link:hover {
   width: 5px;
   height: 5px;
   vertical-align: 2px;
+}
+.legend .k-party i {
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--cream);
+  vertical-align: 3px;
+}
+.legend .k-leader svg {
+  width: 13px;
+  height: 13px;
+  margin-right: 5px;
+  color: var(--honey);
+  vertical-align: -2px;
 }
 
 /* ---- journal and lists ---- */
@@ -875,7 +1065,10 @@ dialog.detail {
   font-size: 14px;
 }
 .f-neighbours dd,
-.f-bonds dd {
+.f-bonds dd,
+.f-beside dd,
+.f-leader dd,
+.f-mates dd {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
@@ -993,6 +1186,13 @@ dialog.ban h2 {
   .c-people {
     order: -1;
   }
+  /* the first number has the place of two */
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .tile.t-players {
+    grid-column: span 2;
+  }
 }
 @media (max-width: 860px) {
   .person-head,
@@ -1082,6 +1282,34 @@ dialog.ban h2 {
   .c-condition {
     align-self: center;
     width: 84px;
+  }
+  /* half a phone has room for the bee itself; the window of the player has the buttons */
+  .halves > .person {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: stretch;
+    padding: 10px;
+  }
+  .halves > .person:nth-child(odd) {
+    padding-right: 18px;
+  }
+  .halves > .person:nth-child(even) {
+    padding-left: 18px;
+  }
+  .halves > .person > .c-condition {
+    width: auto;
+    align-self: stretch;
+  }
+  .halves > .person > .c-actions {
+    display: none;
+  }
+  .halves .who-icon {
+    width: 26px;
+    height: 26px;
+  }
+  .halves .c-who {
+    align-items: start;
   }
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));

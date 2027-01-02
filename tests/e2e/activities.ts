@@ -126,7 +126,8 @@ await story('wing duet: one beat each in turn, in the entrance of the hive', () 
     for (let beat = 0; beat < DUET.beats * 2 && !(await evaluate<boolean>(ada, isOver('duet'))); beat++) {
       const [bee, listener] = await couple.whoHas('beat');
       await waitUntil(bee, `!${IS_BRIGHT}`);
-      await holdKey(bee, 'KeyE', IS_BRIGHT);
+      // held for too long it is the turn of the other one as well
+      await holdKey(bee, 'KeyE', `${IS_BRIGHT}||!${hasPart('beat')}`);
       await comesTrue(listener, `${isOver('duet')}||${hasPart('beat')}`, LATEST_TURN_MS);
     }
   }),

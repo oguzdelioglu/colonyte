@@ -18,7 +18,7 @@ import type { Game } from '../game.ts';
 import type { Company } from './beside.ts';
 import { keyOf } from './friends.ts';
 
-interface Member {
+export interface Member {
   n: number;
   account: string;
   name: string;
@@ -27,7 +27,7 @@ interface Member {
   /** The screen at which the player sits, see client/src/couch/record.ts; '': not told. */
   screen: string;
 }
-interface Party {
+export interface Party {
   id: string;
   kind: number;
   /** The first one leads: only the leader can remove others. */
@@ -342,6 +342,11 @@ export class Parties {
     return party ? this.presentOf(party).filter((mate) => mate !== entity) : [];
   }
 
+  /** Every party, for the admin page. */
+  all(): readonly Party[] {
+    return [...this.parties.values()].filter(isShared);
+  }
+
   /** Those who are here, for every party with more than one of them. */
   groups(): Entity[][] {
     return [...this.parties.values()].map((party) => this.presentOf(party)).filter((here) => here.length > 1);
@@ -376,14 +381,14 @@ export class Parties {
     return teams;
   }
 
-  private sharesWork(party: Party, account: string): boolean {
+  sharesWork(party: Party, account: string): boolean {
     return party.shares ?? sitsWithAnother(party, account);
   }
 
-  /** Names of the others in the party of a player. */
-  matesOf(account: string): string[] {
+  /** The others in the party of a player. */
+  matesOf(account: string): Member[] {
     const members = this.partyOf.get(account)?.members ?? [];
-    return members.filter((member) => member.account !== account).map(({ name }) => name);
+    return members.filter((member) => member.account !== account);
   }
 
   // ---- regular work ----

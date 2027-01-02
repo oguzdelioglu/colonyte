@@ -1,12 +1,14 @@
-// What several parts of the admin page show about a player: the symbol, the place, where the connection comes from.
+// What several parts of the admin page show about a player: the symbol, the place, the task, where the connection comes
+// from.
 import { Mode } from '../../../shared/actions.ts';
 import type { AdminArrival, AdminPerson } from '../../../shared/admin.ts';
 import { Kind } from '../../../shared/constants.ts';
 import { hostOf } from '../../../shared/sources.ts';
 import { zoneAt } from '../../../shared/world/zones.ts';
-import { zoneName } from '../i18n/index.ts';
+import { amount, chapterHeading, dutyText, taskText, zoneName } from '../i18n/index.ts';
 import { createElement, type IconName, icon } from '../ui/dom.ts';
 import { deviceTiles, sourceName, sourceTile } from './brands.ts';
+import type { Company } from './company.ts';
 import { type AdminKey, countryName, text } from './texts.ts';
 
 const LOW_SHARE = 30;
@@ -34,6 +36,26 @@ export function placeOf({ state, kind, inside, x, z, mode }: AdminPerson): strin
   const place = inside ? text(home) : zoneName(zoneAt(x, z));
   return activity ? `${place} · ${text(activity)}` : place;
 }
+
+/** What somebody does, with the story that it belongs to, and how far it is. */
+export function taskOf({ task }: AdminPerson): string {
+  if (!task) return '';
+  const { tale, their, n, goal } = task;
+  const { title } = dutyText(task);
+  const progress = goal > 1 ? ` (${amount(n)}/${amount(goal)})` : '';
+  if (tale) return `${chapterHeading(tale)}: ${title}${progress}`;
+  return `${title}${their ? `: ${taskText(...their).title}` : ''}${progress}`;
+}
+
+/** What somebody does with others right now, and with whom. '' when everybody does something else. */
+export function togetherText(person: AdminPerson, company: Company): string {
+  const names = person.task?.with.map((key) => company.nameOf(key)).filter(Boolean) ?? [];
+  return names.length ? `${taskOf(person)} · ${text('company.with', { names: names.join(', ') })}` : '';
+}
+
+/** A small sign beside a name, for example that of the leader of a party. */
+export const createSign = (name: IconName, label: string) =>
+  createElement('span', `sign ${name}`, { role: 'img', 'aria-label': label, title: label }, icon(name));
 
 export const originText = ({ country, device }: { country: string; device: string }) =>
   [countryName(country), device].filter(Boolean).join(' · ');

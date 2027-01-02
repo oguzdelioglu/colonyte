@@ -16,8 +16,10 @@ import { dateAndTime, titleName } from '../i18n/index.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';
 import { sourceName } from './brands.ts';
 import { createCard } from './card.ts';
+import type { Company } from './company.ts';
 import { ANY_KIND, createSearch, Filter, KIND_OPTIONS } from './filter.ts';
-import { kindName, placeOf, showArrival, showOrigin, symbolOf } from './person.ts';
+import { createSign, kindName, placeOf, showArrival, showOrigin, symbolOf } from './person.ts';
+import { arrange, Keeper } from './rows.ts';
 import { SourceList } from './source-list.ts';
 import { countryName, duration, text } from './texts.ts';
 
@@ -38,6 +40,9 @@ class Row {
   account: AdminAccount;
   private readonly symbol = createElement('span', 'who-icon');
   private readonly name = createElement('button', 'link', { type: 'button' });
+  private readonly leads = createSign('queen', text('company.leads'));
+  private readonly inParty = createSign('duo', '');
+  private readonly beside = createSign('halves', '');
   private readonly about = createElement('small');
   private readonly status = createElement('span', 'status');
   private readonly place = createElement('small');
@@ -67,7 +72,19 @@ class Row {
           if (!button || button === this.name) onOpen(this.account);
         },
       },
-      createElement('div', 'c-who', {}, this.symbol, createElement('div', '', {}, this.name, this.about)),
+      createElement(
+        'div',
+        'c-who',
+        {},
+        this.symbol,
+        createElement(
+          'div',
+          '',
+          {},
+          createElement('span', 'named', {}, this.name, this.leads, this.inParty, this.beside),
+          this.about,
+        ),
+      ),
       createElement('div', 'c-where', {}, this.status, this.place),
       createElement('div', 'c-points', {}, this.points, this.title),
       createElement('div', 'c-connection', {}, this.arrival, this.origin, this.address),
@@ -75,8 +92,9 @@ class Row {
     );
   }
 
-  update(person: AdminPerson | undefined, now: number) {
+  update(company: Company | null, now: number) {
     const { account } = this;
+    const person = company?.connectionOf(account.key);
     const isPlaying = !!person && person.state !== 'menu';
     const kind = isPlaying ? person.kind : account.kind;
     const points = isPlaying ? person.points : account.points;
@@ -100,12 +118,26 @@ class Row {
     setText(this.address, from.ip);
     setVisible(this.banned, account.banned);
     setVisible(this.ban, !account.banned);
+    if (company) this.showCompany(company, person);
+  }
+
+  /** With whom the player plays right now. */
+  private showCompany(company: Company, person: AdminPerson | undefined) {
+    const { key } = this.account;
+    const namesOf = (people: readonly { name: string }[]) => people.map(({ name }) => name).join(', ');
+    const mates = company.partyOf(this.account)?.members.filter((member) => member.key !== key) ?? [];
+    const beside = person ? company.besideOf(person) : [];
+    setVisible(this.leads, company.isLeader(this.account));
+    setVisible(this.inParty, mates.length > 0);
+    setVisible(this.beside, beside.length > 0);
+    this.inParty.title = text('company.mates', { names: namesOf(mates) });
+    this.beside.title = text('company.beside', { names: namesOf(beside) });
   }
 }
 
 export class AccountList {
   readonly root: HTMLElement;
-  private readonly rows = new Map<string, Row>();
+  private readonly rows = new Keeper<string, Row>();
   private readonly list = createElement('ul', 'people scroll');
   private readonly empty = createElement('p', 'empty', { hidden: true }, text('accounts.empty'));
   private readonly statuses = new Filter(
@@ -136,7 +168,7 @@ export class AccountList {
   private limit = ROWS_PER_STEP;
   private countries = '';
   private knownSources = '';
-  private people = new Map<string, AdminPerson>();
+  private company: Company | null = null;
   private online = '';
   private now = Date.now();
 
@@ -202,37 +234,27 @@ export class AccountList {
     this.showCountries(countries);
     this.showSources(sources);
     this.sources.update(sources, query.source);
-    const present = new Set<string>();
-    list.forEach((account, index) => {
-      present.add(account.key);
-      let row = this.rows.get(account.key);
-      if (!row) {
-        row = new Row(account, this.actions);
-        this.rows.set(account.key, row);
-      }
+    const rows = list.map((account) => {
+      const row = this.rows.get(account.key, () => new Row(account, this.actions));
       row.account = account;
-      row.update(this.people.get(account.key), this.now);
-      if (this.list.children[index] !== row.root) this.list.insertBefore(row.root, this.list.children[index] ?? null);
+      row.update(this.company, this.now);
+      return row.root;
     });
-    for (const [key, row] of this.rows) {
-      if (present.has(key)) continue;
-      row.root.remove();
-      this.rows.delete(key);
-    }
+    arrange(this.list, rows);
+    this.rows.tidy();
     setVisible(this.empty, !list.length);
     setVisible(this.more, counts[query.status] > list.length && this.limit < MAX_ACCOUNTS_SHOWN);
   }
 
   /** Every second: live values, and a new list when others are online than before. */
-  update(people: AdminPerson[], now: number) {
+  update(people: readonly AdminPerson[], company: Company, now: number) {
     this.now = now;
-    this.people = new Map();
-    for (const person of people) {
-      // somebody can have a second page open at the start screen
-      if (person.key && (person.state !== 'menu' || !this.people.has(person.key))) this.people.set(person.key, person);
-    }
-    for (const [key, row] of this.rows) row.update(this.people.get(key), now);
-    const online = [...this.people.values()].map(({ key, kind }) => `${key}${kind}`).join();
+    this.company = company;
+    for (const row of this.rows.values()) row.update(company, now);
+    const online = people
+      .filter((person) => company.connectionOf(person.key) === person)
+      .map(({ key, kind }) => `${key}${kind}`)
+      .join();
     if (online === this.online) return;
     this.online = online;
     this.request();

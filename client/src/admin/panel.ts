@@ -16,6 +16,7 @@ import { BanList } from './bans.ts';
 import { BotForm } from './bot-form.ts';
 import { createLogo } from './card.ts';
 import { ChatList } from './chat.ts';
+import { Company } from './company.ts';
 import { Connection, logOut } from './connection.ts';
 import { DetailWindow } from './detail.ts';
 import { FamilyList } from './families.ts';
@@ -95,6 +96,8 @@ export class Panel {
   });
   /** What the server has told last. */
   private state: AdminState | null = null;
+  /** Who plays with whom. */
+  private company = new Company({ people: [], parties: [] });
   private readonly bots = new BotForm((settings) => this.send({ t: 'bots', settings }));
   private readonly server = new ServerFacts();
 
@@ -152,16 +155,16 @@ export class Panel {
     this.connection.send(command);
   }
   private open(key: string, id?: number) {
-    this.detail.open({ key, id }, this.state?.people ?? [], this.state?.now ?? Date.now());
+    this.detail.open({ key, id }, this.state?.people ?? [], this.company, this.state?.now ?? Date.now());
   }
 
   private banPerson(person: AdminPerson) {
     const { id, key, name } = person;
-    this.ban({ id, key, name, others: this.people.othersIn(person), hasNetwork: true });
+    this.ban({ id, key, name, others: this.company.connectionsFrom(person) - 1, hasNetwork: true });
   }
   /** Somebody who is online is banned like a connection, so that the choices are the same everywhere. */
   private banAccount({ key, name, ip }: AdminAccount) {
-    const person = this.state?.people.find((one) => one.key === key);
+    const person = this.company.connectionOf(key);
     if (person) this.banPerson(person);
     else this.ban({ key, name, others: 0, hasNetwork: !!ip });
   }
@@ -229,13 +232,16 @@ export class Panel {
     // the server has started anew: this page may be older than what it sends
     if (this.state && state.server.uptime < this.state.server.uptime) location.reload();
     this.state = state;
-    this.counts.players = this.tiles.update(state);
+    const { people, dots, now } = state;
+    const company = new Company(state);
+    this.company = company;
+    this.counts.players = this.tiles.update(state, company);
     this.showTitle();
-    this.reports.showTime(state.now);
-    this.people.update(state.people, state.now);
-    this.accounts.update(state.people, state.now);
-    this.detail.update(state.people, state.now);
-    this.map.update(state.people, state.dots);
+    this.reports.showTime(now);
+    this.people.update(people, company, now);
+    this.accounts.update(people, company, now);
+    this.detail.update(people, company, now);
+    this.map.update(people, dots, company);
     this.bots.update(state.bots.settings);
     this.server.update(state);
   }

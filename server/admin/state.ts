@@ -5,12 +5,15 @@ import type { Client } from '../client.ts';
 import { roomForMore } from '../game/places.ts';
 import type { Game } from '../game.ts';
 import { pointsOf, talliesOf } from '../ranking.ts';
+import { companionsOf, describeParties, markScreens } from './company.ts';
 
 const BYTES_PER_MB = 1048576;
 const NETWORK_KEY_LENGTH = 12;
 
-function describePerson(game: Game, client: Client): AdminPerson {
+/** `screens`: the marks of the screens at which more than one sits. */
+function describePerson(game: Game, client: Client, screens: ReadonlyMap<string, string>): AdminPerson {
   const { entity } = client;
+  const { screen, protocol, ...origin } = client.origin;
   const profile = entity?.owner?.profile;
   return {
     id: client.id,
@@ -26,23 +29,24 @@ function describePerson(game: Game, client: Client): AdminPerson {
     z: Math.round(entity?.body.z ?? 0),
     inside: !!entity && entity.inside > 0.5,
     mode: entity?.body.mode ?? 0,
-    task: describeTask(client),
+    task: describeTask(game, client),
     lives: profile?.meta.lives ?? 0,
     points: profile ? pointsOf(talliesOf(profile).all) : 0,
     idle: entity ? Math.max(0, Math.round(game.time - client.activeAt)) : 0,
     ping: Math.round(client.rtt),
     since: client.connectedAt,
     lang: client.lang,
-    ...client.origin,
+    ...origin,
     ip: client.address,
     networkKey: game.moderation.codeOf(client.ip).slice(0, NETWORK_KEY_LENGTH),
+    screenKey: screens.get(screen) ?? '',
   };
 }
 
-function describeTask({ entity }: Client): AdminPerson['task'] {
+function describeTask(game: Game, { entity }: Client): AdminPerson['task'] {
   if (!entity?.alive || !entity.duty) return null;
-  const { k, step, zone, n, goal } = entity.duty;
-  return { k, step, zone, n: Math.floor(n), goal };
+  const { k, step, zone, n, goal, tale, their } = entity.duty;
+  return { k, step, zone, n: Math.floor(n), goal, tale, their, with: companionsOf(game, entity, entity.duty) };
 }
 
 function describeState({ entity }: Client): AdminPerson['state'] {
@@ -62,9 +66,11 @@ export function describeNow(game: Game): AdminState {
     dots.push([kind, Math.round(body.x), Math.round(body.z), entity.inside > 0.5 ? 1 : 0, entity.name ? 1 : 0]);
   }
   const { tickAvg, tickP99, calendar, colony } = game.stats();
+  const screens = markScreens(game.clients);
   return {
     now: Date.now(),
-    people: [...game.clients].map((client) => describePerson(game, client)),
+    people: [...game.clients].map((client) => describePerson(game, client, screens)),
+    parties: describeParties(game),
     dots,
     bots: { bees, hornets, settings: game.bots },
     server: {

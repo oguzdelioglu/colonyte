@@ -5,13 +5,15 @@ import { JOBS, Kind } from '../../../shared/constants.ts';
 import { ENTRIES } from '../../../shared/notebook.ts';
 import { DEEDS, titleFor } from '../../../shared/ranking.ts';
 import { VISIT_DAYS } from '../../../shared/retention.ts';
-import { amount, dateAndTime, deedName, distance, jobName, t, taskText, titleName } from '../i18n/index.ts';
+import { amount, dateAndTime, deedName, distance, jobName, t, titleName } from '../i18n/index.ts';
 import { bondName } from '../ui/bond.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';
 import { PERK_LOOKS } from '../ui/perks.ts';
 import { createSureButton } from './card.ts';
+import type { Company } from './company.ts';
 import { Facts } from './facts.ts';
 import {
+  createSign,
   describeArrival,
   kindName,
   originText,
@@ -20,6 +22,8 @@ import {
   showMeter,
   showOrigin,
   symbolOf,
+  taskOf,
+  togetherText,
 } from './person.ts';
 import { countryName, duration, languageName, text } from './texts.ts';
 
@@ -65,6 +69,7 @@ export class DetailWindow {
   private readonly actions: DetailActions;
   private readonly symbol = createElement('span', 'who-icon');
   private readonly name = createElement('h2');
+  private readonly leads = createSign('queen', text('company.leads'));
   private readonly status = createElement('span', 'status');
   private readonly kick = createElement('button', '', { type: 'button' }, text('people.kick'));
   private readonly mute = createSureButton(text('chat.muteDay'), text('chat.muteSure'), () =>
@@ -93,6 +98,15 @@ export class DetailWindow {
     createElement('h3', '', {}, text('detail.now')),
     this.now.root,
   );
+  /** With whom the player plays right now. */
+  private readonly company = new Facts({
+    doing: text('detail.now'),
+    beside: text('company.screen'),
+    leader: text('company.leader'),
+    mates: text('detail.mates'),
+    together: text('detail.together'),
+    shares: text('detail.task'),
+  });
   private readonly connection = new Facts({
     ip: text('detail.ip'),
     country: text('filter.country'),
@@ -118,7 +132,6 @@ export class DetailWindow {
     lives: text('detail.life'),
     best: text('detail.best'),
     played: text('detail.played', { days: VISIT_DAYS }),
-    party: text('detail.party'),
     family: text('chat.family'),
     bonds: text('detail.bonds'),
     friends: t('party.friends'),
@@ -155,6 +168,13 @@ export class DetailWindow {
       'quiet',
       { type: 'button', onclick: () => this.dialog.close() },
       text('detail.close'),
+    );
+    const company = createElement(
+      'section',
+      's-company',
+      { hidden: true },
+      createElement('h3', '', {}, text('detail.company')),
+      this.company.root,
     );
     const connection = createElement(
       'section',
@@ -198,7 +218,7 @@ export class DetailWindow {
           'top',
           {},
           this.symbol,
-          createElement('div', '', {}, this.name, this.status),
+          createElement('div', '', {}, createElement('span', 'named', {}, this.name, this.leads), this.status),
           createElement('div', 'c-actions', {}, this.kick, this.mute, this.takeName, this.ban, close),
         ),
         this.banned.root,
@@ -208,6 +228,7 @@ export class DetailWindow {
           'sections',
           {},
           this.nowSection,
+          company,
           arrival,
           connection,
           player,
@@ -222,7 +243,7 @@ export class DetailWindow {
     document.body.append(this.dialog);
   }
 
-  open({ key, id = -1 }: { key: string; id?: number }, people: AdminPerson[], now: number) {
+  open({ key, id = -1 }: { key: string; id?: number }, people: AdminPerson[], company: Company, now: number) {
     this.key = key;
     this.id = id;
     this.detail = null;
@@ -230,7 +251,7 @@ export class DetailWindow {
     clearInterval(this.timer);
     this.timer = window.setInterval(() => this.refresh(), REFRESH_MS);
     this.showDetail();
-    this.update(people, now);
+    this.update(people, company, now);
     if (!this.dialog.open) this.dialog.showModal();
     this.refresh();
     this.dialog.scrollTop = 0;
@@ -258,7 +279,7 @@ export class DetailWindow {
   }
 
   /** Every second. */
-  update(people: AdminPerson[], now: number) {
+  update(people: AdminPerson[], company: Company, now: number) {
     const own = people.filter(({ key, id }) => (this.key ? key === this.key : id === this.id));
     const person = own.find(({ state }) => state !== 'menu') ?? own[0] ?? null;
     this.person = person;
@@ -268,6 +289,7 @@ export class DetailWindow {
       this.refresh();
     }
     this.showNow(person, now);
+    this.showCompany(person, company, now);
     this.showHead();
     this.showConnection();
   }
@@ -295,17 +317,53 @@ export class DetailWindow {
   private showNow(person: AdminPerson | null, now: number) {
     setVisible(this.nowSection, !!person);
     if (!person) return;
-    const { state, hp, energy, heat, task, idle, ping, since } = person;
+    const { state, hp, energy, heat, idle, ping, since } = person;
     const isPlaying = state === 'playing';
     this.now.set('place', placeOf(person));
     this.showShare('health', this.health, isPlaying, hp);
     this.showShare('energy', this.energy, isPlaying, energy);
     this.now.set('heat', isPlaying ? `${heat} °C` : '');
-    const progress = task && task.goal > 1 ? ` (${amount(task.n)}/${amount(task.goal)})` : '';
-    this.now.set('task', task ? taskText(task.k, task.step, task.zone).title + progress : '');
+    this.now.set('task', taskOf(person));
     this.now.set('idle', state === 'menu' ? '' : duration(idle));
     this.now.set('since', duration((now - since) / 1000));
     this.now.set('ping', `${ping} ms`);
+  }
+
+  private showCompany(person: AdminPerson | null, company: Company, now: number) {
+    const { key } = this;
+    const party = company.partyOf({ key });
+    const beside = person ? company.besideOf(person) : [];
+    const facts = this.company;
+    setVisible(this.leads, company.isLeader({ key }));
+    setVisible(facts.root.parentElement!, !!party || beside.length > 0);
+    facts.set('doing', person ? togetherText(person, company) : '');
+    const showMates = (name: 'beside' | 'mates', mates: readonly { key: string; name: string }[]) => {
+      const shown = mates.map((mate) => `${mate.key} ${mate.name} ${this.stepWith(mate.key)}`).join();
+      facts.set(name, shown, () => mates.map((mate) => this.linkToMate(mate)));
+    };
+    showMates('beside', beside);
+    const isHere = (member: { key: string }) => member.key === key || beside.some((one) => one.key === member.key);
+    showMates('mates', party?.members.filter((member) => !isHere(member)) ?? []);
+    const [leader] = party?.members ?? [];
+    facts.set('leader', leader ? `${leader.key} ${leader.name}` : '', () => {
+      const sign = createSign('queen', text('company.leads'));
+      return [createElement('span', 'named', {}, this.linkTo(leader!.key, leader!.name), sign)];
+    });
+    facts.set('together', party ? duration((now - party.since) / 1000) : '');
+    facts.set('shares', party ? text(party.shares ? 'detail.shared' : 'detail.ownTasks') : '');
+  }
+
+  /** How strong the bond with somebody is, 0..5. */
+  private stepWith(key: string): number {
+    const { party = [], bonds = [] } = this.detail ?? {};
+    return [...party, ...bonds].find((one) => one.key === key)?.step ?? 0;
+  }
+
+  /** The way to the window of somebody who plays with this player, and the bond of the two. */
+  private linkToMate({ key, name }: { key: string; name: string }): HTMLElement {
+    if (!key) return createElement('span', '', {}, text('people.menu'));
+    const bond = createElement('small', '', {}, bondName(this.stepWith(key)));
+    return createElement('span', 'named', {}, this.linkTo(key, name), bond);
   }
 
   private showShare(name: 'health' | 'energy', meter: HTMLElement, isShown: boolean, percent: number) {
@@ -364,7 +422,7 @@ export class DetailWindow {
     const { player } = this;
     setVisible(player.root.parentElement!, !!detail);
     if (!detail) return;
-    const { account, best, weekPoints, place, weekPlace, visitCount, playSeconds, party, friends, inviters } = detail;
+    const { account, best, weekPoints, place, weekPlace, visitCount, playSeconds, friends, inviters } = detail;
     const { lineage: level, entries, family, bonds } = detail;
     const placed = (points: number, at: number) =>
       `${amount(points)}${at ? ` · ${text('detail.place', { n: at })}` : ''}`;
@@ -375,7 +433,6 @@ export class DetailWindow {
     player.set('best', text('people.day', { n: Math.floor(best) + 1 }));
     const visits = text('detail.visitCount', { n: visitCount });
     player.set('played', visitCount ? `${duration(playSeconds)} · ${visits}` : text('detail.unknown'));
-    player.set('party', party.join(', '));
     player.set('family', family ? `${family.name} · ${text('families.level', { n: family.level })}` : '');
     player.set('bonds', bonds.length ? JSON.stringify(bonds) : '', () =>
       bonds.map(({ key, name, step }) =>
