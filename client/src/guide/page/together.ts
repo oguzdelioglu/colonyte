@@ -21,7 +21,7 @@ import {
   TRAIL,
   WAKE,
 } from '../../../../shared/joint.ts';
-import { WARMTH } from '../../../../shared/rules.ts';
+import { TEAM, WARMTH } from '../../../../shared/rules.ts';
 import type { MessageValues } from '../../i18n/types.ts';
 import { bondName, giftIcon, giftText } from '../../ui/bond.ts';
 import { storyIcon } from '../../ui/hud/symbols.ts';
@@ -86,6 +86,36 @@ function storyTable({ g, t, game, rich }: Text): string {
   return table([g('together.story'), g('together.chapters'), g('together.flower')], rows, 'sym bond stories');
 }
 
+/** What two players at one screen do from the start, and every other party if it wants to. */
+function sharedTasks({ g, t, game, rich, number }: Text): string {
+  return (
+    heading('shared-tasks', g('together.sharedTitle')) +
+    paragraphs(
+      g('together.shared', {
+        n: number(1 + TEAM.more, 1),
+        metres: TEAM.near / CM_PER_METRE,
+        seconds: TEAM.active,
+      }),
+      g('together.sharedStrip'),
+      g('together.sharedParty', { share: t('together.shareTitle'), escort: rich(game.tasks.duties.escort.title) }),
+    )
+  );
+}
+
+/** The adventures, with the page that the album gets at the end of one. */
+function adventures(text: Text): string {
+  const { g, t, game, rich, language } = text;
+  const alt = g('together.storyAlt', { story: rich(game.stories.sister.title) });
+  const about = paragraphs(g('together.adventures'), g('together.adventuresEnd', { n: ADVENTURE_POINTS }));
+  return (
+    heading('adventures', t('adventures.title')) +
+    `<div class="split">${image(`story-${language}`, alt, 720, 900)}<div>${about}</div></div>` +
+    storyTable(text) +
+    paragraphs(g('together.storyTasks')) +
+    taskTable(text, STORY_TASKS)
+  );
+}
+
 export function togetherSection(text: Text): string {
   const { g, t, language, minutes } = text;
   return (
@@ -93,6 +123,7 @@ export function togetherSection(text: Text): string {
     figure(image(`together-${language}`, g('together.alt'), 1600, 900), g('together.caption')) +
     paragraphs(g('together.grow', { metres: TOGETHER / CM_PER_METRE, ...BOND_POINTS })) +
     stepTable(text) +
+    sharedTasks(text) +
     heading('warming', g('together.warmingTitle')) +
     paragraphs(g('together.warming', { cold: t('party.cold'), seconds: WARMTH.cosy })) +
     heading('tasks-for-two', g('together.tasksTitle')) +
@@ -100,14 +131,11 @@ export function togetherSection(text: Text): string {
       g('together.tasks', { time: minutes(JOINT.beside) }),
       g('together.end', { time: minutes(JOINT.limit) }),
     ) +
+    figure(image('load', g('together.loadAlt'), 1280, 640), g('together.loadCaption')) +
     taskTable(text, COMMON_TASKS) +
     heading('contests', g('together.contestsTitle')) +
     paragraphs(g('together.contests')) +
     taskTable(text, CONTESTS) +
-    heading('adventures', t('adventures.title')) +
-    paragraphs(g('together.adventures'), g('together.adventuresEnd', { n: ADVENTURE_POINTS })) +
-    storyTable(text) +
-    paragraphs(g('together.storyTasks')) +
-    taskTable(text, STORY_TASKS)
+    adventures(text)
   );
 }

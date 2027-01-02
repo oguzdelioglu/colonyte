@@ -14,8 +14,10 @@ const SHARED_SCREENS = [
 
 /** What is told about the arrival would cover the picture. */
 const HIDE_ARRIVAL = '.toast,.chat .cl{display:none!important}';
+/** What each of them has already done for the task, from left to right. */
+const SHARES = [14, 9] as const;
 
-/** One player is on the way to the flowers, and the other one works in the brood nest. */
+/** Both have the same task: one of them is on the way to the flowers, and the other one brings nectar to the comb. */
 async function takeSharedScreen(studio: Studio, { name, locale }: (typeof SHARED_SCREENS)[number]) {
   const [width, height] = DISPLAY_SIZE;
   const page = await studio.newPage({ locale, viewport: { width, height } });
@@ -35,12 +37,14 @@ async function takeSharedScreen(studio: Studio, { name, locale }: (typeof SHARED
   const send = (half: Frame, options: object) =>
     half.evaluate(`game.net.send(${JSON.stringify({ t: 'dev', ...options })})`);
   const [outside, inside] = halves as [Frame, Frame];
+  for (const half of halves) await send(half, { taught: 1, duty: 1 });
   const ground = (await outside.evaluate('game.world.height(150,-170)')) as number;
   await send(outside, { set: { ...HEALTHY_FORAGER, pollen: 0.5, nectar: 0.35 }, tp: [150, ground + 32, -170] });
-  await send(inside, { set: { ...HEALTHY_FORAGER, age: 8 }, cell: BROOD_CELL });
+  await send(inside, { set: { ...HEALTHY_FORAGER, nectar: 0.9 }, cell: BROOD_CELL });
   await page.waitForTimeout(500);
   await send(outside, { duty: 'nectar' });
-  await send(inside, { duty: 'feed' });
+  await inside.waitForFunction(`game.guide.duty.k==='nectar'`, undefined, { timeout: 8000 });
+  for (const [index, half] of halves.entries()) await send(half, { deed: 'nectar', times: SHARES[index] });
   await outside.evaluate('game.input.yaw=Math.PI/2');
   // until the name of the place is gone. The tips stay: they show the keys of each player
   await page.waitForTimeout(6000);

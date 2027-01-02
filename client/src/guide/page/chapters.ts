@@ -1,5 +1,6 @@
 // The chapters of the guide. Numbers come from the rules of the game, words from the locales.
 
+import { ADVENTURE_NAMES } from '../../../../shared/adventures.ts';
 import { chatAge } from '../../../../shared/chat-rules.ts';
 import { BROOD } from '../../../../shared/comb.ts';
 import {
@@ -18,6 +19,7 @@ import {
 } from '../../../../shared/constants.ts';
 import { GOLD } from '../../../../shared/gold.ts';
 import { HAUL_FROM, HAUL_FULL } from '../../../../shared/haul.ts';
+import { COMMON_TASKS, CONTESTS } from '../../../../shared/joint.ts';
 import { ABILITY_AT, FAIR_LEVELS, PLACE_AT } from '../../../../shared/lineage.ts';
 import { MAX_PEOPLE } from '../../../../shared/people.ts';
 import { MAX_PLAYERS } from '../../../../shared/places.ts';
@@ -149,7 +151,7 @@ const takeoffTable = ({ g, t }: Text): string =>
 
 /** Two people at one screen, several people in one browser, the profile of a child, and the television. */
 const sharedScreen = ({ g, language }: Text): string =>
-  paragraphs(g('couch.intro')) +
+  paragraphs(g('couch.intro'), g('couch.shared')) +
   figure(image(`couch-${language}`, g('couch.alt'), 1600, 900), g('couch.caption')) +
   heading('devices', g('couch.devicesTitle')) +
   paragraphs(g('couch.devices')) +
@@ -292,6 +294,11 @@ function chatRules({ g, t }: Text): string {
 /** The latest changes, each with a link to its place in the guide. */
 function newsList({ g }: Text): string {
   const january = [
+    ['shared-tasks', g('news.shared')],
+    ['tasks-for-two', g('news.window')],
+    ['tasks-for-two', g('news.activities')],
+    ['contests', g('news.contests')],
+    ['adventures', g('news.adventures')],
     ['takeoff', g('news.takeoff')],
     ['hive-way', g('news.way')],
     ['gathering', g('news.gathering')],
@@ -514,6 +521,14 @@ function questions({ g, t, language }: Text): string {
     [g('questions.connection'), g('questions.connectionAnswer')],
     [g('questions.gamepad'), g('questions.gamepadAnswer')],
     [g('questions.couch'), g('questions.couchAnswer')],
+    [
+      g('questions.duo'),
+      g('questions.duoAnswer', {
+        activities: COMMON_TASKS.length,
+        contests: CONTESTS.length,
+        adventures: ADVENTURE_NAMES.length,
+      }),
+    ],
     [g('questions.child'), g('questions.childAnswer', { age: chatAge('') })],
     [g('questions.strength'), g('questions.strengthAnswer', { n: FAIR_LEVELS })],
     [g('questions.friend'), g('questions.friendAnswer')],

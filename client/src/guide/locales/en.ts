@@ -115,9 +115,12 @@ export const en = {
   },
   couch: {
     intro:
-      'Two people can play at the same screen: choose “Two players” on the start screen, or “Add a second player” in the pause menu. The screen divides into a left and a right half. Each half is a whole game with a bee, tasks and menus of its own, so one of you can read the map while the other one fights. The second player begins beside the first one and is in the party at once.',
-    alt: 'A screen in two halves: on the left a bee above the meadow, on the right a bee on the comb',
-    caption: 'Each half shows the keys or buttons of the player in front of it.',
+      'Two people can play at the same screen: choose “Two players” on the start screen, or “Add a second player” in the pause menu. The screen divides into a left and a right half, each with a bee and menus of its own, so one of you can read the map while the other one fights. The second player begins beside the first one and is in the party at once.',
+    shared:
+      'You share your tasks: the strip between the halves shows what the two of you are doing, and whatever one of you does counts for both. {together} shows everything else that you can do with each other.',
+    alt: 'A screen in two halves: on the left a bee above the meadow, on the right a bee on the comb, and between them a strip with the task of both',
+    caption:
+      'One task for both: one of you gathers nectar, the other one stores it. Each half shows the keys or buttons of the player in front of it.',
     devicesTitle: 'Who plays with what',
     devices:
       'One of you takes keyboard and mouse and the other one a gamepad, or you both take a gamepad. Press a button of a free gamepad, and it belongs to the half that still waits for a player. Under Settings → Two players the devices change hands and the halves change sides. When a gamepad loses its connection, only its own half pauses. When one of you leaves, the other half fills the screen and the game goes on.',
@@ -383,16 +386,25 @@ export const en = {
     alt: 'Two bees beside each other in front of a golden ring',
     caption:
       'A relay race: you fly through the golden ring, the other player through those in its own colour. The five small cells below the name show how strong the bond is.',
-    grow: 'Every minute within {metres} metres of each other gives 1 point, a task for two gives {task}, a rescue {rescue}, and warming the other one {warmth}. A minute in which one of you does nothing does not count.',
+    grow: 'Every minute within {metres} metres of each other gives 1 point, an activity for two gives {task}, a task you share {shared}, a rescue {rescue}, and warming the other one {warmth}. A minute in which one of you does nothing does not count.',
     step: 'Step',
     points: 'Points',
     gift: 'What it gives',
+    sharedTitle: 'Shared tasks',
+    shared:
+      'At one screen you have the same task from the start. Whatever one of you does counts for both, so one can gather while the other one unloads. For two players most goals are {n} times as large as for one, which leaves less to do for each of you. At the end whoever has helped gets the whole reward. So does everyone who was within {metres} metres of a helper and has done anything at all in the last {seconds} seconds.',
+    sharedStrip:
+      'The strip between the two halves shows the task. Each of you fills the bar from your own side, and where the two colours meet the task is done.',
+    sharedParty:
+      'A party at several screens can do the same: switch on “{share}” in the window “Together”. When somebody is new to the game, you do the first lessons together. What nobody can do for somebody else, such as chewing a way out of the cell, is called “{escort}” for the others: staying near is enough for the reward.',
     warmingTitle: 'Warming a friend',
     warming:
       'When somebody in your party is “{cold}”, the list of the party says so. Stand beside your friend and hold {use}: you both shiver, and a few seconds later your friend can fly again. For {seconds} seconds after that, both of you cool down much more slowly, and so do friends who sit close together. Hornets can do this as well.',
     tasksTitle: 'Activities for two',
     tasks:
       '{together} opens the window “Together”. It shows everything that the two of you can do right now, and what the rest is waiting for. With a gamepad it is the middle of the signal wheel, and on every device it is in the pause menu. At one screen an activity begins as soon as one of you chooses it, otherwise the other one is asked first. Each of you gets a part of the same task, while your own task waits, and in the end both get the whole reward. After {time} side by side the game suggests something by itself.',
+    loadAlt: 'Two bees fly side by side above the daisies and hold a twig at its two ends',
+    loadCaption: 'The heavy load: each of you holds one end, and it only gets home if you fly together.',
     end: 'You have {time} for it. {skip} ends the activity for both. It is also over when one of you dies or loses the connection for longer.',
     contestsTitle: 'Friendly contests',
     contests:
@@ -416,9 +428,10 @@ export const en = {
     pollenrace: 'Full baskets hold nobody up: whatever you gather is weighed at once.',
     tag: 'For {n} seconds after a touch nobody can be caught. The field reaches {distance} cm around the beam of light, and farther away no second counts for you.',
     adventures:
-      'An adventure is a story in four chapters for two bees, and every chapter is a task for two. You find them in the window “Together”, on a page of their own. After a chapter the game asks whether you want to go on. You can also stop there and go on weeks later: the two of you keep your place in every story.',
+      'An adventure is a story in four chapters for two bees, and every chapter is an activity for two. You find them in the window “Together”, on a page of their own. After a chapter the game asks whether you want to go on. You can also stop there and go on weeks later: the two of you keep your place in every story.',
     adventuresEnd:
       'At the end of a story both of you may wear a flower that there is nowhere else, your bond gets {n} more points, and each of you finds a page with a picture of both bees in the album. Every story can be played again.',
+    storyAlt: 'The album page of “{story}”: two bees with the same flower, and below them the four chapters',
     story: 'Story',
     chapters: 'What it is about, and its chapters',
     flower: 'Flower for both',
@@ -649,6 +662,15 @@ export const en = {
   news: {
     intro: 'The latest changes to the game, the newest first.',
     january: 'January 2027',
+    shared:
+      'Two players at one screen share their tasks. Whatever one of them does counts for both, and both get the whole reward.',
+    window:
+      'The window “Together”: everything that two players can do with each other right now, and what the rest is waiting for.',
+    activities:
+      'Four new activities for two: a heavy load, a lantern for the night, a convoy of young bees, and a duet of wings.',
+    contests: 'Friendly contests: a duel through rings, a duel for pollen, and tag.',
+    adventures:
+      'Adventures: three stories for two bees, in four chapters each. At the end there is a flower for both and a page in the album.',
     takeoff:
       'One press of the fly key is enough: your bee takes off as soon as it can, and the game says what keeps it on the ground. Cold now delays a flight only by a few seconds.',
     way: 'In the hive the mark, the task card and the small map show on which side of which comb your goal is.',
@@ -675,7 +697,7 @@ export const en = {
     goals: 'Three goals of your own every week, and one that the whole family reaches together.',
     bond: 'A bond between two players, which grows while they play side by side. Each of its five steps gives them something.',
     tasksForTwo:
-      'Six tasks for two: a relay race, nectar from mouth to mouth, a dance that leads the other one, decoy and strike, a cluster, and a guarded harvest.',
+      'Six activities for two: a relay race, nectar from mouth to mouth, a dance that leads the other one, decoy and strike, a cluster, and a guarded harvest.',
     lineage:
       'Your lineage: a level made of all your lives that never falls, and a tree that makes every new bee a little stronger.',
     notebook: 'A notebook for the first time of everything, and an album with the cards of your lives.',
@@ -734,7 +756,10 @@ export const en = {
       'Yes, from the name on the start screen to the end of a life and into the next one. The gamepads of the usual consoles are recognised, others can be set up in a minute. Connect it by cable or Bluetooth, then press a button: browsers hide a gamepad until you do. It works on computers, tablets and phones.',
     couch: 'Can two of us play on one computer?',
     couchAnswer:
-      'Yes. Choose “Two players” on the start screen: the screen divides, and each of you has a whole game. You need at least one gamepad, because keyboard and mouse belong to one of you. Two games need more power than one. If the picture is not smooth, lower the quality under Settings → Graphics.',
+      'Yes. Choose “Two players” on the start screen: the screen divides, each of you has a bee, and you do your tasks together. You need at least one gamepad, because keyboard and mouse belong to one of you. Two games need more power than one. If the picture is not smooth, lower the quality under Settings → Graphics.',
+    duo: 'What can two of us do together?',
+    duoAnswer:
+      'At one screen you have the same tasks anyway. The key J opens the window “Together” with everything else: {activities} activities for two, {contests} friendly contests, and {adventures} adventures in four chapters. Whatever is possible right now begins with one press, and at two screens as soon as the other one says yes.',
     child: 'Can my child play?',
     childAnswer:
       'The chat is for players from the age of {age}, in some countries later. For a younger child who plays beside you there is a profile without a chat: press the name at the top of the start screen and choose “Child”. Enemies then do half the damage, strangers cannot send invitations, and hornets that are players cannot hunt the bee.',
@@ -743,7 +768,7 @@ export const en = {
       'A little. A full tree of inheritance makes a bee about a quarter stronger, and it takes many lives to fill it. New players are protected at first, and whoever beats a player more than {n} levels below gets no points for it. The race of the Honey League begins again every Monday, for everybody at zero.',
     friend: 'How do I play with a friend?',
     friendAnswer:
-      'Open “Party and friends” (key Y, or the pause screen). Send the link: whoever opens it is born in the cell next to yours and is in your party at once. Players who are already in the meadow are in the list and can be invited there. Up to six on the same side form a party and see each other everywhere: with name, health and distance on the screen, on the compass and on the map. Whoever plays side by side also gets tasks for two. A party ends with the evening; if you want to stay together for good, found a family.',
+      'Open “Party and friends” (key Y, or the pause screen). Send the link: whoever opens it is born in the cell next to yours and is in your party at once. Players who are already in the meadow are in the list and can be invited there. Up to six on the same side form a party and see each other everywhere: with name, health and distance on the screen, on the compass and on the map. The key J shows everything that you can do together: shared tasks, activities for two, contests and adventures. A party ends with the evening; if you want to stay together for good, found a family.',
     block: 'How do I add friends, and how do I stop invitations?',
     blockAnswer:
       'In the same window, press the person with the plus beside a name. When the other player says yes, both see each other in the list of friends and get a message when the friend joins. Invitations can come from everyone, only from friends, or from nobody. A blocked player can neither invite you nor ask to be your friend, and does not learn about it.',

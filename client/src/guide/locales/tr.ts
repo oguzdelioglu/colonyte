@@ -115,9 +115,12 @@ export const tr: GuideMessages = {
   },
   couch: {
     intro:
-      'İki kişi aynı ekranda oynayabilir: başlangıç ekranında “İki kişi oyna”yı ya da mola menüsünde “İkinci oyuncuyu ekle”yi seç. Ekran sol ve sağ yarıya ayrılır. Her yarı başlı başına bir oyundur, kendi arısı, görevleri ve menüleri vardır. Yani biriniz haritaya bakarken öteki dövüşebilir. İkinci oyuncu birincinin yanında başlar ve hemen partisine girer.',
-    alt: 'İkiye ayrılmış ekran: solda çayırın üstünde uçan bir arı, sağda peteğin üstünde bir arı',
-    caption: 'Her yarı, önündeki oyuncunun tuşlarını gösterir.',
+      'İki kişi aynı ekranda oynayabilir: başlangıç ekranında “İki kişi oyna”yı ya da mola menüsünde “İkinci oyuncuyu ekle”yi seç. Ekran sol ve sağ yarıya ayrılır. Her yarının kendi arısı ve menüleri vardır, yani biriniz haritaya bakarken öteki dövüşebilir. İkinci oyuncu birincinin yanında başlar ve hemen partisine girer.',
+    shared:
+      'Görevleriniz ortaktır: iki yarının arasındaki bant ne yaptığınızı gösterir, birinizin yaptığı ikiniz için de sayılır. Birlikte yapabileceğiniz her şeyi {together} gösterir.',
+    alt: 'İkiye ayrılmış ekran: solda çayırın üstünde uçan bir arı, sağda peteğin üstünde bir arı, ortada ikisinin görevini gösteren bant',
+    caption:
+      'İkinize tek görev: biriniz nektar toplar, öteki peteğe boşaltır. Her yarı, önündeki oyuncunun tuşlarını gösterir.',
     devicesTitle: 'Kim neyle oynuyor',
     devices:
       'Biriniz klavye ve fareyi, öteki oyun kolunu alır ya da ikiniz de oyun koluyla oynarsınız. Boştaki bir kolun tuşuna basınca kol, oyuncu bekleyen yarıya geçer. Ayarlar → İki kişi bölümünde cihazlar el, yarılar yer değiştirir. Bir kolun bağlantısı koparsa yalnız onun yarısı molaya geçer. Biriniz çıkınca öteki yarı bütün ekrana yayılır ve oyun sürer.',
@@ -379,16 +382,25 @@ export const tr: GuideMessages = {
     alt: 'Altın bir halkanın önünde yan yana iki arı',
     caption:
       'Bayrak yarışı: altın halkadan sen, kendi rengindeki halkalardan öteki oyuncu geçer. Adın altındaki beş küçük hücre bağın gücünü gösterir.',
-    grow: 'Aranızda en çok {metres} metre varken geçen her dakika 1, ortak görev {task}, kurtarma {rescue}, ötekini ısıtmak {warmth} puan getirir. Birinizin hiçbir şey yapmadığı dakika sayılmaz.',
+    grow: 'Aranızda en çok {metres} metre varken geçen her dakika 1, iki kişilik etkinlik {task}, ortak görev {shared}, kurtarma {rescue}, ötekini ısıtmak {warmth} puan getirir. Birinizin hiçbir şey yapmadığı dakika sayılmaz.',
     step: 'Basamak',
     points: 'Puan',
     gift: 'Ne kazandırır',
+    sharedTitle: 'Ortak görevler',
+    shared:
+      'Aynı ekranda baştan itibaren göreviniz aynıdır. Hanginiz ne yaparsa ikiniz için de sayılır, yani biriniz toplarken öteki boşaltabilir. İki oyuncuda çoğu hedef, tek oyuncudakinin {n} katıdır: her birinize daha az iş düşer. Sonunda yardım eden herkes ödülün tamamını alır. Yardım edenin en çok {metres} metre yakınında olan ve son {seconds} saniyede bir şey yapmış olan da alır.',
+    sharedStrip:
+      'İki yarının arasındaki bant görevi gösterir. Her biriniz çubuğu kendi tarafından doldurursunuz, iki renk buluşunca görev biter.',
+    sharedParty:
+      'Ayrı ekranlarda oynayan bir parti de bunu yapabilir: “Birlikte” penceresinde “{share}” seçeneğini açın. Biriniz oyunda yeniyse ilk dersleri birlikte yaparsınız. Hücreden çıkmak gibi, kimsenin başkasının yerine yapamayacağı bir iş ötekilerin kartında “{escort}” adıyla durur: ödül için yanında kalmak yeter.',
     warmingTitle: 'Arkadaşını ısıtmak',
     warming:
       'Partinden biri uçamayacak kadar üşüyünce parti listesinde “{cold}” yazar. Yanına konup {use} basılı tut: ikiniz de titrersiniz, birkaç saniye sonra arkadaşın yeniden uçabilir. Ondan sonraki {seconds} saniye boyunca ikiniz de çok daha yavaş soğursunuz; birbirine sokulan arkadaşlar da öyle. Eşek arıları da bunu yapabilir.',
     tasksTitle: 'İki kişilik etkinlikler',
     tasks:
       '{together} “Birlikte” penceresini açar. İkinizin şu an yapabileceği her şey orada durur, ötekilerin neyi beklediği de yazar. Kolda işaret çarkının ortası, her cihazda mola menüsü aynı pencereyi açar. Aynı ekranda etkinlik biriniz seçer seçmez başlar, ayrı ekranlarda önce ötekine sorulur. İkiniz de aynı görevin birer bölümünü alırsınız, kendi görevleriniz o sırada bekler, sonunda ödülün tamamı ikinize de verilir. Yan yana geçen {time} sonunda oyun kendiliğinden bir etkinlik önerir.',
+    loadAlt: 'İki arı papatyaların üstünde yan yana uçuyor, bir dalı iki ucundan tutuyor',
+    loadCaption: 'Ağır yük: her biriniz bir ucundan tutarsınız, dal ancak birlikte uçarsanız eve varır.',
     end: 'Bunun için {time} süreniz var. {skip} etkinliği ikiniz için de bitirir. Biriniz ölürse ya da bağlantısı uzun süre koparsa etkinlik yine sona erer.',
     contestsTitle: 'Dostça yarışlar',
     contests:
@@ -411,9 +423,10 @@ export const tr: GuideMessages = {
     pollenrace: 'Sepetlerin dolması kimseyi durdurmaz: toplanan hemen tartılır.',
     tag: 'Bir dokunuştan sonraki {n} saniyede kimse yakalanamaz. Alan, ışık sütununun {distance} cm çevresidir: daha uzakta saniyelerin sayılmaz.',
     adventures:
-      'Macera, iki arının dört bölümlük hikâyesidir ve her bölümü iki kişilik bir görevdir. “Birlikte” penceresinde kendi sayfaları var. Bir bölüm bitince oyun sürdürmek isteyip istemediğinizi sorar. Orada bırakıp haftalar sonra da sürdürebilirsiniz: her hikâyede kaldığınız yer ikinizin kaydında durur.',
+      'Macera, iki arının dört bölümlük hikâyesidir ve her bölümü iki kişilik bir etkinliktir. “Birlikte” penceresinde kendi sayfaları var. Bir bölüm bitince oyun sürdürmek isteyip istemediğinizi sorar. Orada bırakıp haftalar sonra da sürdürebilirsiniz: her hikâyede kaldığınız yer ikinizin kaydında durur.',
     adventuresEnd:
       'Hikâyenin sonunda ikiniz de başka hiçbir yerde bulunmayan bir çiçek takabilirsiniz, bağınız {n} puan daha kazanır ve ikinizin albümüne iki arının resmi olan bir sayfa eklenir. Her hikâye yeniden oynanabilir.',
+    storyAlt: '“{story}” hikâyesinin albüm sayfası: aynı çiçeği takmış iki arı, altlarında dört bölüm',
     story: 'Hikâye',
     chapters: 'Konusu ve bölümleri',
     flower: 'İkinize gelen çiçek',
@@ -643,6 +656,14 @@ export const tr: GuideMessages = {
   news: {
     intro: 'Oyundaki son değişiklikler, en yenisi üstte.',
     january: 'Ocak 2027',
+    shared:
+      'Aynı ekranda oynayan iki kişinin görevleri artık ortak. Birinin yaptığı ikisi için de sayılıyor, ödülün tamamını ikisi de alıyor.',
+    window:
+      '“Birlikte” penceresi: iki kişinin şu an birlikte yapabileceği her şey orada, ötekilerin neyi beklediği de yazıyor.',
+    activities: 'İki kişilik dört yeni etkinlik: ağır yük, gece için fener, yavru kafilesi ve kanat düeti.',
+    contests: 'Dostça yarışlar: halka düellosu, polen düellosu ve ebelemece.',
+    adventures:
+      'Maceralar: iki arı için dörder bölümlük üç hikâye. Sonunda ikisi de aynı çiçeği takıyor ve albümlerine bir sayfa giriyor.',
     takeoff:
       'Uçma tuşuna bir kez basmak yetiyor: arın hazır olunca kendiliğinden kalkıyor, onu yerde tutan şeyi de oyun yazıyor. Soğuk artık uçuşu yalnız birkaç saniye geciktiriyor.',
     way: 'Kovanda işaret, görev kartı ve küçük harita, hedefin hangi peteğin hangi yüzünde olduğunu gösteriyor.',
@@ -668,7 +689,7 @@ export const tr: GuideMessages = {
     goals: 'Her hafta sana üç hedef, bir de bütün ailenin birlikte ulaştığı bir hedef.',
     bond: 'Yan yana oynayan iki oyuncu arasında büyüyen bir bağ. Beş basamağının her biri ikisine de bir şey kazandırıyor.',
     tasksForTwo:
-      'İki kişilik altı görev: bayrak yarışı, ağızdan ağıza nektar, ötekine yol gösteren dans, oyala ve vur, salkım ve nöbetli hasat.',
+      'İki kişilik altı etkinlik: bayrak yarışı, ağızdan ağıza nektar, ötekine yol gösteren dans, oyala ve vur, salkım ve nöbetli hasat.',
     lineage:
       'Soy: bütün ömürlerinden oluşan, hiç düşmeyen bir seviye ve her yeni arını biraz daha güçlendiren bir ağaç.',
     notebook: 'İlk kez gördüğün ve yaptığın her şey için bir defter, ömürlerinin kartları için bir albüm.',
@@ -727,7 +748,10 @@ export const tr: GuideMessages = {
       'Evet, başlangıç ekranındaki isimden ömrün sonuna ve bir sonraki ömre kadar. Bilinen konsolların kolları tanınır, başkaları bir dakikada tanıtılır. Kolu kabloyla ya da Bluetooth ile bağla, sonra bir tuşuna bas: tarayıcılar kolu ancak o zaman gösterir. Bilgisayarda, tablette ve telefonda çalışır.',
     couch: 'Bir bilgisayarda iki kişi oynayabilir miyiz?',
     couchAnswer:
-      'Evet. Başlangıç ekranında “İki kişi oyna”yı seç: ekran ikiye ayrılır ve her birinizin ayrı bir oyunu olur. En az bir oyun kolu gerekir, çünkü klavye ve fare yalnız birinizindir. İki oyun bir oyundan daha çok güç ister. Görüntü takılıyorsa Ayarlar → Görüntü bölümünde kaliteyi düşür.',
+      'Evet. Başlangıç ekranında “İki kişi oyna”yı seç: ekran ikiye ayrılır, her birinizin kendi arısı olur ve görevleri birlikte yaparsınız. En az bir oyun kolu gerekir, çünkü klavye ve fare yalnız birinizindir. İki oyun bir oyundan daha çok güç ister. Görüntü takılıyorsa Ayarlar → Görüntü bölümünde kaliteyi düşür.',
+    duo: 'İki kişi birlikte ne yapabiliriz?',
+    duoAnswer:
+      'Aynı ekranda görevleriniz zaten ortak. Gerisi J tuşuyla açılan “Birlikte” penceresinde: iki kişilik {activities} etkinlik, {contests} dostça yarış ve dörder bölümlük {adventures} macera. O an yapılabilenler tek tuşla başlar, ayrı ekranlarda öteki kabul edince.',
     child: 'Çocuğum oynayabilir mi?',
     childAnswer:
       'Sohbet {age} yaşından itibaren, bazı ülkelerde daha sonra açılır. Yanında oynayan daha küçük bir çocuk için sohbetsiz bir profil var: başlangıç ekranının üstündeki ada bas ve “Çocuk”u seç. O zaman düşmanlar yarı hasar verir, yabancılar onu çağıramaz, oyuncuların yönettiği eşek arıları da arısını avlayamaz.',
@@ -736,7 +760,7 @@ export const tr: GuideMessages = {
       'Biraz. Dolu bir miras ağacı arıyı yaklaşık dörtte bir güçlendirir ve dolması pek çok ömür sürer. Yeni oyuncular başta korunur, kendinden {n} seviyeden fazla düşük bir oyuncuyu yenen de puan alamaz. Bal Ligi’ndeki yarış her pazartesi herkes için sıfırdan başlar.',
     friend: 'Arkadaşımla nasıl oynarım?',
     friendAnswer:
-      '“Parti ve arkadaşlar” penceresini aç (Y tuşu ya da mola ekranı). Bağlantıyı gönder: bağlantıyla gelen, komşu hücrende doğar ve hemen partine girer. O sırada çayırda olan oyuncular listede görünür, oradan da çağırabilirsin. Aynı taraftan altı kişiye kadar parti kurulur. Üyeler birbirini her yerde görür: ekranda adı, canı ve uzaklığıyla, ayrıca pusulada ve haritada. Yan yana oynayanlara ortak görevler de gelir. Parti akşamla birlikte biter; kalıcı olarak bir arada olmak isterseniz aile kurun.',
+      '“Parti ve arkadaşlar” penceresini aç (Y tuşu ya da mola ekranı). Bağlantıyı gönder: bağlantıyla gelen, komşu hücrende doğar ve hemen partine girer. O sırada çayırda olan oyuncular listede görünür, oradan da çağırabilirsin. Aynı taraftan altı kişiye kadar parti kurulur. Üyeler birbirini her yerde görür: ekranda adı, canı ve uzaklığıyla, ayrıca pusulada ve haritada. J tuşu birlikte yapabileceğiniz her şeyi gösterir: ortak görevler, iki kişilik etkinlikler, yarışlar ve maceralar. Parti akşamla birlikte biter; kalıcı olarak bir arada olmak isterseniz aile kurun.',
     block: 'Nasıl arkadaş eklerim, davetleri nasıl durdururum?',
     blockAnswer:
       'Aynı pencerede, ismin yanındaki artılı kişi simgesine bas. Karşı taraf kabul edince ikiniz de birbirinizi arkadaş listesinde görür, arkadaşın oyuna girince haber alırsın. Seni partiye herkes, yalnız arkadaşların ya da hiç kimse çağırabilir; bunu sen seçersin. Engellediğin oyuncu seni çağıramaz, arkadaşlık da isteyemez; engellendiği ona söylenmez.',

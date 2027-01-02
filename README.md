@@ -22,9 +22,9 @@ There is nothing to install and nothing to sign up for. Type a name and you are 
 - **Live through its year.** A year takes four hours. When the hive is full, the old queen leaves with a swarm, and you guard her on the way to a hollow tree. Winter brings snow, nights of frost and a hungry mouse, and the stored honey decides how the colony gets through it.
 - **Talk like bees, or type.** Dance on the comb and the bees behind you learn the direction and distance of your flowers. The chat has a channel for everyone, one for each side, one for your party, one for your family, and the news of the meadow.
 - **Form a party.** Up to six players of one side see each other everywhere, on the screen, on the compass and on the map. Invite players nearby or send a friend the link.
-- **Do things together.** Two players side by side get tasks for two: one dances and the other finds the flowers, one lures the lizard and the other strikes. The bond between them grows over months and outlives every bee.
+- **Do things together.** There are ten activities for two: you carry a twig that neither of you could lift alone, gather at night by the light of the other one's lantern, or one of you lures the lizard and the other one strikes. Three friendly contests and three adventures in four chapters come on top, and the key J shows what is possible right now. The bond between you grows over months and outlives every bee.
 - **Found a family.** Up to twelve players stay together for good: with a name, a seal, and a corner in the comb where everybody who is not playing sleeps. Each week brings a goal for the whole family, and the families have a league of their own.
-- **Share the screen.** Two people play side by side at one computer or television, with the keyboard and a gamepad or with two gamepads. With a shared pair of earphones, each of them hears only their own bee. A whole family can use the same browser, and small children get a profile without a chat.
+- **Share the screen.** Two people play side by side at one computer or television, with the keyboard and a gamepad or with two gamepads. They have the same tasks, and whatever one of them does counts for both. With a shared pair of earphones, each of them hears only their own bee. A whole family can use the same browser, and small children get a profile without a chat.
 - **Keep your friends.** Add the players you like and see when they are in the game. You choose who may invite you, and you can block a player.
 - **Hunt and be hunted.** Mantises wait in the lavender, frogs on the pond, lizards on the poppy slope. Dodge at the right moment and strike back.
 - **Beat the hornet together.** One bee cannot. Eight bees that cling to it and shiver can: the ball passes 44 °C and the hornet dies.
@@ -49,7 +49,7 @@ There is nothing to install and nothing to sign up for. Type a name and you are 
     <td><img src="client/src/guide/img/nest-comb.webp" alt="Hornets on the paper comb in their hollow log"></td>
   </tr>
   <tr>
-    <td colspan="3"><img src="client/src/guide/img/couch-en.webp" alt="Two players at one screen: one above the clover, the other one on the comb"></td>
+    <td colspan="3"><img src="client/src/guide/img/couch-en.webp" alt="Two players at one screen with one task: one above the clover, the other one on the comb"></td>
   </tr>
   <tr>
     <td colspan="3"><img src="client/src/guide/img/family-en.webp" alt="The corner of a family in the comb: a wax seal, lit cells around it, and eight sleeping bees"></td>

@@ -3,6 +3,7 @@
 // Environment: OUTPUT, another directory for the pictures
 import { mkdirSync, rmSync } from 'node:fs';
 import { launch } from './browser.ts';
+import { ACTIVITIES } from './guide-shots/activities.ts';
 import { CHAMPIONS, prepareChampions } from './guide-shots/champions.ts';
 import { LINEAGE } from './guide-shots/lineage.ts';
 import { DISPLAYS, STILLS } from './guide-shots/stills.ts';
@@ -30,7 +31,7 @@ const SUMMER = { season: 1.38, day: 0.38 };
 const SESSIONS: Session[] = [
   { ...SUMMER, pictures: STILLS, atOnce: 3 },
   { ...SUMMER, pictures: DISPLAYS },
-  { ...SUMMER, pictures: [...TWO_PLAYERS, ...LINEAGE] },
+  { ...SUMMER, pictures: [...TWO_PLAYERS, ...ACTIVITIES, ...LINEAGE] },
   { ...SUMMER, pictures: CHAMPIONS, prepare: prepareChampions },
   { season: 0.8, day: 0.34, pictures: SPRING },
   { season: 2.3, day: 0.45, pictures: AUTUMN },

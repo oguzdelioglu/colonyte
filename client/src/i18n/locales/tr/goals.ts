@@ -25,7 +25,7 @@ export const goals: Messages['goals'] = {
   rescue: '{n} yaralı arıyı kurtar',
   dodge: '{n} saldırıdan sıyrıl',
   event: '{n} koloni olayına katıl',
-  joint: '{n} ortak görev bitir',
+  joint: 'İki kişilik {n} etkinlik bitir',
   nestfood: 'Yuvaya {n} av getir',
   prey: '{n} arı yakala',
   loot: '{n} kez bal çal',

@@ -58,8 +58,8 @@ export const goals = {
     other: 'Help in {n} colony events',
   },
   joint: {
-    one: 'Finish {n} task for two',
-    other: 'Finish {n} tasks for two',
+    one: 'Finish {n} activity for two',
+    other: 'Finish {n} activities for two',
   },
   nestfood: {
     one: 'Bring {n} catch to the nest',

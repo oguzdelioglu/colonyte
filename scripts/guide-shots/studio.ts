@@ -1,5 +1,6 @@
 // Where the pictures of the guide are taken: one game at one moment of the year, and the pages that play it.
 import { spawnSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import type { Browser, BrowserContextOptions, Page } from 'playwright-core';
 import { collectErrors } from '../browser.ts';
 import { installFilm } from '../film.ts';
@@ -75,13 +76,24 @@ export class Studio {
   }
 
   async save(page: Page, name: string) {
-    const raw = `${RAW}/${name}.png`;
-    await page.screenshot({ path: raw });
-    const quality = page.viewportSize()!.width > 1000 ? '80' : '78';
-    const options = ['-quiet', '-q', quality, '-m', '6', '-sharp_yuv'];
-    const result = spawnSync('cwebp', [...options, raw, '-o', `${OUTPUT}/${name}.webp`]);
-    if (result.status !== 0) console.log(name, String(result.stderr ?? result.error));
+    await page.screenshot({ path: rawOf(name) });
+    convert(name, page.viewportSize()!.width > 1000 ? 80 : 78);
   }
+
+  /** A canvas of the page instead of what the window shows, in this size. */
+  async saveDrawing(page: Page, selector: string, name: string, [width, height]: Size) {
+    const drawing = await page.locator(selector).evaluate((canvas) => (canvas as HTMLCanvasElement).toDataURL());
+    writeFileSync(rawOf(name), Buffer.from(drawing.split(',')[1]!, 'base64'));
+    convert(name, 82, '-resize', String(width), String(height));
+  }
+}
+
+const rawOf = (name: string) => `${RAW}/${name}.png`;
+
+function convert(name: string, quality: number, ...more: string[]) {
+  const options = ['-quiet', '-q', String(quality), '-m', '6', '-sharp_yuv', ...more];
+  const result = spawnSync('cwebp', [...options, rawOf(name), '-o', `${OUTPUT}/${name}.webp`]);
+  if (result.status !== 0) console.log(name, String(result.stderr ?? result.error));
 }
 
 /** Shows only the scene, seen through a camera of `film.ts`. */

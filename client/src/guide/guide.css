@@ -1130,6 +1130,9 @@ th:last-child {
   gap: 32px;
   align-items: center;
 }
+.split > img {
+  border-radius: 12px;
+}
 
 /* Dance of the bees */
 .wag {
@@ -1446,7 +1449,8 @@ footer {
   .split {
     grid-template-columns: 1fr;
   }
-  .wag {
+  .wag,
+  .split > img {
     max-width: 230px;
   }
   .facts {
