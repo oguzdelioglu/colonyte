@@ -10,6 +10,7 @@ import type { Remote, Sample } from '../net/net.ts';
 import { escort, visitPlace } from './escort-steps.ts';
 import { latestSample, type SkipFlower, type Vec3 } from './guide-finder.ts';
 import { JOINT_PLANS } from './joint-steps.ts';
+import { SCENE_PLANS } from './scene-steps.ts';
 import {
   atCombCentre,
   atSite,
@@ -422,5 +423,6 @@ const PLANS: Record<string, (context: StepContext) => Step | null> = {
   airing: flyRound,
   rescue: helpFriend('steps.rescue', 9),
   defend: helpFriend('steps.defend', 0),
+  ...SCENE_PLANS,
   ...JOINT_PLANS,
 };

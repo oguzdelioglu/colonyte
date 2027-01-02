@@ -194,7 +194,7 @@ test('old saves: a lesson goes on at its new position in the order, an urgent ta
   assert.equal(load({ k: 'feed', goal: 2, n: 0, job: 'nurse', step: 4 })!.step, 7);
   const interrupted: Duty = { k: 'clean', goal: 4, n: 2, job: 'cleaner', step: NO_LESSON };
   const rescue: Duty = { k: 'rescue', goal: 1, n: 0, job: 'nurse', step: NO_LESSON, who: 5, ttl: 9, back: interrupted };
-  assert.equal(load(rescue), interrupted);
+  assert.deepEqual(load(rescue), interrupted);
 });
 
 test('a bee without energy lands, rests and can fly again after half a minute', () => {

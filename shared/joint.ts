@@ -153,9 +153,9 @@ export const LANTERN = { units: 8, light: 26 } as const;
 export const CONVOY = { young: 4, near: 55, touch: 7, straysAfter: [1, 3, 4] } as const;
 /** Wing duet: beats in all, and seconds that the first and the last one take. */
 export const DUET = { beats: 12, first: 1.7, last: 1 } as const;
-/** The duet gets faster with every beat. */
-export const secondsOfBeat = (beats: number) =>
-  DUET.first + ((DUET.last - DUET.first) * Math.min(beats, DUET.beats - 1)) / (DUET.beats - 1);
+/** Whoever fans at the entrance gets faster with every beat, from the first one to the last one of `all`. */
+export const secondsOfBeat = (beats: number, all: number = DUET.beats) =>
+  DUET.first + ((DUET.last - DUET.first) * Math.min(beats, all - 1)) / Math.max(1, all - 1);
 
 /** Trail: traces that each of the two finds, how far from the flowers the first one is, and how near a bee has to come (cm),
  *  and how long it has to stay there (s). */

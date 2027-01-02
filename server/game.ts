@@ -59,6 +59,7 @@ import { Nest, type SavedNest } from './nest.ts';
 import { reviewPerks } from './perks.ts';
 import { type Profile, Store } from './persist.ts';
 import { countDeed, countExperience, pointsOf, talliesOf } from './ranking.ts';
+import { Scenes } from './scenes.ts';
 import { Sky } from './weather.ts';
 import { Wild } from './wild.ts';
 
@@ -155,6 +156,7 @@ export class Game {
   bonds: Bonds;
   teams: Teams;
   joints: Joints;
+  scenes: Scenes;
   families: Families;
   chat: Chat;
   reports: Reports;
@@ -203,6 +205,7 @@ export class Game {
     this.bonds = new Bonds(this);
     this.teams = new Teams(this);
     this.joints = new Joints(this);
+    this.scenes = new Scenes(this);
     this.families = new Families(this);
     this.chat = new Chat(this);
     this.reports = new Reports(this);
@@ -445,6 +448,7 @@ export class Game {
     this.robbers.step();
     this.wild.step(DT);
     this.joints.tick();
+    this.scenes.tick();
     if (tick % EVERY_SECOND === EVENTS_OFFSET) this.events.step();
     if (sky.changed || tick % WEATHER_TICKS === 0) {
       sky.changed = false;
@@ -506,6 +510,7 @@ export class Game {
     this.bonds.step();
     this.teams.step();
     this.joints.step();
+    this.scenes.review();
     this.families.step();
     this.year.step();
     this.chat.step();

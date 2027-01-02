@@ -17,7 +17,7 @@ const WARM_BEE = 6;
 const TOUCH = 0.2;
 /** With the winter coat a bee warms its friends so many times as fast. */
 const COAT = 2;
-/** One beat of the duet cools the hive by so much, up to a limit, and is worth this experience. */
+/** One beat at the entrance cools the hive by so much, up to a limit, and is worth this experience. */
 const DRAUGHT = { beat: 0.2, most: 4, xp: 1.4 } as const;
 
 const isInReach = (entity: Entity, other: Entity) => other.distanceSquaredTo(entity.body) <= REACH_SQUARED;
@@ -91,10 +91,10 @@ export function warmFriend(step: WorkStep) {
   step.reselect();
 }
 
-/** One beat of the duet. Only one that is released in time counts, see joint/duet.ts. */
+/** One beat at the entrance. Only one that is released in time counts, see joint/duet.ts and scenes/breeze.ts. */
 export function fanWings(step: WorkStep) {
   const { game, entity } = step;
-  const factor = step.advanceUnit(secondsOfBeat(entity.duty?.n ?? 0), 'nurse');
+  const factor = step.advanceUnit(secondsOfBeat(entity.duty?.n ?? 0, entity.duty?.goal), 'nurse');
   if (!factor) return;
   const { colony } = game;
   colony.cooling = Math.min(DRAUGHT.most, colony.cooling + DRAUGHT.beat);

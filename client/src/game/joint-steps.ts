@@ -6,6 +6,7 @@ import { CARRY, FIND, type JOINT_PARTS, JOINT_TASKS, type JointTask } from '../.
 import { STORY_COURSES } from '../../../shared/rings.ts';
 import {
   atHome,
+  byPart,
   goToBee,
   goToBeeAtHome,
   goToFoe,
@@ -170,12 +171,6 @@ const PARTS: { [Task in JointTask]: Record<(typeof JOINT_PARTS)[Task][number], P
     watch: goToBeeAtHome('steps.wakeWatch'),
   },
 };
-
-/** The plan for the part that the player has at the moment. */
-const byPart =
-  (parts: Record<string, Plan>): Plan =>
-  (context) =>
-    parts[context.duty.part ?? '']?.(context) ?? null;
 
 /** By the name of the task, like all others. */
 export const JOINT_PLANS = Object.fromEntries(JOINT_TASKS.map((task) => [task, byPart(PARTS[task])])) as Record<

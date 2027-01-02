@@ -44,10 +44,12 @@ export function offerWork(game: Game, entity: Entity) {
 
 // ---- bees ----
 
+const isFanning = ({ duty }: Entity) => duty?.k === 'duet' || duty?.k === 'breeze';
+
 function offerBeeWork(game: Game, bee: Entity, previous: Choice) {
-  if (bee.duty?.k === 'duet' && isAtMouth(game, bee)) {
-    // the two fan in turn, and nothing else may come between
-    if (bee.duty.part === 'beat') setHint(bee, Hint.fan, 0);
+  if (isFanning(bee) && isAtMouth(game, bee)) {
+    // nothing else may come between the beats, and two bees fan in turn
+    if (bee.duty?.part === 'beat') setHint(bee, Hint.fan, 0);
     return;
   }
   const { tag } = bee.body;
@@ -116,6 +118,9 @@ export function isAtMouth({ world }: Game, { body }: Entity): boolean {
   const distanceToMouth = Math.hypot(x - HIVE.x, y - world.hiveY - HIVE.mouthY);
   return distanceToMouth < 13 && z > HIVE.z + 26 && z < HIVE.z + 90;
 }
+
+/** The same on its feet: it can work there. */
+export const standsAtMouth = (game: Game, entity: Entity) => entity.body.mode === Mode.walk && isAtMouth(game, entity);
 
 /** The shore of the pond or the bird bath. */
 export function isAtWater({ world }: Game, { body }: Entity): boolean {

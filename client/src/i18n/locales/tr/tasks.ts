@@ -258,6 +258,11 @@ export const tasks: Messages['tasks'] = {
       title: 'Nektar bul',
       text: 'Bir çiçeğe kon, {use} basılı tut.',
     },
+    breeze: {
+      title: 'Serinletme',
+      text: 'Girişte dur, kanatlarını ritimle çırp. Her iyi vuruş kovanı serinletir.',
+    },
+
     relay: {
       title: 'Bayrak yarışı',
       text: '45 saniyede altı halka. Sırayla geçersiniz.',
@@ -424,6 +429,8 @@ export const steps: Messages['steps'] = {
   race: 'Süre dolmadan halkalardan geç, {dash} hız verir',
   honeydew: 'Işıldayan çam gövdesine kon, {use} basılı tut',
   loot: 'Yanıp sönen ballı gözde {use} basılı tut',
+
+  breezeBeat: '{use} basılı tut, parlak bölgede bırak. Her vuruş bir öncekinden hızlı',
 
   goToMate: 'Git ve {name} ile buluş',
   escort: 'Yakınında kal: {name} işini bitirince ikiniz de ödül alırsınız',

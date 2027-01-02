@@ -1,6 +1,7 @@
 import type { Tale } from '../../shared/adventures.ts';
 import type { Job } from '../../shared/constants.ts';
 import type { JointPart } from '../../shared/joint.ts';
+import type { ScenePart } from '../../shared/scenes.ts';
 
 /** Where a duty takes place: x, y, z and radius. */
 export type At = [number, number, number, number];
@@ -33,9 +34,12 @@ export interface Duty {
   who?: number;
   /** seconds left */
   ttl?: number;
-  /** task for two, see joint.ts: id of the other one, what to do right now, and the animal or robber it is about */
+  /** task for two, see joint.ts: id of the other one */
   mate?: number;
-  part?: JointPart;
+  /** livelier task, see scenes.ts: number of its scene */
+  scene?: number;
+  /** both of these: what to do right now, and the being it is about */
+  part?: JointPart | ScenePart;
   foe?: Foe;
   /** contest of two: what the other one has reached, and at the end how often each of them has won it, the own wins first */
   rival?: number;

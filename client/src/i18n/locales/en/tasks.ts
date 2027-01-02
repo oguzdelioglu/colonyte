@@ -257,6 +257,13 @@ export const tasks = {
       title: 'Find nectar',
       text: 'Land on a flower and hold {use}.',
     },
+    // ---- livelier tasks ----
+    breeze: {
+      title: 'Fresh air',
+      text: 'Stand in the entrance and beat your wings in time. Every good beat cools the hive.',
+    },
+
+    // ---- for two ----
     relay: {
       title: 'Relay race',
       text: 'Six rings in 45 seconds. You take turns.',
@@ -426,6 +433,9 @@ export const steps = {
   race: 'Beat the clock through the rings, {dash} gives a burst',
   honeydew: 'Land on the glowing pine trunk and hold {use}',
   loot: 'Hold {use} at the blinking honey cell',
+
+  // livelier tasks
+  breezeBeat: 'Hold {use} and let go in the bright zone. Every beat is faster than the last',
 
   // with a friend, whose name is {name}
   goToMate: 'Go to {name}',

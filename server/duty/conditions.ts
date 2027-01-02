@@ -149,6 +149,7 @@ const CONDITIONS: Record<string, Condition> = {
   trash: canCarryTrash,
   repair: ({ colony }) => colony.count[Cell.worn]! >= 4,
   royal: ({ colony }) => colony.succession.hasHeirs,
+  breeze: (game) => boardObstacle(game) === null,
 
   // in winter
   uncap: ({ colony, sky }) => isWinter(sky.calendar.season) && colony.honey > MIN_STORES,

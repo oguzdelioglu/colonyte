@@ -130,6 +130,8 @@ export const DUTY_ICON: Record<string, IconName> = {
   follow: 'dance',
   defend: 'hornet',
   rescue: 'sos',
+  // the livelier ones
+  breeze: 'note',
   // for two
   relay: 'flag',
   mouth: 'drop',

@@ -4,7 +4,6 @@
 import { Mode } from '../../../shared/actions.ts';
 import { Cell, cellType } from '../../../shared/comb.ts';
 import { Kind } from '../../../shared/constants.ts';
-import type { JointPart } from '../../../shared/joint.ts';
 import type { Body } from '../../../shared/move.ts';
 import { MateState } from '../../../shared/party.ts';
 import { Flag, type SelfState } from '../../../shared/protocol.ts';
@@ -119,7 +118,16 @@ const FED_ENERGY = 45;
 const EXHAUSTED_ENERGY = 12;
 const VISIBLE_RINGS = 3;
 /** Parts of flights through rings that are about something else. */
-const PARTS_WITHOUT_RINGS = new Set<JointPart>(['start', 'await', 'ready', 'meet', 'fetch', 'take', 'hold', 'catch']);
+const PARTS_WITHOUT_RINGS = new Set<Duty['part']>([
+  'start',
+  'await',
+  'ready',
+  'meet',
+  'fetch',
+  'take',
+  'hold',
+  'catch',
+]);
 /** Whoever has come this near to a friend who calls has arrived. */
 const BESIDE_CALLER = 30;
 /** The way to the corner of the family is shown for so long at most, or until the player is this near (s, cm). */

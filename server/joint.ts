@@ -11,7 +11,7 @@ import { send } from './duty/assign.ts';
 import { riskOf } from './duty/catalog.ts';
 import { finish, resume } from './duty/completion.ts';
 import { hasFinishedLessons, PLAIN } from './duty/lessons.ts';
-import type { Duty } from './duty/types.ts';
+import { hasMoved, whereabouts } from './duty/whereabouts.ts';
 import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
 import {
@@ -85,10 +85,6 @@ const DIFFERENT_TASKS = 2;
 /** Who is weaker than this needs something else first. */
 const MIN_HEALTH = 35;
 const MIN_ENERGY = 22;
-/** Radius of the place where an enemy is, in cm. */
-const FOE_RADIUS = 20;
-/** The page hears of a new place when it is this far from the last one, in cm. */
-const MOVED = 6;
 
 export class Joints {
   private readonly game: Game;
@@ -520,15 +516,6 @@ const isSame = (one: Choice, other: Choice) => one.k === other.k && one.tale?.[0
 /** Hornets learn to fight with everything they do. */
 const jobOf = (joint: Joint, seat: Seat): Job => (joint.members[seat].isHornet ? 'guard' : joint.jobOf(seat));
 
-/** Who the enemy is, and where. */
-const whereabouts = (foe: Entity | undefined): Pick<Duty, 'at' | 'foe'> =>
-  foe ? { at: [foe.body.x, foe.body.y, foe.body.z, FOE_RADIUS], foe: [foe.id, foe.foeKind] } : {};
-
 const reported = (n: number, grain: number) => Math.floor(n / grain + 1e-6);
-
-function hasMoved(before: Duty['at'], after: Duty['at']): boolean {
-  if (!before || !after) return before !== after;
-  return Math.hypot(before[0] - after[0], before[1] - after[1], before[2] - after[2]) > MOVED;
-}
 
 const tell = ({ client }: Entity, k: JointNews, mate: Entity) => client?.event({ t: 'jointnews', k, by: mate.name });

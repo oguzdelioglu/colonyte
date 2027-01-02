@@ -17,6 +17,12 @@ import { KIND_OF } from './threat.ts';
 /** What a player has to do for a part of a task. */
 export type Plan = (context: StepContext) => Step | null;
 
+/** The plan for the part that the player has at the moment. */
+export const byPart =
+  (parts: Record<string, Plan>): Plan =>
+  (context) =>
+    parts[context.duty.part ?? '']?.(context) ?? null;
+
 /** Nothing to go to: the text says it all. */
 export const stay =
   (messageKey: MessageKey): Plan =>

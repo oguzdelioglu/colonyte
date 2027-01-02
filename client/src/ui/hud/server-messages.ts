@@ -5,6 +5,7 @@ import type { GoalKind } from '../../../../shared/goals.ts';
 import type { JointEvent, JointNews, JointTask } from '../../../../shared/joint.ts';
 import type { PartyNews, TeamNews } from '../../../../shared/party.ts';
 import type { Outcome, YearOutcome } from '../../../../shared/results.ts';
+import type { SceneEvent } from '../../../../shared/scenes.ts';
 import type { Duty } from '../../game/guide.ts';
 import type { Colony } from '../../game/session.ts';
 import type { MeadowEvent } from '../../net/messages.ts';
@@ -40,6 +41,8 @@ export interface ServerMessages {
   gold: object;
   goldgot: { pts: number };
   calm: object;
+  /** In the middle of a livelier task. n: a number, id: the being that it is about, s: seconds. */
+  scene: { e: SceneEvent; n?: number; id?: number; s?: number };
   /** A timed press. q: grade, n: good ones in a row. */
   work: { q: number; n: number };
   /** Continuous work is finished. k: what it has filled, e: why, more: the flower has something else. */

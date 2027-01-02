@@ -39,6 +39,11 @@ export function progress(game: Game, entity: Entity, counter: string, value: num
     game.joints.onDeed(entity, counter, value);
     return;
   }
+  if (duty.scene !== undefined) {
+    game.scenes.onDeed(entity, duty, counter, value);
+    // it is done, and the next one has nothing to do with this
+    if (entity.duty !== duty) return;
+  }
   const isHit = counter.startsWith(HIT_PREFIX);
   const deed = isHit ? counter.slice(HIT_PREFIX.length) : counter;
   const isToughPrey = TOUGH_PREY.has(deed);

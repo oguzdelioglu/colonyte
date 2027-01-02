@@ -25,6 +25,7 @@ import type { MeadowPlaces } from '../../../shared/places.ts';
 import type { Ranking } from '../../../shared/ranking.ts';
 import type { RecordLine } from '../../../shared/records.ts';
 import type { Outcome, YearOutcome } from '../../../shared/results.ts';
+import type { SceneEvent, ScenePart } from '../../../shared/scenes.ts';
 
 /** State of the colony, and of the players in the meadow. */
 export interface Colony {
@@ -159,10 +160,11 @@ export interface Duty {
   who?: number;
   ttl?: number;
   risk?: 1 | 2 | 3;
-  /** A task for two: id and name of the other one, what the player has to do right now, and id and kind of the enemy. */
+  /** A task for two: id and name of the other one. */
   mate?: number;
   by?: string;
-  part?: JointPart;
+  /** A task for two, or a livelier one: what the player has to do right now, and id and kind of the being it is about. */
+  part?: JointPart | ScenePart;
   foe?: [id: number, kind: number];
   /** A contest of two: how far the other one is. */
   rival?: number;
@@ -436,6 +438,8 @@ export interface ServerMessages {
   };
   calm: { k: string };
   late: object;
+  /** In the middle of a livelier task. n: a number, id: the being that it is about, s: seconds. */
+  scene: { e: SceneEvent; n?: number; id?: number; s?: number };
   /** Continuous work is finished. k: what it has filled, e: why, more: the flower has something else. */
   load: { k: Load; e: LoadEnd; more?: 1 };
   /** The best flight of the course of this race: its time, 0 when there is none, and its way, see shared/ghost.ts. */

@@ -326,6 +326,18 @@ export class Teams {
     return canBeShared(name) && (isForAnyone(name) ? workers.some(canDo) : workers.every(canDo));
   }
 
+  /** The scene that somebody has begun is that of everybody who works on the same, see scenes.ts. */
+  tie(entity: Entity, duty: Duty, scene: number) {
+    duty.scene = scene;
+    const team = this.teamOf.get(entity);
+    if (!team?.work || !isShared(duty)) return;
+    team.work.scene = scene;
+    for (const worker of team.workers.values()) {
+      const work = workOf(worker);
+      if (work && isShared(work)) work.scene = scene;
+    }
+  }
+
   /** The same work for all who share it: there is more of it. */
   enlarge(entity: Entity, duty: Duty): Duty {
     const workers = this.workersWith(entity);

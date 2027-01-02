@@ -107,12 +107,13 @@ function isOnlyRaining({ sky }: Game): boolean {
 
 function replaceIfImpossible(game: Game, entity: Entity, duty: Duty) {
   const workers = game.teams.workersWith(entity);
-  if (workers.some((worker) => isBusy(game, worker, duty) || possible(game, worker, duty.k))) {
+  const isLost = !game.scenes.isPossible(duty);
+  if (!isLost && workers.some((worker) => isBusy(game, worker, duty) || possible(game, worker, duty.k))) {
     entity.impossibleSeconds = 0;
     return;
   }
   entity.impossibleSeconds++;
-  if (entity.impossibleSeconds < (isOnlyRaining(game) ? RAIN_PATIENCE_SECONDS : PATIENCE_SECONDS)) return;
+  if (!isLost && entity.impossibleSeconds < (isOnlyRaining(game) ? RAIN_PATIENCE_SECONDS : PATIENCE_SECONDS)) return;
   entity.impossibleSeconds = 0;
   const index = lessonIndex(entity, duty);
   const lessonsLeft = lessonsAfter(entity, duty);

@@ -23,6 +23,7 @@ import type { HaulChip } from './haul-chip.ts';
 import type { JointHerald } from './joint-news.ts';
 import type { LineageNews } from './lineage-news.ts';
 import type { ResultNews } from './result-news.ts';
+import { tellSceneEvent } from './scene-news.ts';
 import type { ServerMessages } from './server-messages.ts';
 import type { SprayWarning } from './spray-warning.ts';
 import { DANGER_SIGNAL, eventIcon, SIGNAL_LOOKS } from './symbols.ts';
@@ -103,6 +104,7 @@ function listenToTasks(listen: Listen, context: HudContext, { choice, taskCard, 
     context.cue('late');
   });
   listen('calm', () => toasts.show(t('play.calm'), 'check', { tone: 'good', key: 'calm' }));
+  listen('scene', (event) => tellSceneEvent(context, event));
   listen('work', (message) => workPrompt.showGrade(message.q, message.n));
   listen('load', (message) => workPrompt.showEnd(message));
 }

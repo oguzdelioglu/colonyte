@@ -1,7 +1,9 @@
 // Where a duty takes place: the next ring of a flight, a zone to explore, an animal or a bee.
 import { Kind } from '../../shared/constants.ts';
 import { ringAt } from '../../shared/rings.ts';
+import { isSceneTask } from '../../shared/scenes.ts';
 import { AREAS, dewSpots } from '../../shared/wild.ts';
+import { LANDING_BOARD } from '../../shared/world/landmarks.ts';
 import { POND } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
@@ -36,6 +38,8 @@ const AIRING_DISTANCE = 190;
 const AIRING_RADIUS = 46;
 /** Radius around a numb bee on the comb. */
 const NUMB_RADIUS = 3;
+/** The middle of the landing board in front of the entrance, in cm. */
+const ON_BOARD = 4;
 
 export function placeOfZone({ world }: Game, zone: number): At {
   switch (zone) {
@@ -52,6 +56,12 @@ export function placeOfZone({ world }: Game, zone: number): At {
       return [x, world.height(x, z) + height, z, radius];
     }
   }
+}
+
+/** Where a bee stands that works at the entrance. */
+export function boardPlace({ world }: Game): At {
+  const [x, y, z] = world.gate(ON_BOARD);
+  return [x, y + LANDING_BOARD.y, z, LANDING_BOARD.r];
 }
 
 const around = ({ body }: Entity, radius: number): At => [body.x, body.y, body.z, radius];
@@ -84,6 +94,10 @@ function fieldPlace({ world }: Game, zone: number): At {
 export function aim(game: Game, duty: Duty, entity: Entity) {
   const { world, byId } = game;
   if (duty.mate !== undefined) return;
+  if (isSceneTask(duty.k)) {
+    game.scenes.describe(entity, duty);
+    return;
+  }
   switch (duty.k) {
     case 'race':
     case 'orient':
