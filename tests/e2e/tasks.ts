@@ -147,6 +147,8 @@ const PLAYS: Record<SceneTask | 'skim', Play> = {
     for (let thread = 1; thread <= COBWEB.threads; thread++) {
       await waitUntil(page, `${hasPart('cut')}&&(game.guide.duty.cut?.length??0)===${thread - 1}`);
       await solo.toPlace();
+      // the key may still be offered for the thread before
+      await waitUntil(page, solo.isWithin(COBWEB.reach));
       await press(page, Hint.cut);
       await waitUntil(page, solo.hasDone(thread));
     }

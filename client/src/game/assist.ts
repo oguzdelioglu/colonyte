@@ -6,6 +6,7 @@
 //    the view turns to the target slowly, and only while the player leaves it alone. A walking bee walks up to an enemy on the same surface.
 //  - The last few steps to the blinking cell or bee are walked for the player. Getting near it is up to the player.
 //    A press that has done its work neither walks nor lands again: the key must be released first.
+//  - At a web whose threads have to be cut the work key belongs to the threads, and the bee does not land.
 
 import { Hint, Mode } from '../../../shared/actions.ts';
 import { Button, Kind, MOVE } from '../../../shared/constants.ts';
@@ -25,6 +26,8 @@ export const LOCK = 32;
 /** The last steps toward a cell or a moving bee are walked for the player from here on. */
 const WALK_REACH = { cell: 3.2, bee: 7 } as const;
 const SEARCH_INTERVAL_SECONDS = 0.09;
+/** From one thread of a web to any other it is not farther than this, in cm. */
+const WEB_ROOM = 36;
 /** After the player has pulled away, the bee does not try to land for this long. */
 const LANDING_BREAK_SECONDS = 0.8;
 /** A target that moves is aimed at where it will be. */
@@ -110,7 +113,7 @@ export class Assist {
       return;
     }
     this.foe = isTied(body.mode) ? null : this.findFoe(body);
-    if (body.mode !== Mode.fly) {
+    if (body.mode !== Mode.fly || this.isAtWeb(body)) {
       this.spot = null;
       return;
     }
@@ -119,6 +122,14 @@ export class Assist {
     if (this.searchIn > 0) return;
     this.searchIn = SEARCH_INTERVAL_SECONDS;
     this.spot = findLandingSpot(this.game, body);
+  }
+
+  /** There is work in the air here. A press that comes a little too early must not lead away from it. */
+  private isAtWeb({ x, y, z }: Body): boolean {
+    const { duty } = this.game.guide;
+    if (duty?.part !== 'cut' || !duty.at) return false;
+    const [atX, atY, atZ] = duty.at;
+    return Math.hypot(atX - x, atY - y, atZ - z) < WEB_ROOM;
   }
 
   /** The chosen place does not change while the key is held. */
@@ -180,8 +191,7 @@ export class Assist {
       return buttons;
     }
     if (body.mode === Mode.walk && (self.mustRelease || self.workProgress > 0)) this.isPressUsed = true;
-    // there is work in the air as well
-    if (body.mode === Mode.fly && self.hint === Hint.cut) this.isPressUsed = true;
+    if (body.mode === Mode.fly && this.isAtWeb(body)) this.isPressUsed = true;
     if (this.isPressUsed) return buttons;
     if (settings.aidLand && body.mode === Mode.fly && this.spot && this.landingBreak <= 0)
       return this.land(wish, wishLength, buttons, body, this.spot);

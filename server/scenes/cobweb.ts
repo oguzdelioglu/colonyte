@@ -16,8 +16,8 @@ import { type Assignment, Scene, type Setting } from './types.ts';
 
 /** She hangs in the upper half of the web, and the spider begins on the other side: angles and shares of the radius. */
 const PLACE = { from: 0.9, to: Math.PI - 0.9, share: 0.5, spider: 0.8 } as const;
-/** So much room there is at every thread, in cm. */
-const ROOM = 5;
+/** So much room there is at every thread, in cm: a surface that is nearer pulls down a bee that holds the work key. */
+const ROOM = 13;
 /** Nobody sees how she gets there, in cm. */
 const OUT_OF_SIGHT = 110;
 /** A thread that is nearer by less than this does not take the place of the one before, in cm. */

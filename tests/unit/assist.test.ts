@@ -8,6 +8,7 @@ import type { Threat } from '../../client/src/game/threat.ts';
 import { Mode } from '../../shared/actions.ts';
 import { Button, DT, Kind, MOVE } from '../../shared/constants.ts';
 import { type MoveEnv, newBody, stepMove } from '../../shared/move.ts';
+import { COBWEB } from '../../shared/scenes.ts';
 import { Surface, World } from '../../shared/world.ts';
 
 /** Others are drawn this much behind the server (s). */
@@ -44,6 +45,7 @@ function flyingBee(speed: number, [windX, windZ]: readonly [number, number]) {
     const btn = assist.steer(wish, input.buttons, body, DT);
     const [wx, wy, wz] = wish as [number, number, number];
     stepMove(body, { wx, wy, wz, yaw: input.yaw, pitch: input.pitch, btn }, env, DT);
+    return btn;
   };
   return { body, input, game, assist, tick };
 }
@@ -90,9 +92,9 @@ for (const [name, start] of [
     });
   });
 
+const flower = world.flowers.find(({ x, y, z }) => y - world.height(x, z) > 14 && Math.hypot(x, z) < 900)!;
+
 test('landing: the bee lands on the chosen flower in any wind', () => {
-  const flower = world.flowers.find(({ x, y, z }) => y - world.height(x, z) > 14 && Math.hypot(x, z) < 900);
-  assert.ok(flower);
   eachCase((load, wind, label) => {
     const { body, input, assist, tick } = flyingBee(load, wind);
     Object.assign(body, { x: flower.x + 5, y: flower.y + 9, z: flower.z + 18 });
@@ -112,4 +114,24 @@ test('landing: the bee lands on the chosen flower in any wind', () => {
     assert.equal(body.tag, Surface.flower, label);
     assert.ok(Math.hypot(body.x - flower.x, body.z - flower.z) < 6 + MOVE[Kind.bee]!.stand, label);
   });
+});
+
+test('at a web the key belongs to the threads: the bee does not land on the flower beside it', () => {
+  const press = (distanceToThread: number) => {
+    const { body, input, game, assist, tick } = flyingBee(1, [0, 0]);
+    // it looks down at the flower, which is too far away for the rules of movement to lead it there by themselves
+    Object.assign(body, { x: flower.x, y: flower.y + 13, z: flower.z + 13 });
+    input.pitch = -Math.PI / 4;
+    const at = [body.x + distanceToThread, body.y, body.z, COBWEB.reach];
+    Object.assign(game, { net: { flowers: null }, guide: { duty: { k: 'cobweb', part: 'cut', at }, step: null } });
+    input.buttons = Button.use;
+    let sent = 0;
+    for (let i = 0; i < 60 && body.mode === Mode.fly; i++) {
+      assist.update(DT, body);
+      sent |= tick();
+    }
+    return { mode: body.mode, sent };
+  };
+  assert.deepEqual(press(12), { mode: Mode.fly, sent: Button.use }, 'the server hears of the press');
+  assert.equal(press(60).mode, Mode.walk, 'away from the web it lands as always');
 });

@@ -15,6 +15,9 @@ const WORK = 'visit';
 const HEIGHT = 22;
 /** So often the player goes after something that flies or runs away. */
 const MOST_TRIES = 60;
+/** A short press, and the pause after it: without one, two presses would be a single long one for the server. */
+const PRESS_MS = 60;
+const PAUSE_MS = 80;
 
 /** The being that the task is about, as the page draws it. Undefined while the page does not see it. */
 const FOE = 'game.seen(game.guide.duty.foe?.[0])';
@@ -75,6 +78,10 @@ export class Solo {
     await flyTo(this.page, [x + dx, y + dy, z + dz]);
   }
 
+  /** The bee is so near to where the task wants it to be, in cm. */
+  isWithin = (distance: number) =>
+    `((at)=>!!at&&Math.hypot(at[0]-game.self.x,at[1]-game.self.y,at[2]-game.self.z)<${distance})(game.guide.duty.at)`;
+
   /** Flies after the being that the task is about until the condition is true. */
   async follow(until: string) {
     for (let i = 0; i < MOST_TRIES && !(await evaluate<boolean>(this.page, until)); i++) {
@@ -93,5 +100,6 @@ export class Solo {
 /** One short press of the use key, as soon as this work is offered. */
 export async function press(page: View & Page, hint: Hint) {
   await waitUntil(page, isOffered(hint));
-  await page.keyboard.press('KeyE', { delay: 60 });
+  await page.keyboard.press('KeyE', { delay: PRESS_MS });
+  await page.waitForTimeout(PAUSE_MS);
 }
