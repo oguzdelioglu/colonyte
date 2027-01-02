@@ -493,7 +493,10 @@ function listenToParty(listen: Listen, { toasts, cue }: HudContext) {
     cue(isWelcome ? 'level' : 'soft');
   });
   listen('teamnews', ({ k, by }) => {
-    toasts.show(t(TEAM_TEXTS[k], { name: by }), 'friend', { seconds: 6, key: 'team' });
+    // a newer server may have news that this page does not know
+    const text: MessageKey | undefined = TEAM_TEXTS[k];
+    if (!text) return;
+    toasts.show(t(text, { name: by }), 'friend', { seconds: 6, key: 'team' });
     cue('soft');
   });
   listen('invited', () => cue('offer'));

@@ -22,7 +22,8 @@ export const UNKNOWN = '?';
 /** What something is waiting for. '': it can begin. */
 export type State = Obstacle | '' | typeof UNKNOWN;
 
-const OBSTACLES: Record<Obstacle, readonly [IconName, MessageKey]> = {
+type Reason = readonly [IconName, MessageKey];
+const OBSTACLES: Record<Obstacle, Reason> = {
   rain: ['rain', 'together.rain'],
   dark: ['sun', 'together.dark'],
   light: ['moon', 'together.light'],
@@ -32,11 +33,13 @@ const OBSTACLES: Record<Obstacle, readonly [IconName, MessageKey]> = {
   animal: ['mantis', 'together.animal'],
   place: ['dance', 'together.place'],
 };
+/** A newer server may name something that this page does not know. */
+const UNKNOWN_OBSTACLE: Reason = ['pause', 'together.notNow'];
 
 /** The line with what is missing. Null: nothing, or nobody knows yet. */
 export function createReason(state: State): HTMLElement | null {
   if (state === '' || state === UNKNOWN) return null;
-  const [symbol, text] = OBSTACLES[state];
+  const [symbol, text] = OBSTACLES[state] ?? UNKNOWN_OBSTACLE;
   return createElement('em', '', {}, icon(symbol), t(text));
 }
 

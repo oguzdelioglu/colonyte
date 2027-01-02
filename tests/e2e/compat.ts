@@ -23,9 +23,9 @@ import { copyServer, serveOldPage, temporaryDirectory } from './lib/versions.ts'
 
 /**
  * From this commit the oldest app was built that may still connect. It rises together with MIN_PROTOCOL. No app is out yet:
- * this is the last version whose page could not be inside of one. OLD=<commit> tries another.
+ * this is the last page of the website with the messages of that version. OLD=<commit> tries another.
  */
-const OLDEST_APP = process.env.OLD ?? '185d834';
+const OLDEST_APP = process.env.OLD ?? '1416600';
 
 declare const game: any;
 
@@ -41,7 +41,7 @@ const [testGame, oldPages] = await Promise.all([
 ]);
 
 const [veteran, app, website, newcomer, { page: dreamer, errors: errorsOfDreamer }] = await Promise.all([
-  testGame.openPage(DESKTOP),
+  testGame.openPage(DESKTOP, { initScript: insideApp({ store: 'android', version: '0.9.0', server: oldPages.url }) }),
   testGame.openPage(DESKTOP, { initScript: insideApp({ store: 'ios', version: '1.0.0', server: SERVER_ORIGIN }) }),
   testGame.openPage(DESKTOP),
   testGame.openPage(DESKTOP),
@@ -196,6 +196,59 @@ const NEWS: Message[] = [
   ['chatno', { why: NEW, n: 0 }],
 ];
 
+// ---- the same with another player ----
+const TALE = [NEW, NUMBER];
+const WORK_FOR_TWO = { mate: NUMBER, by: 'Bora', job: 'nurse', n: 1, goal: 3, step: NO_LESSON };
+const PARTY = {
+  me: 1,
+  share: 1,
+  l: [
+    { n: 1, id: 1, name: 'Mina' },
+    {
+      ...{ n: 2, id: NUMBER, name: 'Bora' },
+      bond: { points: 60, seconds: 900, tasks: 3, relay: 0, wins: { [NEW]: [2, 1] }, tales: { [NEW]: [2, 0] } },
+    },
+  ],
+};
+const TOGETHER: Message[] = [
+  ['duty', { ...WORK_FOR_TWO, k: NEW, part: NEW, foe: [NUMBER, NUMBER], rival: 2 }],
+  ['duty', { ...WORK_FOR_TWO, k: 'carry', part: NEW }],
+  ['duty', { ...WORK_FOR_TWO, k: NEW, part: NEW, tale: TALE }],
+  ['duty', { ...WORK_FOR_TWO, k: 'escort', mate: undefined, with: NUMBER, their: [NEW, 7] }],
+  [
+    'duty',
+    {
+      ...WORK_FOR_TWO,
+      k: NEW,
+      mate: undefined,
+      team: [
+        [1, 0.2],
+        [NUMBER, 0.1],
+      ],
+    },
+  ],
+  ['jointevent', { e: NEW, id: NUMBER, n: 1 }],
+  ['teamnews', { k: NEW, by: 'Bora' }],
+  ['joint', { ...BORA, k: NEW, tale: TALE, s: 20 }],
+  ['done', { ...OLD_TASK, k: NEW, step: NO_LESSON, pts: 50, total: 3, streak: 1, by: 'Bora', tale: TALE }],
+  [
+    'done',
+    { ...OLD_TASK, k: NEW, step: NO_LESSON, pts: 50, total: 3, streak: 1, by: 'Bora', n: 3, rival: 2, wins: [1, 0] },
+  ],
+];
+const POSSIBILITIES = {
+  ...{ id: NUMBER, s: 1 },
+  l: [
+    [NEW, ''],
+    ['relay', NEW],
+    ['ringrace', NEW],
+  ],
+  a: [
+    [NEW, 1, '', 0],
+    ['sister', NUMBER, NEW, 0],
+  ],
+};
+
 // ---- the same in the windows ----
 const LINEAGE = {
   ...{ points: 45_000, level: 30, lives: 3, open: { bee: true, hornet: true } },
@@ -203,7 +256,10 @@ const LINEAGE = {
   book: { [`${NEW}:1`]: 20_000, [`zone:${NEW}`]: 20_000, [`moment:${NEW}`]: 20_000 },
   look: { crest: 15, [NEW]: 3 },
 };
-const ALBUM = { l: [{ id: 1, kind: NUMBER, ended: LONG_AGO, points: 5, age: 3, cause: NEW }] };
+const ALBUM = {
+  l: [{ id: 1, kind: NUMBER, ended: LONG_AGO, points: 5, age: 3, cause: NEW }],
+  pages: [{ adventure: NEW, day: 20_000, by: 'Bora', looks: [0xffff, 0xffff] }],
+};
 const SEAL = { emblem: NUMBER, color: NUMBER };
 const GOAL = { k: NEW, n: 30, c: 12 };
 const FAMILY = {
@@ -302,6 +358,26 @@ async function hearOfTomorrow(page: Page, errors: string[]) {
     await evaluate(page, 'restore()');
     await meetStrangers(page);
     await look('strangers');
+    passNothing();
+  });
+  await story('another player, and everything that the two can do', async () => {
+    await receiveOnly(page, ['party', 'mates', 'joints']);
+    await receive(page, ['party', PARTY]);
+    for (const message of TOGETHER) {
+      await evaluate(page, 'hud.fest.clear()');
+      await receive(page, message);
+      await look(`${message[0]} together`);
+    }
+    await page.keyboard.press('KeyJ');
+    for (const hindrance of [undefined, NEW]) {
+      await receive(page, ['joints', { ...POSSIBILITIES, w: hindrance }]);
+      for (const tab of ['activities', 'adventures', 'contests']) {
+        await page.click(`dialog .tab[data-k=${tab}]`);
+        await look(`together, ${tab}`);
+      }
+    }
+    await page.keyboard.press('Escape');
+    await receive(page, ['party', { me: 0, l: [] }]);
     passNothing();
   });
   await story('the windows', async () => {

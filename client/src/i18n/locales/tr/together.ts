@@ -25,6 +25,7 @@ export const together: Messages['together'] = {
   flowers: 'Çiçekler açınca',
   animal: 'Güçlü bir hayvan görününce',
   place: 'Biriniz iyi bir çiçek yeri bulunca',
+  notNow: 'Şu an yapılamıyor',
 
   ownBusy: 'Şu an başka bir işle meşgulsün',
   otherBusy: '{name} şu an başka bir işle meşgul',

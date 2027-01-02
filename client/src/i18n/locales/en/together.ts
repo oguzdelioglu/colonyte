@@ -26,6 +26,7 @@ export const together = {
   flowers: 'When the flowers open',
   animal: 'When a strong animal turns up',
   place: 'When one of you knows a good patch of flowers',
+  notNow: 'Not possible right now',
 
   // ---- why nothing can begin ----
   ownBusy: 'You are busy with something else right now',

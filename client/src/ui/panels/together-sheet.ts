@@ -159,8 +159,9 @@ export function togetherSheet(session: Session, game: GameClient, options: Toget
     const { duty } = game.guide;
     const isOther = answer.o === 1;
     const text = (own: MessageKey, other: MessageKey) => t(isOther ? other : own, { name: mate.name });
-    if (answer.w === 'busy') return createNote('bolt', text('together.ownBusy', 'together.otherBusy'));
     if (answer.w === 'new') return createNote('exit', text('together.ownNew', 'together.otherNew'));
+    // also for a reason that only a newer server knows
+    if (answer.w !== 'going') return createNote('bolt', text('together.ownBusy', 'together.otherBusy'));
     if (isOther || !duty) return createNote('flag', t('together.otherGoing', { name: mate.name }));
     const end = () => {
       together.end();
