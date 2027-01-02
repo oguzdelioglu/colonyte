@@ -1,4 +1,4 @@
-// Steps that lead to somebody: to the other one of two, home to meet them, and to an animal, a robber or a young bee.
+// Steps that lead to somebody: to the other one of two, home to meet them, and to an animal, a robber or a bee in need.
 import type { MessageKey } from '../i18n/index.ts';
 import { aboveBack, latestSample, type Vec3 } from './guide-finder.ts';
 import {
@@ -61,8 +61,7 @@ export const goToMate =
 
 /** To the one that the server has named, or to where it has been seen last. */
 function goToNamed(context: StepContext, messageKey: MessageKey, tone: number): Step {
-  const { duty, net, isInside } = context;
-  if (isInside) return leaveHome(context);
+  const { duty, net } = context;
   const [id] = duty.foe ?? [-1];
   const step = goToSite(context, messageKey, tone);
   const seen = latestSample(net.remotes.get(id));
@@ -72,13 +71,17 @@ function goToNamed(context: StepContext, messageKey: MessageKey, tone: number): 
 /** To the animal or the robber of the task. */
 export const goToFoe =
   (messageKey: MessageKey): Plan =>
-  (context) => {
-    const step = goToNamed(context, messageKey, Tone.urgent);
-    return context.isInside ? step : { ...step, foe: KIND_OF[context.duty.foe?.[1] ?? -1] };
-  };
+  (context) =>
+    context.isInside
+      ? leaveHome(context)
+      : { ...goToNamed(context, messageKey, Tone.urgent), foe: KIND_OF[context.duty.foe?.[1] ?? -1] };
 
-/** To the young bee that has strayed. */
-export const goToYoung =
+/** To a bee outside that has strayed or is exhausted. */
+export const goToBee =
   (messageKey: MessageKey): Plan =>
   (context) =>
-    goToNamed(context, messageKey, Tone.honey);
+    context.isInside ? leaveHome(context) : goToNamed(context, messageKey, Tone.honey);
+
+/** To a bee on the comb. */
+export const goToBeeAtHome = (messageKey: MessageKey): Plan =>
+  atHome((context) => goToNamed(context, messageKey, Tone.honey));

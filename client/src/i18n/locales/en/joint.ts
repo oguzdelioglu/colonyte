@@ -22,4 +22,10 @@ export const joint = {
   lightOther: 'Now you gather, and {name} carries the light',
   strayed: 'One of the young bees has strayed',
   fetched: 'The young bees are all together again',
+
+  // ---- chapters of adventures ----
+  sisterStrayed: 'She has fallen back',
+  sisterFetched: 'She is with you again',
+  found: 'Trace {n} of {total} found',
+  woken: 'One of the sisters is awake again',
 };

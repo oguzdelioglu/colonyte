@@ -1,5 +1,6 @@
 // Guarded harvest: one gathers, the other one keeps watch beside it. Half-way a robber comes, which the guard has to drive
-// away before the harvest goes on.
+// away before the harvest goes on. In an adventure it is more than one, one after the other.
+import type { Chapter } from '../../shared/adventures.ts';
 import type { Job } from '../../shared/constants.ts';
 import { HARVEST } from '../../shared/joint.ts';
 import { gatheringObstacle } from '../duty/conditions.ts';
@@ -7,7 +8,6 @@ import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { type Assignment, isGathering, isLoaded, Joint, type Pair, type Seat } from './types.ts';
 
-const HALF = HARVEST.units / 2;
 /** A robber that has not been driven away by then leaves on its own, in seconds. */
 const RAID_SECONDS = 40;
 
@@ -19,13 +19,19 @@ export class Harvest extends Joint {
   readonly goal = HARVEST.units;
   private robber: Entity | null = null;
   private raidEndsAt = 0;
-  private wasRaided = false;
+  /** robbers that are still to come */
+  private raidsLeft: number;
   private stings = 0;
 
   /** The one with more room gathers. */
-  constructor(game: Game, [one, two]: Pair) {
+  constructor(game: Game, [one, two]: Pair, chapter?: Chapter) {
     const load = ({ nectar, water, pollen }: Entity) => nectar + water + pollen;
-    super(game, load(one) <= load(two) ? [one, two] : [two, one]);
+    super(game, load(one) <= load(two) ? [one, two] : [two, one], chapter);
+    this.raidsLeft = this.raids;
+  }
+
+  private get raids() {
+    return this.chapter?.raids ?? 1;
   }
 
   static obstacle(game: Game) {
@@ -46,13 +52,15 @@ export class Harvest extends Joint {
   }
 
   private gather(amount: number) {
-    const limit = this.wasRaided ? this.goal : HALF;
-    this.n = Math.min(limit, this.n + amount);
-    if (this.n >= HALF && !this.wasRaided) this.startRaid();
+    // the raids divide the harvest into equal parts
+    const nextRaidAt = (this.goal * (this.raids - this.raidsLeft + 1)) / (this.raids + 1);
+    this.n = Math.min(this.raidsLeft ? nextRaidAt : this.goal, this.n + amount);
+    if (this.raidsLeft && this.n >= nextRaidAt) this.startRaid();
   }
 
   private startRaid() {
-    this.wasRaided = true;
+    this.raidsLeft--;
+    this.stings = 0;
     this.robber = this.game.robbers.raid(this.members[GATHERER]);
     this.raidEndsAt = this.game.time + RAID_SECONDS;
   }

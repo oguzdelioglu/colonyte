@@ -186,6 +186,7 @@ export class WorkPrompt {
     this.root.classList.toggle('done', !!finished);
     if (finished) this.showFinished(finished.text, wayOn);
     else if (call) this.show(self, call);
+    else this.root.classList.remove('now');
     if (finished || !call) this.isInZone = false;
     return hasWork || this.canLand;
   }

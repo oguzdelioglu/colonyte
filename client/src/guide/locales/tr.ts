@@ -410,6 +410,19 @@ export const tr: GuideMessages = {
     ringrace: 'Ötekinin renginde parlayan halka, onun ne kadar ilerlediğini gösterir.',
     pollenrace: 'Sepetlerin dolması kimseyi durdurmaz: toplanan hemen tartılır.',
     tag: 'Bir dokunuştan sonraki {n} saniyede kimse yakalanamaz. Alan, ışık sütununun {distance} cm çevresidir: daha uzakta saniyelerin sayılmaz.',
+    adventures:
+      'Macera, iki arının dört bölümlük hikâyesidir ve her bölümü iki kişilik bir görevdir. “Birlikte” penceresinde kendi sayfaları var. Bir bölüm bitince oyun sürdürmek isteyip istemediğinizi sorar. Orada bırakıp haftalar sonra da sürdürebilirsiniz: her hikâyede kaldığınız yer ikinizin kaydında durur.',
+    adventuresEnd:
+      'Hikâyenin sonunda ikiniz de başka hiçbir yerde bulunmayan bir çiçek takabilirsiniz, bağınız {n} puan daha kazanır ve ikinizin albümüne iki arının resmi olan bir sayfa eklenir. Her hikâye yeniden oynanabilir.',
+    story: 'Hikâye',
+    chapters: 'Konusu ve bölümleri',
+    flower: 'İkinize gelen çiçek',
+    storyTasks:
+      'Bölümlerin çoğu bildiğiniz etkinliklerdir, yalnız başka bir yerde ya da başka kurallarla. Şu üçü ise yalnız hikâyelerde var:',
+    trail:
+      'Her birinizin {n} izi var. Bir ize {distance} cm’den yakın kısa bir süre dur, sıradakinin yerini kokudan anlarsın.',
+    care: 'Kursağını ilk yarılayan besler. Öteki, kardeşin en çok {distance} cm yanında durup titrer.',
+    wake: 'İkinizin de aynı arıyı ısıtması gerekir, ikinciniz en geç {n} saniye sonra.',
   },
   family: {
     intro:

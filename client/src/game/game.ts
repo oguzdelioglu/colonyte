@@ -40,6 +40,7 @@ import { Party } from './party.ts';
 import { isAnimal, relativeSize } from './pose.ts';
 import { Predictor } from './predict.ts';
 import { isCarried, Ride } from './ride.ts';
+import { Scent } from './scent.ts';
 import { pixelRatio } from './seat.ts';
 import { Signs } from './signs.ts';
 import { Sleepers } from './sleepers.ts';
@@ -140,6 +141,7 @@ export class GameClient {
   private readonly glades = new Glades();
   private readonly trails = new Trails(this);
   private readonly lamp = new Lamp(this);
+  private readonly scent = new Scent(this);
   private readonly twig: Twig;
   private readonly warmth: Warmth;
   private readonly fullFlowers = new FullFlowers(this);
@@ -435,6 +437,7 @@ export class GameClient {
     others.update(dt);
     this.trails.update(dt);
     this.lamp.update(dt, player);
+    this.scent.update(dt, player);
     if (isShown) this.warmth.update(dt, player);
     if (isRiding) {
       this.ride.settle(player, self, others.carrier);

@@ -20,4 +20,9 @@ export const joint: Messages['joint'] = {
   lightOther: 'Şimdi sen topla, ışığı {name} taşıyacak',
   strayed: 'Yavrulardan biri yolunu şaşırdı',
   fetched: 'Yavruların hepsi yeniden bir arada',
+
+  sisterStrayed: 'Kardeşiniz geride kaldı',
+  sisterFetched: 'Kardeşiniz yeniden yanınızda',
+  found: 'İz bulundu: {n}/{total}',
+  woken: 'Kardeşlerden biri daha uyandı',
 };

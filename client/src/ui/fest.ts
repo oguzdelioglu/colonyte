@@ -1,6 +1,7 @@
 // The stage for announcements: task done, new task, urgent task, first meeting with an enemy, new level of mastery or of the
-// lineage, a stronger bond, news of the family, a goal of the week, the next phase of a life, and the end of a week or a
-// year. They are shown one after another. A new task shrinks into the task card, so the eye learns where to look.
+// lineage, a stronger bond, news of the family, a goal of the week, a chapter of an adventure, the next phase of a life, and
+// the end of a week or a year. They are shown one after another. A new task shrinks into the task card, so the eye learns
+// where to look.
 import type { WornSeal } from '../game/family.ts';
 import { createElement, HEXAGON_PATH, hexSvg, type IconName, svg } from './dom.ts';
 import { createSeal } from './family/seal.ts';
@@ -9,6 +10,8 @@ import { calm } from './store.ts';
 export type FestKind =
   | 'done'
   | 'duty'
+  /** a chapter of an adventure begins */
+  | 'tale'
   | 'urgent'
   | 'enemy'
   | 'level'

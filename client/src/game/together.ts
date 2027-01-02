@@ -1,8 +1,12 @@
 // Activities for two: what the player could do with a member of the party, and the question whether both want to. See
 // shared/joint.ts.
+import type { Adventure } from '../../../shared/adventures.ts';
 import type { JointTask, Possibilities } from '../../../shared/joint.ts';
 import type { Net } from '../net/net.ts';
 import type { Question } from './friends.ts';
+
+/** A task, or an adventure, which goes on where the two are in it. */
+export type Wish = { k: JointTask } | { tale: Adventure };
 
 export class Together {
   question: Question | null = null;
@@ -29,10 +33,11 @@ export class Together {
       if (k === 'ready') this.question = this.question && { ...this.question, isOtherReady: true };
       else if (k !== 'asked') close();
     });
-    net.listen('joint', ({ k, id, by, s }) => {
+    net.listen('joint', ({ k, tale, id, by, s }) => {
       this.question = {
         about: 'task',
         task: k,
+        tale,
         mate: id,
         by,
         secondsLeft: s,
@@ -64,9 +69,9 @@ export class Together {
     this.net.send({ t: 'joint', do: 'list', id });
   }
 
-  /** At one screen it begins at once, otherwise the member is asked. Without `task` the game chooses one. */
-  start(id: number, task?: JointTask) {
-    this.net.send({ t: 'joint', do: 'start', id, k: task });
+  /** At one screen it begins at once, otherwise the member is asked. Without a wish the game chooses. */
+  start(id: number, wish?: Wish) {
+    this.net.send({ t: 'joint', do: 'start', id, ...wish });
   }
 
   /** Ends the one that is going on, for both. */

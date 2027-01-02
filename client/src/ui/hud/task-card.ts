@@ -1,4 +1,5 @@
 // The task card: what to do, how far it is done, and as a second line the next step with its distance.
+import type { Tale } from '../../../../shared/adventures.ts';
 import { Kind } from '../../../../shared/constants.ts';
 import { isContest } from '../../../../shared/joint.ts';
 import { RINGS } from '../../../../shared/rings.ts';
@@ -7,8 +8,10 @@ import { clamp } from '../../engine/math.ts';
 import type { Duty, Step } from '../../game/guide.ts';
 import { colorOf, type Mate } from '../../game/party.ts';
 import {
+  chapterHeading,
   combPlaceName,
   distance,
+  dutyText,
   jobName,
   lessonProgress,
   lowerCase,
@@ -34,10 +37,12 @@ import {
   usesPhone,
   usesTouch,
 } from '../dom.ts';
+import type { Announcement } from '../fest.ts';
 import { FOE_LOOKS } from '../foes.ts';
 import { pips } from '../risk.ts';
 import { companyOf, contestShares, isResult, resultBanner, scoreText } from './contest.ts';
 import type { HudContext } from './context.ts';
+import { beginningOf, endingOf } from './story.ts';
 import { DUTY_ICON } from './symbols.ts';
 
 /** The server reports that a task is done. */
@@ -62,6 +67,8 @@ export interface DoneMessage {
   n?: number;
   rival?: number;
   wins?: [own: number, other: number];
+  /** It was a chapter of an adventure. */
+  tale?: Tale;
 }
 
 const ANYWHERE = ZONE_KEYS.length - 1;
@@ -80,7 +87,7 @@ const OPEN_FOR_TASK = 6.5;
 const OPEN_FOR_STEP = 4.5;
 const OPEN_FOR_TOUCH = 14;
 /** Their progress is a share, not a count. */
-const TASKS_IN_PERCENT = new Set(['water', 'resin', 'dew', 'trip', 'mouth', 'find', 'cluster']);
+const TASKS_IN_PERCENT = new Set(['water', 'resin', 'dew', 'trip', 'mouth', 'find', 'cluster', 'trail', 'care']);
 /** Against the clock. */
 const TIMED_RACES = new Set(['race', 'relay', 'pollenrace', 'tag']);
 
@@ -235,18 +242,20 @@ export class TaskCard {
       .filter(Boolean)
       .map((reward) => `<span>${reward}</span>`)
       .join('');
-    if (isResult(message)) {
-      context.fest.push(resultBanner(message, sub));
-      return;
-    }
-    context.fest.push({
+    context.fest.push(this.endOf(message, sub));
+  }
+
+  private endOf(message: DoneMessage, rewards: string): Announcement {
+    if (isResult(message)) return resultBanner(message, rewards);
+    if (message.tale) return endingOf(message.tale, message, rewards);
+    return {
       kind: 'done',
       small: doneHeading(message),
-      title: taskText(message.k, message.step, message.zone).title,
-      sub,
+      title: dutyText(message).title,
+      sub: rewards,
       icon: 'check',
       seconds: 2,
-    });
+    };
   }
 
   // ---- drawing ----
@@ -295,7 +304,7 @@ export class TaskCard {
     const { duty } = this;
     setVisible(this.root, !!duty);
     if (!duty) return;
-    const task = taskText(duty.k, duty.step, duty.zone);
+    const task = dutyText(duty);
     this.title = task.title;
     setText(this.elements.title, task.title);
     this.description = task.text;
@@ -321,16 +330,14 @@ export class TaskCard {
     return others.length === 1 ? party.mates.find(({ n }) => n === others[0]![0]) : undefined;
   }
 
-  /** The line above the title: who shares the task, number of the lesson, "urgent", or danger and series. */
+  /** The line above the title: who shares the task, number of the chapter or the lesson, "urgent", or danger and series. */
   private drawHeading(duty: Duty) {
     const { lesson: heading } = this.elements;
     const who = this.companyText(duty);
     const company = who && `<span class="who">${who}</span>`;
     if (isForTwo(duty) || duty.with !== undefined) {
-      const best = duty.k === 'relay' ? this.bestRelayText(duty) : '';
-      const [task, step] = duty.their ?? [];
-      const theirs = task === undefined ? '' : `<span>${taskText(task, step ?? NO_LESSON).title}</span>`;
-      setMarkup(heading, `${company}${best}${theirs}`);
+      const about = this.aboutTwo(duty);
+      setMarkup(heading, `${company}${about && `<span>${about}</span>`}`);
       setVisible(heading, true);
       return;
     }
@@ -349,6 +356,14 @@ export class TaskCard {
     setVisible(heading, risk > 1 || streak > 1 || !!best || !!company || usesPhone());
   }
 
+  /** The chapter, the task of the other one that the player helps with, or the best time of the two. */
+  private aboutTwo({ k, tale, their, ...duty }: Duty): string {
+    if (tale) return chapterHeading(tale);
+    if (their) return taskText(their[0], their[1] ?? NO_LESSON).title;
+    const best = k === 'relay' ? this.mateOf({ k, ...duty })?.bond?.relay : 0;
+    return best ? t('bond.relayTime', { time: raceTime(best) }) : '';
+  }
+
   /** "Together with Elif", or '' for somebody who does it alone. */
   private companyText(duty: Duty): string {
     if (!isForTwo(duty) && !isShared(duty)) return '';
@@ -361,14 +376,9 @@ export class TaskCard {
     return best ? `<span>${t('play.raceBest', { time: raceTime(best) })}</span>` : '';
   }
 
-  private bestRelayText(duty: Duty): string {
-    const best = this.mateOf(duty)?.bond?.relay;
-    return best ? `<span>${t('bond.relayTime', { time: raceTime(best) })}</span>` : '';
-  }
-
   private announce(duty: Duty, task: TitledText) {
     const { context } = this;
-    const about = [duty.step, duty.zone, duty.who, duty.mate, duty.with, duty.their?.[0]];
+    const about = [duty.step, duty.zone, duty.who, duty.mate, duty.with, duty.their?.[0], duty.tale?.join()];
     const key = `${duty.k}${about.join('|')}`;
     if (this.announced === key) return;
     this.announced = key;
@@ -376,6 +386,12 @@ export class TaskCard {
     const urgent = isUrgent(duty);
     if (urgent) context.toasts.remove('alarm');
     if (!context.isShown) return;
+    const ownPlace = () => (this.root.hidden ? null : this.root.getBoundingClientRect());
+    if (duty.tale) {
+      // a story is told, also where the card alone says what a task is about
+      context.fest.push(beginningOf(duty.tale, duty.k, ownPlace));
+      return;
+    }
     if (usesPhone()) {
       // the card tells it: a second box with the same words would only take room
       this.root.classList.add('new');
@@ -395,7 +411,7 @@ export class TaskCard {
       sub: rich(task.text),
       icon: DUTY_ICON[duty.k] ?? 'come',
       seconds: urgent ? 3.4 : 3,
-      to: () => (this.root.hidden ? null : this.root.getBoundingClientRect()),
+      to: ownPlace,
     });
   }
 

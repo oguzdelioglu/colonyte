@@ -415,6 +415,19 @@ export const en = {
     ringrace: 'The ring in the colour of the other one shows how far they have come.',
     pollenrace: 'Full baskets hold nobody up: whatever you gather is weighed at once.',
     tag: 'For {n} seconds after a touch nobody can be caught. The field reaches {distance} cm around the beam of light, and farther away no second counts for you.',
+    adventures:
+      'An adventure is a story in four chapters for two bees, and every chapter is a task for two. You find them in the window “Together”, on a page of their own. After a chapter the game asks whether you want to go on. You can also stop there and go on weeks later: the two of you keep your place in every story.',
+    adventuresEnd:
+      'At the end of a story both of you may wear a flower that there is nowhere else, your bond gets {n} more points, and each of you finds a page with a picture of both bees in the album. Every story can be played again.',
+    story: 'Story',
+    chapters: 'What it is about, and its chapters',
+    flower: 'Flower for both',
+    storyTasks:
+      'Most chapters are activities that you know, at another place or with other rules. These three are only in the stories:',
+    trail:
+      'Each of you has {n} traces. Stay within {distance} cm of one for a moment, and you smell where the next one is.',
+    care: 'Whoever has half a crop first is the one who feeds. The other one sits within {distance} cm of the sister and shivers.',
+    wake: 'Both of you have to warm the same bee, the second one at most {n} seconds after the first one.',
   },
   family: {
     intro:

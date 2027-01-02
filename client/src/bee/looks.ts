@@ -13,8 +13,8 @@ interface LookColor {
 }
 
 /**
- * In the order of `LOOKS`, then that of the twins (see `TWIN_LOOK`), and the crown after the flowers (see `CROWN_LOOK`).
- * The emblems have no colour of their own.
+ * In the order of `LOOKS`, then that of the twins (see `TWIN_LOOK`). After the flowers come the crown (see `CROWN_LOOK`)
+ * and the flowers of the adventures (see `flowerOf`). The emblems have no colour of their own.
  */
 const COLORS: Record<LookPlace, readonly LookColor[]> = {
   crest: LOOKS.crest.map(() => ({ main: '#ffd76a', second: '#f5b335' })),
@@ -33,6 +33,9 @@ const COLORS: Record<LookPlace, readonly LookColor[]> = {
     { main: '#ffd91f', second: '#d98f0c' },
     { main: '#f2fff0', second: '#8fc95e' },
     { main: '#ffae2b', second: '#a3102e' },
+    { main: '#5b9ff5', second: '#ffd23c' },
+    { main: '#d8588f', second: '#dcec86' },
+    { main: '#fff4f4', second: '#ff86aa' },
   ],
   trail: [
     { main: '#ffbf33', second: '#ffe59a' },
@@ -94,7 +97,7 @@ export const CROWN_POINTS = 6;
 /** Its number in the shaders, where the flowers are counted from 0. */
 export const CROWN = CROWN_LOOK - 1;
 
-/** In the order of `LOOKS.flower`, then the crown. */
+/** In the order of `LOOKS.flower`, then the crown and the flowers of the adventures. */
 export const FLOWER_SHAPES: readonly FlowerShape[] = [
   // daisy
   {
@@ -184,6 +187,51 @@ export const FLOWER_SHAPES: readonly FlowerShape[] = [
     heart: 1,
     dome: 1,
     mark: 0,
+    gloss: 0,
+  },
+  // forget-me-not
+  {
+    petals: 5,
+    length: 0.72,
+    width: 0.45,
+    belly: 1.3,
+    tip: 0.3,
+    rise: 0.1,
+    droop: 0.03,
+    fringe: 0,
+    heart: 0.18,
+    dome: 0.12,
+    mark: 0.13,
+    gloss: 0,
+  },
+  // winter rose
+  {
+    petals: 5,
+    length: 0.9,
+    width: 0.5,
+    belly: 1.02,
+    tip: 0.62,
+    rise: 0.34,
+    droop: 0.1,
+    fringe: 0,
+    heart: 0.27,
+    dome: 0.3,
+    mark: 0.12,
+    gloss: 0.1,
+  },
+  // apple blossom
+  {
+    petals: 5,
+    length: 0.82,
+    width: 0.5,
+    belly: 1.4,
+    tip: 0.36,
+    rise: 0.24,
+    droop: 0.02,
+    fringe: 0,
+    heart: 0.19,
+    dome: 0.2,
+    mark: -0.36,
     gloss: 0,
   },
 ];

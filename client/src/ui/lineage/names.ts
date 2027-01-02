@@ -1,4 +1,5 @@
 // What belongs to a lineage by name: the looks, and the pages of the notebook. The game and the guide share these tables.
+import { type Adventure, adventureOf } from '../../../../shared/adventures.ts';
 import { LOOKS, type LookPlace } from '../../../../shared/lineage.ts';
 import type { PageName } from '../../../../shared/notebook.ts';
 import type { MessageKey } from '../../i18n/types.ts';
@@ -29,6 +30,13 @@ export const LOOK_NAMES: Record<LookName, MessageKey> = {
   stars: 'looks.stars',
 };
 
+/** What an adventure has brought. */
+const STORY_FLOWERS: Record<Adventure, MessageKey> = {
+  sister: 'looks.forgetMeNot',
+  winter: 'looks.winterRose',
+  home: 'looks.appleBlossom',
+};
+
 interface PlaceLook {
   name: MessageKey;
   /** Where on the bee it is. */
@@ -45,7 +53,9 @@ export const PLACE_LOOKS: Record<LookPlace, PlaceLook> = {
 export function lookName(place: LookPlace, choice: number): MessageKey {
   if (!choice) return 'looks.none';
   const look = LOOKS[place][choice - 1];
-  return look ? LOOK_NAMES[look[0]] : 'app.unknown';
+  if (look) return LOOK_NAMES[look[0]];
+  const adventure = place === 'flower' ? adventureOf(choice) : undefined;
+  return adventure ? STORY_FLOWERS[adventure] : 'app.unknown';
 }
 
 export interface PageLook {

@@ -1,6 +1,7 @@
 // The lineage of a player: what stays when a bee dies. Every point that was ever earned raises its level. A level gives
 // a point for the tree of inheritance, and some open more places for abilities or a new look. The server plays by these
 // numbers, the client and the guide show them.
+import type { Adventure } from './adventures.ts';
 import { Kind, MAX_PERKS } from './constants.ts';
 
 // ---- level ----
@@ -149,6 +150,14 @@ export const packStyle = (look: Look) =>
   LOOK_PLACES.reduce((sum, place, index) => sum | ((look[place] ?? 0) << (index * LOOK_BITS)), 0);
 export const styleOf = (packed: number, place: LookPlace) =>
   (packed >> (LOOK_PLACES.indexOf(place) * LOOK_BITS)) & ((1 << LOOK_BITS) - 1);
+/** The same look with another flower. */
+export const withFlower = (packed: number, flower: number) =>
+  packStyle({
+    crest: styleOf(packed, 'crest'),
+    shimmer: styleOf(packed, 'shimmer'),
+    flower,
+    trail: styleOf(packed, 'trail'),
+  });
 
 // ---- what a level opens ----
 export interface Opening {
@@ -178,6 +187,8 @@ export interface LineageView {
   /** First times, see notebook.ts: the day of each entry, counted from 1970. */
   book: Record<string, number>;
   look: Look;
+  /** Finished adventures. Each of them has brought a flower, see adventures.ts. */
+  tales?: Adventure[];
   lives: number;
 }
 

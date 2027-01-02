@@ -1,4 +1,5 @@
 // Symbols and colours of the HUD: markers, signals, colony events and tasks.
+import type { Adventure } from '../../../../shared/adventures.ts';
 import type { Mark, MarkKind } from '../../game/guide.ts';
 import type { MessageKey } from '../../i18n/index.ts';
 import type { IconName } from '../dom.ts';
@@ -143,7 +144,13 @@ export const DUTY_ICON: Record<string, IconName> = {
   ringrace: 'ring',
   pollenrace: 'pollen',
   tag: 'tag',
+  trail: 'dance',
+  care: 'heart',
+  wake: 'warm',
 };
+
+const STORY_ICON: Record<Adventure, IconName> = { sister: 'heart', winter: 'snow', home: 'home' };
+export const storyIcon = (adventure: Adventure): IconName => STORY_ICON[adventure] ?? 'book';
 
 /** Markers this deep have no place in the world, such as a friend who is far away. */
 const NO_PLACE_BELOW = -9000;

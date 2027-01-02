@@ -1,3 +1,4 @@
+import type { Tale } from '../../shared/adventures.ts';
 import type { Job } from '../../shared/constants.ts';
 import type { JointPart } from '../../shared/joint.ts';
 
@@ -39,6 +40,8 @@ export interface Duty {
   /** contest of two: what the other one has reached, and at the end how often each of them has won it, the own wins first */
   rival?: number;
   wins?: [own: number, other: number];
+  /** chapter of an adventure of two: its name, and the number of the chapter, counted from 0 */
+  tale?: Tale;
   /** urgent duty or task for two: what to return to afterwards */
   back?: Duty | null;
   /** work that a party shares, see team.ts: the goal for somebody who does it alone */

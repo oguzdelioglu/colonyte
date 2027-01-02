@@ -1,5 +1,6 @@
 import type { Messages } from '../../types.ts';
 import { account } from './account.ts';
+import { adventures, stories } from './adventures.ts';
 import { app } from './app.ts';
 import { away } from './away.ts';
 import { bond } from './bond.ts';
@@ -44,6 +45,8 @@ export const tr: Messages = {
   party,
   bond,
   together,
+  adventures,
+  stories,
   joint,
   family,
   familyNames,

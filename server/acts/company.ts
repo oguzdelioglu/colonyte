@@ -31,6 +31,8 @@ const PARTNER_DUTIES: Record<string, PartnerWork> = {
   groom: { hint: Hint.groom, isReady: () => true },
   give: { hint: Hint.give, isReady: (entity) => entity.nectar > 0.03 },
   mouth: { hint: Hint.give, isReady: (entity) => entity.nectar > 0.03 && entity.duty?.part === 'give' },
+  care: { hint: Hint.give, isReady: (entity) => entity.nectar > 0.03 && entity.duty?.part === 'feed' },
+  wake: { hint: Hint.thaw, isReady: (entity) => entity.duty?.part === 'warm' },
   ask: { hint: Hint.ask, isReady: (entity) => entity.energy < 97 },
   thaw: { hint: Hint.thaw, isReady: () => true },
 };
@@ -69,7 +71,8 @@ function isPossiblePartner(entity: Entity, other: Entity): boolean {
   if (other.body.mode !== Mode.walk || !isOnSameSide(entity, other)) return false;
   if (duty.k === 'queen') return true;
   if (duty.k === 'groom') return !duty.seen?.includes(other.id);
-  if (duty.k === 'thaw') return !!other.bot?.isNumb;
+  if (duty.k === 'thaw' || duty.k === 'wake') return !!other.bot?.isNumb;
+  if (duty.foe) return other.id === duty.foe[0];
   return duty.mate === undefined ? !!other.bot : other.id === duty.mate;
 }
 

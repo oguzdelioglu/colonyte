@@ -2,7 +2,7 @@
 // renderer.
 import type { Crew } from '../bee/crew.ts';
 import { hoverBones, hoverMatrix } from '../bee/hover.ts';
-import { drawMeadow, HERO_SHOT, Portrait, type Shot } from '../bee/portrait.ts';
+import { drawMeadow, HERO_SHOT, Portrait, type Poser, type Shot } from '../bee/portrait.ts';
 import { BeeRenderer } from '../bee/renderer.ts';
 import { FINAL_F, MEADOW_F } from '../bee/shaders.ts';
 import {
@@ -16,7 +16,7 @@ import {
   target,
   texture,
 } from '../engine/gl.ts';
-import { V3 } from '../engine/math.ts';
+import { eulerMat, mul, V3 } from '../engine/math.ts';
 import type { Quality } from '../engine/quality.ts';
 import { pixelRatio } from '../game/seat.ts';
 
@@ -51,6 +51,23 @@ const SLOW_FRAME_SECONDS = 0.027;
 
 const PHOTO_TIME = 0.72;
 const PHOTO_SHUTTER_SECONDS = 0.012;
+/** At this moment both pairs of wings are up. */
+const COUPLE_TIME = 0.785;
+
+/** Two bees face to face, seen from the front and a little from above. */
+const COUPLE_SHOT: Shot = {
+  target: new V3(0, -1.75, 0),
+  camera: new V3(0, 3.1, 13.4),
+  fov: 38,
+  lens: 0.05,
+  focus: new V3(0, 0.1, 0.8),
+};
+/** Where each of them is, and how far it is turned around the upright axis, in radians. */
+const COUPLE = [
+  { place: new V3(-1.6, 0.14, 0.1), turn: Math.PI - 0.5, ahead: 0.75 },
+  { place: new V3(1.6, -0.08, 0), turn: 0.5, ahead: 0 },
+] as const;
+const COUPLE_SHADOW_REACH = 4.6;
 
 const easeOut = (progress: number) => 1 - (1 - progress) ** 3;
 
@@ -97,6 +114,15 @@ function photoShot(species: number, isTall: boolean): Shot {
   if (isTall) return { ...HERO_SHOT, target: new V3(-0.2, -1.12, 0), fov: isHornet ? 32 : 27.5 };
   return { ...HERO_SHOT, target: new V3(-0.28, 0.02, 0), fov: isHornet ? 21 : 18.2 };
 }
+
+const ORIGIN = new V3();
+/** Hovers at another place than in the middle, and turned. */
+const hoverAt =
+  (place: V3, turn: number): Poser =>
+  (time, camera, pose) => {
+    hoverBones(time, pose);
+    return mul(eulerMat(0, turn, 0, place.clone().sub(camera)), hoverMatrix(time, ORIGIN));
+  };
 
 /** The hero shot, turned and widened so that the insect stands in the middle of the free space. */
 function shotInRoom(aspect: number, zoom: number, [left, right]: readonly [number, number]): Shot {
@@ -200,12 +226,12 @@ export class Backdrop {
     return this.portrait;
   }
 
-  private createPortrait(width: number, height: number): Portrait {
+  private createPortrait(width: number, height: number, shadowReach?: number): Portrait {
     if (!this.renderer) {
       this.renderer = new BeeRenderer(4, this.crew.bump, true);
       this.renderer.species = this.crew.renderer.species;
     }
-    return new Portrait(this.renderer, width, height, Math.max(2, this.quality.msaa));
+    return new Portrait(this.renderer, width, height, Math.max(2, this.quality.msaa), shadowReach);
   }
 
   private prepare(portrait: Portrait, style: number) {
@@ -259,14 +285,36 @@ export class Backdrop {
     const shownSpecies = this.species;
     this.species = species;
     const portrait = this.createPortrait(width, height);
-    const output = target(width, height, { fmt: gl.RGBA8 });
     this.prepare(portrait, style);
     portrait.shot = photoShot(species, height > width);
-    portrait.draw(PHOTO_TIME, this.quality.name === 'high' ? 32 : 12, PHOTO_SHUTTER_SECONDS, output);
-    const picture = toCanvas(output, width, height);
+    const picture = this.shoot(portrait);
+    this.species = shownSpecies;
+    return picture;
+  }
+
+  /** Two bees face to face, for the page of an adventure. styles: what the left and the right one wear. */
+  photoOfTwo(width: number, height: number, styles: readonly [number, number]): HTMLCanvasElement {
+    const shownSpecies = this.species;
+    this.species = 0;
+    const portrait = this.createPortrait(width, height, COUPLE_SHADOW_REACH);
+    const [left, right] = COUPLE;
+    this.prepare(portrait, styles[1]);
+    portrait.poser = hoverAt(right.place, right.turn);
+    portrait.companion = { style: styles[0], poser: hoverAt(left.place, left.turn), ahead: left.ahead };
+    portrait.shot = COUPLE_SHOT;
+    const picture = this.shoot(portrait, COUPLE_TIME);
+    this.species = shownSpecies;
+    return picture;
+  }
+
+  /** Takes the picture and frees the portrait. */
+  private shoot(portrait: Portrait, time = PHOTO_TIME): HTMLCanvasElement {
+    const { W, H } = portrait;
+    const output = target(W, H, { fmt: gl.RGBA8 });
+    portrait.draw(time, this.quality.name === 'high' ? 32 : 12, PHOTO_SHUTTER_SECONDS, output);
+    const picture = toCanvas(output, W, H);
     output.free();
     portrait.free();
-    this.species = shownSpecies;
     return picture;
   }
 

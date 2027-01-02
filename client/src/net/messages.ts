@@ -2,6 +2,7 @@
 // Every message also carries its name in the field `t`.
 
 import type { Load, LoadEnd } from '../../../shared/actions.ts';
+import type { SharedPage, Tale } from '../../../shared/adventures.ts';
 import type { ChatLine, ChatRefusal } from '../../../shared/chat.ts';
 import type { AgeGroup, ChatGate } from '../../../shared/chat-rules.ts';
 import type {
@@ -165,6 +166,8 @@ export interface Duty {
   foe?: [id: number, kind: number];
   /** A contest of two: how far the other one is. */
   rival?: number;
+  /** It is a chapter of an adventure. */
+  tale?: Tale;
   /** Beside somebody of the party whose task nobody can share: the id, and name and lesson of that task. */
   with?: number;
   their?: [task: string, step: number];
@@ -361,8 +364,9 @@ export interface ServerMessages {
 
   // ---- lineage ----
   lineage: LineageView;
-  /** The finished lives of the player, or the card of the life `id`: null when there is none. */
-  album: { l: AlbumEntry[] } | { id: number; card: Card | null };
+  /** The finished lives of the player and the adventures that it has finished with others, or the card of the life `id`:
+   *  null when there is none. */
+  album: { l: AlbumEntry[]; pages?: SharedPage[] } | { id: number; card: Card | null };
   /** The lineage has reached level `lv`. from: the level before, -1 when the player hears of it for the first time.
    *  free: points that wait to be given to the tree. */
   kin: { lv: number; from: number; free: number };
@@ -427,6 +431,8 @@ export interface ServerMessages {
     n?: number;
     rival?: number;
     wins?: [own: number, other: number];
+    /** It was a chapter of an adventure. */
+    tale?: Tale;
   };
   calm: { k: string };
   late: object;
@@ -528,8 +534,9 @@ export interface ServerMessages {
   bond: FromEntity & { lv: number };
   /** A friend has called with the signal "come here": the way there is shown for `s` seconds. */
   call: FromEntity & { s: number };
-  /** Does the player want to do the task `k` with a member of the party? The answer is possible for `s` seconds. */
-  joint: FromEntity & { k: JointTask; s: number };
+  /** Does the player want to do the task `k` with a member of the party, or the next chapter of an adventure? The answer is
+   *  possible for `s` seconds. */
+  joint: FromEntity & { k: JointTask; tale?: Tale; s: number };
   jointnews: { k: JointNews; by: string };
   /** In the middle of a task for two. id: the body that it is about, n: beats so far, s: seconds until it begins. */
   jointevent: { e: JointEvent; id?: number; n?: number; s?: number };

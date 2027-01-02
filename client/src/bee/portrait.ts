@@ -33,6 +33,9 @@ const NEAR = 1;
 const FAR = 60;
 const ORIGIN = new V3();
 
+/** The main light throws shadows so far around the middle of the picture. */
+const SHADOW_REACH = 3;
+
 /** From clip space (-1..1) to texture space (0..1). */
 const CLIP_TO_TEXTURE = [0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0.5, 0.5, 0.5, 1];
 
@@ -86,6 +89,17 @@ export const HERO_SHOT: Shot = {
   focus: new V3(-0.35, 0, 0.35),
 };
 
+/** Sets the pose at time t and returns the matrix of the body relative to the camera. */
+export type Poser = (t: number, cam: V3, pose: Pose, data: Float32Array, off: number) => ArrayLike<number>;
+/** A second animal of the same species. */
+export interface Companion {
+  /** what it wears, packed as in shared/lineage.ts */
+  style: number;
+  poser: Poser;
+  /** it is so many seconds ahead, so that the two do not move as one */
+  ahead: number;
+}
+
 /** Axes and dimensions of a shot. */
 interface View {
   forward: V3;
@@ -114,6 +128,7 @@ export class Portrait {
   species = 0;
   /** What a player wears, packed as in shared/lineage.ts. */
   style = 0;
+  companion: Companion | null = null;
   pose = new Pose();
   private r: BeeRenderer;
   private env: EnvMap;
@@ -127,14 +142,15 @@ export class Portrait {
   /** matrices of the main light: to clip space and to the shadow texture */
   private lightClip: number[];
   private lightTexture: number[];
-  /** Sets the pose and returns the matrix of the body; by default the hovering of the original scene. */
-  poser: (t: number, cam: V3, pose: Pose, data: Float32Array, off: number) => ArrayLike<number> = (t, cam, pose) => {
+  /** By default the hovering of the original scene. */
+  poser: Poser = (t, cam, pose) => {
     hoverBones(t, pose);
     return hoverMatrix(t, cam);
   };
   phase = hoverPhase;
 
-  constructor(r: BeeRenderer, W: number, H: number, samples = 4) {
+  /** reach: how far around the middle the animals throw shadows on themselves and on each other. */
+  constructor(r: BeeRenderer, W: number, H: number, samples = 4, reach = SHADOW_REACH) {
     this.r = r;
     this.W = W;
     this.H = H;
@@ -148,7 +164,7 @@ export class Portrait {
     this.sum = target(W, H, { fmt: caps.floatColor && caps.floatBlend ? gl.RGBA32F : gl.RGBA16F });
     this.shadow = this.createShadow();
     const lightView = lookMat(KEY_LIGHT, KEY_LIGHT.clone().scale(-1));
-    this.lightClip = mul(ortho(-3, 3, 3, -3, 1, 16), lightView) as number[];
+    this.lightClip = mul(ortho(-reach, reach, reach, -reach, 1, 16), lightView) as number[];
     this.lightTexture = mul(CLIP_TO_TEXTURE, this.lightClip) as number[];
     gl.disable(gl.BLEND);
     drawMeadow(this.meadow, this.back);
@@ -163,23 +179,31 @@ export class Portrait {
     return { fbo, tex };
   }
 
-  /** Calculates the pose at time t, seen from a camera position, and makes it the only animal of the renderer. */
+  /** Calculates the poses at time t, seen from a camera position, and puts nothing else into the renderer. */
   private place(t: number, cam: V3) {
+    const { r, companion } = this;
+    r.begin();
+    this.placeAnimal(0, t, cam, this.poser, this.style);
+    if (companion) this.placeAnimal(1, t + companion.ahead, cam, companion.poser, companion.style);
+    r.upload();
+  }
+
+  private placeAnimal(row: number, t: number, cam: V3, poser: Poser, style: number) {
     const { r } = this;
     const { data } = r;
     const species = r.species[this.species]!;
-    data.fill(0, 0, ROW.width * 4);
-    const root = this.poser(t, cam, this.pose, data, 0);
-    this.pose.solve(species.sk, root, 1, data, 0);
-    const wing = (ROW.params + PARAM.wing) * 4;
+    const offset = row * ROW.width * 4;
+    data.fill(0, offset, offset + ROW.width * 4);
+    const root = poser(t, cam, this.pose, data, offset);
+    this.pose.solve(species.sk, root, 1, data, offset);
+    const wing = offset + (ROW.params + PARAM.wing) * 4;
     data[wing] = this.phase(t);
     data[wing + 3] = 1;
-    const look = (ROW.params + PARAM.look) * 4;
-    data[look] = wornLook(this.style, 'shimmer');
-    data[look + 1] = wornLook(this.style, 'flower');
-    r.begin();
+    const look = offset + (ROW.params + PARAM.look) * 4;
+    data[look] = wornLook(style, 'shimmer');
+    data[look + 1] = wornLook(style, 'flower');
     r.submit({
-      row: 0,
+      row,
       sp: this.species,
       lod: this.lod,
       hairs: Math.min(this.hairs, species.hair?.count ?? 0),
@@ -189,7 +213,6 @@ export class Portrait {
       dist: 1,
       shadow: true,
     });
-    r.upload();
   }
 
   /**

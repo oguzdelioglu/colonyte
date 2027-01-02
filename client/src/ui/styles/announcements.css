@@ -109,7 +109,7 @@
   flex-wrap: wrap;
   justify-content: center;
 }
-/* The score of a contest, above what it brings */
+/* The score of a contest or the end of a chapter, above what it brings */
 .ft p > strong {
   flex-basis: 100%;
   font-weight: 650;
@@ -161,6 +161,14 @@
 .fest.f-bond .ft small {
   color: #ffb9aa;
 }
+/* A chapter of an adventure begins: there are two sentences to read. */
+.fest.f-tale .f {
+  fill: var(--pollen);
+  stroke: #fffbe8;
+}
+.fest.f-tale .ft p {
+  max-width: 46ch;
+}
 .fest.f-duty .fh {
   width: 58px;
   height: 67px;
@@ -210,9 +218,14 @@
 .festive .toasts {
   transform: translate(-50%, 196px);
 }
-/* The explanation of an enemy or of a stronger bond is longer, a family has a large seal, and a week or a year has figures. */
-html:not(.compact) .festive:has(.f-enemy, .f-bond, .f-family, .f-won, .f-over) .toasts {
+/* The explanation of an enemy or of a stronger bond is longer, a family has a large seal, a week or a year has figures, and a
+   chapter of an adventure tells a part of the story. */
+html:not(.compact) .festive:has(.f-enemy, .f-bond, .f-family, .f-won, .f-over, .f-tale, .f-done strong) .toasts {
   transform: translate(-50%, 258px);
+}
+/* What a whole adventure brings takes one line more. */
+html:not(.compact) .festive:has(.f-won strong) .toasts {
+  transform: translate(-50%, 296px);
 }
 @media (min-width: 1100px) {
   .fest:is(.f-won, .f-over) .ft p {

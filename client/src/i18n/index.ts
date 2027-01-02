@@ -1,6 +1,7 @@
 // Texts of the game in the language of the player. See locales/en for the source texts.
 
 import { HINT_NAMES } from '../../../shared/actions.ts';
+import { CHAPTERS, type Tale } from '../../../shared/adventures.ts';
 import type { Tier } from '../../../shared/ranking.ts';
 import { ZONE_KEYS } from '../../../shared/world.ts';
 import { load, save } from '../ui/store.ts';
@@ -123,6 +124,32 @@ export function taskText(duty: string, step: number, zone = ANYWHERE): TitledTex
   return titled(lessons[step] ?? hornetLessons[step - HORNET_LESSONS_FROM] ?? lookup(duties, duty), zone);
 }
 
+export interface StoryText {
+  title: string;
+  about: string;
+}
+/** An adventure for two. */
+export function storyText(adventure: string): StoryText {
+  const story = lookup(messages().stories, adventure);
+  return { title: format(story?.title ?? messages().app.unknown), about: format(story?.about ?? '') };
+}
+
+export interface ChapterText extends TitledText {
+  /** What is told when it is finished. */
+  end: string;
+}
+export function chapterText([adventure, chapter]: Tale): ChapterText {
+  const text = lookup(messages().stories, adventure)?.chapters[chapter];
+  return { ...titled(text, ANYWHERE), end: format(text?.end ?? '') };
+}
+/** "The lost sister · Chapter 2 of 4" */
+export const chapterHeading = ([adventure, chapter]: Tale) =>
+  t('adventures.heading', { adventure: storyText(adventure).title, n: chapter + 1, total: CHAPTERS });
+
+/** What a task is about. As the chapter of an adventure it tells a part of the story. */
+export const dutyText = ({ k, step, zone, tale }: { k: string; step: number; zone?: number; tale?: Tale }) =>
+  tale ? chapterText(tale) : taskText(k, step, zone);
+
 /** Position in the lessons, counted from 1, or null for an ordinary task. */
 export function lessonProgress(step: number): { n: number; total: number } | null {
   const { lessons, hornetLessons } = messages().tasks;
@@ -175,3 +202,6 @@ export const dateRange = (from: Date, to: Date) =>
   );
 export const longDate = (date: Date) =>
   date.toLocaleDateString(languageInfo().locale, { day: 'numeric', month: 'long', year: 'numeric' });
+const MS_PER_DAY = 86_400_000;
+/** A day counted from 1970. Noon is on the same day in every time zone. */
+export const dayName = (day: number) => longDate(new Date((day + 0.5) * MS_PER_DAY));

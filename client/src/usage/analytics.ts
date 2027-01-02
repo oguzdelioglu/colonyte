@@ -1,6 +1,7 @@
 // Counts visits and a few milestones with Google Analytics and PostHog. The counting is on from the beginning and ends
 // at once when the player says no. It works on the public site only, so local servers, tests and copies of the game are
 // never counted. Names of players never leave the game.
+import type { Adventure } from '../../../shared/adventures.ts';
 import type { GoalKind } from '../../../shared/goals.ts';
 import type { Grounding } from '../../../shared/grounding.ts';
 import type { Device } from '../game/device.ts';
@@ -31,6 +32,8 @@ interface Milestones {
   /** For the first time in this visit two people play at one screen. */
   two_players: { devices: 'keys_and_gamepad' | 'two_gamepads'; tv: boolean };
   duty_done: { duty: string };
+  /** Two players have finished a chapter of an adventure, 1 to 4. */
+  chapter_done: { adventure: Adventure; chapter: number };
   life_end: { side: Side; cause: string; age_days: number };
   world_event_end: { world_event: string; won: number };
   /** Time in the game since the last message of this kind. device: what the player steers with at the end of it. */

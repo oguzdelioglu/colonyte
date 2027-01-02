@@ -60,6 +60,7 @@
     "e2e:together": "node tests/e2e/together.ts",
     "e2e:activities": "node tests/e2e/activities.ts",
     "e2e:contests": "node tests/e2e/contests.ts",
+    "e2e:adventures": "node tests/e2e/adventures.ts",
     "e2e:family": "node tests/e2e/family.ts",
     "e2e:swarm": "node tests/e2e/swarm.ts",
     "e2e:winter": "node tests/e2e/winter.ts",

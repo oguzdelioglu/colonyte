@@ -1,11 +1,13 @@
 // Two players at one screen who do something together: the task that they share from the first seconds on, the strip
 // between the halves, and the window with everything that they can do, opened by the key, in the middle of the signal wheel
-// and in the pause. Two on different devices are in bond.ts. Silent, opens no window.
+// and in the pause. Two on different devices are in bond.ts, and the chapters of a story are in adventures.ts. Silent,
+// opens no window.
 import assert from 'node:assert/strict';
 import type { Frame } from 'playwright-core';
 import { halfOf, sitDown } from '../../scripts/halves.ts';
 import { VirtualPad } from '../../scripts/virtual-pad.ts';
-import { JOINT_TASKS } from '../../shared/joint.ts';
+import { ADVENTURE_NAMES } from '../../shared/adventures.ts';
+import { COMMON_TASKS, CONTESTS } from '../../shared/joint.ts';
 import { RINGS } from '../../shared/rings.ts';
 import { HAS_JOINED, hasTask, shows, VEIL_IS_GONE } from './lib/conditions.ts';
 import { isMarked, PadPlayer } from './lib/pad-player.ts';
@@ -23,6 +25,10 @@ const NO_WINDOW = `!document.querySelector('dialog[open]')&&game.input.enabled`;
 const IS_OVER = `game.guide.duty.k!=='relay'&&game.guide.duty.mate===undefined`;
 const exists = (selector: string) => `!!document.querySelector(${JSON.stringify(selector)})`;
 const isReady = (key: string) => exists(`${WINDOW} [data-key=${key}]:enabled`);
+/** The tabs of the window, each with what two players can choose there. */
+const TABS = { activities: COMMON_TASKS, adventures: ADVENTURE_NAMES, contests: CONTESTS } as const;
+const TAB_NAMES = Object.keys(TABS) as (keyof typeof TABS)[];
+const openTab = (tab: keyof typeof TABS) => maya.click(`${WINDOW} .tab[data-k=${tab}]`);
 
 limitTime();
 const report = new Report();
@@ -49,11 +55,19 @@ await story('ten seconds after the start both have one task, and the strip betwe
   assert.equal(one, other);
 });
 
-await story('the key opens the window, which has every activity and says why none can begin yet', async () => {
+await story('the key opens the window, which has everything and says why nothing can begin yet', async () => {
   await page.keyboard.press('KeyJ');
   await waitUntil(maya, shows(`${WINDOW} .tg-why`, en.together.ownNew));
-  assert.equal(await evaluate(maya, `document.querySelectorAll('.tg-card').length`), JOINT_TASKS.length);
-  assert.equal(await evaluate(maya, `document.querySelectorAll('.tg-card:enabled').length`), 0);
+  for (const tab of TAB_NAMES) {
+    await openTab(tab);
+    const keys = await evaluate<string[]>(
+      maya,
+      `[...document.querySelectorAll('.tg-card')].map((card)=>card.dataset.key)`,
+    );
+    assert.deepEqual(keys.sort(), [...TABS[tab]].sort(), tab);
+    assert.equal(await evaluate(maya, `document.querySelectorAll('.tg-card:enabled').length`), 0);
+  }
+  await openTab('activities');
   assert.equal(await evaluate(elif.page, exists(WINDOW)), false, 'the window is in both halves');
 });
 
@@ -62,18 +76,19 @@ await story('after the first flight the cards can be chosen, and the key closes 
   for (const half of halves) await sendDev(half, { taught: 1, duty: 1 });
   await waitUntil(maya, isReady('relay'));
   await waitUntil(maya, `!${exists('.tg-why')}`);
-  // in each part what can begin stands first, and the rest says what it is waiting for
-  const parts = await evaluate<[string, boolean, string][][]>(
-    maya,
-    `[...document.querySelectorAll('.tg-cards')].map((part)=>[...part.children].map((card)=>
-      [card.dataset.key,card.disabled,card.querySelector('em:not(.best)')?.textContent??'']))`,
-  );
-  assert.equal(parts.length, 2, 'work and contests');
-  for (const cards of parts) {
+  // on each tab what can begin stands first, and the rest says what it is waiting for. The stories keep their order.
+  for (const tab of TAB_NAMES) {
+    await openTab(tab);
+    const cards = await evaluate<[string, boolean, string][]>(
+      maya,
+      `[...document.querySelectorAll('.tg-card')].map((card)=>
+        [card.dataset.key,card.disabled,card.querySelector('em:not(.best)')?.textContent??''])`,
+    );
     const isWaiting = cards.map(([, isDisabled]) => isDisabled);
-    assert.deepEqual(isWaiting, [...isWaiting].sort(), cards.join(' | '));
-    for (const [task, isDisabled, reason] of cards) assert.equal(!!reason, isDisabled, task);
+    if (tab !== 'adventures') assert.deepEqual(isWaiting, [...isWaiting].sort(), cards.join(' | '));
+    for (const [key, isDisabled, reason] of cards) assert.equal(!!reason, isDisabled, key);
   }
+  await openTab('activities');
   await page.keyboard.press('KeyJ');
   await waitUntil(maya, NO_WINDOW);
 });
@@ -122,6 +137,7 @@ await story('the pause leads there as well', async () => {
 await story('a contest at one screen: the strip shows how it stands, and then who has won', async () => {
   const strip = (text: string) => shows('.band.together', text);
   await page.keyboard.press('KeyJ');
+  await openTab('contests');
   await waitUntil(maya, isReady('ringrace'));
   await maya.click('[data-key=ringrace]');
   await bothSee(hasTask('ringrace'));

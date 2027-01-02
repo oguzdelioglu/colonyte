@@ -124,7 +124,10 @@ export const album = {
   empty: 'The card of every life you finish is kept here.',
   kept: 'Your {latest} latest lives and your {best} best ones stay here.',
   best: 'Your best life',
-  all: 'All lives',
+  all: 'The whole album',
+  lives: 'Your lives',
+  together: 'What you have finished together',
+  couple: '{one} and {two}',
   missing: 'This card could not be found.',
 };
 
@@ -157,6 +160,10 @@ export const looks = {
   cornflower: 'Cornflower',
   buttercup: 'Buttercup',
   snowdrop: 'Snowdrop',
+  forgetMeNot: 'Forget-me-not',
+  winterRose: 'Winter rose',
+  appleBlossom: 'Apple blossom',
+  fromStory: 'From the adventure “{adventure}”',
   gold: 'Gold',
   blossom: 'Blossom',
   violet: 'Violet',

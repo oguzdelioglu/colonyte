@@ -83,6 +83,7 @@ If you changed something that players see or feel, also run the matching browser
 | `npm run e2e:together` | two players at one screen: the shared task, the strip between the halves and the window with all activities |
 | `npm run e2e:activities` | the work for two: nine tasks, each played by two players from its start to its end |
 | `npm run e2e:contests` | the friendly contests of two players: countdown, score, and who has won |
+| `npm run e2e:adventures` | a story for two from its first chapter to the page in the album |
 | `npm run e2e:family` | a family: founding, corner on the comb, goals of the week, league, and the return after a month |
 | `npm run e2e:swarm` | the swarm: young queens, royal jelly, the flight with the queen, and what happens without her |
 | `npm run e2e:winter` | the winter: snow in the entrance, a numb bee, a mouse and a night of frost |

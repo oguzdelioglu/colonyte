@@ -26,7 +26,10 @@ export const sideOf = (kind: number): Side => (kind === HORNET ? 'hornet' : 'bee
 export const countNewStart = (kind: number) => countMilestone('join_game', { side: sideOf(kind) });
 
 export function watchMilestones(net: Net, session: Session) {
-  net.listen('done', ({ k }) => countMilestone('duty_done', { duty: k }));
+  net.listen('done', ({ k, tale }) => {
+    countMilestone('duty_done', { duty: k });
+    if (tale) countMilestone('chapter_done', { adventure: tale[0], chapter: tale[1] + 1 });
+  });
   net.listen('evend', ({ k, ok }) => countMilestone('world_event_end', { world_event: k, won: ok }));
   net.listen('kin', ({ lv, from }) => {
     // a lineage that is older than its levels is told how far it has come: nobody has reached anything then

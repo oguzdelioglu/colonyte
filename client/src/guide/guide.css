@@ -631,6 +631,25 @@ th:last-child {
   margin-right: 9px;
   color: var(--honey);
 }
+/* the chapters of a story, one below the other, and the flower that it brings */
+.stories td:last-child {
+  white-space: nowrap;
+}
+.stories ol {
+  counter-reset: chapter;
+  margin-top: 6px;
+  color: var(--soft);
+}
+.stories li {
+  counter-increment: chapter;
+}
+.stories li:before {
+  content: counter(chapter);
+  display: inline-block;
+  width: 1.3em;
+  font-weight: 700;
+  color: var(--honey);
+}
 .looks td {
   line-height: 1.75;
 }

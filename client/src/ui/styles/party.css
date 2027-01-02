@@ -247,6 +247,10 @@
   margin-top: 3px;
   color: var(--soft);
 }
+.party .pq .about strong {
+  font-weight: 600;
+  color: var(--cream);
+}
 .party .pq em {
   margin-top: 3px;
   font-style: normal;

@@ -257,7 +257,7 @@ export class Hud {
   }
 
   private cueAnnouncement({ kind }: Announcement) {
-    if (kind === 'duty') this.onCue('duty');
+    if (kind === 'duty' || kind === 'tale') this.onCue('duty');
     else if (kind === 'urgent' || kind === 'enemy') this.onCue('warn');
   }
 

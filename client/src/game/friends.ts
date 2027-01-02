@@ -1,4 +1,5 @@
 // The friends of the player, those who would like to be, and blocked players. The server keeps the list.
+import type { Tale } from '../../../shared/adventures.ts';
 import type { Seal } from '../../../shared/family.ts';
 import type { FriendInfo, Inviters, Relation } from '../../../shared/friends.ts';
 import type { JointTask } from '../../../shared/joint.ts';
@@ -15,6 +16,8 @@ export interface Question {
   /** The other one cannot ask again. Members of the own party are not blocked. */
   block?(): void;
   task?: JointTask;
+  /** The task is the next chapter of this adventure. */
+  tale?: Tale;
   /** The family that is there already. Without it two players could found a new one. */
   family?: Seal & { name: string; isOwn: boolean };
   /** The one with whom the player would share the task or the family. Both are asked: has the player agreed, has the other? */

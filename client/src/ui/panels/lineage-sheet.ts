@@ -1,14 +1,15 @@
 // The window of the lineage: its level, and below it pages with the tree of inheritance, the goals of the week, the
 // notebook, the album and the look. Every press is a question to the server, whose answer builds the pages anew.
-import type { AlbumEntry, LineageView, Side } from '../../../../shared/lineage.ts';
+import type { SharedPage } from '../../../../shared/adventures.ts';
+import type { LineageView, Side } from '../../../../shared/lineage.ts';
 import type { GameClient } from '../../game/game.ts';
 import type { Card, Session } from '../../game/session.ts';
-import { t } from '../../i18n/index.ts';
+import { storyText, t } from '../../i18n/index.ts';
 import type { Backdrop } from '../backdrop.ts';
-import { createCardPicture, savePicture } from '../card-picture.ts';
+import { createCardPicture, createSharedPicture, savePicture } from '../card-picture.ts';
 import { createElement } from '../dom.ts';
 import { createLevelCell, measureLevel } from '../lineage/way.ts';
-import { createAlbumPage } from './lineage/album-page.ts';
+import { type Album, createAlbumPage } from './lineage/album-page.ts';
 import { createGoalsPage, goalsInUse } from './lineage/goals-page.ts';
 import { createLookPage } from './lineage/look-page.ts';
 import { createNotebookPage } from './lineage/notebook-page.ts';
@@ -45,10 +46,12 @@ interface LineageOptions {
   onClose?: () => void;
 }
 
-/** A card of the album on its way to the screen. */
-interface OpenLife {
-  id: number;
-  card: Card | null;
+/** A picture of the album on its way to the screen: the card of a life, or the page of an adventure. */
+interface OpenPicture {
+  /** The life. null: it is an adventure. */
+  id: number | null;
+  /** Of the file, when the player saves it. */
+  name: string;
   picture: HTMLCanvasElement | null;
 }
 
@@ -83,9 +86,9 @@ export class LineageWindow {
   /** The tab stays open for the next time. */
   private tab: LineageTab = 'tree';
   private side: Side = 'bee';
-  /** Null until the server has told them. */
-  private lives: AlbumEntry[] | null = null;
-  private life: OpenLife | null = null;
+  /** Null until the server has told it. */
+  private album: Album | null = null;
+  private shown: OpenPicture | null = null;
   private head = createElement('header', 'kin-head');
   private page = createElement('div', 'sbody');
   private foot = createElement('div', 'sfoot');
@@ -97,8 +100,8 @@ export class LineageWindow {
     this.session = session;
     this.backdrop = backdrop;
     session.watchLineage(() => this.fill());
-    session.onAlbum = (lives) => {
-      this.lives = lives;
+    session.onAlbum = (lives, pages) => {
+      this.album = { lives, pages };
       this.fill();
     };
     session.onLifeCard = (id, card) => void this.showCard(id, card);
@@ -109,8 +112,8 @@ export class LineageWindow {
     this.behind = behind;
     this.side = side;
     this.tab = tabsFor(behind).some(({ name }) => name === tab) ? tab : 'tree';
-    this.lives = null;
-    this.life = null;
+    this.album = null;
+    this.shown = null;
     this.shownLevel = -1;
     const opened = sheet(() => this.build(), onClose, { className: `sets kin${behind === 'card' ? '' : ' dock'}` });
     this.opened = opened;
@@ -153,7 +156,7 @@ export class LineageWindow {
 
   private showTab(tab: LineageTab) {
     this.tab = tab;
-    this.life = null;
+    this.shown = null;
     if (tab === 'album') this.session.openAlbum();
     this.opened?.dialog.setAttribute('data-page', tab);
     this.fill();
@@ -202,15 +205,20 @@ export class LineageWindow {
       case 'notebook':
         return createNotebookPage(lineage);
       case 'album':
-        return this.life ? this.createCard(this.life) : createAlbumPage(this.lives, (id) => this.openLife(id));
+        if (this.shown) return [this.shown.picture ?? createElement('p', 'kin-wait', { role: 'status' }, '…')];
+        return createAlbumPage(this.album, {
+          openLife: (id) => this.openLife(id),
+          openPage: (page) => void this.openPage(page),
+        });
       case 'look':
-        return createLookPage(
-          session.name || (session.peek?.me?.name ?? ''),
-          lineage,
-          session.isCrowned,
-          (place, choice) => this.ask('tap', () => session.manageLineage({ do: 'look', place, choice })),
+        return createLookPage(this.playerName, lineage, session.isCrowned, (place, choice) =>
+          this.ask('tap', () => session.manageLineage({ do: 'look', place, choice })),
         );
     }
+  }
+
+  private get playerName(): string {
+    return this.session.name || (this.session.peek?.me?.name ?? '');
   }
 
   private ask(cue: 'tap' | 'perk', request: () => void) {
@@ -219,46 +227,56 @@ export class LineageWindow {
   }
 
   private createFoot(): HTMLElement[] {
-    const { life } = this;
-    if (!life) return [backButton()];
+    const { shown } = this;
+    if (!shown) return [backButton()];
     const back = actionButton('album', 'album.all', () => {
       this.onCue('tap');
       this.showTab('album');
     });
     back.setAttribute('data-back', '');
-    const { card, picture } = life;
-    if (!card || !picture) return [back];
+    const { name, picture } = shown;
+    if (!picture) return [back];
     const save = () => {
       this.onCue('tap');
-      void savePicture(picture, card.name);
+      void savePicture(picture, name);
     };
     return [back, actionButton('save', 'lifeCard.saveImage', save)];
   }
 
-  // ---- a card of the album ----
+  // ---- a picture of the album ----
 
-  private openLife(id: number) {
+  private openPicture(id: number | null, name: string): OpenPicture {
+    const shown: OpenPicture = { id, name, picture: null };
     this.onCue('tap');
-    this.life = { id, card: null, picture: null };
-    this.session.openAlbum(id);
+    this.shown = shown;
     this.fill();
     this.page.scrollTop = 0;
+    return shown;
   }
 
-  private createCard({ picture, card }: OpenLife): HTMLElement[] {
-    if (picture) return [picture];
-    return card ? [] : [createElement('p', 'kin-wait', { role: 'status' }, '…')];
+  private async show(shown: OpenPicture, picture: Promise<HTMLCanvasElement>) {
+    shown.picture = await picture;
+    if (this.shown === shown) this.fill();
+  }
+
+  private openLife(id: number) {
+    this.openPicture(id, '');
+    this.session.openAlbum(id);
   }
 
   private async showCard(id: number, card: Card | null) {
-    const { life } = this;
-    if (life?.id !== id || !this.opened) return;
+    const { shown } = this;
+    if (shown?.id !== id || !this.opened) return;
     if (!card) {
       renew(this.page, [paragraph('album.missing')]);
       return;
     }
-    life.card = card;
-    life.picture = await createCardPicture(this.backdrop, card);
-    if (this.life === life) this.fill();
+    shown.name = card.name;
+    await this.show(shown, createCardPicture(this.backdrop, card));
+  }
+
+  private async openPage(page: SharedPage) {
+    const shown = this.openPicture(null, storyText(page.adventure).title);
+    await this.show(shown, createSharedPicture(this.backdrop, this.playerName, page));
   }
 }

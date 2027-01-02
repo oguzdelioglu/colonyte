@@ -1,4 +1,6 @@
 // The session: the key of the account, connection, reconnecting and joining. The interface only listens to the callbacks.
+
+import type { SharedPage } from '../../../shared/adventures.ts';
 import {
   type AlbumEntry,
   type Branch,
@@ -105,7 +107,7 @@ export class Session {
   private readonly lineageWatchers = new Set<(lineage: LineageView) => void>();
   /** What the player wears, see packStyle() in shared/lineage.ts. */
   style = 0;
-  onAlbum: (lives: AlbumEntry[]) => void = () => {};
+  onAlbum: (lives: AlbumEntry[], pages: SharedPage[]) => void = () => {};
   onLifeCard: (life: number, card: Card | null) => void = () => {};
   onColony: (colony: Colony) => void = () => {};
   private readonly url: string;
@@ -229,8 +231,8 @@ export class Session {
     net.listen('me', ({ style }) => {
       this.style = style;
     });
-    net.listen('lineage', ({ points, level, trees, open, book, look, lives }) => {
-      this.lineage = { points, level, trees, open, book, look, lives };
+    net.listen('lineage', ({ points, level, trees, open, book, look, tales, lives }) => {
+      this.lineage = { points, level, trees, open, book, look, tales, lives };
       // the chosen look does not know of the crown
       const style = packStyle(look);
       this.style = this.isCrowned ? crownStyle(style) : style;
@@ -238,7 +240,7 @@ export class Session {
     });
     net.listen('album', (album) => {
       if ('card' in album) this.onLifeCard(album.id, album.card);
-      else this.onAlbum(album.l);
+      else this.onAlbum(album.l, album.pages ?? []);
     });
     net.listen('done', () => setTimeout(() => this.askForRanking(FRESH_RANKING_MS), REWARD_COUNTED_MS));
     net.listen('welcome', (welcome) => this.enter(welcome));

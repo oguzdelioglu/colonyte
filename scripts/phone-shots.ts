@@ -128,8 +128,11 @@ const LINEAGE = {
     ].map((entry, index) => [entry, 20_440 + index]),
   ),
   look: { crest: 3, shimmer: 2, flower: 2, trail: 1 },
+  tales: ['winter'],
   lives: 6,
 };
+/** What the player has finished with somebody else. */
+const PAGES = [{ adventure: 'winter', day: 20_455, by: 'Mira', looks: [0x1223, 0x2014] }];
 /** Level, points and look as the page is told them before the window is open. */
 const LINEAGE_SUMMARY = { kin: 25, pts: 32_400, free: { bee: 3, hornet: 9 }, style: 0x1223 };
 const LIVES = [
@@ -158,6 +161,7 @@ const MEMBERS = ['Elif', 'Mira', 'Bombus', 'Papatya', 'Kiraz'].map((name, i) => 
     relay: 31_640,
     since: 1_766_620_800,
     wins: { ringrace: [4, 2], tag: [1, 3] },
+    tales: { sister: [2, 0], winter: [0, 20_455] },
   },
 }));
 /** What the player can do with the first of them, at the same screen. */
@@ -179,7 +183,13 @@ const POSSIBLE = {
     ['pollenrace', ''],
     ['tag', ''],
   ],
+  a: [
+    ['sister', 2, '', 0],
+    ['winter', 0, '', 20_455],
+    ['home', 1, 'rain', 0],
+  ],
 };
+const STORY_REWARD = { step: 99, job: 'nurse', e: 30, xp: 14, pts: 32, total: 12, by: 'Mira' };
 const CANDIDATES = [
   { id: 1, name: 'Lavender', far: 340 },
   { id: 2, name: 'Zephyr', far: 1260, busy: 1 },
@@ -448,11 +458,12 @@ const NEXT_STOP: Screen = {
 };
 
 /** The window with everything for two. `possible` is what the server of the pictures, which has nobody else, cannot know. */
-async function openTogether({ evaluate, page, pause, press }: Actions, possible: unknown) {
+async function openTogether({ evaluate, page, pause, press }: Actions, possible: unknown, tab = 'activities') {
   await pause();
   await page.waitForTimeout(200);
   await press('dialog .pz-duo');
   await evaluate(`window.answers=setInterval(()=>game.net.emit('joints',${JSON.stringify(possible)}),30)`);
+  await press(`dialog .tab[data-k=${tab}]`);
   await page.waitForTimeout(150);
 }
 async function leaveTogether({ evaluate, leave, page }: Actions) {
@@ -866,6 +877,64 @@ const SCREENS: Record<string, Screen> = {
     wait: 700,
     close: leaveTogether,
   },
+  stories: {
+    part: 'game',
+    open: async (actions) => {
+      await actions.showParty();
+      await openTogether(actions, POSSIBLE, 'adventures');
+    },
+    wait: 700,
+    close: leaveTogether,
+  },
+  contests: {
+    part: 'game',
+    open: async (actions) => {
+      await actions.showParty();
+      await openTogether(actions, POSSIBLE, 'contests');
+    },
+    wait: 700,
+    close: leaveTogether,
+  },
+  // A chapter of an adventure: the question, its beginning, its end, and the end of the whole story.
+  storyask: {
+    part: 'game',
+    open: async ({ emit, showParty }) => {
+      await showParty();
+      await emit('joint', { k: 'decoy', tale: ['sister', 1], id: 901, by: 'Mira', s: 30 });
+    },
+    wait: 900,
+    close: ({ emit }) => emit('jointnews', { k: 'over', by: 'Mira' }),
+  },
+  chapter: {
+    part: 'game',
+    open: async ({ emit, page, showParty, until }) => {
+      await showParty();
+      await page.waitForTimeout(1500);
+      await until(`!document.querySelector('.fest')`);
+      const duty = { k: 'wake', goal: 3, n: 0, job: 'nurse', step: 99, risk: 2, mate: 901, by: 'Mira', part: 'home' };
+      await emit('duty', { ...duty, tale: ['winter', 2] });
+    },
+    wait: 1600,
+  },
+  chapterend: {
+    part: 'game',
+    open: async ({ emit, page, until }) => {
+      await page.waitForTimeout(1500);
+      await until(`!document.querySelector('.fest')`);
+      await emit('done', { ...STORY_REWARD, k: 'wake', tale: ['winter', 2] });
+    },
+    wait: 1600,
+  },
+  storyend: {
+    part: 'game',
+    open: async ({ emit, page, until }) => {
+      await page.waitForTimeout(1500);
+      await until(`!document.querySelector('.fest')`);
+      await emit('done', { ...STORY_REWARD, k: 'lantern', tale: ['winter', 3] });
+    },
+    wait: 1600,
+    close: ({ page }) => page.waitForTimeout(6500),
+  },
   togetherend: {
     part: 'game',
     open: async (actions) => {
@@ -933,14 +1002,25 @@ const SCREENS: Record<string, Screen> = {
     open: async ({ page, press, emit }) => {
       await press('dialog .tab[data-k=album]');
       await page.waitForTimeout(300);
-      await emit('album', { l: LIVES });
+      await emit('album', { l: LIVES, pages: PAGES });
     },
     wait: 500,
+  },
+  sharedpage: {
+    part: 'game',
+    open: ({ press }) => press('[data-key=shared-0]'),
+    wait: 1500,
+    close: async ({ page, press, emit }) => {
+      await press('dialog [data-back]');
+      await page.waitForTimeout(300);
+      // the game has asked for the album again, and the one of the server is empty
+      await emit('album', { l: LIVES, pages: PAGES });
+    },
   },
   oldcard: {
     part: 'game',
     open: async ({ page, press, emit }) => {
-      await press('.kin-life');
+      await press('[data-key^=life-]');
       await page.waitForTimeout(300);
       await emit('album', { id: LIVES[0]!.id, card: LIFE });
     },
@@ -1303,7 +1383,7 @@ async function fillLeague(address: string) {
 const CHAINS = [
   ['known', 'beside', 'worn'],
   ['both', 'agreed'],
-  ['tree', 'goals', 'notebook', 'album', 'oldcard', 'dress'],
+  ['tree', 'goals', 'notebook', 'album', 'sharedpage', 'oldcard', 'dress'],
   ['found', 'relatives', 'chronicle', 'adopt', 'reseal'],
   ['padtab', 'padkeys', 'padlearn'],
   ['devices', 'written'],

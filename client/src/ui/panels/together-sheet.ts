@@ -3,46 +3,44 @@
 // the other one is asked first.
 import { bondStep, wayToBondStep } from '../../../../shared/bond.ts';
 import { Kind } from '../../../../shared/constants.ts';
-import {
-  COMMON_TASKS,
-  CONTESTS,
-  HORNET_JOINT_TASKS,
-  isContest,
-  type JointTask,
-  type Obstacle,
-} from '../../../../shared/joint.ts';
+import { COMMON_TASKS, CONTESTS, HORNET_JOINT_TASKS, type JointTask } from '../../../../shared/joint.ts';
 import { addPlayer, hasRoomBeside } from '../../couch/entrance.ts';
 import type { GameClient } from '../../game/game.ts';
 import { colorOf, type Mate } from '../../game/party.ts';
 import type { Session } from '../../game/session.ts';
-import { type MessageKey, NO_LESSON, raceTime, t, taskText } from '../../i18n/index.ts';
+import type { Wish } from '../../game/together.ts';
+import { dutyText, type MessageKey, t } from '../../i18n/index.ts';
 import { bondName } from '../bond.ts';
-import { createElement, type IconName, icon, rich, setText, usesKeys } from '../dom.ts';
+import { createElement, type IconName, icon, setText, usesKeys } from '../dom.ts';
 import { focusOn } from '../focus.ts';
 import { createBadge, mateNote } from '../hud/party-panel.ts';
-import { DUTY_ICON } from '../hud/symbols.ts';
 import { honeyCell, honeyLevel } from '../league/parts.ts';
 import { isChild } from '../people.ts';
 import { bondSheet } from './bond-sheet.ts';
 import { inviteSheet } from './invite-sheet.ts';
 import { switchRow } from './setting-rows.ts';
 import { backButton, closeSheet, closeWithKey, renew, sheet } from './sheet.ts';
+import { createTabBar, type TabLook } from './tabs.ts';
 import { createHexagon, wideTile } from './tiles.ts';
+import { createAdventures } from './together/adventures.ts';
+import { type Company, createCards } from './together/cards.ts';
 
 const ASK_INTERVAL_MS = 2500;
 const REFRESH_MS = 200;
 
-/** What an activity is waiting for, and the symbol for it. */
-const OBSTACLES: Record<Obstacle, readonly [IconName, MessageKey]> = {
-  rain: ['rain', 'together.rain'],
-  dark: ['sun', 'together.dark'],
-  light: ['moon', 'together.light'],
-  cold: ['therm', 'together.cold'],
-  warm: ['moon', 'together.warm'],
-  flowers: ['flower', 'together.flowers'],
-  animal: ['mantis', 'together.animal'],
-  place: ['dance', 'together.place'],
-};
+type Tab = 'activities' | 'adventures' | 'contests';
+const TABS: readonly TabLook<Tab>[] = [
+  { name: 'activities', icon: 'duo', label: 'together.activities' },
+  { name: 'adventures', icon: 'book', label: 'adventures.title' },
+  { name: 'contests', icon: 'flag', label: 'together.contests' },
+];
+/** The stories are about bees. */
+const tabsFor = (kind: number) => TABS.filter(({ name }) => kind === Kind.bee || name !== 'adventures');
+/** The tab stays open for the next time. */
+let lastTab: Tab | null = null;
+/** Two in the middle of a story want to go on with it. */
+const firstTab = (mate: Mate | undefined): Tab =>
+  Object.values(mate?.bond?.tales ?? {}).some(([next]) => next > 0) ? 'adventures' : 'activities';
 
 export interface TogetherSheetOptions {
   /** The member it is about. Without one it is whoever sits at the same screen, or is the nearest. */
@@ -54,10 +52,6 @@ export interface TogetherSheetOptions {
   openParty: (onClose: () => void) => void;
 }
 
-/** Waits for the answer of the server: nothing can be chosen yet, and nothing is said about it. */
-const UNKNOWN = '?';
-type State = Obstacle | '' | typeof UNKNOWN;
-
 export function togetherSheet(session: Session, game: GameClient, options: TogetherSheetOptions) {
   const { party, together } = game;
   const { onClose, onLeave, openParty } = options;
@@ -66,7 +60,7 @@ export function togetherSheet(session: Session, game: GameClient, options: Toget
   let shown = '';
   let hasFocus = false;
   const head = createElement('header', 'tg-head');
-  const body = createElement('div', 'sbody');
+  const body = createElement('div', 'sbody', { role: 'tabpanel' });
   const foot = createElement('div', 'sfoot');
   /** Where the other one is. It changes all the time. */
   const place = createElement('span');
@@ -82,11 +76,17 @@ export function togetherSheet(session: Session, game: GameClient, options: Toget
 
   /** Until somebody is picked, the server chooses. */
   const ask = () => together.askForList(picked || undefined);
-  const begin = (mate: Mate, task?: JointTask) => {
-    together.start(mate.id, task);
+  /** Without a wish the game chooses. */
+  const begin = (wish?: Wish) => {
+    const mate = mateNow();
+    if (!mate) return;
+    together.start(mate.id, wish);
     closeSheet(true);
     onLeave();
   };
+  const possibleTabs = tabsFor(session.kind);
+  const isPossible = (tab: Tab | null) => possibleTabs.some(({ name }) => name === tab);
+  let tab = isPossible(lastTab) ? lastTab! : firstTab(mateNow());
 
   // ---- who ----
 
@@ -173,69 +173,24 @@ export function togetherSheet(session: Session, game: GameClient, options: Toget
       { type: 'button', 'data-key': 'end', onclick: end },
       t('bond.giveUp'),
     );
-    return createNote('flag', t('together.going', { task: taskText(duty.k, NO_LESSON).title }), button);
+    return createNote('flag', t('together.going', { task: dutyText(duty).title }), button);
   };
 
-  /** What the two have reached in it so far. */
-  const bestOf = (task: JointTask, mate: Mate | undefined): string => {
-    const { relay = 0, wins } = mate?.bond ?? {};
-    if (task === 'relay') return relay ? t('bond.relayTime', { time: raceTime(relay) }) : '';
-    const score = isContest(task) ? wins?.[task] : undefined;
-    return score ? t('together.score', { n: score[0], rival: score[1] }) : '';
+  const createCardsOf = (company: Company) => {
+    if (tab === 'adventures') return createAdventures(company);
+    const tasks: readonly JointTask[] = tab === 'contests' ? CONTESTS : COMMON_TASKS;
+    const possible = tasks.filter((task) => session.kind === Kind.bee || HORNET_JOINT_TASKS.includes(task));
+    return createCards(possible, company);
   };
-
-  /** `isLocked`: nothing can begin at the moment. */
-  const createCard = (task: JointTask, state: State, mate: Mate | undefined, isLocked: boolean) => {
-    const { title, text } = taskText(task, NO_LESSON);
-    const about = createElement('span', 'tg-text');
-    about.innerHTML = rich(text);
-    const [symbol, missing] = state && state !== UNKNOWN ? OBSTACLES[state] : [];
-    const best = missing ? '' : bestOf(task, mate);
-    const attributes = {
-      type: 'button',
-      'data-key': task,
-      disabled: isLocked || state !== '',
-      onclick: () => mate && begin(mate, task),
-    };
-    return createElement(
-      'button',
-      `tg-card${missing ? ' waits' : ''}`,
-      attributes,
-      createHexagon(DUTY_ICON[task] ?? 'friend'),
-      createElement('b', '', {}, title),
-      about,
-      missing && symbol ? createElement('em', '', {}, icon(symbol), t(missing)) : null,
-      best ? createElement('em', 'best', {}, icon('flag'), best) : null,
-    );
+  const noteOf = ({ mate, answer }: Company) => {
+    if (tab === 'adventures') return t('adventures.note');
+    if (tab === 'contests') return t('together.contestsNote');
+    return mate ? beginNote(mate, answer?.s === 1) : t('together.aloneNote');
   };
-
-  const createActivities = (mate: Mate | undefined) => {
-    const answer = answerFor(mate);
-    const states = new Map<JointTask, State>(answer?.l);
-    const stateOf = (task: JointTask) => states.get(task) ?? UNKNOWN;
-    const isWaiting = (task: JointTask) => Number(stateOf(task) !== '' && stateOf(task) !== UNKNOWN);
-    const createSection = (title: MessageKey, note: string, tasks: readonly JointTask[]) => {
-      const possible = tasks.filter((task) => session.kind === Kind.bee || HORNET_JOINT_TASKS.includes(task));
-      // what can begin right now comes first
-      const sorted = possible.sort((one, other) => isWaiting(one) - isWaiting(other));
-      const cards = sorted.map((task) => createCard(task, stateOf(task), mate, !!answer?.w));
-      return createElement(
-        'section',
-        '',
-        {},
-        createElement('h3', '', {}, t(title)),
-        createElement('p', '', {}, note),
-        createElement('div', 'tg-cards', {}, ...cards),
-      );
-    };
-    const note = mate ? beginNote(mate, answer?.s === 1) : t('together.aloneNote');
-    const sections = [
-      createSection('together.activities', note, COMMON_TASKS),
-      createSection('together.contests', t('together.contestsNote'), CONTESTS),
-    ];
-    const first = sections.flatMap((section) => [...section.querySelectorAll('button')]).find((card) => !card.disabled);
-    first?.setAttribute('data-pad', 'first');
-    return sections;
+  const createPage = (company: Company) => {
+    const cards = createCardsOf(company);
+    cards.querySelector('button:enabled')?.setAttribute('data-pad', 'first');
+    return createElement('section', '', {}, createElement('p', '', {}, noteOf(company)), cards);
   };
 
   const createSharing = () =>
@@ -272,14 +227,14 @@ export function togetherSheet(session: Session, game: GameClient, options: Toget
     const surprise = createElement(
       'button',
       'btn go',
-      { type: 'button', 'data-key': 'go', disabled: !canBegin, onclick: () => mate && begin(mate) },
+      { type: 'button', 'data-key': 'go', disabled: !canBegin, onclick: () => begin() },
       icon('dice'),
       t('together.surprise'),
     );
     renew(head, createHead(mate));
     renew(body, [
       ...(mate ? [createChips(mate), createHindrance(mate)] : [createWays(mate)]),
-      ...createActivities(mate),
+      createPage({ mate, answer, begin }),
       party.mates.length ? createSharing() : null,
       mate ? createWays(mate) : null,
     ]);
@@ -306,13 +261,25 @@ export function togetherSheet(session: Session, game: GameClient, options: Toget
     focusOnFirst();
   };
 
+  const createTabs = () => {
+    const tabs = createTabBar(possibleTabs, (next) => {
+      tabs.mark(next);
+      tab = next;
+      lastTab = next;
+      draw();
+      body.scrollTop = 0;
+    });
+    tabs.mark(tab);
+    return tabs.root;
+  };
+
   together.possible = null;
   ask();
   const opened = sheet(
     () => {
       shown = '';
       refresh();
-      return [head, body, foot];
+      return [head, createTabs(), body, foot];
     },
     onClose,
     { className: 'sets together-window' },

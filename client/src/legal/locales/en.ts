@@ -54,7 +54,7 @@ export const en = {
       },
       {
         name: 'You and the others',
-        what: 'Friends, players you have blocked, your party, your bonds with others, your family and its chronicle, and your place in the results of each week and year.',
+        what: 'Friends, players you have blocked, your party, your bonds with others and the stories you have played together, your family and its chronicle, and your place in the results of each week and year.',
         purpose: 'You find each other again.',
         time: 'Until you end it or delete the account.',
       },

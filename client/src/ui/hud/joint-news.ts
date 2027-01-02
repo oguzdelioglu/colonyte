@@ -1,5 +1,5 @@
 // What becomes of a question or of a task for two, and what happens in the middle of it: words, sounds and the countdown.
-import type { JointEvent, JointNews } from '../../../../shared/joint.ts';
+import { type JointEvent, type JointNews, TRAIL } from '../../../../shared/joint.ts';
 import { type MessageKey, t } from '../../i18n/index.ts';
 import type { IconName } from '../dom.ts';
 import type { HudContext } from './context.ts';
@@ -23,9 +23,9 @@ const NEWS: Partial<Record<JointNews, MessageKey>> = {
 const ENDS = new Set<JointNews>(['left', 'gone', 'over', 'impossible']);
 
 interface EventLook {
-  /** own: it is about the player, or about both. other: it is about the other one. */
+  /** own: it is about the player, or about both. other: it is about the other one. null: that is not said. */
   own?: MessageKey;
-  other?: MessageKey;
+  other?: MessageKey | null;
   icon?: IconName;
   tone?: ToastTone;
   cue: string;
@@ -40,6 +40,13 @@ const EVENTS: Partial<Record<JointEvent, EventLook>> = {
   fetched: { own: 'joint.fetched', icon: 'young', tone: 'good', cue: 'soft' },
   beat: { cue: 'note' },
   missed: { cue: 'offbeat' },
+  found: { own: 'joint.found', other: null, icon: 'follow', tone: 'good', cue: 'ring' },
+  woken: { own: 'joint.woken', icon: 'warm', tone: 'good', cue: 'soft' },
+};
+/** In the story of the lost sister it is about her, and not about one of many. */
+const SISTER_TEXTS: Partial<Record<JointEvent, MessageKey>> = {
+  strayed: 'joint.sisterStrayed',
+  fetched: 'joint.sisterFetched',
 };
 const NOTICE = 'jointevent';
 
@@ -67,13 +74,15 @@ export class JointHerald {
     if (event === 'halt') this.countdown.stop();
     const look = EVENTS[event];
     if (!look) return;
+    const { duty } = game.guide;
     const isAboutOther = id !== undefined && id !== game.net.self?.id;
-    const text = isAboutOther && look.other ? look.other : look.own;
+    const own = (duty?.tale?.[0] === 'sister' && SISTER_TEXTS[event]) || look.own;
+    const text = isAboutOther && look.other !== undefined ? look.other : own;
     if (text && look.icon) {
       // the newest one counts
       toasts.remove(NOTICE);
-      const name = game.guide.duty?.by ?? '';
-      toasts.show(t(text, { name }), look.icon, { tone: look.tone ?? '', seconds: 3.5, key: NOTICE });
+      const values = { name: duty?.by ?? '', n, total: TRAIL.traces };
+      toasts.show(t(text, values), look.icon, { tone: look.tone ?? '', seconds: 3.5, key: NOTICE });
     }
     cue(look.cue, n);
   }

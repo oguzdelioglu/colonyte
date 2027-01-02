@@ -47,6 +47,7 @@ export const bond: Messages['bond'] = {
   tasks: 'Birlikte bitirilen',
   relay: 'En iyi bayrak yarışı',
   contests: 'Yarışlarda skor',
+  adventures: 'Bitirilen maceralar',
   since: 'Başlangıç',
   ask: 'Birlikte ne yapalım?',
   calls: '{name} seni çağırıyor. Işığı izle',

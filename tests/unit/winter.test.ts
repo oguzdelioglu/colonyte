@@ -11,6 +11,7 @@ import { Zone } from '../../server/zones.ts';
 import { Act, Hint } from '../../shared/actions.ts';
 import { Cell, neighbors } from '../../shared/comb.ts';
 import { Button, Kind } from '../../shared/constants.ts';
+import { HIVE } from '../../shared/world.ts';
 import { advance, cellInFront, createGame, type GameSetup, MIDDLE_CELL, Player, placeInAir } from './helpers.ts';
 
 /** The first night of the winter, and the noon of the second day. */
@@ -99,6 +100,32 @@ test('bees that stray from the cluster get numb, and a bee next to them warms th
   assert.equal(player.lastMessage('done').k, 'thaw');
   // at rest again, and nobody gets numb in summer
   assert.ok(!possible(createGame(), bee, 'thaw'));
+});
+
+test('a numb bee lies on the side of a comb, where others can stand beside her, and nearly always outside the cluster', () => {
+  const { game, player } = start(NIGHT);
+  const { hiveY } = game.world;
+  const distances: number[] = [];
+  for (let round = 0; round < 5; round++) {
+    game.winter.letSomeStray(6);
+    const strays = game.winter.numb();
+    assert.ok(strays.length >= 5);
+    advance(game, 40, [player], () => strays.every(({ act }) => act === Act.sleep));
+    for (const { body, bot } of strays) {
+      assert.ok(
+        Math.abs(body.nx) > 0.9,
+        `on the edge: ${(body.y - hiveY).toFixed(1)}, ${(body.z - HIVE.z).toFixed(1)}`,
+      );
+      distances.push(Math.hypot(body.y - hiveY - 8, body.z - HIVE.z));
+      bot!.comeRound();
+    }
+    advance(game, 8, [player]);
+  }
+  // now and then another one is in the way
+  assert.ok(
+    distances.filter((distance) => distance > 10.7).length > distances.length * 0.8,
+    `${distances.map(Math.round)}`,
+  );
 });
 
 test('the way to a numb bee follows her, however slowly she leaves the cluster', () => {

@@ -2,13 +2,13 @@
 // to belong to my family? It is answered with two keys, or by a touch.
 
 import type { Question } from '../../game/friends.ts';
-import { NO_LESSON, t, taskText } from '../../i18n/index.ts';
+import { chapterHeading, chapterText, NO_LESSON, t, taskText } from '../../i18n/index.ts';
 import type { MessageKey } from '../../i18n/types.ts';
 import { createElement, icon, keycap, rich } from '../dom.ts';
 import { sealColor } from '../family/looks.ts';
 import { createSeal } from '../family/seal.ts';
 import { companyOf } from './contest.ts';
-import { DUTY_ICON } from './symbols.ts';
+import { DUTY_ICON, storyIcon } from './symbols.ts';
 
 const ANSWERS: Record<Question['about'], { yes: MessageKey; no: MessageKey }> = {
   party: { yes: 'party.accept', no: 'party.decline' },
@@ -18,8 +18,8 @@ const ANSWERS: Record<Question['about'], { yes: MessageKey; no: MessageKey }> = 
 };
 
 /** What the card depends on. It is only built again when this changes. */
-export const describeQuestion = ({ about, by, task, family, isAnswered, isOtherReady }: Question) =>
-  `?${[about, by, task, family?.name, isAnswered, isOtherReady].join('|')}`;
+export const describeQuestion = ({ about, by, task, tale, family, isAnswered, isOtherReady }: Question) =>
+  `?${[about, by, task, tale?.join(), family?.name, isAnswered, isOtherReady].join('|')}`;
 
 /** Questions to two players at once, and those with a symbol of their own, have room for more than a sentence. */
 export const isLargeQuestion = ({ about }: Question) => about === 'task' || about === 'family';
@@ -63,8 +63,13 @@ function createFamilyQuestion(question: Question): HTMLElement {
 }
 
 function createContent(question: Question): HTMLElement {
-  const { about, by, task } = question;
+  const { about, by, task, tale } = question;
   if (about === 'family') return createFamilyQuestion(question);
+  if (tale) {
+    const { title, text } = chapterText(tale);
+    const markup = `<strong>${title}.</strong> ${text}`;
+    return createLarge(icon(storyIcon(tale[0])), t('bond.with', { name: by }), chapterHeading(tale), markup, question);
+  }
   if (task) {
     const { title, text } = taskText(task, NO_LESSON);
     return createLarge(icon(DUTY_ICON[task] ?? 'friend'), companyOf(task, by), title, rich(text), question);

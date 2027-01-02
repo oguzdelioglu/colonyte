@@ -237,8 +237,8 @@
 .phone .ft small {
   display: none;
 }
-/* The title alone does not say whose bond it is, or what is over. */
-.phone .fest:is(.f-bond, .f-won, .f-over) .ft small {
+/* The title alone does not say whose bond it is, what is over, or which chapter of a story it is. */
+.phone .fest:is(.f-bond, .f-won, .f-over, .f-tale, :has(.ft p > strong)) .ft small {
   display: block;
   font-size: max(var(--least), 12px);
 }

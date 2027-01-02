@@ -51,7 +51,7 @@ export const tr: LegalMessages = {
       },
       {
         name: 'Sen ve ötekiler',
-        what: 'Arkadaşların, engellediğin oyuncular, partin, başkalarıyla bağların, ailen ve onun günlüğü, haftaların ve yılların sonuçlarındaki yerin.',
+        what: 'Arkadaşların, engellediğin oyuncular, partin, başkalarıyla bağların ve birlikte oynadığınız hikâyeler, ailen ve onun günlüğü, haftaların ve yılların sonuçlarındaki yerin.',
         purpose: 'Birbirinizi yeniden bulursunuz.',
         time: 'Sen bitirene ya da hesabını silene kadar.',
       },

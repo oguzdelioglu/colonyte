@@ -309,6 +309,19 @@ export const tasks = {
       title: 'Tag',
       text: '60 seconds. Whoever is touched is it. Every second in which you are not it counts for you.',
     },
+    // only as chapters of an adventure
+    trail: {
+      title: 'Her last dance',
+      text: 'One of you dances the way, then both of you follow the traces of a lost sister.',
+    },
+    care: {
+      title: 'A sip of nectar',
+      text: 'One of you feeds an exhausted bee, the other one warms her.',
+    },
+    wake: {
+      title: 'Three cold sisters',
+      text: 'Three bees are numb with cold. Only the warmth of both of you wakes them.',
+    },
   },
   events: {
     flow: {
@@ -448,6 +461,7 @@ export const steps = {
   harvestDefend: 'Drive the robber away: look at it and hold {attack}',
   waitHere: 'Wait here until {name} is with you',
   carryTake: 'Go to your end of the twig on the landing board',
+  carryTakeAtTree: 'Fly to your end of the twig in front of the hollow tree',
   carryHold: 'Do not let go. Wait until {name} holds the other end',
   carryCatch: 'The loose end hangs below {name}: fly there and take it',
   carryBring: 'Carry it through the golden ring, side by side with {name}',
@@ -461,6 +475,11 @@ export const steps = {
   convoyPause: 'Wait here. Not all of them are with you yet',
   convoyFollow: 'Fly at the end, behind {name}, and keep an eye on the young ones',
   convoyFetch: 'One of them has strayed. Fly to it and touch it, then it comes back',
+  sisterMeet: 'Fly to her at the fallen log and meet {name} there',
+  sisterLead: 'Fly ahead through the golden ring, and not too fast: she follows you',
+  sisterPause: 'Wait here. She is not with you yet',
+  sisterFollow: 'Fly behind her and keep an eye on her. {name} shows the way',
+  sisterFetch: 'She has fallen back. Fly to her and touch her, then she comes along',
   duetMeet: 'Land on the board in front of the entrance',
   duetBeat: 'Your beat: hold {use} and let go in the bright zone',
   duetListen: 'This beat belongs to {name}. Yours comes next',
@@ -471,6 +490,12 @@ export const steps = {
   tagChase: 'You are it! Touch {name}',
   tagFlee: '{name} is it. Keep away and slip aside with {dash}',
   tagOutside: 'Too far away: no second counts here. Back to the beam of light',
+  trailSniff: 'Her scent glows here. Stay in it for a moment',
+  trailRest: 'Your trail ends here. Wait for {name}',
+  careFeed: 'Land beside her on the fallen log and feed her: hold {use}',
+  careWarm: 'Land beside her on the fallen log and hold {warm}',
+  careWatch: 'She is warm now. Stay with her while {name} feeds her',
+  wakeWatch: 'Now {name} has to warm the same bee, before it gets cold again',
 };
 
 /** What the work key does right now. Keys follow `Hint` in shared/actions.ts. */

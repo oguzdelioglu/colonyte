@@ -1,5 +1,6 @@
 // The bond between two players who play together again and again. It grows while they are beside each other, belongs to
 // the two of them and never gets weaker. The server plays by these numbers, the page and the guide show them.
+import type { Tales } from './adventures.ts';
 import type { Contest } from './joint.ts';
 import { LOOKS, packStyle, styleOf } from './lineage.ts';
 
@@ -54,6 +55,8 @@ export interface BondInfo {
   since: number;
   /** contests won by the player and by the other one */
   wins?: Partial<Record<Contest, readonly [own: number, other: number]>>;
+  /** how far the two are in the adventures */
+  tales?: Tales;
 }
 
 /** The look of two players with the strongest bond. It follows after the ones that a player can choose. */

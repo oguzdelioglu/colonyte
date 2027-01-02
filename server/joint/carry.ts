@@ -1,6 +1,6 @@
-// Heavy load: a twig blocks the landing board, and it takes two to carry it away. Each of them holds one end. Whoever pulls
-// away from the other one gets slow, and loses the end when the two are too far apart. The other one cannot get ahead
-// alone, and waits until the end has been caught.
+// Heavy load: a twig blocks the landing board, or the hole of a hollow tree, and it takes two to carry it away. Each of them
+// holds one end. Whoever pulls away from the other one gets slow, and loses the end when the two are too far apart. The
+// other one cannot get ahead alone, and waits until the end has been caught.
 import { Act } from '../../shared/actions.ts';
 import type { Job } from '../../shared/constants.ts';
 import { CARRY } from '../../shared/joint.ts';
@@ -40,12 +40,16 @@ export class Carry extends Joint {
     this.setPace();
   }
 
-  /** It lies on the landing board. Whoever walks away before the other one is there lets go of it. */
+  /** It lies there. Whoever moves away before the other one has come lets go of it. */
   private takeUp() {
-    for (const seat of SEATS) this.hands[seat] = this.isNear(seat, loadHandle(this.game.world, seat), CARRY.reach);
+    for (const seat of SEATS) this.hands[seat] = this.isNear(seat, this.handleOf(seat), CARRY.reach);
     if (!this.hands.every(Boolean)) return;
     this.n = LIFTED;
     this.tell('lifted');
+  }
+
+  private handleOf(seat: Seat) {
+    return loadHandle(this.game.world, seat, this.course);
   }
 
   private carry() {
@@ -92,7 +96,7 @@ export class Carry extends Joint {
   /** Where the two have to bring it next. */
   private get next(): At {
     const { world } = this.game;
-    return this.n < LAST_RING ? ringAt(world, this.k, this.n - LIFTED) : loadGoal(world);
+    return this.n < LAST_RING ? ringAt(world, this.k, this.n - LIFTED, this.course) : loadGoal(world, this.course);
   }
 
   private watchDistance() {
@@ -142,7 +146,7 @@ export class Carry extends Joint {
 
   partOf(seat: Seat): Assignment {
     if (!this.isCarried) {
-      const at: At = [...loadHandle(this.game.world, seat), CARRY.reach];
+      const at: At = [...this.handleOf(seat), CARRY.reach];
       return { part: this.hands[seat] ? 'hold' : 'take', at };
     }
     // the page knows where the other one is, and that the end hangs there

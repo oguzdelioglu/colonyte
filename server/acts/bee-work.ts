@@ -28,6 +28,10 @@ function findPartner({ game, entity, target }: WorkStep): Entity | null {
   return partner?.isOnFeet && isInReach(entity, partner) ? partner : null;
 }
 
+/** Whether the task of a player is about this bee. To wake the numb ones together is about all of them. */
+const isOfTask = ({ duty }: Entity, { id, bot }: Entity) =>
+  duty?.foe?.[0] === id || (duty?.k === 'wake' && !!bot?.isNumb);
+
 export function groomBee(step: WorkStep) {
   const { game, entity } = step;
   const partner = findPartner(step);
@@ -57,7 +61,8 @@ export function thawBee(step: WorkStep) {
   }
   const factor = step.advanceUnit(WORK.thaw, 'nurse');
   if (!factor) return;
-  partner.bot.comeRound();
+  // in a task for two it takes the warmth of both, see joint/wake.ts
+  if (!isOfTask(entity, partner)) partner.bot.comeRound();
   game.gain(entity, 'nurse', 2.2 * factor);
   game.count(entity, 'thaw', 1);
   game.events.contribute(entity, 'warm', 0, WARM_BEE);
@@ -126,7 +131,7 @@ export function giveFood(step: WorkStep) {
   partner.fedBy(entity, seconds);
   if (entity.bot) entity.workProgress = partner.energy / 100;
   // the duty can go on with a bot that has had enough
-  const isPartOfDuty = isForStorage || (!!partner.bot && entity.duty?.k === 'give');
+  const isPartOfDuty = isForStorage || isOfTask(entity, partner) || (!!partner.bot && entity.duty?.k === 'give');
   if ((partner.energy > 97 && !isPartOfDuty) || entity.nectar <= 0.02) step.reselect();
 }
 

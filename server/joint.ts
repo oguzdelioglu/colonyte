@@ -1,7 +1,8 @@
 // Tasks for two players of a party. They choose one from a list, and whoever plays side by side for a while is asked: when
 // both agree, each of them gets a part of the same task. What they were doing before waits until it is over. The tasks are
-// in joint/, their rules in shared/joint.ts.
+// in joint/, their rules in shared/joint.ts. A task can also be the chapter of an adventure, see shared/adventures.ts.
 
+import { ADVENTURE_NAMES, type Adventure, chapterOf, type Tale } from '../shared/adventures.ts';
 import type { Job } from '../shared/constants.ts';
 import { JOINT, type JointNews, type JointTask } from '../shared/joint.ts';
 import { pairOf } from './bonds.ts';
@@ -13,14 +14,24 @@ import { hasFinishedLessons, PLAIN } from './duty/lessons.ts';
 import type { Duty } from './duty/types.ts';
 import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
-import { canBegin, createJoint, describePossibilities, hindranceOf, possibleTasks } from './joint/kinds.ts';
+import {
+  type Choice,
+  canBegin,
+  choiceOf,
+  createJoint,
+  describePossibilities,
+  hindranceOf,
+  nextChapter,
+  possibleTasks,
+} from './joint/kinds.ts';
 import { type Joint, otherSeat, type Pair, SEATS, type Seat } from './joint/types.ts';
+import { applyLineage, finishAdventure } from './lineage.ts';
 
 /** The accounts of two players. They stay when a body is gone. */
 type Accounts = readonly [string, string];
 
 interface Question {
-  k: JointTask;
+  choice: Choice;
   members: Pair;
   accounts: Accounts;
   agreed: Set<Entity>;
@@ -32,6 +43,7 @@ interface Question {
 /** A task that is going on. */
 interface Running {
   joint: Joint;
+  tale: Tale | undefined;
   /** in the order of the seats */
   accounts: Accounts;
   endsAt: number;
@@ -47,10 +59,21 @@ interface Rhythm {
   refusals: number;
   /** the last tasks of the two, newest first */
   recent: JointTask[];
+  /** The two do not want to hear of the adventures for now. */
+  hasDeclinedTale: boolean;
+}
+
+/** The next chapter of an adventure, and when the two are asked about it. */
+interface Sequel {
+  members: Pair;
+  tale: Tale;
+  at: number;
 }
 
 /** Pauses after a task, after a refusal, and after several in a row, in seconds. */
 const PAUSE = { task: 240, refusal: 360, refusals: 720 } as const;
+/** So long after a chapter comes the question whether the two go on, in seconds. Until then they see what they have done. */
+const SEQUEL_DELAY = 6;
 /** Time between two questions that a player asks with the button, in seconds. */
 const ASK_INTERVAL = 20;
 /** A lost connection ends the task after this time, in seconds. */
@@ -71,6 +94,7 @@ export class Joints {
   private readonly game: Game;
   private running: Running[] = [];
   private questions: Question[] = [];
+  private sequels: Sequel[] = [];
   private readonly rhythms = new Map<string, Rhythm>();
   private readonly askedAt = new Map<string, number>();
 
@@ -87,8 +111,14 @@ export class Joints {
     else {
       const mate = this.findMate(entity, Number(message.id) || 0);
       if (message.do === 'list') entity.client!.raw({ t: 'joints', ...describePossibilities(this.game, entity, mate) });
-      else if (mate) this.want(entity, mate, message.k as JointTask | undefined);
+      else if (mate) this.want(entity, mate, this.readChoice(entity, mate, message));
     }
+  }
+
+  /** A task, or an adventure, which goes on where the two are in it. Undefined: the game chooses. */
+  private readChoice(entity: Entity, mate: Entity, { k, tale }: Record<string, unknown>): Choice | undefined {
+    if (tale) return choiceOf(nextChapter(this.game.bonds.talesOf(entity, mate), tale as Adventure));
+    return k ? { k: k as JointTask } : undefined;
   }
 
   /** The member of the party with this body. Without one it is whoever sits at the same screen, or is the nearest. */
@@ -101,13 +131,13 @@ export class Joints {
     return mates.sort((one, other) => distance(one) - distance(other))[0];
   }
 
-  /** A player has chosen a task for the two. Without `chosen` the game chooses. */
-  private want(entity: Entity, mate: Entity, chosen: JointTask | undefined) {
+  /** A player has chosen something for the two. Without `chosen` the game chooses. */
+  private want(entity: Entity, mate: Entity, chosen: Choice | undefined) {
     const { game } = this;
     const members: Pair = [entity, mate];
     const open = this.questionOf(entity);
     if (open && open.asker !== entity && open.members.includes(mate)) {
-      if (!chosen || open.k === chosen) {
+      if (!chosen || isSame(open.choice, chosen)) {
         this.agree(entity);
         return;
       }
@@ -136,7 +166,9 @@ export class Joints {
     if (!question) return;
     question.agreed.add(entity);
     const mate = question.members[0] === entity ? question.members[1] : question.members[0];
-    if (question.agreed.has(mate)) this.begin(question.k, question.members);
+    // whoever sits at the same screen can be asked without the game
+    const isEnough = question.agreed.has(mate) || this.game.parties.areAtOneScreen(entity, mate);
+    if (isEnough) this.begin(question.choice, question.members);
     else tell(mate, 'ready', entity);
   }
 
@@ -169,15 +201,15 @@ export class Joints {
     const key = pairOf(...accounts).join(' ');
     let rhythm = this.rhythms.get(key);
     if (!rhythm) {
-      rhythm = { beside: 0, nextAt: 0, refusals: 0, recent: [] };
+      rhythm = { beside: 0, nextAt: 0, refusals: 0, recent: [], hasDeclinedTale: false };
       this.rhythms.set(key, rhythm);
     }
     return rhythm;
   }
 
-  private ask(k: JointTask, members: Pair, asker: Entity | null = null) {
+  private ask(choice: Choice, members: Pair, asker: Entity | null = null) {
     this.questions.push({
-      k,
+      choice,
       members,
       asker,
       accounts: accountsOf(members),
@@ -188,7 +220,7 @@ export class Joints {
       const member = members[seat];
       const mate = members[otherSeat(seat)];
       if (member === asker) tell(member, 'asked', mate);
-      else member.client?.event({ t: 'joint', k, id: mate.id, by: mate.name, s: JOINT.answer });
+      else member.client?.event({ t: 'joint', ...choice, id: mate.id, by: mate.name, s: JOINT.answer });
     }
   }
 
@@ -196,9 +228,10 @@ export class Joints {
     this.questions = this.questions.filter((other) => other !== question);
   }
 
-  private noteRefusal({ accounts }: Question) {
+  private noteRefusal({ accounts, choice, asker }: Question) {
     const rhythm = this.rhythmOf(accounts);
     rhythm.refusals++;
+    if (choice.tale && !asker) rhythm.hasDeclinedTale = true;
     rhythm.beside = 0;
     rhythm.nextAt = this.game.time + (rhythm.refusals > 1 ? PAUSE.refusals : PAUSE.refusal);
   }
@@ -218,12 +251,17 @@ export class Joints {
     }
   }
 
+  /** Whether somebody could begin something for two, and has enough strength for it. */
+  private isReady(entity: Entity): boolean {
+    if (!entity.client || entity.hp < MIN_HEALTH || entity.energy < MIN_ENERGY) return false;
+    return !hindranceOf(entity) && !this.questionOf(entity);
+  }
+
   /** Whether the game may ask somebody of its own accord. */
   private canBeAsked(entity: Entity): boolean {
     const isActive = this.game.time - entity.client!.activeAt < ACTIVE_SECONDS;
     const hasChoice = entity.offers.length > 0 && this.game.time < entity.offerEndsAt;
-    if (!isActive || hasChoice || entity.hp < MIN_HEALTH || entity.energy < MIN_ENERGY) return false;
-    return hasFinishedLessons(entity) && !hindranceOf(entity) && !this.questionOf(entity);
+    return isActive && !hasChoice && hasFinishedLessons(entity) && this.isReady(entity);
   }
 
   /** Once per second: who has been together for long enough to be asked? */
@@ -243,47 +281,78 @@ export class Joints {
     }
   }
 
+  /** A chapter is over: do the two want to go on with the story? */
+  private goOn() {
+    const { game } = this;
+    const due = this.sequels.filter(({ at }) => game.time >= at);
+    this.sequels = this.sequels.filter((sequel) => !due.includes(sequel));
+    for (const { members, tale } of due) {
+      const choice = choiceOf(tale);
+      const areReady = members.every((member) => this.isReady(member)) && game.parties.areMates(...members);
+      if (areReady && canBegin(game, choice, members)) this.ask(choice, members);
+    }
+  }
+
   /**
-   * What the two could do right now, and have not just done. The first time it is the relay race. There is always
-   * something: the cluster is for the time when nobody can fly.
+   * What the two could do right now, and have not just done. The first time it is the relay race, and then the adventures
+   * come first. There is always something: the cluster is for the time when nobody can fly.
    */
-  private choose(members: Pair): JointTask {
+  private choose(members: Pair): Choice {
     const { recent } = this.rhythmOf(accountsOf(members));
     const possible = possibleTasks(this.game, members);
-    if (!recent.length && possible.includes('relay')) return 'relay';
+    if (!recent.length && possible.includes('relay')) return { k: 'relay' };
+    const tale = this.chooseTale(members);
+    if (tale) return choiceOf(tale);
     const others = possible.filter((k) => !recent.slice(0, DIFFERENT_TASKS).includes(k));
-    return this.game.rng.pick(others.length ? others : possible);
+    return { k: this.game.rng.pick(others.length ? others : possible) };
+  }
+
+  /**
+   * The next chapter of an adventure that the two have begun, otherwise the first one of an adventure that is new to them.
+   * Not the one that they have just given up.
+   */
+  private chooseTale(members: Pair): Tale | undefined {
+    const { recent, hasDeclinedTale } = this.rhythmOf(accountsOf(members));
+    if (!members[0].isBee || hasDeclinedTale) return undefined;
+    const tales = this.game.bonds.talesOf(...members);
+    const isOpen = ([adventure, chapter]: Tale) => chapter > 0 || !tales[adventure]?.[1];
+    const isNews = (tale: Tale) => chapterOf(tale).k !== recent[0];
+    return ADVENTURE_NAMES.map((adventure) => nextChapter(tales, adventure))
+      .filter((tale) => isOpen(tale) && isNews(tale))
+      .sort(([, one], [, two]) => two - one)
+      .find((tale) => canBegin(this.game, choiceOf(tale), members));
   }
 
   // ---- beginning and end ----
 
-  private begin(k: JointTask, members: Pair) {
+  private begin(choice: Choice, members: Pair) {
     for (const question of [...this.questions]) {
       if (question.members.some((member) => members.includes(member))) this.close(question);
     }
     const [one, two] = members;
-    if (members.some((member) => hindranceOf(member)) || !canBegin(this.game, k, members)) {
+    if (members.some((member) => hindranceOf(member)) || !canBegin(this.game, choice, members)) {
       for (const member of members) tell(member, 'impossible', member === one ? two : one);
       return;
     }
-    this.start(k, members);
+    this.start(choice, members);
   }
 
   /** Gives both the task, without asking. */
-  start(k: JointTask, members: Pair) {
+  start(choice: Choice, members: Pair) {
     const { game } = this;
-    const joint = createJoint(game, k, members);
+    const { k, tale } = choice;
+    const joint = createJoint(game, choice, members);
     const accounts = accountsOf(joint.members);
     const rhythm = this.rhythmOf(accounts);
     rhythm.refusals = 0;
     rhythm.recent = [k, ...rhythm.recent.filter((past) => past !== k)];
-    const running: Running = { joint, accounts, endsAt: game.time + JOINT.limit, absent: [0, 0] };
+    const running: Running = { joint, tale, accounts, endsAt: game.time + JOINT.limit, absent: [0, 0] };
     this.running.push(running);
     for (const seat of SEATS) this.assign(running, seat);
   }
 
   /** The duty of one of the two. The one from before is kept, so that it goes on afterwards. */
-  private assign({ joint }: Running, seat: Seat) {
+  private assign({ joint, tale }: Running, seat: Seat) {
     const entity = joint.members[seat];
     const { foe, ...assignment } = joint.partOf(seat);
     entity.offers = [];
@@ -300,6 +369,7 @@ export class Joints {
       course: joint.course,
       ttl: joint.ttl,
       risk: riskOf(joint.k),
+      tale,
       back: entity.duty,
     };
     send(this.game, entity);
@@ -318,7 +388,22 @@ export class Joints {
     this.end(running);
     const { members } = running.joint;
     this.game.bonds.countTask(...members);
+    if (running.tale) this.closeChapter(members, running.tale);
     for (const member of members) finish(this.game, member, member.duty!);
+  }
+
+  /** The story goes on, or both get the flower of the adventure. */
+  private closeChapter(members: Pair, tale: Tale) {
+    const { bonds, time } = this.game;
+    const [adventure, chapter] = tale;
+    if (!bonds.countChapter(...members, tale)) {
+      this.sequels.push({ members, tale: [adventure, chapter + 1], at: time + SEQUEL_DELAY });
+      return;
+    }
+    for (const member of members) {
+      finishAdventure(member.owner!.profile, adventure);
+      applyLineage(member);
+    }
   }
 
   /** `by`: whoever has ended it, who knows why. */
@@ -348,6 +433,7 @@ export class Joints {
   step() {
     for (const running of [...this.running]) this.review(running);
     this.reviewQuestions();
+    this.goOn();
     this.suggest();
   }
 
@@ -428,6 +514,8 @@ export class Joints {
 }
 
 const accountsOf = ([one, two]: Pair): Accounts => [one.owner!.id, two.owner!.id];
+
+const isSame = (one: Choice, other: Choice) => one.k === other.k && one.tale?.[0] === other.tale?.[0];
 
 /** Hornets learn to fight with everything they do. */
 const jobOf = (joint: Joint, seat: Seat): Job => (joint.members[seat].isHornet ? 'guard' : joint.jobOf(seat));

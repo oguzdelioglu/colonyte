@@ -1,9 +1,11 @@
 // The mind of a bot: decides what matters most right now (danger, an injured player, hunger) and otherwise hands over
-// to the behaviour of its role. Roles: forager, nurse, cleaner, builder, guard, queen, hornet, robber and fledgling.
+// to the behaviour of its role. Roles: forager, nurse, cleaner, builder, guard, queen, hornet, robber, fledgling and lost.
 import { Act, Mode } from '../../shared/actions.ts';
 import { Button } from '../../shared/constants.ts';
-import { FLOWERS, HIVE, Surface } from '../../shared/world.ts';
+import { clamp } from '../../shared/rng.ts';
+import { COMB, HIVE, Surface } from '../../shared/world.ts';
 import type { Entity, Site } from '../entity.ts';
+import { goodSite } from '../game/dance.ts';
 import type { Game } from '../game.ts';
 import { giveFirstAid, visitNewborn } from './care.ts';
 import { defend, fightIntruder, flee, noticeDanger } from './danger.ts';
@@ -13,6 +15,7 @@ import { guardEntrance } from './guard.ts';
 import { huntAsHornet, startChase, turnAgainst } from './hornet.ts';
 import { eatFromComb, workIndoors } from './house.ts';
 import type { Journey } from './journey.ts';
+import { waitForHelp } from './lost.ts';
 import { laneX, Pilot } from './pilot.ts';
 import { ruleAsQueen } from './queen.ts';
 import { attack, rob, startRaid } from './robber.ts';
@@ -30,6 +33,8 @@ export type Role =
   | 'robber'
   /** a young bee that somebody leads around on its first flight */
   | 'fledgling'
+  /** a bee that has not come home: the two players of an adventure look for her */
+  | 'lost'
   /** on the way home: the player of this body has disconnected */
   | 'homing'
   /** for tests: stands still */
@@ -39,6 +44,11 @@ export type Role =
 const STUCK_SECONDS = 9;
 /** One that cannot get further on its way out of the cluster gets numb where it is (s). */
 const STRAYING_STOPS = 1.5;
+/**
+ * Where a bee strays to: to the side of the cluster or above it, because the comb ends below. So far from its middle, which
+ * is `height` above that of the hollow, and not near the edge of the comb, where nobody could stand beside her (cm).
+ */
+const STRAYING = { height: 8, from: 15, to: 23, down: 0.3, edge: 2.5 } as const;
 /** How long a bot tries to reach an injured player (s). */
 const RESCUE_SECONDS = 52;
 const DANCE_SECONDS = 24;
@@ -74,7 +84,7 @@ export class Brain extends Pilot {
   /** Queen: her way with the swarm, and whether she is on the way back from it. */
   journey: Journey | null = null;
   isReturning = false;
-  /** Fledgling: whom it follows, until the flight is over. */
+  /** Fledgling: whom it follows, and where it lives. */
   outing: Outing | null = null;
   /** Newborn player: the bot goes there and feeds them. */
   newborn: Entity | null = null;
@@ -110,8 +120,9 @@ export class Brain extends Pilot {
   }
 
   // ---- requests from the game ----
-  /** Turns to the bee it is dealing with and waits (while giving food). */
+  /** Turns to the bee it is dealing with and waits (while giving food). One that is too weak does not move at all. */
   pause(seconds: number, partner: Entity) {
+    if (this.role === 'lost') return;
     this.pauseLeft = seconds;
     this.pausePartner = partner;
   }
@@ -119,15 +130,8 @@ export class Brain extends Pilot {
   /** For a player whose duty is to follow a dance: tells about a good flower place it knows or picks. */
   perform() {
     const { game, entity: bee } = this;
-    if (!bee.site) {
-      const { world, flora, rng } = game;
-      const goodFlowers = world.flowers.filter(
-        (flower) => world.open[flower.species] && FLOWERS[flower.species]!.nectar > 0 && flora.nectar[flower.id]! > 0.5,
-      );
-      if (!goodFlowers.length) return;
-      const flower = rng.pick(goodFlowers);
-      bee.site = { x: flower.x, z: flower.z, sp: flower.species, q: 5 };
-    }
+    bee.site ??= goodSite(game);
+    if (!bee.site) return;
     this.state = 'dance';
     this.timer = DANCE_SECONDS;
     this.focus = null;
@@ -154,11 +158,12 @@ export class Brain extends Pilot {
   /** Leaves the warm middle of the comb and gets numb there. */
   stray(seconds: number) {
     const { rng, world } = this.game;
-    const angle = rng.range(0, 6.28);
-    const distance = rng.range(15, 23);
+    const angle = rng.range(-STRAYING.down, Math.PI + STRAYING.down);
+    const distance = rng.range(STRAYING.from, STRAYING.to);
+    const reach = COMB.halfZ - STRAYING.edge;
     this.numbSeconds = seconds;
-    this.strayY = world.hiveY + 8 + Math.sin(angle) * distance * 0.8;
-    this.strayZ = HIVE.z + Math.cos(angle) * distance;
+    this.strayY = world.hiveY + STRAYING.height + Math.sin(angle) * distance * 0.8;
+    this.strayZ = HIVE.z + clamp(Math.cos(angle) * distance, -reach, reach);
   }
 
   /** Somebody has warmed it, or something else has happened to it. */
@@ -346,6 +351,10 @@ export class Brain extends Pilot {
     }
     if (this.role === 'fledgling') {
       flyAlong(this);
+      return true;
+    }
+    if (this.role === 'lost') {
+      waitForHelp(this);
       return true;
     }
     if (this.role === 'queen') {

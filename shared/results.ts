@@ -1,7 +1,7 @@
 // What is left of a week in the honey league and of a year of the colony: the best players, who are remembered, and what
 // they get for it. The server plays by these numbers, the page and the guide show them.
 import type { Seal } from './family.ts';
-import { LOOKS, packStyle, styleOf } from './lineage.ts';
+import { LOOKS, withFlower } from './lineage.ts';
 
 /** What players take part in just by playing. */
 export const CONTESTS = ['week', 'year'] as const;
@@ -30,13 +30,7 @@ export const MIN_YEAR_POINTS = 200;
 
 /** The best player of last week wears it for a week, in place of a flower. It follows after those that can be chosen. */
 export const CROWN_LOOK = LOOKS.flower.length + 1;
-export const crownStyle = (style: number) =>
-  packStyle({
-    crest: styleOf(style, 'crest'),
-    shimmer: styleOf(style, 'shimmer'),
-    trail: styleOf(style, 'trail'),
-    flower: CROWN_LOOK,
-  });
+export const crownStyle = (style: number) => withFlower(style, CROWN_LOOK);
 
 // ---- what the page is told ----
 

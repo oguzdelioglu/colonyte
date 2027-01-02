@@ -1,5 +1,6 @@
 // The window of the bond with a member of the party: how strong it is, what it gives, what comes next, and what the two
 // have done together so far.
+import { ADVENTURE_NAMES } from '../../../../shared/adventures.ts';
 import { BOND_POINTS, BOND_STEPS, type BondInfo, bondExtra, bondStep, wayToBondStep } from '../../../../shared/bond.ts';
 import { FAMILY_SIZE } from '../../../../shared/family.ts';
 import type { GameClient } from '../../game/game.ts';
@@ -80,13 +81,21 @@ function scoreText(wins: BondInfo['wins'] = {}): string {
   return own || other ? `${amount(own)} : ${amount(other)}` : '';
 }
 
-function createFacts({ points, minutes, tasks, relay, since, wins }: BondInfo): HTMLElement {
+/** How many of the adventures the two have finished. */
+function storiesText(tales: BondInfo['tales'] = {}): string {
+  const finished = Object.values(tales).filter(([, day]) => day > 0).length;
+  return finished ? `${finished}/${ADVENTURE_NAMES.length}` : '';
+}
+
+function createFacts({ points, minutes, tasks, relay, since, wins, tales }: BondInfo): HTMLElement {
   const facts: [MessageKey, string][] = [
     ['bond.extra', percent(bondExtra(bondStep(points)))],
     ['bond.time', timeText(minutes)],
     ['bond.tasks', amount(tasks)],
   ];
   if (relay) facts.push(['bond.relay', raceTime(relay)]);
+  const stories = storiesText(tales);
+  if (stories) facts.push(['bond.adventures', stories]);
   const score = scoreText(wins);
   if (score) facts.push(['bond.contests', score]);
   if (since) facts.push(['bond.since', longDate(new Date(since * 1000))]);

@@ -115,7 +115,10 @@ export const album: Messages['album'] = {
   empty: 'Bitirdiğin her ömrün kartı burada saklanır.',
   kept: 'Son {latest} ömrün ve en iyi {best} ömrün burada kalır.',
   best: 'En iyi ömrün',
-  all: 'Bütün ömürler',
+  all: 'Bütün albüm',
+  lives: 'Ömürlerin',
+  together: 'Birlikte bitirdikleriniz',
+  couple: '{one} ve {two}',
   missing: 'Bu kart bulunamadı.',
 };
 
@@ -147,6 +150,10 @@ export const looks: Messages['looks'] = {
   cornflower: 'Peygamber çiçeği',
   buttercup: 'Düğün çiçeği',
   snowdrop: 'Kardelen',
+  forgetMeNot: 'Unutmabeni',
+  winterRose: 'Kış gülü',
+  appleBlossom: 'Elma çiçeği',
+  fromStory: '“{adventure}” macerasından',
   gold: 'Altın',
   blossom: 'Bahar',
   violet: 'Menekşe',

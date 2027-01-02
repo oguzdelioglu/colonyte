@@ -3,7 +3,7 @@ import { Act, Mode } from '../../shared/actions.ts';
 import { Button } from '../../shared/constants.ts';
 import { DANCE } from '../../shared/move.ts';
 import { bearing, sunDir } from '../../shared/seasons.ts';
-import { COMB, COMB_BOTTOM, HIVE, Surface } from '../../shared/world.ts';
+import { COMB, COMB_BOTTOM, FLOWERS, HIVE, Surface } from '../../shared/world.ts';
 import type { Entity, Site } from '../entity.ts';
 import type { Game } from '../game.ts';
 
@@ -30,6 +30,18 @@ interface Told {
   listeners: Set<string | number>;
 }
 const toldSites = new WeakMap<Site, Told>();
+/** A place that is given to somebody who knows none: its flowers have more than this, and so much was gathered there. */
+const GOOD_SITE = { nectar: 0.5, yield: 5 } as const;
+
+/** Flowers that are worth a dance, for somebody who knows none. Null: nothing is in bloom. */
+export function goodSite({ world, flora, rng }: Game): Site | null {
+  const flowers = world.flowers.filter(
+    ({ id, species }) => world.open[species] && FLOWERS[species]!.nectar > 0 && flora.nectar[id]! > GOOD_SITE.nectar,
+  );
+  if (!flowers.length) return null;
+  const { x, z, species } = rng.pick(flowers);
+  return { x, z, sp: species, q: GOOD_SITE.yield };
+}
 
 function toldAbout(site: Site): Told {
   let told = toldSites.get(site);

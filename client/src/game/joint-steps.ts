@@ -3,7 +3,18 @@
 
 import { Cell } from '../../../shared/comb.ts';
 import { CARRY, FIND, type JOINT_PARTS, JOINT_TASKS, type JointTask } from '../../../shared/joint.ts';
-import { atHome, goToFoe, goToMate, goToYoung, meetAtHome, type Plan, stay, waitAtHome } from './mate-steps.ts';
+import { STORY_COURSES } from '../../../shared/rings.ts';
+import {
+  atHome,
+  goToBee,
+  goToBeeAtHome,
+  goToFoe,
+  goToMate,
+  meetAtHome,
+  type Plan,
+  stay,
+  waitAtHome,
+} from './mate-steps.ts';
 import {
   atSite,
   danceStep,
@@ -33,6 +44,23 @@ function harvestPlace(context: StepContext): Step {
   return step.target ? step : goToSite(context, 'steps.findGather');
 }
 
+/** What begins with a dance at home. */
+const DANCED = {
+  home: meetAtHome,
+  await: waitAtHome,
+  dance: atHome((context) => danceStep(context, 'steps.findDance', 'steps.findDancing')),
+  follow: goToMate('steps.findFollow'),
+  seek: atSite('steps.findSeek'),
+} as const;
+
+/** As the chapter of an adventure a task can take another way, and has other words for it. */
+const onCourse =
+  (course: number, there: Plan, usual: Plan): Plan =>
+  (context) =>
+    (context.duty.course === course ? there : usual)(context);
+/** One lost sister follows instead of the young bees. */
+const withSister = (there: Plan, usual: Plan) => onCourse(STORY_COURSES.convoyHome, there, usual);
+
 /** Before a contest: both have to come to the start and to stay there. */
 const BEFORE_CONTEST = {
   start: atSite('steps.contestStart'),
@@ -56,16 +84,12 @@ const PARTS: { [Task in JointTask]: Record<(typeof JOINT_PARTS)[Task][number], P
     stay: goToMate('steps.mouthStay'),
   },
   find: {
-    home: meetAtHome,
-    await: waitAtHome,
-    dance: atHome((context) => danceStep(context, 'steps.findDance', 'steps.findDancing')),
-    follow: goToMate('steps.findFollow'),
-    seek: atSite('steps.findSeek'),
+    ...DANCED,
     gather: harvestPlace,
     rest: goToMate('steps.findRest'),
   },
   carry: {
-    take: atSite('steps.carryTake'),
+    take: onCourse(STORY_COURSES.loadAtHollow, atSite('steps.carryTakeAtTree'), atSite('steps.carryTake')),
     hold: stay('steps.carryHold'),
     catch: goToMate('steps.carryCatch', { below: CARRY.hangs }),
     bring: atSite('steps.carryBring'),
@@ -78,12 +102,12 @@ const PARTS: { [Task in JointTask]: Record<(typeof JOINT_PARTS)[Task][number], P
     near: goToMate('steps.lanternNear'),
   },
   convoy: {
-    meet: atSite('steps.convoyMeet'),
+    meet: withSister(atSite('steps.sisterMeet'), atSite('steps.convoyMeet')),
     await: atSite('steps.waitHere'),
-    lead: atSite('steps.convoyLead'),
-    pause: stay('steps.convoyPause'),
-    follow: goToMate('steps.convoyFollow'),
-    fetch: goToYoung('steps.convoyFetch'),
+    lead: withSister(atSite('steps.sisterLead'), atSite('steps.convoyLead')),
+    pause: withSister(stay('steps.sisterPause'), stay('steps.convoyPause')),
+    follow: withSister(goToMate('steps.sisterFollow'), goToMate('steps.convoyFollow')),
+    fetch: withSister(goToBee('steps.sisterFetch'), goToBee('steps.convoyFetch')),
   },
   duet: {
     meet: atSite('steps.duetMeet'),
@@ -125,6 +149,25 @@ const PARTS: { [Task in JointTask]: Record<(typeof JOINT_PARTS)[Task][number], P
     chase: goToMate('steps.tagChase', { tone: Tone.urgent }),
     flee: stay('steps.tagFlee'),
     outside: atSite('steps.tagOutside'),
+  },
+
+  // ---- only as chapters of an adventure ----
+  trail: {
+    ...DANCED,
+    sniff: atSite('steps.trailSniff'),
+    rest: goToMate('steps.trailRest'),
+  },
+  care: {
+    drink: (context) => visitFlower(context, 'nectar', 'steps.mouthDrink'),
+    feed: goToBee('steps.careFeed'),
+    warm: goToBee('steps.careWarm'),
+    watch: goToBee('steps.careWatch'),
+  },
+  wake: {
+    home: meetAtHome,
+    await: waitAtHome,
+    warm: goToBeeAtHome('steps.thaw'),
+    watch: goToBeeAtHome('steps.wakeWatch'),
   },
 };
 

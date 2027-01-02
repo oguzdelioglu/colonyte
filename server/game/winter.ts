@@ -1,5 +1,6 @@
 // What the winter does to the hive: snow drifts into the entrance, and bees that stray from the cluster get numb.
 import { Mode } from '../../shared/actions.ts';
+import { Kind } from '../../shared/constants.ts';
 import { isWinter } from '../../shared/seasons.ts';
 import { Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
@@ -70,6 +71,18 @@ export class Winter {
     if (this.numb().length) return;
     const sameSide = this.strays().filter(({ body }) => body.ref === near.body.ref && body.nx * near.body.nx > 0);
     this.letStray(sameSide.length ? sameSide : this.strays());
+  }
+
+  /**
+   * One more bee gets numb, for so many seconds, and none of those that have been numb already. When nobody can be spared,
+   * the colony has one more for it.
+   */
+  letOneStray(seconds: number, before: ReadonlySet<Entity>): Entity {
+    const { game } = this;
+    const candidates = this.strays().filter((bee) => !before.has(bee));
+    const bee = candidates.length ? game.rng.pick(candidates) : game.spawnBot(Kind.bee, 'cleaner');
+    bee.bot!.stray(seconds);
+    return bee;
   }
 
   /** Bees of the cluster whom nobody would miss for a while. */

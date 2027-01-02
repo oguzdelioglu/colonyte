@@ -68,7 +68,7 @@ function change(game: Game, id: string, profile: Profile, { do: request, side, b
 }
 
 function describe(game: Game, id: string, profile: Profile): LineageView {
-  const { bee, hornet, book, look } = lineageOf(profile);
+  const { bee, hornet, book, look, tales } = lineageOf(profile);
   return {
     points: lineagePoints(profile),
     level: levelOf(profile),
@@ -79,16 +79,17 @@ function describe(game: Game, id: string, profile: Profile): LineageView {
     },
     book: book ?? {},
     look: look ?? {},
+    tales,
     lives: profile.meta.lives,
   };
 }
 
-/** The finished lives, or the card of one of them. */
+/** The finished lives and adventures, or the card of one life. */
 export function sendAlbum(game: Game, client: Client, { id: life, token }: ClientMessage) {
   const { album } = game.store;
   const id = accountBehind(game, client, token);
   if (!id) return;
-  if (life === undefined) client.raw({ t: 'album', l: album.of(id) });
+  if (life === undefined) client.raw({ t: 'album', l: album.of(id), pages: game.bonds.pagesOf(id) });
   else client.raw({ t: 'album', id: life, card: album.card(id, Number(life)) });
 }
 

@@ -7,7 +7,7 @@ import { Act, Mode } from '../../shared/actions.ts';
 import { BOND_POINTS } from '../../shared/bond.ts';
 import { Cell, neighbors } from '../../shared/comb.ts';
 import { Button, Kind } from '../../shared/constants.ts';
-import { CLUSTER, DECOY, FIND, HARVEST, HORNET_JOINT_TASKS, JOINT, type JointTask, MOUTH } from '../../shared/joint.ts';
+import { CLUSTER, DECOY, FIND, HARVEST, HORNET_JOINT_TASKS, JOINT, MOUTH } from '../../shared/joint.ts';
 import { RINGS, ringAt } from '../../shared/rings.ts';
 import {
   answer,
@@ -372,10 +372,11 @@ test('found by a dance: one dances, the other one watches, and both harvest ther
 
 test('found by a dance: only when one of the two knows flowers', () => {
   const couple = startCouple();
-  const { game, ada, bora } = couple;
-  const offered = new Set<string>();
-  for (let i = 0; i < 60; i++) offered.add((game.joints as any).choose([ada.entity, bora.entity]));
-  assert.ok(!offered.has('find'), [...offered].join(' '));
+  const { ada, bora } = couple;
+  const isMissing = () => listFor(couple, ada).l.find(([k]) => k === 'find')![1];
+  assert.equal(isMissing(), 'place');
+  bora.entity.site = { x: 100, z: -300, sp: 0, q: 6 };
+  assert.equal(isMissing(), '');
 });
 
 test('decoy: hits count while the animal is busy with the other one', () => {
@@ -481,10 +482,13 @@ test('guarded harvest: nothing counts without the guard, and the guard has to dr
 
 test('hornets have tasks for two of their own, and every one of them pays points', () => {
   const couple = startCouple({ hornets: false }, Kind.hornet);
-  const { game, ada, bora } = couple;
-  const offered = new Set<string>();
-  for (let i = 0; i < 60; i++) offered.add((game.joints as any).choose([ada.entity, bora.entity]));
-  for (const k of offered) assert.ok(HORNET_JOINT_TASKS.includes(k as JointTask), k);
+  const { game, ada } = couple;
+  const { l, a } = listFor(couple, ada);
+  assert.deepEqual(
+    l.map(([k]) => k),
+    HORNET_JOINT_TASKS,
+  );
+  assert.equal(a, undefined, 'the adventures are stories of bees');
   for (const k of HORNET_JOINT_TASKS) {
     if (k === 'decoy') game.wild.spawn(Kind.dragonfly, 6, true);
     begin(couple, k);

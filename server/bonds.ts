@@ -1,5 +1,6 @@
 // The stored bonds between the accounts of players who play together, see shared/bond.ts. Every pair has one row.
 import type { DatabaseSync } from 'node:sqlite';
+import type { Tales } from '../shared/adventures.ts';
 import type { Contest } from '../shared/joint.ts';
 
 /** `more`: see BondMore, as JSON. */
@@ -10,6 +11,8 @@ export const BONDS_SCHEMA =
 export interface BondMore {
   /** contests that each of them has won, in the order of the pair */
   wins?: Partial<Record<Contest, readonly [a: number, b: number]>>;
+  /** how far the two are in the adventures */
+  tales?: Tales;
 }
 
 export interface Bond {

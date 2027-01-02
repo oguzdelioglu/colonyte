@@ -596,7 +596,7 @@ test('a task for two comes in between, and the shared work waits for both', () =
   const couple = startCouple();
   const { game, ada, bora } = couple;
   keepActive(couple);
-  game.joints.start('relay', [ada.entity, bora.entity]);
+  game.joints.start({ k: 'relay' }, [ada.entity, bora.entity]);
   assert.deepEqual([ada.entity.duty!.k, workOf(ada.entity)!.k, workOf(bora.entity)!.k], ['relay', 'nectar', 'nectar']);
   work(game, ada, 'nectar', 5);
   game.joints.leave(ada.entity);

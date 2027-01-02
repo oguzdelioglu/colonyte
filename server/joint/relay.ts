@@ -1,19 +1,20 @@
-// Relay race: the two fly through the rings of a race in turn. Whoever has to wait is already on the way to the next one.
+// Relay race: the two fly through the rings of a race in turn. Whoever has to wait is already on the way to the next one. In
+// an adventure it is a flight to a far place, without a clock.
 import type { Job } from '../../shared/constants.ts';
 import { RELAY } from '../../shared/joint.ts';
 import { RACE_COURSES, RINGS, ringAt } from '../../shared/rings.ts';
 import { flightObstacle } from '../duty/conditions.ts';
 import type { Game } from '../game.ts';
-import { type Assignment, Joint, type Pair, type Seat } from './types.ts';
+import { type Assignment, Joint, type Seat } from './types.ts';
 
 export class Relay extends Joint {
   readonly k = 'relay';
   readonly goal = RINGS.relay!;
   private startedAt = 0;
 
-  constructor(game: Game, members: Pair) {
-    super(game, members);
-    this.course = game.rng.int(RACE_COURSES);
+  constructor(...setup: ConstructorParameters<typeof Joint>) {
+    super(...setup);
+    this.course ??= this.game.rng.int(RACE_COURSES);
   }
 
   static obstacle(game: Game) {
@@ -36,12 +37,16 @@ export class Relay extends Joint {
     if (!flier.isOnFeet) return;
     const [x, y, z, radius] = ringAt(this.game.world, 'relay', this.n, this.course);
     if (flier.distanceSquaredTo({ x, y, z }) >= radius * radius) return;
-    if (this.n === 0) {
+    if (this.n === 0 && this.isTimed) {
       this.ttl = RELAY.seconds;
       this.startedAt = this.game.tick;
     }
     this.n++;
-    if (this.isDone) this.stopClock();
+    if (this.isDone && this.isTimed) this.stopClock();
+  }
+
+  private get isTimed() {
+    return !this.chapter;
   }
 
   /** The best time belongs to the two of them, not to one. */

@@ -8,7 +8,7 @@ import type { JointPart } from '../../../shared/joint.ts';
 import type { Body } from '../../../shared/move.ts';
 import { MateState } from '../../../shared/party.ts';
 import { Flag, type SelfState } from '../../../shared/protocol.ts';
-import { RINGS, ringAt } from '../../../shared/rings.ts';
+import { RINGS, ringAt, wayStart } from '../../../shared/rings.ts';
 import { Surface, type World } from '../../../shared/world.ts';
 import { t } from '../i18n/index.ts';
 import type { Duty, MeadowEvent } from '../net/messages.ts';
@@ -524,10 +524,10 @@ export class Guide {
     const count = duty ? RINGS[duty.k] : 0;
     const due = duty && count ? dueRing(duty) : -1;
     if (!duty || !count || due < 0) return rings;
-    const gate = world.gate(6);
+    const start = wayStart(world, duty.k, duty.course);
     for (let i = due; i < count && rings.length < VISIBLE_RINGS; i++) {
       const [x, y, z, radius] = ringAt(world, duty.k, i, duty.course);
-      const previous = i > 0 ? ringAt(world, duty.k, i - 1, duty.course) : gate;
+      const previous = i > 0 ? ringAt(world, duty.k, i - 1, duty.course) : start;
       const dx = x - previous[0];
       const dy = (y - previous[1]) * 0.4;
       const dz = z - previous[2];

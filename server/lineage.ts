@@ -1,5 +1,6 @@
 // The lineage of an account: its level, the two trees of inheritance, the notebook and the look. The rules are in
 // shared/lineage.ts and shared/notebook.ts.
+import { type Adventure, adventureOf, flowerOf } from '../shared/adventures.ts';
 import {
   BRANCH_POINTS,
   BRANCHES_OF,
@@ -38,9 +39,13 @@ export interface StoredLineage {
   /** the goals of a week, and the points that goals have brought so far (see game/goals.ts) */
   goals?: StoredGoals;
   won?: number;
+  /** finished adventures, no matter with whom (see shared/adventures.ts) */
+  tales?: Adventure[];
 }
 
 const DAY_MS = 86400000;
+/** The number of today, counted from 1970. */
+export const today = () => Math.floor(Date.now() / DAY_MS);
 
 export function lineageOf({ meta }: Profile): StoredLineage {
   meta.lineage ??= {};
@@ -101,10 +106,24 @@ export function takeBack(profile: Profile, side: Side): boolean {
 }
 
 export function dress(profile: Profile, place: LookPlace, choice: number): boolean {
-  if (!LOOK_PLACES.includes(place) || !isLookOpen(place, choice, levelOf(profile))) return false;
+  if (!LOOK_PLACES.includes(place)) return false;
+  if (!isLookOpen(place, choice, levelOf(profile)) && !hasEarned(profile, place, choice)) return false;
   const lineage = lineageOf(profile);
   lineage.look = { ...lineage.look, [place]: choice };
   return true;
+}
+
+/** The flowers that no level opens, but an adventure. */
+function hasEarned(profile: Profile, place: LookPlace, choice: number): boolean {
+  const adventure = place === 'flower' && adventureOf(choice);
+  return !!adventure && !!lineageOf(profile).tales?.includes(adventure);
+}
+
+/** The player has finished an adventure. Whoever wears no flower wears the one of the adventure from now on. */
+export function finishAdventure(profile: Profile, adventure: Adventure) {
+  const lineage = lineageOf(profile);
+  if (!lineage.tales?.includes(adventure)) lineage.tales = [...(lineage.tales ?? []), adventure];
+  if (!lineage.look?.flower) lineage.look = { ...lineage.look, flower: flowerOf(adventure) };
 }
 
 /** Makes an entry of the notebook, unless it is there already. */
@@ -112,6 +131,6 @@ export function enter(profile: Profile, entry: string): boolean {
   const lineage = lineageOf(profile);
   lineage.book ??= {};
   if (lineage.book[entry] !== undefined) return false;
-  lineage.book[entry] = Math.floor(Date.now() / DAY_MS);
+  lineage.book[entry] = today();
   return true;
 }

@@ -1,16 +1,28 @@
-// What the player wears: a row of samples for each place. Those that are still closed tell the level that opens them.
+// What the player wears: a row of samples for each place. Those that are still closed tell the level, or the adventure for
+// two, that opens them.
+import { ADVENTURE_NAMES, adventureOf, flowerOf } from '../../../../../shared/adventures.ts';
 import { isLookOpen, type LineageView, LOOK_PLACES, LOOKS, type LookPlace } from '../../../../../shared/lineage.ts';
-import { t } from '../../../i18n/index.ts';
+import { storyText, t } from '../../../i18n/index.ts';
 import { createElement, icon } from '../../dom.ts';
 import { createKinMark, createLookSample } from '../../lineage/dress.ts';
 import { lookName, PLACE_LOOKS } from '../../lineage/names.ts';
 
 export type ChooseLook = (place: LookPlace, choice: number) => void;
 
-function createChoice(place: LookPlace, choice: number, current: number, level: number, choose: ChooseLook) {
-  const isOpen = isLookOpen(place, choice, level);
+/** How a choice is opened, and whether it is open already. The sign stands at the lock. */
+function wayTo(place: LookPlace, choice: number, { level, tales = [] }: LineageView) {
+  const adventure = place === 'flower' ? adventureOf(choice) : undefined;
+  if (adventure) {
+    const from = t('looks.fromStory', { adventure: storyText(adventure).title });
+    return { isOpen: tales.includes(adventure), from, sign: icon('duo') };
+  }
+  const needed = LOOKS[place][choice - 1]?.[1] ?? 0;
+  return { isOpen: isLookOpen(place, choice, level), from: t('looks.from', { level: needed }), sign: String(needed) };
+}
+
+function createChoice(place: LookPlace, choice: number, current: number, lineage: LineageView, choose: ChooseLook) {
+  const { isOpen, from, sign } = wayTo(place, choice, lineage);
   const name = t(lookName(place, choice));
-  const from = choice ? t('looks.from', { level: LOOKS[place][choice - 1]![1] }) : '';
   const label = isOpen ? name : `${name}, ${from}`;
   const attributes = {
     type: 'button',
@@ -22,19 +34,15 @@ function createChoice(place: LookPlace, choice: number, current: number, level: 
     disabled: !isOpen,
     onclick: () => choose(place, choice),
   };
-  const lock = isOpen ? null : createElement('small', '', {}, icon('lock'), String(LOOKS[place][choice - 1]![1]));
+  const lock = isOpen ? null : createElement('small', '', {}, icon('lock'), sign);
   return createElement('button', 'kin-choice', attributes, createLookSample(place, choice), lock);
 }
 
-function createPlace(
-  place: LookPlace,
-  { look, level }: LineageView,
-  isCrowned: boolean,
-  choose: ChooseLook,
-): HTMLElement {
-  const current = look[place] ?? 0;
+function createPlace(place: LookPlace, lineage: LineageView, isCrowned: boolean, choose: ChooseLook): HTMLElement {
+  const current = lineage.look[place] ?? 0;
   const { name, note } = PLACE_LOOKS[place];
-  const choices = [0, ...LOOKS[place].map((_, index) => index + 1)];
+  const ofStories = place === 'flower' ? ADVENTURE_NAMES.map(flowerOf) : [];
+  const choices = [0, ...LOOKS[place].map((_, index) => index + 1), ...ofStories];
   return createElement(
     'section',
     'kin-place',
@@ -51,7 +59,7 @@ function createPlace(
       'div',
       'kin-choices',
       { role: 'radiogroup', 'aria-label': t(name) },
-      ...choices.map((choice) => createChoice(place, choice, current, level, choose)),
+      ...choices.map((choice) => createChoice(place, choice, current, lineage, choose)),
     ),
   );
 }

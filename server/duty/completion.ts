@@ -51,6 +51,7 @@ export function reward(game: Game, entity: Entity, duty: Duty, isTogether = fals
     n: duty.wins && duty.n,
     rival: duty.wins && duty.rival,
     wins: duty.wins,
+    tale: duty.tale,
   });
   if (duty.job) game.gain(entity, duty.job, xp);
 }

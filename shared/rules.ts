@@ -34,6 +34,9 @@ export const DUTY_RISK: Record<string, Risk> = {
   ringrace: 2,
   pollenrace: 2,
   tag: 2,
+  trail: 2,
+  care: 2,
+  wake: 2,
 };
 /** Energy that resting and drinking water can restore: enough to reach home or a flower, not enough to be full. */
 export const REST = 45;

@@ -1,5 +1,6 @@
 // The twig of the task "Heavy load". The server tells who has an end of it, and where it is seen follows from that: it lies
-// on the landing board, is carried by the two, hangs from the one who still holds it, and falls where it is dropped.
+// on the landing board or across the hole of a tree, is carried by the two, hangs from the one who still holds it, and falls
+// where it is dropped.
 import { Act, Mode } from '../../../shared/actions.ts';
 import { CARRY } from '../../../shared/joint.ts';
 import type { Body } from '../../../shared/move.ts';
@@ -74,7 +75,7 @@ export class Twig {
     const { world } = this.game;
     const [own, other] = [this.targets[this.seat], this.targets[this.seat ? 0 : 1]];
     if (duty.n < 1) {
-      const handles = [loadHandle(world, 0), loadHandle(world, 1)] as const;
+      const handles = [loadHandle(world, 0, duty.course), loadHandle(world, 1, duty.course)] as const;
       if (duty.at) this.seat = Math.abs(duty.at[0] - handles[0][0]) < 1 ? 0 : 1;
       for (const seat of [0, 1] as const) this.targets[seat].set(...handles[seat]).y += RADIUS;
       return 'lies';

@@ -425,6 +425,16 @@
   width: 35px;
   height: 40px;
 }
+/* What two have finished together has the flower of its adventure. */
+.kin-flower {
+  display: grid;
+  place-items: center;
+  width: 35px;
+}
+.kin-flower svg {
+  display: block;
+  width: 35px;
+}
 .kin-life b {
   display: block;
   font-size: 15px;

@@ -4,61 +4,25 @@ import test from 'node:test';
 import { Act, Hint, Mode } from '../../shared/actions.ts';
 import { Button, Kind } from '../../shared/constants.ts';
 import { CARRY, CONVOY, DUET, LANTERN, secondsOfBeat } from '../../shared/joint.ts';
-import { loadGoal, loadHandle, RINGS, ringAt } from '../../shared/rings.ts';
-import { HIVE, Hit } from '../../shared/world.ts';
+import { loadGoal, RINGS, ringAt, STORY_COURSES } from '../../shared/rings.ts';
+import { Hit } from '../../shared/world.ts';
 import {
   begin,
-  type Couple,
-  care,
-  drinkFrom,
-  findFlowers,
+  caring,
+  flyLoaded,
+  flyTo,
   MEADOW,
+  type Place,
   partsOf,
   playUntilDone,
+  standAtLoad,
   startCouple,
+  stop,
 } from './couple.ts';
-import { advance, createGame, type Player, placeInAir } from './helpers.ts';
-
-type Place = readonly [number, number, number];
-
-const caring = ({ both }: Couple) => void both.map(({ entity }) => care(entity));
-
-/** Flies to a place like a player who looks ahead, and stays there. Returns the distance. */
-function flyTo({ entity, input }: Player, [x, y, z]: Place): number {
-  const { body } = entity;
-  const way = [x - body.x, y - body.y, z - body.z] as const;
-  const distance = Math.hypot(...way) || 1;
-  const thrust = Math.min(1, distance / 6);
-  input.wx = (way[0] / distance) * thrust;
-  input.wy = (way[1] / distance) * thrust;
-  input.wz = (way[2] / distance) * thrust;
-  input.btn = body.mode === Mode.walk ? Button.up : 0;
-  return distance;
-}
-
-const stop = ({ input }: Player) => Object.assign(input, { wx: 0, wy: 0, wz: 0, btn: 0 });
+import { advance, createGame, placeInAir } from './helpers.ts';
+import { gatherByLight, leadTheYoung, meetForConvoy, playBeats, standInEntrance } from './joint-players.ts';
 
 // ---- heavy load ----
-
-/** Both stand on the landing board, each at its end of the twig. */
-function standAtLoad({ game, both }: Couple) {
-  both.forEach((player, seat) => {
-    const [x, y, z] = loadHandle(game.world, seat as 0 | 1);
-    const ground = new Hit();
-    game.world.nearest(x, y + 1, z, ground);
-    const { nx, ny, nz, tag, ref } = ground;
-    Object.assign(player.entity.body, { mode: Mode.walk, x, y: y + 1, z, vx: 0, vy: 0, vz: 0, nx, ny, nz, tag, ref });
-    stop(player);
-  });
-}
-
-/** Both fly side by side to where the task sends them, `apart` cm from each other. */
-function flyLoaded({ both }: Couple, apart: number = CARRY.length) {
-  both.forEach((player, seat) => {
-    const at = player.entity.duty?.at;
-    if (at) flyTo(player, [at[0] + (seat ? -0.5 : 0.5) * apart, at[1], at[2]]);
-  });
-}
 
 test('heavy load: both take an end, fly side by side through the rings and drop it', () => {
   const couple = startCouple();
@@ -164,14 +128,23 @@ test('heavy load: when nobody holds it any more, it lies on the board again', ()
   assert.equal(bora.entity.duty!.part, 'take');
 });
 
-test('the way of the load and the way of the young bees are free', () => {
+test('the ways of the load and of the young bees are free, also those of the adventures', () => {
   const { world } = createGame({ bees: 0 });
   const surface = new Hit();
-  const ringsOf = (k: string) =>
-    Array.from({ length: RINGS[k]! }, (_, index) => ringAt(world, k, index).slice(0, 3) as unknown as Place);
+  const { loadAtHollow, convoyHome, convoyToHollow, relayToHollow } = STORY_COURSES;
+  const ringsOf = (k: string, course = 0) =>
+    Array.from({ length: RINGS[k]! }, (_, index) => ringAt(world, k, index, course).slice(0, 3) as unknown as Place);
+  const withGoal = (course: number) => [
+    ...ringsOf('carry', course),
+    loadGoal(world, course).slice(0, 3) as unknown as Place,
+  ];
   const ways: [string, Place[], number][] = [
-    ['carry', [...ringsOf('carry'), loadGoal(world).slice(0, 3) as unknown as Place], 6],
+    ['carry', withGoal(0), 6],
     ['convoy', ringsOf('convoy'), 15],
+    ['carry at the hollow tree', withGoal(loadAtHollow), 6],
+    ['home from the field', ringsOf('convoy', convoyHome), 15],
+    ['to the hollow tree', ringsOf('convoy', convoyToHollow), 15],
+    ['relay to the hollow tree', ringsOf('relay', relayToHollow), 15],
   ];
   for (const [k, way, room] of ways) {
     for (let index = 1; index < way.length; index++) {
@@ -191,32 +164,12 @@ test('lantern: only what is gathered in the light counts, and half-way the two c
   const couple = startCouple({ day: 0.9 });
   const { game, ada, bora, both } = couple;
   game.sky.night = 1;
-  const keepNight = () => {
-    game.sky.night = 1;
-    caring(couple);
-    for (const { entity } of both) Object.assign(entity, { nectar: Math.min(entity.nectar, 0.5), pollen: 0 });
-  };
-  const flowers = findFlowers(game);
   begin(couple, 'lantern');
-  const gatherInLight = (gatherer: Player, bearer: Player, tick: number, distance: number) => {
-    drinkFrom(game, gatherer, flowers, tick);
-    stop(bearer);
-    const { x, y, z } = gatherer.entity.body;
-    placeInAir(bearer.entity, x + distance, y + 6, z);
-  };
-  advance(game, 4, both, (elapsed) => {
-    keepNight();
-    gatherInLight(ada, bora, Math.round(elapsed * 30), 60);
-    return undefined;
-  });
+  const gatherInTheDark = gatherByLight(couple, 60);
+  advance(game, 4, both, (elapsed) => void gatherInTheDark(elapsed, Math.round(elapsed * 30)));
   assert.deepEqual([ada.entity.duty!.part, bora.entity.duty!.part], ['dark', 'near']);
   assert.equal(ada.entity.duty!.n, 0, 'nothing is found in the dark');
-  playUntilDone(couple, 'lantern', (_second, tick) => {
-    keepNight();
-    const isFirst = ada.entity.duty!.part === 'pick' || ada.entity.duty!.part === 'dark';
-    const [gatherer, bearer] = isFirst ? [ada, bora] : [bora, ada];
-    gatherInLight(gatherer, bearer, tick, 12);
-  });
+  playUntilDone(couple, 'lantern', gatherByLight(couple));
   const change = ada.messages('jointevent').find(({ e }) => e === 'changed');
   assert.equal(change.id, ada.entity.id, 'the first one has the light now');
   assert.deepEqual(partsOf(ada, 'lantern', 'dark').slice(0, 2), ['pick', 'shine']);
@@ -255,29 +208,12 @@ test('convoy: one leads the young bees through the rings, the other one fetches 
   assert.equal(ada.entity.duty!.part, 'await');
   assert.equal(fledglings().length, 0, 'they come out when both are there');
   placeInAir(bora.entity, x + 8, y, z);
-  const strayed = new Set<number>();
-  playUntilDone(
-    couple,
-    'convoy',
-    () => {
-      caring(couple);
-      const { part, at } = ada.entity.duty!;
-      if (part === 'lead') flyTo(ada, [at![0], at![1], at![2]]);
-      else stop(ada);
-      const { foe } = bora.entity.duty!;
-      if (foe) strayed.add(foe[0]);
-      const stray = foe && game.byId.get(foe[0]);
-      const { body } = stray ?? ada.entity;
-      flyTo(bora, [body.x, body.y + (stray ? 1 : 9), body.z]);
-    },
-    { seconds: 120 },
-  );
+  playUntilDone(couple, 'convoy', leadTheYoung(couple), { seconds: 120 });
   const events = ada.messages('jointevent').map(({ e }) => e);
   assert.deepEqual(
     events,
     CONVOY.straysAfter.flatMap(() => ['strayed', 'fetched']),
   );
-  assert.ok(strayed.size >= 1);
   assert.ok(partsOf(ada, 'convoy').includes('pause'), 'the leader waits for them');
   assert.ok(partsOf(bora, 'convoy').includes('fetch'));
   assert.equal(fledglings().length, CONVOY.young, 'nobody has been lost');
@@ -287,13 +223,11 @@ test('convoy: one leads the young bees through the rings, the other one fetches 
 
 test('convoy: nobody can touch the young bees, and the colony does not count them', () => {
   const couple = startCouple();
-  const { game, ada, bora, both } = couple;
+  const { game, ada, both } = couple;
   begin(couple, 'convoy');
-  const [x, y, z] = ada.entity.duty!.at!;
   advance(game, 3, both, () => {
     caring(couple);
-    placeInAir(ada.entity, x, y, z);
-    placeInAir(bora.entity, x + 8, y, z);
+    if (ada.entity.duty!.part === 'meet') meetForConvoy(couple);
   });
   const young = game.entities.filter(({ isFledgling }) => isFledgling);
   assert.equal(young.length, CONVOY.young);
@@ -307,28 +241,10 @@ test('convoy: nobody can touch the young bees, and the colony does not count the
     'no bot is withdrawn or gets a name because of them',
   );
   game.joints.leave(ada.entity);
-  assert.ok(young.every(({ bot }) => bot!.outing === null));
+  assert.ok(young.every(({ bot }) => bot!.outing!.leader === null));
 });
 
 // ---- duet ----
-
-/** Both stand in the entrance, beside each other. */
-function standInEntrance({ game, both }: Couple) {
-  both.forEach(({ entity }, index) => {
-    const ground = new Hit();
-    const [x, y, z] = [HIVE.x + (index ? -2.5 : 2.5), game.world.gate(0)[1] - 5, game.world.gate(5)[2]];
-    game.world.nearest(x, y, z, ground);
-    const { nx, ny, nz, tag, ref } = ground;
-    Object.assign(entity.body, { mode: Mode.walk, x, y, z, vx: 0, vy: 0, vz: 0, nx, ny, nz, tag, ref });
-  });
-}
-
-/** Presses the key whenever it is this player's turn. */
-function playBeats({ both }: Couple) {
-  for (const { entity, input } of both) {
-    input.btn = entity.duty?.part === 'beat' && entity.hint === Hint.fan && !entity.mustRelease ? Button.use : 0;
-  }
-}
 
 test('wing duet: the two fan in turn, faster with every beat, and cool the hive', () => {
   const couple = startCouple();
@@ -342,10 +258,7 @@ test('wing duet: the two fan in turn, faster with every beat, and cool the hive'
   assert.deepEqual([ada.entity.duty!.part, bora.entity.duty!.part], ['beat', 'listen']);
   assert.equal(bora.entity.hint, Hint.none, 'whoever listens has nothing to press');
   const before = game.colony.cooling;
-  playUntilDone(couple, 'duet', () => {
-    caring(couple);
-    playBeats(couple);
-  });
+  playUntilDone(couple, 'duet', playBeats(couple));
   assert.ok(game.colony.cooling > before + 1, `${game.colony.cooling}`);
   const beats = bora.messages('jointevent').filter(({ e }) => e === 'beat');
   assert.deepEqual(

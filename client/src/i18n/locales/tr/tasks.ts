@@ -310,6 +310,18 @@ export const tasks: Messages['tasks'] = {
       title: 'Ebelemece',
       text: '60 saniye. Dokunulan ebe olur. Ebe olmadığın her saniye sana yazılır.',
     },
+    trail: {
+      title: 'Son dansı',
+      text: 'Biriniz yolu dansla anlatır, sonra kayıp kardeşin kokusunun izini sürersiniz.',
+    },
+    care: {
+      title: 'Bir yudum nektar',
+      text: 'Biriniz bitkin arıyı besler, öteki ısıtır.',
+    },
+    wake: {
+      title: 'Üşüyen üç kardeş',
+      text: 'Üç arı soğuktan uyuştu. Onları ancak ikinizin sıcaklığı uyandırır.',
+    },
   },
   events: {
     flow: {
@@ -446,6 +458,7 @@ export const steps: Messages['steps'] = {
   harvestDefend: 'Yağmacıyı kov: ona bak, {attack} basılı tut',
   waitHere: 'Burada bekle, {name} yolda',
   carryTake: 'İniş tahtasındaki dalın parlayan ucuna git',
+  carryTakeAtTree: 'Oyuk ağacın önündeki dalın parlayan ucuna uç',
   carryHold: 'Ucunu bırakma: {name} öteki ucu tutana dek bekle',
   carryCatch: 'Yükü {name} tek başına tutuyor: altına uç, sarkan ucu yakala',
   carryBring: 'Altın halkadan geçirin, {name} ile yan yana kal',
@@ -459,6 +472,11 @@ export const steps: Messages['steps'] = {
   convoyPause: 'Burada bekle, hepsi henüz yanında değil',
   convoyFollow: 'En arkadan uç, yavruları gözle. En önde {name} var',
   convoyFetch: 'Biri yolunu şaşırdı: yanına uçup dokun, geri dönsün',
+  sisterMeet: 'Devrilmiş kütüğe, onun yanına uç. {name} ile orada buluş',
+  sisterLead: 'Önden uç, altın halkadan geç. Acele etme, o ardında',
+  sisterPause: 'Burada bekle, henüz yanında değil',
+  sisterFollow: 'Ardından uç, gözün üstünde olsun. Yolu {name} gösteriyor',
+  sisterFetch: 'Geride kaldı: yanına uçup dokun, yeniden gelsin',
   duetMeet: 'Kovan ağzının önündeki tahtaya kon',
   duetBeat: 'Vuruş sende: {use} basılı tut, parlak bölgede bırak',
   duetListen: 'Bu vuruş {name} için, sonraki senin',
@@ -469,6 +487,12 @@ export const steps: Messages['steps'] = {
   tagChase: 'Ebe sensin! {name} kaçıyor, ona dokun',
   tagFlee: 'Ebe {name}: uzak dur, {dash} ile sıyrıl',
   tagOutside: 'Çok uzaktasın, burada saniyelerin sayılmaz. Işık sütununa dön',
+  trailSniff: 'Kokusu burada parlıyor. Bir an içinde kal',
+  trailRest: 'İzin burada bitiyor. {name} gelene dek bekle',
+  careFeed: 'Devrilmiş kütükte yanına kon, besle: {use} basılı tut',
+  careWarm: 'Devrilmiş kütükte yanına kon, {warm} basılı tut',
+  careWatch: 'Isındı. {name} onu beslerken yanında kal',
+  wakeWatch: 'Şimdi aynı arıyı {name} ısıtmalı, yoksa yeniden üşür',
 };
 
 export const work: Messages['work'] = {

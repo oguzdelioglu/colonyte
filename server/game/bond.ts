@@ -1,12 +1,21 @@
 // Two players of a party who are beside each other: their bond grows, and what it has reached works for both. See
 // shared/bond.ts.
 import { Mode } from '../../shared/actions.ts';
+import {
+  ADVENTURE_POINTS,
+  type Adventure,
+  CHAPTERS,
+  type SharedPage,
+  type Tale,
+  type Tales,
+} from '../../shared/adventures.ts';
 import { BOND_GIFTS, BOND_POINTS, type BondGift, type BondInfo, bondStep, TOGETHER } from '../../shared/bond.ts';
 import type { Contest } from '../../shared/joint.ts';
 import { WARMTH } from '../../shared/rules.ts';
 import { type Bond, type Pair, pairOf } from '../bonds.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
+import { dressOf, today } from '../lineage.ts';
 
 /** Whoever has done nothing for this long is not playing together with anybody, in seconds. */
 const ACTIVE_SECONDS = 90;
@@ -16,6 +25,8 @@ const CALL_PAUSE = 30;
 const WARMING_PAUSE = 120;
 /** Whoever sits beside a friend stays warm until the next look, in seconds. */
 const HUDDLE_SECONDS = 1.5;
+/** So many pages that players have earned together are shown in the album, the latest ones first. */
+const MOST_PAGES = 30;
 
 const NO_BOND: Bond = { points: 0, seconds: 0, tasks: 0, relay: 0, since: 0, seen: 0, asked: 0, more: {} };
 
@@ -46,7 +57,41 @@ export class Bonds {
       relay,
       since,
       wins: wins.length ? Object.fromEntries(wins) : undefined,
+      tales: more.tales,
     };
+  }
+
+  /** How far two players are in the adventures. */
+  talesOf(one: Entity, other: Entity): Tales {
+    return this.entry(one.owner!.id, other.owner!.id).bond.more.tales ?? {};
+  }
+
+  /** The adventures that an account has finished with others. */
+  pagesOf(account: string): SharedPage[] {
+    this.save();
+    const { store } = this.game;
+    const lookOf = (id: string) => {
+      const profile = this.game.profileOf(id);
+      return profile ? dressOf(profile, false) : 0;
+    };
+    return store.bonds
+      .of(account)
+      .flatMap(({ other, more }) =>
+        Object.entries(more.tales ?? {}).map(([adventure, [, day]]) => ({
+          adventure: adventure as Adventure,
+          day,
+          other,
+        })),
+      )
+      .filter(({ day }) => day > 0)
+      .sort((one, two) => two.day - one.day)
+      .slice(0, MOST_PAGES)
+      .map(({ adventure, day, other }) => ({
+        adventure,
+        day,
+        by: store.accounts.nameOf(other),
+        looks: [lookOf(account), lookOf(other)],
+      }));
   }
 
   /** Whether the bond of two players is strong enough for a gift. Both have to be in the same party. */
@@ -133,6 +178,19 @@ export class Bonds {
     bond.more = { ...bond.more, wins: { ...bond.more.wins, [k]: [winsOf(pair[0]), winsOf(pair[1])] } };
     const won = (entity: Entity) => bond.more.wins![k]![entity.owner!.id === pair[0] ? 0 : 1];
     return [won(one), won(other)];
+  }
+
+  /** The two have finished a chapter of an adventure. Returns whether it was the last one. */
+  countChapter(one: Entity, other: Entity, [adventure, chapter]: Tale): boolean {
+    const entry = this.entry(one.owner!.id, other.owner!.id);
+    const { bond } = entry;
+    const isEnd = chapter >= CHAPTERS - 1;
+    const day = bond.more.tales?.[adventure]?.[1] ?? 0;
+    const reached = isEnd ? ([0, day || today()] as const) : ([chapter + 1, day] as const);
+    bond.more = { ...bond.more, tales: { ...bond.more.tales, [adventure]: reached } };
+    entry.isNew = true;
+    if (isEnd) this.strengthen(one, other, ADVENTURE_POINTS);
+    return isEnd;
   }
 
   /** One has saved the other. */

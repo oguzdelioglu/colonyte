@@ -2,6 +2,7 @@
 // whether they want to do something together. Most of them are work: each of the two has a part of their own, and only both
 // can finish it. In a contest the two play against each other. The server plays by these numbers, the page and the guide
 // show them.
+import type { Adventure } from './adventures.ts';
 
 /** Work for two. */
 export const COMMON_TASKS = [
@@ -18,13 +19,16 @@ export const COMMON_TASKS = [
 ] as const;
 /** Friendly contests. Both are rewarded, whoever wins. */
 export const CONTESTS = ['ringrace', 'pollenrace', 'tag'] as const;
-export const JOINT_TASKS = [...COMMON_TASKS, ...CONTESTS] as const;
+/** Work for two that there is only as a chapter of an adventure, see adventures.ts. */
+export const STORY_TASKS = ['trail', 'care', 'wake'] as const;
+export const JOINT_TASKS = [...COMMON_TASKS, ...CONTESTS, ...STORY_TASKS] as const;
 export type JointTask = (typeof JOINT_TASKS)[number];
 export type Contest = (typeof CONTESTS)[number];
 export const isJointTask = (name: string): name is JointTask => (JOINT_TASKS as readonly string[]).includes(name);
 export const isContest = (name: string): name is Contest => (CONTESTS as readonly string[]).includes(name);
 
-/** Hornets gather nothing, have no comb and raise no bees: these are left for them. */
+/** What two players can choose. Hornets gather nothing, have no comb and raise no bees: these are left for them. */
+export const BEE_JOINT_TASKS: readonly JointTask[] = [...COMMON_TASKS, ...CONTESTS];
 export const HORNET_JOINT_TASKS: readonly JointTask[] = ['relay', 'decoy', 'cluster', 'ringrace', 'tag'];
 
 /** Seconds side by side until the game asks the two, to answer the question, and until a task has to be finished. */
@@ -45,6 +49,9 @@ export const JOINT_PARTS = {
   ringrace: ['start', 'await', 'ready', 'fly'],
   pollenrace: ['start', 'await', 'ready', 'pick'],
   tag: ['start', 'await', 'ready', 'chase', 'flee', 'outside'],
+  trail: ['home', 'await', 'dance', 'follow', 'seek', 'sniff', 'rest'],
+  care: ['drink', 'feed', 'warm', 'watch'],
+  wake: ['home', 'await', 'warm', 'watch'],
 } as const satisfies Record<JointTask, readonly string[]>;
 export type JointPart = (typeof JOINT_PARTS)[JointTask][number];
 
@@ -64,6 +71,9 @@ export interface Possibilities {
   o?: 1;
   /** Every task with what is missing for it. '': nothing. */
   l: [k: JointTask, missing: Obstacle | ''][];
+  /** Every adventure of the two: its next chapter, what is missing for that, and the day on which the two have finished it
+   *  for the first time, counted from 1970. 0: not yet. */
+  a?: [adventure: Adventure, chapter: number, missing: Obstacle | '', day: number][];
 }
 
 /** What becomes of a question or of a task. It comes with the name of the other one. */
@@ -101,7 +111,11 @@ export type JointEvent =
   | 'fetched'
   /** wing duet: `id` has hit the beat, which makes `n`, or has missed it */
   | 'beat'
-  | 'missed';
+  | 'missed'
+  /** trail: `id` has found the trace number `n` */
+  | 'found'
+  /** waking: the numb bee `id` has come round, which makes `n` */
+  | 'woken';
 
 /** Relay race: the rings are flown in turn. The clock starts at the first one. */
 export const RELAY = { seconds: 45 } as const;
@@ -142,6 +156,15 @@ export const DUET = { beats: 12, first: 1.7, last: 1 } as const;
 /** The duet gets faster with every beat. */
 export const secondsOfBeat = (beats: number) =>
   DUET.first + ((DUET.last - DUET.first) * Math.min(beats, DUET.beats - 1)) / (DUET.beats - 1);
+
+/** Trail: traces that each of the two finds, how far from the flowers the first one is, and how near a bee has to come (cm),
+ *  and how long it has to stay there (s). */
+export const TRAIL = { traces: 3, from: 120, near: 13, sniff: 1.2 } as const;
+/** Care: share of a crop that is needed for the exhausted bee, share that she drinks, seconds of warmth that she needs, and
+ *  how near she has to be for that (cm). */
+export const CARE = { crop: 0.5, portion: 0.3, seconds: 12, near: 7 } as const;
+/** Waking: numb bees, and the time within which both have to warm the same one (s). */
+export const WAKE = { bees: 3, together: 8 } as const;
 
 /** All contests: how near the two have to be to the start (cm), seconds to read what it is about, and seconds of counting
  *  down. */

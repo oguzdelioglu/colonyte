@@ -1,4 +1,5 @@
 // What all tasks for two have in common. Each kind is a class of its own in this folder, see shared/joint.ts for the rules.
+import type { Chapter } from '../../shared/adventures.ts';
 import type { Job } from '../../shared/constants.ts';
 import type { JointEvent, JointPart, JointTask } from '../../shared/joint.ts';
 import { type At, ROUNDING_TOLERANCE } from '../duty/types.ts';
@@ -37,12 +38,16 @@ export abstract class Joint {
   n = 0;
   /** Seconds left, when the page has to show them. */
   ttl: number | undefined;
-  /** The course of a race. */
+  /** The course of a race, or which way the flight takes. */
   course: number | undefined;
+  /** What is different about it, when it is a chapter of an adventure. */
+  protected readonly chapter: Chapter | undefined;
 
-  constructor(game: Game, members: Pair) {
+  constructor(game: Game, members: Pair, chapter?: Chapter) {
     this.game = game;
     this.members = members;
+    this.chapter = chapter;
+    this.course = chapter?.course;
   }
 
   abstract partOf(seat: Seat): Assignment;

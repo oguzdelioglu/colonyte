@@ -1,5 +1,6 @@
 // Commands for tests: teleporting and changing the state of the world. They work only with DEV=1.
 import { Act, Mode } from '../../shared/actions.ts';
+import { ADVENTURE_NAMES, type Tale } from '../../shared/adventures.ts';
 import { Cell } from '../../shared/comb.ts';
 import { Kind } from '../../shared/constants.ts';
 import { GOAL_KINDS } from '../../shared/goals.ts';
@@ -12,6 +13,7 @@ import { markLessonsFinished } from '../duty/lessons.ts';
 import { force, nextDuty, offer } from '../duty.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
+import { choiceOf } from '../joint/kinds.ts';
 import { earn } from '../perks.ts';
 import { currentWeek } from '../ranking.ts';
 import { countGoal } from './goals.ts';
@@ -54,6 +56,8 @@ interface DevCommand {
   duty?: unknown;
   /** gives a task for two to the player and the nearest member of the party */
   joint?: unknown;
+  /** the same with a chapter of an adventure, counted from 0 */
+  tale?: Tale;
   /** so many seconds are left of the contest of the two */
   left?: number;
   /** adds this many points to the bond of the two */
@@ -134,9 +138,11 @@ export function runDevCommand(game: Game, entity: Entity, message: ClientMessage
   if (command.chat !== undefined && entity.client) game.chat.acceptRules(entity.client, command.chat);
   if (typeof command.duty === 'string') force(game, entity, command.duty);
   else if (command.duty) nextDuty(game, entity);
-  const mate = command.joint || command.bond || command.beside ? nearestMate(game, entity) : undefined;
+  const mate = command.joint || command.tale || command.bond || command.beside ? nearestMate(game, entity) : undefined;
   if (mate && typeof command.joint === 'string' && isJointTask(command.joint))
-    game.joints.start(command.joint, [entity, mate]);
+    game.joints.start({ k: command.joint }, [entity, mate]);
+  if (mate && command.tale && ADVENTURE_NAMES.includes(command.tale[0]))
+    game.joints.start(choiceOf(command.tale), [entity, mate]);
   if (command.left !== undefined) game.joints.setTimeLeft(entity, Number(command.left));
   if (mate && command.bond) game.bonds.strengthen(entity, mate, Number(command.bond));
   if (mate && command.beside) game.bonds.strengthen(entity, mate, 0, { seconds: Number(command.beside) });

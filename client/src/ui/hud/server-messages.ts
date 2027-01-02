@@ -1,4 +1,5 @@
 import type { Load, LoadEnd } from '../../../../shared/actions.ts';
+import type { Tale } from '../../../../shared/adventures.ts';
 import type { AwayNews, FamilyNews } from '../../../../shared/family.ts';
 import type { GoalKind } from '../../../../shared/goals.ts';
 import type { JointEvent, JointNews, JointTask } from '../../../../shared/joint.ts';
@@ -149,7 +150,7 @@ export interface ServerMessages {
   friendask: { key: string; by: string; s: number };
   invited: FromBee;
   /** A task for two that could begin, and what becomes of it. */
-  joint: { k: JointTask; id: number; by: string };
+  joint: { k: JointTask; tale?: Tale; id: number; by: string };
   jointnews: { k: JointNews; by: string };
   /** In the middle of a task for two. id: the body that it is about, n: beats so far, s: seconds until it begins. */
   jointevent: { e: JointEvent; id?: number; n?: number; s?: number };

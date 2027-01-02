@@ -1,23 +1,20 @@
 // The work for two on two pages, each task from its start to its end with the keys of both: from mouth to mouth, found by a
 // dance, decoy, cluster, guarded harvest, heavy load, lantern, convoy and wing duet. The relay race is in bond.ts, the
-// contests are in contests.ts. Silent, opens no window.
+// contests are in contests.ts, and the chapters of an adventure in adventures.ts. Silent, opens no window.
 import type { Page } from 'playwright-core';
 import { offsetFor } from '../../scripts/stage.ts';
-import { CARRY, CONVOY, DUET, type JointTask, MOUTH } from '../../shared/joint.ts';
+import { CARRY, DUET, type JointTask, MOUTH } from '../../shared/joint.ts';
 import { RINGS } from '../../shared/rings.ts';
 import { Couple, hasDone, hasPart } from './lib/couple.ts';
+import { BESIDE, CELL, danceTheWay, flyConvoy, isOver, strikeFromBehind, work } from './lib/joint-work.ts';
 import { comesTrue, evaluate, holdKey, IS_BRIGHT, sendDev, waitUntil } from './lib/page.ts';
 import { limitTime, Report } from './lib/report.ts';
-import { cellAt, hoverAt, IN_THE_AIR, land, MEADOW, standOnCell, standOnFlower } from './lib/standing.ts';
+import { hoverAt, IN_THE_AIR, land, MEADOW, standOnCell, standOnFlower } from './lib/standing.ts';
 import { TestGame } from './lib/test-game.ts';
 import { en } from './lib/texts.ts';
 
-/** A cell in the middle of a comb. Two bees on cells with this distance can reach each other. */
-const CELL = cellAt(3, 45, 30);
-const BESIDE = 2;
-/** More flowers than a harvest can take, and more presses than any work on the comb. */
+/** More flowers than a harvest can take. */
 const MOST_FLOWERS = 12;
-const MOST_PRESSES = 12;
 /** After this time the next flower has more. */
 const LONGEST_DRINK_MS = 2500;
 /** So long after a beat the turn has changed, unless the key was released too early. */
@@ -32,23 +29,12 @@ const couple = await Couple.open(testGame);
 const { ada, bora } = couple;
 const story = report.story('activities', () => [...couple.pages]);
 
-const isOver = (task: JointTask) => `game.guide.duty.k!=='${task}'`;
-
 /** Plays a task, and looks at the end whether both have got their reward. */
 async function play(task: JointTask, act: () => Promise<void>) {
   await couple.begin(task);
   await act();
   const { title } = en.tasks.duties[task];
   await couple.checkEnd(title, title);
-}
-
-/** One well-timed press after the other until the condition is true. */
-async function work(page: Page, until: string) {
-  for (let i = 0; i < MOST_PRESSES && !(await evaluate<boolean>(page, until)); i++) {
-    await holdKey(page, 'KeyE', `${until}||${IS_BRIGHT}`);
-    await waitUntil(page, `!${IS_BRIGHT}`);
-  }
-  await waitUntil(page, until);
 }
 
 /** Drinks from one flower after the other until the condition is true. `beside`: what the other one does at each of them. */
@@ -79,11 +65,7 @@ await story('from mouth to mouth: one brings nectar, the other one stores it', (
 await story('found by a dance: one dances, the other one reads it, and both harvest there', async () => {
   await sendDev(ada, { set: { site: { ...MEADOW, sp: 0, q: 6 } } });
   await play('find', async () => {
-    await standOnCell(ada, CELL);
-    await standOnCell(bora, CELL + BESIDE);
-    await waitUntil(ada, hasPart('dance'));
-    await ada.keyboard.press('KeyG');
-    await couple.bothSee(hasPart('seek'));
+    await danceTheWay(couple);
     await Promise.all(couple.pages.map((page, index) => hoverAt(page, { ...MEADOW, x: MEADOW.x + index * 30 }, 16)));
     await couple.bothSee(hasPart('gather'));
     // what is in the baskets counts as soon as they are full
@@ -92,15 +74,7 @@ await story('found by a dance: one dances, the other one reads it, and both harv
 });
 
 await story('decoy: while the animal looks at one of them, the other one strikes', () =>
-  play('decoy', async () => {
-    await waitUntil(ada, 'game.guide.duty.foe');
-    await couple.toPlace(ada, [12, 8, 10]);
-    await couple.toPlace(bora, [-50, 14, 40]);
-    for (let i = 0; i < 20 && !(await comesTrue(bora, hasPart('strike', 'lure'), 600)); i++)
-      await couple.toPlace(ada, [12, 8, 10]);
-    const [striker] = await couple.whoHas('strike');
-    await sendDev(striker, { slay: await evaluate<number>(striker, 'game.guide.duty.foe[1]') });
-  }),
+  play('decoy', () => strikeFromBehind(couple)),
 );
 
 await story('cluster: the two warm the hive side by side', () =>
@@ -140,18 +114,7 @@ await story('heavy load: both lift it, carry it through the rings and drop it', 
 );
 
 await story('convoy: one flies ahead, the other one fetches back those that stray', () =>
-  play('convoy', async () => {
-    await couple.sideBySide(12);
-    const [leader, shepherd] = await couple.whoHas('lead', 'pause');
-    for (let ring = 1; ring <= RINGS.convoy!; ring++) {
-      await couple.toPlace(leader);
-      await couple.toPlace(shepherd, [0, 4, 12]);
-      await couple.bothSee(`${isOver('convoy')}||${hasDone(ring)}`);
-      if (!(CONVOY.straysAfter as readonly number[]).includes(ring)) continue;
-      await waitUntil(shepherd, hasPart('fetch'));
-      while (!(await comesTrue(shepherd, hasPart('follow'), 500))) await couple.toPlace(shepherd);
-    }
-  }),
+  play('convoy', () => flyConvoy(couple)),
 );
 
 await story('wing duet: one beat each in turn, in the entrance of the hive', () =>

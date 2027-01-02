@@ -1,5 +1,5 @@
-// Young bees on their first flight. They come out of the hive, follow somebody in single file, and now and then one of them
-// strays and has to be fetched back. What they do in the air is in ../bots/young.ts.
+// Bees that follow somebody in single file: young ones on their first flight, or a lost one on her way home. Now and then one
+// of them strays and has to be fetched back. What they do in the air is in ../bots/young.ts.
 import { Kind } from '../../shared/constants.ts';
 import { HIVE, Hit } from '../../shared/world.ts';
 import { Brain } from '../bots.ts';
@@ -18,27 +18,31 @@ const MOST_TRIES = 12;
 
 const surface = new Hit();
 
+/** Young bees in the entrance of the hive, one behind the other. */
+export function hatchlings(game: Game, count: number): Entity[] {
+  const { rng, world } = game;
+  const [x, y] = world.gate(0);
+  return Array.from({ length: count }, (_, index) => {
+    const bee = game.spawn(Kind.bee);
+    Object.assign(bee, { isFledgling: true, age: rng.range(...AGE), energy: 95, heat: 37 });
+    Object.assign(bee.body, { x, y, z: HIVE.z + DEPTH.first - index * DEPTH.next });
+    return bee;
+  });
+}
+
 export class Brood {
   readonly game: Game;
   /** The one that has strayed. */
   stray: Entity | null = null;
-  private readonly bees: Entity[];
+  private readonly bees: readonly Entity[];
 
-  constructor(game: Game, leader: Entity, count: number) {
+  constructor(game: Game, leader: Entity, bees: readonly Entity[]) {
     this.game = game;
-    this.bees = Array.from({ length: count }, (_, index) => this.create(leader, index));
-  }
-
-  private create(leader: Entity, index: number): Entity {
-    const { game } = this;
-    const { rng, world } = game;
-    const bee = game.spawn(Kind.bee);
-    const brain = new Brain(game, bee, 'fledgling');
-    brain.outing = { leader, delay: DELAY.first + index * DELAY.next, spot: null };
-    Object.assign(bee, { bot: brain, isFledgling: true, age: rng.range(...AGE), energy: 95, heat: 37 });
-    const [x, y] = world.gate(0);
-    Object.assign(bee.body, { x, y, z: HIVE.z + DEPTH.first - index * DEPTH.next });
-    return bee;
+    this.bees = bees;
+    for (const [index, bee] of bees.entries()) {
+      bee.bot = new Brain(game, bee, 'fledgling');
+      bee.bot.outing = { leader, delay: DELAY.first + index * DELAY.next, spot: null, home: null };
+    }
   }
 
   /** Those that are still there. */
@@ -83,8 +87,8 @@ export class Brood {
     this.stray = null;
   }
 
-  /** The flight is over, and they go home. */
-  dismiss() {
-    for (const { bot } of this.bees) if (bot) bot.outing = null;
+  /** The flight is over, and they go home: into the hive, or into the hole of a new home. */
+  dismiss(home: readonly [x: number, y: number, z: number] | null = null) {
+    for (const { bot } of this.bees) if (bot?.outing) Object.assign(bot.outing, { leader: null, spot: null, home });
   }
 }

@@ -1,8 +1,10 @@
-// The section about playing together: the bond of two players and the tasks for two. Numbers come from the rules, the names
-// of the steps and what they give from the game.
+// The section about playing together: the bond of two players, the tasks for two and the adventures. Numbers come from the
+// rules, the names of the steps and what they give from the game.
+import { ADVENTURE_NAMES, ADVENTURE_POINTS, flowerOf } from '../../../../shared/adventures.ts';
 import { BOND_POINTS, BOND_STEPS, TOGETHER } from '../../../../shared/bond.ts';
 import { Kind } from '../../../../shared/constants.ts';
 import {
+  CARE,
   CARRY,
   COMMON_TASKS,
   CONTESTS,
@@ -14,11 +16,16 @@ import {
   JOINT,
   type JointTask,
   LANTERN,
+  STORY_TASKS,
   TAG,
+  TRAIL,
+  WAKE,
 } from '../../../../shared/joint.ts';
 import { WARMTH } from '../../../../shared/rules.ts';
 import type { MessageValues } from '../../i18n/types.ts';
 import { bondName, giftIcon, giftText } from '../../ui/bond.ts';
+import { storyIcon } from '../../ui/hud/symbols.ts';
+import { lookName } from '../../ui/lineage/names.ts';
 import type { GuideKey } from '../types.ts';
 import { figure, heading, icon, image, paragraphs, type Row, table } from './html.ts';
 import type { Text } from './text.ts';
@@ -40,6 +47,9 @@ const ADVICE: Record<JointTask, readonly [GuideKey, MessageValues?]> = {
   ringrace: ['together.ringrace'],
   pollenrace: ['together.pollenrace'],
   tag: ['together.tag', { n: TAG.grace, distance: TAG.field }],
+  trail: ['together.trail', { n: TRAIL.traces, distance: TRAIL.near }],
+  care: ['together.care', { distance: CARE.near }],
+  wake: ['together.wake', { n: WAKE.together }],
 };
 
 /** The steps of a bond. One of the gifts is different for hornets. */
@@ -65,6 +75,17 @@ function taskTable({ g, t, game, rich }: Text, tasks: readonly JointTask[]): str
   return table([g('labels.task'), g('labels.whatToDo'), g('together.who')], rows, 'duties');
 }
 
+/** Every story with its chapters, and the flower that both get. */
+function storyTable({ g, t, game, rich }: Text): string {
+  const rows = ADVENTURE_NAMES.map((name): Row => {
+    const { title, about, chapters } = game.stories[name];
+    const names = chapters.map((chapter) => `<li>${rich(chapter.title)}</li>`).join('');
+    const flower = `${icon('flower')}${t(lookName('flower', flowerOf(name)))}`;
+    return [`${icon(storyIcon(name))}${rich(title)}`, `${rich(about)}<ol>${names}</ol>`, flower];
+  });
+  return table([g('together.story'), g('together.chapters'), g('together.flower')], rows, 'sym bond stories');
+}
+
 export function togetherSection(text: Text): string {
   const { g, t, language, minutes } = text;
   return (
@@ -82,6 +103,11 @@ export function togetherSection(text: Text): string {
     taskTable(text, COMMON_TASKS) +
     heading('contests', g('together.contestsTitle')) +
     paragraphs(g('together.contests')) +
-    taskTable(text, CONTESTS)
+    taskTable(text, CONTESTS) +
+    heading('adventures', t('adventures.title')) +
+    paragraphs(g('together.adventures'), g('together.adventuresEnd', { n: ADVENTURE_POINTS })) +
+    storyTable(text) +
+    paragraphs(g('together.storyTasks')) +
+    taskTable(text, STORY_TASKS)
   );
 }

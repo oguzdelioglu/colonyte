@@ -1,18 +1,25 @@
 // Convoy: four young bees fly out for the first time. One of the two flies ahead through the rings, and the other one
-// fetches back those that stray. A ring counts only when nobody is missing.
+// fetches back those that stray. A ring counts only when nobody is missing. In an adventure a lost bee follows home from the
+// field, or the young ones move into a hollow tree.
 import type { Job } from '../../shared/constants.ts';
+import { hollowsOf } from '../../shared/hollows.ts';
 import { CONTEST, CONVOY } from '../../shared/joint.ts';
-import { RINGS, ringAt } from '../../shared/rings.ts';
+import { RINGS, ringAt, STORY_COURSES } from '../../shared/rings.ts';
 import { fledglingObstacle } from '../duty/conditions.ts';
 import type { At } from '../duty/types.ts';
-import { Brood } from '../game/brood.ts';
+import type { Entity } from '../entity.ts';
+import { Brood, hatchlings } from '../game/brood.ts';
 import type { Game } from '../game.ts';
+import { findLostBee, leaveBehind, recover } from './lost-bee.ts';
 import { type Assignment, isHome, Joint, SEATS, type Seat } from './types.ts';
 
 const LEADER: Seat = 0;
 const SHEPHERD: Seat = 1;
-/** The two meet in front of the entrance, in cm. */
+/** The two meet in front of the entrance, or above the bee that waits for them, in cm. */
 const MEETING_DISTANCE = 34;
+const MEETING_HEIGHT = 12;
+/** The hollow tree into which the young ones move. Its way is in shared/rings.ts. */
+const NEW_HOME = 1;
 
 const straysAfter: readonly number[] = CONVOY.straysAfter;
 
@@ -21,10 +28,21 @@ export class Convoy extends Joint {
   readonly goal = RINGS.convoy!;
   private readonly start: At;
   private brood: Brood | null = null;
+  /** The one that waits in the field to be brought home. */
+  private readonly lostBee: Entity | null;
 
   constructor(...setup: ConstructorParameters<typeof Joint>) {
     super(...setup);
-    this.start = [...this.game.world.gate(MEETING_DISTANCE), CONTEST.start];
+    this.lostBee = this.course === STORY_COURSES.convoyHome ? findLostBee(this.game) : null;
+    // the two have looked after her, perhaps days ago
+    if (this.lostBee) recover(this.lostBee);
+    this.start = [...this.meetingPlace, CONTEST.start];
+  }
+
+  private get meetingPlace(): [number, number, number] {
+    if (!this.lostBee) return this.game.world.gate(MEETING_DISTANCE);
+    const { x, y, z } = this.lostBee.body;
+    return [x, y + MEETING_HEIGHT, z];
   }
 
   static obstacle(game: Game) {
@@ -37,7 +55,7 @@ export class Convoy extends Joint {
   }
 
   private get next(): At {
-    return ringAt(this.game.world, this.k, this.n);
+    return ringAt(this.game.world, this.k, this.n, this.course);
   }
 
   /** Everybody is there, and near the one who flies ahead. */
@@ -46,9 +64,8 @@ export class Convoy extends Joint {
   }
 
   override step() {
-    const leader = this.members[LEADER];
     if (!this.brood) {
-      if (SEATS.every((seat) => this.isAt(seat, this.start))) this.brood = new Brood(this.game, leader, CONVOY.young);
+      if (SEATS.every((seat) => this.isAt(seat, this.start))) this.setOut();
       return;
     }
     const { stray } = this.brood;
@@ -61,6 +78,12 @@ export class Convoy extends Joint {
       this.n++;
       this.perhapsLoseOne(this.brood);
     }
+  }
+
+  private setOut() {
+    const { game, lostBee, chapter } = this;
+    const followers = lostBee ? [lostBee] : hatchlings(game, chapter?.followers ?? CONVOY.young);
+    this.brood = new Brood(game, this.members[LEADER], followers);
   }
 
   private perhapsLoseOne(brood: Brood) {
@@ -86,7 +109,13 @@ export class Convoy extends Joint {
 
   override end() {
     super.end();
-    this.brood?.dismiss();
+    if (this.lostBee) leaveBehind(this.lostBee);
+    this.brood?.dismiss(this.isDone && this.course === STORY_COURSES.convoyToHollow ? this.newHome : null);
+  }
+
+  private get newHome(): [number, number, number] {
+    const { x, y, z } = hollowsOf(this.game.world)[NEW_HOME]!;
+    return [x, y, z];
   }
 
   jobOf(): Job {
