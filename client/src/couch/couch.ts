@@ -1,5 +1,6 @@
 // The page around two games. It shows each of them in a frame, reads the gamepads and hands them to the half they belong
 // to, and holds what both halves have to know of each other, see game/seat.ts.
+import { LOGIN_MARK } from '../../../shared/login.ts';
 import { padName } from '../game/pad-kinds.ts';
 import {
   type Couch,
@@ -39,7 +40,9 @@ function addressOf(seat: Seat): string {
   const query = new URLSearchParams(location.search);
   if (seat === 2) for (const key of [...query.keys()]) if (!FOR_BOTH.has(key)) query.delete(key);
   query.set('seat', String(seat));
-  return `/?${query}${seat === 1 ? location.hash : ''}`;
+  // the second half has asked for a login, otherwise everything is for the first one
+  const isForSecond = location.hash === `${LOGIN_MARK}-2`;
+  return `/?${query}${isForSecond === (seat === 2) ? location.hash : ''}`;
 }
 
 /** Somebody writes in the other half, for example a name for the child there. */
@@ -204,6 +207,11 @@ export class CouchPage implements Couch {
   reload() {
     for (const { half } of this.frames.values()) half?.onLeave();
     location.reload();
+  }
+
+  leaveFor(address: string) {
+    for (const { half } of this.frames.values()) half?.onLeave();
+    location.assign(address);
   }
 
   // ---- sound ----

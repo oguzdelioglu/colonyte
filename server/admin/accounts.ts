@@ -81,6 +81,7 @@ export function describeAccount(game: Game, key: string): AdminAccountDetail | n
     family: describeFamily(game, key),
     bonds: describeBonds(game, key),
     inviters: meta.inviters ?? 'all',
+    logins: store.logins.of(key),
     visits: store.visits.of(key, VISITS_SHOWN).map(({ lang, ...visit }) => visit),
     visitCount: visits,
     playSeconds: seconds,

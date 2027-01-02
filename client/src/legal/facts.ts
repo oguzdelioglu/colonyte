@@ -16,4 +16,4 @@ export const OWNER = {
 } as const;
 
 /** The day on which each page was last changed. */
-export const CHANGED: Record<LegalPage, string> = { privacy: '2027-01-01', terms: '2027-01-01', erase: '2027-01-01' };
+export const CHANGED: Record<LegalPage, string> = { privacy: '2027-01-02', terms: '2027-01-02', erase: '2027-01-02' };

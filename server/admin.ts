@@ -12,7 +12,7 @@ import { listReports } from './admin/reports.ts';
 import { describeNow } from './admin/state.ts';
 import type { Game } from './game.ts';
 import type { Guard } from './guard.ts';
-import { isSecure, readObject } from './request.ts';
+import { isSecure, readObject, sendJson } from './request.ts';
 
 const PATH = '/api/admin/';
 const LIVE_PATH = `${PATH}live`;
@@ -197,11 +197,7 @@ export class Admin {
   }
 }
 
-function answer(response: ServerResponse, status: number, value: unknown) {
-  response.statusCode = status;
-  response.setHeader('content-type', 'application/json');
-  response.end(JSON.stringify(value));
-}
+const answer = (response: ServerResponse, status: number, value: unknown) => sendJson(response, value, status);
 
 function send(page: WebSocket, message: AdminMessage) {
   if (page.readyState === SOCKET_OPEN && page.bufferedAmount < MAX_UNSENT_BYTES) page.send(JSON.stringify(message));

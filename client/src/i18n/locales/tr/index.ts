@@ -16,6 +16,7 @@ import { deeds, league, tiers, titles } from './league.ts';
 import { abilities, causes, hornetJobs, jobs, lifeCard, records, synergies } from './life.ts';
 import { album, branches, lineage, looks, moments, notebook, phases } from './lineage.ts';
 import { load } from './load.ts';
+import { login } from './login.ts';
 import { menu } from './menu.ts';
 import { readyNames } from './names.ts';
 import { pad, padPlaces } from './pad.ts';
@@ -34,6 +35,7 @@ import { combs, compass, flowers, places, seasons } from './world.ts';
 /** Turkish. */
 export const tr: Messages = {
   account,
+  login,
   app,
   away,
   menu,

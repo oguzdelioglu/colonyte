@@ -102,6 +102,8 @@ export interface Couch {
   /** So much larger than in any other window is the picture of a half. */
   readonly scale: number;
   reload(): void;
+  /** The whole tab goes to another page. */
+  leaveFor(address: string): void;
 }
 
 declare global {
@@ -216,6 +218,19 @@ export function reloadPage() {
 export function leaveFor(address: string) {
   prepareToLeave();
   location.assign(address);
+}
+
+/** To the page of somebody else, for example to sign in. The other half of the screen leaves as well, and comes back. */
+export function leaveTab(address: string) {
+  // whoever turns back with the button of the browser may find the page as it was left, without a connection
+  topWindow.addEventListener('pageshow', ({ persisted }) => {
+    if (persisted) topWindow.location.reload();
+  });
+  if (couch) {
+    couch.leaveFor(address);
+    return;
+  }
+  leaveFor(address);
 }
 
 if (couch && seat)

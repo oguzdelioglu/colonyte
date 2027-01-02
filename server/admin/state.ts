@@ -84,6 +84,8 @@ export function describeNow(game: Game): AdminState {
       honey: colony.honey,
       room: roomForMore(game),
       accounts: game.store.accounts.count(),
+      signedIn: game.store.logins.countAccounts(),
+      mails: game.loginMails(),
     },
   };
 }

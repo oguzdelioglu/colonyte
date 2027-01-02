@@ -15,13 +15,15 @@ import { watchDevices } from './game/device.ts';
 import { GameClient } from './game/game.ts';
 import { couch, isHalf, seat } from './game/seat.ts';
 import { Session } from './game/session.ts';
+import { SettingsSync } from './game/settings-sync.ts';
 import { onLanguageChange, t } from './i18n/index.ts';
 import { App, drawMenu } from './main/app.ts';
-import { HalfGuide } from './main/half-guide.ts';
+import { HalfGuide, whenPlayerIsHere } from './main/half-guide.ts';
 import { PadControl } from './main/pad-control.ts';
 import { canvas, cover, labelPage, nextFrame, parameters, preparePage } from './main/page.ts';
 import { applySettings, zoomCamera } from './main/player-settings.ts';
 import { restoreKeys, takeCodeFromAddress } from './net/account-keys.ts';
+import { takeLoginFromAddress } from './net/login.ts';
 import { Net } from './net/net.ts';
 import { openLinksOutside, serverAddress } from './platform/addresses.ts';
 import { shell } from './platform/shell.ts';
@@ -29,10 +31,11 @@ import { Backdrop, meadowOnly } from './ui/backdrop.ts';
 import { EndScreen } from './ui/card.ts';
 import { nameOfTwo } from './ui/family/names.ts';
 import { Hud } from './ui/hud.ts';
+import { WAY_NAMES } from './ui/login/ways.ts';
 import { Menu } from './ui/menu.ts';
 import { leaveTopWindow } from './ui/pad-focus.ts';
 import { LineageWindow } from './ui/panels/lineage-sheet.ts';
-import { recoverSheet, updateSheet } from './ui/panels.ts';
+import { finishLogin, loginSheet, recoverSheet, updateSheet } from './ui/panels.ts';
 import { allKeys, onPerson, restorePeople } from './ui/people.ts';
 import { load, loadSettingsOfPerson, onSettings, settings } from './ui/store.ts';
 import { TouchPad } from './ui/touch.ts';
@@ -43,6 +46,8 @@ import { askForConsent } from './usage/consent-bar.ts';
 import { watchFlightCheck, watchMilestones } from './usage/milestones.ts';
 
 /** Longest time step of a frame in seconds: after a pause the game does not jump. */
+/** Time to read who can open the account now. */
+const STRANGE_LOGIN_SECONDS = 16;
 const MAX_FRAME_SECONDS = 0.1;
 /** Shares of the progress bar at which the steps of loading are done. */
 const MODELS_LOADED = 0.72;
@@ -95,11 +100,11 @@ async function findAccounts(session: Session) {
   session.findPerson();
 }
 
-/** Somebody has come with a code from another device. The window needs the server. */
-function acceptCode(net: Net, session: Session, code: string) {
+/** Opens a window as soon as the server has answered for the first time. */
+function openWithServer(net: Net, session: Session, open: () => void) {
   let isWaiting = true;
   net.listen('peek', () => {
-    if (isWaiting) recoverSheet(session, code);
+    if (isWaiting) open();
     isWaiting = false;
   });
   if (net.open) session.ask();
@@ -136,6 +141,7 @@ async function boot() {
   const isAutomatic = automaticName !== null;
   const isManual = parameters.has('manual');
   const code = takeCodeFromAddress();
+  const login = takeLoginFromAddress();
   openLinksOutside(document);
   watchDevices();
   preparePage();
@@ -172,16 +178,21 @@ async function boot() {
   if (isAutomatic) menu.close();
   else {
     meadowOnly();
-    if (couch) new HalfGuide(menu, session);
+    if (couch) new HalfGuide(menu, session, login === 'back');
   }
   if (seat !== 2) askForConsent(document.body);
+  new SettingsSync(net, session);
   watchMilestones(net, session);
   watchAchievements(net, session);
   // a window closes, otherwise the pause menu opens
   shell?.onBack?.(() => runningApp?.noticePress() || leaveTopWindow() || (runningApp?.goBack() ?? false));
   session.connect();
   const accountFound = isAutomatic ? Promise.resolve() : findAccounts(session);
-  if (code) void accountFound.then(() => acceptCode(net, session, code));
+  // somebody has come with a code from another device, is back from signing in, or wants to
+  const openWindow = (open: () => void) => void accountFound.then(() => openWithServer(net, session, open));
+  if (code) openWindow(() => recoverSheet(session, code));
+  if (login === 'back') openWindow(() => void whenPlayerIsHere().then(() => finishLogin(session)));
+  if (login === 'wanted') openWindow(() => loginSheet(session));
 
   // ---- models and world, in parts while the menu is open ----
   await nextFrame();
@@ -213,6 +224,10 @@ async function boot() {
   if (!isAutomatic) await warmUpPrograms(menu);
 
   const hud = new Hud(game, session);
+  session.onStrangeLogin = (logins) => {
+    const ways = logins.map(({ way }) => t(WAY_NAMES[way])).join(', ');
+    hud.toast(t('login.strange', { ways }), 'key', 'bad', STRANGE_LOGIN_SECONDS, 'login');
+  };
   const pad = new TouchPad(game.input);
   const parts = { net, session, sound, game, hud, pad, menu, wheel, end, backdrop, lineage };
   const app = new App(parts, { isAutomatic, isManual });
@@ -235,7 +250,7 @@ async function boot() {
   });
   const lastKind = session.kindToResume();
   if (isAutomatic) session.play(automaticName || 'Guest', Number(parameters.get('kind') ?? 0));
-  else if (lastKind !== null) app.startJoining(session.name, lastKind);
+  else if (lastKind !== null && !login) app.startJoining(session.name, lastKind);
 
   // for tests, the scripts that take pictures, and the console
   Object.assign(window, {

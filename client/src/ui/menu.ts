@@ -18,7 +18,7 @@ import { League } from './league.ts';
 import { createLineageWay, type LineageWay } from './lineage/way.ts';
 import { pageLink } from './page-link.ts';
 import { renew } from './panels/sheet.ts';
-import { leagueSheet, openGuideHere, peopleSheet, recoverSheet, settingsSheet } from './panels.ts';
+import { leagueSheet, loginSheet, openGuideHere, peopleSheet, recoverSheet, settingsSheet } from './panels.ts';
 import { isChild, isUnknown, isVisitor, knownPeople, useGuest, useNewPerson } from './people.ts';
 import { readyName } from './ready-names.ts';
 import { SEASONS } from './seasons.ts';
@@ -98,6 +98,8 @@ export class Menu {
   private lineage!: LineageWay;
   /** Stays empty for everyone who has none. */
   private readonly family = createElement('div', 'm-home');
+  /** Where there are ways to sign in, and only for those who have not done it. */
+  private loginChip!: HTMLElement;
   /** Another player joins at this screen. */
   private addButton!: HTMLElement;
   /** Left and right edge of the free space between text and ranking, as shares of the width. Null: no ranking there. */
@@ -139,6 +141,7 @@ export class Menu {
     this.title = createElement('h1', '', {});
     this.title.innerHTML = logo();
     this.addButton = this.createAddButton();
+    this.loginChip = this.createLoginChip();
     this.lineage = createLineageWay(() => {
       this.onTap();
       this.onLineage();
@@ -210,6 +213,7 @@ export class Menu {
       'm-top',
       {},
       this.createPersonButton(),
+      this.loginChip,
       createElement(
         'button',
         'btn quiet m-chip',
@@ -221,7 +225,8 @@ export class Menu {
         'button',
         'btn quiet',
         { type: 'button', 'aria-label': t('pause.language'), onclick: changeLanguage },
-        LANGUAGES[next].name,
+        createElement('span', 'whole', {}, LANGUAGES[next].name),
+        createElement('span', 'brief', { 'aria-hidden': 'true' }, next.toUpperCase()),
       ),
       createElement(
         'button',
@@ -231,6 +236,14 @@ export class Menu {
       ),
       this.createQuitButton(),
     );
+  }
+
+  private createLoginChip(): HTMLElement {
+    const onclick = () => {
+      this.onTap();
+      loginSheet(this.session);
+    };
+    return createElement('button', 'btn quiet m-login', { type: 'button', onclick }, icon('key'), t('login.title'));
   }
 
   /** Only an app that fills the screen of a computer can be left. Not from a half: somebody may be playing beside it. */
@@ -489,6 +502,7 @@ export class Menu {
     this.savedLife.textContent = savedLife;
     setVisible(this.savedLife, !!savedLife);
     this.updateLineage(peek?.me ?? null);
+    setVisible(this.loginChip, this.session.loginWays.length > 0 && !this.session.isSigned);
     const family = peek?.me?.family;
     renew(this.family, family ? [createFamilySummary(family)] : []);
     if (peek) this.updateWorldState(peek);

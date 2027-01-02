@@ -529,6 +529,7 @@ function questions({ g, t, language }: Text): string {
     links.map(([href, label]) => ` <a class="link" href="${href}">${label}</a>`).join('');
   const answers = [
     [g('questions.account'), g('questions.accountAnswer')],
+    [g('questions.login'), g('questions.loginAnswer', { n: MAX_PEOPLE })],
     [g('questions.takeoff'), g('questions.takeoffAnswer')],
     [g('questions.connection'), g('questions.connectionAnswer')],
     [g('questions.gamepad'), g('questions.gamepadAnswer')],

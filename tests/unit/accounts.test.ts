@@ -91,7 +91,7 @@ test('signing out the other devices leaves this one alone', () => {
   const lost = openWithCode(new Player(game), game, askFor(mine, game, 'transfer').code)!;
   const written = askFor(mine, game, 'backup');
   assert.deepEqual([written.devices, written.backup], [2, 1]);
-  assert.deepEqual(askFor(mine, game, 'signout'), { t: 'account', do: 'signout', devices: 1, backup: 0 });
+  assert.deepEqual(askFor(mine, game, 'signout'), { t: 'account', do: 'signout', devices: 1, backup: 0, logins: [] });
   const { received } = mine;
   game.message(mine.client, { t: 'account', do: 'transfer', token: mine.token });
   assert.equal(received.at(-1).do, 'transfer', 'the window asks for a new code at once');

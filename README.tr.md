@@ -79,6 +79,10 @@ npm run dev
 
 Sunucuyu en az 12 karakterli bir parolayla başlat, örneğin `ADMIN_PASSWORD=<parolan> npm run dev`, ve `/admin/` sayfasını aç. Değişken yoksa sayfa kapalı kalır. `npm run deploy` sunucuda rastgele bir parola oluşturur; parola compose dosyasının yanındaki `admin.env` içinde durur, ekrana hiç yazılmaz.
 
+### Giriş yapma
+
+Oyuncular ilerlemelerini Google, Apple, Steam ya da e-postaya gelen bir kodla koruyabilir. Her yol ancak sunucu onun değerlerini bilince görünür, bu değerler `server/login/settings.ts` içinde yazıyor; `LOGIN_SECRET` yoksa hiçbiri açılmaz. Sunucuda compose dosyasının yanındaki `login.env` içinde dururlar. `npm run deploy` bu dosyayı rastgele bir anahtarla bir kez oluşturur. **Bu anahtarın bir kopyasını güvenli bir yerde sakla:** kayıtlı bütün girişler ona bağlıdır, o olmadan kimse eski hesabına giriş yapamaz.
+
 ## Nasıl yapıldı
 
 Oyun kendi WebGL 2 motorunu kullanır ve **tek çalışma zamanı bağımlılığı** vardır: [`ws`](https://github.com/websockets/ws). Model, doku ya da ses dosyası yoktur. Arılar, çiçekler, petek, ağaç kabuğu, kanatlar ve vızıltı oyun açılırken kodla üretilir.

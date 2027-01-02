@@ -68,7 +68,7 @@ export const en = {
   },
   start: {
     intro:
-      'There is no sign-up. Type a name, be born, and wake up inside a comb cell. The game teaches the first jobs in order. If you do one on your own, it moves on.',
+      'You need no sign-up. Type a name, be born, and wake up inside a comb cell. The game teaches the first jobs in order. If you do one on your own, it moves on.',
     work: 'Work is done with {use}, and every job needs a new press. Hold the key and let go when the ring enters the bright part: the job finishes at once and earns more skill and a little energy. Keep holding and it finishes slowly for less; let go early and it is lost. Where the ring has no bright part, as on a flower, hold on until it is full. You get to the flower or cell yourself; for the last step {use} lands your bee.',
     protectionTitle: 'Protection for new players',
     protection:
@@ -787,7 +787,10 @@ export const en = {
   questions: {
     account: 'Is it paid? Do I need an account?',
     accountAnswer:
-      'No. There is no sign-up and no password: your bee belongs to the browser you play in. To play on another device as well, open the pause menu, choose “Other devices”, and scan the picture there or type the code. Your bee is always on the device you opened last. The same window gives you a code to write down. It brings your account back even when you have lost all your devices.',
+      'No. You begin at once, and your bee belongs to the browser you play in. To play on another device as well, open the pause menu, choose “Other devices”, and scan the picture there or type the code. Your bee is always on the device you opened last. The same window gives you a code to write down. It brings your account back even when you have lost all your devices.',
+    login: 'How do I keep my progress with a login?',
+    loginAnswer:
+      'If the start screen shows “Sign in”, choose one of the ways there; you can also do it later in the settings under “Account”. Nothing is lost: the login is added to the bee you have. Sign in the same way on another device, and your lineage, album, friends and settings are there. One login opens up to {n} players, so a whole family can share it; a child always comes along with a grown-up. There is never a password, and a login can be removed at any time.',
     takeoff: 'Why does my bee not take off?',
     takeoffAnswer:
       'Press {up} once and read what the game says. Usually the wings are cold or wet, and your bee takes off by itself after a few seconds. Without energy it has to drink or rest first.',
@@ -828,7 +831,7 @@ export const en = {
       'Follow the icon on the compass. From afar you see a beam of light, up close a blinking flower or cell. In the hive the mark also says on which side of which comb it is. If it does not work out, ask for another task.',
     privacy: 'What do the operators of the game see?',
     privacyAnswer:
-      'Your name, your bee and all it has reached, friends, party and family, what you write in the chat, and for every visit when it was, your internet address, your country and the kind of device. There is no e-mail address, no password and no advertising. The privacy policy says what each of these is good for and when it is deleted.',
+      'Your name, your bee and all it has reached, friends, party and family, what you write in the chat, and for every visit when it was, your internet address, your country and the kind of device. If you sign in, they see with which service, but not who you are there. Your e-mail address is not stored, and there is no password and no advertising. The privacy policy says what each of these is good for and when it is deleted.',
     erase: 'How do I delete my account?',
     eraseAnswer:
       'In the settings under “Account”, or on the page “Delete account”, which also works without the game. Everything that belongs to the account goes at once, on all devices, and nobody can bring it back.',

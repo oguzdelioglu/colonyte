@@ -24,6 +24,8 @@ const SUNDAY_NIGHT = Date.UTC(2027, 0, 10, 23, 59, 50);
 /** A name and an address that appear nowhere else. */
 const NAME = 'Zerrin Kuytu';
 const ADDRESS = '203.0.113.77';
+/** What the database knows of somebody who signs in. */
+const DIGEST = 'digest-of-a-number-at-steam';
 
 beforeEach(() => {
   mock.timers.reset();
@@ -104,6 +106,7 @@ function createTraces() {
   say(bora, 'on my way');
   tell(zerrin, { t: 'report', n: bora.messages('chat').at(-1).l.at(-1).n });
   tell(zerrin, { t: 'account', do: 'backup', token: zerrin.token });
+  game.store.logins.link({ way: 'steam', digest: DIGEST, token: '' }, [zerrin.account]);
 
   // one life ends by itself, and one life of somebody else by this player
   game.gain(zerrin.entity, 'forager', 900);
@@ -123,7 +126,7 @@ function createTraces() {
   const { account, token, client } = zerrin;
   const { key } = zerrin.entity.owner!.profile.meta;
   assert.ok(key && account);
-  return { ...players, tell, account, token, client, key, words: [account, key, token, NAME, ADDRESS] };
+  return { ...players, tell, account, token, client, key, words: [account, key, token, NAME, ADDRESS, DIGEST] };
 }
 
 test('the player has left a trace everywhere, and after the deletion there is none', () => {
@@ -131,7 +134,8 @@ test('the player has left a trace everywhere, and after the deletion there is no
   const before = tablesWith(store, words);
   for (const table of ['players', 'keys', 'codes', 'visits', 'lives', 'bonds', 'families', 'family_members'])
     assert.ok(before.includes(table), `${table} knows the player`);
-  for (const table of ['family_log', 'results']) assert.ok(before.includes(table), `${table} knows the player`);
+  for (const table of ['family_log', 'results', 'logins', 'login_accounts'])
+    assert.ok(before.includes(table), `${table} knows the player`);
   zerrin.entity.refresh();
   assert.equal(styleOf(zerrin.entity.net.style, 'flower'), CROWN_LOOK);
 

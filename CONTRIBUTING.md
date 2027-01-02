@@ -77,6 +77,7 @@ If you changed something that players see or feel, also run the matching browser
 | `npm run e2e:admin` | the admin page: sign-in, live list, families, kicks, bans, number of bots |
 | `npm run e2e:cling` | bees stay on the body of a flying hornet, on every screen |
 | `npm run e2e:away` | players who are away: the question, the rest and the return |
+| `npm run e2e:login` | signing in with Google, Apple, Steam and an e-mail, with stand-ins for all four |
 | `npm run e2e:account` | one bee on several devices, and the code that brings it back |
 | `npm run e2e:lineage` | the lineage: level, tree, notebook, look and album, over two lives |
 | `npm run e2e:bond` | two players on two devices: the bond, its gifts, the question and the activities for two |

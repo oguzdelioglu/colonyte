@@ -29,6 +29,7 @@ export const tr: AdminTexts = {
     reportsNote: 'Bakılmayı bekliyor',
     accounts: 'Kayıtlı oyuncu',
     accountsNote: 'En az bir hayata başlayan herkes',
+    signedIn: '{n} hesabın girişi var',
   },
   people: {
     title: 'Şu an çevrimiçi',
@@ -281,6 +282,7 @@ export const tr: AdminTexts = {
     ownTasks: 'Herkesinki ayrı',
     bonds: 'Bağları',
     inviters: 'Partiye çağırabilenler',
+    logins: 'Giriş yolları',
     deeds: 'Tüm hayatlarında yaptıkları',
     age: 'Yaş',
     perks: 'Yetenekler',
@@ -313,6 +315,8 @@ export const tr: AdminTexts = {
     world: 'Çayırda',
     room: 'Boş yer',
     roomValue: '{n} oyuncu daha',
+    mails: 'Bugünkü kod e-postaları',
+    mailsOff: 'Kapalı',
   },
   done: {
     kick: 'Oyundan çıkarıldı.',

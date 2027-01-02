@@ -8,11 +8,14 @@ services:
     restart: unless-stopped
     init: true
     stop_grace_period: 10s
-    # ADMIN_PASSWORD for the page /admin/. deploy.ts creates the file once, on the server; it is nowhere else
-    env_file: [admin.env]
+    # admin.env: ADMIN_PASSWORD for the page /admin/. login.env: the secrets for signing in (server/login/settings.ts).
+    # deploy.ts creates both files once, on the server; they are nowhere else
+    env_file: [admin.env, login.env]
     environment:
       PORT: "8787"
       HOST: 0.0.0.0
+      # Where Google, Apple and Steam send a player back to
+      SITE: "https://${DOMAIN:?}"
       DB: /data/colonyte.db
       BACKUP_DIR: /data/backup
       # Cloudflare → Traefik → game: the address of the player is the last but one in the list

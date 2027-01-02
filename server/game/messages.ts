@@ -10,7 +10,7 @@ import { readToken } from '../keys.ts';
 import { choose, openCard } from '../legacy.ts';
 import { dressOf, levelOf, lineagePoints } from '../lineage.ts';
 import { pick } from '../perks.ts';
-import { manageAccount, redeemCode } from './account.ts';
+import { keepSettings, manageAccount, redeemCode } from './account.ts';
 import { noteActivity } from './attendance.ts';
 import { callForHelp, sendHelpers } from './casualties.ts';
 import { runDevCommand } from './dev-commands.ts';
@@ -86,6 +86,9 @@ export function handleMessage(game: Game, client: Client, message: ClientMessage
       break;
     case 'account':
       manageAccount(game, client, message);
+      break;
+    case 'settings':
+      keepSettings(game, client, message);
       break;
     case 'recover':
       redeemCode(game, client, message);
@@ -163,12 +166,14 @@ function sendOverview(game: Game, client: Client, token: unknown) {
       hornet: summarizeLife(profile.hornet),
       lives: profile.meta.lives,
       child: profile.meta.child,
+      signed: game.store.logins.has(id) ? 1 : undefined,
       kin: levelOf(profile),
       pts: lineagePoints(profile),
       free: { bee: waitingPoints(profile, Kind.bee), hornet: waitingPoints(profile, Kind.hornet) },
       style: dressOf(profile, game.weeks.isChampion(id)),
       family: game.families.summaryFor(id),
     },
+    ways: game.loginWays.length ? game.loginWays : undefined,
     places: countPlaces(game),
     players: countPlayers(game),
     now: game.now(),

@@ -122,6 +122,10 @@ export const actionButton = (symbol: IconName, label: MessageKey, action: () => 
   // The event is not passed on: closeSheet would take it for `silent`.
   createElement('button', className, { type: 'button', onclick: () => action() }, icon(symbol), t(label));
 
+/** A way that stands back behind the buttons. */
+export const linkButton = (label: MessageKey, action: () => void) =>
+  createElement('button', 'link', { type: 'button', onclick: () => action() }, t(label));
+
 /** A button that asks before it acts. */
 export function carefulButton(
   label: MessageKey,

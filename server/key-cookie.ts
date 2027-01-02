@@ -5,7 +5,7 @@ import { ACCOUNT_KEY, KEYS_COOKIE, MAX_PEOPLE } from '../shared/people.ts';
 import { COOKIE_DAYS } from '../shared/retention.ts';
 import type { Keys } from './keys.ts';
 import type { Store } from './persist.ts';
-import { isSecure, readObject } from './request.ts';
+import { isSecure, readCookie, readObject, sendJson } from './request.ts';
 
 export const KEYS_PATH = '/api/keys';
 /** In seconds. Every visit starts the time anew. */
@@ -13,11 +13,6 @@ const MAX_AGE = COOKIE_DAYS * 86400;
 const MAX_BODY_BYTES = 1024;
 /** What separates two keys. */
 const SEPARATOR = '.';
-
-function keysInCookie({ headers }: IncomingMessage): string[] {
-  const cookie = (headers.cookie ?? '').split(';').find((part) => part.trim().startsWith(`${KEYS_COOKIE}=`));
-  return cookie?.split('=')[1]?.trim().split(SEPARATOR) ?? [];
-}
 
 /** The keys that open an account, by account, the first ones first. */
 function selectKeys(keys: Keys, candidates: readonly unknown[]): Map<string, string> {
@@ -45,13 +40,14 @@ export async function answerKeys(store: Store, request: IncomingMessage, respons
   }
   const given = listIn(body.keys);
   const gone = new Set(listIn(body.gone));
-  const remembered = keysInCookie(request).filter((key) => !gone.has(key));
+  const remembered = readCookie(request, KEYS_COOKIE)
+    .split(SEPARATOR)
+    .filter((key) => !gone.has(key));
   const kept = selectKeys(store.keys, [...given, ...remembered.slice(0, MAX_PEOPLE)]);
   const attributes = `Path=${KEYS_PATH}; Max-Age=${kept.size ? MAX_AGE : 0}; HttpOnly; SameSite=Strict`;
   const cookie = `${KEYS_COOKIE}=${[...kept.values()].join(SEPARATOR)}`;
   response.setHeader('set-cookie', `${cookie}; ${attributes}${isSecure(request) ? '; Secure' : ''}`);
-  response.setHeader('content-type', 'application/json');
-  response.end(JSON.stringify({ people: [...kept.values()].map((key) => store.holderOf(key)) }));
+  sendJson(response, { people: [...kept.values()].map((key) => store.holderOf(key)) });
 }
 
 const listIn = (value: unknown): unknown[] => (Array.isArray(value) ? value.slice(0, MAX_PEOPLE) : []);

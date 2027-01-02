@@ -218,8 +218,13 @@ export const GROUPS = {
   hud: ['hud', 'names', 'chat', 'nums', 'marks', 'arrows', 'compass', 'minimap', 'tips', 'cb', 'calm'],
 } as const satisfies Record<string, readonly (keyof Settings)[]>;
 
-/** Picture and sound belong to the device, so they are the same for everybody. All other settings go with the person. */
-const OF_DEVICE: ReadonlySet<string> = new Set([...GROUPS.view, ...GROUPS.sound]);
+/**
+ * The picture and the volume belong to the device, so they are the same for everybody. All other settings go with the
+ * person, and with an account also to its other devices (see game/settings-sync.ts).
+ */
+const OF_DEVICE: ReadonlySet<string> = new Set([...GROUPS.view, 'vol']);
+/** Until somebody has an own mix of the sounds, it is the one of this device. */
+const MIX: ReadonlySet<string> = new Set(GROUPS.sound.filter((key) => key !== 'vol'));
 
 type Range = readonly [min: number, max: number];
 
@@ -332,8 +337,11 @@ function loadForDevice(record = readRecord(DEVICE_RECORD)): Partial<Settings> {
 }
 
 function loadForPerson(): Partial<Settings> {
-  if (personInUse() !== FIRST_PERSON) return settingsOfPerson(readRecord(OWN_RECORD));
   const stored = settingsOfPerson(readRecord(DEVICE_RECORD));
+  if (personInUse() !== FIRST_PERSON) {
+    const mix = Object.fromEntries(Object.entries(stored).filter(([key]) => MIX.has(key)));
+    return { ...mix, ...settingsOfPerson(readRecord(OWN_RECORD)) };
+  }
   if (load('cam') !== CAMERA_VERSION) {
     delete stored.dist;
     save('cam', CAMERA_VERSION);
@@ -356,8 +364,15 @@ export const onSettings = (listener: () => void) => {
   listener();
 };
 
+/** Hears which settings the player has just changed. */
+let onChange: (names: string[]) => void = () => {};
+export const watchChanges = (watcher: typeof onChange) => {
+  onChange = watcher;
+};
+
 export function change(changes: Partial<Settings>) {
   Object.assign(settings, changes);
+  onChange(Object.keys(settingsOfPerson(changes)));
   if (IS_DEVELOPMENT && changes.vol !== undefined) save('vol.dev', String(changes.vol));
   saveSettings(changes);
   tellListeners();
@@ -373,9 +388,25 @@ function saveSettings(changes: Partial<Settings>) {
   if (Object.keys(shared).length) save(DEVICE_RECORD, JSON.stringify({ ...readRecord(DEVICE_RECORD), ...shared }));
 }
 
+const ownDefaults = () => settingsOfPerson({ ...DEFAULT_SETTINGS, keys: {}, padKeys: {} });
+
 /** Somebody else plays from now on. */
 export function loadSettingsOfPerson() {
-  Object.assign(settings, settingsOfPerson({ ...DEFAULT_SETTINGS, keys: {}, padKeys: {} }), loadForPerson());
+  Object.assign(settings, ownDefaults(), loadForPerson());
+  tellListeners();
+}
+
+const isUsual = (key: string, value: unknown) =>
+  JSON.stringify(value) === JSON.stringify(DEFAULT_SETTINGS[key as keyof Settings]);
+
+/** What the person in use has set in another way than it comes. */
+export const ownChoices = (): Partial<Settings> =>
+  Object.fromEntries(Object.entries(settingsOfPerson(settings)).filter(([key, value]) => !isUsual(key, value)));
+
+/** From now on the person in use has these choices, and everything else as it comes. */
+export function takeChoices(choices: Partial<Settings>) {
+  Object.assign(settings, ownDefaults(), settingsOfPerson(choices));
+  saveSettings({});
   tellListeners();
 }
 

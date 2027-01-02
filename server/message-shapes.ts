@@ -5,10 +5,13 @@ import { CHANNELS } from '../shared/chat.ts';
 import { EMBLEMS, SEAL_COLORS } from '../shared/family.ts';
 import { JOINT_TASKS } from '../shared/joint.ts';
 import { BRANCHES, LOOK_PLACES, SIDES } from '../shared/lineage.ts';
-import { MAX_PEOPLE } from '../shared/people.ts';
+import { MAX_PEOPLE, MAX_SETTINGS_LENGTH } from '../shared/people.ts';
 
 type Check = (value: unknown) => boolean;
 type Shape = Readonly<Record<string, Check>>;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const optional =
   (check: Check): Check =>
@@ -26,6 +29,11 @@ const oneOf =
   (...values: string[]): Check =>
   (value) =>
     typeof value === 'string' && values.includes(value);
+/** A small object of any content. Only the page that has sent it reads it again. */
+const record =
+  (maxLength: number): Check =>
+  (value) =>
+    isRecord(value) && JSON.stringify(value).length <= maxLength;
 const isNumber: Check = (value) => typeof value === 'number' && Number.isFinite(value);
 const listOf =
   (check: Check, maxLength: number): Check =>
@@ -62,7 +70,15 @@ const SHAPES: Readonly<Record<string, Shape>> = {
   skip: {},
   help: {},
   surge: {},
-  account: { do: oneOf('transfer', 'backup', 'signout', 'child', 'delete'), token: TOKEN, on: optional(whole(0, 1)) },
+  // id: the login that the account no longer wants
+  account: {
+    do: oneOf('transfer', 'backup', 'signout', 'child', 'delete', 'logins', 'unlink'),
+    token: TOKEN,
+    on: optional(whole(0, 1)),
+    id: optional(whole(1, Number.MAX_SAFE_INTEGER)),
+  },
+  // how the player likes to play, for the other devices of the account
+  settings: { token: TOKEN, v: record(MAX_SETTINGS_LENGTH) },
   sig: { k: whole(0, 15) },
   take: { i: whole(0, 15) },
   pick: { k: text(40) },
@@ -124,9 +140,6 @@ const SHAPES: Readonly<Record<string, Shape>> = {
     who: optional(oneOf('all', 'friends', 'none')),
   },
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Reads a message, or throws when it is none of ours. `isDev`: commands for tests are allowed as well. */
 export function readMessage(source: string, isDev: boolean): Record<string, unknown> {

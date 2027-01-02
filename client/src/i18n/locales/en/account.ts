@@ -13,7 +13,7 @@ export const account = {
   eraseWho: 'The account of {name} is deleted, on every device. This goes with it:',
   eraseLives: 'Your bee and your hornet, the level of your lineage, the album and the notebook',
   eraseOthers: 'Friends and bonds, your place in the family, in the league and among the champions',
-  eraseTraces: 'What you have written in the chat, the record of your visits, and all codes',
+  eraseTraces: 'What you have written in the chat, the record of your visits, all codes and logins',
   eraseFinal:
     'It happens at once, and nobody can bring it back. Copies of the database are kept for seven days at most.',
   eraseNow: 'Delete for good',

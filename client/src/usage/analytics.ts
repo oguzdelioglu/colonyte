@@ -4,6 +4,7 @@
 import type { Adventure } from '../../../shared/adventures.ts';
 import type { GoalKind } from '../../../shared/goals.ts';
 import type { Grounding } from '../../../shared/grounding.ts';
+import type { LoginWay } from '../../../shared/login.ts';
 import type { Device } from '../game/device.ts';
 import type { PadKind } from '../game/pad-kinds.ts';
 import { seat } from '../game/seat.ts';
@@ -51,6 +52,8 @@ interface Milestones {
   family_level: { level: number };
   /** The window of the lineage is opened. from: what stands behind it. */
   lineage_opened: { from: 'game' | 'menu' | 'card' };
+  /** Somebody has signed in. linked: an account has a login now. opened: the login has brought one. new: to begin with it. */
+  login: { way: LoginWay; what: 'linked' | 'opened' | 'new' };
   invite_shared: Record<string, never>;
   connection_lost: { side: Side };
   game_error: { message: string };

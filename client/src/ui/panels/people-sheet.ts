@@ -24,8 +24,18 @@ import {
 import { NOBODY, personInUse, usePerson } from '../storage.ts';
 import { createQuestion } from './grown-up-question.ts';
 import { createSum, type Sum } from './grown-ups.ts';
+import { loginSheet } from './login-sheet.ts';
 import { switchRow } from './setting-rows.ts';
-import { backButton, closeSheet, heading, type OpenSheet, paragraph, rebuildSheet, sheet } from './sheet.ts';
+import {
+  backButton,
+  closeSheet,
+  heading,
+  linkButton,
+  type OpenSheet,
+  paragraph,
+  rebuildSheet,
+  sheet,
+} from './sheet.ts';
 import { tile } from './tiles.ts';
 
 /** Somebody is only taken off the list by a second press within this time. */
@@ -181,6 +191,7 @@ export function peopleSheet(session: Session) {
         hasRoomForPeople() ? null : paragraph('people.full'),
         createNewcomers(),
         createProfile(),
+        session.loginWays.length ? linkButton('login.title', () => loginSheet(session)) : null,
         backButton(),
       ].filter((part) => part !== null);
     },

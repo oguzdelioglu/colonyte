@@ -1,9 +1,11 @@
 // The door of the admin page: one password from the environment, and a signed cookie that lasts for a month, also
 // over restarts of the server. Without a password the admin page does not exist. A new password ends all sessions.
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { MIN_PASSWORD_LENGTH } from '../../shared/admin.ts';
 import type { Store } from '../persist.ts';
+import { readCookie } from '../request.ts';
+import { isSame } from '../secret.ts';
 
 const COOKIE = 'colonyte_admin';
 const COOKIE_PATH = '/api/admin';
@@ -11,8 +13,6 @@ const SESSION_SECONDS = 30 * 86400;
 const ENDED_KEY = 'endedAdminSessions';
 
 const digest = (text: string) => createHash('sha256').update(text).digest();
-/** Takes the same time wherever the two differ. */
-const isSame = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
 export class AdminAuth {
   private readonly password: string;
@@ -71,10 +71,4 @@ export class AdminAuth {
 const cookie = (value: string, seconds: number, isSecure: boolean) =>
   `${COOKIE}=${value}; Path=${COOKIE_PATH}; Max-Age=${seconds}; HttpOnly; SameSite=Strict${isSecure ? '; Secure' : ''}`;
 
-function sessionIn({ headers }: IncomingMessage): string {
-  for (const part of (headers.cookie ?? '').split(';')) {
-    const [name, value] = part.trim().split('=');
-    if (name === COOKIE) return value ?? '';
-  }
-  return '';
-}
+const sessionIn = (request: IncomingMessage) => readCookie(request, COOKIE);

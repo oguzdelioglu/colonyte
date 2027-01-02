@@ -6,6 +6,7 @@ import { createElement } from '../dom.ts';
 import { pageLink } from '../page-link.ts';
 import { deviceSheet } from './device-sheets.ts';
 import { eraseSheet } from './erase-sheet.ts';
+import { createLogins } from './login-rows.ts';
 import { subheading, switchRow, wayRow } from './setting-rows.ts';
 import { paragraph } from './sheet.ts';
 
@@ -16,6 +17,7 @@ export function createAccountRows(session: Session, reopen: () => void): HTMLEle
     hasAccount
       ? wayRow('account.devices', 'account.devicesNote', 'account.open', () => deviceSheet(session, reopen))
       : paragraph('account.none'),
+    ...createLogins(session, reopen),
     subheading('settings.privacyHeading'),
     ...(isCounted() ? [switchRow('settings.usage', { isOn: isAllowed, set: answerConsent, note: usageNote })] : []),
     createElement('p', 'pages', {}, pageLink('privacy'), pageLink('terms')),

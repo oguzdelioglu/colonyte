@@ -77,6 +77,8 @@ The pages `/privacy/`, `/terms/` and `/delete-account/` were written from the co
 26. **Moderation.** Reports are looked at within 24 hours if possible. Does the Digital Services Act of the European Union ask for more, such as a contact point or reasons for each decision?
 27. **Terms of use.** Is it enough that whoever plays agrees to them, or is a click needed? Do the sentences on liability and on changes hold toward consumers?
 28. **Shops.** On Steam the game will cost money, on phones it will be free. Which of these texts need other versions there? Before the first app goes out, the privacy policy has to say what the app gives to its store and gets from it: achievements, the key of the account if the cloud of the store keeps it, and the age that the account of the device knows.
+29. **Signing in.** Players can connect their account with Google, Apple, Steam or an e-mail address, from the age of 13. The server stores a keyed fingerprint of the number or the address, never the address. Resend sends the codes from the United States. Which contract and which ground for the transfer are needed, and is 13 the right age in countries where consent is valid only later?
+30. **Children and logins.** A login of a grown-up can also open the profile of a child. A player who already has a login can later say to be younger than 13; the login then stays. Is that acceptable, or does the login have to go?
 
 ## 4. Not verified
 

@@ -14,7 +14,7 @@ export const account: Messages['account'] = {
   eraseWho: '{name} hesabı bütün cihazlarda silinir. Onunla birlikte şunlar da gider:',
   eraseLives: 'Bal arın ve eşek arın, soy seviyen, albümün ve tarla defterin',
   eraseOthers: 'Arkadaşların ve bağların, ailendeki, ligdeki ve şampiyonlar arasındaki yerin',
-  eraseTraces: 'Sohbete yazdıkların, giriş kayıtların ve bütün kodların',
+  eraseTraces: 'Sohbete yazdıkların, ziyaret kayıtların, bütün kodların ve giriş yolların',
   eraseFinal: 'Hemen olur ve kimse geri getiremez. Veritabanının yedekleri en çok yedi gün saklanır.',
   eraseNow: 'Tamamen sil',
   eraseSure: 'Gerçekten silinsin mi?',

@@ -5,6 +5,7 @@ import type { Channel } from './chat.ts';
 import type { Job } from './constants.ts';
 import type { Seal } from './family.ts';
 import type { Inviters } from './friends.ts';
+import type { LoginNote } from './login.ts';
 import type { Deed } from './ranking.ts';
 import type { Decision, ReportKind, Verdict } from './reports.ts';
 
@@ -112,6 +113,10 @@ export interface AdminServerState {
   /** players the server can carry */
   room: number;
   accounts: number;
+  /** accounts that somebody can open with a login */
+  signedIn: number;
+  /** e-mails with a code that went out today; null: this server sends none */
+  mails: number | null;
 }
 
 export type JournalKind =
@@ -257,6 +262,8 @@ export interface AdminAccountDetail {
   /** those with whom the player has a bond, the strongest first; `step` 1..5 */
   bonds: { key: string; name: string; step: number }[];
   inviters: Inviters;
+  /** how the player signs in, without who it is there */
+  logins: LoginNote[];
   /** the last ones, newest first */
   visits: AdminVisit[];
   /** in the last VISIT_DAYS days */

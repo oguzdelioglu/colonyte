@@ -84,10 +84,19 @@ const createAdminPassword = [
   `[ -s $f ] || (umask 077; printf 'ADMIN_PASSWORD=%s\\n' "$(head -c 24 /dev/urandom | base64 | tr '+/' '-_')" > $f)`,
 ].join('; ');
 
+/**
+ * The digests of all logins depend on this secret: without it nobody can sign in to the own account any more. That is why
+ * it is made only when there is no file, and never replaced. The values for the providers are added by hand.
+ */
+const createLoginSecret = [
+  `l=${DIRECTORY}/login.env`,
+  `[ -s $l ] || (umask 077; printf 'LOGIN_SECRET=%s\\n' "$(head -c 48 /dev/urandom | base64 | tr -d '\\n' | tr '+/' '-_')" > $l)`,
+].join('; ');
+
 function sendComposeFile() {
   const prepare = `mkdir -p ${DIRECTORY} /data/colonyte; chown 1000:1000 /data/colonyte`;
   runOnServer(
-    `set -e; ${prepare}; ${createAdminPassword}; cat > ${DIRECTORY}/compose.yml`,
+    `set -e; ${prepare}; ${createAdminPassword}; ${createLoginSecret}; cat > ${DIRECTORY}/compose.yml`,
     run('cat', ['deploy/compose.yml']),
   );
 }

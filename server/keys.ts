@@ -80,6 +80,13 @@ export class Keys {
     this.db.prepare('DELETE FROM codes WHERE player=?').run(id);
   }
 
+  /** One more key for an account that exists. */
+  addKey(id: string, now = Date.now()): string {
+    const token = createKey();
+    this.add(id, token, now);
+    return token;
+  }
+
   private add(id: string, token: string, now = Date.now()) {
     this.db.prepare('INSERT INTO keys(hash,player,at) VALUES(?,?,?)').run(hashOf(token), id, now);
     this.db
@@ -124,10 +131,7 @@ export class Keys {
     const { hash, id, isLasting } = found;
     if (!isLasting) this.db.prepare('DELETE FROM codes WHERE hash=?').run(hash);
     const own = known.find((token) => this.accountOf(token) === id);
-    if (own) return own;
-    const token = createKey();
-    this.add(id, token, now);
-    return token;
+    return own ?? this.addKey(id, now);
   }
 
   private findCode(typedCode: string, now: number): { hash: string; id: string; isLasting: boolean } | null {

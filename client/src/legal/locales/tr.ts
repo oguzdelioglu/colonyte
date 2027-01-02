@@ -39,7 +39,7 @@ export const tr: LegalMessages = {
     rows: [
       {
         name: 'Hesabın',
-        what: 'Seçtiğin ad; bal arınla eşek arının yeri ve durumu; puanın, soyun, yeteneklerin, görünüşün, tarla defterin, ömürlerinin kartları, hedeflerin, oyunda geçirdiğin süre, son girişin ve seni partiye kimlerin çağırabileceği.',
+        what: 'Seçtiğin ad; bal arınla eşek arının yeri ve durumu; puanın, soyun, yeteneklerin, görünüşün, tarla defterin, ömürlerinin kartları, hedeflerin, oyunda geçirdiğin süre, son girişin, seni partiye kimlerin çağırabileceği; tuş, kamera, kontrol, ses ve ekran ayarların.',
         purpose: 'Bütün cihazlarında her şeyi bıraktığın gibi bulursun.',
         time: 'Hesabını silene kadar. Puanı olmayan bir hesap {accountDays} gün açılmazsa silinir.',
       },
@@ -48,6 +48,12 @@ export const tr: LegalMessages = {
         what: 'Hesabının açık olduğu her tarayıcı için bir anahtar, başka cihazlar için de kodlar. Sunucuda yalnız bunların parmak izi durur, ondan anahtar çıkarılamaz.',
         purpose: 'Parolanın yerini tutar.',
         time: 'Cihazı çıkarana ya da hesabı silene kadar. Başka cihaz için alınan kod on dakika geçerlidir.',
+      },
+      {
+        name: 'Giriş yolların',
+        what: 'Yalnız giriş yaparsan: Google, Apple, Steam ya da e-posta ile mi girdiğin, ne zamandan beri, bir de oradaki numaranın ya da adresinin parmak izi. Sunucudaki gizli anahtar olmadan bundan kim olduğun bulunamaz. Adresin kendisi saklanmaz, ad ve fotoğraf istenmez. Apple için bir de bağlantıyı bitirmeye yarayan şifreli bir anahtar durur.',
+        purpose: 'Arını her cihazda geri alırsın. Bir giriş evdeki herkesi açabilir.',
+        time: 'Girişi kaldırana ya da hesabı silene kadar. Apple’ın anahtarı, Apple öğrenene kadar kalır, en çok {farewellDays} gün.',
       },
       {
         name: 'Sen ve ötekiler',
@@ -107,7 +113,8 @@ export const tr: LegalMessages = {
     browserTitle: 'Tarayıcında ne saklanır',
     browser: [
       'Hesaplarının anahtarları, adın ve ayarların. Oyun seni bunlardan tanır.',
-      'Tek bir çerez: {cookie}. Anahtarların ikinci kopyasıdır ve onu yalnız sunucu okuyabilir. Tarayıcı deposunu boşaltırsa arını geri getirir. Son girişinden {cookieDays} gün sonra biter.',
+      'Bir çerez: {cookie}. Anahtarların ikinci kopyasıdır ve onu yalnız sunucu okuyabilir. Tarayıcı deposunu boşaltırsa arını geri getirir. Son girişinden {cookieDays} gün sonra biter.',
+      'Giriş yaparken ikinci bir çerez: {loginCookie}. Gelen yanıtı, girişe başladığın tarayıcıya bağlar ve {loginMinutes} dakika sonra biter.',
       'İstatistikler açıkken PostHog için rastgele bir sayı ve Google’ın adı _ga ile başlayan çerezleri. İstatistikleri kapatınca ikisi de silinir.',
     ],
     statisticsTitle: 'İstatistikler',
@@ -121,13 +128,16 @@ export const tr: LegalMessages = {
     partners: [
       'Cloudflare: oyuna giden her bağlantı onun ağından geçer, bu ağ sunucuyu korur. İnternet adresini görür.',
       'Bir barındırma şirketi: oyunun sunucusu onun Almanya’daki bir veri merkezinde durur.',
-      'Google ve PostHog: yalnız istatistikler için.',
+      'Google ve PostHog: istatistikler için.',
+      'Google, Apple ve Steam: orada giriş yaparsan. Bunu onların kendi sayfasında yaparsın. COLONYTE oynadığını öğrenirler, bize de seni gösteren bir numara gelir.',
+      'Resend: kodunu taşıyan e-postayı gönderir. ABD’de çalışır ve e-postayı adresinle birlikte {mailDays} gün tutar.',
       'GitHub: oraya bir şey yazarsan.',
       'Yasa zorunlu kılmadıkça başka hiç kimse bir şey almaz.',
     ],
     ageTitle: 'Çocuklar ve yaş',
     age: [
       'Sohbet {age} yaşından itibaren açıktır. İnsanların kendi verileri hakkında daha geç karar verebildiği ya da ebeveyn onayı gereken ülkelerde daha sonra açılır:',
+      '{loginAge} yaşından itibaren giriş yapabilirsin. Daha küçükler bir büyüğün girişiyle gelir.',
       'Yaşı küçük olan sohbetsiz oynar. O zaman girişlerindeki adresler de silinir ve yaptığı hiçbir şey sayılmaz.',
       'Küçük çocuklar için bir yetişkinin yanında oynanan çocuk profili var: sohbet, davet, lig ve istatistik yoktur, ad bir listeden seçilir, girişler de adres olmadan saklanır. Bir yetişkin bu profili ayarlardan silebilir.',
     ],
@@ -136,7 +146,7 @@ export const tr: LegalMessages = {
     rights: [
       'Adını başlangıç ekranında değiştirebilir, istatistikleri ayarlardan kapatabilir, hesabını da ona bağlı her şeyle birlikte ayarlardan ya da “Hesap silme” sayfasından silebilirsin.',
       'Türkiye’de KVKK, Avrupa Birliği’nde GDPR gibi yasalar sana başka haklar da verir: hakkında ne saklandığını sormak, bir kopyasını almak, yanlışları düzelttirmek, itiraz etmek ve ülkendeki veri koruma kurumuna şikâyette bulunmak.',
-      'Bunun için yukarıdaki iletişim yolunu kullan. Arının adını ve en son ne zaman oynadığını yaz. Hesapta e-posta adresi olmadığı için, hesabın sana ait olduğunu gösteren bir şey istenecek.',
+      'Bunun için yukarıdaki iletişim yolunu kullan. Arının adını ve en son ne zaman oynadığını yaz. Hesap e-posta adresini bilmediği için, hesabın sana ait olduğunu gösteren bir şey istenecek.',
     ],
     changesTitle: 'Değişiklikler',
     changes: 'Oyun başka bir şey saklamaya başlarsa bu sayfa da değişir ve yeni bir tarih alır.',
@@ -160,9 +170,9 @@ export const tr: LegalMessages = {
     ],
     accountTitle: 'Hesabın',
     account: [
-      'Hesap ilk hayatınla başlar. Onu tarayıcındaki anahtar açar, kimse adres ya da parola istemez.',
-      'Mola menüsündeki “Başka cihaz”dan bir kod al ve bir yere yaz. Anahtar da kod da yoksa hesabı kimse geri getiremez.',
-      'Kodu kimseye verme: kod kimdeyse hesap da ondadır.',
+      'Hesap ilk hayatınla başlar. Onu tarayıcındaki anahtar açar. Başka cihazlarda da açılsın diye giriş yapabilirsin ama zorunda değilsin. Parola hiç yoktur.',
+      'Giriş yap ya da mola menüsündeki “Başka cihaz”dan bir kod alıp bir yere yaz. Anahtar, giriş ve kod yoksa hesabı kimse geri getiremez.',
+      'Kodu kimseye verme, giriş yaptığın hesabı ya da e-posta kutusunu da koru: bunlar kimdeyse arın da ondadır.',
     ],
     rulesTitle: 'Birbirimize nasıl davranırız',
     rules: 'Sohbetin kuralları bunlar. Oyuncuların ve ailelerin adları için de geçerliler.',
@@ -202,6 +212,7 @@ export const tr: LegalMessages = {
     hereTitle: 'Burada sil',
     open: 'Bu tarayıcıda açık olan hesaplar:',
     none: 'Bu tarayıcıda açık bir hesap yok. Yine de bir kodla hesap silebilirsin.',
+    signIn: 'Ya da önce oyunda giriş yap, sonra buraya dön.',
     about: 'Seviye {level} · {life}. ömür',
     child: 'Bu bir çocuk profili. Onu oyunun içinde bir yetişkin siler.',
     now: 'Tamamen sil',
@@ -221,7 +232,7 @@ export const tr: LegalMessages = {
       { title: '“Sil…” düğmesine bas', text: 'Pencere nelerin gideceğini söyler. Sonra “Tamamen sil”e iki kez bas.' },
     ],
     goneTitle: 'Neler silinir',
-    keys: 'Adın ve bütün tarayıcılarının anahtarları',
+    keys: 'Adın, ayarların ve bütün tarayıcılarının anahtarları',
     staysTitle: 'Bir süre daha kalanlar',
     stays: [
       {
@@ -231,6 +242,10 @@ export const tr: LegalMessages = {
       {
         name: 'Hesabın numarası',
         text: '{erasedDays} gün, adın olmadan; tam da bu yapılabilsin diye.',
+      },
+      {
+        name: 'Apple girişini bitiren anahtar',
+        text: 'Apple öğrenene kadar, en çok {farewellDays} gün.',
       },
       {
         name: 'Bir ağın yasağı',

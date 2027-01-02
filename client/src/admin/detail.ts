@@ -5,9 +5,10 @@ import { JOBS, Kind } from '../../../shared/constants.ts';
 import { ENTRIES } from '../../../shared/notebook.ts';
 import { DEEDS, titleFor } from '../../../shared/ranking.ts';
 import { VISIT_DAYS } from '../../../shared/retention.ts';
-import { amount, dateAndTime, deedName, distance, jobName, t, titleName } from '../i18n/index.ts';
+import { amount, dateAndTime, deedName, distance, jobName, longDate, t, titleName } from '../i18n/index.ts';
 import { bondName } from '../ui/bond.ts';
 import { createElement, setText, setVisible } from '../ui/dom.ts';
+import { WAY_NAMES } from '../ui/login/ways.ts';
 import { PERK_LOOKS } from '../ui/perks.ts';
 import { createSureButton } from './card.ts';
 import type { Company } from './company.ts';
@@ -136,6 +137,7 @@ export class DetailWindow {
     bonds: text('detail.bonds'),
     friends: t('party.friends'),
     inviters: text('detail.inviters'),
+    logins: text('detail.logins'),
   });
   private readonly banned = new Section('s-banned', text('accounts.banned'));
   private readonly muted = new Section('s-banned', text('chat.muted'));
@@ -441,6 +443,8 @@ export class DetailWindow {
     );
     player.set('friends', friends.join(', '));
     player.set('inviters', t(INVITERS[inviters]));
+    const since = (at: number) => t('login.since', { date: longDate(new Date(at)) });
+    player.set('logins', detail.logins.map(({ way, at }) => `${t(WAY_NAMES[way])} (${since(at)})`).join(', '));
   }
 
   private linkTo(key: string, name: string): HTMLElement {

@@ -193,6 +193,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 File: `client/src/admin/brand-shapes.ts`, used only on the admin page to name the platform a visitor came from. Outlines from [Simple Icons](https://simpleicons.org), CC0 1.0 Universal. The brands and their signs are trademarks of their owners; COLONYTE is not connected with them.
 
+## 6. Marks of the sign-in services
+
+Files: `client/src/ui/login/google.png`, `client/src/ui/login/steam.png` and the outline of the Apple logo in `client/src/ui/login/buttons.ts`, used only on the buttons for signing in. They come from the official material that [Google](https://developers.google.com/identity/branding-guidelines), [Valve](https://partner.steamgames.com/doc/features/auth) and [Apple](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple) publish for this purpose. They are trademarks of their owners, and the license of COLONYTE does not cover them: whoever copies the game needs the permission of these companies. COLONYTE is not connected with them.
+
 <!-- shipped:end -->
 
 ## Published short formulas

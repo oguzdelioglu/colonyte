@@ -2,6 +2,7 @@
 // the code, so that the pages cannot say anything else than what happens.
 import { MAX_CHAT_LINES } from '../../../../shared/chat.ts';
 import { chatAge } from '../../../../shared/chat-rules.ts';
+import { CODE_MINUTES, LOGIN_AGE, LOGIN_COOKIE } from '../../../../shared/login.ts';
 import { KEYS_COOKIE } from '../../../../shared/people.ts';
 import { BOARD_SIZE } from '../../../../shared/ranking.ts';
 import { REPORT_HOURS } from '../../../../shared/reports.ts';
@@ -12,7 +13,9 @@ import {
   CHAT_HOURS,
   COOKIE_DAYS,
   ERASED_DAYS,
+  FAREWELL_DAYS,
   JOURNAL_HOURS,
+  MAIL_DAYS,
   REPORT_DAYS,
   VISIT_DAYS,
 } from '../../../../shared/retention.ts';
@@ -32,6 +35,11 @@ const FACTS = {
   cookie: `<code>${KEYS_COOKIE}</code>`,
   cookieDays: COOKIE_DAYS,
   erasedDays: ERASED_DAYS,
+  farewellDays: FAREWELL_DAYS,
+  loginAge: LOGIN_AGE,
+  loginCookie: `<code>${LOGIN_COOKIE}</code>`,
+  loginMinutes: CODE_MINUTES,
+  mailDays: MAIL_DAYS,
   journalHours: JOURNAL_HOURS,
   reportDays: REPORT_DAYS,
   reportHours: REPORT_HOURS,

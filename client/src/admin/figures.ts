@@ -1,6 +1,7 @@
 // The large numbers at the top, and how the server is doing.
 import type { AdminState, HistorySample } from '../../../shared/admin.ts';
 import { Kind } from '../../../shared/constants.ts';
+import { MAILS_PER_DAY } from '../../../shared/login.ts';
 import { amount, kilograms, t } from '../i18n/index.ts';
 import { createElement, setText } from '../ui/dom.ts';
 import { SEASONS } from '../ui/seasons.ts';
@@ -52,7 +53,8 @@ export class Tiles {
     this.show('visitors', people.length - inGame.length, text('top.visitorsNote'));
     this.show('bots', bots.bees + bots.hornets, text('top.botsNote', { bees: bots.bees, hornets: bots.hornets }));
     this.show('peak', this.peak, text('top.peakNote'));
-    this.show('accounts', server.accounts, text('top.accountsNote'));
+    const { signedIn } = server;
+    this.show('accounts', server.accounts, text(signedIn ? 'top.signedIn' : 'top.accountsNote', { n: signedIn }));
     return inGame.length;
   }
 
@@ -62,7 +64,7 @@ export class Tiles {
   }
 }
 
-const FACTS = ['tick', 'memory', 'uptime', 'world', 'room'] as const;
+const FACTS = ['tick', 'memory', 'uptime', 'world', 'room', 'mails'] as const;
 
 export class ServerFacts {
   readonly root: HTMLElement;
@@ -90,5 +92,7 @@ export class ServerFacts {
       `${t(SEASONS[Math.floor(server.season) % SEASONS.length]!)} · ${t('status.honey')} ${kilograms(server.honey)} kg`,
     );
     show('room', text('server.roomValue', { n: server.room }));
+    const { mails } = server;
+    show('mails', mails === null ? text('server.mailsOff') : `${amount(mails)} / ${amount(MAILS_PER_DAY)}`);
   }
 }

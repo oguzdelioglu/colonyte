@@ -777,7 +777,10 @@ export const tr: GuideMessages = {
   questions: {
     account: 'Ücretli mi, üyelik gerekir mi?',
     accountAnswer:
-      'Hayır. Üyelik de parola da yok: arın, oynadığın tarayıcıya bağlıdır. Başka cihazda da oynamak için mola menüsünden “Başka cihaz”ı seç, oradaki resmi okut ya da kodu yaz. Arın hep en son açtığın cihazdadır. Aynı pencere sana bir yere yazacağın bir kod da verir. Bütün cihazlarını kaybetsen bile hesabını o kodla geri alırsın.',
+      'Hayır. Hemen başlarsın, arın oynadığın tarayıcıya bağlıdır. Başka cihazda da oynamak için mola menüsünden “Başka cihaz”ı seç, oradaki resmi okut ya da kodu yaz. Arın hep en son açtığın cihazdadır. Aynı pencere sana bir yere yazacağın bir kod da verir. Bütün cihazlarını kaybetsen bile hesabını o kodla geri alırsın.',
+    login: 'Giriş yaparak ilerlememi nasıl korurum?',
+    loginAnswer:
+      'Başlangıç ekranında “Giriş yap” görünüyorsa oradaki yollardan birini seç; sonradan ayarların “Hesap” sayfasından da yapabilirsin. Hiçbir şey kaybolmaz: giriş, elindeki arıya eklenir. Başka cihazda aynı yolla giriş yapınca soyun, albümün, arkadaşların ve ayarların orada olur. Bir giriş en çok {n} oyuncu açar, yani bütün aile paylaşabilir; çocuklar hep bir büyükle birlikte gelir. Parola hiç yoktur, girişi istediğin zaman kaldırabilirsin.',
     takeoff: 'Arım neden kalkmıyor?',
     takeoffAnswer:
       'Bir kez {up} bas ve ekranda yazanı oku. Çoğunlukla kanatların soğuk ya da ıslaktır ve arın birkaç saniye sonra kendiliğinden kalkar. Enerjisi bittiyse önce bir şey içmesi ya da dinlenmesi gerekir.',
@@ -818,7 +821,7 @@ export const tr: GuideMessages = {
       'Pusuladaki simgeyi izle. Uzaktaysa ışık sütunu, yakındaysa yanıp sönen çiçek ya da göz görürsün. Kovanda işaret, hangi peteğin hangi yüzünde olduğunu da yazar. Bir türlü olmuyorsa başka görev iste.',
     privacy: 'Oyunu işletenler neleri görür?',
     privacyAnswer:
-      'Adını, arını ve başardığı her şeyi, arkadaşlarını, partini ve aileni, sohbette yazdıklarını; her girişin için de zamanını, internet adresini (IP), ülkeni ve cihazının türünü. E-posta adresi, parola ve reklam yok. Her birinin neye yaradığı ve ne zaman silindiği gizlilik politikasında yazıyor.',
+      'Adını, arını ve başardığı her şeyi, arkadaşlarını, partini ve aileni, sohbette yazdıklarını; her girişin için de zamanını, internet adresini (IP), ülkeni ve cihazının türünü. Giriş yaptıysan hangi hizmetle yaptığını görürler, orada kim olduğunu görmezler. E-posta adresin saklanmaz, parola ve reklam yoktur. Her birinin neye yaradığı ve ne zaman silindiği gizlilik politikasında yazıyor.',
     erase: 'Hesabımı nasıl silerim?',
     eraseAnswer:
       'Ayarların “Hesap” sayfasından ya da “Hesap silme” sayfasından; ikincisi oyunu açmadan da çalışır. Hesaba bağlı her şey hemen ve bütün cihazlarda silinir, kimse geri getiremez.',

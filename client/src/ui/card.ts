@@ -10,6 +10,7 @@ import { createCardPicture, savePicture, toFile } from './card-picture.ts';
 import { createElement, type IconName, icon, keycap, usesCompact, usesTouch } from './dom.ts';
 import { createLineageWay } from './lineage/way.ts';
 import { deviceSheet } from './panels/device-sheets.ts';
+import { loginSheet } from './panels/login-sheet.ts';
 import { sheetOpen } from './panels/sheet.ts';
 import { PERK_LOOKS } from './perks.ts';
 
@@ -235,7 +236,10 @@ export class EndScreen {
   private createCodeOffer(): HTMLElement {
     const onclick = () => {
       this.onUi();
-      deviceSheet(this.session, () => this.onUi());
+      const { session } = this;
+      const onClose = () => this.onUi();
+      if (session.loginWays.length) loginSheet(session, { saves: true, onClose });
+      else deviceSheet(session, onClose);
     };
     return createElement('button', 'link keep', { type: 'button', onclick }, icon('key'), t('account.offer'));
   }

@@ -1,0 +1,183 @@
+/* Signing in: the buttons of the ways, the fields for the address and the code, and who has come with the login. */
+
+.login-window .sheet {
+  width: min(420px, 100%);
+}
+.sign-ins {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+/* The rules of Google, Apple and Steam for their buttons say: as large as each other, in their own colours, and the marks
+   as they are. */
+.sign-in {
+  --tall: 48px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--tall);
+  padding: 0 calc(var(--tall) + 4px);
+  border-radius: 9px;
+  font-size: 17px;
+  font-weight: 550;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: filter 0.15s;
+}
+.sign-in:hover {
+  filter: brightness(0.94);
+}
+.sign-in:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.by-google {
+  color: #1f1f1f;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #747775;
+}
+.by-google img {
+  position: absolute;
+  left: 14px;
+  width: 22px;
+  height: 22px;
+}
+.by-apple {
+  color: #000;
+  background: #fff;
+}
+.apple-mark {
+  position: absolute;
+  left: 2px;
+  top: 0;
+  width: var(--tall);
+  height: var(--tall);
+}
+.apple-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: #000;
+}
+.by-steam {
+  padding: 0;
+  background: #171a21;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+}
+.by-steam:hover {
+  filter: brightness(1.2);
+}
+.by-steam img {
+  width: 180px;
+  height: 35px;
+}
+.by-mail {
+  color: var(--cream);
+  background: rgb(255 244 217 / 0.1);
+}
+.by-mail:hover {
+  filter: brightness(1.2);
+}
+.by-mail .iw {
+  position: absolute;
+  left: 14px;
+  display: grid;
+}
+.by-mail .ic {
+  width: 23px;
+  height: 23px;
+}
+.login-window .m-note:empty {
+  display: none;
+}
+.sheet .small-print {
+  font-size: max(var(--least), 12.5px);
+  line-height: 1.45;
+}
+.small-print .link {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* An address is no code: no large letters far apart */
+.inp.plain {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+}
+.inp.digits {
+  font-size: 30px;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.login-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+}
+.login-ways .link:disabled {
+  opacity: 0.6;
+  text-decoration: none;
+  cursor: default;
+}
+.login-window h3 {
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--pollen);
+}
+.people .who > span:last-child:not(.iw) {
+  grid-column: 2 / -1;
+}
+.choice li:not(.here) .who > .iw {
+  visibility: hidden;
+}
+.logins {
+  display: grid;
+  gap: 2px;
+}
+
+/* The button on the start screen */
+.m-top .m-login {
+  display: inline-flex;
+  flex: none;
+  gap: 7px;
+  color: var(--cream);
+  white-space: nowrap;
+}
+.m-top .m-login[hidden] {
+  display: none;
+}
+.m-login .ic {
+  color: var(--honey);
+}
+.m-top .brief {
+  display: none;
+}
+@media (max-width: 479px) {
+  .m-top:has(> .m-login:not([hidden])) .btn {
+    min-width: 40px;
+    padding-inline: 9px;
+  }
+  .m-top:has(> .m-login:not([hidden])) .whole {
+    display: none;
+  }
+  .m-top:has(> .m-login:not([hidden])) .brief {
+    display: inline;
+  }
+}
+@media (max-width: 374px) {
+  .m-top :is(.m-login, .m-chip) .iw {
+    display: none;
+  }
+  .sign-in {
+    padding-right: 8px;
+  }
+}

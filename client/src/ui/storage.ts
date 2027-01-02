@@ -15,6 +15,8 @@ const PERSONAL: ReadonlySet<string> = new Set([
   'flown',
   'again',
   'own',
+  'synced',
+  'logins',
   'goals',
 ]);
 

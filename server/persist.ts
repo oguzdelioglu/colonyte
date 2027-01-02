@@ -23,6 +23,7 @@ import { HALL_SCHEMA, Hall } from './hall.ts';
 import { KEYS_SCHEMA, Keys, randomCode } from './keys.ts';
 import type { Legacies, SharedLegacy } from './legacy.ts';
 import type { StoredLineage } from './lineage.ts';
+import { LOGINS_SCHEMA, LoginTable } from './logins.ts';
 import { pointsOf, storedTallies, type Tallies, talliesOf, tallyFromLives } from './ranking.ts';
 import { REPORTS_SCHEMA, ReportTable } from './reports.ts';
 import { VISITS_SCHEMA, Visits } from './visits.ts';
@@ -122,6 +123,8 @@ interface ProfileMeta extends SharedLegacy {
   muted?: number;
   /** the player has accepted the rules of the chat */
   chat?: ChatAnswer;
+  /** how the player likes to play, as the page has sent it (ms since 1970); see client/src/game/settings-sync.ts */
+  settings?: { at: number; v: object };
   /** names that the admin has taken away from the player (see game/naming.ts) */
   taken?: string[];
   /** who can invite the player to a party; without a choice everyone can */
@@ -149,6 +152,7 @@ export class Store {
   readonly families: FamilyTable;
   readonly hall: Hall;
   readonly reports: ReportTable;
+  readonly logins: LoginTable;
   private readonly erased: ErasedAccounts;
   private db: DatabaseSync;
   constructor(file: string) {
@@ -164,6 +168,7 @@ export class Store {
       FAMILIES_SCHEMA,
       HALL_SCHEMA,
       REPORTS_SCHEMA,
+      LOGINS_SCHEMA,
     ];
     this.db.exec(SCHEMA + BANS + parts.join(''));
     this.addColumns();
@@ -175,6 +180,7 @@ export class Store {
     this.families = new FamilyTable(this.db);
     this.hall = new Hall(this.db);
     this.reports = new ReportTable(this.db);
+    this.logins = new LoginTable(this.db);
   }
 
   /** Brings a database from the time before the later columns up to date. */
@@ -250,8 +256,8 @@ export class Store {
       this.db.prepare('DELETE FROM players WHERE id=?').run(id);
       this.db.prepare(`DELETE FROM bans WHERE player=? AND network=''`).run(id);
       this.db.prepare(`UPDATE bans SET player='',name='' WHERE player=?`).run(id);
-      const { keys, visits, album, bonds, families, hall, reports } = this;
-      for (const table of [keys, visits, album, bonds, families, hall, reports]) table.erase(id);
+      const { keys, visits, album, bonds, families, hall, reports, logins } = this;
+      for (const table of [keys, visits, album, bonds, families, hall, reports, logins]) table.erase(id);
       if (key) {
         this.accounts.forgetPlayer(key);
         this.album.forgetKiller(key);
@@ -398,6 +404,7 @@ export class Store {
     this.hall.removeOrphans();
     this.reports.removeOld();
     this.reports.removeOrphans();
+    this.logins.removeOrphans();
   }
   /** Makes a consistent copy while running. The newest `keep` copies stay; other files in the directory are not touched. */
   backup(directory: string, keep = KEPT_BACKUPS): string {

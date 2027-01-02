@@ -19,6 +19,7 @@ import type { FamilyGoal, GoalKind, GoalsView } from '../../../shared/goals.ts';
 import type { SwarmStage } from '../../../shared/hollows.ts';
 import type { JointEvent, JointNews, JointPart, JointTask, Possibilities } from '../../../shared/joint.ts';
 import type { AlbumEntry, LineageView, Side, Tree } from '../../../shared/lineage.ts';
+import type { LoginNote, LoginWay } from '../../../shared/login.ts';
 import type { MatePlace, PartyCandidate, PartyMember, PartyNews, TeamNews } from '../../../shared/party.ts';
 import type { KeyHolder } from '../../../shared/people.ts';
 import type { MeadowPlaces } from '../../../shared/places.ts';
@@ -84,7 +85,11 @@ export interface Peek {
     /** The profile of a child. */
     child?: 1;
     family: PeekFamily | null;
+    /** There is a login that opens this account. */
+    signed?: 1;
   } | null;
+  /** How one can sign in on this server. */
+  ways?: LoginWay[];
   places: MeadowPlaces;
   players: number;
   now: number;
@@ -142,6 +147,10 @@ export interface Welcome {
   lives: number;
   /** The profile of a child. */
   child?: 1;
+  /** How the player likes to play, as another device has sent it at this time. */
+  settings?: { at: number; v: unknown };
+  /** The logins that open this account, if there are any. */
+  logins?: LoginNote[];
 }
 
 /** The current task of the player. */
@@ -288,9 +297,9 @@ export interface RefusalReport {
 
 /**
  * transfer: a code for a device that is at hand. backup: a code to write down. signout: only this device stays.
- * child: makes the account that of a child, or ends that.
+ * child: makes the account that of a child, or ends that. logins: only asks. unlink: one login no longer opens it.
  */
-export type AccountRequest = 'transfer' | 'backup' | 'signout' | 'child';
+export type AccountRequest = 'transfer' | 'backup' | 'signout' | 'child' | 'logins' | 'unlink';
 /** `delete` is answered with the message `erased`. */
 export type AccountWish = AccountRequest | 'delete';
 export interface AccountAnswer {
@@ -304,6 +313,7 @@ export interface AccountAnswer {
   backup: 0 | 1;
   /** After a request of this name: whether it is the account of a child now. */
   child?: 0 | 1;
+  logins: LoginNote[];
 }
 
 /**
@@ -359,6 +369,8 @@ export interface ServerMessages {
   /** The player was away for too long: the bee rests, and its place is free. */
   rest: object;
   account: AccountAnswer;
+  /** The server has the settings of the player, and this is their time. */
+  settings: { at: number };
   /** The key for the account of a code, and whose it is. Null: the code opens nothing. */
   recovered: { token: string | null } & Partial<Omit<KeyHolder, 'key'>>;
   /** Instead of `welcome`: a life has ended while the player was away. The next one begins when the player has chosen. */

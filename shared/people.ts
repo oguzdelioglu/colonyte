@@ -5,6 +5,9 @@ export const MAX_PEOPLE = 8;
 /** The cookie with their keys, see server/key-cookie.ts. The privacy policy names it. */
 export const KEYS_COOKIE = 'colonyte_keys';
 
+/** The settings of a player that go with the account, as JSON. A message has room for no more. */
+export const MAX_SETTINGS_LENGTH = 1700;
+
 /** The form of a key that opens an account. */
 export const ACCOUNT_KEY = /^[\w-]{20,80}$/;
 

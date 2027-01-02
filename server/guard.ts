@@ -27,6 +27,11 @@ const CONNECTIONS: Supply = { size: 40, refill: 2 };
 const NEW_LIVES: Supply = { size: 10, refill: 90 };
 const CODES: Supply = { size: 8, refill: 60 };
 const LOGINS: Supply = { size: 6, refill: 60 };
+const SIGN_INS: Supply = { size: 12, refill: 30 };
+const MAILS: Supply = { size: 5, refill: 1200 };
+/** The same for a whole block of networks, see `blockOf`. */
+const SIGN_INS_OF_BLOCK: Supply = { size: 40, refill: 10 };
+const MAILS_OF_BLOCK: Supply = { size: 10, refill: 600 };
 
 /** Points for bad behaviour. With this many the address is banned; they are forgotten one after the other. */
 const BAN_POINTS = 3;
@@ -70,6 +75,15 @@ export function networkOf(address: string): string {
     .slice(0, 4)
     .map((group) => Number.parseInt(group, 16).toString(16))
     .join(':')}::`;
+}
+
+/**
+ * A connection with IPv6 often brings thousands of networks. Where a stranger can use up something that belongs to all,
+ * they count together as well. '' for IPv4.
+ */
+function blockOf(address: string): string {
+  const network = networkOf(address);
+  return network.includes(':') ? `${network.split(':').slice(0, 3).join(':')}::/48` : '';
 }
 
 export class Guard {
@@ -142,6 +156,16 @@ export class Guard {
     return this.isExempt(address) || this.use(this.visitorAt(address), LOGINS);
   }
 
+  /** Whether a player can begin to sign in once more (see login.ts). */
+  allowsSignIn(address: string): boolean {
+    return this.isExempt(address) || this.useWithBlock(address, SIGN_INS, SIGN_INS_OF_BLOCK);
+  }
+
+  /** Whether there can be one more e-mail with a code. */
+  allowsMail(address: string): boolean {
+    return this.isExempt(address) || this.useWithBlock(address, MAILS, MAILS_OF_BLOCK);
+  }
+
   // ---- bad behaviour ----
 
   /** Returns true when the address is banned from now on. */
@@ -175,7 +199,10 @@ export class Guard {
   }
 
   private visitorAt(address: string): Visitor {
-    const network = networkOf(address);
+    return this.visitorOf(networkOf(address));
+  }
+
+  private visitorOf(network: string): Visitor {
     let visitor = this.visitors.get(network);
     if (!visitor) {
       visitor = { connections: 0, points: 0, pointsAt: 0, bans: 0, bannedUntil: 0, supplies: new Map() };
@@ -191,6 +218,11 @@ export class Guard {
   private leftOf({ supplies }: Visitor, supply: Supply): number {
     const known = supplies.get(supply);
     return known ? Math.min(supply.size, known.left + (this.now() - known.at) / supply.refill) : supply.size;
+  }
+
+  private useWithBlock(address: string, supply: Supply, supplyOfBlock: Supply): boolean {
+    const block = blockOf(address);
+    return this.use(this.visitorAt(address), supply) && (!block || this.use(this.visitorOf(block), supplyOfBlock));
   }
 
   private use(visitor: Visitor, supply: Supply): boolean {

@@ -11,10 +11,13 @@ import { answerErase, ERASE_PATH } from './erase-request.ts';
 import { Game } from './game.ts';
 import { Guard, networkOf, type Refusal } from './guard.ts';
 import { answerKeys, KEYS_PATH } from './key-cookie.ts';
+import { readLoginSettings } from './login/settings.ts';
+import { LoginDesk } from './login.ts';
 import { banMessage } from './moderation.ts';
 import { addresses, isLocal, isLoopback } from './net.ts';
 import { originOf } from './origin.ts';
 import { Store } from './persist.ts';
+import { sendJson } from './request.ts';
 import { serveStatic } from './static.ts';
 import { forwardUsage } from './usage.ts';
 
@@ -57,6 +60,8 @@ const FIRST_BACKUP_MS = 600_000;
 const BACKUP_INTERVAL_MS = BACKUP_HOURS * 3600_000;
 /** Accounts that nobody has used for long are looked for once a day. */
 const PRUNE_INTERVAL_MS = 24 * 3600_000;
+/** How often a provider hears of logins that are gone. */
+const FAREWELL_INTERVAL_MS = 300_000;
 /** Time for the closing messages to reach the players. */
 const SHUTDOWN_DELAY_MS = 300;
 
@@ -64,6 +69,11 @@ const store = new Store(DATABASE);
 store.prune();
 const guard = new Guard({ connections: MAX_PER_IP, players: MAX_PLAYERS_PER_IP });
 const game = new Game({ store, guard, maxPlayers: MAX_PLAYERS, awayLimit: AWAY_LIMIT });
+const loginSettings = readLoginSettings(process.env);
+const desk =
+  loginSettings && new LoginDesk({ settings: loginSettings, store, guard, profileOf: (id) => game.profileOf(id) });
+game.loginWays = desk?.ways ?? [];
+game.loginMails = () => desk?.mailsToday ?? null;
 game.start();
 
 // ---- connections ----
@@ -84,11 +94,13 @@ function hasOwnOrigin(request: IncomingMessage): boolean {
 /** An app carries its pages with it. They may play and count milestones, but get nothing that needs a cookie. */
 const isFromApp = ({ headers }: IncomingMessage) => APP_ORIGINS.has(headers.origin ?? '');
 
-function forwardedAddress(request: IncomingMessage): string | undefined {
-  return String(request.headers['x-forwarded-for'] ?? '')
+function forwardedAddress(request: IncomingMessage): string {
+  const address = String(request.headers['x-forwarded-for'] ?? '')
     .split(',')
     .at(-TRUSTED_PROXIES)
     ?.trim();
+  // nobody comes from this computer through a proxy, and whoever says so wants to have no limits
+  return address && !isLoopback(address) ? address : '';
 }
 
 const addressOf = (request: IncomingMessage) =>
@@ -162,11 +174,6 @@ function acceptWebSocket(request: IncomingMessage, socket: Duplex, head: Buffer)
 const serveFile = serveStatic(DIST);
 const passOnUsage = USAGE_URL ? forwardUsage(USAGE_URL) : null;
 
-function sendJson(response: ServerResponse, value: unknown) {
-  response.setHeader('content-type', 'application/json');
-  response.end(JSON.stringify(value));
-}
-
 /** Addresses for others in the network. Shown only on the computer that runs the server. */
 function shareableAddresses(request: IncomingMessage) {
   if (!IS_LAN_ONLY || !isLoopback(request.socket.remoteAddress ?? '')) return [];
@@ -195,6 +202,9 @@ function handleRequest(request: IncomingMessage, response: ServerResponse) {
 /** What the page sends besides the WebSocket, and its files. */
 function answerPage(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const isOwnPage = hasOwnOrigin(request);
+  if (desk?.isResponsibleFor(request.url ?? '')) {
+    return desk.answer(request, response, !!request.headers.origin && isOwnPage, addressOf(request));
+  }
   // a browser always names the page that sends something
   if (request.headers.origin && isOwnPage) {
     if (request.url === KEYS_PATH) return answerKeys(store, request, response);
@@ -251,10 +261,12 @@ function tidy() {
   game.journal.tidy();
   store.visits.removeOld();
   store.keys.removeOldCodes();
+  desk?.tidy();
   for (const [network, at] of refusalNotedAt) if (Date.now() - at > TIDY_INTERVAL_MS) refusalNotedAt.delete(network);
 }
 setInterval(tidy, TIDY_INTERVAL_MS).unref();
 setInterval(() => store.prune(), PRUNE_INTERVAL_MS).unref();
+if (desk) setInterval(() => void desk.sayFarewell(), FAREWELL_INTERVAL_MS).unref();
 
 function backUp(directory: string) {
   try {

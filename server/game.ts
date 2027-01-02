@@ -3,6 +3,7 @@
 
 import { type BotSettings, readBotSettings } from '../shared/bots.ts';
 import { AWAY, DT, type Job, Kind, MIN_BEES, SNAP_EVERY, TICK } from '../shared/constants.ts';
+import type { LoginWay } from '../shared/login.ts';
 import { MAX_PLAYERS } from '../shared/places.ts';
 import type { SelfState } from '../shared/protocol.ts';
 import { POINTS_PER_XP, titleFor } from '../shared/ranking.ts';
@@ -169,6 +170,10 @@ export class Game {
   moderation: Moderation;
   /** what has happened lately, for the admin page */
   journal = new Journal();
+  /** how players can sign in on this server (see login.ts) */
+  loginWays: LoginWay[] = [];
+  /** how many e-mails with a code have gone out today; null: none ever do */
+  loginMails: () => number | null = () => null;
   maxPlayers: number;
   awayLimit: number;
   /** whether bot hornets live in this world */

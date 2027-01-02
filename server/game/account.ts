@@ -1,5 +1,6 @@
 // The account of a player on several devices. A code opens it on one more device, and the ones before stay signed in: the
-// bee goes to the page that was opened last. Nobody has to give a name or an address for this.
+// bee goes to the page that was opened last. Nobody has to give a name or an address for this. Whoever likes can also sign
+// in (see login.ts).
 import type { Client } from '../client.ts';
 import type { Owner } from '../entity.ts';
 import type { Game } from '../game.ts';
@@ -25,8 +26,9 @@ const OFFER_STEP = 300;
 
 /**
  * transfer: a code for another device that is at hand. backup: a code to write down. signout: only this device stays.
- * child: turns the account into the profile of a child, or back. delete: the account is gone for good.
- * All others tell how many devices are signed in, and whether there is a code that somebody has written down.
+ * child: turns the account into the profile of a child, or back. logins: only asks. unlink: a login no longer opens the
+ * account. delete: the account is gone for good. All others tell how many devices are signed in, whether there is a code
+ * that somebody has written down, and which logins open the account.
  */
 export function manageAccount(game: Game, client: Client, message: ClientMessage) {
   const { keys } = game.store;
@@ -45,8 +47,23 @@ export function manageAccount(game: Game, client: Client, message: ClientMessage
   if (request === 'transfer') Object.assign(answer, { code: keys.transferCode(id), s: TRANSFER_SECONDS });
   else if (request === 'backup') answer.code = keys.backupCode(id);
   else if (request === 'child') answer.child = setChild(game, id, message.on === 1);
-  else signOutOthers(game, client, id, token);
-  client.raw({ ...answer, devices: keys.countOf(id), backup: keys.hasBackupCode(id) ? 1 : 0 });
+  else if (request === 'unlink') game.store.logins.unlink(id, Number(message.id));
+  else if (request === 'signout') signOutOthers(game, client, id, token);
+  const logins = game.store.logins.of(id);
+  client.raw({ ...answer, devices: keys.countOf(id), backup: keys.hasBackupCode(id) ? 1 : 0, logins });
+}
+
+/** How the player likes to play. Every other device of the account gets it at the next visit. */
+export function keepSettings(game: Game, client: Client, message: ClientMessage) {
+  const id = game.store.keys.accountOf(readToken(message.token));
+  const profile = game.profileOf(id);
+  if (!profile || game.time - (client.accountAt.settings ?? -99) <= REQUEST_INTERVAL) return;
+  client.accountAt.settings = game.time;
+  // two devices never have the same time, whatever the clock does
+  const at = Math.max(Date.now(), (profile.meta.settings?.at ?? 0) + 1);
+  profile.meta.settings = { at, v: message.v as object };
+  game.store.put(id, profile);
+  client.raw({ t: 'settings', at });
 }
 
 function setChild(game: Game, id: string, isChild: boolean): 0 | 1 {
@@ -86,7 +103,7 @@ export function redeemCode(game: Game, client: Client, { code, keys }: ClientMes
 export function offerCode({ store }: Game, { id, profile }: Owner, minSeconds = WORTH_KEEPING): boolean {
   if (profile.meta.offered || playedSeconds(profile) < minSeconds) return false;
   profile.meta.offered = 1;
-  return store.keys.countOf(id) === 1 && !store.keys.hasBackupCode(id);
+  return store.keys.countOf(id) === 1 && !store.keys.hasBackupCode(id) && !store.logins.has(id);
 }
 
 /** Once per second for everyone who is in the game. */

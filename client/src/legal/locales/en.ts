@@ -42,7 +42,7 @@ export const en = {
     rows: [
       {
         name: 'Your account',
-        what: 'The name you have chosen, your bee and your hornet with their place and condition, your points, lineage, abilities, look and notebook, the cards of your lives, your goals, the time you have played, your last visit, and who may invite you.',
+        what: 'The name you have chosen, your bee and your hornet with their place and condition, your points, lineage, abilities, look and notebook, the cards of your lives, your goals, the time you have played, your last visit, who may invite you, and your settings for keys, camera, controls, sounds and display.',
         purpose: 'You find everything as you left it, on all your devices.',
         time: 'Until you delete the account. One without points goes after {accountDays} days without a visit.',
       },
@@ -51,6 +51,12 @@ export const en = {
         what: 'A key for every browser in which your account is open, and the codes for other devices. The server keeps only their fingerprints, which do not reveal the key.',
         purpose: 'They take the place of a password.',
         time: 'Until you sign a device out or delete the account. A code for another device ends after ten minutes.',
+      },
+      {
+        name: 'Logins',
+        what: 'Only if you sign in: whether with Google, Apple, Steam or an e-mail address, since when, and a fingerprint of your number there or of your address. Without a secret of the server nobody can find out from it who you are. The address itself is not stored, and we ask for no name and no picture. For Apple there is also a sealed key with which the game ends the connection.',
+        purpose: 'You get your bee back on every device. One login can open everybody in your household.',
+        time: 'Until you remove the login or delete the account. The key for Apple stays until Apple knows of it, {farewellDays} days at most.',
       },
       {
         name: 'You and the others',
@@ -110,7 +116,8 @@ export const en = {
     browserTitle: 'What stays in your browser',
     browser: [
       'The keys of your accounts, your name and your settings. By them the game knows you.',
-      'One cookie, {cookie}. It is a second copy of the keys that only the server can read. When the browser empties its storage, it brings your bee back. It ends {cookieDays} days after your last visit.',
+      'A cookie, {cookie}. It is a second copy of the keys that only the server can read. When the browser empties its storage, it brings your bee back. It ends {cookieDays} days after your last visit.',
+      'While you sign in, a second cookie, {loginCookie}. It connects the answer with the browser in which you have begun, and ends after {loginMinutes} minutes.',
       'While the statistics are on: a random number for PostHog, and the cookies of Google, whose names begin with _ga. When you switch the statistics off, both are deleted.',
     ],
     statisticsTitle: 'Statistics',
@@ -124,13 +131,16 @@ export const en = {
     partners: [
       'Cloudflare: every connection to the game goes through its network, which protects the server. It sees your internet address.',
       'A hosting company: the server of the game stands in one of its data centres in Germany.',
-      'Google and PostHog: only for the statistics.',
+      'Google and PostHog: for the statistics.',
+      'Google, Apple and Steam: when you sign in there. You do that on their own page. They learn that you play COLONYTE, and we get a number that stands for you.',
+      'Resend: sends the e-mail with your code. It works in the United States and keeps the e-mail with your address for {mailDays} days.',
       'GitHub: when you write there.',
       'Nobody else gets anything, unless the law demands it.',
     ],
     ageTitle: 'Children and age',
     age: [
       'The chat is open from the age of {age}. In countries where people decide about their own data only later, or where a parent has to agree, it opens later:',
+      'You can sign in from the age of {loginAge}. Whoever is younger comes along with the login of a grown-up.',
       'Whoever is younger plays without the chat. Then the addresses of the visits are deleted as well, and nothing is counted.',
       'For small children there is the profile of a child, which plays beside a grown-up: without chat, invitations, league and statistics, with a name from a list, and with visits that are stored without an address. A grown-up can delete it in the settings.',
     ],
@@ -139,7 +149,7 @@ export const en = {
     rights: [
       'You can change your name on the start page, switch the statistics off in the settings, and delete your account with everything that belongs to it, in the settings or on the page “Delete account”.',
       'Laws such as the GDPR in the European Union and the KVKK in Türkiye also give you the right to ask what is stored about you, to get a copy of it, to have mistakes corrected, to object, and to complain to the data protection authority of your country.',
-      'Use the contact above for that. Say what your bee is called and when you played last. An account knows no e-mail address, so you will be asked for something that shows that it is yours.',
+      'Use the contact above for that. Say what your bee is called and when you played last. An account does not know your e-mail address, so you will be asked for something that shows that it is yours.',
     ],
     changesTitle: 'Changes',
     changes: 'When the game begins to store something else, this page changes with it and gets a new date.',
@@ -163,9 +173,9 @@ export const en = {
     ],
     accountTitle: 'Your account',
     account: [
-      'An account begins with your first life. The key in your browser opens it, and nobody asks for an address or a password.',
-      'Get a code in the pause menu under “Other devices” and write it down. Without a key and without a code nobody can bring an account back.',
-      'Keep the code to yourself: whoever has it has your account.',
+      'An account begins with your first life. The key in your browser opens it. You can sign in so that it opens on other devices too, but you do not have to. There is never a password.',
+      'Sign in, or get a code in the pause menu under “Other devices” and write it down. Without a key, a login and a code nobody can bring an account back.',
+      'Keep the code to yourself, and look after the account or the mailbox with which you sign in: whoever has them has your bee.',
     ],
     rulesTitle: 'How we treat each other',
     rules: 'These are the rules of the chat. They also apply to the names of players and families.',
@@ -205,6 +215,7 @@ export const en = {
     hereTitle: 'Delete it here',
     open: 'These accounts are open in this browser:',
     none: 'No account is open in this browser. With a code you can delete one all the same.',
+    signIn: 'Or sign in to the game first, then come back.',
     about: 'Level {level} · Life {life}',
     child: 'This is the profile of a child. A grown-up deletes it in the game.',
     now: 'Delete for good',
@@ -225,7 +236,7 @@ export const en = {
       { title: 'Press “Delete…”', text: 'The window says what goes. Then press “Delete for good” twice.' },
     ],
     goneTitle: 'What is deleted',
-    keys: 'Your name and the keys of all your browsers',
+    keys: 'Your name, your settings and the keys of all your browsers',
     staysTitle: 'What stays for a while',
     stays: [
       {
@@ -235,6 +246,10 @@ export const en = {
       {
         name: 'The number of the account',
         text: '{erasedDays} days, without a name, so that exactly this can happen.',
+      },
+      {
+        name: 'The key that ends a login with Apple',
+        text: 'Until Apple knows of it, {farewellDays} days at most.',
       },
       {
         name: 'The ban of a network',

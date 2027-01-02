@@ -136,6 +136,32 @@ export function makePlaceFor({ key, name, child }: KeyHolder): boolean {
   return true;
 }
 
+/** What the server has to know of this browser before it hands out keys. own: of the one who plays, also of a guest. */
+export const browserKeys = (own: string) => ({
+  keys: [...new Set([...allKeys(), own])].filter(Boolean),
+  room: PLACES.filter((id) => !isKnown(id) && !isBeside(id)).length,
+});
+
+/** The place on the list of whoever has this key, or null. */
+export const placeOfKey = (key: string): string | null => PLACES.find((id) => loadOf(id, 'token') === key) ?? null;
+
+/** A login has brought these people. Whoever plays here stays where they are. Returns how many have found no place. */
+export function addPeople(people: readonly KeyHolder[]): number {
+  let left = 0;
+  for (const { key, name, child } of people) {
+    if (loadOf(personInUse(), 'token') === key) continue;
+    const id = placeOfKey(key) ?? PLACES.find((place) => !isKnown(place) && !isBeside(place));
+    if (id === undefined) {
+      left++;
+      continue;
+    }
+    saveOf(id, 'token', key);
+    if (name) saveOf(id, 'name', name);
+    saveOf(id, 'child', child ? '1' : '');
+  }
+  return left;
+}
+
 /** Takes somebody off the list. Returns the key of their account, which this browser does not have any more. */
 export function forgetPerson(id: string): string {
   const key = loadOf(id, 'token');

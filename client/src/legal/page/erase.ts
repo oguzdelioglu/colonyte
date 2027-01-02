@@ -11,7 +11,7 @@ function createForm({ legal: { erase } }: LegalText): string {
   const row = `<li><span><b></b><small data-about="${erase.about}" data-child="${erase.child}"></small></span><button class="btn danger" type="button">${erase.now}</button></li>`;
   return [
     `<div id="erase" ${answers.join(' ')} hidden>`,
-    `<p id="open">${erase.open}</p><p id="none">${erase.none}</p><ul id="accounts"></ul>`,
+    `<p id="open">${erase.open}</p><p id="none">${erase.none} <a class="link" href="/#sign-in">${erase.signIn}</a></p><ul id="accounts"></ul>`,
     `<form id="by-code"><label for="code">${erase.code}</label>`,
     `<div><input id="code" name="code" required maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-note">`,
     `<button class="btn">${erase.find}</button></div><small id="code-note">${erase.codeNote}</small></form>`,

@@ -43,7 +43,7 @@ export function createPrivacy(text: LegalText): Section[] {
         paragraphs(...privacy.statistics) +
         links(link(COUNTING_POLICIES.google, google), link(COUNTING_POLICIES.posthog, posthog)),
     },
-    { id: 'partners', title: privacy.partnersTitle, body: list(...privacy.partners) },
+    { id: 'partners', title: privacy.partnersTitle, body: list(...privacy.partners.map((one) => fill(one))) },
     { id: 'age', title: privacy.ageTitle, body: paragraphs(chatFrom!) + laterTable(text) + paragraphs(...others) },
     { id: 'rights', title: privacy.rightsTitle, body: paragraphs(...privacy.rights) + links(linkTo('erase', text)) },
     { id: 'changes', title: privacy.changesTitle, body: paragraphs(privacy.changes) },

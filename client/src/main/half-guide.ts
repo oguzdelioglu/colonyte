@@ -8,16 +8,31 @@ import { isUnknown } from '../ui/people.ts';
 
 const LOOK_INTERVAL_MS = 200;
 
+/**
+ * After every start a browser hides a gamepad until somebody presses a button. Before that nobody could use a window in
+ * their half, and it would be closed.
+ */
+export const whenPlayerIsHere = () =>
+  new Promise<void>((resolve) => {
+    const timer = setInterval(() => {
+      if (isHalf() && !hasDevice()) return;
+      clearInterval(timer);
+      resolve();
+    }, LOOK_INTERVAL_MS);
+  });
+
 export class HalfGuide {
   private readonly menu: Menu;
   private readonly session: Session;
   private readonly note = new JoinNote();
   /** The question who plays is asked once. After that there is a button for it. */
-  private hasAsked = false;
+  private hasAsked: boolean;
 
-  constructor(menu: Menu, session: Session) {
+  /** `isSignedIn`: the player is back from signing in, which tells who plays. */
+  constructor(menu: Menu, session: Session, isSignedIn: boolean) {
     this.menu = menu;
     this.session = session;
+    this.hasAsked = isSignedIn;
     setInterval(() => this.look(), LOOK_INTERVAL_MS);
   }
 

@@ -28,6 +28,7 @@ export const en = {
     reportsNote: 'Somebody has to look at them',
     accounts: 'Players known',
     accountsNote: 'Everyone who ever began a life',
+    signedIn: { one: '{n} has a login', other: '{n} have a login' },
   },
   people: {
     title: 'Online now',
@@ -293,6 +294,7 @@ export const en = {
     ownTasks: 'Everybody has their own',
     bonds: 'Bonds',
     inviters: 'Can be invited by',
+    logins: 'Signs in with',
     deeds: 'Deeds of all lives',
     age: 'Age',
     perks: 'Abilities',
@@ -325,6 +327,8 @@ export const en = {
     world: 'In the meadow',
     room: 'Room for',
     roomValue: { one: '{n} more player', other: '{n} more players' },
+    mails: 'E-mails with a code today',
+    mailsOff: 'Switched off',
   },
   done: {
     kick: 'Taken out of the game.',

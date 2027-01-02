@@ -17,7 +17,7 @@ import { inherit, legacyOf, openCard } from '../legacy.ts';
 import { applyLineage } from '../lineage.ts';
 import { banMessage } from '../moderation.ts';
 import { propose } from '../perks.ts';
-import type { Profile } from '../persist.ts';
+import type { Profile, Store } from '../persist.ts';
 import { awayLimit, noteActivity } from './attendance.ts';
 import { type Company, findCompany, introduce, placeBeside } from './beside.ts';
 import { beBorn, beBornAgain } from './birth.ts';
@@ -58,7 +58,9 @@ export function join(game: Game, client: Client, message: ClientMessage) {
     client.raw(refusal);
     return;
   }
-  const { id, token, profile } = visitor.profile ? (visitor as Account) : openAccount(game, client, isChild);
+  const { id, token, profile } = visitor.profile ? (visitor as Account) : openAccount(game.store, isChild);
+  // also an account that was opened by signing in, before anybody has played with it
+  if (!profile.meta.seen) noteOrigin(profile, client);
   const { name, isRefused } = nameFor(profile, String(message.name ?? ''), client.lang);
   profile.name = name;
   profile.meta.seen = Math.round(Date.now() / 1000);
@@ -113,12 +115,16 @@ function recognize(game: Game, token: string): Visitor {
   return { id, token, profile: id ? game.profileOf(id) : null };
 }
 
-function openAccount({ store }: Game, { origin }: Client, isChild: boolean): Account {
+/** The profile is not stored yet. */
+export function openAccount(store: Store, isChild = false): Account {
   const profile = newProfile(store.invite());
   if (isChild) profile.meta.child = 1;
-  const { source, referrer, campaign, invited } = origin;
-  profile.meta.from = { source, referrer, campaign, invited, at: Date.now() };
   return { ...store.keys.create(), profile };
+}
+
+function noteOrigin({ meta }: Profile, { origin }: Client) {
+  const { source, referrer, campaign, invited } = origin;
+  meta.from = { source, referrer, campaign, invited, at: Date.now() };
 }
 
 // ---- who may come in ----
@@ -287,6 +293,7 @@ function sendWelcome(game: Game, client: Client, entity: Entity, token: string, 
   game.friends.forget(client);
   game.families.forget(client);
   forgetGoals(client);
+  const logins = game.store.logins.of(game.store.keys.accountOf(token));
   client.raw({
     t: 'welcome',
     id: entity.id,
@@ -300,6 +307,8 @@ function sendWelcome(game: Game, client: Client, entity: Entity, token: string, 
     yaw: viewYaw(entity),
     lives: meta.lives,
     child: meta.child,
+    settings: meta.settings,
+    logins: logins.length ? logins : undefined,
   });
   client.raw(game.sky.message());
   client.raw(game.hazards.state());

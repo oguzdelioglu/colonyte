@@ -1,9 +1,24 @@
 // What the parts of the server that answer requests over HTTP have in common.
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 
 /** Whether the page was opened over HTTPS. The proxy in front of us says so. */
 export const isSecure = ({ headers }: IncomingMessage) =>
   String(headers['x-forwarded-proto'] ?? '').startsWith('https');
+
+/** The value of a cookie, or ''. */
+export function readCookie({ headers }: IncomingMessage, name: string): string {
+  for (const part of (headers.cookie ?? '').split(';')) {
+    const [key, value = ''] = part.trim().split('=');
+    if (key === name) return value;
+  }
+  return '';
+}
+
+export function sendJson(response: ServerResponse, value: unknown, status = 200) {
+  response.statusCode = status;
+  response.setHeader('content-type', 'application/json');
+  response.end(JSON.stringify(value));
+}
 
 /** The text of a request, or null when it is too long or breaks off. */
 export async function readText(request: IncomingMessage, maxBytes: number): Promise<string | null> {

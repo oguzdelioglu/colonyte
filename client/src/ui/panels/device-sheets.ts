@@ -6,9 +6,11 @@ import { addressWithCode } from '../../net/account-keys.ts';
 import { serverAddress } from '../../platform/addresses.ts';
 import { createElement, icon, setText, setVisible } from '../dom.ts';
 import { focusOn } from '../focus.ts';
+import { WAY_NAMES } from '../login/ways.ts';
 import { hasRoomForPeople } from '../people.ts';
 import { qrSvg } from '../qr.ts';
 import { copyText } from './clipboard.ts';
+import { createLoginOffer } from './login-rows.ts';
 import { loadServerAddresses } from './server-addresses.ts';
 import { actionButton, backButton, carefulButton, closeSheet, divider, heading, paragraph, sheet } from './sheet.ts';
 
@@ -42,6 +44,7 @@ export function deviceSheet(session: Session, onClose: () => void) {
     const onWrite = () => session.manageAccount('backup');
     const write = createElement('button', 'btn', { type: 'button', onclick: onWrite }, icon('key'), writeLabel);
     const devices = createElement('p');
+    const logins = createElement('p', 'note');
     const signOut = carefulButton('account.signOut', 'account.signOutSure', () => session.manageAccount('signout'));
     refresh = () => {
       setText(code, known.code || NO_CODE);
@@ -53,10 +56,14 @@ export function deviceSheet(session: Session, onClose: () => void) {
       const isAlone = known.devices < 2;
       setText(devices, isAlone ? t('account.onlyHere') : t('account.openOn', { n: known.devices }));
       setVisible(signOut, !isAlone);
+      const ways = session.logins.map(({ way }) => t(WAY_NAMES[way])).join(', ');
+      setText(logins, ways && t('login.stays', { ways }));
+      setVisible(logins, !!ways);
     };
     refresh();
     return [
       heading('account.title'),
+      ...createLoginOffer(session, () => deviceSheet(session, onClose)),
       paragraph('account.note'),
       createElement('div', 'transfer', {}, picture, createElement('div', '', {}, code, paragraph('account.lasts'))),
       divider(),
@@ -67,6 +74,7 @@ export function deviceSheet(session: Session, onClose: () => void) {
       write,
       divider(),
       createElement('div', 'signed-in', {}, devices, signOut),
+      logins,
       backButton(),
     ];
   };

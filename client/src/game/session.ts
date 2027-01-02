@@ -10,6 +10,7 @@ import {
   type Side,
   styleOf,
 } from '../../../shared/lineage.ts';
+import type { LoginNote, LoginWay } from '../../../shared/login.ts';
 import type { KeyHolder } from '../../../shared/people.ts';
 import { PROTOCOL } from '../../../shared/protocol.ts';
 import type { Period, Ranking } from '../../../shared/ranking.ts';
@@ -96,6 +97,11 @@ export class Session {
   /** Another account plays in this page from now on. */
   onSwitch: () => void = () => {};
   onAccount: (answer: AccountAnswer) => void = () => {};
+  /** The logins of this account, as the server has told them last. */
+  logins: LoginNote[] = [];
+  onLogins: () => void = () => {};
+  /** Somebody has given the account a login since this browser was here last, and it was not this browser. */
+  onStrangeLogin: (logins: LoginNote[]) => void = () => {};
   /** The account of this page is gone for good. */
   onErased: () => void = () => {};
   /** The player has another name than before. */
@@ -219,6 +225,10 @@ export class Session {
     );
     net.listen('account', (answer) => {
       if (answer.do === 'child') noteChild(answer.child === 1);
+      if (this.peek?.me) this.peek.me.signed = answer.logins.length ? 1 : undefined;
+      this.logins = answer.logins;
+      this.rememberLogins();
+      this.onLogins();
       this.onAccount(answer);
     });
     net.listen('erased', () => this.loseAccount());
@@ -285,6 +295,8 @@ export class Session {
     this.playing = true;
     this.hasPlace = true;
     this.onWelcome(welcome);
+    this.logins = welcome.logins ?? [];
+    this.lookForStrangeLogins();
   }
 
   private keepAccount({ token, child }: Welcome) {
@@ -331,6 +343,7 @@ export class Session {
     this.inv = '';
     if (this.peek) this.peek = { ...this.peek, me: null };
     this.lineage = null;
+    this.logins = [];
     this.style = 0;
     this.rankingAskedAt = 0;
     this.onSwitch();
@@ -515,6 +528,41 @@ export class Session {
   /** The keys tell the server which accounts are on the list already. */
   recover(code: string) {
     this.net.send({ t: 'recover', code, keys: allKeys() });
+  }
+
+  /** How one can sign in on this server. An app of a store would need a way back from the browser of the device. */
+  get loginWays(): LoginWay[] {
+    return shell ? [] : (this.peek?.ways ?? []);
+  }
+
+  /** Whether a login opens this account already. */
+  get isSigned(): boolean {
+    return !!this.peek?.me?.signed;
+  }
+
+  /** Somebody has just signed in. */
+  noteLogin() {
+    // this browser has done it: nobody has to be told
+    save('logins', '');
+    if (this.peek?.me) this.peek.me.signed = 1;
+    if (this.net.open && !this.playing) this.ask();
+  }
+
+  /** Whoever had the account open for a moment could have given it a login of their own. */
+  private lookForStrangeLogins() {
+    const seen = load('logins');
+    const strange = this.logins.filter(({ id }) => seen && !seen.split(' ').includes(String(id)));
+    this.rememberLogins();
+    if (strange.length) this.onStrangeLogin(strange);
+  }
+
+  private rememberLogins() {
+    save('logins', this.logins.map(({ id }) => id).join(' ') || '0');
+  }
+
+  /** A login no longer opens this account. */
+  unlink(id: number) {
+    this.net.send({ t: 'account', do: 'unlink', token: this.token, id });
   }
 
   manageAccount(request: AccountWish, isOn = false) {
