@@ -6,6 +6,9 @@ import type { Brain } from './brain.ts';
 /** What a guest does, with every thought. */
 export type Errand = (brain: Brain, dt: number) => void;
 
+/** What it does while it waits for somebody. */
+export const WAITING = 'waiting';
+
 /** Nobody has to see how it disappears among the others, in cm. */
 const OUT_OF_SIGHT = 9;
 

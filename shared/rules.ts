@@ -20,6 +20,7 @@ export const DUTY_RISK: Record<string, Risk> = {
   bite: 2,
   loot: 3,
   water: 2,
+  inspect: 2,
   // tasks for two, see shared/joint.ts
   relay: 2,
   mouth: 2,
@@ -86,6 +87,8 @@ export const WORK = {
   snow: 2.4,
   thaw: 3.4,
   draw: 1.6,
+  unload: 1.6,
+  sniff: 1.3,
 } as const;
 /** The bright zone: where it may start (fraction of the ring), how long it stays open (s) and its size limits.
  *  Past the zone the work slows down to `drag`. `grace` forgives a release that is this close to either edge. */

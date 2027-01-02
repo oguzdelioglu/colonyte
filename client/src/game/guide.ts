@@ -38,7 +38,8 @@ export type MarkKind =
   | 'mate'
   | 'event'
   | 'gold'
-  | 'corner';
+  | 'corner'
+  | 'guest';
 
 export interface Mark {
   key: string;
@@ -161,6 +162,7 @@ function detourOf({ corners, edge, place, length }: CombWay, body: Body): Detour
 }
 
 const mateKey = ({ n }: Mate) => `mate${n}`;
+const guestKey = (id: number) => `guest${id}`;
 const isMarked = ({ id, isPlaced, state }: Mate) => id > 0 && isPlaced && state !== MateState.dead;
 function iconOf({ state, isCold }: Mate): string {
   if (state === MateState.down) return 'sos';
@@ -309,6 +311,7 @@ export class Guide {
     this.finder.hasRoomForNectar = self.nectar + self.water < 0.97;
     this.finder.hasRoomForPollen = self.pollen < 0.97 && self.resin <= 0;
     if (self.mode !== Mode.dead) this.idle += dt;
+    this.markGuests();
     this.updateMarks(body);
     if (!this.marks.has('gold')) this.gold = -1;
     this.markMates();
@@ -380,6 +383,20 @@ export class Guide {
       if (mark.kind === 'dance' && horizontalDistance(body, mark.x, mark.z) < PATCH_RADIUS) this.marks.delete(key);
       const range = Math.hypot(mark.x - body.x, mark.y - body.y, mark.z - body.z);
       if (mark.kind === 'corner' && range < AT_CORNER) this.marks.delete(key);
+    }
+  }
+
+  /** Those who wait until somebody looks after them. The one whose turn it is has the mark of the goal. */
+  private markGuests() {
+    const { marks, duty, step } = this;
+    const waiting = (duty?.guests ?? []).filter((id) => id !== step?.targetId);
+    for (const { key, kind, id } of marks.values()) {
+      if (kind === 'guest' && !waiting.includes(id!)) marks.delete(key);
+    }
+    for (const id of waiting) {
+      if (marks.has(guestKey(id))) continue;
+      const mark = this.addMark(guestKey(id), 'guest', 0, HIDDEN_Y, 0, '', FOREVER);
+      Object.assign(mark, { id, icon: duty!.k });
     }
   }
 

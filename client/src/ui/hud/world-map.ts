@@ -20,8 +20,8 @@ import { DUTY_ICON, isPlaced, markColor, markIcon } from './symbols.ts';
 const SMALL_MAP_REACH = 430;
 /** Share of the half width up to which symbols are drawn: outside of it are the corners of the hexagon. */
 const EDGE = 0.8;
-/** The nests are always drawn, so their marks are left out. What is inside of the hive is no place on a map. */
-const HIDDEN_MARKS = new Set<MarkKind>(['hive', 'nest', 'exit', 'corner']);
+/** The nests are always drawn, and whoever waits for the player is beside them. What is in the hive is no place on a map. */
+const HIDDEN_MARKS = new Set<MarkKind>(['hive', 'nest', 'exit', 'corner', 'guest']);
 /** These are worth a symbol at the edge of the small map. */
 const KEPT_AT_EDGE = new Set<MarkKind>(['goal', 'sos', 'event', 'mate']);
 const RISK_COLORS = { 1: '#cfe38a', 2: '#ffd76a', 3: '#ff9d80' } as const;

@@ -166,6 +166,8 @@ export interface Duty {
   /** A task for two, or a livelier one: what the player has to do right now, and id and kind of the being it is about. */
   part?: JointPart | ScenePart;
   foe?: [id: number, kind: number];
+  /** Everyone who waits until somebody looks after them. */
+  guests?: number[];
   /** A contest of two: how far the other one is. */
   rival?: number;
   /** It is a chapter of an adventure. */

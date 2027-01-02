@@ -148,6 +148,13 @@
 .mk.friend {
   --k: var(--water);
 }
+.mk.guest {
+  --k: #fff1c4;
+}
+.mk.guest .d {
+  width: 23px;
+  height: 27px;
+}
 .mk.mate .l {
   color: var(--k);
 }

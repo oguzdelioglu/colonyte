@@ -6,6 +6,9 @@ import { type At, type Duty, stepsDone } from '../duty/types.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 
+/** Instead of the number of a cell: none of them counts, and no work in the cells is offered. */
+export const NO_CELL = -1;
+
 /** What one of the workers has to do right now. */
 export interface Assignment {
   part: ScenePart;
@@ -13,6 +16,8 @@ export interface Assignment {
   at?: At;
   /** the being it is about */
   foe?: Entity;
+  /** everyone who waits until somebody looks after them: the page marks them */
+  guests?: readonly Entity[];
   /** the only cell of the comb that counts. Nobody else touches it meanwhile */
   cell?: number;
   /** seconds that are left for this step, if they are not the same for everybody */

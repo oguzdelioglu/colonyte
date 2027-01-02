@@ -1,4 +1,5 @@
 import { Act, Hint } from '../../shared/actions.ts';
+import { SHIFT } from '../../shared/scenes.ts';
 import type { Entity } from '../entity.ts';
 
 /** Work that was offered, and the cell, flower or being it is about. */
@@ -48,6 +49,8 @@ export const HINT_ACT: Record<number, number> = {
   [Hint.draw]: Act.drink,
   [Hint.warm]: Act.shiver,
   [Hint.fan]: Act.fan,
+  [Hint.unload]: Act.feed,
+  [Hint.sniff]: Act.sniff,
 };
 
 /** The work of the current duty is preferred, so that the player sees it when a place offers several things to do. */
@@ -72,6 +75,9 @@ export const DUTY_HINT: Record<string, number> = {
 /** Smaller remains in the crop and in the baskets are dropped. Both are less than one level of a cell. */
 export const MIN_NECTAR = 0.02;
 export const MIN_POLLEN = 0.03;
+/** Whether the crop has room for the nectar of a forager. */
+export const hasRoomForLoad = ({ nectar, water, cropFactor }: Entity) =>
+  nectar + water + SHIFT.load / cropFactor <= FULL_LOAD;
 /** Less resin than this is not worth a way home, and leaves room for pollen. */
 export const RESIN_TRACE = 0.01;
 

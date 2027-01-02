@@ -3,6 +3,7 @@ import { Act, Mode } from '../../shared/actions.ts';
 import { BOND_GIFTS } from '../../shared/bond.ts';
 import { secondsOfBeat } from '../../shared/joint.ts';
 import { WARMTH, WORK } from '../../shared/rules.ts';
+import { SHIFT } from '../../shared/scenes.ts';
 import { unique } from '../duty.ts';
 import type { Entity } from '../entity.ts';
 import type { WorkStep } from './work-step.ts';
@@ -133,6 +134,39 @@ export function giveFood(step: WorkStep) {
   // the duty can go on with a bot that has had enough
   const isPartOfDuty = isForStorage || isOfTask(entity, partner) || (!!partner.bot && entity.duty?.k === 'give');
   if ((partner.energy > 97 && !isPartOfDuty) || entity.nectar <= 0.02) step.reselect();
+}
+
+/** Takes over the nectar of a forager who has come home, see scenes/shift.ts. */
+export function unloadForager(step: WorkStep) {
+  const { game, entity } = step;
+  const forager = findPartner(step);
+  if (!forager?.bot) {
+    step.reselect();
+    return;
+  }
+  forager.bot.pause(0.8, entity);
+  const factor = step.advanceUnit(WORK.unload, 'builder');
+  if (!factor) return;
+  fillCrop(entity, SHIFT.load);
+  game.gain(entity, 'builder', 2 * factor);
+  game.count(entity, 'unload', 1);
+  step.reselect();
+}
+
+/** Finds out whether a visitor belongs to the hive, see scenes/inspect.ts. */
+export function checkVisitor(step: WorkStep) {
+  const { game, entity } = step;
+  const visitor = findPartner(step);
+  if (!visitor?.bot) {
+    step.reselect();
+    return;
+  }
+  visitor.bot.pause(0.5, entity);
+  const factor = step.advanceUnit(WORK.sniff, 'guard');
+  if (!factor) return;
+  game.gain(entity, 'guard', 1.8 * factor);
+  game.count(entity, 'sniff', 1);
+  step.reselect();
 }
 
 /** `amount`: share of a crop of the usual size. What does not fit any more is swallowed. */

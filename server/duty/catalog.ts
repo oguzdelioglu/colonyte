@@ -1,7 +1,7 @@
 // All duties with their goals and their danger.
 import { JOBS, type Job, Kind } from '../../shared/constants.ts';
 import { DUTY_RISK, TEAM } from '../../shared/rules.ts';
-import { BREEZE, HUNGRY } from '../../shared/scenes.ts';
+import { BREEZE, HUNGRY, INSPECT, SHIFT } from '../../shared/scenes.ts';
 import { GROUNDS } from '../../shared/wild.ts';
 import type { Risk } from './types.ts';
 
@@ -36,6 +36,7 @@ export const JOB_TASKS: Record<Job, readonly Task[]> = {
     ['honey', 2],
     ['repair', 3],
     ['uncap', 3],
+    ['shift', SHIFT.foragers],
   ],
   guard: [
     ['guard', 20],
@@ -44,6 +45,7 @@ export const JOB_TASKS: Record<Job, readonly Task[]> = {
     ['ant', 3],
     ['crab', 1],
     ['dodge', 2],
+    ['inspect', INSPECT.visitors],
   ],
   forager: [
     ['nectar', 24],

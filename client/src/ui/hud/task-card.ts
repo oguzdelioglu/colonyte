@@ -3,6 +3,7 @@ import type { Tale } from '../../../../shared/adventures.ts';
 import { Kind } from '../../../../shared/constants.ts';
 import { isContest } from '../../../../shared/joint.ts';
 import { RINGS } from '../../../../shared/rings.ts';
+import { isSceneTask } from '../../../../shared/scenes.ts';
 import { ZONE_KEYS } from '../../../../shared/world.ts';
 import { clamp } from '../../engine/math.ts';
 import type { Duty, Step } from '../../game/guide.ts';
@@ -429,7 +430,7 @@ export class TaskCard {
     this.count = this.countText(duty);
     setText(count, this.count);
     this.drawShares(duty);
-    count.classList.toggle('rush', this.isTimedRace(duty) && this.secondsLeft < RUSH_SECONDS);
+    count.classList.toggle('rush', this.hasClock(duty) && this.secondsLeft < RUSH_SECONDS);
     bar.style.setProperty('--v', clamp(duty.n / Math.max(1e-6, duty.goal)).toFixed(3));
     setVisible(bar, !(hasNoCount(duty) && duty.n <= 0));
   }
@@ -470,17 +471,18 @@ export class TaskCard {
     }
   }
 
-  private isTimedRace(duty: Duty): boolean {
-    return TIMED_RACES.has(duty.k) && duty.ttl !== undefined && this.secondsLeft > 0;
+  /** A race, or a livelier task in which there is no time to lose right now. */
+  private hasClock({ k, ttl }: Duty): boolean {
+    return (TIMED_RACES.has(k) || isSceneTask(k)) && ttl !== undefined && this.secondsLeft > 0;
   }
 
   private countText(duty: Duty): string {
     const seconds = Math.ceil(this.secondsLeft);
     if (isContest(duty.k)) {
-      const time = this.isTimedRace(duty) ? t('actions.seconds', { n: seconds }) : '';
+      const time = this.hasClock(duty) ? t('actions.seconds', { n: seconds }) : '';
       return [scoreText(duty), time].filter(Boolean).join(' · ');
     }
-    if (this.isTimedRace(duty)) return `${Math.floor(duty.n)}/${duty.goal} · ${t('actions.seconds', { n: seconds })}`;
+    if (this.hasClock(duty)) return `${Math.floor(duty.n)}/${duty.goal} · ${t('actions.seconds', { n: seconds })}`;
     if (isUrgent(duty)) return t('actions.seconds', { n: Math.max(0, seconds) });
     if (hasNoCount(duty)) return '';
     if (TASKS_IN_PERCENT.has(countedTask(duty))) return percent(duty.n / duty.goal);

@@ -84,8 +84,12 @@ function scout(brain: Brain) {
     attack(brain, nearby);
     return;
   }
-  if (brain.timer > 0) return;
-  brain.side = game.rng.pick([1, 2, 3, 4]);
+  if (brain.timer <= 0) slipIn(brain);
+}
+
+/** Past the guards and to the honey. */
+export function slipIn(brain: Brain) {
+  brain.side = brain.game.rng.pick([1, 2, 3, 4]);
   brain.state = 'enter';
   brain.timer = ENTRY_SECONDS;
 }

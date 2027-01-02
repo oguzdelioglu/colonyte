@@ -266,6 +266,14 @@ export const tasks: Messages['tasks'] = {
       title: 'En aç larvalar',
       text: 'Kokularıyla çağırırlar, yerlerini hiçbir işaret göstermez. Antenlerini izle, bul ve besle.',
     },
+    shift: {
+      title: 'Nektar nöbeti',
+      text: 'Tarlacılar dolu kursakla dönüyor. Sabırları bitmeden nektarlarını al.',
+    },
+    inspect: {
+      title: 'Kapı denetimi',
+      text: 'Kovanın önüne konan arıları kokla. Aralarında bir yağmacı saklanıyor: onu bul ve kov.',
+    },
 
     relay: {
       title: 'Bayrak yarışı',
@@ -438,6 +446,12 @@ export const steps: Messages['steps'] = {
   hungryBrood: 'Petekteki larvalara yürü',
   hungrySeek: 'Hangi antenin daha çok parlıyorsa o yana yürü. Koku güçlendikçe larva yakınlaşır',
   hungryFound: 'İşte burada! {use} basılı tut',
+  shiftStand: 'Peteğin girişe yakın alt kenarına yürü, tarlacılar oraya konar',
+  shiftWait: 'Tarlacılar yolda, burada bekle',
+  shiftTake: 'Tarlacıya yürü, süre dolmadan {use} ile nektarını al',
+  inspectWait: 'Ziyaretçiler yolda, burada bekle',
+  inspectCheck: 'Bir ziyaretçinin yanına kon, {use} ile kokla. Yağmacı yerinde duramaz',
+  inspectDrive: 'Yağmacıyı kov: ona bak, {attack} basılı tut',
 
   goToMate: 'Git ve {name} ile buluş',
   escort: 'Yakınında kal: {name} işini bitirince ikiniz de ödül alırsınız',
@@ -548,5 +562,7 @@ export const work: Messages['work'] = {
   draw: 'Bal al',
   warm: '{name} üşümüş, ısıt',
   fan: 'Kanat çırp',
+  unload: 'Nektarı al',
+  sniff: 'Ziyaretçiyi kokla',
   aBee: 'Bir arı',
 };

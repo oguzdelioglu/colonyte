@@ -96,6 +96,10 @@ export const Hint = {
   warm: 37,
   /** One beat of the duet that two bees fan at the entrance. */
   fan: 38,
+  /** Taking over the nectar of a forager who has come home. */
+  unload: 39,
+  /** Telling by its smell whether a visitor belongs to the hive. */
+  sniff: 40,
 } as const;
 export type Hint = (typeof Hint)[keyof typeof Hint];
 /** Name of each hint, by its number. */

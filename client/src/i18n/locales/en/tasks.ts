@@ -266,6 +266,14 @@ export const tasks = {
       title: 'The hungriest larvae',
       text: 'They call with their smell, and no mark shows them. Follow your antennae and feed them.',
     },
+    shift: {
+      title: 'Nectar shift',
+      text: 'Foragers come home with full crops. Take their nectar before they lose patience.',
+    },
+    inspect: {
+      title: 'Check at the entrance',
+      text: 'Sniff the bees that land in front of the hive. A robber hides among them: find it and chase it away.',
+    },
 
     // ---- for two ----
     relay: {
@@ -443,6 +451,12 @@ export const steps = {
   hungryBrood: 'Walk to the larvae on the comb',
   hungrySeek: 'Walk to the side on which your antenna glows more. The stronger the smell, the nearer the larva',
   hungryFound: 'Here it is! Hold {use}',
+  shiftStand: 'Walk to the lower edge of the comb near the entrance: this is where the foragers land',
+  shiftWait: 'The foragers are on their way. Wait here',
+  shiftTake: 'Walk to the forager and take the nectar with {use}, before the time is up',
+  inspectWait: 'Visitors are on their way. Wait here',
+  inspectCheck: 'Land beside a visitor and sniff it with {use}. A robber cannot stand still',
+  inspectDrive: 'Chase the robber away: look at it and hold {attack}',
 
   // with a friend, whose name is {name}
   goToMate: 'Go to {name}',
@@ -556,5 +570,7 @@ export const work = {
   /** A friend from the party who is too cold to fly. */
   warm: 'Warm {name}',
   fan: 'Beat your wings',
+  unload: 'Take the nectar',
+  sniff: 'Sniff the visitor',
   aBee: 'A bee',
 };

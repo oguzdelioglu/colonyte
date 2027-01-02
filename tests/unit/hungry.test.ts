@@ -8,21 +8,8 @@ import { Hint, Mode } from '../../shared/actions.ts';
 import { Cell, cellSide } from '../../shared/comb.ts';
 import { Button } from '../../shared/constants.ts';
 import { HUNGRY, SMELLS } from '../../shared/scenes.ts';
-import { advance, combCell, MIDDLE_CELL, type Player } from './helpers.ts';
-import { begin, partsOf, playUntilDone, scenesOf, startPair, startSolo } from './scene-play.ts';
-
-const standOnCell = (game: Game, { client }: Player, cell: number) => game.message(client, { t: 'dev', cell });
-
-/** Walks over the comb to a cell, and stops with the head above it. Returns how far away it still is. */
-function walkTo({ world }: Game, { entity, input }: Player, cell: number): number {
-  const [, y, z] = world.cell(cell) as [number, number, number];
-  const { body } = entity;
-  const [up, along] = [y - body.y, z - body.z];
-  const distance = Math.hypot(up, along);
-  const isThere = distance < 0.7;
-  Object.assign(input, { wx: 0, wy: isThere ? 0 : up / distance, wz: isThere ? 0 : along / distance });
-  return distance;
-}
+import { advance, combCell, MIDDLE_CELL } from './helpers.ts';
+import { begin, partsOf, playUntilDone, scenesOf, standOnCell, startPair, startSolo, walkTo } from './scene-play.ts';
 
 /** Every larva has eaten, except for the given ones. */
 function setHungry({ colony }: Game, cells: readonly number[]) {
@@ -49,7 +36,7 @@ test('the smell leads from one hungry larva to the next, and each of them has to
       assert.ok(distance > SMELLS.hungry.near && distance < 30, `${distance} cm away`);
       found.push(cell);
     }
-    const isThere = walkTo(game, player, cell) < 0.7;
+    const isThere = walkTo(player, game.world.cell(cell)) < 0.7;
     if (entity.hint === Hint.feedLarva) assert.equal(entity.hintTarget, cell, 'no other larva is offered');
     player.input.btn = isThere && entity.hint === Hint.feedLarva && !entity.mustRelease ? Button.use : 0;
   });

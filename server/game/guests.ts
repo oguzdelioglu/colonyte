@@ -13,10 +13,11 @@ const STRENGTH = { age: 24, energy: 95, heat: 37 } as const;
 
 export const hasRoomForGuests = ({ entities }: Game) => entities.filter(({ isGuest }) => isGuest).length < MOST;
 
-export function invite(game: Game, [x, y, z]: readonly number[], errand: Errand): Entity {
+/** `scene`: the number of the one that it comes for. */
+export function invite(game: Game, scene: number, [x, y, z]: readonly number[], errand: Errand): Entity {
   const bee = game.spawn(Kind.bee);
   const brain = new Brain(game, bee, 'guest');
-  brain.errand = errand;
+  Object.assign(brain, { scene, errand });
   Object.assign(bee, { bot: brain, isGuest: true, ...STRENGTH });
   Object.assign(bee.body, { x, y, z });
   return bee;

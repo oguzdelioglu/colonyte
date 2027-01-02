@@ -100,6 +100,13 @@ export class Robbers {
     return robber;
   }
 
+  /** A visitor turns out to be one of them. */
+  unmask(bee: Entity, hp: number): Brain {
+    const brain = new Brain(this.game, bee, 'robber');
+    Object.assign(bee, { isGuest: false, isRival: true, hp, bot: brain });
+    return brain;
+  }
+
   /** All of them give up and fly away. */
   sendAway() {
     for (const { bot } of this.alive) if (bot) bot.state = 'escape';

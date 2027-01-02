@@ -9,6 +9,7 @@ const POLLEN = '#ffd76a';
 const DANGER = '#ef6d4b';
 const LEAF = '#b9d66b';
 const SKY = '#8fd3ee';
+const CREAM = '#fff1c4';
 
 const MARK_ICON: Record<MarkKind, IconName> = {
   goal: 'come',
@@ -26,6 +27,7 @@ const MARK_ICON: Record<MarkKind, IconName> = {
   event: 'star',
   gold: 'star',
   corner: 'seal',
+  guest: 'question',
 };
 
 /** Colours on the canvases, which cannot use the colours of the style sheet. */
@@ -45,6 +47,7 @@ const MARK_COLOR: Record<MarkKind, string> = {
   event: LEAF,
   gold: POLLEN,
   corner: HONEY,
+  guest: CREAM,
 };
 
 export const markColor = (mark: Mark): string => mark.color ?? MARK_COLOR[mark.kind];
@@ -133,6 +136,8 @@ export const DUTY_ICON: Record<string, IconName> = {
   // the livelier ones
   breeze: 'note',
   hungry: 'antennae',
+  shift: 'drop',
+  inspect: 'guard',
   // for two
   relay: 'flag',
   mouth: 'drop',
@@ -162,9 +167,9 @@ export const isPlaced = (mark: Mark) => mark.y >= NO_PLACE_BELOW;
 /** What is wrong with a member of the party. */
 const MATE_ICON: Record<string, IconName> = { sos: 'sos', cold: 'snow' };
 
-/** Symbol of a marker. The goal gets the symbol of its task. */
+/** Symbol of a marker. The goal gets the symbol of its task, and so does everyone who waits with something to take. */
 export function markIcon(mark: Mark, dutyIcon: IconName): IconName {
-  if (mark.kind === 'goal') return dutyIcon;
+  if (mark.kind === 'goal' || (mark.kind === 'guest' && mark.icon === 'shift')) return dutyIcon;
   if (mark.kind === 'signal') return SIGNAL_LOOKS[Number(mark.icon)]?.icon ?? 'come';
   if (mark.kind === 'mate') return MATE_ICON[mark.icon ?? ''] ?? 'friend';
   if (mark.kind === 'event') return eventIcon(mark.icon ?? '');

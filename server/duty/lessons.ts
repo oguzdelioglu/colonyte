@@ -101,7 +101,7 @@ export function takeAlong(entity: Entity, duty: Duty): Duty | null {
     return next === undefined ? null : makeLesson(entity, next, later);
   }
   // the scene stays with the others: it begins anew for whoever goes on alone
-  const { solo, scene: _scene, cell: _cell, ...own } = duty;
+  const { solo, scene: _scene, cell: _cell, guests: _guests, ...own } = duty;
   return solo === undefined ? own : { ...own, goal: solo, n: progressTowards(solo, duty) };
 }
 

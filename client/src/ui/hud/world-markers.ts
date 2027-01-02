@@ -148,7 +148,7 @@ export class WorldMarkers {
       ? labelOfDetour(mark, mark.detour, this.isLeaving)
       : labelOf(mark, this.context.session.kind === Kind.hornet, this.context.game.guide.way);
     setText(pin.label, label);
-    setText(pin.distance, range > MIN_SHOWN_DISTANCE ? distance(range) : '');
+    setText(pin.distance, range > MIN_SHOWN_DISTANCE && mark.kind !== 'guest' ? distance(range) : '');
   }
 
   /** At the edge the goal is an arrow like those on the way, and comes and goes with them. */

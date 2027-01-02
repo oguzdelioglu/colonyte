@@ -8,12 +8,14 @@ import { BRIGHT_ZONE, REST } from '../shared/rules.ts';
 import { Surface } from '../shared/world.ts';
 import {
   askForFood,
+  checkVisitor,
   fanWings,
   feedQueen,
   giveFood,
   groomBee,
   rescueBee,
   thawBee,
+  unloadForager,
   warmFriend,
 } from './acts/bee-work.ts';
 import { evaluateCell } from './acts/cell-value.ts';
@@ -84,6 +86,8 @@ const WORK_BY_HINT: Record<number, (step: WorkStep) => void> = {
   [Hint.draw]: drawHoney,
   [Hint.warm]: warmFriend,
   [Hint.fan]: fanWings,
+  [Hint.unload]: unloadForager,
+  [Hint.sniff]: checkVisitor,
 };
 
 /** An exhausted player is offered only food until the energy has recovered. */

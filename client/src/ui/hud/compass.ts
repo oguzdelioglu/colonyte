@@ -151,7 +151,8 @@ export class Compass {
   private drawMarks(self: SelfState): Mark | null {
     let goal: Mark | null = null;
     for (const mark of this.context.game.guide.marks.values()) {
-      if (!isPlaced(mark)) continue;
+      // whoever waits for the player is in sight
+      if (!isPlaced(mark) || mark.kind === 'guest') continue;
       const dx = mark.x - self.x;
       const dz = mark.z - self.z;
       if (Math.hypot(dx, dz) < MIN_DISTANCE) continue;

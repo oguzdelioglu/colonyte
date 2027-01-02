@@ -153,6 +153,10 @@ const CONDITIONS: Record<string, Condition> = {
   repair: ({ colony }) => colony.count[Cell.worn]! >= 4,
   royal: ({ colony }) => colony.succession.hasHeirs,
   breeze: (game) => boardObstacle(game) === null,
+  // without foragers outside nobody comes home
+  shift: outdoors,
+  // it can come to a fight
+  inspect: (game, entity) => outdoors(game) && !entity.rookie,
 
   // in winter
   uncap: ({ colony, sky }) => isWinter(sky.calendar.season) && colony.honey > MIN_STORES,

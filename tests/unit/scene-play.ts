@@ -105,3 +105,15 @@ export function standOnBoard({ world }: Game, { body }: Entity, sideways = 2.5) 
   const { nx, ny, nz, tag, ref } = ground;
   Object.assign(body, { mode: Mode.walk, x, y, z, vx: 0, vy: 0, vz: 0, nx, ny, nz, tag, ref });
 }
+
+export const standOnCell = (game: Game, { client }: Player, cell: number) => game.message(client, { t: 'dev', cell });
+
+/** Walks over the comb to a point, and stops when it is within `near` cm. Returns how far away it still is. */
+export function walkTo({ entity, input }: Player, [, y, z]: readonly number[], near = 0.7): number {
+  const up = y! - entity.body.y;
+  const along = z! - entity.body.z;
+  const distance = Math.hypot(up, along);
+  const isThere = distance < near;
+  Object.assign(input, { wx: 0, wy: isThere ? 0 : up / distance, wz: isThere ? 0 : along / distance });
+  return distance;
+}

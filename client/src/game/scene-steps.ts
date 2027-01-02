@@ -4,8 +4,8 @@ import { Cell, STILL_HUNGRY } from '../../../shared/comb.ts';
 import { type SCENE_PARTS, SCENE_TASKS, type SceneTask, SMELLS } from '../../../shared/scenes.ts';
 import type { MessageKey } from '../i18n/index.ts';
 import { faceAt } from './comb-way.ts';
-import { atHome, byPart, type Plan, stay } from './mate-steps.ts';
-import { atSite, cellStep, nearestCell } from './step-parts.ts';
+import { atHome, byPart, goToBee, goToBeeAtHome, goToFoe, type Plan, stay } from './mate-steps.ts';
+import { atSite, cellStep, goToSite, nearestCell, store } from './step-parts.ts';
 
 /** Only the smell leads there. What is so near that it can be seen has a mark. */
 const followSmell =
@@ -40,6 +40,18 @@ const PARTS: { [Task in SceneTask]: Record<(typeof SCENE_PARTS)[Task][number], P
       cellStep(context, 'steps.hungryBrood', nearestCell(context, Cell.larva), Cell.larva, 0, STILL_HUNGRY),
     ),
     seek: atHome(followSmell('hungry', 'steps.hungrySeek', goToCell('steps.hungryFound'))),
+  },
+  shift: {
+    stand: atHome((context) => goToSite(context, 'steps.shiftStand')),
+    wait: stay('steps.shiftWait'),
+    take: goToBeeAtHome('steps.shiftTake'),
+    store: atHome((context) => store(context, Cell.nectar)),
+  },
+  inspect: {
+    stand: atSite('steps.duetMeet'),
+    wait: stay('steps.inspectWait'),
+    check: goToBee('steps.inspectCheck'),
+    drive: goToFoe('steps.inspectDrive'),
   },
 };
 

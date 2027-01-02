@@ -92,8 +92,9 @@ export class Brain extends Pilot {
   isReturning = false;
   /** Fledgling: whom it follows, and where it lives. */
   outing: Outing | null = null;
-  /** Guest: what it has come for. */
+  /** Guest: what it has come for, and the number of the scene that it belongs to. */
   errand: Errand | null = null;
+  scene = 0;
   /** Newborn player: the bot goes there and feeds them. */
   newborn: Entity | null = null;
   /** Injured player the bot is on the way to rescue. */

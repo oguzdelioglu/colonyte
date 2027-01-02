@@ -2,10 +2,11 @@
 import { Hint, Mode } from '../../shared/actions.ts';
 import { HEAT, Kind } from '../../shared/constants.ts';
 import { Surface } from '../../shared/world.ts';
+import { WAITING } from '../bots/guest.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { offerCombWork } from './comb-choice.ts';
-import { type Choice, setHint } from './hints.ts';
+import { type Choice, hasRoomForLoad, setHint } from './hints.ts';
 
 /** From this far away the use key reaches the bee a duty is about, in cm. */
 const PARTNER_REACH = 4.2;
@@ -23,6 +24,8 @@ interface PartnerWork {
   hint: number;
   /** Whether the bee has what the work takes. */
   isReady: (entity: Entity) => boolean;
+  /** What the partner does must not change when somebody comes: it tells who that is. */
+  isWatched?: boolean;
 }
 
 /** Duties that are about another bee. */
@@ -35,11 +38,13 @@ const PARTNER_DUTIES: Record<string, PartnerWork> = {
   wake: { hint: Hint.thaw, isReady: (entity) => entity.duty?.part === 'warm' },
   ask: { hint: Hint.ask, isReady: (entity) => entity.energy < 97 },
   thaw: { hint: Hint.thaw, isReady: () => true },
+  shift: { hint: Hint.unload, isReady: hasRoomForLoad },
+  inspect: { hint: Hint.sniff, isReady: () => true, isWatched: true },
 };
 
 /**
  * Selects the bee a duty is about. Cells do not get in the way then: a near bee is chosen without facing it,
- * and a bot waits for the player. True when no other work may be offered.
+ * and a bot usually waits for the player. True when no other work may be offered.
  */
 export function offerPartnerWork(game: Game, entity: Entity, previous: Choice): boolean {
   const duty = entity.duty?.k;
@@ -58,7 +63,7 @@ export function offerPartnerWork(game: Game, entity: Entity, previous: Choice): 
     }
   }
   if (!nearest) return false;
-  if (nearest.bot && !nearest.bot.isNumb) nearest.bot.pause(1, entity);
+  if (nearest.bot && !nearest.bot.isNumb && !work.isWatched) nearest.bot.pause(1, entity);
   // on the way to the queen no work in the cells is offered
   if (nearestDistance > PARTNER_REACH) return duty === 'queen';
   setHint(entity, work.hint, nearest.id);
@@ -70,6 +75,7 @@ function isPossiblePartner(entity: Entity, other: Entity): boolean {
   if (other === entity || !(duty.k === 'queen' ? other.kind === Kind.queen : other.isBee)) return false;
   if (other.body.mode !== Mode.walk || !isOnSameSide(entity, other)) return false;
   if (duty.k === 'queen') return true;
+  if (duty.k === 'shift' || duty.k === 'inspect') return other.bot?.state === WAITING && other.bot.scene === duty.scene;
   if (duty.k === 'groom') return !duty.seen?.includes(other.id);
   if (duty.k === 'thaw' || duty.k === 'wake') return !!other.bot?.isNumb;
   if (duty.foe) return other.id === duty.foe[0];

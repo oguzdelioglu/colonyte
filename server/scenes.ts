@@ -10,15 +10,21 @@ import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
 import { Breeze } from './scenes/breeze.ts';
 import { Hungry } from './scenes/hungry.ts';
-import type { Scene, Setting } from './scenes/types.ts';
+import { Inspect } from './scenes/inspect.ts';
+import { Shift } from './scenes/shift.ts';
+import type { Assignment, Scene, Setting } from './scenes/types.ts';
 
 const KINDS: Record<SceneTask, new (setting: Setting) => Scene> = {
   breeze: Breeze,
   hungry: Hungry,
+  shift: Shift,
+  inspect: Inspect,
 };
 
 /** The page counts the seconds by itself. It hears of them when there are more of them than it knows. */
 const MORE_SECONDS = 1;
+
+const idsOf = ({ guests }: Assignment) => guests?.map(({ id }) => id);
 
 export class Scenes {
   private readonly game: Game;
@@ -94,16 +100,19 @@ export class Scenes {
   describe(worker: Entity, duty: Duty) {
     if (!isSceneTask(duty.k)) return;
     const scene = this.sceneOf(duty) ?? this.begin(worker, duty);
-    const { part, at, foe, cell, ttl = scene.ttl } = scene.partOf(worker);
-    Object.assign(duty, { part, at, cell, foe: undefined, ttl }, whereabouts(foe));
+    const assignment = scene.partOf(worker);
+    const { part, at, foe, cell, ttl = scene.ttl } = assignment;
+    Object.assign(duty, { part, at, cell, guests: idsOf(assignment), foe: undefined, ttl }, whereabouts(foe));
   }
 
   /** Tells the page when something has changed. `withPlaces`: also when only the being that it is about has moved. */
   private refresh(scene: Scene, worker: Entity, withPlaces = false) {
     const { duty } = worker;
     if (duty?.scene !== scene.id) return;
-    const { part, at, foe, cell, ttl = scene.ttl } = scene.partOf(worker);
-    const isOther = duty.part !== part || duty.foe?.[0] !== foe?.id || duty.cell !== cell;
+    const assignment = scene.partOf(worker);
+    const { part, at, foe, cell, ttl = scene.ttl } = assignment;
+    const hasOtherGuests = duty.guests?.join() !== idsOf(assignment)?.join();
+    const isOther = duty.part !== part || duty.foe?.[0] !== foe?.id || duty.cell !== cell || hasOtherGuests;
     const isSomewhereElse = foe ? withPlaces && hasMoved(duty.at, whereabouts(foe).at) : hasMoved(duty.at, at);
     const hasOtherClock =
       (duty.ttl === undefined) !== (ttl === undefined) || (ttl ?? 0) - (duty.ttl ?? 0) > MORE_SECONDS;
