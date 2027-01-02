@@ -10,10 +10,17 @@ import type { Entity } from './entity.ts';
 import type { Game } from './game.ts';
 import { Beetles } from './scenes/beetle.ts';
 import { Breeze } from './scenes/breeze.ts';
+import { Butterfly } from './scenes/butterfly.ts';
+import { Cobweb } from './scenes/cobweb.ts';
 import { Hungry } from './scenes/hungry.ts';
 import { Inspect } from './scenes/inspect.ts';
+import { Lights } from './scenes/lights.ts';
+import { MothHunt } from './scenes/mothhunt.ts';
+import { Scout } from './scenes/scout.ts';
 import { Shift } from './scenes/shift.ts';
+import { Stray } from './scenes/stray.ts';
 import type { Assignment, Scene, Setting } from './scenes/types.ts';
+import { Young } from './scenes/young.ts';
 
 const KINDS: Record<SceneTask, new (setting: Setting) => Scene> = {
   breeze: Breeze,
@@ -21,6 +28,13 @@ const KINDS: Record<SceneTask, new (setting: Setting) => Scene> = {
   shift: Shift,
   inspect: Inspect,
   beetle: Beetles,
+  butterfly: Butterfly,
+  young: Young,
+  stray: Stray,
+  cobweb: Cobweb,
+  scout: Scout,
+  mothhunt: MothHunt,
+  lights: Lights,
 };
 
 /** The page counts the seconds by itself. It hears of them when there are more of them than it knows. */
@@ -103,8 +117,8 @@ export class Scenes {
     if (!isSceneTask(duty.k)) return;
     const scene = this.sceneOf(duty) ?? this.begin(worker, duty);
     const assignment = scene.partOf(worker);
-    const { part, at, foe, cell, ttl = scene.ttl } = assignment;
-    Object.assign(duty, { part, at, cell, guests: idsOf(assignment), foe: undefined, ttl }, whereabouts(foe));
+    const { part, at, foe, cell, cut, ttl = scene.ttl } = assignment;
+    Object.assign(duty, { part, at, cell, cut, guests: idsOf(assignment), foe: undefined, ttl }, whereabouts(foe));
   }
 
   /** Tells the page when something has changed. `withPlaces`: also when only the being that it is about has moved. */
@@ -112,9 +126,13 @@ export class Scenes {
     const { duty } = worker;
     if (duty?.scene !== scene.id) return;
     const assignment = scene.partOf(worker);
-    const { part, at, foe, cell, ttl = scene.ttl } = assignment;
-    const hasOtherGuests = duty.guests?.join() !== idsOf(assignment)?.join();
-    const isOther = duty.part !== part || duty.foe?.[0] !== foe?.id || duty.cell !== cell || hasOtherGuests;
+    const { part, at, foe, cell, cut, ttl = scene.ttl } = assignment;
+    const isOther =
+      duty.part !== part ||
+      duty.foe?.[0] !== foe?.id ||
+      duty.cell !== cell ||
+      duty.cut?.length !== cut?.length ||
+      duty.guests?.join() !== idsOf(assignment)?.join();
     const isSomewhereElse = foe ? withPlaces && hasMoved(duty.at, whereabouts(foe).at) : hasMoved(duty.at, at);
     const hasOtherClock =
       (duty.ttl === undefined) !== (ttl === undefined) || (ttl ?? 0) - (duty.ttl ?? 0) > MORE_SECONDS;

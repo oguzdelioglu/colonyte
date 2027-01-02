@@ -100,8 +100,11 @@ export class Props {
     return isWorldHidden;
   }
 
-  /** blobs: insects on the paper comb, four values each */
-  draw(u: Record<string, UniVal>, blobs: number[]) {
+  /**
+   * blobs: insects on the paper comb, four values each. focus: vector from the camera to the bee and its size; reeds in
+   * between dissolve.
+   */
+  draw(u: Record<string, UniVal>, blobs: number[], focus: number[]) {
     this.blobValues.fill(0);
     for (let i = 0; i < Math.min(BLOB_VALUES, blobs.length); i++) this.blobValues[i] = blobs[i]!;
     this.program.set({
@@ -112,6 +115,7 @@ export class Props {
       uNest: this.nestPosition,
       uBlob: this.blobValues,
       uNestAx: NEST_AXIS,
+      uFocus: focus,
     });
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);

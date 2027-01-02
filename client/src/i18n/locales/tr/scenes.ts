@@ -9,4 +9,11 @@ export const scenes: Messages['scenes'] = {
   grabbed: 'Yakaladın! Şimdi dışarı taşı',
   grabbedBy: '{name} bir böcek yakaladı',
   escaped: 'Kaçtı! Yakalamadan önce dibine gir',
+  flewin: 'Bir güve içeri girdi',
+  helped: 'Yeniden uçabiliyor, ardından geliyor',
+  freed: 'Kurtuldu!',
+  taken: 'Örümcek daha hızlıydı. Yardım bekleyen başka bir arı var',
+  discovered: 'Yeni çiçekleri buldun',
+  discoveredBy: '{name} yeni çiçekleri buldu',
+  bloomed: 'Bu çiçek nektar dolu, iç',
 };

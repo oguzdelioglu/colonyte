@@ -180,6 +180,8 @@ export class Assist {
       return buttons;
     }
     if (body.mode === Mode.walk && (self.mustRelease || self.workProgress > 0)) this.isPressUsed = true;
+    // there is work in the air as well
+    if (body.mode === Mode.fly && self.hint === Hint.cut) this.isPressUsed = true;
     if (this.isPressUsed) return buttons;
     if (settings.aidLand && body.mode === Mode.fly && this.spot && this.landingBreak <= 0)
       return this.land(wish, wishLength, buttons, body, this.spot);

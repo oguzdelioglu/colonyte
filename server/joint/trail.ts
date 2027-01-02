@@ -3,31 +3,21 @@
 import type { Chapter } from '../../shared/adventures.ts';
 import { DT } from '../../shared/constants.ts';
 import { TRAIL } from '../../shared/joint.ts';
-import { Hit, type World } from '../../shared/world.ts';
+import type { World } from '../../shared/world.ts';
 import { gatheringObstacle } from '../duty/conditions.ts';
 import type { At } from '../duty/types.ts';
 import { goodSite } from '../game/dance.ts';
+import { findRoom } from '../game/open-air.ts';
 import type { Game } from '../game.ts';
 import { DANCER, Danced, knownYield, type Place } from './danced.ts';
 import { type Assignment, type Pair, SEATS, type Seat } from './types.ts';
 
-/** A trace floats so far above the ground or the water, and higher where something is in the way, in cm. */
-const HEIGHTS = [15, 20, 25, 30, 35, 40, 45] as const;
-/** So much room there is around it, in cm. */
-export const ROOM = 7;
 /** The trails bend by so much from one trace to the next, and by so much more around a bush or a tree, in radians. */
 const BEND = 0.5;
 const DETOUR = 0.3;
 const MOST_DETOURS = 8;
-
-const surface = new Hit();
-
-/** A free place above a point of the ground. Undefined: something is in the way up to the highest one. */
-function findRoom(world: World, x: number, z: number): At | undefined {
-  const ground = Math.max(world.height(x, z), world.water(x, z));
-  const height = HEIGHTS.find((above) => world.nearest(x, ground + above, z, surface).d >= ROOM);
-  return height && [x, ground + height, z, TRAIL.near];
-}
+/** When there is no room in any direction: so high above the ground, in cm. */
+const HIGH_ABOVE = 45;
 
 /** One trace, at this distance from the flowers and in this direction or the next one that is free. */
 function layTrace(world: World, flowers: Place, distance: number, direction: number): At {
@@ -38,10 +28,10 @@ function layTrace(world: World, flowers: Place, distance: number, direction: num
   for (let detours = 0; detours < MOST_DETOURS; detours++) {
     const [x, z] = inDirection(direction + detours * DETOUR) as [number, number];
     const place = findRoom(world, x, z);
-    if (place) return place;
+    if (place) return [...place, TRAIL.near];
   }
   const [x, z] = inDirection(direction) as [number, number];
-  return [x, world.height(x, z) + HEIGHTS.at(-1)!, z, TRAIL.near];
+  return [x, world.height(x, z) + HIGH_ABOVE, z, TRAIL.near];
 }
 
 /** The traces that lead to the flowers from this direction. */

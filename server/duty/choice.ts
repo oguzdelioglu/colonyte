@@ -6,7 +6,7 @@ import { isSceneTask } from '../../shared/scenes.ts';
 import { isWinter } from '../../shared/seasons.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
-import { BEE_TASKS, type BeeTask, findTask, isOutside, OUTINGS, WINTER_TASKS } from './catalog.ts';
+import { BEE_TASKS, type BeeTask, FOR_GROWN_BEES, findTask, isOutside, OUTINGS, WINTER_TASKS } from './catalog.ts';
 import { outdoors } from './conditions.ts';
 
 /** Younger bees are not sent into a fight, and explore the harmless fields, in days. */
@@ -72,15 +72,21 @@ function pickByWeight(game: Game, tasks: readonly BeeTask[], weightOf: (task: Be
   return tasks[tasks.length - 1]!;
 }
 
+const isForGrownBees = ({ name, motion }: BeeTask) => motion === 'fight' || FOR_GROWN_BEES.has(name);
+
 /** Ordinary work of a bee. `previous`, if there is any, is not given again. */
 export function chooseTask(game: Game, entity: Entity, previous: string): BeeTask {
   const { recentDuties, age } = entity;
   const recent = previous ? [previous, ...recentDuties.filter((name) => name !== previous)] : recentDuties;
   const lastMotion = findTask(recent[0] ?? '')?.motion;
   const isOutThere = leadsOut(game, recent);
+  const isGrown = age >= YOUNG_BEE_DAYS;
   const suitable = BEE_TASKS.filter(
-    ({ name, motion, isDeadly }) =>
-      !isDeadly && name !== previous && !(motion === 'fight' && age < YOUNG_BEE_DAYS) && game.teams.suits(entity, name),
+    (task) =>
+      !task.isDeadly &&
+      task.name !== previous &&
+      (isGrown || !isForGrownBees(task)) &&
+      game.teams.suits(entity, task.name),
   );
 
   const ownJob = jobForAge(age);

@@ -84,6 +84,14 @@ export class Flora {
     this.pollen[id] = Math.min(bloom, this.pollen[id]! + amount * 0.8);
   }
 
+  /** Gives the flower all that it can hold in this season. */
+  fill(id: number) {
+    const bloom = this.bloom[this.world.flowers[id]!.species]!;
+    this.nectar[id] = bloom;
+    this.pollen[id] = bloom;
+    this.noteChange(id);
+  }
+
   /** Takes at most `want` units of nectar; returns the amount (a full flower holds the value of its species). */
   sip(id: number, want: number) {
     return this.harvest(this.nectar, FLOWERS[this.world.flowers[id]!.species]!.nectar, id, want);

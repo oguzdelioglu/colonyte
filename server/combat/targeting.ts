@@ -65,6 +65,17 @@ export function tellIfSpared(game: Game, hornet: Entity, reach: number) {
   if (bee) hornet.client!.notify('spared', bee);
 }
 
+/** How many ticks ago the others were where the page of a player shows them now. */
+const ticksBehind = ({ client }: Entity) =>
+  client ? Math.min(MAX_REWIND_TICKS, Math.round((client.rtt / 2 + DISPLAY_DELAY_MS) / TICK_MS)) : 0;
+
+/** Whether somebody touches another being: where it is, or where the page of a player shows it. */
+export function touches({ tick }: Game, entity: Entity, other: Entity, reach: number): boolean {
+  if (!entity.isOnFeet) return false;
+  const [x, y, z] = other.positionAt(tick - ticksBehind(entity), tick);
+  return Math.min(entity.distanceSquaredTo(other.body), entity.distanceSquaredTo({ x, y, z })) < reach * reach;
+}
+
 /** The nearest one in front. For players the others are rewound to the moment the client was showing. */
 function findInFront(
   game: Game,
@@ -75,7 +86,7 @@ function findInFront(
   const { client, body } = attacker;
   const cone = client ? PLAYER_CONE : BOT_CONE;
   const fullReach = client ? reach + HAND : reach;
-  const rewind = client ? Math.min(MAX_REWIND_TICKS, Math.round((client.rtt / 2 + DISPLAY_DELAY_MS) / TICK_MS)) : 0;
+  const rewind = ticksBehind(attacker);
   let nearest: Entity | null = null;
   let nearestDistance = 1e9;
   for (const other of game.entities) {

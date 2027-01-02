@@ -51,7 +51,7 @@ const LEFTOVER_LEVEL = 1;
 const WORTH_LEVEL = 4;
 
 /** What one press does at once. Everything else takes time, and the key has to be held. */
-const PRESSED: ReadonlySet<number> = new Set([Hint.grab]);
+const PRESSED: ReadonlySet<number> = new Set([Hint.grab, Hint.cut]);
 
 /** Wave of a press, cell, bright zone, demonstration and progress. */
 const RING = ['w', 'a', 'z', 'd', 'p']

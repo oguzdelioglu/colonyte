@@ -39,6 +39,16 @@ export interface WalkStyle {
   aim?: (leg: number, direction: number) => number;
 }
 
+/** How an animal hangs in the air: so far above its place (cm), nose up (radians), and how far it leans into a curve. */
+export interface Flight {
+  lift: number;
+  pitch: number;
+  lean: number;
+}
+
+/** It leans by no more than this (radians). */
+const MAX_BANK = 0.8;
+
 /** Keeps the rods of the legs from turning around their own axis when they are exactly vertical. */
 const LEG_UP: Point = [0, 1, 0.001];
 
@@ -157,6 +167,25 @@ export class Poser {
       state.z + nz * lift,
       [state.hx, state.hy, state.hz],
       [nx * side, ny * side, nz * side],
+      scale,
+    );
+  }
+
+  /** Body of an animal that flies. It looks where it goes, and leans into the curves. */
+  flyLevel(scale: number, radius: number, { lift, pitch, lean }: Flight) {
+    const { beast, state, dt } = this;
+    const yaw = Math.atan2(state.hz, state.hx);
+    const turn = angleBetween(beast.yaw, yaw);
+    beast.yaw = yaw;
+    if (dt > 0) beast.bank += (clamp((turn / dt) * lean, -MAX_BANK, MAX_BANK) - beast.bank) * this.easing(6);
+    const bankSin = Math.sin(beast.bank);
+    this.setPlace(state.x, state.y, state.z, radius);
+    return this.placeBody(
+      state.x,
+      state.y + lift,
+      state.z,
+      [state.hx * Math.cos(pitch), Math.sin(pitch), state.hz * Math.cos(pitch)],
+      [-state.hz * bankSin, Math.cos(beast.bank), state.hx * bankSin],
       scale,
     );
   }

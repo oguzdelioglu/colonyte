@@ -121,10 +121,10 @@ function turn(body: Body, dx: number, dy: number, dz: number, dt: number) {
   body.hz += (z - body.hz) * share;
 }
 
-/** Walking into the pond makes the body float. */
+/** Walking into the pond makes the body float, also down the stalk of a reed. */
 function enterWater(body: Body, env: MoveEnv) {
   const waterY = env.world.water(body.x, body.z);
-  if (body.y >= waterY + 0.05 || body.tag !== Surface.ground) return;
+  if (body.y >= waterY + 0.05 || (body.tag !== Surface.ground && body.tag !== Surface.reed)) return;
   body.mode = Mode.fly;
   body.y = waterY + FLOAT_HEIGHT;
   body.swim = SWIM_S;

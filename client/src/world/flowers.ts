@@ -192,10 +192,17 @@ export class Flowers {
     });
   }
 
-  /** focus: vector from the camera to the bee and its size; leaves in between dissolve. */
-  draw(u: Record<string, UniVal>, focus: number[]) {
+  /** focus: vector from the camera to the bee and its size; leaves in between dissolve. night: 0 day … 1 night. */
+  draw(u: Record<string, UniVal>, focus: number[], night: number) {
     gl.disable(gl.CULL_FACE);
-    this.program.set({ ...u, uFocus: focus, uFl: this.placeTexture, uFs: this.stateTexture, uPx: this.pixelSize });
+    this.program.set({
+      ...u,
+      uFocus: focus,
+      uFl: this.placeTexture,
+      uFs: this.stateTexture,
+      uPx: this.pixelSize,
+      uNight: night,
+    });
     this.drawLevels(this.program, 2);
   }
 

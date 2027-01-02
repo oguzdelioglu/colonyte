@@ -3,13 +3,17 @@
 
 import { TRAIL } from '../../../shared/joint.ts';
 import type { Body } from '../../../shared/move.ts';
-import { clamp, damp, TAU, V3 } from '../engine/math.ts';
+import { clamp, damp, lerp, smooth, TAU, V3 } from '../engine/math.ts';
 import type { RGB } from '../world/effects/palette.ts';
 import type { GameClient } from './game.ts';
 
 const COLOR: RGB = [0.56, 0.28, 1];
 /** How many clouds drift around the middle, their radius and how far out they are (cm), and their pace (radians per second). */
 const CLOUDS = { count: 6, radius: 7, drift: 6, pace: 0.5 } as const;
+/** How dense they are: from afar they are easy to see, and whoever is inside still sees where it flies. */
+const DENSITY = { afar: 0.3, inside: 0.11 } as const;
+/** A cloud thins out in front of the camera between these distances, in cm. */
+const THINS_OUT = [16, 3] as const;
 const FADING = 2;
 /** What has been taken in is lost so many times faster when the player leaves. */
 const LOSING = 2;
@@ -48,29 +52,37 @@ export class Scent {
     const distance = Math.hypot(player.x - place.x, player.y - place.y, player.z - place.z);
     const isInside = trace !== undefined && distance < TRAIL.near;
     this.taken = clamp(this.taken + (isInside ? dt : -LOSING * dt) / TRAIL.sniff);
-    this.draw(dt, isInside);
+    const density = lerp(DENSITY.inside, DENSITY.afar, smooth(TRAIL.near, 4 * TRAIL.near, distance));
+    this.draw(density * (1 + 0.6 * this.taken));
+    this.sparkle(dt, isInside);
   }
 
-  private draw(dt: number, isInside: boolean) {
-    const { game, place, strength, taken } = this;
+  private draw(density: number) {
+    const { game, place, strength } = this;
     const { effects, time } = game;
-    const drift = CLOUDS.drift * (1 - 0.55 * taken);
+    const eye = game.cam.cam.pos;
     for (let index = 0; index < CLOUDS.count; index++) {
       const angle = (index / CLOUDS.count) * TAU + time * CLOUDS.pace * (index % 2 ? 1 : -1.3);
       const breath = Math.sin(time * 1.1 + index * 2.1);
-      effects.glow(
-        place.x + Math.cos(angle) * drift,
-        place.y + breath * 2.2,
-        place.z + Math.sin(angle) * drift,
-        CLOUDS.radius * (1 + 0.18 * breath),
-        COLOR,
-        strength * (0.26 + 0.2 * taken),
-      );
+      const x = place.x + Math.cos(angle) * this.drift;
+      const y = place.y + breath * 2.2;
+      const z = place.z + Math.sin(angle) * this.drift;
+      const thinness = smooth(...THINS_OUT, Math.hypot(x - eye.x, y - eye.y, z - eye.z));
+      effects.glow(x, y, z, CLOUDS.radius * (1 + 0.18 * breath), COLOR, strength * density * (1 - thinness));
     }
+  }
+
+  /** How far out the clouds are: they draw together while they are taken in, in cm. */
+  private get drift() {
+    return CLOUDS.drift * (1 - 0.55 * this.taken);
+  }
+
+  private sparkle(dt: number, isInside: boolean) {
+    const { place, drift } = this;
     this.nextSparkIn -= dt;
     if (!isInside || this.nextSparkIn > 0) return;
     this.nextSparkIn = SPARK_SECONDS;
-    effects.grain(place.x + random(drift), place.y + random(3), place.z + random(drift), COLOR, 1.1, true);
+    this.game.effects.grain(place.x + random(drift), place.y + random(3), place.z + random(drift), COLOR, 1.1, true);
   }
 
   /** It has been found. */

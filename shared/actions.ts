@@ -102,6 +102,8 @@ export const Hint = {
   sniff: 40,
   /** Catching what runs away on the comb: one press at the right moment. */
   grab: 41,
+  /** In the air, right beside a thread of a web: one press cuts it. */
+  cut: 42,
 } as const;
 export type Hint = (typeof Hint)[keyof typeof Hint];
 /** Name of each hint, by its number. */

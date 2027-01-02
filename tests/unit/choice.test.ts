@@ -112,7 +112,7 @@ test('in the rain everything is at home, and still varied', () => {
   });
 });
 
-test('a hot hive needs water and fresh air, and a cold night needs every bee in the cluster', () => {
+test('a hot hive needs water and fresh air, and in a cold night the work inside is work for the cluster', () => {
   const solo = start();
   const isCooling = (name: string) => name === 'water' || name === 'breeze';
   const usual = shareOf(draw(solo), isCooling);
@@ -121,6 +121,6 @@ test('a hot hive needs water and fresh air, and a cold night needs every bee in 
   assert.ok(inHeat > usual * 1.5, `${inHeat} instead of ${usual}`);
 
   const winter = start({ season: 3.3, day: 0.95 });
-  const names = draw(winter, 200);
-  assert.ok(shareOf(names, (name) => ['warm', 'uncap', 'thaw'].includes(name)) > 0.25, [...new Set(names)].join());
+  const atHome = draw(winter).filter((name) => !isOutside(name));
+  assert.ok(shareOf(atHome, (name) => ['warm', 'uncap', 'thaw'].includes(name)) > 0.35, [...new Set(atHome)].join());
 });

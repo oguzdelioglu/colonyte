@@ -442,6 +442,8 @@ export class Others {
   }
 }
 
+const MOONLIT = [0.8, 0.95, 1.3] as const;
+
 /**
  * Glow at the edge of an animal as [red, green, blue, strength]: the one that aims at the player flashes red, prey
  * shines in the colour of honey, and bee vision reveals hidden animals.
@@ -456,6 +458,8 @@ export function animalGlow(game: GameClient, { id, kind, state }: OtherBody): nu
     const flicker = 0.5 + 0.5 * Math.sin(aim.elapsed * (14 + 30 * progress));
     return [2.2, 0.35 + 0.5 * progress, 0.12, 0.22 + 0.5 * flicker];
   }
+  // moths on their way to the entrance: their wings are pale in the light of the moon
+  if (kind === Kind.moth && state.mode === Mode.fly) return [...MOONLIT, 0.13 * game.scene.atmosphere.night];
   if (game.guide.step?.targetId === id) {
     const pulse = 0.55 + 0.35 * Math.sin(time * 4.2);
     // on the golden comb the beetle is easiest to see when it stays dark, with a red edge

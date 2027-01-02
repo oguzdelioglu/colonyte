@@ -278,6 +278,38 @@ export const tasks = {
       title: 'Hive beetle',
       text: 'It is after the honey, and a sting slides off its shell. Drive it into a corner, grab it and carry it out.',
     },
+    butterfly: {
+      title: 'Butterfly chase',
+      text: 'It flutters off in zigzags. Catch up with it and touch it, again and again, until it gives up.',
+    },
+    young: {
+      title: 'First flight of the young',
+      text: 'Young bees leave the hive for the first time. Fly ahead, lose none of them and bring them home.',
+    },
+    stray: {
+      title: 'Lost bee',
+      text: 'One of your sisters has not come home. Follow her scent, bring her round and lead her back.',
+    },
+    cobweb: {
+      title: 'Bee in the web',
+      text: 'Cut the threads of the web before the spider reaches her.',
+    },
+    scout: {
+      title: 'New field',
+      text: 'Flowers that nobody has visited yet are in bloom somewhere. Smell them out, then tell everyone with a dance.',
+    },
+    skim: {
+      title: 'Over the lake',
+      text: 'Fly low between the reeds and keep your wings out of the water.',
+    },
+    mothhunt: {
+      title: 'Moth hunt',
+      text: 'At night moths want to get to the comb. Catch them before they get in.',
+    },
+    lights: {
+      title: 'Firefly trail',
+      text: 'A firefly leads you through the night to a flower full of nectar.',
+    },
 
     // ---- for two ----
     relay: {
@@ -466,6 +498,25 @@ export const steps = {
   beetleCarry: 'Carry the beetle out through the glowing entrance',
   beetleDrop: 'Fly to the beam of light, there you drop the beetle',
   beetleWatch: 'All beetles are caught and on their way out',
+  butterflyFind: 'Fly to the butterfly',
+  butterflyChase: 'Touch the butterfly. It swerves again and again: cut the corner',
+  youngMeet: 'Meet the young bees in front of the hive',
+  youngEscort: 'Fly along with the young bees, so that none of them gets lost',
+  strayFeed: 'There she is, on the stone. Land beside her and feed her: hold {use}',
+  strayWarm: 'There she is, on the stone. Land beside her and warm her: hold {warm}',
+  strayBring: 'She follows you. Lead her home, and not too fast',
+  cobwebFind: 'Fly to the spider web in which a bee is caught',
+  cobwebCut: 'Hover beside the glowing thread and cut it with {use}. Stay clear of the web',
+  scoutSeek: 'Fly to the side on which your antenna glows more. The stronger the smell, the nearer the flowers',
+  scoutHome: 'You have found them. Fly home and tell the others',
+  scoutDance: 'Tell them the way: start dancing with {dance} in the middle of the comb',
+  scoutWatch: 'The new field has been found. Come to the comb and watch the dance',
+  skimRing: 'Fly just above the water, through the bright ring',
+  mothStand: 'Fly to your post in front of the entrance',
+  mothWait: 'Keep watch here. Moths come out of the dark',
+  mothCatch: 'A moth! Fly into it before it gets in',
+  lightsFollow: 'Fly to the firefly. It waits for you',
+  lightsLand: 'Land on the glowing flower',
 
   // with a friend, whose name is {name}
   goToMate: 'Go to {name}',
@@ -511,7 +562,7 @@ export const steps = {
   lanternShine: 'You have the light. Stay close to {name}, who is gathering',
   lanternNear: '{name} is in the dark. Bring the light',
   convoyMeet: 'Meet {name} in front of the hive',
-  convoyLead: 'Fly ahead through the golden ring, and not too fast: the young ones follow you',
+  convoyLead: 'Fly through the golden ring, and not too fast: the young ones keep beside you',
   convoyPause: 'Wait here. Not all of them are with you yet',
   convoyFollow: 'Fly at the end, behind {name}, and keep an eye on the young ones',
   convoyFetch: 'One of them has strayed. Fly to it and touch it, then it comes back',
@@ -530,7 +581,7 @@ export const steps = {
   tagChase: 'You are it! Touch {name}',
   tagFlee: '{name} is it. Keep away and slip aside with {dash}',
   tagOutside: 'Too far away: no second counts here. Back to the beam of light',
-  trailSniff: 'Her scent glows here. Stay in it for a moment',
+  trailSniff: 'Fly into the violet glow of her scent and stay there for a moment',
   trailRest: 'Your trail ends here. Wait for {name}',
   careFeed: 'Land beside her on the fallen log and feed her: hold {use}',
   careWarm: 'Land beside her on the fallen log and hold {warm}',
@@ -582,5 +633,6 @@ export const work = {
   unload: 'Take the nectar',
   sniff: 'Sniff the visitor',
   grab: 'Grab the beetle',
+  cut: 'Cut the thread',
   aBee: 'A bee',
 };

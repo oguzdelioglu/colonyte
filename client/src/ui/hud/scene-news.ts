@@ -26,6 +26,25 @@ const EVENTS: Partial<Record<SceneEvent, EventLook>> = {
   slipped: { cue: 'late', text: 'scenes.slipped', icon: 'alarm', tone: 'bad' },
   grabbed: { cue: 'lift', text: 'scenes.grabbed', textOfOther: 'scenes.grabbedBy', icon: 'beetle', tone: 'good' },
   escaped: { cue: 'whoosh', text: 'scenes.escaped', icon: 'beetle', tone: 'bad' },
+  touched: { cue: 'tag' },
+  caught: { cue: 'tag' },
+  flewin: { cue: 'late', text: 'scenes.flewin', icon: 'moth', tone: 'bad' },
+  strayed: { cue: 'warn', text: 'joint.strayed', icon: 'young', tone: 'bad' },
+  fetched: { cue: 'soft', text: 'joint.fetched', icon: 'young', tone: 'good' },
+  traced: { cue: 'ring' },
+  helped: { cue: 'lift', text: 'scenes.helped', icon: 'heart', tone: 'good' },
+  cut: { cue: 'snap' },
+  freed: { cue: 'lift', text: 'scenes.freed', icon: 'web', tone: 'good' },
+  taken: { cue: 'late', text: 'scenes.taken', icon: 'web', tone: 'bad' },
+  discovered: {
+    cue: 'ring',
+    text: 'scenes.discovered',
+    textOfOther: 'scenes.discoveredBy',
+    icon: 'flower',
+    tone: 'good',
+  },
+  lit: { cue: 'note' },
+  bloomed: { cue: 'gathered', text: 'scenes.bloomed', icon: 'flower', tone: 'good' },
 };
 const NOTICE = 'sceneevent';
 const NOTICE_SECONDS = 3.5;

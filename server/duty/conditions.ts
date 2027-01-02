@@ -8,7 +8,9 @@ import { blooms } from '../../shared/wild.ts';
 import { Surface } from '../../shared/world.ts';
 import { RESIN_TRACE } from '../acts/hints.ts';
 import { type Entity, MIN_SITE_YIELD } from '../entity.ts';
+import { hasRoomForGuests } from '../game/guests.ts';
 import type { Game } from '../game.ts';
+import { areWebsUp } from '../hazards/webs.ts';
 import { FLOWER_FIELDS } from '../zones.ts';
 import { SPECIES_TO_TASTE, TARGET_ANIMAL } from './catalog.ts';
 
@@ -70,12 +72,23 @@ export function nightObstacle({ sky, world }: Game): Obstacle | null {
 /** The animals of the meadow sleep through the cold part of the year. */
 const isAnimalSeason = ({ sky }: Game) => sky.calendar.season < LATE && sky.temp > WARM_ENOUGH;
 
+/** It is dark and mild, and moths are about. */
+const isMothNight = ({ sky }: Game) =>
+  sky.night >= TOO_DARK_TO_GATHER && sky.rain < RAIN && sky.temp > MILD_WINTER_DAY && sky.calendar.season < LATE;
+
 /** What is missing for a flight that needs no flowers: it can be made in winter and in the evening, but not in the rain. */
-export function flightObstacle({ sky }: Game, warmEnough = MIN_FLIGHT_TEMPERATURE): Obstacle | null {
+export function flightObstacle(
+  { sky }: Game,
+  warmEnough = MIN_FLIGHT_TEMPERATURE,
+  tooDark = TOO_DARK_TO_FLY,
+): Obstacle | null {
   if (sky.rain >= RAIN) return 'rain';
-  if (sky.night >= TOO_DARK_TO_FLY) return 'dark';
+  if (sky.night >= tooDark) return 'dark';
   return sky.temp > warmEnough ? null : 'cold';
 }
+
+/** One bee alone finds its way by the light of the moon as well. */
+export const flyable = (game: Game) => flightObstacle(game, MIN_FLIGHT_TEMPERATURE, Number.POSITIVE_INFINITY) === null;
 
 /** The same for young bees, who leave the hive for the first time. */
 export const fledglingObstacle = (game: Game) => flightObstacle(game, MIN_FLEDGLING_TEMPERATURE);
@@ -85,7 +98,6 @@ export function boardObstacle({ sky }: Game): Obstacle | null {
   if (sky.rain >= RAIN) return 'rain';
   return sky.temp > MIN_FANNING_TEMPERATURE ? null : 'cold';
 }
-export const flyable = (game: Game) => flightObstacle(game) === null;
 
 /** The first flight waits for nothing but heavy rain and hard frost: nobody has to begin the game shut in. */
 const firstFlight = ({ sky }: Game): boolean => sky.rain < HEAVY_RAIN && sky.temp > MIN_FIRST_FLIGHT_TEMPERATURE;
@@ -176,11 +188,20 @@ const CONDITIONS: Record<string, Condition> = {
   flowers: outdoors,
   taste: (game) => outdoors(game) && game.world.open.filter(Boolean).length >= SPECIES_TO_TASTE,
   race: flyable,
+  skim: flyable,
+  stray: flyable,
+  young: (game) => fledglingObstacle(game) === null && !isWinter(game.sky.calendar.season) && hasRoomForGuests(game),
+  // spiders weave until the winter comes
+  cobweb: (game) => flyable(game) && areWebsUp(game.sky.calendar.season) && hasRoomForGuests(game),
+  scout: outdoors,
+  lights: (game) => nightObstacle(game) === null,
   field: (game) => outdoors(game) && openFields(game).length > 0,
   trip: (game, entity) => outdoors(game) && openFields(game).length > 0 && entity.resin <= RESIN_TRACE,
   dew: (game, entity) => outdoors(game) && game.sky.calendar.season < LATE && entity.nectar + entity.water < 0.45,
 
   // animals
+  butterfly: (game) => outdoors(game) && isAnimalSeason(game),
+  mothhunt: isMothNight,
   crab: isAnimalAbout('crab'),
   mantis: isAnimalAbout('mantis'),
   lizard: isAnimalAbout('lizard'),

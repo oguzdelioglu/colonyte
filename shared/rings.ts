@@ -1,7 +1,7 @@
 // Flights through rings: orientation flight, patrol around the hive, race, and the ways of tasks for two. The server counts
 // the passes, the client draws the rings.
 import { CARRY } from './joint.ts';
-import { HIVE, type World } from './world.ts';
+import { HIVE, LANE, lanePoint, POND, type World } from './world.ts';
 
 /** [x, y, z, radius] */
 export type Ring = [number, number, number, number];
@@ -58,6 +58,14 @@ const CONVOY_WAY: Ring[] = [
   [-82, 20, 150, 18],
   [-40, 8, 82, 18],
 ];
+/** The way of a single bee with three young ones: a smaller round, which ends at the entrance. */
+const YOUNG_WAY: Ring[] = [
+  [-36, 4, 60, 18],
+  [-92, 10, 128, 18],
+  [-30, 26, 196, 18],
+  [64, 14, 150, 18],
+  [10, 4, 46, 17],
+];
 /** Ways of the adventures: from the fallen log in the field to the hive, and from the hive to the hollow tree behind it. */
 const WAY_HOME: Ring[] = [
   [64, -44, 586, 18],
@@ -95,6 +103,8 @@ const LOG: readonly [sideways: number, up: number, forward: number] = [0, -63, 6
 const PATROL_HEIGHTS = [6, 16, 22, 14, 4];
 const PATROL_DISTANCE = 104;
 const PATROL_RING_RADIUS = 19;
+/** Low over the pond, through the lane in the reeds: height above the water. */
+const SKIMMING = { rings: LANE.points, height: 6.5, radius: 8.5 } as const;
 /** In front of the entrance, in cm. */
 const OUTSIDE = 6;
 /** No ring of the other flights is lower than this above the ground. */
@@ -108,6 +118,7 @@ const WAYS: Record<string, readonly (readonly Ring[])[]> = {
   ringrace: RACES,
   carry: [LOAD_WAY, LOAD_WAY_AT_HOLLOW],
   convoy: [CONVOY_WAY, WAY_HOME, WAY_TO_HOLLOW],
+  young: [YOUNG_WAY],
 };
 /** The courses that only an adventure leads over, see adventures.ts. */
 export const STORY_COURSES = {
@@ -127,6 +138,7 @@ const FAR_STARTS: Record<string, Record<number, readonly [sideways: number, up: 
 export const RINGS: Record<string, number> = {
   ...Object.fromEntries(Object.entries(WAYS).map(([flight, [way]]) => [flight, way!.length])),
   patrol: PATROL_HEIGHTS.length,
+  skim: SKIMMING.rings,
 };
 
 /** The end of the load that one of the two takes: the first one the left end, seen from the hive. */
@@ -156,6 +168,11 @@ function patrolRing(entranceY: number, index: number): Ring {
   ];
 }
 
+function skimmingRing(index: number): Ring {
+  const [x, z] = lanePoint(Math.min(index, SKIMMING.rings - 1));
+  return [x, POND.level + SKIMMING.height, z, SKIMMING.radius];
+}
+
 /** Where a flight comes from on its way to the first ring: mostly out of the hive. */
 export function wayStart(world: World, flight: string, course = 0): [number, number, number] {
   const start = FAR_STARTS[flight]?.[course];
@@ -166,6 +183,7 @@ export function wayStart(world: World, flight: string, course = 0): [number, num
 
 /** course: which way it is. Older tasks have none. A race of two goes through the same rings as that of one. */
 export function ringAt(world: World, flight: string, index: number, course = 0): Ring {
+  if (flight === 'skim') return skimmingRing(index);
   const entrance = world.gate(0);
   const rings = WAYS[flight]?.[course] ?? WAYS[flight]?.[0];
   if (!rings) return patrolRing(entrance[1], index);

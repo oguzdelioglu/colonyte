@@ -14,6 +14,7 @@ import { addHornetNest } from './world/hornet-nest.ts';
 import { HIVE, NEST, POND } from './world/landmarks.ts';
 import { plantFlowers } from './world/planting.ts';
 import { addWaterLilies } from './world/pond.ts';
+import { addReeds } from './world/reeds.ts';
 import { Hit, type NewPrim, type Prim, Surface } from './world/surfaces.ts';
 import { bakeHeights, HEIGHTMAP_HALF, sampleHeight } from './world/terrain.ts';
 import { type Limb, oakRadius, type Resin, type Tree } from './world/trees.ts';
@@ -33,10 +34,11 @@ export {
   NEST,
   POND,
 } from './world/landmarks.ts';
+export { distanceToLane, LANE, lanePoint, type Reed } from './world/reeds.ts';
 export { type DrawMeasures, Hit, type Prim, Surface } from './world/surfaces.ts';
 export { HEIGHTMAP_HALF, HEIGHTMAP_SIZE, HEIGHTMAP_STEP } from './world/terrain.ts';
 export { type Limb, limbRadius, oakRadius, type Resin, type Tree, treeRadius } from './world/trees.ts';
-export type { Web } from './world/webs.ts';
+export { placeInWeb, placeOnThread, THREAD_ANGLES, THREAD_MIDDLE, type Web } from './world/webs.ts';
 export { ZONE_KEYS } from './world/zones.ts';
 
 /** The bodies are sorted into square cells of this size, so that a query only looks at those nearby. */
@@ -116,6 +118,8 @@ export class World {
     addWebs(this, random);
     addAllLimbs(this);
     this.digest = digestOf(this);
+    // What comes now an older page can do without: there it bumps into something that it does not show.
+    addReeds(this, new Rng(seed ^ 0x7eed));
   }
 
   /** Height of the ground. `out`, if given, receives [height, normal x, normal y, normal z]. */
@@ -160,8 +164,12 @@ export class World {
 
   // ---- queries ----
 
-  /** The nearest surface. The distance is negative inside a body. `skip` is a material to ignore. */
+  /**
+   * The nearest surface. The distance is negative inside a body. `skip` is a material to ignore; whoever looks through the
+   * flowers looks through the reeds as well.
+   */
   nearest(x: number, y: number, z: number, out: Hit, skip = -1): Hit {
+    const alsoSkipped = skip === Surface.flower ? Surface.reed : skip;
     const ground = this.ground;
     const groundY = this.height(x, z, ground);
     out.d = (y - groundY) * ground[2]!;
@@ -175,7 +183,8 @@ export class World {
     if (!nearby) return out;
     for (const id of nearby) {
       const prim = this.prims[id]!;
-      if (y < prim.y0 - GRID_MARGIN || y > prim.y1 + GRID_MARGIN || prim.tag === skip || prim.off) continue;
+      if (y < prim.y0 - GRID_MARGIN || y > prim.y1 + GRID_MARGIN || prim.off) continue;
+      if (prim.tag === skip || prim.tag === alsoSkipped) continue;
       candidate.tag = prim.tag;
       candidate.ref = prim.ref;
       prim.distance(x, y, z, candidate);

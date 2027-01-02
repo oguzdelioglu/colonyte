@@ -1,13 +1,13 @@
-// Bees that follow somebody in single file: young ones on their first flight, or a lost one on her way home. Now and then one
-// of them strays and has to be fetched back. What they do in the air is in ../bots/young.ts.
+// Bees that follow somebody: young ones on their first flight, or a lost one on her way home. Now and then one of them strays
+// and has to be fetched back. What they do in the air is in ../bots/young.ts.
 import { Kind } from '../../shared/constants.ts';
 import { HIVE, Hit } from '../../shared/world.ts';
 import { Brain } from '../bots.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 
-/** The first one is so many ticks behind the leader, and each of the others so many ticks behind the one before. */
-const DELAY = { first: 8, next: 5 } as const;
+/** They are so much faster than others of their age: whoever flies ahead at full speed does not lose them at once. */
+const EAGERNESS = 1.15;
 /** They are as old as young bees are that see the sun for the first time, in bee days. */
 const AGE = [6, 12] as const;
 /** They come out of the entrance one behind the other, from this depth in the tunnel, in cm. */
@@ -41,8 +41,14 @@ export class Brood {
     this.bees = bees;
     for (const [index, bee] of bees.entries()) {
       bee.bot = new Brain(game, bee, 'fledgling');
-      bee.bot.outing = { leader, delay: DELAY.first + index * DELAY.next, spot: null, home: null };
+      bee.bot.outing = { leader, row: index, spot: null, home: null };
+      bee.handicap = EAGERNESS;
     }
+  }
+
+  /** Somebody else flies ahead from now on. */
+  follow(leader: Entity) {
+    for (const { bot } of this.bees) if (bot?.outing) bot.outing.leader = leader;
   }
 
   /** Those that are still there. */
@@ -89,6 +95,9 @@ export class Brood {
 
   /** The flight is over, and they go home: into the hive, or into the hole of a new home. */
   dismiss(home: readonly [x: number, y: number, z: number] | null = null) {
-    for (const { bot } of this.bees) if (bot?.outing) Object.assign(bot.outing, { leader: null, spot: null, home });
+    for (const bee of this.bees) {
+      bee.handicap = 1;
+      if (bee.bot?.outing) Object.assign(bee.bot.outing, { leader: null, spot: null, home });
+    }
   }
 }

@@ -4,14 +4,15 @@ import { clamp, lerp, smooth, V3 } from '../../engine/math.ts';
 
 type RGB = [number, number, number];
 
-/** From this share of night on, the moon gives the light. */
+/** From this share of night on, the moon gives the light. It is bright enough to fly by. */
 const MOONLIGHT_FROM = 0.72;
+const MOONLIGHT: RGB = [0.56, 0.77, 1.18];
 
 /** Lowest height of the direction of the sunlight, so that shadows do not get endlessly long. */
 const LOWEST_LIGHT = 0.07;
 
-/** Strength of the light from the surroundings. */
-const AMBIENT_STRENGTH = 0.6;
+/** Strength of the light from the surroundings, by day and at night: under a tree the night must not be black. */
+const AMBIENT_STRENGTH = { day: 0.6, night: 0.95 } as const;
 
 /** Period of the clock in the shaders in seconds. */
 const CLOCK_PERIOD = 3600;
@@ -64,8 +65,7 @@ function lightDirection(sun: V3, moon: V3, night: number): V3 {
 
 /** Colour of the light that casts shadows; between sunset and moonlight it fades out. */
 function lightColor(sunlight: RGB, night: number, overcast: number): RGB {
-  if (night > MOONLIGHT_FROM)
-    return scale3([0.42, 0.58, 0.9], smooth(MOONLIGHT_FROM, 1, night) * lerp(1, 0.3, overcast));
+  if (night > MOONLIGHT_FROM) return scale3(MOONLIGHT, smooth(MOONLIGHT_FROM, 1, night) * lerp(1, 0.3, overcast));
   if (night > 0.45) return scale3(sunlight, smooth(MOONLIGHT_FROM, 0.45, night));
   return sunlight;
 }
@@ -97,10 +97,11 @@ export function atmosphere(day: number, cloud: number, wet: number, season: numb
 
   const moon = new V3(-sun.x * 0.8, Math.max(0.42, -sun.y * 0.9), -sun.z).normalize();
   const sunColor = lightColor(sunlight, night, overcast);
+  const reflectionStrength = lerp(AMBIENT_STRENGTH.day, AMBIENT_STRENGTH.night, night);
   const ambient: RGB = [
-    (zenith[0] * 0.55 + horizon[0] * 0.38 + ground[0] * 0.3) * AMBIENT_STRENGTH,
-    (zenith[1] * 0.55 + horizon[1] * 0.38 + ground[1] * 0.3) * AMBIENT_STRENGTH,
-    (zenith[2] * 0.55 + horizon[2] * 0.34 + ground[2] * 0.2) * AMBIENT_STRENGTH,
+    (zenith[0] * 0.55 + horizon[0] * 0.38 + ground[0] * 0.3) * reflectionStrength,
+    (zenith[1] * 0.55 + horizon[1] * 0.38 + ground[1] * 0.3) * reflectionStrength,
+    (zenith[2] * 0.55 + horizon[2] * 0.34 + ground[2] * 0.2) * reflectionStrength,
   ];
   const greenHorizon: RGB = [horizon[0] * 0.7, horizon[1] * 0.84, horizon[2] * 0.8];
   const fog = scale3(mix3(mix3(horizon, greenHorizon, 0.7), farTrees, 0.3), 0.86);
@@ -127,7 +128,7 @@ export function atmosphere(day: number, cloud: number, wet: number, season: numb
     fogDensity: lerp(0.00032, 0.0024, clamp(wet * 0.8 + morningFog * 0.7)),
     sky,
     night,
-    reflectionStrength: AMBIENT_STRENGTH,
+    reflectionStrength,
     exposure: lerp(0.86, 1.9, smooth(0.4, 1, night)),
   };
 }

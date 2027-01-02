@@ -67,6 +67,7 @@ export function send(game: Game, entity: Entity) {
     part: duty.part,
     foe: duty.foe,
     guests: duty.guests,
+    cut: duty.cut,
     rival: duty.rival === undefined ? undefined : +duty.rival.toFixed(2),
     tale: duty.tale,
     ttl: duty.ttl === undefined ? undefined : Math.round(duty.ttl),

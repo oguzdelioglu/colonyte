@@ -50,7 +50,15 @@ const MARK_COLOR: Record<MarkKind, string> = {
   guest: CREAM,
 };
 
-export const markColor = (mark: Mark): string => mark.color ?? MARK_COLOR[mark.kind];
+/** Most of those who wait are a riddle, and what these are everybody knows. By task. */
+const GUEST_LOOK: Record<string, { icon: IconName; color: string }> = {
+  shift: { icon: 'drop', color: CREAM },
+  mothhunt: { icon: 'moth', color: DANGER },
+  cobweb: { icon: 'sos', color: DANGER },
+};
+const guestLook = ({ kind, icon }: Mark) => (kind === 'guest' ? GUEST_LOOK[icon ?? ''] : undefined);
+
+export const markColor = (mark: Mark): string => mark.color ?? guestLook(mark)?.color ?? MARK_COLOR[mark.kind];
 
 const EVENT_ICON: Record<string, IconName> = {
   flow: 'flower',
@@ -139,6 +147,14 @@ export const DUTY_ICON: Record<string, IconName> = {
   shift: 'drop',
   inspect: 'guard',
   beetle: 'beetle',
+  butterfly: 'butterfly',
+  young: 'young',
+  stray: 'heart',
+  cobweb: 'web',
+  scout: 'antennae',
+  skim: 'water',
+  mothhunt: 'moth',
+  lights: 'lantern',
   // for two
   relay: 'flag',
   mouth: 'drop',
@@ -168,11 +184,11 @@ export const isPlaced = (mark: Mark) => mark.y >= NO_PLACE_BELOW;
 /** What is wrong with a member of the party. */
 const MATE_ICON: Record<string, IconName> = { sos: 'sos', cold: 'snow' };
 
-/** Symbol of a marker. The goal gets the symbol of its task, and so does everyone who waits with something to take. */
+/** Symbol of a marker. The goal gets the symbol of its task. */
 export function markIcon(mark: Mark, dutyIcon: IconName): IconName {
-  if (mark.kind === 'goal' || (mark.kind === 'guest' && mark.icon === 'shift')) return dutyIcon;
+  if (mark.kind === 'goal') return dutyIcon;
   if (mark.kind === 'signal') return SIGNAL_LOOKS[Number(mark.icon)]?.icon ?? 'come';
   if (mark.kind === 'mate') return MATE_ICON[mark.icon ?? ''] ?? 'friend';
   if (mark.kind === 'event') return eventIcon(mark.icon ?? '');
-  return MARK_ICON[mark.kind];
+  return guestLook(mark)?.icon ?? MARK_ICON[mark.kind];
 }

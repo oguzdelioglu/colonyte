@@ -255,12 +255,12 @@ export class Scene {
 
   opaque(cam: Camera) {
     if (this.combBytes) this.comb.draw(cam, this.uniforms, this.combBytes, this.blobs, this.dt);
-    this.props.draw(this.uniforms, this.blobs);
+    this.props.draw(this.uniforms, this.blobs, this.focus);
     if (this.isWorldHidden) {
       this.critters.opaque(this.uniforms, true);
       return;
     }
-    this.flowers.draw(this.uniforms, this.focus);
+    this.flowers.draw(this.uniforms, this.focus, this.atmosphere.night);
     this.grass.draw(this.uniforms);
     this.terrain.draw(cam, this.uniforms);
     this.foliage.draw(this.uniforms, this.focus);

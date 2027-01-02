@@ -15,6 +15,7 @@ export const Surface = {
   nest: 10,
   paper: 11,
   fungus: 12,
+  reed: 13,
 } as const;
 export type Surface = (typeof Surface)[keyof typeof Surface];
 

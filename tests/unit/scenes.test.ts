@@ -58,7 +58,7 @@ test('fresh air: a beat counts when the key is released in time, and every one i
   );
   assert.ok(secondsOfBeat(BREEZE.beats - 1, BREEZE.beats) < secondsOfBeat(0, BREEZE.beats));
   advance(game, 0.2, [player]);
-  assert.equal(scenesOf(game).length, 0, 'nothing remains of it');
+  assert.ok(!scenesOf(game).some(({ k }) => k === 'breeze'), 'nothing remains of it');
 });
 
 test('fresh air: a beat that is held too long does not count, and nothing else is offered in between', () => {

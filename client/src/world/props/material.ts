@@ -26,4 +26,6 @@ export const Material = {
   gate: 16,
   /** hole in a tree where a branch broke off */
   knot: 17,
+  /** stalk, head and leaves of the reeds in the pond */
+  reed: 18,
 } as const;

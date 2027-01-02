@@ -1,7 +1,20 @@
 // All duties with their goals and their danger.
 import { type Job, Kind } from '../../shared/constants.ts';
+import { RINGS } from '../../shared/rings.ts';
 import { DUTY_RISK, TEAM } from '../../shared/rules.ts';
-import { BEETLE, BREEZE, HUNGRY, INSPECT, SHIFT } from '../../shared/scenes.ts';
+import {
+  BEETLE,
+  BREEZE,
+  BUTTERFLY,
+  COBWEB,
+  HUNGRY,
+  INSPECT,
+  LIGHTS,
+  MOTHS,
+  SCOUT,
+  SHIFT,
+  STRAY,
+} from '../../shared/scenes.ts';
 import { GROUNDS } from '../../shared/wild.ts';
 import type { Risk } from './types.ts';
 
@@ -26,6 +39,10 @@ export type Motion =
   | 'gather'
   /** flying through rings */
   | 'rings'
+  /** flying ahead of somebody who must not fall behind */
+  | 'lead'
+  /** hovering beside something for one press of the key */
+  | 'cut'
   /** flying to a place, no matter how */
   | 'fly'
   | 'dance';
@@ -71,10 +88,17 @@ const IN_THE_MEADOW: readonly Group[] = [
   ['guard', 'rings', { patrol: 5 }],
   ['guard', 'gather', { resin: 0.5 }],
   ['guard', 'fight', { ant: 3, crab: 1, dodge: 2 }],
+  ['guard', 'chase', { mothhunt: MOTHS.moths }],
+  ['guard', 'cut', { cobweb: COBWEB.threads }],
+  // the traces, the help, and the way home
+  ['nurse', 'seek', { stray: STRAY.traces + 2 }],
+  ['nurse', 'lead', { young: RINGS.young! }],
+  ['forager', 'seek', { scout: SCOUT.steps }],
+  ['forager', 'chase', { butterfly: BUTTERFLY.touches }],
   ['forager', 'gather', { nectar: 24, pollen: 14, flowers: 5, taste: SPECIES_TO_TASTE, field: 6, trip: 3 }],
   ['forager', 'gather', { water: 0.5, dew: 0.5 }],
   ['forager', 'fly', { visit: 1, airing: 2 }],
-  ['forager', 'rings', { race: 6 }],
+  ['forager', 'rings', { race: RINGS.race!, skim: RINGS.skim!, lights: LIGHTS.lights + 1 }],
 ];
 
 const DEADLY: readonly Group[] = [['guard', 'fight', { mantis: 4, lizard: 3, dragonfly: 2 }]];
@@ -97,10 +121,12 @@ export const isOutside = (name: string) => !!findTask(name)?.isOutside;
 
 /** What bees that still work in the hive do outside as often as their own work, by the job of their age. */
 export const OUTINGS: Partial<Record<Job, readonly string[]>> = {
-  cleaner: ['trash', 'visit', 'taste', 'race', 'snow', 'airing'],
-  nurse: ['pollen', 'water', 'taste', 'field', 'visit', 'race', 'airing'],
-  builder: ['resin', 'nectar', 'flowers', 'field', 'race', 'airing'],
+  cleaner: ['trash', 'visit', 'taste', 'race', 'butterfly', 'lights', 'snow', 'airing'],
+  nurse: ['pollen', 'water', 'taste', 'field', 'visit', 'race', 'scout', 'lights', 'airing'],
+  builder: ['resin', 'nectar', 'flowers', 'field', 'race', 'stray', 'mothhunt', 'airing'],
 };
+/** What is not asked of young bees besides the fight: the web of a spider, and the pond with its frogs. */
+export const FOR_GROWN_BEES: ReadonlySet<string> = new Set(['cobweb', 'skim']);
 /** What only the winter brings, and comes up more often then. */
 export const WINTER_TASKS: readonly string[] = ['warm', 'uncap', 'snow', 'thaw', 'airing'];
 
@@ -124,6 +150,12 @@ const ENOUGH_ONCE: ReadonlySet<string> = new Set([
   'grub',
   'prey',
   'nestfood',
+  'young',
+  'stray',
+  'cobweb',
+  'scout',
+  'skim',
+  'lights',
 ]);
 /** Only one of them may be able to do it: whoever knows a good place, or carries the prey. */
 const FOR_ANYONE: ReadonlySet<string> = new Set(['dance', 'nestfood']);
@@ -163,6 +195,8 @@ export const HORNET_TASKS: readonly JobTask[] = [
   ['grub', 1, 'guard'],
   ['loot', 3, 'guard'],
   ['dragonfly', 2, 'guard'],
+  ['butterfly', BUTTERFLY.touches, 'forager'],
+  ['mothhunt', MOTHS.moths, 'guard'],
 ];
 /** What comes after every hunt. */
 export const NEST_FOOD: JobTask = ['nestfood', 1, 'nurse'];

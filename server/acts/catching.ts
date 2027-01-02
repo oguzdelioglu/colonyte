@@ -1,5 +1,5 @@
-// What runs away on the comb can only be caught right beside it, and only by a press of the key at that moment. See
-// scenes/beetle.ts.
+// Work that a single press of the key does, right beside whatever it is about: catching what runs away on the comb, and
+// cutting a thread of a web in the air. See scenes/beetle.ts and scenes/cobweb.ts.
 import { Hint, Mode } from '../../shared/actions.ts';
 import { Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
@@ -25,6 +25,16 @@ export function offerCatch(game: Game, bee: Entity, previous: Choice): boolean {
   const reach = previous.hint === Hint.grab ? OFFERED.until : OFFERED.from;
   if (!beetle || distanceOnComb(bee, beetle) > reach) return false;
   setHint(bee, Hint.grab, beetle.id);
+  return true;
+}
+
+/** The next thread is offered to a bee that hovers beside it. True when it is within reach. */
+export function offerThread(bee: Entity): boolean {
+  const { duty } = bee;
+  if (duty?.k !== 'cobweb' || duty.part !== 'cut' || !duty.at) return false;
+  const [x, y, z, reach] = duty.at;
+  if (bee.distanceSquaredTo({ x, y, z }) > reach * reach) return false;
+  setHint(bee, Hint.cut, 0);
   return true;
 }
 

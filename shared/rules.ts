@@ -21,6 +21,9 @@ export const DUTY_RISK: Record<string, Risk> = {
   loot: 3,
   water: 2,
   inspect: 2,
+  stray: 2,
+  cobweb: 2,
+  skim: 2,
   // tasks for two, see shared/joint.ts
   relay: 2,
   mouth: 2,

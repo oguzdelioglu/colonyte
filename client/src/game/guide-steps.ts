@@ -371,6 +371,7 @@ const PLANS: Record<string, (context: StepContext) => Step | null> = {
   exit: leaveHome,
   orient: atSite('steps.ring'),
   patrol: atSite('steps.ring'),
+  skim: atSite('steps.skimRing'),
   visit: visitPlace,
   escort,
   sip: (context) => visitFlower(context, 'nectar'),

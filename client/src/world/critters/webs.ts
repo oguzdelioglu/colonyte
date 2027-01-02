@@ -1,6 +1,6 @@
 // Threads of the spider webs. Every thread is an instance; the shader spins them one after the other.
 import { Rng, TAU } from '../../../../shared/rng.ts';
-import type { Web, World } from '../../../../shared/world.ts';
+import { THREAD_ANGLES, THREAD_MIDDLE, type Web, type World } from '../../../../shared/world.ts';
 import { type Mesh, mesh } from '../../engine/gl.ts';
 
 const SPOKE_COUNT = 27;
@@ -10,9 +10,17 @@ const HUB_RADIUS = 0.35;
 const HUB_THREAD_DISTANCE = 0.28;
 const HUB_THREAD_COUNT = 4;
 
-/** Kinds of thread: only the spiral is sticky. */
+/**
+ * Kinds of thread: only the spiral is sticky. The four threads on which the web hangs come in two halves, which swing down
+ * when the thread is cut, see ./held-web.ts: the one at the web has the number INNER_HALF + thread, the one at the plant
+ * OUTER_HALF + thread. Each begins where it is fastened.
+ */
 const FRAME_THREAD = 0;
 const SPIRAL_THREAD = 1;
+const INNER_HALF = 2;
+const OUTER_HALF = 6;
+/** Length of the half at the plant, as a multiple of the radius of the web. */
+const OUTER_LENGTH = 0.34;
 
 /** Share of the pieces of the spiral that are missing. */
 const GAP_CHANCE = 0.025;
@@ -35,11 +43,19 @@ class ThreadList {
     this.random = random;
   }
 
-  add(web: Web, webNumber: number, start: WebPoint, end: WebPoint, order: number, kind: number) {
+  add(
+    web: Web,
+    webNumber: number,
+    start: WebPoint,
+    end: WebPoint,
+    order: number,
+    kind: number,
+    chance = this.random.next(),
+  ) {
     this.starts.push(start[0], start[1], order, kind);
     this.ends.push(end[0], end[1], 0, 0);
     this.webs.push(web.x, web.y, web.z, web.r);
-    this.details.push(web.nx, web.nz, webNumber, this.random.next());
+    this.details.push(web.nx, web.nz, webNumber, chance);
   }
 }
 
@@ -73,8 +89,8 @@ class WebSpinner {
     this.spinHub();
   }
 
-  private add(start: WebPoint, end: WebPoint, order: number, kind: number) {
-    this.threads.add(this.web, this.webNumber, start, end, order, kind);
+  private add(start: WebPoint, end: WebPoint, order: number, kind: number, chance?: number) {
+    this.threads.add(this.web, this.webNumber, start, end, order, kind, chance);
   }
 
   /** Point on a spoke. The middle of the web lies a little higher than the centre of its rim. */
@@ -84,39 +100,33 @@ class WebSpinner {
     return [Math.cos(angle) * radius, Math.sin(angle) * radius + middleY * (1 - radius / this.web.r)];
   }
 
-  /** Spokes that go on to a plant or down to the ground, with their length as a multiple of the spoke. */
-  private anchors(groundY: number): Map<number, number> {
-    const anchors = new Map<number, number>();
-    const { web } = this;
-    const spokeAt = (angle: number) => Math.round((angle / TAU) * SPOKE_COUNT) % SPOKE_COUNT;
-    for (const angle of [0.42, Math.PI - 0.42, Math.PI + 0.42, TAU - 0.42]) {
-      const spoke = spokeAt(angle);
-      const length = (web.r * 1.5) / Math.abs(Math.cos(this.angles[spoke]!));
-      anchors.set(spoke, length / this.lengths[spoke]!);
-    }
-    const lowest = spokeAt(1.5 * Math.PI);
-    const drop = web.y - groundY || (web.r * 1.5) / Math.abs(Math.cos(this.angles[lowest]!));
-    anchors.set(lowest, drop / this.lengths[lowest]!);
-    return anchors;
-  }
-
-  /** Spokes, their anchors and the rim. */
+  /** Spokes, the threads that hold the web, and the rim. */
   private spinFrame(groundY: number) {
-    const anchors = this.anchors(groundY);
+    const spokeAt = (angle: number) => Math.round((angle / TAU) * SPOKE_COUNT) % SPOKE_COUNT;
+    const held = THREAD_ANGLES.map(spokeAt);
+    const lowest = spokeAt(1.5 * Math.PI);
     for (let spoke = 0; spoke < SPOKE_COUNT; spoke++) {
-      const angle = this.angles[spoke]!;
-      const length = this.lengths[spoke]!;
-      const end = this.pointOn(spoke, length);
+      const end = this.pointOn(spoke, this.lengths[spoke]!);
       const order = this.random.next() * 0.18;
       this.add(this.pointOn(spoke, HUB_RADIUS), end, order, FRAME_THREAD);
-      const extension = anchors.get(spoke) ?? 1;
-      if (extension > 1) {
-        const anchor: WebPoint = [Math.cos(angle) * length * extension, Math.sin(angle) * length * extension];
-        this.add(end, anchor, order * 0.3, FRAME_THREAD);
-      }
+      if (held.includes(spoke)) this.fasten(held.indexOf(spoke), end, order * 0.3);
+      if (spoke === lowest) this.add(end, [0, groundY - this.web.y], order * 0.3, FRAME_THREAD);
       const next = (spoke + 1) % SPOKE_COUNT;
       this.add(end, this.pointOn(next, this.lengths[next]!), 0.18 + this.random.next() * 0.05, FRAME_THREAD);
     }
+  }
+
+  /** A thread from the rim to a plant, through the place where it can be cut. */
+  private fasten(thread: number, rim: WebPoint, order: number) {
+    const { r } = this.web;
+    const angle = THREAD_ANGLES[thread]!;
+    const middle: WebPoint = [Math.cos(angle) * r * THREAD_MIDDLE, Math.sin(angle) * r * THREAD_MIDDLE];
+    const [along, up] = [middle[0] - rim[0], middle[1] - rim[1]];
+    const further = (r * OUTER_LENGTH) / Math.hypot(along, up);
+    const plant: WebPoint = [middle[0] + along * further, middle[1] + up * further];
+    const chance = this.random.next();
+    this.add(rim, middle, order, INNER_HALF + thread, chance);
+    this.add(plant, middle, order, OUTER_HALF + thread, chance);
   }
 
   /** The sticky spiral, spun from the outside to the middle. */

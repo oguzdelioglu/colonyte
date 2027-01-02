@@ -4,7 +4,7 @@ import { ringAt } from '../../shared/rings.ts';
 import { isSceneTask } from '../../shared/scenes.ts';
 import { AREAS, dewSpots } from '../../shared/wild.ts';
 import { LANDING_BOARD } from '../../shared/world/landmarks.ts';
-import { HIVE, POND } from '../../shared/world.ts';
+import { HIVE, NEST, POND } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { Zone } from '../zones.ts';
@@ -60,6 +60,13 @@ export function placeOfZone({ world }: Game, zone: number): At {
   }
 }
 
+/** In front of the entrance of somebody's home, at this distance from it. */
+export function atDoor({ world }: Game, { isHornet }: Entity, ahead: number): [x: number, y: number, z: number] {
+  if (!isHornet) return world.gate(ahead);
+  const along = NEST.half + ahead;
+  return [NEST.x + NEST.ax * along, world.nestY + NEST.ay * along, NEST.z + NEST.az * along];
+}
+
 /** Where a bee stands that works at the entrance. */
 export function boardPlace({ world }: Game): At {
   const [x, y, z] = world.gate(ON_BOARD);
@@ -110,6 +117,7 @@ export function aim(game: Game, duty: Duty, entity: Entity) {
     case 'race':
     case 'orient':
     case 'patrol':
+    case 'skim':
       duty.at = ringAt(world, duty.k, stepsDone(duty), duty.course);
       return;
     case 'visit':

@@ -1,4 +1,5 @@
-// The animals of the wild: crab spider, mantis, dragonfly, lizard, wax moth, ant, caterpillar (grub) and mouse.
+// The animals of the wild: crab spider, mantis, dragonfly, lizard, wax moth, ant, caterpillar (grub) and mouse. Beetles and
+// butterflies come only for a task, see ./scenes/.
 // Every attack is announced first (warning time) and then aims at the place where the player is at that moment: a dash
 // to the side avoids it and gives a short chance to strike back.
 // Animals without a player nearby sleep; bot bees are not hunted as hard as players.
@@ -14,6 +15,7 @@ import { isPreyOf, loseTarget } from './wild/attack.ts';
 import type { Beast } from './wild/beast.ts';
 import { runLikeBeetle } from './wild/beetle.ts';
 import { flyLikeDragonfly, onDragonflyHurt } from './wild/dragonfly.ts';
+import { flyLikeButterfly, flyLikeMoth } from './wild/flutter.ts';
 import { crawlLikeGrub } from './wild/grub.ts';
 import { liveLikeLizard, onLizardHurt } from './wild/lizard.ts';
 import { crawlLikeMoth, onMothHurt } from './wild/moth.ts';
@@ -35,7 +37,7 @@ const ANGER_SECONDS = 8;
 /** Key of the moth night in the table of the next births. */
 const MOTH_VISIT = 'moth';
 /** These guests decide for themselves how long they stay. */
-const STUBBORN_GUESTS: readonly number[] = [Kind.moth, Kind.mouse, Kind.beetle];
+const STUBBORN_GUESTS: readonly number[] = [Kind.moth, Kind.mouse];
 
 const birthKey = (zone: number, kind: number) => `${zone}:${kind}`;
 
@@ -53,10 +55,11 @@ export class Wild {
   }
 
   // ---- access ----
+  // what belongs to the task of somebody is nobody else's business, see scenes/
   countAlive(kind: number, zone = -1) {
     let count = 0;
-    for (const beast of this.list)
-      if (beast.animal.kind === kind && beast.animal.alive && (zone < 0 || beast.zone === zone)) count++;
+    for (const { animal, zone: own } of this.list)
+      if (animal.kind === kind && animal.alive && !animal.isGuest && (zone < 0 || own === zone)) count++;
     return count;
   }
 
@@ -66,7 +69,7 @@ export class Wild {
     let nearest: Entity | null = null;
     let nearestSquared = max * max;
     for (const beast of this.list) {
-      if (!kinds.includes(beast.animal.kind) || !beast.animal.alive) continue;
+      if (!kinds.includes(beast.animal.kind) || !beast.animal.alive || beast.animal.isGuest) continue;
       const squared = beast.animal.distanceSquaredTo(entity.body);
       if (squared < nearestSquared) {
         nearestSquared = squared;
@@ -93,7 +96,7 @@ export class Wild {
     const [nx, ny, nz] = place.normal;
     const animal = this.game.spawn(kind);
     animal.hp = spec.hp;
-    const mode = kind === Kind.dragonfly ? Mode.fly : Mode.walk;
+    const mode = place.isInAir ? Mode.fly : Mode.walk;
     Object.assign(animal.body, { x, y, z, nx, ny, nz, mode, hx: 0, hy: 0, hz: 1, tag: 0 });
     const angle = rng.range(0, 6.28);
     turnTo(animal, Math.cos(angle), 0, Math.sin(angle), 1);
@@ -135,7 +138,7 @@ export class Wild {
     for (const beast of [...this.list]) {
       const own = beast.animal.kind;
       const isMeant = kind < 0 ? !STUBBORN_GUESTS.includes(own) : own === kind;
-      if (beast.guest && isMeant) this.remove(beast);
+      if (beast.guest && !beast.animal.isGuest && isMeant) this.remove(beast);
     }
   }
 
@@ -210,7 +213,8 @@ export class Wild {
       // a mouse plunders whether anybody is watching or not
       const isAwake = beast.animal.kind === Kind.mouse || isPlayerNear(this.game, body.x, body.y, body.z, AWAKE_RADIUS);
       if (!isAwake) {
-        this.sleep(beast);
+        if (beast.state === 'leave') this.remove(beast);
+        else this.sleep(beast);
         continue;
       }
       beast.attackCooldown = Math.max(0, beast.attackCooldown - dt);
@@ -256,7 +260,11 @@ export class Wild {
         crawlLikeAnt(this, beast, dt);
         break;
       case Kind.moth:
-        crawlLikeMoth(this, beast, dt);
+        if (beast.animal.body.mode === Mode.fly) flyLikeMoth(this, beast, dt);
+        else crawlLikeMoth(this, beast, dt);
+        break;
+      case Kind.butterfly:
+        flyLikeButterfly(this, beast, dt);
         break;
       case Kind.mouse:
         liveLikeMouse(this, beast, dt);

@@ -10,11 +10,13 @@ import { replaceDead, SPIDER_HP, sitInWeb, stepSpider } from './spiders.ts';
 const WEB_INTACT = 1;
 const WEB_CAUGHT_YOU = 2;
 
+/** In winter the spiders sleep, and their webs hold nobody. */
+export const areWebsUp = (season: number) => season >= 0.2 && season <= 2.95;
+
 export function updateWebs(hazards: Hazards, dt: number) {
   const { game, broken, spiders } = hazards;
   const { webs } = game.world;
-  const { season } = game.sky.calendar;
-  const isWinter = season > 2.95 || season < 0.2;
+  const isWinter = !areWebsUp(game.sky.calendar.season);
   for (let i = 0; i < webs.length; i++) {
     const web = webs[i]!;
     const { animal } = spiders[i]!;

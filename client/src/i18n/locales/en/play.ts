@@ -179,8 +179,11 @@ export const tips = {
   skipTouch: 'Stuck? Tap the arrow on the task card for another one',
   walk: 'Walk to the blinking cell and hold {use}. Every job needs its own press',
   rain: 'Rain weighs your wings down. Shelter under a tree or in the hive',
-  night: 'Nights are cold. Return to the hive',
-  nightHornet: 'Nights are cold. Return to your nest',
+  night:
+    'Night has fallen. The flowers shine, and fireflies and moths are about. You only cool down while you stand still',
+  nightHornet: 'Night has fallen, and moths are about. You only cool down while you stand still',
+  winterNight: 'Winter nights are cold. Return to the hive',
+  winterNightHornet: 'Winter nights are cold. Return to your nest',
   carry: 'Do not let go. Once it stops struggling, carry it to the nest',
   full: 'You are fully loaded. Return to the hive',
   haul: 'Every new flower raises your bonus. It counts once your load is in the hive. If you are knocked down, it is gone',

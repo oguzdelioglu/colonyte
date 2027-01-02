@@ -146,7 +146,15 @@ export class Tips {
 
   private updateForHornet(self: SelfState, isInside: boolean) {
     if (hasFlag(self, Flag.holding)) this.showOnce('tips.carry', 8);
-    if (!isInside && this.context.game.scene.atmosphere.night > NIGHT) this.show('tips.nightHornet');
+    if (!isInside) this.updateForNight('tips.nightHornet', 'tips.winterNightHornet');
+  }
+
+  /** From spring to autumn there is much to see and to do at night. In winter it is only cold. */
+  private updateForNight(tip: MessageKey, tipInWinter: MessageKey) {
+    const { atmosphere, calendar } = this.context.game.scene;
+    if (atmosphere.night <= NIGHT) return;
+    if (calendar.season >= WINTER) this.show(tipInWinter);
+    else this.showOnce(tip, 9);
   }
 
   private updateForBee(self: SelfState, isInside: boolean) {
@@ -168,7 +176,7 @@ export class Tips {
   private updateForForager(self: SelfState) {
     const { scene } = this.context.game;
     if (scene.weather.rain > 0.3 && !hasFlag(self, Flag.sheltered)) this.show('tips.rain');
-    if (scene.atmosphere.night > NIGHT) this.show('tips.night');
+    this.updateForNight('tips.night', 'tips.winterNight');
     if (self.nectar > 0.95 || self.pollen > 0.97) this.show('tips.full');
     if (self.mode === Mode.fly && this.lesson > LAST_LESSON) this.showOnce('tips.vision', 8);
   }

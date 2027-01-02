@@ -21,6 +21,7 @@ import { Assist } from './assist.ts';
 import { measureFrames } from './benchmark.ts';
 import { ChaseCam } from './camera.ts';
 import { Chat } from './chat.ts';
+import { Cobweb } from './cobweb.ts';
 import { contactShadows } from './contact-shadows.ts';
 import { Family } from './family.ts';
 import { FlightCheck } from './flight-check.ts';
@@ -145,6 +146,7 @@ export class GameClient {
   private readonly trails = new Trails(this);
   private readonly lamp = new Lamp(this);
   private readonly scent = new Scent(this);
+  private readonly cobweb = new Cobweb(this);
   private readonly twig: Twig;
   private readonly warmth: Warmth;
   private readonly fullFlowers = new FullFlowers(this);
@@ -215,7 +217,7 @@ export class GameClient {
     this.storm = new Storm(net);
     this.surge = new Surge(this);
     // these three listen to messages before the game does
-    this.guide = new Guide(world, net, this.party);
+    this.guide = new Guide(world, net, this.party, (id) => this.seen(id));
     this.threats = new Threats(this);
     this.assist = new Assist(this);
     this.effects = new Effects(q.heroLod > 1);
@@ -441,6 +443,7 @@ export class GameClient {
     this.trails.update(dt);
     this.lamp.update(dt, player);
     this.scent.update(dt, player);
+    this.cobweb.update();
     if (isShown) this.warmth.update(dt, player);
     if (isRiding) {
       this.ride.settle(player, self, others.carrier);

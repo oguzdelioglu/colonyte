@@ -5,7 +5,29 @@ import { type SCENE_PARTS, SCENE_TASKS, type SceneTask, SMELLS } from '../../../
 import type { MessageKey } from '../i18n/index.ts';
 import { faceAt } from './comb-way.ts';
 import { atHome, byPart, goToBee, goToBeeAtHome, goToFoe, type Plan, stay } from './mate-steps.ts';
-import { atCombCentre, atSite, cellStep, goToSite, leaveHive, nearestCell, store } from './step-parts.ts';
+import {
+  atCombCentre,
+  atFlower,
+  atLight,
+  atSite,
+  cellStep,
+  danceStep,
+  goHome,
+  goToSite,
+  leaveHive,
+  leaveHome,
+  nearestCell,
+  store,
+} from './step-parts.ts';
+
+/** So far above a light its mark is, in cm. */
+const ABOVE_LIGHT = 9;
+
+/** The step only makes sense in the open air. */
+const outside =
+  (plan: Plan): Plan =>
+  (context) =>
+    context.isInside ? leaveHome(context) : plan(context);
 
 /** Only the smell leads there. What is so near that it can be seen has a mark. */
 const followSmell =
@@ -61,6 +83,42 @@ const PARTS: { [Task in SceneTask]: Record<(typeof SCENE_PARTS)[Task][number], P
         ? { ...leaveHive(context), messageKey: 'steps.beetleCarry' }
         : goToSite(context, 'steps.beetleDrop'),
     watch: stay('steps.beetleWatch'),
+  },
+  butterfly: {
+    find: goToBee('steps.butterflyFind'),
+    chase: goToBee('steps.butterflyChase'),
+  },
+  young: {
+    meet: atSite('steps.youngMeet'),
+    lead: atSite('steps.convoyLead'),
+    pause: stay('steps.convoyPause'),
+    fetch: goToBee('steps.convoyFetch'),
+    escort: atSite('steps.youngEscort'),
+  },
+  stray: {
+    sniff: atSite('steps.trailSniff'),
+    feed: goToBee('steps.strayFeed'),
+    warm: goToBee('steps.strayWarm'),
+    bring: atSite('steps.strayBring'),
+  },
+  cobweb: {
+    find: atSite('steps.cobwebFind'),
+    cut: atLight('steps.cobwebCut'),
+  },
+  scout: {
+    seek: outside(followSmell('scout', 'steps.scoutSeek', atSite('steps.scoutSeek'))),
+    home: (context) => ({ ...goHome(context), messageKey: 'steps.scoutHome' }),
+    dance: atHome((context) => danceStep(context, 'steps.scoutDance', 'steps.dancing')),
+    watch: atHome((context) => atCombCentre(context, 'steps.scoutWatch', 4, 9)),
+  },
+  mothhunt: {
+    stand: atSite('steps.mothStand'),
+    wait: stay('steps.mothWait'),
+    catch: goToFoe('steps.mothCatch'),
+  },
+  lights: {
+    follow: atLight('steps.lightsFollow', ABOVE_LIGHT),
+    land: atFlower('steps.lightsLand'),
   },
 };
 

@@ -5,7 +5,8 @@ import { distanceTo } from './world/landmarks.ts';
 import { Zone } from './world/zones.ts';
 import { FLOWERS, HIVE, treeRadius, type World } from './world.ts';
 
-export type WildKey = 'crab' | 'mantis' | 'dragonfly' | 'lizard' | 'moth' | 'ant' | 'grub' | 'mouse' | 'beetle';
+export type WildKey =
+  'crab' | 'mantis' | 'dragonfly' | 'lizard' | 'moth' | 'ant' | 'grub' | 'mouse' | 'beetle' | 'butterfly';
 export interface WildSpec {
   key: WildKey;
   hp: number;
@@ -156,6 +157,21 @@ export const WILD: Record<number, WildSpec> = {
     head: 0,
     xp: 0,
     night: true,
+  },
+  // whoever touches it harms it as little as it harms anybody, see server/wild/flutter.ts
+  [Kind.butterfly]: {
+    key: 'butterfly',
+    hp: 10,
+    see: 45,
+    reach: 0,
+    aim: 0,
+    dmg: 0,
+    cool: 0,
+    speed: 37,
+    stand: 0.5,
+    head: 0,
+    xp: 0,
+    night: false,
   },
 };
 /** In the last moment of its warning the mouse no longer follows its victim (s). Then it hits everybody who is this near to

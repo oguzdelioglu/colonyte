@@ -12,6 +12,7 @@ import { Surface, type World } from '../../../shared/world.ts';
 import { t } from '../i18n/index.ts';
 import type { Duty, MeadowEvent } from '../net/messages.ts';
 import type { Net } from '../net/net.ts';
+import type { Sample } from '../net/samples.ts';
 import { type CombEdge, type CombPlace, type CombWay, findCombWay } from './comb-way.ts';
 import { aboveBack, Finder, latestSample, resinPoint, type Vec3 } from './guide-finder.ts';
 import { planStep } from './guide-steps.ts';
@@ -147,10 +148,11 @@ function dueRing({ k, n, part, at }: Duty): number {
   return k === 'carry' ? passed - 1 : passed;
 }
 
-/** In some tasks for two there are rings for the other one. `ahead`: how many rings come before this one. */
+/** In some tasks of several there are rings for another one. `ahead`: how many rings come before this one. */
 function isOwnRing({ k, part, rival }: Duty, ring: number, ahead: number): boolean {
   if (k === 'relay') return ahead % 2 === Number(part === 'wait');
   if (k === 'convoy') return part !== 'follow';
+  if (k === 'young') return part !== 'escort';
   // in a contest both fly through all of them: the ring that the other one has reached shows how far ahead they are
   return k !== 'ringrace' || !ahead || ring !== rival;
 }
@@ -188,6 +190,8 @@ export class Guide {
   private readonly world: World;
   private readonly net: Net;
   private readonly party: Party;
+  /** Where another body is drawn. What the net has heard of it last is a moment ahead of the picture. */
+  private readonly drawn: (id: number) => Sample | null;
   readonly finder: Finder;
   /** What comes after the work that has just ended. */
   readonly wayOn: WayOn;
@@ -203,10 +207,11 @@ export class Guide {
   /** A friend has called: the body, and until when the way there is shown. */
   private call: { id: number; until: number } | null = null;
 
-  constructor(world: World, net: Net, party: Party) {
+  constructor(world: World, net: Net, party: Party, drawn: (id: number) => Sample | null) {
     this.world = world;
     this.net = net;
     this.party = party;
+    this.drawn = drawn;
     this.finder = new Finder(world, net);
     this.wayOn = new WayOn(net, this.finder);
     this.listenToTasks();
@@ -418,8 +423,7 @@ export class Guide {
         continue;
       }
       const mark = marks.get(key) ?? this.addMark(key, 'mate', 0, 0, 0, mate.name, FOREVER);
-      const seen = latestSample(this.net.remotes.get(mate.id));
-      const { x, y, z } = seen ?? mate;
+      const { x, y, z } = this.placeOf(mate.id) ?? mate;
       Object.assign(mark, { x, y: y + 1.6, z, label: mate.name, color: mate.color });
       mark.icon = iconOf(mate);
       // one mark for each bee
@@ -428,8 +432,10 @@ export class Guide {
     }
   }
 
+  private placeOf = (id: number) => this.drawn(id) ?? latestSample(this.net.remotes.get(id));
+
   private followBee(mark: Mark, id: number) {
-    const place = latestSample(this.net.remotes.get(id));
+    const place = this.placeOf(id);
     if (!place) {
       if (mark.kind === 'friend') mark.y = HIDDEN_Y;
       return;
@@ -453,7 +459,7 @@ export class Guide {
   private followTarget() {
     const { step } = this;
     if (step?.targetId === undefined) return;
-    const place = latestSample(this.net.remotes.get(step.targetId));
+    const place = this.placeOf(step.targetId);
     if (!place) return;
     const [x, y, z] = aboveBack(place);
     step.target = [x, y - (step.below ?? 0), z];

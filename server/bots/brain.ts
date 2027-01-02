@@ -35,7 +35,7 @@ export type Role =
   | 'robber'
   /** a young bee that somebody leads around on its first flight */
   | 'fledgling'
-  /** a bee that has not come home: the two players of an adventure look for her */
+  /** a bee that has not come home: somebody looks for her, in an adventure or as a task */
   | 'lost'
   /** a bee that is only there for a task */
   | 'guest'
@@ -92,8 +92,9 @@ export class Brain extends Pilot {
   isReturning = false;
   /** Fledgling: whom it follows, and where it lives. */
   outing: Outing | null = null;
-  /** Guest: what it has come for, and the number of the scene that it belongs to. */
+  /** Guest: what it has come for. */
   errand: Errand | null = null;
+  /** The number of the livelier task that it belongs to, see scenes.ts. 0: none. */
   scene = 0;
   /** Newborn player: the bot goes there and feeds them. */
   newborn: Entity | null = null;

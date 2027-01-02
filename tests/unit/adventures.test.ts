@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Entity } from '../../server/entity.ts';
 import { eraseAccount } from '../../server/game/erase.ts';
-import { findLostBee } from '../../server/joint/lost-bee.ts';
-import { layTrail, ROOM } from '../../server/joint/trail.ts';
+import { findLostBee } from '../../server/game/lost-bee.ts';
+import { ROOM } from '../../server/game/open-air.ts';
+import { layTrail } from '../../server/joint/trail.ts';
 import { lineageOf } from '../../server/lineage.ts';
 import { Act, Hint, Mode } from '../../shared/actions.ts';
 import {

@@ -4,7 +4,7 @@ import { Cell, CORE_ROW, cellColumn, cellRow, cellSide } from '../../shared/comb
 import { JOBS } from '../../shared/constants.ts';
 import { clamp } from '../../shared/rng.ts';
 import { CELLS_PER_SIDE, COMB } from '../../shared/world.ts';
-import { flyable } from '../duty/conditions.ts';
+import { flightObstacle } from '../duty/conditions.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
 import { placeAtEntrance, placeInCell, standOnCell, stepOntoComb } from './placement.ts';
@@ -75,7 +75,7 @@ export function beBornAgain(game: Game, bee: Entity) {
   bee.jelly = 0.25;
   bee.wax = 0.1;
   bee.age = 0.01;
-  if (flyable(game)) placeAtEntrance(game, bee);
+  if (!flightObstacle(game)) placeAtEntrance(game, bee);
   else standOnCell(bee, game.world.cell(cell));
 }
 

@@ -1,11 +1,12 @@
 // Meshes of the single bodies in the world data: stones, fallen logs, garden, mushrooms, pond, hornet comb.
 import { lerp, rand, smoothStep, TAU, valueNoise } from '../../../../shared/rng.ts';
-import type { DrawMeasures, Prim, World } from '../../../../shared/world.ts';
+import type { DrawMeasures, Prim, Reed, World } from '../../../../shared/world.ts';
 import { addBracketFungus } from './bracket-fungus.ts';
 import type { MeshDetail } from './detail.ts';
 import type { BuilderAt } from './forest.ts';
 import { Material } from './material.ts';
 import type { SolidBuilder, Vec3 } from './mesh-builder.ts';
+import { addReed } from './reed.ts';
 import { addEllipsoid, addRoundedBox, addTurnedBody, Grain, type Profile, UP } from './shapes.ts';
 import { addLilyBlossom, addLilyLeaf, type WaterLily } from './water-lily.ts';
 
@@ -352,6 +353,7 @@ const SHAPE_BUILDERS: Partial<Record<string, (job: Job) => void>> = {
   shroomcap: addMushroomCap,
   lily: ({ builder, shape, detail }) => addLilyLeaf(builder, shape as DrawMeasures & WaterLily, detail),
   lotus: ({ builder, shape, detail }) => addLilyBlossom(builder, shape as DrawMeasures & WaterLily, detail),
+  reed: ({ builder, shape, seed, detail }) => addReed(builder, shape as DrawMeasures & Reed, seed, detail),
   paper: addPaperComb,
   pedicel: addPedicel,
   fungus: ({ builder, prim, shape, seed, world, detail }) =>

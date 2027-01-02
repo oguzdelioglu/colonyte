@@ -6,6 +6,8 @@ import type { Entity } from '../entity.ts';
 import { dropToGround } from './placement.ts';
 
 const surface = new Hit();
+/** No animal flies lower above the water than this, in cm. */
+const ABOVE_WATER = 4;
 
 /** Turns the animal towards a direction along its surface; amount: 0 not at all, 1 at once. */
 export function turnTo(animal: Entity, x: number, y: number, z: number, amount: number) {
@@ -65,6 +67,25 @@ export function crawl(
   turnTo(animal, x, y, z, 1 - Math.exp(-9 * dt));
   stayOnSurface(world, animal, dt);
   return distance;
+}
+
+/**
+ * Moves an animal in the air by its velocity, and keeps it away from every surface and above the water. Returns the surface
+ * that was in its way. `ignored`: what it flies through, by its tag.
+ */
+export function flyOn(world: World, { body }: Entity, clearance: number, dt: number, ignored = -1): Hit | null {
+  body.x += body.vx * dt;
+  body.y += body.vy * dt;
+  body.z += body.vz * dt;
+  world.nearest(body.x, body.y, body.z, surface, ignored);
+  const push = clearance - surface.d;
+  if (push > 0) {
+    body.x += surface.nx * push;
+    body.y += surface.ny * push;
+    body.z += surface.nz * push;
+  }
+  body.y = Math.max(body.y, world.water(body.x, body.z) + ABOVE_WATER);
+  return push > 0 ? surface : null;
 }
 
 /** Keeps the feet on the ground and leans the body along the slope. */

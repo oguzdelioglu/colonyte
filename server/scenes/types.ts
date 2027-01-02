@@ -20,6 +20,8 @@ export interface Assignment {
   guests?: readonly Entity[];
   /** the only cell of the comb that counts. Nobody else touches it meanwhile */
   cell?: number;
+  /** the threads of a web that have been cut already, by their numbers */
+  cut?: readonly number[];
   /** seconds that are left for this step, if they are not the same for everybody */
   ttl?: number;
 }

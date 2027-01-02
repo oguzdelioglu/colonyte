@@ -9,8 +9,8 @@ import { fledglingObstacle } from '../duty/conditions.ts';
 import type { At } from '../duty/types.ts';
 import type { Entity } from '../entity.ts';
 import { Brood, hatchlings } from '../game/brood.ts';
+import { findLostBee, leaveBehind, recover } from '../game/lost-bee.ts';
 import type { Game } from '../game.ts';
-import { findLostBee, leaveBehind, recover } from './lost-bee.ts';
 import { type Assignment, isHome, Joint, SEATS, type Seat } from './types.ts';
 
 const LEADER: Seat = 0;

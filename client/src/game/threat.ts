@@ -12,7 +12,7 @@ import { isChild } from '../ui/people.ts';
 import type { GameClient } from './game.ts';
 
 /** All animals that hurt somebody, or can be hurt. */
-type Opponent = Exclude<WildKey, 'beetle'>;
+type Opponent = Exclude<WildKey, 'beetle' | 'butterfly'>;
 export type ThreatKind = 'hornet' | 'spider' | 'frog' | 'bird' | 'web' | 'bee' | 'robber' | 'queen' | Opponent;
 export interface Threat {
   id: number;

@@ -1,5 +1,5 @@
-// The bee of an adventure that has not come home: too weak to fly, she sits on a fallen log in the field. When nobody looks
-// after her any more, she is gone after a while.
+// A bee that has not come home: too weak to fly, she sits in the field, see ../game/lost-bee.ts. When nobody looks after her
+// any more, she is gone after a while.
 import { Act } from '../../shared/actions.ts';
 import { isPlayerNear } from '../wild/placement.ts';
 import type { Brain } from './brain.ts';

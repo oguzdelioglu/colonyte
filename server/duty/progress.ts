@@ -23,7 +23,7 @@ const TRIP_LOAD = 4;
 const FULL_LOAD = 0.97;
 
 const DEFENSIVE_DEEDS = ['sting', 'cling', 'ball'];
-const RING_AND_ZONE_DUTIES = ['orient', 'patrol', 'visit', 'race'];
+const RING_AND_ZONE_DUTIES = ['orient', 'patrol', 'skim', 'visit', 'race'];
 
 /** Stages of a trip: on the way out, gathering, on the way home, done. */
 const Trip = { outbound: 0, gathering: 1, homebound: 2, done: 3 } as const;

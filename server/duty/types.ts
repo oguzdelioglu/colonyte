@@ -39,8 +39,9 @@ export interface Duty {
   /** livelier task, see scenes.ts: number of its scene, and the only cell that counts, if there is one */
   scene?: number;
   cell?: number;
-  /** the same: ids of those who wait until somebody looks after them */
+  /** the same: ids of those who wait until somebody looks after them, and the threads of a web that have been cut */
   guests?: number[];
+  cut?: readonly number[];
   /** both of these: what to do right now, and the being it is about */
   part?: JointPart | ScenePart;
   foe?: Foe;

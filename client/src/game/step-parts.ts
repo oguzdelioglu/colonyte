@@ -35,6 +35,8 @@ export interface Step {
   /** Only the smell leads there: where it comes from, and from how far away it can be noticed (cm). */
   smell?: { source: Vec3; range: number };
   tone?: number;
+  /** The target shines by itself: a beam of light would only hide it. */
+  shines?: boolean;
   /** Animal to look for. */
   foe?: ThreatKind;
   /** The player it leads to: the id, and the name for the text. */
@@ -100,6 +102,30 @@ export const goToSite = ({ duty }: StepContext, messageKey: MessageKey, tone: nu
 /** A task outside that takes place at its site. */
 export const atSite = (messageKey: MessageKey) => (context: StepContext) =>
   context.isInside ? leaveHome(context) : goToSite(context, messageKey);
+
+/** The same, where the place shines by itself. lift: so far above it is the mark, which must not cover it (cm). */
+export const atLight =
+  (messageKey: MessageKey, lift = 0) =>
+  (context: StepContext): Step => {
+    if (context.isInside) return leaveHome(context);
+    const step = goToSite(context, messageKey);
+    const [x, y, z] = step.target ?? context.world.gate(0);
+    return { ...step, target: [x, y + lift, z], shines: true };
+  };
+
+/** The server rounds the places that it gives. */
+const ROUNDING = 0.2;
+
+/** The same, at the flower that stands there. */
+export const atFlower =
+  (messageKey: MessageKey) =>
+  (context: StepContext): Step => {
+    if (context.isInside) return leaveHome(context);
+    const step = goToSite(context, messageKey);
+    const [atX, , atZ] = step.target ?? context.world.gate(0);
+    const flower = context.world.flowers.find(({ x, z }) => Math.hypot(x - atX, z - atZ) < ROUNDING);
+    return { ...step, flower: flower?.id };
+  };
 
 export const cellStep = (
   { finder }: StepContext,

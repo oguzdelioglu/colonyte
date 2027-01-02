@@ -161,7 +161,7 @@ When the server has a newer version, a page of the website loads itself again. A
 
 - **Messages change only by addition.** New messages and new fields are always possible. Whoever does not know a message ignores it, and what has an unknown name, such as a new task, look or cause of death, gets a neutral text (`app.unknown`). A field that pages read is never left out, renamed or given another type, and the server never depends on a field that an older page does not send.
 - **The binary snapshot grows only at its end.** A field in the middle would move everything behind it.
-- **The world is the same on both sides.** An app whose meadow has another `world.digest` cannot play at all. Such a change needs an agreed issue and waits until `MIN_PROTOCOL` rises. The same is true for the way a bee moves, unless older pages keep getting the old values.
+- **The world is the same on both sides.** An app whose meadow has another `world.digest` cannot play at all. Such a change needs an agreed issue and waits until `MIN_PROTOCOL` rises. The same is true for the way a bee moves, unless older pages keep getting the old values. A few bodies that a page can do without, such as the reeds in the pond, are added after the digest is taken (`shared/world.ts`): an older page bumps into something that it does not show.
 - **What an older page cannot show** is not sent to it. A new way to move, for example, is only for pages that know it: `client.origin.protocol >= 15`.
 - **`PROTOCOL` rises** with everything that an older page would miss, so that the website loads itself again.
 - **`MIN_PROTOCOL` rises** only when every store has had an app of that version for at least 60 days. Whoever is still older is asked to update.

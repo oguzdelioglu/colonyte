@@ -260,6 +260,11 @@ export class Sound {
         voices.pluck(DUET_NOTES[clamp(value, 1, DUET_NOTES.length) - 1]!, 0.13);
         voices.hiss(0.24, 300, 0.7, 0.2, { to: 1400 });
         break;
+      // a taut thread of a web is cut through
+      case 'snap':
+        voices.pluck(440 + 110 * clamp(value, 1, 6), 0.16);
+        voices.hiss(0.07, 2600, 0.8, 0.14);
+        break;
       case 'offbeat':
         voices.tone(185, 165, 0.16, 0.1, { type: 'triangle' });
         break;

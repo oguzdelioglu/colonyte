@@ -15,6 +15,8 @@ export interface Place {
   normal: Vector;
   /** The flower it is on; -1 = none. */
   flower: number;
+  /** It begins in the air. */
+  isInAir?: boolean;
 }
 
 /** Random places tried before an animal gives up. */
@@ -82,6 +84,7 @@ function placeAtPond(game: Game): Place {
     position: [POND.x + Math.cos(angle) * 330, POND.level + 40, POND.z + Math.sin(angle) * 330],
     normal: [0, 1, 0],
     flower: -1,
+    isInAir: true,
   };
 }
 
@@ -153,13 +156,16 @@ function placeOnGround(game: Game, zone: number, stand: number): Place | null {
   return { position: dropToGround(world, x, z, stand, 6), normal: [0, 1, 0], flower: -1 };
 }
 
+/** The world shows only what is near in height: a longer step could lead past it into the inside of a body, in cm. */
+const LONGEST_DROP = 8;
+
 /** The point above the ground or a stone where the animal stands; the search starts `lift` cm above the ground. */
 export function dropToGround(world: World, x: number, z: number, stand: number, lift: number): Vector {
   let y = world.height(x, z) + lift + stand;
   for (let i = 0; i < 24; i++) {
     world.nearest(x, y, z, surface, Surface.flower);
     if (surface.d < stand + 0.05 || surface.ny < 0.2) break;
-    y -= Math.max(0.05, (surface.d - stand) * 0.9);
+    y -= Math.min(LONGEST_DROP, Math.max(0.05, (surface.d - stand) * 0.9));
   }
   return [x, y, z];
 }

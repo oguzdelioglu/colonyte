@@ -168,6 +168,8 @@ export interface Duty {
   foe?: [id: number, kind: number];
   /** Everyone who waits until somebody looks after them. */
   guests?: number[];
+  /** The threads of the web that have been cut. */
+  cut?: number[];
   /** A contest of two: how far the other one is. */
   rival?: number;
   /** It is a chapter of an adventure. */

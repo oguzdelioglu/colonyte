@@ -35,6 +35,7 @@ const PARTNER_DUTIES: Record<string, PartnerWork> = {
   give: { hint: Hint.give, isReady: (entity) => entity.nectar > 0.03 },
   mouth: { hint: Hint.give, isReady: (entity) => entity.nectar > 0.03 && entity.duty?.part === 'give' },
   care: { hint: Hint.give, isReady: (entity) => entity.nectar > 0.03 && entity.duty?.part === 'feed' },
+  stray: { hint: Hint.give, isReady: (entity) => entity.nectar > 0.03 && entity.duty?.part === 'feed' },
   wake: { hint: Hint.thaw, isReady: (entity) => entity.duty?.part === 'warm' },
   ask: { hint: Hint.ask, isReady: (entity) => entity.energy < 97 },
   thaw: { hint: Hint.thaw, isReady: () => true },

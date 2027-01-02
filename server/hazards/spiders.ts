@@ -13,6 +13,8 @@ const PREY_DAMAGE = 13;
 const STRIKE_DAMAGE = 15;
 /** The spider waits this long before it goes to its prey: the time to break free (s). */
 const PREY_DELAY_SECONDS = 4;
+/** So near it bites, in cm. */
+const AT_PREY = 1.4;
 /** A killed spider is replaced after this time (s). */
 const RETURN_SECONDS = 120;
 
@@ -30,8 +32,15 @@ const PREY_SPEED = 1.7;
 const LUNGE_SPEED = 5;
 const RETURN_SPEED = 1;
 
+/** A bee that hangs in the web as part of a task, see ../scenes/cobweb.ts, and the seconds until the spider is there. */
+export interface Quarry {
+  bee: Entity;
+  seconds: number;
+}
+
 export interface Spider {
   animal: Entity;
+  quarry: Quarry | null;
   /** Who it is about to strike, and the seconds until then. */
   target: Entity | null;
   aimLeft: number;
@@ -45,7 +54,7 @@ export function spawnSpider(game: Game, web: Web): Spider {
   Object.assign(animal.body, { ny: 0, nx: web.nx, nz: web.nz, hx: 0, hy: -1, hz: 0, mode: Mode.walk });
   animal.hp = SPIDER_HP;
   sitInWeb(animal, web);
-  return { animal, target: null, aimLeft: 0, cooldown: 0, deadSeconds: 0 };
+  return { animal, quarry: null, target: null, aimLeft: 0, cooldown: 0, deadSeconds: 0 };
 }
 
 export function sitInWeb({ body }: Entity, { x, y, z }: Web) {
@@ -82,6 +91,7 @@ export function stepSpider(
   }
   const opponent = spider.cooldown > 0 ? null : findOpponent(game, spider);
   if (opponent) takeAim(spider, opponent);
+  else if (spider.quarry) creepTo(spider.animal, spider.quarry, dt);
   else {
     if (spider.animal.act === Act.guard) spider.animal.setAct(Act.none);
     if (isWebIntact) moveTo(spider.animal, web.x, web.y, web.z, 0.1, RETURN_SPEED, dt);
@@ -95,12 +105,19 @@ function goForPrey(game: Game, spider: Spider, web: Web, prey: Entity, dt: numbe
   const distance = Math.sqrt(animal.distanceSquaredTo(prey.body));
   animal.setAct(distance < 2 ? Act.bite : Act.guard);
   if (prey.heldSeconds > PREY_DELAY_SECONDS) {
-    moveTo(animal, prey.body.x, prey.body.y, prey.body.z, 1.4, PREY_SPEED, dt);
+    moveTo(animal, prey.body.x, prey.body.y, prey.body.z, AT_PREY, PREY_SPEED, dt);
   } else if (distance > web.r) sitInWeb(animal, web);
   if (distance < 1.6 && spider.cooldown <= 0) {
     spider.cooldown = 1;
     game.combat.hurt(prey, PREY_DAMAGE, animal, 'spider');
   }
+}
+
+/** It takes its time, and is there when the seconds are over. */
+function creepTo(animal: Entity, { bee: { body }, seconds }: Quarry, dt: number) {
+  if (animal.act !== Act.none) animal.setAct(Act.none);
+  const distance = Math.sqrt(animal.distanceSquaredTo(body));
+  moveTo(animal, body.x, body.y, body.z, AT_PREY, distance / Math.max(seconds, dt), dt);
 }
 
 // ---- opponents outside the web ----

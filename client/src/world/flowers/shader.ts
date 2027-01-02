@@ -16,6 +16,9 @@ export const HEAD_SWAY = 0.03;
 /** Withered heads of the small flowers are not solid: they are as small as a bud. */
 const WITHERED_BUD_SIZE = 0.22;
 
+/** How much of their own colour the flowers give off in the middle of the night. */
+const NIGHT_GLOW = 0.2;
+
 const glsl = (value: number) => value.toFixed(3);
 
 export const FLOWER_VERTEX = `
@@ -140,6 +143,7 @@ in vec3 vP, vN, vC;
 in float vTr, vUv, vH;
 flat in float vPart, vNec;
 out vec4 o;
+uniform float uNight;
 ${CLEAR}
 ${SHADOW}
 ${FOG}
@@ -171,6 +175,8 @@ void main() {
       uSunCol.rgb * sh * max(nl, 0.) * ggx(L, V, N, ro)
         + envAt(reflect(-V, N), ro, 0.) * (.04 * d.x + d.y) * .55
     ) * ao;
+  // at night the heads shine in the colour of the moon, above all those with nectar
+  if (vPart < 1.5) c += vC * vec3(.5, .66, 1.) * uNight * (.3 + .7 * vNec) * ${glsl(NIGHT_GLOW)};
   // bee vision: ultraviolet marks and glowing nectar
   if (uMisc.x > 0.) {
     vec3 b = vPart < 1.5

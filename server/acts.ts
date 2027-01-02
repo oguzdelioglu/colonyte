@@ -90,7 +90,11 @@ const WORK_BY_HINT: Record<number, (step: WorkStep) => void> = {
   [Hint.unload]: unloadForager,
   [Hint.sniff]: checkVisitor,
   [Hint.grab]: reachOut,
+  [Hint.cut]: reachOut,
 };
+
+/** All other work needs solid ground. */
+const WORK_IN_THE_AIR: ReadonlySet<number> = new Set([Hint.rescue, Hint.cut]);
 
 /** An exhausted player is offered only food until the energy has recovered. */
 const EXHAUSTED_ENERGY = 14;
@@ -143,7 +147,7 @@ export class Acts {
     const isClimbing = mode === Mode.cell && entity.work >= HATCH.open;
     const isHeld = isClimbing || entity.held(Button.use);
     const canWork =
-      entity.hint > Hint.land && (mode === Mode.walk || mode === Mode.cell || entity.hint === Hint.rescue);
+      entity.hint > Hint.land && (mode === Mode.walk || mode === Mode.cell || WORK_IN_THE_AIR.has(entity.hint));
     const isWellTimed = !isHeld && canWork && isInBrightZone(entity);
     entity.pace = 0;
     if (!isHeld) {

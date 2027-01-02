@@ -5,8 +5,8 @@ import type { Job } from '../../shared/constants.ts';
 import { CARE } from '../../shared/joint.ts';
 import { gatheringObstacle } from '../duty/conditions.ts';
 import type { Entity } from '../entity.ts';
+import { findLostBee, leaveBehind, recover } from '../game/lost-bee.ts';
 import type { Game } from '../game.ts';
-import { findLostBee, leaveBehind, recover } from './lost-bee.ts';
 import { type Assignment, Joint, SEATS, type Seat } from './types.ts';
 
 /** With less than this the giver has nothing left to give. */

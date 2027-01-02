@@ -1,4 +1,5 @@
 // Draws the wild animals (spider, frog, bird and so on), the spider webs and the cloud of pesticide in the garden.
+import { Mode } from '../../../shared/actions.ts';
 import { Kind } from '../../../shared/constants.ts';
 import { lerp, smoothStep } from '../../../shared/rng.ts';
 import { FLOWERS, GARDEN, type World } from '../../../shared/world.ts';
@@ -7,6 +8,7 @@ import type { Camera } from '../engine/pipeline.ts';
 import type { Quality } from '../engine/quality.ts';
 import type { Rig, Skin } from './critter-mesh.ts';
 import { type Beast, type CritterIn, createBeast, type Place } from './critters/beast.ts';
+import { HeldWeb } from './critters/held-web.ts';
 import { CRITTER_KINDS, CRUMB, kindIndex } from './critters/kinds.ts';
 import { Poser } from './critters/poser.ts';
 import { CRITTER_FRAGMENT, CRITTER_VERTEX, WING_FRAGMENT } from './critters/shader.ts';
@@ -64,8 +66,22 @@ const skinToMesh = (skin: Skin): Mesh =>
     skin.index,
   );
 
-/** A crab spider takes the colour of the flower on which it sits. */
+/** Orange, blue, yellow and red, in linear light: they stand out from the grass and from the white flowers. */
+const BUTTERFLY_COLORS = [
+  [1, 0.2, 0.01],
+  [0.03, 0.17, 1],
+  [1, 0.6, 0.01],
+  [0.9, 0.05, 0.03],
+] as const;
+
+/** A moth in the air is easy to see at night. */
+const PALE_MOTH = [2, 1.95, 2.05, 1];
+const NO_TINT = [1, 1, 1, 0];
+
+/** A crab spider takes the colour of the flower on which it sits, and every butterfly has one of its own. */
 function updateTint(beast: Beast, state: CritterIn) {
+  if (state.kind === Kind.butterfly) beast.tint = [...BUTTERFLY_COLORS[state.id % BUTTERFLY_COLORS.length]!, 1];
+  if (state.kind === Kind.moth) beast.tint = state.mode === Mode.fly ? PALE_MOTH : NO_TINT;
   if (state.kind !== Kind.crab || state.speed === undefined) return;
   const flower = FLOWERS[state.speed];
   if (!flower) return;
@@ -99,6 +115,7 @@ export class Critters {
   private readonly webGrowth = new Float32Array(MAX_WEBS).fill(FULL_GROWTH);
   /** place where a prisoner pulls at a web, and strength */
   pull = [0, -9999, 0, 0];
+  readonly heldWeb = new HeldWeb();
   /** density of the cloud of pesticide, 0..1 */
   spray = 0;
   isSpraying = false;
@@ -123,7 +140,9 @@ export class Critters {
     this.frameNumber++;
     this.poser.time += dt;
     this.visible.length = 0;
+    this.heldWeb.update(dt, this.activeWebs);
     this.activeWebs.forEach((isOn, web) => {
+      if (this.heldWeb.isFalling(web)) return;
       const growth = this.webGrowth[web]!;
       this.webGrowth[web] = isOn ? Math.min(FULL_GROWTH, growth + dt / SPIN_TIME) : Math.max(0.1, growth - dt * 6);
     });
@@ -234,6 +253,7 @@ export class Critters {
     const dew = smoothStep(0.2, 0.27, day) * smoothStep(0.46, 0.34, day);
     this.webProgram.set({
       ...u,
+      ...this.heldWeb.uniforms,
       uGrow: this.webGrowth,
       uPull: this.pull,
       uPxW: cam.aspect,

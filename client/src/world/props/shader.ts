@@ -1,7 +1,8 @@
 // Shaders of the solid things: one program for all materials, selected per vertex.
 import { HOLE } from '../../../../shared/hollows.ts';
+import { POND } from '../../../../shared/world.ts';
 import { ENV, FOG, NOISE, PBR, SHADOW } from '../../engine/light.ts';
-import { WORLD } from '../common/glsl.ts';
+import { CLEAR, WIND, WORLD } from '../common/glsl.ts';
 import { Material } from './material.ts';
 import { INTERIOR_LIGHT, PAPER_BROOD } from './shader-interior.ts';
 
@@ -10,6 +11,7 @@ layout(location = 0) in vec3 aP;
 layout(location = 1) in vec4 aN;
 layout(location = 2) in vec3 aQ;
 layout(location = 3) in uvec4 aM; // material, seed, tint, extra value of the material
+${WIND}
 out vec3 vP, vN, vQ;
 out float vAo;
 flat out int vM;
@@ -37,6 +39,8 @@ void main() {
   // where the landing board begins the surface stays, or there would be a gap between the two
   if (int(aM.x) == ${Material.gate}) vP += vN * drift(aP - uGate) * (1. - smoothstep(0., .3, aQ.z));
 #endif
+  // the leaves of the reeds move in the wind, their stalks are solid and stand still
+  if (int(aM.x) == ${Material.reed} && aM.w > 0u) vP.xz += swayAt(aP.xz) * aQ.z;
   vAo = aN.w;
   vQ = aQ;
   vM = int(aM.x);
@@ -59,6 +63,7 @@ uniform vec3 uGate; // the entrance of the hive
 uniform float uDrift; // how much snow lies in it
 ${NOISE}
 ${WORLD}
+${CLEAR}
 ${SHADOW}
 ${FOG}
 ${PBR}
@@ -114,6 +119,7 @@ void chamber(vec3 W, vec3 n) {
 }
 
 void main() {
+  if (vM == ${Material.reed}) clearView(vP);
   vec3 W = vP + uCam.xyz,
     N = normalize(vN);
   if (!gl_FrontFacing) N = -N;
@@ -345,6 +351,32 @@ void main() {
       moss = smoothstep(.62, .84, mg.g * .75 + N0.y * .24 + mh.r * .22) * .92;
     }
     K = 1.35;
+  } else if (vM == ${Material.reed}) {
+    // vS.y: the head; vQ: across the leaf, height, sway; vS.z: share of the leaf from its root to its tip
+    float fresh = uSea.x * (1. - uSea.y) * (1. - .7 * uSea.z),
+      age = nz(vec2(vS.x * 3.1, W.y * .008)).g;
+    if (vS.y > .5) {
+      vec4 b = tri(W * .9, N0);
+      A = mix(vec3(.050, .021, .009), vec3(.135, .064, .028), b.r * .7 + .3 * nz(W.xz * .3 + W.y * .05).r);
+      // velvet: brighter at the edge
+      A *= 1. + 1.3 * pow(1. - max(dot(N0, -vP / dist), 0.), 2.);
+      H = b.r * .35;
+      R = .95;
+    } else {
+      // from afar the veins are finer than a pixel
+      float across = vQ.x * 19. + vS.x * 9.,
+        veins = .5 + .5 * sin(across) * (1. - smoothstep(.5, 1.8, fwidth(across))),
+        low = smoothstep(14., 1., W.y - ${POND.level.toFixed(1)}),
+        tip = smoothstep(.55, 1., vS.z + (age - .5) * .7);
+      vec3 green = mix(vec3(.050, .098, .020), vec3(.105, .165, .036), age),
+        straw = mix(vec3(.235, .165, .070), vec3(.38, .285, .130), age);
+      A = mix(green, vec3(.190, .205, .085), low * .6);
+      A = mix(A, straw, clamp(tip * .75 + (1. - fresh) * (.55 + .6 * age), 0., 1.));
+      A *= .87 + .16 * veins;
+      H = veins * .05;
+      R = .52;
+      trans = vS.z > 0. ? .6 : .12;
+    }
   } else {
     // water lily: greenish base, pink inside, white tip; yellow stamens
     float g = .5 + .5 * cos(vQ.x * 13.);
@@ -411,8 +443,14 @@ void main() {
     inn = smoothstep(4., 24., uGate.z - W.z) * smoothstep(9., 6., length(W.xy - uGate.xy));
   A *= 1. - .35 * wet;
   R = mix(R, .3, wet * .7);
-  vec3 L = uSunDir.xyz;
-  float sh = inn > .98 ? 0. : sunShadow(vP, N0) * (1. - inn) * (1. - dark),
+  vec3 L = uSunDir.xyz,
+    lit = N0;
+  if (vM == ${Material.reed} && vS.z > 0.) {
+    // a leaf is thin: its shadow is sampled on the side of the sun, so that it does not darken itself
+    float facing = dot(N0, L);
+    lit *= (facing < 0. ? -1. : 1.) * (.5 + 1.1 * (1. - abs(facing)));
+  }
+  float sh = inn > .98 ? 0. : sunShadow(vP, lit) * (1. - inn) * (1. - dark),
     nl = dot(N, L);
   if (hole || (vM == ${Material.fungus} && seam > 0.))
     sh *= length(W.xy - uGate.xy) > 7.2 && W.z > uGate.z - 20.

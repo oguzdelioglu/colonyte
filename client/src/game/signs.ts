@@ -85,7 +85,7 @@ export class Signs {
     const color = colorOf(step);
     const hasArea = isOutside && !isAtRing;
     if (hasArea && step.radius > 0) this.lightArea(step, target, color);
-    if (hasArea && far > BEAM_RANGE) this.drawBeam(step, target, color);
+    if (hasArea && far > BEAM_RANGE && !step.shines) this.drawBeam(step, target, color);
     if (step.targetId !== undefined) {
       const radius = step.tone === Tone.urgent ? 3.4 : 1.9;
       const nearness = 0.2 + 0.8 * smooth(20, 60, far); // from near, the animal itself has to be seen

@@ -5,7 +5,7 @@ import { nearDew } from '../../shared/wild.ts';
 import { FLOWERS, HIVE, POND, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
-import { offerCatch } from './catching.ts';
+import { offerCatch, offerThread } from './catching.ts';
 import { offerCombWork, offerHoneyToRob, offerRoom } from './comb-choice.ts';
 import { isSwimming, offerPartnerWork, offerRescue, offerSocialWork, offerWarmth } from './company.ts';
 import {
@@ -37,6 +37,7 @@ export function offerWork(game: Game, entity: Entity) {
   const previous: Choice = { hint: entity.hint, target: entity.hintTarget };
   setHint(entity, Hint.none, 0);
   if (entity.isBee && (mode === Mode.walk || isSwimming(entity)) && offerRescue(game, entity)) return;
+  if (mode === Mode.fly && offerThread(entity)) return;
   if (mode !== Mode.walk || offerWarmth(game, entity, previous)) return;
   if (entity.isHornet) offerHornetWork(game, entity, previous);
   else if (entity.isBee) offerBeeWork(game, entity, previous);

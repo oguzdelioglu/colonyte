@@ -1,11 +1,11 @@
 // The dragonfly: patrols the shore of the pond, chases what flies there, dives in from the side and flies off again.
 import { Act, Mode } from '../../shared/actions.ts';
-import { Hit, POND, Surface } from '../../shared/world.ts';
+import { POND, Surface } from '../../shared/world.ts';
 import type { Entity } from '../entity.ts';
 import type { Wild } from '../wild.ts';
 import { aimAhead, dodged, findPrey, letSlip, loseTarget, strike, takeAim } from './attack.ts';
 import type { Beast } from './beast.ts';
-import { turnTo } from './movement.ts';
+import { flyOn, turnTo } from './movement.ts';
 
 /** Dragonflies of the pond do not chase further than this from its middle (cm). */
 const TERRITORY_RADIUS = 620;
@@ -17,11 +17,8 @@ const CHASE_SECONDS = 14;
 /** Distance to the victim at which the warning starts and at which the attack is called off (cm). */
 const AIM_DISTANCE = 32;
 const GIVE_UP_DISTANCE = 75;
-/** Space it keeps to surfaces and to the water (cm). */
+/** Space it keeps to surfaces (cm). */
 const CLEARANCE = 2.2;
-const WATER_CLEARANCE = 4;
-
-const surface = new Hit();
 
 export function flyLikeDragonfly(wild: Wild, beast: Beast, dt: number) {
   if (beast.state === 'strike') dive(wild, beast);
@@ -161,19 +158,8 @@ function patrol(wild: Wild, beast: Beast, dt: number) {
 }
 
 function moveFreely(wild: Wild, beast: Beast, dt: number) {
-  const { world } = wild.game;
   const { animal } = beast;
   const { body } = animal;
-  body.x += body.vx * dt;
-  body.y += body.vy * dt;
-  body.z += body.vz * dt;
-  world.nearest(body.x, body.y, body.z, surface, Surface.flower);
-  if (surface.d < CLEARANCE) {
-    const push = CLEARANCE - surface.d;
-    body.x += surface.nx * push;
-    body.y += surface.ny * push;
-    body.z += surface.nz * push;
-  }
-  body.y = Math.max(body.y, world.water(body.x, body.z) + WATER_CLEARANCE);
+  flyOn(wild.game.world, animal, CLEARANCE, dt, Surface.flower);
   if (beast.state !== 'aim' && beast.state !== 'chase') turnTo(animal, body.vx, 0, body.vz, 1 - Math.exp(-7 * dt));
 }
