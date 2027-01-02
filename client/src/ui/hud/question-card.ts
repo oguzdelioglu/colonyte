@@ -7,6 +7,7 @@ import type { MessageKey } from '../../i18n/types.ts';
 import { createElement, icon, keycap, rich } from '../dom.ts';
 import { sealColor } from '../family/looks.ts';
 import { createSeal } from '../family/seal.ts';
+import { companyOf } from './contest.ts';
 import { DUTY_ICON } from './symbols.ts';
 
 const ANSWERS: Record<Question['about'], { yes: MessageKey; no: MessageKey }> = {
@@ -66,7 +67,7 @@ function createContent(question: Question): HTMLElement {
   if (about === 'family') return createFamilyQuestion(question);
   if (task) {
     const { title, text } = taskText(task, NO_LESSON);
-    return createLarge(icon(DUTY_ICON[task] ?? 'friend'), t('bond.with', { name: by }), title, rich(text), question);
+    return createLarge(icon(DUTY_ICON[task] ?? 'friend'), companyOf(task, by), title, rich(text), question);
   }
   const text = t(about === 'party' ? 'party.invites' : 'party.wantsFriendship', { name: by });
   return createElement('p', '', { role: 'status' }, icon('friend'), text);

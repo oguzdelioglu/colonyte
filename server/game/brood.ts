@@ -1,0 +1,90 @@
+// Young bees on their first flight. They come out of the hive, follow somebody in single file, and now and then one of them
+// strays and has to be fetched back. What they do in the air is in ../bots/young.ts.
+import { Kind } from '../../shared/constants.ts';
+import { HIVE, Hit } from '../../shared/world.ts';
+import { Brain } from '../bots.ts';
+import type { Entity } from '../entity.ts';
+import type { Game } from '../game.ts';
+
+/** The first one is so many ticks behind the leader, and each of the others so many ticks behind the one before. */
+const DELAY = { first: 8, next: 5 } as const;
+/** They are as old as young bees are that see the sun for the first time, in bee days. */
+const AGE = [6, 12] as const;
+/** They come out of the entrance one behind the other, from this depth in the tunnel, in cm. */
+const DEPTH = { first: 58, next: 3 } as const;
+/** How far one strays, how high above the ground it is then, and the room around it, in cm. */
+const STRAYING = { distance: [50, 72], height: 24, room: 14 } as const;
+const MOST_TRIES = 12;
+
+const surface = new Hit();
+
+export class Brood {
+  readonly game: Game;
+  /** The one that has strayed. */
+  stray: Entity | null = null;
+  private readonly bees: Entity[];
+
+  constructor(game: Game, leader: Entity, count: number) {
+    this.game = game;
+    this.bees = Array.from({ length: count }, (_, index) => this.create(leader, index));
+  }
+
+  private create(leader: Entity, index: number): Entity {
+    const { game } = this;
+    const { rng, world } = game;
+    const bee = game.spawn(Kind.bee);
+    const brain = new Brain(game, bee, 'fledgling');
+    brain.outing = { leader, delay: DELAY.first + index * DELAY.next, spot: null };
+    Object.assign(bee, { bot: brain, isFledgling: true, age: rng.range(...AGE), energy: 95, heat: 37 });
+    const [x, y] = world.gate(0);
+    Object.assign(bee.body, { x, y, z: HIVE.z + DEPTH.first - index * DEPTH.next });
+    return bee;
+  }
+
+  /** Those that are still there. */
+  get present(): Entity[] {
+    return this.bees.filter((bee) => !bee.gone && bee.isOnFeet);
+  }
+
+  /** Whether all are within so many cm of the leader. */
+  areNear({ body }: Entity, distance: number): boolean {
+    return this.present.every((bee) => bee.distanceSquaredTo(body) < distance * distance);
+  }
+
+  /** One of them strays from the place where the leader is now. */
+  loseOne({ body }: Entity): Entity | null {
+    const bee = this.present.length ? this.game.rng.pick(this.present) : null;
+    if (!bee) return null;
+    bee.bot!.outing!.spot = this.findSpot(body);
+    this.stray = bee;
+    return bee;
+  }
+
+  /** In the open air, to one side. */
+  private findSpot({ x, y, z }: Entity['body']): [number, number, number] {
+    const { rng, world } = this.game;
+    let spot: [number, number, number] = [x, y, z];
+    for (let tries = 0; tries < MOST_TRIES; tries++) {
+      const angle = rng.range(0, Math.PI * 2);
+      const distance = rng.range(...STRAYING.distance);
+      const spotX = x + Math.sin(angle) * distance;
+      const spotZ = z + Math.cos(angle) * distance;
+      const spotY = Math.max(y + rng.range(-14, 20), world.height(spotX, spotZ) + STRAYING.height);
+      spot = [spotX, spotY, spotZ];
+      world.nearest(...spot, surface);
+      if (surface.d > STRAYING.room) return spot;
+    }
+    return spot;
+  }
+
+  /** Somebody has come to the one that has strayed, and it follows again. */
+  fetch() {
+    if (this.stray?.bot?.outing) this.stray.bot.outing.spot = null;
+    this.stray = null;
+  }
+
+  /** The flight is over, and they go home. */
+  dismiss() {
+    for (const { bot } of this.bees) if (bot) bot.outing = null;
+  }
+}

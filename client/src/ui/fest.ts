@@ -33,6 +33,8 @@ export interface Announcement {
   seal?: WornSeal;
   /** How long it stays, in seconds. */
   seconds: number;
+  /** It is told at once: what is on the stage makes room for it, and everything else waits. */
+  isFirst?: boolean;
   /** Where it flies to when it closes. */
   to?: () => DOMRect | null;
 }
@@ -126,14 +128,19 @@ export class AnnouncementStage {
     this.waiting = this.waiting.filter(
       (other) => other.kind !== fest.kind && !(fest.kind === 'urgent' && other.kind === 'duty'),
     );
-    if (fest.kind === 'urgent') {
+    if (fest.kind === 'urgent' || fest.isFirst) {
       this.waiting.unshift(fest);
       this.shortenTo(CUT_SECONDS);
     } else {
       this.waiting.push(fest);
     }
-    if (this.waiting.length > MAX_WAITING) this.waiting.shift();
+    if (this.waiting.length > MAX_WAITING) this.waiting.splice(fest.isFirst ? 1 : 0, 1);
     if (this.waiting.length > 1) this.shortenTo(HURRY_SECONDS);
+  }
+
+  /** What is still waiting of this kind comes too late and is not told any more. */
+  drop(kind: FestKind) {
+    this.waiting = this.waiting.filter((fest) => fest.kind !== kind);
   }
 
   clear() {

@@ -1,13 +1,31 @@
 // Tasks for two: two members of a party choose one from a list, and those who are beside each other are asked now and then
-// whether they want to do something together. Each of them has a part of their own, and only both can finish it. The server
-// plays by these numbers, the page and the guide show them.
+// whether they want to do something together. Most of them are work: each of the two has a part of their own, and only both
+// can finish it. In a contest the two play against each other. The server plays by these numbers, the page and the guide
+// show them.
 
-export const JOINT_TASKS = ['relay', 'mouth', 'find', 'decoy', 'cluster', 'harvest'] as const;
+/** Work for two. */
+export const COMMON_TASKS = [
+  'relay',
+  'mouth',
+  'find',
+  'carry',
+  'lantern',
+  'convoy',
+  'duet',
+  'decoy',
+  'cluster',
+  'harvest',
+] as const;
+/** Friendly contests. Both are rewarded, whoever wins. */
+export const CONTESTS = ['ringrace', 'pollenrace', 'tag'] as const;
+export const JOINT_TASKS = [...COMMON_TASKS, ...CONTESTS] as const;
 export type JointTask = (typeof JOINT_TASKS)[number];
+export type Contest = (typeof CONTESTS)[number];
 export const isJointTask = (name: string): name is JointTask => (JOINT_TASKS as readonly string[]).includes(name);
+export const isContest = (name: string): name is Contest => (CONTESTS as readonly string[]).includes(name);
 
-/** Hornets gather nothing and have no comb: these are left for them. */
-export const HORNET_JOINT_TASKS: readonly JointTask[] = ['relay', 'decoy', 'cluster'];
+/** Hornets gather nothing, have no comb and raise no bees: these are left for them. */
+export const HORNET_JOINT_TASKS: readonly JointTask[] = ['relay', 'decoy', 'cluster', 'ringrace', 'tag'];
 
 /** Seconds side by side until the game asks the two, to answer the question, and until a task has to be finished. */
 export const JOINT = { beside: 60, answer: 30, limit: 420 } as const;
@@ -17,14 +35,21 @@ export const JOINT_PARTS = {
   relay: ['fly', 'wait'],
   mouth: ['drink', 'home', 'await', 'give', 'take', 'store', 'stay'],
   find: ['home', 'await', 'dance', 'follow', 'seek', 'gather', 'rest'],
+  carry: ['take', 'hold', 'catch', 'bring', 'drop'],
+  lantern: ['pick', 'dark', 'shine', 'near'],
+  convoy: ['meet', 'await', 'lead', 'pause', 'follow', 'fetch'],
+  duet: ['meet', 'await', 'beat', 'listen'],
   decoy: ['near', 'lure', 'strike'],
   cluster: ['home', 'await', 'near', 'warm'],
   harvest: ['gather', 'alone', 'hide', 'guard', 'return', 'defend'],
+  ringrace: ['start', 'await', 'ready', 'fly'],
+  pollenrace: ['start', 'await', 'ready', 'pick'],
+  tag: ['start', 'await', 'ready', 'chase', 'flee', 'outside'],
 } as const satisfies Record<JointTask, readonly string[]>;
 export type JointPart = (typeof JOINT_PARTS)[JointTask][number];
 
-/** What is missing so that a task could begin right now: weather, daylight, flowers, an animal, a known place. */
-export type Obstacle = 'rain' | 'dark' | 'cold' | 'warm' | 'flowers' | 'animal' | 'place';
+/** What is missing so that a task could begin right now: weather, daylight or the night, flowers, an animal, a known place. */
+export type Obstacle = 'rain' | 'dark' | 'light' | 'cold' | 'warm' | 'flowers' | 'animal' | 'place';
 /** Why somebody can begin nothing right now: something urgent, no flight so far, a task for two that is going on. */
 export type Hindrance = 'busy' | 'new' | 'going';
 
@@ -58,6 +83,26 @@ export type JointNews =
   | 'over'
   | 'impossible';
 
+/** What happens in the middle of a task, where the page has to do more than to show the next step. */
+export type JointEvent =
+  /** contest: it begins in `s` seconds, one of the two has left the start, it has begun */
+  | 'ready'
+  | 'halt'
+  | 'go'
+  /** tag: `id` has been caught and has to catch now */
+  | 'caught'
+  /** heavy load: both have taken it, it has slipped out of the hand of `id` */
+  | 'lifted'
+  | 'slipped'
+  /** lantern: the two have changed places, and `id` has the light */
+  | 'changed'
+  /** convoy: the young bee `id` has strayed, and is back */
+  | 'strayed'
+  | 'fetched'
+  /** wing duet: `id` has hit the beat, which makes `n`, or has missed it */
+  | 'beat'
+  | 'missed';
+
 /** Relay race: the rings are flown in turn. The clock starts at the first one. */
 export const RELAY = { seconds: 45 } as const;
 /** From mouth to mouth: share of a crop that the giver needs, share that is passed on, and levels the other one stores. */
@@ -70,3 +115,39 @@ export const DECOY = { hits: { mantis: 4, lizard: 3, dragonfly: 3 }, attention: 
 export const CLUSTER = { seconds: 20, near: 8 } as const;
 /** Guarded harvest: nectar and pollen in all, how near the guard has to be (cm), and stings that drive a robber away. */
 export const HARVEST = { units: 6, near: 60, stings: 2 } as const;
+/**
+ * Heavy load: length of the twig, how near a bee has to come to an end to take it, and at which distance between the two it
+ * slips out of their hands after `slip` seconds (cm). Factors on the speed: with the load, for whoever pulls away from the
+ * other one, and for the one who holds it alone. And how near its middle has to come to where it is dropped (cm). The end
+ * that nobody holds hangs so far below the one who has the other end (cm).
+ */
+export const CARRY = {
+  length: 8,
+  hangs: 7.6,
+  reach: 5,
+  stretch: 17,
+  slip: 0.8,
+  pace: 0.55,
+  tow: 0.26,
+  alone: 0.35,
+  near: 22,
+} as const;
+/** Lantern: nectar and pollen in all, and how far the light reaches (cm). Half-way the two change places. */
+export const LANTERN = { units: 8, light: 26 } as const;
+/** Convoy: young bees, how near they have to be to count (cm), how near the other one has to come to one that has strayed
+ *  (cm), and after which rings that happens. */
+export const CONVOY = { young: 4, near: 55, touch: 7, straysAfter: [1, 3, 4] } as const;
+/** Wing duet: beats in all, and seconds that the first and the last one take. */
+export const DUET = { beats: 12, first: 1.7, last: 1 } as const;
+/** The duet gets faster with every beat. */
+export const secondsOfBeat = (beats: number) =>
+  DUET.first + ((DUET.last - DUET.first) * Math.min(beats, DUET.beats - 1)) / (DUET.beats - 1);
+
+/** All contests: how near the two have to be to the start (cm), seconds to read what it is about, and seconds of counting
+ *  down. */
+export const CONTEST = { start: 24, rules: 3.5, countdown: 3 } as const;
+/** Race for pollen: how long it takes (s), and grains in one unit of pollen. Five units fill the baskets of a bee. */
+export const POLLEN_RACE = { seconds: 90, grains: 10 } as const;
+/** Tag: how long it takes, and how long nobody can be caught after a touch (s). How near a touch is, and the radius of the
+ *  field (cm). Whoever has to catch flies a little faster. */
+export const TAG = { seconds: 60, grace: 2, touch: 5.5, field: 150, speed: 1.12 } as const;

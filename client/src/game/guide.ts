@@ -4,6 +4,7 @@
 import { Mode } from '../../../shared/actions.ts';
 import { Cell, cellType } from '../../../shared/comb.ts';
 import { Kind } from '../../../shared/constants.ts';
+import type { JointPart } from '../../../shared/joint.ts';
 import type { Body } from '../../../shared/move.ts';
 import { MateState } from '../../../shared/party.ts';
 import { Flag, type SelfState } from '../../../shared/protocol.ts';
@@ -15,7 +16,7 @@ import type { Net } from '../net/net.ts';
 import { type CombEdge, type CombPlace, type CombWay, findCombWay } from './comb-way.ts';
 import { aboveBack, Finder, latestSample, resinPoint, type Vec3 } from './guide-finder.ts';
 import { planStep } from './guide-steps.ts';
-import { goToMate } from './joint-steps.ts';
+import { goToMate } from './mate-steps.ts';
 import type { Mate, Party } from './party.ts';
 import { type Step, type StepContext, Tone } from './step-parts.ts';
 import { WayOn } from './way-on.ts';
@@ -81,8 +82,10 @@ export interface Ring {
   dx: number;
   dy: number;
   dz: number;
-  /** In a relay every second ring belongs to the other one. */
+  /** The player flies through it, not the other one of two. */
   isOwn: boolean;
+  /** Somebody has to fly through it now. */
+  isDue: boolean;
 }
 
 /** How long the marks of messages stay, in seconds. */
@@ -115,6 +118,8 @@ const HUNGRY_ENERGY = 30;
 const FED_ENERGY = 45;
 const EXHAUSTED_ENERGY = 12;
 const VISIBLE_RINGS = 3;
+/** Parts of flights through rings that are about something else. */
+const PARTS_WITHOUT_RINGS = new Set<JointPart>(['start', 'await', 'ready', 'meet', 'fetch', 'take', 'hold', 'catch']);
 /** Whoever has come this near to a friend who calls has arrived. */
 const BESIDE_CALLER = 30;
 /** The way to the corner of the family is shown for so long at most, or until the player is this near (s, cm). */
@@ -122,6 +127,22 @@ const CORNER_SECONDS = 180;
 const AT_CORNER = 5;
 
 const horizontalDistance = (body: Body, x: number, z: number) => Math.hypot(x - body.x, z - body.z);
+
+/** Number of the ring that is due, or -1 while a task with rings has something else to do. */
+function dueRing({ k, n, part, at }: Duty): number {
+  if (!at || (part && PARTS_WITHOUT_RINGS.has(part))) return -1;
+  const passed = Math.floor(n + 1e-6);
+  // the load has to be lifted before the first ring
+  return k === 'carry' ? passed - 1 : passed;
+}
+
+/** In some tasks for two there are rings for the other one. `ahead`: how many rings come before this one. */
+function isOwnRing({ k, part, rival }: Duty, ring: number, ahead: number): boolean {
+  if (k === 'relay') return ahead % 2 === Number(part === 'wait');
+  if (k === 'convoy') return part !== 'follow';
+  // in a contest both fly through all of them: the ring that the other one has reached shows how far ahead they are
+  return k !== 'ringrace' || !ahead || ring !== rival;
+}
 
 /** The next turn of a way, or nothing when its end is in sight. */
 function detourOf({ corners, edge, place, length }: CombWay, body: Body): Detour | undefined {
@@ -407,7 +428,8 @@ export class Guide {
     if (step?.targetId === undefined) return;
     const place = latestSample(this.net.remotes.get(step.targetId));
     if (!place) return;
-    step.target = aboveBack(place);
+    const [x, y, z] = aboveBack(place);
+    step.target = [x, y - (step.below ?? 0), z];
     const goal = this.marks.get('goal');
     if (!goal) return;
     [goal.x, goal.y, goal.z] = step.target;
@@ -500,19 +522,19 @@ export class Guide {
     const { duty, world } = this;
     const rings: Ring[] = [];
     const count = duty ? RINGS[duty.k] : 0;
-    if (!duty?.at || !count) return rings;
+    const due = duty && count ? dueRing(duty) : -1;
+    if (!duty || !count || due < 0) return rings;
     const gate = world.gate(6);
-    const current = Math.floor(duty.n + 1e-6);
-    const isWaiting = duty.part === 'wait';
-    for (let i = current; i < count && rings.length < VISIBLE_RINGS; i++) {
+    for (let i = due; i < count && rings.length < VISIBLE_RINGS; i++) {
       const [x, y, z, radius] = ringAt(world, duty.k, i, duty.course);
       const previous = i > 0 ? ringAt(world, duty.k, i - 1, duty.course) : gate;
       const dx = x - previous[0];
       const dy = (y - previous[1]) * 0.4;
       const dz = z - previous[2];
       const length = Math.hypot(dx, dy, dz) || 1;
-      const isOwn = duty.part === undefined || (i - current) % 2 === Number(isWaiting);
-      rings.push({ x, y, z, radius, dx: dx / length, dy: dy / length, dz: dz / length, isOwn });
+      const isOwn = isOwnRing(duty, i, i - due);
+      const isDue = i === due || (duty.k === 'ringrace' && !isOwn);
+      rings.push({ x, y, z, radius, dx: dx / length, dy: dy / length, dz: dz / length, isOwn, isDue });
     }
     return rings;
   }

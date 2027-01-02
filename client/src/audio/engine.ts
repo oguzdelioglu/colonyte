@@ -24,6 +24,8 @@ const SIGNAL_MELODIES = [
   [440, 587],
 ];
 const DEFAULT_SIGNAL_MELODY = [523];
+/** The beats of the wing duet, each one higher than the one before. */
+const DUET_NOTES = [392, 440, 523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760];
 
 const EAR_TEST_VOLUME = 0.3;
 
@@ -244,6 +246,28 @@ export class Sound {
         break;
       case 'late':
         voices.melody([440, 349], 0.13, 0.08);
+        break;
+      // tasks for two: counting down and the start, a beat of the wing duet and one that is missed, a touch, a lifted load
+      case 'count':
+        voices.pluck(523, 0.12);
+        break;
+      case 'go':
+        voices.melody([784, 1047], 0.07, 0.14);
+        break;
+      case 'note':
+        voices.pluck(DUET_NOTES[clamp(value, 1, DUET_NOTES.length) - 1]!, 0.13);
+        voices.hiss(0.24, 300, 0.7, 0.2, { to: 1400 });
+        break;
+      case 'offbeat':
+        voices.tone(185, 165, 0.16, 0.1, { type: 'triangle' });
+        break;
+      case 'tag':
+        voices.hiss(0.16, 700, 0.8, 0.25, { to: 2200 });
+        voices.melody([880, 659, 880], 0.06, 0.1);
+        break;
+      case 'lift':
+        voices.tone(165, 220, 0.2, 0.12, { type: 'triangle' });
+        voices.melody([392, 587], 0.09, 0.08);
         break;
       case 'sig':
         voices.melody(SIGNAL_MELODIES[value] ?? DEFAULT_SIGNAL_MELODY, 0.08, 0.09);

@@ -78,6 +78,7 @@ export class Harvest extends Joint {
   }
 
   override end() {
+    super.end();
     this.endRaid();
   }
 

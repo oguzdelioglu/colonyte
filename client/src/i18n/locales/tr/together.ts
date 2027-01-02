@@ -8,6 +8,9 @@ export const together: Messages['together'] = {
   beginsAtOnce: 'Seçtiğiniz etkinlik ikiniz için hemen başlar.',
   asksFirst: 'Başlamadan önce sorulur: {name}.',
   activities: 'Etkinlikler',
+  contests: 'Dostça yarışlar',
+  contestsNote: 'Birbirinize karşı oynarsınız, ödülü ikiniz de alırsınız.',
+  score: 'Şimdiye kadar {n} : {rival}',
   surprise: 'Bizi şaşırt',
   going: 'Şu an bunu yapıyorsunuz: {task}',
 
@@ -16,6 +19,7 @@ export const together: Messages['together'] = {
 
   rain: 'Yağmur dinince',
   dark: 'Gün doğunca',
+  light: 'Hava kararınca',
   cold: 'Hava ısınınca',
   warm: 'Gece, yağmurda ya da soğukta',
   flowers: 'Çiçekler açınca',

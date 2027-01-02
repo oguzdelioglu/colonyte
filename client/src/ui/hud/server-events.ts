@@ -1,7 +1,6 @@
 // Turns the messages of the server into announcements, short notices and changes of the HUD.
 import { Kind } from '../../../../shared/constants.ts';
 import { HAUL_FROM } from '../../../../shared/haul.ts';
-import type { JointNews } from '../../../../shared/joint.ts';
 import type { PartyNews, TeamNews } from '../../../../shared/party.ts';
 import { completedBy } from '../../../../shared/synergy.ts';
 import { FLOWERS } from '../../../../shared/world.ts';
@@ -21,6 +20,7 @@ import type { EventStrip } from './event-strip.ts';
 import type { FamilyHerald } from './family-news.ts';
 import type { Gauges } from './gauges.ts';
 import type { HaulChip } from './haul-chip.ts';
+import type { JointHerald } from './joint-news.ts';
 import type { LineageNews } from './lineage-news.ts';
 import type { ResultNews } from './result-news.ts';
 import type { ServerMessages } from './server-messages.ts';
@@ -39,6 +39,7 @@ export interface HudParts {
   foeMarks: FoeMarks;
   gauges: Gauges;
   haulChip: HaulChip;
+  jointHerald: JointHerald;
   lineageNews: LineageNews;
   resultNews: ResultNews;
   sprayWarning: SprayWarning;
@@ -76,7 +77,7 @@ export function listenToServer(context: HudContext, parts: HudParts) {
   listenToHelp(listen, context);
   listenToOtherBees(listen, context);
   listenToParty(listen, context);
-  listenToTogether(listen, context);
+  listenToTogether(listen, context, parts);
   listenToFamily(listen, context, parts);
   listen('results', (results) => parts.resultNews.add(results));
   listenToDances(listen, context);
@@ -499,26 +500,10 @@ function listenToParty(listen: Listen, { toasts, cue }: HudContext) {
   listen('friendask', () => cue('offer'));
 }
 
-/** What becomes of a question or of a task for two. That the other one is ready, the question itself shows. */
-const JOINT_NEWS: Partial<Record<JointNews, MessageKey>> = {
-  asked: 'bond.newsAsked',
-  busy: 'bond.newsBusy',
-  declined: 'bond.newsDeclined',
-  silent: 'bond.newsSilent',
-  wait: 'bond.newsWait',
-  left: 'bond.newsLeft',
-  gone: 'bond.newsGone',
-  over: 'bond.newsOver',
-  impossible: 'bond.newsImpossible',
-};
-
-function listenToTogether(listen: Listen, { fest, session, toasts, cue }: HudContext) {
+function listenToTogether(listen: Listen, { fest, session, toasts, cue }: HudContext, { jointHerald }: HudParts) {
   listen('joint', () => cue('offer'));
-  listen('jointnews', ({ k, by }) => {
-    const text = JOINT_NEWS[k];
-    if (text) toasts.show(t(text, { name: by }), 'bond', { seconds: 6, key: 'joint' });
-    cue('soft');
-  });
+  listen('jointnews', (news) => jointHerald.tellNews(news));
+  listen('jointevent', (event) => jointHerald.tellEvent(event));
   listen('bond', ({ by, lv: step }) => {
     fest.push({
       kind: 'bond',

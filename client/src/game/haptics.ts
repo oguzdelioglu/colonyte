@@ -56,6 +56,12 @@ const PATTERNS: Record<string, (value: number) => Pattern> = {
   crit: () => pattern([30, 20, 40], 0.8, 0.9, 160),
   offer: () => pattern([8], 0, 0.2, 40),
   event: () => pattern([20, 50, 20, 50, 40], 0.4, 0.5, 320),
+  count: () => pattern([10], 0.1, 0.3, 60),
+  go: () => pattern([30], 0.4, 0.6, 180),
+  note: () => pattern([8], 0.08, 0.3, 60),
+  offbeat: () => pattern([24, 30, 24], 0.3, 0.1, 140),
+  tag: () => pattern([30, 30, 30], 0.6, 0.6, 180),
+  lift: () => pattern([14, 40, 14], 0.35, 0.3, 160),
 };
 
 let busyUntil = 0;

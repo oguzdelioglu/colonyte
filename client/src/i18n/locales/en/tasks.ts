@@ -281,6 +281,34 @@ export const tasks = {
       title: 'Watch and harvest',
       text: 'One of you gathers, the other one keeps watch. A robber will come.',
     },
+    carry: {
+      title: 'Heavy load',
+      text: 'A twig blocks the entrance. Each of you takes one end, and you carry it away side by side.',
+    },
+    lantern: {
+      title: 'Lantern',
+      text: 'One of you brings a light into the night, the other one gathers in it. Half-way you change places.',
+    },
+    convoy: {
+      title: 'Convoy of the young',
+      text: 'Four young bees fly out for the first time. One of you flies ahead, the other one fetches those that stray.',
+    },
+    duet: {
+      title: 'Wing duet',
+      text: 'Fan fresh air into the hive at the entrance, one beat each in turn. It gets faster and faster.',
+    },
+    ringrace: {
+      title: 'Ring duel',
+      text: 'The same rings at the same time. Whoever is first through the last one has won.',
+    },
+    pollenrace: {
+      title: 'Pollen duel',
+      text: '90 seconds. Who gathers more pollen?',
+    },
+    tag: {
+      title: 'Tag',
+      text: '60 seconds. Whoever is touched is it. Every second in which you are not it counts for you.',
+    },
   },
   events: {
     flow: {
@@ -418,6 +446,31 @@ export const steps = {
   harvestGuard: 'Keep watch and stay near {name}',
   harvestReturn: 'Nothing counts without a guard. Go back to {name}',
   harvestDefend: 'Drive the robber away: look at it and hold {attack}',
+  waitHere: 'Wait here until {name} is with you',
+  carryTake: 'Go to your end of the twig on the landing board',
+  carryHold: 'Do not let go. Wait until {name} holds the other end',
+  carryCatch: 'The loose end hangs below {name}: fly there and take it',
+  carryBring: 'Carry it through the golden ring, side by side with {name}',
+  carryDrop: 'Carry it to the beam of light. There it drops by itself',
+  lanternPick: 'Gather with {use} in the light that {name} holds',
+  lanternDark: 'Nothing counts in the dark. Go into the light of {name}',
+  lanternShine: 'You have the light. Stay close to {name}, who is gathering',
+  lanternNear: '{name} is in the dark. Bring the light',
+  convoyMeet: 'Meet {name} in front of the hive',
+  convoyLead: 'Fly ahead through the golden ring, and not too fast: the young ones follow you',
+  convoyPause: 'Wait here. Not all of them are with you yet',
+  convoyFollow: 'Fly at the end, behind {name}, and keep an eye on the young ones',
+  convoyFetch: 'One of them has strayed. Fly to it and touch it, then it comes back',
+  duetMeet: 'Land on the board in front of the entrance',
+  duetBeat: 'Your beat: hold {use} and let go in the bright zone',
+  duetListen: 'This beat belongs to {name}. Yours comes next',
+  contestStart: 'Fly to the start and meet {name} there',
+  contestReady: 'Get ready and stay here. It begins in a moment',
+  ringraceFly: 'Be faster than {name}: through the golden ring, {dash} gives a burst',
+  pollenracePick: 'As much pollen as you can: fly to the blinking flower and hold {use}',
+  tagChase: 'You are it! Touch {name}',
+  tagFlee: '{name} is it. Keep away and slip aside with {dash}',
+  tagOutside: 'Too far away: no second counts here. Back to the beam of light',
 };
 
 /** What the work key does right now. Keys follow `Hint` in shared/actions.ts. */
@@ -460,5 +513,6 @@ export const work = {
   draw: 'Take honey',
   /** A friend from the party who is too cold to fly. */
   warm: 'Warm {name}',
+  fan: 'Beat your wings',
   aBee: 'A bee',
 };

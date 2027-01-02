@@ -24,9 +24,16 @@ export const DUTY_RISK: Record<string, Risk> = {
   relay: 2,
   mouth: 2,
   find: 2,
+  carry: 2,
+  lantern: 2,
+  convoy: 2,
+  duet: 2,
   decoy: 3,
   cluster: 2,
   harvest: 2,
+  ringrace: 2,
+  pollenrace: 2,
+  tag: 2,
 };
 /** Energy that resting and drinking water can restore: enough to reach home or a flower, not enough to be full. */
 export const REST = 45;

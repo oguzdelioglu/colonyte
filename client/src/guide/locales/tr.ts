@@ -386,10 +386,13 @@ export const tr: GuideMessages = {
     warmingTitle: 'Arkadaşını ısıtmak',
     warming:
       'Partinden biri uçamayacak kadar üşüyünce parti listesinde “{cold}” yazar. Yanına konup {use} basılı tut: ikiniz de titrersiniz, birkaç saniye sonra arkadaşın yeniden uçabilir. Ondan sonraki {seconds} saniye boyunca ikiniz de çok daha yavaş soğursunuz; birbirine sokulan arkadaşlar da öyle. Eşek arıları da bunu yapabilir.',
-    tasksTitle: 'Ortak görevler',
+    tasksTitle: 'İki kişilik etkinlikler',
     tasks:
-      'Yan yana geçen {time} sonunda oyun, birlikte bir iş yapmak isteyip istemediğinizi sorar. Sen de isteyebilirsin: “Parti ve arkadaşlar” içinde beş hücreye basınca bağ penceresi açılır. İkiniz de kabul edince aynı görevin birer bölümünü alırsınız, kendi görevleriniz o sırada bekler. Sonunda ödülün tamamı ikinize de verilir.',
-    end: 'Bunun için {time} süreniz var. {skip} görevi ikiniz için de bitirir. Biriniz ölürse ya da bağlantısı uzun süre koparsa görev yine sona erer.',
+      '{together} “Birlikte” penceresini açar. İkinizin şu an yapabileceği her şey orada durur, ötekilerin neyi beklediği de yazar. Kolda işaret çarkının ortası, her cihazda mola menüsü aynı pencereyi açar. Aynı ekranda etkinlik biriniz seçer seçmez başlar, ayrı ekranlarda önce ötekine sorulur. İkiniz de aynı görevin birer bölümünü alırsınız, kendi görevleriniz o sırada bekler, sonunda ödülün tamamı ikinize de verilir. Yan yana geçen {time} sonunda oyun kendiliğinden bir etkinlik önerir.',
+    end: 'Bunun için {time} süreniz var. {skip} etkinliği ikiniz için de bitirir. Biriniz ölürse ya da bağlantısı uzun süre koparsa etkinlik yine sona erer.',
+    contestsTitle: 'Dostça yarışlar',
+    contests:
+      'Bunlarda birbirinize karşı oynarsınız. Arılarınızın gücü ne olursa olsun ikiniz de eşit hızda uçarsınız, kim kazanırsa kazansın ödülün tamamını ikiniz de alırsınız. Skorunuz bağ penceresinde durur.',
     who: 'Kimler için',
     relay:
       'Süre ilk halkada başlar. Biriniz uçarken öteki, ondan sonraki halkaya doğru yola çıkmış olur. En iyi süreniz bağınızda saklanır.',
@@ -398,6 +401,15 @@ export const tr: GuideMessages = {
     decoy: 'Vuruş ancak hayvan ötekinin peşindeyken sayılır. Hayvanın peşine düştüğü kişi {dash} ile sıyrılır.',
     cluster: 'Kış, gece ve yağmur için. Petekte yan yana durun, ikiniz de {warm} basılı tutun.',
     harvest: 'Nöbetçi {distance} cm’den uzaktayken toplananlar sayılmaz. Yağmacıyı {n} iğne kovar.',
+    carry:
+      'Yük sizi yavaşlatır, ötekinden uzaklaşan daha da yavaşlar. Aranız {distance} cm’yi geçerse biriniz dalı elinden kaçırır ve o ucun yeniden yakalanması gerekir.',
+    lantern: 'Gece içindir. Işık {distance} cm uzağa yeter, dışında toplanan sayılmaz.',
+    convoy:
+      'Halka ancak yavruların hepsi yanınızdayken sayılır. {n} kez biri yolunu şaşırır: en arkadaki yanına uçup ona dokunur.',
+    duet: 'Toplam {n} vuruş. Kaçan vuruş sayılmaz ve sıra ötekine geçer.',
+    ringrace: 'Ötekinin renginde parlayan halka, onun ne kadar ilerlediğini gösterir.',
+    pollenrace: 'Sepetlerin dolması kimseyi durdurmaz: toplanan hemen tartılır.',
+    tag: 'Bir dokunuştan sonraki {n} saniyede kimse yakalanamaz. Alan, ışık sütununun {distance} cm çevresidir: daha uzakta saniyelerin sayılmaz.',
   },
   family: {
     intro:

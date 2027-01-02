@@ -25,6 +25,8 @@ export interface Step {
   radius: number;
   /** Id of the bee or animal. */
   targetId?: number;
+  /** So far below that body is what the player has to reach (cm). */
+  below?: number;
   /** Cells that glow: type, lowest and highest level, number of the best one. */
   wantedCells?: [number, number, number, number];
   flower?: number;

@@ -436,5 +436,6 @@ function updateFlight(game: Game, entity: Entity) {
   const canDash =
     !entity.bot && entity.canFly && entity.energy > 4 && !entity.holding && !entity.holder && entity.stun <= 0;
   entity.dash = canDash ? entity.dashCool : 0;
-  entity.speed = Math.round(clamp(speed, 0.15, 1.5) * SPEED_STEPS) / SPEED_STEPS;
+  entity.ownSpeed = clamp(speed, 0.15, 1.5);
+  entity.speed = Math.round(clamp(speed * entity.handicap, 0.15, 1.5) * SPEED_STEPS) / SPEED_STEPS;
 }

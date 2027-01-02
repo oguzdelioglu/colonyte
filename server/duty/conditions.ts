@@ -20,6 +20,9 @@ const MILD_WINTER_DAY = 5;
 /** Work at the entrance, and carrying waste out, in °C. */
 const MIN_WATCH_TEMPERATURE = 2;
 const MIN_CARRYING_TEMPERATURE = 3;
+/** Fresh air for the hive, and the first flight of young bees, in °C. */
+const MIN_FANNING_TEMPERATURE = 7;
+const MIN_FLEDGLING_TEMPERATURE = 9;
 /** The season in which the flowers of the year are gone (0..4). */
 const LATE = 2.9;
 /** The first flight is asked for down to this temperature, which only a winter night with rain falls below, °C. */
@@ -56,14 +59,31 @@ export function gatheringObstacle({ sky, world }: Game): Obstacle | null {
 }
 export const outdoors = (game: Game) => gatheringObstacle(game) === null;
 
+/** The same for work in the meadow by the light of a firefly: it has to be night, and not too cold for the firefly. */
+export function nightObstacle({ sky, world }: Game): Obstacle | null {
+  if (sky.rain >= RAIN) return 'rain';
+  if (sky.night < TOO_DARK_TO_GATHER) return 'light';
+  if (sky.temp <= MILD_WINTER_DAY) return 'cold';
+  return world.open.includes(true) ? null : 'flowers';
+}
+
 /** The animals of the meadow sleep through the cold part of the year. */
 const isAnimalSeason = ({ sky }: Game) => sky.calendar.season < LATE && sky.temp > WARM_ENOUGH;
 
 /** What is missing for a flight that needs no flowers: it can be made in winter and in the evening, but not in the rain. */
-export function flightObstacle({ sky }: Game): Obstacle | null {
+export function flightObstacle({ sky }: Game, warmEnough = MIN_FLIGHT_TEMPERATURE): Obstacle | null {
   if (sky.rain >= RAIN) return 'rain';
   if (sky.night >= TOO_DARK_TO_FLY) return 'dark';
-  return sky.temp > MIN_FLIGHT_TEMPERATURE ? null : 'cold';
+  return sky.temp > warmEnough ? null : 'cold';
+}
+
+/** The same for young bees, who leave the hive for the first time. */
+export const fledglingObstacle = (game: Game) => flightObstacle(game, MIN_FLEDGLING_TEMPERATURE);
+
+/** What is missing for work on the landing board, which is possible at night as well. */
+export function boardObstacle({ sky }: Game): Obstacle | null {
+  if (sky.rain >= RAIN) return 'rain';
+  return sky.temp > MIN_FANNING_TEMPERATURE ? null : 'cold';
 }
 export const flyable = (game: Game) => flightObstacle(game) === null;
 

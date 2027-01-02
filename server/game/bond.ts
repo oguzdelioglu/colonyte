@@ -2,6 +2,7 @@
 // shared/bond.ts.
 import { Mode } from '../../shared/actions.ts';
 import { BOND_GIFTS, BOND_POINTS, type BondGift, type BondInfo, bondStep, TOGETHER } from '../../shared/bond.ts';
+import type { Contest } from '../../shared/joint.ts';
 import { WARMTH } from '../../shared/rules.ts';
 import { type Bond, type Pair, pairOf } from '../bonds.ts';
 import type { Entity } from '../entity.ts';
@@ -16,7 +17,7 @@ const WARMING_PAUSE = 120;
 /** Whoever sits beside a friend stays warm until the next look, in seconds. */
 const HUDDLE_SECONDS = 1.5;
 
-const NO_BOND: Bond = { points: 0, seconds: 0, tasks: 0, relay: 0, since: 0, seen: 0, asked: 0 };
+const NO_BOND: Bond = { points: 0, seconds: 0, tasks: 0, relay: 0, since: 0, seen: 0, asked: 0, more: {} };
 
 const nowSeconds = () => Math.round(Date.now() / 1000);
 
@@ -35,8 +36,17 @@ export class Bonds {
 
   /** What a player is told about the bond with another one. */
   infoOf(one: string, other: string): BondInfo {
-    const { points, seconds, tasks, relay, since } = this.entry(one, other).bond;
-    return { points: Math.floor(points), minutes: Math.floor(seconds / 60), tasks, relay, since };
+    const { pair, bond } = this.entry(one, other);
+    const { points, seconds, tasks, relay, since, more } = bond;
+    const wins = Object.entries(more.wins ?? {}).map(([k, [a, b]]) => [k, pair[0] === one ? [a, b] : [b, a]]);
+    return {
+      points: Math.floor(points),
+      minutes: Math.floor(seconds / 60),
+      tasks,
+      relay,
+      since,
+      wins: wins.length ? Object.fromEntries(wins) : undefined,
+    };
   }
 
   /** Whether the bond of two players is strong enough for a gift. Both have to be in the same party. */
@@ -109,6 +119,20 @@ export class Bonds {
       entry.isNew = true;
     }
     return before;
+  }
+
+  /** A contest is over. Returns how often each of the two has won it; nobody wins a draw. */
+  countContest(one: Entity, other: Entity, k: Contest, winner: Entity | null): [one: number, other: number] {
+    const entry = this.entry(one.owner!.id, other.owner!.id);
+    const { pair, bond } = entry;
+    entry.isNew = true;
+    const winsOf = (account: string) => {
+      const before = bond.more.wins?.[k]?.[account === pair[0] ? 0 : 1] ?? 0;
+      return before + Number(winner?.owner?.id === account);
+    };
+    bond.more = { ...bond.more, wins: { ...bond.more.wins, [k]: [winsOf(pair[0]), winsOf(pair[1])] } };
+    const won = (entity: Entity) => bond.more.wins![k]![entity.owner!.id === pair[0] ? 0 : 1];
+    return [won(one), won(other)];
   }
 
   /** One has saved the other. */

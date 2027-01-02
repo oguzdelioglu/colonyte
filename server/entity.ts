@@ -143,6 +143,8 @@ export class Entity {
   kind: number;
   /** a robber bee from another colony: looks like a bee, but nobody here counts it as one */
   isRival = false;
+  /** a young bee on its first flight, see game/brood.ts: nobody can touch it */
+  isFledgling = false;
   name = '';
   /** seed of the individual looks */
   looksSeed = 0;
@@ -180,12 +182,17 @@ export class Entity {
   wet = 0;
   age = 0;
   speed = 1;
+  /** the same as the body alone allows it, and what a task for two makes of it: both are factors */
+  ownSpeed = 1;
+  handicap = 1;
   canFly = true;
   /** why it cannot */
   grounding: Grounding | null = null;
   /** 0 outside … 1 inside the hive or the nest */
   inside = 0;
   sheltered = false;
+  /** no wind blows here: whoever waits at the start of a contest stays there */
+  isInLee = false;
   /** Share of every blow that gets through: less for a queen among her swarm and for a guest whom many fight. */
   shield = 1;
 
@@ -424,7 +431,7 @@ export class Entity {
    * takes its course.
    */
   get isUntouchable() {
-    return !!this.owner && !!this.bot && !this.isInTrouble;
+    return this.isFledgling || (!!this.owner && !!this.bot && !this.isInTrouble);
   }
   /** A player in the first days of the first life who has never used the sting: nobody counts on such a bee in a fight. */
   get rookie() {

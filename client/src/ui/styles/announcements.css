@@ -102,13 +102,24 @@
   animation-delay: 0.16s;
 }
 .fest.f-done .ft p,
-.fest.f-level .ft p {
+.fest.f-level .ft p,
+.ft p:has(> strong) {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   justify-content: center;
 }
-.fest.f-done .ft p span {
+/* The score of a contest, above what it brings */
+.ft p > strong {
+  flex-basis: 100%;
+  font-weight: 650;
+}
+.ft p > strong i {
+  margin: 0 7px;
+  font-style: normal;
+  opacity: 0.6;
+}
+.fest:is(.f-done, .f-won, .f-over) .ft p span {
   padding: 3px 12px;
   background: rgb(104 66 6 / 0.94);
   clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%);

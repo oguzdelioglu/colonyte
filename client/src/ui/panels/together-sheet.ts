@@ -3,7 +3,14 @@
 // the other one is asked first.
 import { bondStep, wayToBondStep } from '../../../../shared/bond.ts';
 import { Kind } from '../../../../shared/constants.ts';
-import { HORNET_JOINT_TASKS, JOINT_TASKS, type JointTask, type Obstacle } from '../../../../shared/joint.ts';
+import {
+  COMMON_TASKS,
+  CONTESTS,
+  HORNET_JOINT_TASKS,
+  isContest,
+  type JointTask,
+  type Obstacle,
+} from '../../../../shared/joint.ts';
 import { addPlayer, hasRoomBeside } from '../../couch/entrance.ts';
 import type { GameClient } from '../../game/game.ts';
 import { colorOf, type Mate } from '../../game/party.ts';
@@ -29,6 +36,7 @@ const REFRESH_MS = 200;
 const OBSTACLES: Record<Obstacle, readonly [IconName, MessageKey]> = {
   rain: ['rain', 'together.rain'],
   dark: ['sun', 'together.dark'],
+  light: ['moon', 'together.light'],
   cold: ['therm', 'together.cold'],
   warm: ['moon', 'together.warm'],
   flowers: ['flower', 'together.flowers'],
@@ -168,9 +176,12 @@ export function togetherSheet(session: Session, game: GameClient, options: Toget
     return createNote('flag', t('together.going', { task: taskText(duty.k, NO_LESSON).title }), button);
   };
 
+  /** What the two have reached in it so far. */
   const bestOf = (task: JointTask, mate: Mate | undefined): string => {
-    const time = task === 'relay' ? mate?.bond?.relay : 0;
-    return time ? t('bond.relayTime', { time: raceTime(time) }) : '';
+    const { relay = 0, wins } = mate?.bond ?? {};
+    if (task === 'relay') return relay ? t('bond.relayTime', { time: raceTime(relay) }) : '';
+    const score = isContest(task) ? wins?.[task] : undefined;
+    return score ? t('together.score', { n: score[0], rival: score[1] }) : '';
   };
 
   /** `isLocked`: nothing can begin at the moment. */
@@ -201,21 +212,30 @@ export function togetherSheet(session: Session, game: GameClient, options: Toget
   const createActivities = (mate: Mate | undefined) => {
     const answer = answerFor(mate);
     const states = new Map<JointTask, State>(answer?.l);
-    const tasks = session.kind === Kind.bee ? JOINT_TASKS : HORNET_JOINT_TASKS;
     const stateOf = (task: JointTask) => states.get(task) ?? UNKNOWN;
     const isWaiting = (task: JointTask) => Number(stateOf(task) !== '' && stateOf(task) !== UNKNOWN);
-    // what can begin right now comes first
-    const sorted = [...tasks].sort((one, other) => isWaiting(one) - isWaiting(other));
-    const cards = sorted.map((task) => createCard(task, stateOf(task), mate, !!answer?.w));
-    cards.find((card) => !card.disabled)?.setAttribute('data-pad', 'first');
-    return createElement(
-      'section',
-      '',
-      {},
-      createElement('h3', '', {}, t('together.activities')),
-      createElement('p', '', {}, mate ? beginNote(mate, answer?.s === 1) : t('together.aloneNote')),
-      createElement('div', 'tg-cards', {}, ...cards),
-    );
+    const createSection = (title: MessageKey, note: string, tasks: readonly JointTask[]) => {
+      const possible = tasks.filter((task) => session.kind === Kind.bee || HORNET_JOINT_TASKS.includes(task));
+      // what can begin right now comes first
+      const sorted = possible.sort((one, other) => isWaiting(one) - isWaiting(other));
+      const cards = sorted.map((task) => createCard(task, stateOf(task), mate, !!answer?.w));
+      return createElement(
+        'section',
+        '',
+        {},
+        createElement('h3', '', {}, t(title)),
+        createElement('p', '', {}, note),
+        createElement('div', 'tg-cards', {}, ...cards),
+      );
+    };
+    const note = mate ? beginNote(mate, answer?.s === 1) : t('together.aloneNote');
+    const sections = [
+      createSection('together.activities', note, COMMON_TASKS),
+      createSection('together.contests', t('together.contestsNote'), CONTESTS),
+    ];
+    const first = sections.flatMap((section) => [...section.querySelectorAll('button')]).find((card) => !card.disabled);
+    first?.setAttribute('data-pad', 'first');
+    return sections;
   };
 
   const createSharing = () =>
@@ -259,7 +279,7 @@ export function togetherSheet(session: Session, game: GameClient, options: Toget
     renew(head, createHead(mate));
     renew(body, [
       ...(mate ? [createChips(mate), createHindrance(mate)] : [createWays(mate)]),
-      createActivities(mate),
+      ...createActivities(mate),
       party.mates.length ? createSharing() : null,
       mate ? createWays(mate) : null,
     ]);

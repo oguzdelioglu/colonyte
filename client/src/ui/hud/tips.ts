@@ -6,6 +6,7 @@ import { type MessageKey, NO_LESSON, t } from '../../i18n/index.ts';
 import { createElement, rich, setMarkup, usesPhone, usesTouch } from '../dom.ts';
 import { hasFlag } from '../player-state.ts';
 import { load, save, settings } from '../store.ts';
+import { isInContest } from './contest.ts';
 import type { HudContext } from './context.ts';
 
 const SAVED_AS = 'tips';
@@ -83,7 +84,7 @@ export class Tips {
     const { time, fest, toasts, game } = this.context;
     if (!settings.tips || this.isOnTour || this.secondsLeft > 0 || time < this.nextAt) return false;
     // the same things are told there, and with what happens next
-    if (game.flight.notice) return false;
+    if (game.flight.notice || isInContest(game.guide.duty)) return false;
     if (usesPhone() && (fest.busy || !toasts.isEmpty)) return false;
     if (time - (this.shownAt.get(key) ?? -999) < REPEAT_SECONDS) return false;
     this.shownAt.set(key, time);

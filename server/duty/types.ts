@@ -36,6 +36,9 @@ export interface Duty {
   mate?: number;
   part?: JointPart;
   foe?: Foe;
+  /** contest of two: what the other one has reached, and at the end how often each of them has won it, the own wins first */
+  rival?: number;
+  wins?: [own: number, other: number];
   /** urgent duty or task for two: what to return to afterwards */
   back?: Duty | null;
   /** work that a party shares, see team.ts: the goal for somebody who does it alone */

@@ -13,4 +13,5 @@ export { mouse } from './critter-mesh/mouse.ts';
 export { limbs, merge, sheet } from './critter-mesh/parts.ts';
 export { skinMesh } from './critter-mesh/skin-mesh.ts';
 export { SPIDER_LEGS, spider } from './critter-mesh/spider.ts';
+export { twig } from './critter-mesh/twig.ts';
 export type { Blob, Leg, Rig, Skin } from './critter-mesh/types.ts';

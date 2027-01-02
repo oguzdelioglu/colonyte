@@ -50,6 +50,7 @@ export const bond = {
   minutes: '{n} min',
   tasks: 'Finished together',
   relay: 'Best relay',
+  contests: 'Contests won',
   since: 'Since',
   ask: 'What can we do together?',
   calls: '{name} calls you. Follow the light',

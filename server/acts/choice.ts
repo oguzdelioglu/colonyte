@@ -45,6 +45,11 @@ export function offerWork(game: Game, entity: Entity) {
 // ---- bees ----
 
 function offerBeeWork(game: Game, bee: Entity, previous: Choice) {
+  if (bee.duty?.k === 'duet' && isAtMouth(game, bee)) {
+    // the two fan in turn, and nothing else may come between
+    if (bee.duty.part === 'beat') setHint(bee, Hint.fan, 0);
+    return;
+  }
   const { tag } = bee.body;
   if (tag === Surface.flower) {
     offerFlower(game, bee, previous);
@@ -106,7 +111,7 @@ function offerFlower(game: Game, bee: Entity, previous: Choice) {
 }
 
 /** At the entrance of the hive, where resin becomes propolis and where the snow lies. */
-function isAtMouth({ world }: Game, { body }: Entity): boolean {
+export function isAtMouth({ world }: Game, { body }: Entity): boolean {
   const { x, y, z } = body;
   const distanceToMouth = Math.hypot(x - HIVE.x, y - world.hiveY - HIVE.mouthY);
   return distanceToMouth < 13 && z > HIVE.z + 26 && z < HIVE.z + 90;

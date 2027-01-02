@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import { BOND_POINTS, BOND_STEPS, twinStyle } from '../../shared/bond.ts';
-import { JOINT_PARTS, JOINT_TASKS, type JointTask } from '../../shared/joint.ts';
+import { isContest, JOINT_PARTS, JOINT_TASKS, type JointTask } from '../../shared/joint.ts';
 import { RINGS } from '../../shared/rings.ts';
 import { announces, HAS_JOINED, hasTask, PAGE_IS_READY, shows, showsToast, VEIL_IS_GONE } from './lib/conditions.ts';
 import { evaluate, sendDev, waitUntil } from './lib/page.ts';
@@ -69,7 +69,7 @@ async function checkCard(page: Page, task: JointTask, mate: string) {
   const part = await evaluate<string>(page, 'game.guide.duty.part');
   assert.ok((JOINT_PARTS[task] as readonly string[]).includes(part), `${task}: ${part}`);
   await waitUntil(page, shows('.duty h2', en.tasks.duties[task].title));
-  await waitUntil(page, shows('.duty .who', named(en.bond.with, mate)));
+  await waitUntil(page, shows('.duty .who', named(isContest(task) ? en.joint.against : en.bond.with, mate)));
   const step = await page.locator('.duty p span').first().textContent();
   assert.ok(step && !/[{}]|undefined/.test(step), `${task}, ${part}: ${step}`);
 }

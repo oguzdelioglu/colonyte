@@ -1,5 +1,6 @@
 // All kinds of animals: mesh, look of the skin and pose.
 import { Kind } from '../../../../shared/constants.ts';
+import { CARRY } from '../../../../shared/joint.ts';
 import { ant } from '../critter-mesh/ant.ts';
 import { bird } from '../critter-mesh/bird.ts';
 import { crab } from '../critter-mesh/crab.ts';
@@ -12,6 +13,7 @@ import { mantis } from '../critter-mesh/mantis.ts';
 import { moth } from '../critter-mesh/moth.ts';
 import { mouse } from '../critter-mesh/mouse.ts';
 import { spider } from '../critter-mesh/spider.ts';
+import { twig } from '../critter-mesh/twig.ts';
 import type { Model, Skin } from '../critter-mesh/types.ts';
 import type { Place } from './beast.ts';
 import type { Poser } from './poser.ts';
@@ -27,8 +29,9 @@ import { poseMoth } from './poses/moth.ts';
 import { poseMouse } from './poses/mouse.ts';
 import { poseSpider } from './poses/spider.ts';
 
-/** Not an animal: the rubbish that a bee carries is drawn in the same way. */
+/** Not animals, but drawn in the same way: the rubbish that a bee carries, and the twig that takes two. */
 export const CRUMB = 14;
+export const TWIG = 15;
 
 export interface CritterKind {
   build: (detail: number) => Model & { wing?: Skin };
@@ -41,6 +44,13 @@ export interface CritterKind {
 
 const poseCrumb = (poser: Poser) => {
   poser.bone(0, poser.stand(1, 1));
+};
+
+const poseTwig = (poser: Poser) => {
+  const body = poser.stand(1, CARRY.length / 2);
+  // the column of the matrix that points forwards
+  for (const index of [0, 4, 8]) body[index]! *= poser.state.stretch ?? 1;
+  poser.bone(0, body);
 };
 
 /** By number of the kind, beginning with the spider. */
@@ -57,6 +67,7 @@ export const CRITTER_KINDS: CritterKind[] = [
   { build: grub, surface: [0.5, 0.35, 0.9, 0.45], pose: poseGrub },
   { build: mouse, surface: [0.55, 0.5, 0.5, 0.08], glow: 0.22, pose: poseMouse },
   { build: crumb, surface: [0.8, 0.5, 0.3, 0.2], pose: poseCrumb },
+  { build: twig, surface: [0.9, 0.6, 0.15, 0.35], pose: poseTwig },
 ];
 
 /** Place of a kind in `CRITTER_KINDS`. */

@@ -94,6 +94,8 @@ export const Hint = {
   draw: 36,
   /** Warming a friend who is too cold to fly. */
   warm: 37,
+  /** One beat of the duet that two bees fan at the entrance. */
+  fan: 38,
 } as const;
 export type Hint = (typeof Hint)[keyof typeof Hint];
 /** Name of each hint, by its number. */

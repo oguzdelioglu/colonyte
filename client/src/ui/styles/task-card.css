@@ -172,7 +172,7 @@ html .duty.duo .les {
 .duty.split .bar.shares {
   display: flex;
 }
-.duty .shares i {
+.duty.split .shares i {
   flex: none;
   width: calc(var(--w, 0) * 100%);
   background: var(--k);

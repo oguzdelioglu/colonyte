@@ -2,11 +2,11 @@
 
 import { Mode } from '../../../shared/actions.ts';
 import type { Body } from '../../../shared/move.ts';
-import { RINGS } from '../../../shared/rings.ts';
 import { toLinear } from '../bee/looks.ts';
 import { clamp, smooth, V3 } from '../engine/math.ts';
 import { BLUE, GOLD, RED } from '../world/effects.ts';
 import type { GameClient } from './game.ts';
+import type { Ring } from './guide.ts';
 import type { Spot } from './landing.ts';
 import { relativeSize } from './pose.ts';
 import { type Step, Tone } from './step-parts.ts';
@@ -64,9 +64,13 @@ export class Signs {
     const player = predictor.view;
     const isCaught = self.mode === Mode.held || self.mode === Mode.cling;
     const { step } = guide;
+    const rings = isOutside && !isCaught ? guide.rings() : [];
     if (guide.gold >= 0 && isOutside) this.drawGold(guide.gold, player);
     if (guide.wayOn.flower >= 0 && isOutside) this.drawNextFlower(guide.wayOn.flower, player);
-    if (step?.target && !isCaught) this.drawStep(step, step.target, player, isOutside);
+    if (rings.length) this.drawRings(rings);
+    // a ring is a sign of its own; somebody who has to stay near the other one sees the rings of the other one
+    const isAtRing = rings.length > 0 && step?.targetId === undefined;
+    if (step?.target && !isCaught) this.drawStep(step, step.target, player, isOutside, isAtRing);
     if (assist.spot && player.mode === Mode.fly && !isCaught) this.drawLandingAim(assist.spot, step, player);
     for (const threat of threats.list) this.drawThreatHalo(threat);
     if (assist.foe && !isCaught) this.drawAttackAim(assist.foe);
@@ -74,15 +78,14 @@ export class Signs {
 
   // ---- the step of the task ----
 
-  private drawStep(step: Step, target: Point, player: Body, isOutside: boolean) {
+  private drawStep(step: Step, target: Point, player: Body, isOutside: boolean, isAtRing: boolean) {
     const { effects, guide, world } = this.game;
     const [x, y, z] = target;
     const { far } = guide;
     const color = colorOf(step);
-    const hasRings = (guide.duty?.k ?? '') in RINGS && isOutside;
-    if (isOutside && step.radius > 0 && !hasRings) this.lightArea(step, target, color);
-    if (hasRings) this.drawRings();
-    else if (isOutside && far > BEAM_RANGE) this.drawBeam(step, target, color);
+    const hasArea = isOutside && !isAtRing;
+    if (hasArea && step.radius > 0) this.lightArea(step, target, color);
+    if (hasArea && far > BEAM_RANGE) this.drawBeam(step, target, color);
     if (step.targetId !== undefined) {
       const radius = step.tone === Tone.urgent ? 3.4 : 1.9;
       const nearness = 0.2 + 0.8 * smooth(20, 60, far); // from near, the animal itself has to be seen
@@ -114,13 +117,12 @@ export class Signs {
     fx.goalColor = [color[0], color[1], color[2], strength];
   }
 
-  /** The own ring is golden and blinks when it is due. Those of the other one in a relay have the colour of that player. */
-  private drawRings() {
+  /** The own ring is golden and blinks when it is due. Those of the other one of two have the colour of that player. */
+  private drawRings(rings: readonly Ring[]) {
     const { effects, guide, party, time } = this.game;
     const rotation = time * 0.25;
     const mate = guide.duty?.mate === undefined ? undefined : party.mateOf(guide.duty.mate);
-    guide.rings().forEach(({ x, y, z, radius, dx, dy, dz, isOwn }, index) => {
-      const isDue = index === 0;
+    rings.forEach(({ x, y, z, radius, dx, dy, dz, isOwn, isDue }, index) => {
       if (isDue && isOwn) {
         effects.ring(x, y, z, dx, dy, dz, radius * (1 + 0.04 * this.blink), GOLD, 1.15 + 0.5 * this.blink, rotation);
         effects.halo(x, y, z, radius * 0.55, GOLD, 0.28 * this.blink);
@@ -128,7 +130,7 @@ export class Signs {
         effects.ring(x, y, z, dx, dy, dz, radius * 0.94, toLinear(mate.color), isDue ? 0.95 : 0.3 / index, rotation);
       } else {
         // whoever waits has to be there when the turn comes
-        const isNext = index === 1 && !!mate;
+        const isNext = index === 1 && guide.duty?.part === 'wait';
         effects.ring(x, y, z, dx, dy, dz, radius * 0.94, LATER_RING_COLOR, isNext ? 0.75 : 0.32 / index, rotation);
       }
     });

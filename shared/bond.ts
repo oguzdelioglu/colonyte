@@ -1,5 +1,6 @@
 // The bond between two players who play together again and again. It grows while they are beside each other, belongs to
 // the two of them and never gets weaker. The server plays by these numbers, the page and the guide show them.
+import type { Contest } from './joint.ts';
 import { LOOKS, packStyle, styleOf } from './lineage.ts';
 
 /** Points with which each step begins. A minute side by side gives one point. */
@@ -51,6 +52,8 @@ export interface BondInfo {
   relay: number;
   /** when it began, in seconds since 1970; 0: it has not begun yet */
   since: number;
+  /** contests won by the player and by the other one */
+  wins?: Partial<Record<Contest, readonly [own: number, other: number]>>;
 }
 
 /** The look of two players with the strongest bond. It follows after the ones that a player can choose. */

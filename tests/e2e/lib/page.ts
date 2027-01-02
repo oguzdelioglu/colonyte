@@ -48,8 +48,10 @@ export async function holdKey(page: View, key: string, condition: string) {
   }
 }
 
+/** The ring of timed work is in its bright zone. */
+export const IS_BRIGHT = `!!document.querySelector('.prompt.now')`;
 /** One well-timed press: holds the use key and lets go when the ring says so. */
-export const releaseInBrightZone = (page: Page) => holdKey(page, 'KeyE', `document.querySelector('.prompt.now')`);
+export const releaseInBrightZone = (page: Page) => holdKey(page, 'KeyE', IS_BRIGHT);
 
 /** Moves a slider and fires its input event. */
 export const setSlider = (page: Page, label: string, value: number) =>

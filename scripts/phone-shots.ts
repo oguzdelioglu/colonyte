@@ -151,7 +151,14 @@ const MEMBERS = ['Elif', 'Mira', 'Bombus', 'Papatya', 'Kiraz'].map((name, i) => 
   n: i + 1,
   id: 900 + i,
   name,
-  bond: { points: BOND_POINTS[i], minutes: 412, tasks: 16, relay: 31_640, since: 1_766_620_800 },
+  bond: {
+    points: BOND_POINTS[i],
+    minutes: 412,
+    tasks: 16,
+    relay: 31_640,
+    since: 1_766_620_800,
+    wins: { ringrace: [4, 2], tag: [1, 3] },
+  },
 }));
 /** What the player can do with the first of them, at the same screen. */
 const POSSIBLE = {
@@ -161,9 +168,16 @@ const POSSIBLE = {
     ['relay', ''],
     ['mouth', ''],
     ['find', 'place'],
+    ['carry', ''],
+    ['lantern', 'light'],
+    ['convoy', ''],
+    ['duet', ''],
     ['decoy', 'animal'],
     ['cluster', 'warm'],
     ['harvest', ''],
+    ['ringrace', ''],
+    ['pollenrace', ''],
+    ['tag', ''],
   ],
 };
 const CANDIDATES = [

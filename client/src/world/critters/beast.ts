@@ -16,6 +16,8 @@ export interface CritterIn {
   speed?: number;
   /** rim light: r, g, b, strength */
   glow?: number[];
+  /** how many times longer than its mesh it is, for what two pull at */
+  stretch?: number;
   /** 0..1, flashes when the animal was hit */
   hurt?: number;
   /** position */

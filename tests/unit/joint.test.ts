@@ -1,149 +1,33 @@
-// Tasks for two: how the two are asked, how each of the six is finished together, and what happens when one of them leaves.
+// Tasks for two: how the two are asked, how the first six are finished together, and what happens when one of them leaves.
+// The others are in joint-work.test.ts and contests.test.ts.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Entity } from '../../server/entity.ts';
-import type { Game } from '../../server/game.ts';
 import { Act, Mode } from '../../shared/actions.ts';
 import { BOND_POINTS } from '../../shared/bond.ts';
 import { Cell, neighbors } from '../../shared/comb.ts';
 import { Button, Kind } from '../../shared/constants.ts';
-import {
-  CLUSTER,
-  DECOY,
-  FIND,
-  HARVEST,
-  HORNET_JOINT_TASKS,
-  JOINT,
-  JOINT_PARTS,
-  JOINT_TASKS,
-  type JointTask,
-  MOUTH,
-  type Possibilities,
-} from '../../shared/joint.ts';
+import { CLUSTER, DECOY, FIND, HARVEST, HORNET_JOINT_TASKS, JOINT, type JointTask, MOUTH } from '../../shared/joint.ts';
 import { RINGS, ringAt } from '../../shared/rings.ts';
-import { REWARDS } from '../../shared/rules.ts';
 import {
-  advance,
-  cellInFront,
-  createGame,
-  faceTowards,
-  type GameSetup,
-  joinAsPair,
-  MIDDLE_CELL,
-  makeExperienced,
-  Player,
-  placeInAir,
-  standOnFlower,
-} from './helpers.ts';
+  answer,
+  askFor,
+  begin,
+  care,
+  drinkFrom,
+  findFlowers,
+  listFor,
+  MEADOW,
+  partsOf,
+  playSideBySide,
+  playUntilDone,
+  shareScreen,
+  startCouple,
+} from './couple.ts';
+import { advance, cellInFront, faceTowards, MIDDLE_CELL, Player, placeInAir } from './helpers.ts';
 
-/** An open, flat spot in the meadow. */
-const MEADOW = { x: 160, y: 90, z: -330 };
 /** Two cells of the comb whose bees stand face to face within reach of each other. */
 const FACE_TO_FACE = [MIDDLE_CELL, MIDDLE_CELL + 3] as const;
-
-interface Couple {
-  game: Game;
-  ada: Player;
-  bora: Player;
-  both: [Player, Player];
-}
-
-/** Two grown bees (or hornets) of one party who know the lessons. */
-function startCouple(setup: GameSetup = {}, kind: number = Kind.bee): Couple {
-  const game = createGame({ bees: 0, ...setup });
-  // no event with work of its own
-  game.events.next = 1e9;
-  const both = joinAsPair(game, kind);
-  for (const { entity } of both) {
-    if (entity.isBee) game.emerge(entity);
-    makeExperienced(entity);
-    care(entity);
-    entity.age = 22;
-    entity.duty = { k: 'visit', goal: 1, n: 0, job: 'forager', step: 99, zone: 4 };
-  }
-  const [ada, bora] = both;
-  return { game, ada, bora, both };
-}
-
-const care = (entity: Entity) => Object.assign(entity, { energy: 90, hp: 100, heat: 37, wet: 0 });
-
-/** Both hover beside each other, `distance` cm apart. `active`: who is at the keys. */
-function playSideBySide({ game, both }: Couple, seconds: number, { distance = 20, active = both as Player[] } = {}) {
-  for (let second = 0; second < seconds; second++) {
-    both.forEach((player, index) => {
-      placeInAir(player.entity, MEADOW.x + index * distance, MEADOW.y, MEADOW.z);
-      care(player.entity);
-      player.client.activeAt = active.includes(player) ? game.time : -1000;
-    });
-    advance(game, 1, both);
-  }
-}
-
-const answer = ({ game }: Couple, player: Player, choice: 'yes' | 'no') =>
-  game.message(player.client, { t: 'joint', do: choice });
-/** `k`: the task that has been chosen. Without it the game chooses. */
-const askFor = ({ game }: Couple, asker: Player, mate: Player, k?: JointTask) =>
-  game.message(asker.client, { t: 'joint', do: 'ask', id: mate.entity.id, k });
-/** What the page of a player shows: everything the two could do together, and what stands in the way. */
-function listFor({ game }: Couple, player: Player): Possibilities {
-  game.message(player.client, { t: 'joint', do: 'list' });
-  return player.lastMessage('joints');
-}
-/** Both sit at the same screen. */
-function shareScreen({ both }: Couple) {
-  for (const { client } of both) client.origin = { ...client.origin, screen: 'screen-of-two' };
-}
-
-/** Gives the couple a task; the one it was given to first has the first part, if the task leaves the choice. */
-function begin(couple: Couple, k: JointTask) {
-  const { game, ada, bora } = couple;
-  game.joints.start(k, [ada.entity, bora.entity]);
-  for (const { entity } of couple.both) {
-    assert.equal(entity.duty!.k, k);
-    assert.ok((JOINT_PARTS[k] as readonly string[]).includes(entity.duty!.part!));
-  }
-  assert.deepEqual([ada.entity.duty!.mate, bora.entity.duty!.mate], [bora.entity.id, ada.entity.id]);
-}
-
-/** Runs the game until the task is done, and looks at what both have got for it. */
-function playUntilDone(
-  couple: Couple,
-  k: JointTask,
-  act: (second: number, tick: number) => void,
-  { seconds = 90, risk = 2 as 1 | 2 | 3 } = {},
-) {
-  const { game, both } = couple;
-  const [ada, bora] = both;
-  const before = both.map(({ entity }) => ({ duty: entity.stat.duty ?? 0, back: entity.duty!.back!.k }));
-  const points = () => game.bonds.infoOf(ada.account, bora.account);
-  const { tasks } = points();
-  let tick = 0;
-  const passed = advance(game, seconds, both, (elapsed) => {
-    act(elapsed, tick++);
-    return ada.entity.duty?.k !== k;
-  });
-  assert.ok(passed < seconds, `${k}: not finished, ${JSON.stringify(ada.entity.duty)}`);
-  // the messages go out with the next tick
-  advance(game, 0.1, both);
-  both.forEach((player, index) => {
-    const { entity } = player;
-    assert.equal(entity.stat.duty, before[index]!.duty + 1, `${k}: counted once for ${entity.name}`);
-    assert.equal(entity.duty!.k, before[index]!.back, 'the work from before goes on');
-    const done = player.messages('done').find((message) => message.k === k);
-    assert.ok(done, 'both are told');
-    assert.equal(done.by, both[1 - index]!.entity.name);
-    assert.ok(done.xp >= REWARDS[risk].xp);
-  });
-  assert.equal(points().tasks, tasks + 1);
-  return passed;
-}
-
-/** The parts that a player was given during the task, without repetitions. `except`: one that does not matter. */
-function partsOf(player: Player, k: JointTask, except?: string): string[] {
-  const duties = player.messages('duty').filter((duty) => duty.k === k && duty.part !== except);
-  const parts = duties.map(({ part }) => part);
-  return parts.filter((part, index) => part !== parts[index - 1]);
-}
 
 // ---- the question ----
 
@@ -236,9 +120,16 @@ test('the list names every task, and what is missing for those that have to wait
     ['relay', ''],
     ['mouth', ''],
     ['find', ''],
+    ['carry', ''],
+    ['lantern', 'light'],
+    ['convoy', ''],
+    ['duet', ''],
     ['decoy', ''],
     ['cluster', 'warm'],
     ['harvest', ''],
+    ['ringrace', ''],
+    ['pollenrace', ''],
+    ['tag', ''],
   ]);
   assert.equal(listFor(couple, ada).id, bora.entity.id);
   assert.equal(listFor(couple, ada).w, undefined, 'nothing is in the way');
@@ -246,12 +137,18 @@ test('the list names every task, and what is missing for those that have to wait
   const { rain, night, temp } = game.sky;
   const wait = 'rain';
   game.sky.rain = 0.9;
-  assert.deepEqual(missing(), { relay: wait, mouth: wait, find: wait, decoy: wait, cluster: '', harvest: wait });
+  const inTheRain = Object.entries(missing());
+  for (const [k, reason] of inTheRain) assert.equal(reason, k === 'cluster' ? '' : wait, k);
   Object.assign(game.sky, { rain, night: 0.7 });
   assert.equal(missing().mouth, 'dark');
   assert.equal(missing().relay, '', 'a race needs no flowers, so the evening is good enough');
+  assert.equal(missing().lantern, '', 'the firefly comes when it gets dark');
+  game.sky.night = 0.95;
+  assert.deepEqual([missing().relay, missing().convoy, missing().duet, missing().lantern], ['dark', 'dark', '', '']);
   Object.assign(game.sky, { night, temp: 9 });
-  assert.equal(missing().harvest, 'cold');
+  assert.deepEqual([missing().harvest, missing().convoy, missing().tag], ['cold', 'cold', '']);
+  game.sky.temp = 6;
+  assert.equal(missing().duet, 'cold');
   game.sky.temp = temp;
   const open = [...game.world.open];
   game.world.open.fill(false);
@@ -353,7 +250,7 @@ test('two beginners can do something together after their first flight, and the 
   assert.deepEqual([bora.entity.duty!.k, bora.entity.duty!.step], ['sip', 3]);
 });
 
-// ---- the six tasks ----
+// ---- the first six tasks ----
 
 test('relay race: the rings are flown in turn, and the best time belongs to both', () => {
   const couple = startCouple();
@@ -397,22 +294,6 @@ test('relay race: when the time is over it begins again', () => {
   assert.equal(both[1].entity.duty!.n, 0);
   assert.equal(both[1].lastMessage('duty').ttl, undefined);
 });
-
-/** Flowers with nectar and pollen that stand close together. */
-function findFlowers({ world, flora }: Game) {
-  const isFull = ({ id, species }: { id: number; species: number }) => world.open[species] && flora.nectar[id]! > 0.4;
-  return world.flowers.filter((flower) => isFull(flower) && Math.hypot(flower.x - MEADOW.x, flower.z - MEADOW.z) < 500);
-}
-
-/** Somebody who goes from flower to flower and drinks. */
-function drinkFrom(game: Game, player: Player, flowers: ReturnType<typeof findFlowers>, tick: number) {
-  care(player.entity);
-  player.input.btn = Button.use;
-  if (tick % 45 === 0) standOnFlower(player.entity, flowers[(tick / 45) % flowers.length]!);
-  // a new flower needs a new press
-  if (tick % 45 < 2) player.input.btn = 0;
-  assert.ok(game.world.flowers.length);
-}
 
 test('from mouth to mouth: one brings nectar, the other one stores it', () => {
   const couple = startCouple();
@@ -687,6 +568,5 @@ test('a task for two strengthens the bond more than any other minute', () => {
   game.joints.onDeed(both[0].entity, 'none', 0);
   (game.joints as any).complete((game.joints as any).running[0]);
   assert.equal(game.bonds.infoOf(both[0].account, both[1].account).points, before + BOND_POINTS.task);
-  assert.equal(JOINT_TASKS.length, 6);
   assert.ok(both.every(({ entity }) => entity.body.mode !== Mode.dead));
 });

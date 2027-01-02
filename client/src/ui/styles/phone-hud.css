@@ -252,11 +252,11 @@
   line-height: 1.42;
   text-wrap: pretty;
 }
-.phone .fest:is(.f-done, .f-level) .ft p {
+.phone .fest:is(.f-done, .f-level, .f-won, .f-over) .ft p {
   justify-content: flex-start;
   gap: 0 9px;
 }
-.phone .fest.f-done .ft p span {
+.phone .fest:is(.f-done, .f-won, .f-over) .ft p span {
   padding: 0;
   background: none;
   clip-path: none;

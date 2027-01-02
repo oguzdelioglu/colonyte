@@ -13,7 +13,9 @@ import { FoeMarks } from './foes.ts';
 import { ChatBox } from './hud/chat-box.ts';
 import { ColonyInfo } from './hud/colony-info.ts';
 import { Compass } from './hud/compass.ts';
+import { isInContest } from './hud/contest.ts';
 import type { HudContext } from './hud/context.ts';
+import { Countdown } from './hud/countdown.ts';
 import { CoveredBoxes } from './hud/covered-boxes.ts';
 import { DamageFeedback } from './hud/damage.ts';
 import { introduceEnemies } from './hud/enemy-introductions.ts';
@@ -24,6 +26,7 @@ import { FamilyHerald } from './hud/family-news.ts';
 import { FlightNote } from './hud/flight-note.ts';
 import { Gauges } from './hud/gauges.ts';
 import { HaulChip } from './hud/haul-chip.ts';
+import { JointHerald } from './hud/joint-news.ts';
 import { KeyHints } from './hud/key-hints.ts';
 import { LineageNews } from './hud/lineage-news.ts';
 import { LoadFlights } from './hud/load-flights.ts';
@@ -133,6 +136,7 @@ export class Hud {
   private readonly tips: Tips;
   private readonly workPrompt: WorkPrompt;
   private readonly loadFlights: LoadFlights;
+  private readonly countdown: Countdown;
   private readonly flightNote: FlightNote;
   private readonly keyHints: KeyHints;
   private readonly statusScreens: StatusScreens;
@@ -182,6 +186,7 @@ export class Hud {
     this.tips = new Tips(context);
     this.workPrompt = new WorkPrompt(context, this.tips);
     this.loadFlights = new LoadFlights(context, this.gauges);
+    this.countdown = new Countdown(context);
     this.flightNote = new FlightNote(context);
     this.keyHints = new KeyHints(context);
     this.statusScreens = new StatusScreens(context, () => this.help());
@@ -214,6 +219,7 @@ export class Hud {
       foeMarks: this.foeMarks,
       gauges: this.gauges,
       haulChip: this.haulChip,
+      jointHerald: new JointHerald(context, this.countdown),
       lineageNews: this.lineageNews,
       resultNews: this.resultNews,
       sprayWarning: this.sprayWarning,
@@ -303,6 +309,7 @@ export class Hud {
       this.loadFlights.root,
       this.workPrompt.root,
       this.workPrompt.grade,
+      this.countdown.root,
       this.flightNote.root,
       this.keyHints.root,
       this.chat.root,
@@ -354,6 +361,7 @@ export class Hud {
     this.resultNews.reset();
     this.chat.reset();
     this.choice.clear();
+    this.countdown.stop();
     this.eventStrip.stop();
     this.evadeWarning.endPraise();
     this.zoneTitle.reset();
@@ -473,6 +481,7 @@ export class Hud {
     this.shouldTakeOff = isFirstFlight || isWayOn;
     this.canLand = this.workPrompt.canLand;
     this.loadFlights.update(self, dt);
+    this.countdown.update(dt);
     this.flightNote.update(self);
     this.keyHints.update(self, isInside, hasPrompt, isWayOn);
     this.statusScreens.update(self);
@@ -484,7 +493,7 @@ export class Hud {
     this.root.classList.toggle('choosing', this.choice.isSpread);
     this.fest.hold = (this.game.threats.hunter?.distance ?? 1e9) < DANGER_DISTANCE || self.mode === Mode.held;
     if (this.fest.hold) this.makeRoomInDanger();
-    this.fest.hold ||= this.isOnTour;
+    this.fest.hold ||= this.isOnTour || this.countdown.isOn || isInContest(this.game.guide.duty);
     this.fest.update(dt);
     this.taskCard.updateTime(dt);
 

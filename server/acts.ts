@@ -6,7 +6,16 @@ import { Button } from '../shared/constants.ts';
 import { HATCH } from '../shared/hatching.ts';
 import { BRIGHT_ZONE, REST } from '../shared/rules.ts';
 import { Surface } from '../shared/world.ts';
-import { askForFood, feedQueen, giveFood, groomBee, rescueBee, thawBee, warmFriend } from './acts/bee-work.ts';
+import {
+  askForFood,
+  fanWings,
+  feedQueen,
+  giveFood,
+  groomBee,
+  rescueBee,
+  thawBee,
+  warmFriend,
+} from './acts/bee-work.ts';
 import { evaluateCell } from './acts/cell-value.ts';
 import { isAtWater, offerWork } from './acts/choice.ts';
 import { isCellInReach } from './acts/comb-choice.ts';
@@ -74,6 +83,7 @@ const WORK_BY_HINT: Record<number, (step: WorkStep) => void> = {
   [Hint.thaw]: thawBee,
   [Hint.draw]: drawHoney,
   [Hint.warm]: warmFriend,
+  [Hint.fan]: fanWings,
 };
 
 /** An exhausted player is offered only food until the energy has recovered. */

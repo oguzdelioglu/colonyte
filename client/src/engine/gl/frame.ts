@@ -8,10 +8,10 @@ export const FRAME_BINDING = 0;
 export const FRAME = `
 layout(std140) uniform Frame {
   mat4 uView, uProj, uVP, uShadow[3];
-  vec4 uCam, uSunDir, uSunCol, uRimDir, uRimCol, uFogCol, uFogP, uWind, uMisc, uSplit, uAmb, uEnvK, uGoal, uGoalC;
+  vec4 uCam, uSunDir, uSunCol, uRimDir, uRimCol, uFogCol, uFogP, uWind, uMisc, uSplit, uAmb, uEnvK, uGoal, uGoalC, uLamp, uLampC;
 };
 `;
-const FRAME_FLOATS = 16 * 6 + 4 * 14;
+const FRAME_FLOATS = 16 * 6 + 4 * 16;
 
 /** Position of every member in the block, counted in floats. */
 const FRAME_OFFSETS = {
@@ -35,6 +35,10 @@ const FRAME_OFFSETS = {
   uGoal: 144,
   /** colour and strength of its highlight */
   uGoalC: 148,
+  /** a lamp in the night: centre and radius of its light */
+  uLamp: 152,
+  /** how many times brighter it makes the colours, and its strength (0: there is none) */
+  uLampC: 156,
 } as const;
 
 export const frame = {

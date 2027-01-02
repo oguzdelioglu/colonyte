@@ -48,6 +48,9 @@ export function reward(game: Game, entity: Entity, duty: Duty, isTogether = fals
     streak: countsForStreak ? entity.streak : 0,
     by: other === undefined ? undefined : game.byId.get(other)?.name,
     team: isTogether ? 1 : undefined,
+    n: duty.wins && duty.n,
+    rival: duty.wins && duty.rival,
+    wins: duty.wins,
   });
   if (duty.job) game.gain(entity, duty.job, xp);
 }

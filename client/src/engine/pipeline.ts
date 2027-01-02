@@ -87,6 +87,9 @@ export interface PostFx {
   front?: [number, number];
   /** colour and strength of its highlight */
   goalColor?: [number, number, number, number];
+  /** a lamp in the night: position in the world and radius, and how many times brighter it makes red, green and blue */
+  lamp?: [number, number, number, number];
+  lampColor?: [number, number, number, number];
 }
 
 const half = (pixels: number) => Math.max(1, pixels >> 1);
@@ -317,6 +320,8 @@ export class Pipeline {
     frame.set('uEnvK', [atmosphere.reflectionStrength, hiveLight, exposure, frontStrength]);
     frame.set('uGoal', fx.goal ?? NONE);
     frame.set('uGoalC', fx.goalColor ?? NONE);
+    frame.set('uLamp', fx.lamp ?? NONE);
+    frame.set('uLampC', fx.lampColor ?? NONE);
     frame.upload();
   }
 

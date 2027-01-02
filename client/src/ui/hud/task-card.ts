@@ -1,5 +1,6 @@
 // The task card: what to do, how far it is done, and as a second line the next step with its distance.
 import { Kind } from '../../../../shared/constants.ts';
+import { isContest } from '../../../../shared/joint.ts';
 import { RINGS } from '../../../../shared/rings.ts';
 import { ZONE_KEYS } from '../../../../shared/world.ts';
 import { clamp } from '../../engine/math.ts';
@@ -35,6 +36,7 @@ import {
 } from '../dom.ts';
 import { FOE_LOOKS } from '../foes.ts';
 import { pips } from '../risk.ts';
+import { companyOf, contestShares, isResult, resultBanner, scoreText } from './contest.ts';
 import type { HudContext } from './context.ts';
 import { DUTY_ICON } from './symbols.ts';
 
@@ -56,6 +58,10 @@ export interface DoneMessage {
   by?: string;
   /** The party has done it. */
   team?: 1;
+  /** A contest of two: what the player and the other one have reached, and how often each of them has won it so far. */
+  n?: number;
+  rival?: number;
+  wins?: [own: number, other: number];
 }
 
 const ANYWHERE = ZONE_KEYS.length - 1;
@@ -75,8 +81,8 @@ const OPEN_FOR_STEP = 4.5;
 const OPEN_FOR_TOUCH = 14;
 /** Their progress is a share, not a count. */
 const TASKS_IN_PERCENT = new Set(['water', 'resin', 'dew', 'trip', 'mouth', 'find', 'cluster']);
-/** Rings against the clock. */
-const TIMED_RACES = new Set(['race', 'relay']);
+/** Against the clock. */
+const TIMED_RACES = new Set(['race', 'relay', 'pollenrace', 'tag']);
 
 const isUrgent = (duty: Duty) => duty.who !== undefined;
 /** A task for two, see shared/joint.ts. */
@@ -137,7 +143,8 @@ export class TaskCard {
   /** Text of the task, shown while there is no step. */
   private description = '';
   /** Seconds left for an urgent task or a race. */
-  private secondsLeft = 0;
+  /** Until the time for the task is up. 0: it has none. */
+  secondsLeft = 0;
   /** Progress of the last message, to notice the next ring of a flight. */
   private lastProgress = { task: '', n: 0 };
   /** Until this time the card shows that the last task is done; 0 when it does not. */
@@ -150,6 +157,8 @@ export class TaskCard {
   /** What the card says at the moment, also for the strip between the halves of a shared screen. */
   title = '';
   count = '';
+  /** How the last task has ended. */
+  last: DoneMessage | null = null;
 
   constructor(context: HudContext, choice: Choice, onSkip: () => void) {
     this.context = context;
@@ -206,6 +215,7 @@ export class TaskCard {
   complete(message: DoneMessage) {
     const { context, elements } = this;
     if (!context.isShown) return;
+    this.last = message;
     this.doneUntil = context.time + DONE_SECONDS;
     elements.card.classList.add('ok');
     setText(elements.step, t('notices.done'));
@@ -221,14 +231,19 @@ export class TaskCard {
       message.pts > 0 ? t('play.rewardPoints', { n: message.pts }) : '',
       message.total % MILESTONE === 0 ? t('play.taskNumber', { n: message.total }) : '',
     ];
+    const sub = rewards
+      .filter(Boolean)
+      .map((reward) => `<span>${reward}</span>`)
+      .join('');
+    if (isResult(message)) {
+      context.fest.push(resultBanner(message, sub));
+      return;
+    }
     context.fest.push({
       kind: 'done',
       small: doneHeading(message),
       title: taskText(message.k, message.step, message.zone).title,
-      sub: rewards
-        .filter(Boolean)
-        .map((reward) => `<span>${reward}</span>`)
-        .join(''),
+      sub,
       icon: 'check',
       seconds: 2,
     });
@@ -338,7 +353,7 @@ export class TaskCard {
   private companyText(duty: Duty): string {
     if (!isForTwo(duty) && !isShared(duty)) return '';
     const name = this.mateOf(duty)?.name ?? duty.by;
-    return name ? rich(t('bond.with', { name })) : t('party.withAll');
+    return name ? rich(companyOf(duty.k, name)) : t('party.withAll');
   }
 
   private bestTimeText(): string {
@@ -403,20 +418,35 @@ export class TaskCard {
     setVisible(bar, !(hasNoCount(duty) && duty.n <= 0));
   }
 
-  /** In the colours of the party: who has done how much. What was there before comes first. */
-  private drawShares({ team, n, goal, with: friend }: Duty) {
-    const { card, shares } = this.elements;
-    const isSplit = !!team && team.length > 1 && friend === undefined;
-    card.classList.toggle('split', isSplit);
-    if (!isSplit) return;
+  /** The parts of a bar that two or more fill. */
+  private partsOf(duty: Duty): [color: string, share: number][] {
+    const { team, n, goal, with: friend } = duty;
     const { me } = this.context.game.party;
+    if (isContest(duty.k)) {
+      // each from their own side
+      const [own, other] = contestShares(duty, this.secondsLeft);
+      return [
+        [colorOf(me), own],
+        ['transparent', 1 - own - other],
+        [this.mateOf(duty)?.color ?? 'var(--water)', other],
+      ];
+    }
+    if (!team || team.length < 2 || friend !== undefined) return [];
     const own = team.filter(([member]) => member === me);
     const ordered = [...own, ...team.filter(([member]) => member !== me)];
     const known = ordered.reduce((sum, [, share]) => sum + share, 0);
-    const parts = [
+    return [
       ['var(--honey)', clamp(n / goal - known)],
-      ...ordered.map(([member, share]) => [colorOf(member), share]),
+      ...ordered.map(([member, share]): [string, number] => [colorOf(member), share]),
     ];
+  }
+
+  /** In the colours of the party: who has done how much. What was there before comes first. */
+  private drawShares(duty: Duty) {
+    const { card, shares } = this.elements;
+    const parts = this.partsOf(duty);
+    card.classList.toggle('split', parts.length > 0);
+    if (!parts.length) return;
     while (shares.children.length < parts.length) shares.append(createElement('i'));
     for (const [index, part] of [...shares.children].entries()) {
       const [color, share] = parts[index] ?? ['', 0];
@@ -430,6 +460,10 @@ export class TaskCard {
 
   private countText(duty: Duty): string {
     const seconds = Math.ceil(this.secondsLeft);
+    if (isContest(duty.k)) {
+      const time = this.isTimedRace(duty) ? t('actions.seconds', { n: seconds }) : '';
+      return [scoreText(duty), time].filter(Boolean).join(' · ');
+    }
     if (this.isTimedRace(duty)) return `${Math.floor(duty.n)}/${duty.goal} · ${t('actions.seconds', { n: seconds })}`;
     if (isUrgent(duty)) return t('actions.seconds', { n: Math.max(0, seconds) });
     if (hasNoCount(duty)) return '';

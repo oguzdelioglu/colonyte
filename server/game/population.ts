@@ -37,8 +37,8 @@ const UNSEEN_DISTANCE = 70;
 function missingRole(game: Game): Role {
   const counts: Partial<Record<Role, number>> = {};
   let total = 0;
-  for (const { bot, isBee, alive } of game.entities) {
-    if (!bot || !isBee || !alive) continue;
+  for (const { bot, isBee, isFledgling, alive } of game.entities) {
+    if (!bot || !isBee || !alive || isFledgling) continue;
     counts[bot.role] = (counts[bot.role] ?? 0) + 1;
     total++;
   }
@@ -125,7 +125,7 @@ function placeInMeadow({ rng, world }: Game, bee: Entity) {
  *  `atOnce`: adds all missing bees, for a new world. */
 export function fillPopulation(game: Game, atOnce = false) {
   const wantedBees = Math.max(game.minBees, game.hornetPlayers * HORNET_RATIO);
-  let bees = game.countAlive(Kind.bee);
+  let bees = game.countAlive(Kind.bee, isMember);
   while (bees < wantedBees) {
     spawnBot(game, Kind.bee, undefined, atOnce);
     bees++;
@@ -138,8 +138,12 @@ export function fillPopulation(game: Game, atOnce = false) {
   adjustNames(game, atOnce);
 }
 
+/** Young bees on their first flight are not missed afterwards. They come and go with a task. */
+const isMember = ({ isFledgling }: Entity) => !isFledgling;
+
 /** Bots that are not on the way home for a player who has disconnected. */
-const isFreeBot = ({ bot, owner, alive, isRival }: Entity) => !!bot && !owner && alive && !isRival;
+const isFreeBot = (entity: Entity) =>
+  !!entity.bot && !entity.owner && entity.alive && !entity.isRival && isMember(entity);
 
 /** Gives names to all hornets and to as many bees as wanted, foragers first: they are seen most. */
 function adjustNames(game: Game, atOnce: boolean) {
@@ -166,7 +170,8 @@ function withdrawBee(game: Game, surplus: number) {
     }
     return false;
   };
-  const isWithdrawable = (entity: Entity) => entity.bot && entity.isBee && !entity.owner && entity.isOnFeet;
+  const isWithdrawable = (entity: Entity) =>
+    entity.bot && entity.isBee && !entity.owner && entity.isOnFeet && isMember(entity);
   const unseen = game.entities
     .filter((entity) => isWithdrawable(entity) && !entity.holder && !entity.cling && !isWatched(entity))
     .sort((a, b) => Number(!!a.name) - Number(!!b.name))[0];

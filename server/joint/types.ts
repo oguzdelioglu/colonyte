@@ -1,6 +1,6 @@
 // What all tasks for two have in common. Each kind is a class of its own in this folder, see shared/joint.ts for the rules.
 import type { Job } from '../../shared/constants.ts';
-import type { JointPart, JointTask } from '../../shared/joint.ts';
+import type { JointEvent, JointPart, JointTask } from '../../shared/joint.ts';
 import { type At, ROUNDING_TOLERANCE } from '../duty/types.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
@@ -20,6 +20,11 @@ export interface Assignment {
 }
 
 export type Pair = [Entity, Entity];
+
+/** The point half-way between the two. */
+export function middleOf([{ body: one }, { body: two }]: Pair) {
+  return { x: (one.x + two.x) / 2, y: (one.y + two.y) / 2, z: (one.z + two.z) / 2 };
+}
 
 /** A task for two that is going on. */
 export abstract class Joint {
@@ -43,6 +48,19 @@ export abstract class Joint {
   abstract partOf(seat: Seat): Assignment;
   abstract jobOf(seat: Seat): Job;
 
+  /** How far one of the two is. Only in a contest each of them counts for itself. */
+  progressOf(_seat: Seat): number {
+    return this.n;
+  }
+  /** Contest: how far the other one is. */
+  rivalOf(_seat: Seat): number | undefined {
+    return undefined;
+  }
+  /** The pages hear of progress in steps of this size: of a long way every whole step, of a short one every tenth. */
+  get grain(): number {
+    return this.goal > 3 ? 1 : 0.1;
+  }
+
   /** In every tick. */
   step() {}
   /** Once per second. False: the task has become impossible. */
@@ -51,8 +69,12 @@ export abstract class Joint {
   }
   /** One of the two has done something that the game counts. */
   onDeed(_seat: Seat, _deed: string, _amount: number) {}
+  /** It is finished, and the two are about to get their reward. */
+  conclude() {}
   /** It is over, whether it was finished or not. */
-  end() {}
+  end() {
+    for (const member of this.members) Object.assign(member, { handicap: 1, isInLee: false });
+  }
 
   get isDone() {
     return this.n >= this.goal - ROUNDING_TOLERANCE;
@@ -62,6 +84,10 @@ export abstract class Joint {
   protected wayHome(seat: Seat): Assignment | null {
     if (!isHome(this.members[seat])) return { part: 'home' };
     return isHome(this.members[otherSeat(seat)]) ? null : { part: 'await' };
+  }
+
+  protected tell(e: JointEvent, about: { s?: number; n?: number; id?: number } = {}) {
+    for (const { client } of this.members) client?.event({ t: 'jointevent', e, ...about });
   }
 
   /** Distance between the two, in cm. */

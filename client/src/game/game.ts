@@ -33,6 +33,7 @@ import { Guide } from './guide.ts';
 import { Hatching } from './hatching.ts';
 import { Impacts } from './impacts.ts';
 import { Input } from './input.ts';
+import { Lamp } from './lamp.ts';
 import { animalGlow, axisDistance, type OtherBody, Others } from './others.ts';
 import { OwnBody } from './own-body.ts';
 import { Party } from './party.ts';
@@ -48,6 +49,7 @@ import { Swarm } from './swarm.ts';
 import { Threats } from './threat.ts';
 import { Together } from './together.ts';
 import { Trails } from './trails.ts';
+import { Twig } from './twig.ts';
 import { Warmth } from './warmth.ts';
 import { WayArrows } from './way-arrows.ts';
 import { turnToEntrance } from './way-out.ts';
@@ -137,6 +139,8 @@ export class GameClient {
   readonly wayArrows = new WayArrows();
   private readonly glades = new Glades();
   private readonly trails = new Trails(this);
+  private readonly lamp = new Lamp(this);
+  private readonly twig: Twig;
   private readonly warmth: Warmth;
   private readonly fullFlowers = new FullFlowers(this);
   private readonly ambient: Ambient;
@@ -220,6 +224,7 @@ export class GameClient {
     this.ambient = new Ambient(crew, world, walkers, Math.round(walkers / 4));
     this.swarm = new Swarm(this);
     this.warmth = new Warmth(this);
+    this.twig = new Twig(this);
     this.listenToState();
     this.listenToHazards();
     this.listenToFights();
@@ -429,6 +434,7 @@ export class GameClient {
     this.effects.tick(dt, scene.wind, (x, z) => world.height(x, z));
     others.update(dt);
     this.trails.update(dt);
+    this.lamp.update(dt, player);
     if (isShown) this.warmth.update(dt, player);
     if (isRiding) {
       this.ride.settle(player, self, others.carrier);
@@ -441,6 +447,7 @@ export class GameClient {
     this.glades.update(dt, others.animals, player, this.guide.duty?.k ?? '');
     scene.glades = this.glades.list;
     others.addCargo(player, !!self && (self.flags & Flag.cargo) !== 0, dt);
+    this.twig.update(dt, player);
     scene.critters.end();
     this.addAmbientBees(player, inside, dt);
     if (inside > 0.02) scene.blobs = contactShadows(player, others, this.sleepers.list, this.cam.cam.pos);

@@ -290,7 +290,8 @@ export class Joints {
     entity.duty = {
       k: joint.k,
       goal: joint.goal,
-      n: joint.n,
+      n: joint.progressOf(seat),
+      rival: joint.rivalOf(seat),
       job: jobOf(joint, seat),
       step: PLAIN,
       mate: joint.members[otherSeat(seat)].id,
@@ -313,6 +314,7 @@ export class Joints {
   }
 
   private complete(running: Running) {
+    running.joint.conclude();
     this.end(running);
     const { members } = running.joint;
     this.game.bonds.countTask(...members);
@@ -376,6 +378,12 @@ export class Joints {
     this.assign(running, seat);
   }
 
+  /** For tests, so that nobody has to wait for the end of a contest. */
+  setTimeLeft(entity: Entity, seconds: number) {
+    const joint = this.runningOf(entity)?.joint;
+    if (joint?.ttl !== undefined) joint.ttl = seconds;
+  }
+
   onDeed(entity: Entity, deed: string, amount: number) {
     const running = this.runningOf(entity);
     if (!running || running.absent.some(Boolean)) return;
@@ -401,14 +409,17 @@ export class Joints {
       const { part, at, foe } = joint.partOf(seat);
       const mate = joint.members[otherSeat(seat)].id;
       const place = foe ? whereabouts(foe) : { at, foe: undefined };
+      const n = joint.progressOf(seat);
+      const rival = joint.rivalOf(seat);
       const isNews =
         duty.part !== part ||
         duty.mate !== mate ||
         duty.foe?.[0] !== foe?.id ||
-        reported(duty.n, joint.goal) !== reported(joint.n, joint.goal) ||
+        reported(duty.n, joint.grain) !== reported(n, joint.grain) ||
+        reported(duty.rival ?? 0, joint.grain) !== reported(rival ?? 0, joint.grain) ||
         (duty.ttl === undefined) !== (joint.ttl === undefined) ||
         (withPlaces && hasMoved(duty.at, place.at));
-      Object.assign(duty, { n: joint.n, ttl: joint.ttl, part, mate });
+      Object.assign(duty, { n, rival, ttl: joint.ttl, part, mate });
       if (!isNews) continue;
       Object.assign(duty, place, { job: jobOf(joint, seat) });
       send(this.game, member);
@@ -425,8 +436,7 @@ const jobOf = (joint: Joint, seat: Seat): Job => (joint.members[seat].isHornet ?
 const whereabouts = (foe: Entity | undefined): Pick<Duty, 'at' | 'foe'> =>
   foe ? { at: [foe.body.x, foe.body.y, foe.body.z, FOE_RADIUS], foe: [foe.id, foe.foeKind] } : {};
 
-/** Progress is reported in steps of this size: every ring, every second, every tenth of a part. */
-const reported = (n: number, goal: number) => Math.floor(n * (goal > 3 ? 1 : 10) + 1e-6);
+const reported = (n: number, grain: number) => Math.floor(n / grain + 1e-6);
 
 function hasMoved(before: Duty['at'], after: Duty['at']): boolean {
   if (!before || !after) return before !== after;

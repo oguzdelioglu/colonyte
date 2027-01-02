@@ -6,6 +6,7 @@ import type { Frame } from 'playwright-core';
 import { halfOf, sitDown } from '../../scripts/halves.ts';
 import { VirtualPad } from '../../scripts/virtual-pad.ts';
 import { JOINT_TASKS } from '../../shared/joint.ts';
+import { RINGS } from '../../shared/rings.ts';
 import { HAS_JOINED, hasTask, shows, VEIL_IS_GONE } from './lib/conditions.ts';
 import { isMarked, PadPlayer } from './lib/pad-player.ts';
 import { evaluate, sendDev, waitUntil } from './lib/page.ts';
@@ -61,14 +62,18 @@ await story('after the first flight the cards can be chosen, and the key closes 
   for (const half of halves) await sendDev(half, { taught: 1, duty: 1 });
   await waitUntil(maya, isReady('relay'));
   await waitUntil(maya, `!${exists('.tg-why')}`);
-  // what can begin stands first, the rest says what it is waiting for
-  const cards = await evaluate<[string, boolean, string][]>(
+  // in each part what can begin stands first, and the rest says what it is waiting for
+  const parts = await evaluate<[string, boolean, string][][]>(
     maya,
-    `[...document.querySelectorAll('.tg-card')].map((card)=>[card.dataset.key,card.disabled,card.querySelector('em:not(.best)')?.textContent??''])`,
+    `[...document.querySelectorAll('.tg-cards')].map((part)=>[...part.children].map((card)=>
+      [card.dataset.key,card.disabled,card.querySelector('em:not(.best)')?.textContent??'']))`,
   );
-  const isWaiting = cards.map(([, isDisabled]) => isDisabled);
-  assert.deepEqual(isWaiting, [...isWaiting].sort(), cards.join(' | '));
-  for (const [task, isDisabled, reason] of cards) assert.equal(!!reason, isDisabled, task);
+  assert.equal(parts.length, 2, 'work and contests');
+  for (const cards of parts) {
+    const isWaiting = cards.map(([, isDisabled]) => isDisabled);
+    assert.deepEqual(isWaiting, [...isWaiting].sort(), cards.join(' | '));
+    for (const [task, isDisabled, reason] of cards) assert.equal(!!reason, isDisabled, task);
+  }
   await page.keyboard.press('KeyJ');
   await waitUntil(maya, NO_WINDOW);
 });
@@ -112,6 +117,26 @@ await story('the pause leads there as well', async () => {
   await elif.choose(`${WINDOW} [data-key=end]`);
   await bothSee(IS_OVER);
   await waitUntil(elif.page, NO_WINDOW);
+});
+
+await story('a contest at one screen: the strip shows how it stands, and then who has won', async () => {
+  const strip = (text: string) => shows('.band.together', text);
+  await page.keyboard.press('KeyJ');
+  await waitUntil(maya, isReady('ringrace'));
+  await maya.click('[data-key=ringrace]');
+  await bothSee(hasTask('ringrace'));
+  const [x, y, z] = await evaluate<[number, number, number]>(maya, 'game.guide.duty.at');
+  for (const [index, half] of halves.entries()) await sendDev(half, { tp: [x + index * 12 - 6, y, z] });
+  await bothSee(shows('.countdown.on', '3'));
+  await bothSee(`game.guide.duty.part==='fly'`);
+  for (let ring = 1; ring <= RINGS.ringrace!; ring++) {
+    const place = await evaluate<[number, number, number]>(maya, 'game.guide.duty.at');
+    await sendDev(maya, { tp: place.slice(0, 3) });
+    if (ring < RINGS.ringrace!) await waitUntil(page, strip(`${ring} : 0`));
+  }
+  const winner = await evaluate<string>(elif.page, 'game.guide.duty.by??game.party.mates[0].name');
+  await waitUntil(page, strip(en.joint.lost.replace('{name}', winner)));
+  await bothSee('game.guide.duty.mate===undefined');
 });
 
 report.checkConsole(testGame.consoleErrors());

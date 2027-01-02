@@ -1,18 +1,13 @@
-// The next step of the tasks for two: what this player has to do right now, and where. The server decides who has which
-// part, see server/joint/.
+// The next step of the tasks for two and of the contests: what this player has to do right now, and where. The server
+// decides who has which part, see server/joint/.
 
 import { Cell } from '../../../shared/comb.ts';
-import { FIND, type JOINT_PARTS, type JointTask } from '../../../shared/joint.ts';
-import type { MessageKey } from '../i18n/index.ts';
-import { aboveBack, latestSample, type Vec3 } from './guide-finder.ts';
+import { CARRY, FIND, type JOINT_PARTS, JOINT_TASKS, type JointTask } from '../../../shared/joint.ts';
+import { atHome, goToFoe, goToMate, goToYoung, meetAtHome, type Plan, stay, waitAtHome } from './mate-steps.ts';
 import {
-  atCombCentre,
   atSite,
   danceStep,
-  goHome,
-  goToNest,
   goToSite,
-  isHornet,
   leaveHome,
   type Step,
   type StepContext,
@@ -20,57 +15,6 @@ import {
   Tone,
   visitFlower,
 } from './step-parts.ts';
-import { KIND_OF } from './threat.ts';
-
-type Plan = (context: StepContext) => Step | null;
-
-// ---- to the other one, and to an enemy ----
-
-/** Home, where the other one is or will be. */
-const meetAtHome = (context: StepContext): Step => ({
-  ...(isHornet(context) ? goToNest(context) : goHome(context)),
-  messageKey: 'steps.meetAtHome',
-});
-
-/** The step only makes sense at home. */
-const atHome =
-  (plan: Plan): Plan =>
-  (context) =>
-    context.isInside ? plan(context) : meetAtHome(context);
-
-/** Until the other one is there. */
-const waitAtHome: Plan = (context) =>
-  isHornet(context)
-    ? { messageKey: 'steps.waitForMate', target: null, radius: 0 }
-    : atHome((inside) => atCombCentre(inside, 'steps.waitForMate', 4, 9))(context);
-
-/** To the other one, or first out of the hive or into it. */
-export const goToMate =
-  (messageKey: MessageKey) =>
-  (context: StepContext): Step => {
-    const { mate, net, world, isInside } = context;
-    const seen = mate && latestSample(net.remotes.get(mate.id));
-    if (!mate || !(seen || mate.isPlaced)) return { messageKey, target: null, radius: 0 };
-    const { x, y, z } = seen ?? mate;
-    const isMateInside = world.inHive(x, y, z) > 0.5 || world.inNest(x, y, z) > 0.5;
-    if (isInside !== isMateInside) return isInside ? leaveHome(context) : meetAtHome(context);
-    const target: Vec3 = seen ? aboveBack(seen) : [x, y, z];
-    return { messageKey, target, radius: 0, targetId: seen && mate.id, mate: mate.id, name: mate.name };
-  };
-
-/** To the animal or the robber of the task. */
-const goToFoe =
-  (messageKey: MessageKey): Plan =>
-  (context) => {
-    const { duty, net, isInside } = context;
-    if (isInside) return leaveHome(context);
-    const [id, kind] = duty.foe ?? [-1, -1];
-    const step: Step = { ...goToSite(context, messageKey, Tone.urgent), foe: KIND_OF[kind] };
-    const seen = latestSample(net.remotes.get(id));
-    return seen ? { ...step, target: aboveBack(seen), radius: 0, targetId: id } : step;
-  };
-
-// ---- the six tasks ----
 
 const waitForTurn = (context: StepContext): Step => {
   if (context.isInside) return leaveHome(context);
@@ -89,7 +33,15 @@ function harvestPlace(context: StepContext): Step {
   return step.target ? step : goToSite(context, 'steps.findGather');
 }
 
+/** Before a contest: both have to come to the start and to stay there. */
+const BEFORE_CONTEST = {
+  start: atSite('steps.contestStart'),
+  await: atSite('steps.waitHere'),
+  ready: atSite('steps.contestReady'),
+} as const;
+
 const PARTS: { [Task in JointTask]: Record<(typeof JOINT_PARTS)[Task][number], Plan> } = {
+  // ---- work for two ----
   relay: {
     fly: atSite('steps.relayFly'),
     wait: waitForTurn,
@@ -112,6 +64,33 @@ const PARTS: { [Task in JointTask]: Record<(typeof JOINT_PARTS)[Task][number], P
     gather: harvestPlace,
     rest: goToMate('steps.findRest'),
   },
+  carry: {
+    take: atSite('steps.carryTake'),
+    hold: stay('steps.carryHold'),
+    catch: goToMate('steps.carryCatch', { below: CARRY.hangs }),
+    bring: atSite('steps.carryBring'),
+    drop: atSite('steps.carryDrop'),
+  },
+  lantern: {
+    pick: (context) => visitFlower(context, 'any', 'steps.lanternPick'),
+    dark: goToMate('steps.lanternDark'),
+    shine: goToMate('steps.lanternShine'),
+    near: goToMate('steps.lanternNear'),
+  },
+  convoy: {
+    meet: atSite('steps.convoyMeet'),
+    await: atSite('steps.waitHere'),
+    lead: atSite('steps.convoyLead'),
+    pause: stay('steps.convoyPause'),
+    follow: goToMate('steps.convoyFollow'),
+    fetch: goToYoung('steps.convoyFetch'),
+  },
+  duet: {
+    meet: atSite('steps.duetMeet'),
+    await: stay('steps.waitHere'),
+    beat: stay('steps.duetBeat'),
+    listen: stay('steps.duetListen'),
+  },
   decoy: {
     near: goToFoe('steps.decoyNear'),
     lure: goToFoe('steps.decoyLure'),
@@ -121,15 +100,31 @@ const PARTS: { [Task in JointTask]: Record<(typeof JOINT_PARTS)[Task][number], P
     home: meetAtHome,
     await: waitAtHome,
     near: goToMate('steps.clusterNear'),
-    warm: atHome(() => ({ messageKey: 'steps.clusterWarm', target: null, radius: 0 })),
+    warm: atHome(stay('steps.clusterWarm')),
   },
   harvest: {
     gather: (context) => visitFlower(context, 'any', 'steps.harvestGather'),
     alone: goToMate('steps.harvestAlone'),
-    hide: () => ({ messageKey: 'steps.harvestHide', target: null, radius: 0 }),
+    hide: stay('steps.harvestHide'),
     guard: goToMate('steps.harvestGuard'),
     return: goToMate('steps.harvestReturn'),
     defend: goToFoe('steps.harvestDefend'),
+  },
+
+  // ---- contests ----
+  ringrace: {
+    ...BEFORE_CONTEST,
+    fly: atSite('steps.ringraceFly'),
+  },
+  pollenrace: {
+    ...BEFORE_CONTEST,
+    pick: (context) => visitFlower(context, 'pollen', 'steps.pollenracePick'),
+  },
+  tag: {
+    ...BEFORE_CONTEST,
+    chase: goToMate('steps.tagChase', { tone: Tone.urgent }),
+    flee: stay('steps.tagFlee'),
+    outside: atSite('steps.tagOutside'),
   },
 };
 
@@ -140,11 +135,7 @@ const byPart =
     parts[context.duty.part ?? '']?.(context) ?? null;
 
 /** By the name of the task, like all others. */
-export const JOINT_PLANS: Record<JointTask, Plan> = {
-  relay: byPart(PARTS.relay),
-  mouth: byPart(PARTS.mouth),
-  find: byPart(PARTS.find),
-  decoy: byPart(PARTS.decoy),
-  cluster: byPart(PARTS.cluster),
-  harvest: byPart(PARTS.harvest),
-};
+export const JOINT_PLANS = Object.fromEntries(JOINT_TASKS.map((task) => [task, byPart(PARTS[task])])) as Record<
+  JointTask,
+  Plan
+>;

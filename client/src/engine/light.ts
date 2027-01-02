@@ -94,8 +94,17 @@ vec3 stormFront(vec3 c, vec3 rel, float l) {
   return mix(c, frontColor(), wall * .93 * uEnvK.w);
 }
 
-// Fog without the highlight of the task. rel: position relative to the camera.
-vec3 fogOnly(vec3 c, vec3 rel) {
+// Near a lamp everything shows the colours that the night has taken from it. What is bright already gets hardly brighter.
+vec3 lampLit(vec3 c, vec3 rel) {
+  float r = length(rel + uCam.xyz - uLamp.xyz) / uLamp.w;
+  float near = max(1. - r * r, 0.);
+  vec3 light = c * uLampC.rgb * uLampC.w * near * near;
+  float most = .7 / max(uEnvK.z, .12);
+  return c + light * most / (most + max(light.r, max(light.g, light.b)));
+}
+
+// Haze and storm. rel: position relative to the camera.
+vec3 inFog(vec3 c, vec3 rel) {
   float l = length(rel);
   vec3 d = rel / max(l, 1e-4);
   // the fog gets thinner with height
@@ -105,9 +114,15 @@ vec3 fogOnly(vec3 c, vec3 rel) {
   return uEnvK.w > 0. ? stormFront(c, rel, l) : c;
 }
 
+// For bees: the highlight of the task does not colour them.
+vec3 fogOnly(vec3 c, vec3 rel) {
+  return inFog(uLampC.w > 0. ? lampLit(c, rel) : c, rel);
+}
+
 vec3 applyFog(vec3 c, vec3 rel) {
+  if (uLampC.w > 0.) c = lampLit(c, rel);
   if (uGoalC.w > 0.) c = goalTint(c, rel);
-  return fogOnly(c, rel);
+  return inFog(c, rel);
 }`;
 
 /** Reflection model. */

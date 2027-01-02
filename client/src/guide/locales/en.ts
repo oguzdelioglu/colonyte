@@ -390,10 +390,13 @@ export const en = {
     warmingTitle: 'Warming a friend',
     warming:
       'When somebody in your party is “{cold}”, the list of the party says so. Stand beside your friend and hold {use}: you both shiver, and a few seconds later your friend can fly again. For {seconds} seconds after that, both of you cool down much more slowly, and so do friends who sit close together. Hornets can do this as well.',
-    tasksTitle: 'Tasks for two',
+    tasksTitle: 'Activities for two',
     tasks:
-      'After {time} side by side the game asks whether you would like to do something together. You can also ask by yourself: press the five cells under “Party and friends”, and the window of the bond opens. When both of you agree, each one gets a part of the same task, while your own task waits. In the end both get the whole reward.',
-    end: 'You have {time} for it. {skip} ends the task for both. It is also over when one of you dies or loses the connection for longer.',
+      '{together} opens the window “Together”. It shows everything that the two of you can do right now, and what the rest is waiting for. With a gamepad it is the middle of the signal wheel, and on every device it is in the pause menu. At one screen an activity begins as soon as one of you chooses it, otherwise the other one is asked first. Each of you gets a part of the same task, while your own task waits, and in the end both get the whole reward. After {time} side by side the game suggests something by itself.',
+    end: 'You have {time} for it. {skip} ends the activity for both. It is also over when one of you dies or loses the connection for longer.',
+    contestsTitle: 'Friendly contests',
+    contests:
+      'Here you play against each other. Both of you fly equally fast, however strong your bees are, and both get the whole reward, whoever wins. The window of your bond keeps the score.',
     who: 'For whom',
     relay:
       'The clock starts at the first ring. While one of you flies, the other one is already on the way to the ring after it. The bond remembers your best time.',
@@ -403,6 +406,15 @@ export const en = {
     decoy: 'A hit only counts while the animal is after the other one. Whoever it is after slips aside with {dash}.',
     cluster: 'For winter, night and rain. Stand side by side on the comb, and both of you hold {warm}.',
     harvest: 'Nothing counts while the guard is more than {distance} cm away. {n} stings drive the robber away.',
+    carry:
+      'The load makes you slow, and whoever pulls away from the other one gets slower still. With more than {distance} cm between you, one of you loses the twig, and its end has to be caught again.',
+    lantern: 'For the night. The light reaches {distance} cm, and nothing that is gathered outside it counts.',
+    convoy:
+      'A ring only counts when all of them are near you. {n} times one strays: whoever flies at the end goes to it and touches it.',
+    duet: '{n} beats in all. One that is missed does not count, and then it is the turn of the other one.',
+    ringrace: 'The ring in the colour of the other one shows how far they have come.',
+    pollenrace: 'Full baskets hold nobody up: whatever you gather is weighed at once.',
+    tag: 'For {n} seconds after a touch nobody can be caught. The field reaches {distance} cm around the beam of light, and farther away no second counts for you.',
   },
   family: {
     intro:

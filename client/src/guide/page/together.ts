@@ -2,7 +2,20 @@
 // of the steps and what they give from the game.
 import { BOND_POINTS, BOND_STEPS, TOGETHER } from '../../../../shared/bond.ts';
 import { Kind } from '../../../../shared/constants.ts';
-import { FIND, HARVEST, HORNET_JOINT_TASKS, JOINT, JOINT_TASKS, type JointTask } from '../../../../shared/joint.ts';
+import {
+  CARRY,
+  COMMON_TASKS,
+  CONTESTS,
+  CONVOY,
+  DUET,
+  FIND,
+  HARVEST,
+  HORNET_JOINT_TASKS,
+  JOINT,
+  type JointTask,
+  LANTERN,
+  TAG,
+} from '../../../../shared/joint.ts';
 import { WARMTH } from '../../../../shared/rules.ts';
 import type { MessageValues } from '../../i18n/types.ts';
 import { bondName, giftIcon, giftText } from '../../ui/bond.ts';
@@ -20,6 +33,13 @@ const ADVICE: Record<JointTask, readonly [GuideKey, MessageValues?]> = {
   decoy: ['together.decoy'],
   cluster: ['together.cluster'],
   harvest: ['together.harvest', { distance: HARVEST.near, n: HARVEST.stings }],
+  carry: ['together.carry', { distance: CARRY.stretch }],
+  lantern: ['together.lantern', { distance: LANTERN.light }],
+  convoy: ['together.convoy', { n: CONVOY.straysAfter.length }],
+  duet: ['together.duet', { n: DUET.beats }],
+  ringrace: ['together.ringrace'],
+  pollenrace: ['together.pollenrace'],
+  tag: ['together.tag', { n: TAG.grace, distance: TAG.field }],
 };
 
 /** The steps of a bond. One of the gifts is different for hornets. */
@@ -35,8 +55,8 @@ function stepTable(text: Text): string {
   return table([g('together.step'), g('together.points'), g('together.gift')], rows, 'bond');
 }
 
-function taskTable({ g, t, game, rich }: Text): string {
-  const rows = JOINT_TASKS.map((task): Row => {
+function taskTable({ g, t, game, rich }: Text, tasks: readonly JointTask[]): string {
+  const rows = tasks.map((task): Row => {
     const { title, text } = game.tasks.duties[task];
     const [advice, values] = ADVICE[task];
     const sides = HORNET_JOINT_TASKS.includes(task) ? [t('chat.bees'), t('chat.hornets')] : [t('chat.bees')];
@@ -59,6 +79,9 @@ export function togetherSection(text: Text): string {
       g('together.tasks', { time: minutes(JOINT.beside) }),
       g('together.end', { time: minutes(JOINT.limit) }),
     ) +
-    taskTable(text)
+    taskTable(text, COMMON_TASKS) +
+    heading('contests', g('together.contestsTitle')) +
+    paragraphs(g('together.contests')) +
+    taskTable(text, CONTESTS)
   );
 }

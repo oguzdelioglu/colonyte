@@ -1,5 +1,5 @@
 // The mind of a bot: decides what matters most right now (danger, an injured player, hunger) and otherwise hands over
-// to the behaviour of its role. Roles: forager, nurse, cleaner, builder, guard, queen, hornet and robber.
+// to the behaviour of its role. Roles: forager, nurse, cleaner, builder, guard, queen, hornet, robber and fledgling.
 import { Act, Mode } from '../../shared/actions.ts';
 import { Button } from '../../shared/constants.ts';
 import { FLOWERS, HIVE, Surface } from '../../shared/world.ts';
@@ -16,6 +16,7 @@ import type { Journey } from './journey.ts';
 import { laneX, Pilot } from './pilot.ts';
 import { ruleAsQueen } from './queen.ts';
 import { attack, rob, startRaid } from './robber.ts';
+import { flyAlong, type Outing } from './young.ts';
 
 export type Role =
   | 'forager'
@@ -27,6 +28,8 @@ export type Role =
   | 'hornet'
   /** a bee of another colony that comes for the honey */
   | 'robber'
+  /** a young bee that somebody leads around on its first flight */
+  | 'fledgling'
   /** on the way home: the player of this body has disconnected */
   | 'homing'
   /** for tests: stands still */
@@ -71,6 +74,8 @@ export class Brain extends Pilot {
   /** Queen: her way with the swarm, and whether she is on the way back from it. */
   journey: Journey | null = null;
   isReturning = false;
+  /** Fledgling: whom it follows, until the flight is over. */
+  outing: Outing | null = null;
   /** Newborn player: the bot goes there and feeds them. */
   newborn: Entity | null = null;
   /** Injured player the bot is on the way to rescue. */
@@ -337,6 +342,10 @@ export class Brain extends Pilot {
     }
     if (this.role === 'robber') {
       rob(this, dt);
+      return true;
+    }
+    if (this.role === 'fledgling') {
+      flyAlong(this);
       return true;
     }
     if (this.role === 'queen') {

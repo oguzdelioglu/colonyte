@@ -28,7 +28,8 @@ const POLLEN_WHILE_DRINKING = 0.35;
 const SITE_RADIUS = 260;
 
 /** How fast it gathers. */
-const gatheringRate = (entity: Entity) => entity.skill('forager') * (entity.combines('harvest') ? SYNERGY.harvest : 1);
+export const gatheringRate = (entity: Entity) =>
+  entity.skill('forager') * (entity.combines('harvest') ? SYNERGY.harvest : 1);
 
 const isCropFull = ({ nectar, water }: Entity) => nectar + water >= FULL_LOAD;
 

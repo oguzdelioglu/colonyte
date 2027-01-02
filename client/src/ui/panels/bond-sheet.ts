@@ -74,13 +74,21 @@ function createGifts(reached: number, kind: number): HTMLElement {
   return createElement('ol', 'bond-gifts', {}, ...gifts);
 }
 
-function createFacts({ points, minutes, tasks, relay, since }: BondInfo): HTMLElement {
+/** All contests that the player and the other one have won. */
+function scoreText(wins: BondInfo['wins'] = {}): string {
+  const [own, other] = Object.values(wins).reduce(([n, rival], score) => [n + score[0], rival + score[1]], [0, 0]);
+  return own || other ? `${amount(own)} : ${amount(other)}` : '';
+}
+
+function createFacts({ points, minutes, tasks, relay, since, wins }: BondInfo): HTMLElement {
   const facts: [MessageKey, string][] = [
     ['bond.extra', percent(bondExtra(bondStep(points)))],
     ['bond.time', timeText(minutes)],
     ['bond.tasks', amount(tasks)],
   ];
   if (relay) facts.push(['bond.relay', raceTime(relay)]);
+  const score = scoreText(wins);
+  if (score) facts.push(['bond.contests', score]);
   if (since) facts.push(['bond.since', longDate(new Date(since * 1000))]);
   return factsOf(facts);
 }

@@ -174,6 +174,11 @@ export class Effects {
     this.mark(Shape.beam, x, centerY, z, width, 0, 1, 0, color, opacity * 0.22, halfHeight, true, 0.95);
   }
 
+  /** Soft light of something small that shines by itself. */
+  glow(x: number, y: number, z: number, radius: number, color: RGB, opacity: number) {
+    this.mark(Shape.glow, x, y, z, radius, 0, 1, 0, color, opacity);
+  }
+
   /** Glow around a creature, also visible behind leaves. */
   halo(x: number, y: number, z: number, radius: number, color: RGB, opacity: number) {
     this.mark(Shape.halo, x, y, z, radius, 0, 1, 0, color, opacity * 0.45, 0, true);

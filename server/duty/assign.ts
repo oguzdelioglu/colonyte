@@ -100,6 +100,7 @@ export function send(game: Game, entity: Entity) {
     team: game.teams.sharesOf(entity, duty),
     part: duty.part,
     foe: duty.foe,
+    rival: duty.rival === undefined ? undefined : +duty.rival.toFixed(2),
     ttl: duty.ttl === undefined ? undefined : Math.round(duty.ttl),
     risk: duty.risk,
   });

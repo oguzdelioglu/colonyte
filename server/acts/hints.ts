@@ -47,6 +47,7 @@ export const HINT_ACT: Record<number, number> = {
   [Hint.thaw]: Act.shiver,
   [Hint.draw]: Act.drink,
   [Hint.warm]: Act.shiver,
+  [Hint.fan]: Act.fan,
 };
 
 /** The work of the current duty is preferred, so that the player sees it when a place offers several things to do. */

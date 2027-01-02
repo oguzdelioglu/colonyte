@@ -1,7 +1,7 @@
 import type { Load, LoadEnd } from '../../../../shared/actions.ts';
 import type { AwayNews, FamilyNews } from '../../../../shared/family.ts';
 import type { GoalKind } from '../../../../shared/goals.ts';
-import type { JointNews, JointTask } from '../../../../shared/joint.ts';
+import type { JointEvent, JointNews, JointTask } from '../../../../shared/joint.ts';
 import type { PartyNews, TeamNews } from '../../../../shared/party.ts';
 import type { Outcome, YearOutcome } from '../../../../shared/results.ts';
 import type { Duty } from '../../game/guide.ts';
@@ -151,6 +151,8 @@ export interface ServerMessages {
   /** A task for two that could begin, and what becomes of it. */
   joint: { k: JointTask; id: number; by: string };
   jointnews: { k: JointNews; by: string };
+  /** In the middle of a task for two. id: the body that it is about, n: beats so far, s: seconds until it begins. */
+  jointevent: { e: JointEvent; id?: number; n?: number; s?: number };
   /** The bond with a member has reached the step `lv`. */
   bond: { id: number; by: string; lv: number };
   /** A friend calls with the signal "come here", and the way to it is shown. s: seconds. */

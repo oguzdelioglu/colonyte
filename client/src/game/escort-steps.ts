@@ -1,7 +1,7 @@
 // What the members of a party do for each other: beside somebody whose task nobody can share, and at a place that
 // everyone has to see.
 import type { MessageKey } from '../i18n/index.ts';
-import { goToMate } from './joint-steps.ts';
+import { goToMate } from './mate-steps.ts';
 import { goToSite, leaveHome, type Step, type StepContext } from './step-parts.ts';
 
 /** What the other one is doing, where there is more to say than to stay near. */

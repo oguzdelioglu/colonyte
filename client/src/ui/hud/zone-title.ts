@@ -59,7 +59,7 @@ export class ZoneTitle {
 
   private updateFade(dt: number) {
     if (this.secondsLeft <= 0) return;
-    this.secondsLeft -= dt;
+    this.secondsLeft = this.context.fest.hold ? 0 : this.secondsLeft - dt;
     if (this.secondsLeft > 0) return;
     this.root.classList.add('bye');
     setTimeout(() => {
@@ -68,12 +68,14 @@ export class ZoneTitle {
   }
 
   private canShow(zone: number): boolean {
-    const { fest, game, time } = this.context;
+    const { fest, game, time, toasts } = this.context;
     const hasTitle = zone > NOWHERE && zone <= LAST_TITLED_ZONE && zone !== this.lastTitled;
     return (
       hasTitle &&
       this.stayedFor >= SETTLE_SECONDS &&
+      !fest.hold &&
       !fest.busy &&
+      toasts.isEmpty &&
       time - this.titledAt >= PAUSE_SECONDS &&
       !game.threats.hunter &&
       (game.guide.duty?.step ?? NO_LESSON) >= FIRST_LESSON_WITH_TITLES

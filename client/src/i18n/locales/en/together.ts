@@ -7,6 +7,9 @@ export const together = {
   beginsAtOnce: 'Whatever you choose begins at once for both of you.',
   asksFirst: '{name} is asked before it begins.',
   activities: 'Activities',
+  contests: 'Friendly contests',
+  contestsNote: 'You play against each other, and both of you get the reward.',
+  score: 'So far {n} : {rival}',
   surprise: 'Surprise us',
   going: 'You are in the middle of it: {task}',
 
@@ -17,6 +20,7 @@ export const together = {
   // ---- what an activity is waiting for ----
   rain: 'When the rain stops',
   dark: 'At daybreak',
+  light: 'After dark',
   cold: 'When it gets warmer',
   warm: 'At night, in the rain or in the cold',
   flowers: 'When the flowers open',

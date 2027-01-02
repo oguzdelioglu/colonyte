@@ -15,7 +15,7 @@ import { WEB_FRAGMENT, WEB_VERTEX } from './critters/web-shader.ts';
 import { webMesh } from './critters/webs.ts';
 
 export type { CritterIn } from './critters/beast.ts';
-export { CRUMB } from './critters/kinds.ts';
+export { CRUMB, TWIG } from './critters/kinds.ts';
 
 /** Highest number of webs, as in the shader. */
 const MAX_WEBS = 10;

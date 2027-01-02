@@ -9,6 +9,7 @@ import { creatures } from './creatures.ts';
 import { family, familyNames } from './family.ts';
 import { flight } from './flight.ts';
 import { goals } from './goals.ts';
+import { joint } from './joint.ts';
 import { deeds, league, tiers, titles } from './league.ts';
 import { abilities, causes, hornetJobs, jobs, lifeCard, records, synergies } from './life.ts';
 import { album, branches, lineage, looks, moments, notebook, phases } from './lineage.ts';
@@ -42,6 +43,7 @@ export const en = {
   party,
   bond,
   together,
+  joint,
   family,
   familyNames,
   goals,

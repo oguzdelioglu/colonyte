@@ -136,6 +136,13 @@ export const DUTY_ICON: Record<string, IconName> = {
   decoy: 'dash',
   cluster: 'warm',
   harvest: 'guard',
+  carry: 'twig',
+  lantern: 'lantern',
+  convoy: 'young',
+  duet: 'note',
+  ringrace: 'ring',
+  pollenrace: 'pollen',
+  tag: 'tag',
 };
 
 /** Markers this deep have no place in the world, such as a friend who is far away. */

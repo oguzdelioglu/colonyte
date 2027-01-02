@@ -282,6 +282,34 @@ export const tasks: Messages['tasks'] = {
       title: 'Nöbet ve hasat',
       text: 'Biriniz toplar, öteki nöbet tutar. Bir yağmacı gelecek.',
     },
+    carry: {
+      title: 'Ağır yük',
+      text: 'Bir dal parçası girişi kapatıyor. İki ucundan tutun, yan yana uçup uzağa taşıyın.',
+    },
+    lantern: {
+      title: 'Fener',
+      text: 'Gece biriniz ışık taşır, öteki o ışıkta toplar. Yarısında yer değiştirirsiniz.',
+    },
+    convoy: {
+      title: 'Yavru kafilesi',
+      text: 'Dört genç arı ilk kez uçuyor. Biriniz önden uçar, öteki dağılanları toplar.',
+    },
+    duet: {
+      title: 'Kanat düeti',
+      text: 'Girişte sırayla kanat çırpıp kovanı serinletin. Ritim giderek hızlanır.',
+    },
+    ringrace: {
+      title: 'Halka düellosu',
+      text: 'Aynı halkalar, aynı anda. Son halkadan önce geçen kazanır.',
+    },
+    pollenrace: {
+      title: 'Polen düellosu',
+      text: '90 saniye. Kim daha çok polen toplar?',
+    },
+    tag: {
+      title: 'Ebelemece',
+      text: '60 saniye. Dokunulan ebe olur. Ebe olmadığın her saniye sana yazılır.',
+    },
   },
   events: {
     flow: {
@@ -416,6 +444,31 @@ export const steps: Messages['steps'] = {
   harvestGuard: 'Nöbet tut: {name} toplarken yanından ayrılma',
   harvestReturn: 'Nöbetçisiz toplanan sayılmaz. {name} seni bekliyor',
   harvestDefend: 'Yağmacıyı kov: ona bak, {attack} basılı tut',
+  waitHere: 'Burada bekle, {name} yolda',
+  carryTake: 'İniş tahtasındaki dalın parlayan ucuna git',
+  carryHold: 'Ucunu bırakma: {name} öteki ucu tutana dek bekle',
+  carryCatch: 'Yükü {name} tek başına tutuyor: altına uç, sarkan ucu yakala',
+  carryBring: 'Altın halkadan geçirin, {name} ile yan yana kal',
+  carryDrop: 'Işık sütununa götürün, yük orada kendiliğinden düşer',
+  lanternPick: '{use} ile topla, ışığı {name} tutuyor',
+  lanternDark: 'Karanlıkta toplanan sayılmaz. Işığa git: {name} taşıyor',
+  lanternShine: 'Işık sende: {name} toplarken yanından ayrılma',
+  lanternNear: '{name} karanlıkta kaldı, ışığı götür',
+  convoyMeet: 'Kovanın önünde {name} ile buluş',
+  convoyLead: 'Önden uç, altın halkadan geç. Acele etme, yavrular ardında',
+  convoyPause: 'Burada bekle, hepsi henüz yanında değil',
+  convoyFollow: 'En arkadan uç, yavruları gözle. En önde {name} var',
+  convoyFetch: 'Biri yolunu şaşırdı: yanına uçup dokun, geri dönsün',
+  duetMeet: 'Kovan ağzının önündeki tahtaya kon',
+  duetBeat: 'Vuruş sende: {use} basılı tut, parlak bölgede bırak',
+  duetListen: 'Bu vuruş {name} için, sonraki senin',
+  contestStart: 'Başlangıca uç, {name} ile orada buluş',
+  contestReady: 'Hazır ol ve burada kal, birazdan başlıyor',
+  ringraceFly: '{name} ile yarış: altın halkadan geç, {dash} hız verir',
+  pollenracePick: 'Toplayabildiğin kadar polen topla: yanıp sönen çiçekte {use} basılı tut',
+  tagChase: 'Ebe sensin! {name} kaçıyor, ona dokun',
+  tagFlee: 'Ebe {name}: uzak dur, {dash} ile sıyrıl',
+  tagOutside: 'Çok uzaktasın, burada saniyelerin sayılmaz. Işık sütununa dön',
 };
 
 export const work: Messages['work'] = {
@@ -456,5 +509,6 @@ export const work: Messages['work'] = {
   thawUnnamed: 'Bu arıyı ısıt',
   draw: 'Bal al',
   warm: '{name} üşümüş, ısıt',
+  fan: 'Kanat çırp',
   aBee: 'Bir arı',
 };

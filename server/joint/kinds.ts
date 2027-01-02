@@ -12,12 +12,19 @@ import { hasFlownOut } from '../duty/lessons.ts';
 import { workOf } from '../duty/team.ts';
 import type { Entity } from '../entity.ts';
 import type { Game } from '../game.ts';
+import { Carry } from './carry.ts';
 import { Cluster } from './cluster.ts';
+import { Convoy } from './convoy.ts';
 import { Decoy } from './decoy.ts';
+import { Duet } from './duet.ts';
 import { Find } from './find.ts';
 import { Harvest } from './harvest.ts';
+import { Lantern } from './lantern.ts';
 import { Mouth } from './mouth.ts';
+import { PollenRace } from './pollen-race.ts';
 import { Relay } from './relay.ts';
+import { RingRace } from './ring-race.ts';
+import { Tag } from './tag.ts';
 import type { Joint, Pair } from './types.ts';
 
 interface Kind {
@@ -29,9 +36,16 @@ const KINDS: Record<JointTask, Kind> = {
   relay: Relay,
   mouth: Mouth,
   find: Find,
+  carry: Carry,
+  lantern: Lantern,
+  convoy: Convoy,
+  duet: Duet,
   decoy: Decoy,
   cluster: Cluster,
   harvest: Harvest,
+  ringrace: RingRace,
+  pollenrace: PollenRace,
+  tag: Tag,
 };
 
 const BUSY_MODES = new Set<number>([Mode.cell, Mode.held, Mode.cling, Mode.grapple]);

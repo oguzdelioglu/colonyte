@@ -1,5 +1,5 @@
 // Commands for tests: teleporting and changing the state of the world. They work only with DEV=1.
-import { Mode } from '../../shared/actions.ts';
+import { Act, Mode } from '../../shared/actions.ts';
 import { Cell } from '../../shared/comb.ts';
 import { Kind } from '../../shared/constants.ts';
 import { GOAL_KINDS } from '../../shared/goals.ts';
@@ -54,6 +54,8 @@ interface DevCommand {
   duty?: unknown;
   /** gives a task for two to the player and the nearest member of the party */
   joint?: unknown;
+  /** so many seconds are left of the contest of the two */
+  left?: number;
   /** adds this many points to the bond of the two */
   bond?: number;
   /** the two have been together for so many seconds more */
@@ -135,6 +137,7 @@ export function runDevCommand(game: Game, entity: Entity, message: ClientMessage
   const mate = command.joint || command.bond || command.beside ? nearestMate(game, entity) : undefined;
   if (mate && typeof command.joint === 'string' && isJointTask(command.joint))
     game.joints.start(command.joint, [entity, mate]);
+  if (command.left !== undefined) game.joints.setTimeLeft(entity, Number(command.left));
   if (mate && command.bond) game.bonds.strengthen(entity, mate, Number(command.bond));
   if (mate && command.beside) game.bonds.strengthen(entity, mate, 0, { seconds: Number(command.beside) });
   if (command.family) game.families.earn(entity, Number(command.family));
@@ -172,6 +175,8 @@ function changeHive(game: Game, entity: Entity, { mood, growth, snow, worn, arou
 
 function teleport(entity: Entity, [x, y, z]: Offset, mode: number) {
   Object.assign(entity.body, { x, y, z, vx: 0, vy: 0, vz: 0, mode, air: 1, swim: 0 });
+  // a dance ends here, for example
+  entity.setAct(Act.none);
 }
 
 function addAnimal(game: Game, entity: Entity, { beast: kind, zone, at, ref }: DevCommand) {

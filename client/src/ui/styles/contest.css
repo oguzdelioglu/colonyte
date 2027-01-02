@@ -1,0 +1,24 @@
+/* Before a contest: three, two, one, go. Above the bee, where the player looks. */
+
+.countdown {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 33%;
+  translate: -50% -50%;
+  font-size: min(104px, 24vw, 24vh);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--pollen);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.countdown.on {
+  animation: count 0.34s var(--ease);
+}
+@keyframes count {
+  from {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}

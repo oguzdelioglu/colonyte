@@ -118,8 +118,8 @@ export class EntityStep {
     const { game, moveEnv } = this;
     moveEnv.speed = entity.speed;
     moveEnv.canFly = entity.canFly;
-    moveEnv.windX = game.sky.windX;
-    moveEnv.windZ = game.sky.windZ;
+    moveEnv.windX = entity.isInLee ? 0 : game.sky.windX;
+    moveEnv.windZ = entity.isInLee ? 0 : game.sky.windZ;
     moveEnv.dash = entity.dash;
     moveEnv.isTwice = entity.canDashTwice;
     const cooldownBefore = entity.body.dash;

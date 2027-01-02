@@ -16,7 +16,7 @@ import type {
 import type { FriendInfo, Inviters } from '../../../shared/friends.ts';
 import type { FamilyGoal, GoalKind, GoalsView } from '../../../shared/goals.ts';
 import type { SwarmStage } from '../../../shared/hollows.ts';
-import type { JointNews, JointPart, JointTask, Possibilities } from '../../../shared/joint.ts';
+import type { JointEvent, JointNews, JointPart, JointTask, Possibilities } from '../../../shared/joint.ts';
 import type { AlbumEntry, LineageView, Side, Tree } from '../../../shared/lineage.ts';
 import type { MatePlace, PartyCandidate, PartyMember, PartyNews, TeamNews } from '../../../shared/party.ts';
 import type { KeyHolder } from '../../../shared/people.ts';
@@ -163,6 +163,8 @@ export interface Duty {
   by?: string;
   part?: JointPart;
   foe?: [id: number, kind: number];
+  /** A contest of two: how far the other one is. */
+  rival?: number;
   /** Beside somebody of the party whose task nobody can share: the id, and name and lesson of that task. */
   with?: number;
   their?: [task: string, step: number];
@@ -421,6 +423,10 @@ export interface ServerMessages {
     by?: string;
     /** The party has done it. */
     team?: 1;
+    /** A contest of two: what the player and the other one have reached, and how often each of them has won it so far. */
+    n?: number;
+    rival?: number;
+    wins?: [own: number, other: number];
   };
   calm: { k: string };
   late: object;
@@ -525,6 +531,8 @@ export interface ServerMessages {
   /** Does the player want to do the task `k` with a member of the party? The answer is possible for `s` seconds. */
   joint: FromEntity & { k: JointTask; s: number };
   jointnews: { k: JointNews; by: string };
+  /** In the middle of a task for two. id: the body that it is about, n: beats so far, s: seconds until it begins. */
+  jointevent: { e: JointEvent; id?: number; n?: number; s?: number };
   /** What the player could do with a member of the party. */
   joints: Possibilities;
   /** Friends, open questions and blocked players, and who can invite the player. */
